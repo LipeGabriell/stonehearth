@@ -64,7 +64,9 @@ Mockups do que ainda vai entrar, publicados em 20/12 (esperando reação): Cidad
 | H4-6 mapa | Território, ninho e rota do voo de agora (mockup Mapa-Ameacas-A, sem escolha) | Não existe |
 | H4-6 calor | Sobreposição de calor, junto à de frio | Não existe (a de frio também não) |
 | H4-6 Mago | Ficha do Mago (mockup Mago-A, sem escolha): Brasa, onde se refaz, poderes com custo | Faixa provisória na ficha (`SheetVolcano`): "Brasa N de 100", "+N/h aqui" ou "não se refaz aqui", um botão por poder com o custo (escolhe e o próximo clique é o alvo), a regra automática ligar/desligar |
-| H4-6 rito e roubo | Escolher o adulto do rito; mandar tirar uma peça do tesouro | Botões provisórios na ficha de cada aldeão: "Rito no altar ígneo (3 dias, 6 de comida; sem traje, falha)" e "Tirar uma peça do tesouro (Ira +30; 15% de acordá-lo)" |
+| Acesso (22/12) | Ícones próprios em Colocar para tenda, caixa de gelo, câmara fria, tapete de pele, poste de oferenda, altar ígneo e crânio | Os da casa que mais lembram (bandeira, caixote, baú, folha, cerca, fogueira, prêmio) em `PlaceIcon` |
+| Acesso (22/12) | Porta e portão de madeira ancestral com madeira própria; a flecha e a espada de aço negro na mão | A mesma porta e o mesmo portão, a mesma espada e o mesmo arco (a escolha "Madeira: Comum / Ancestral" é um seletor `Cozy.Seg`) |
+| H4-6 rito e roubo | Escolher o adulto do rito; mandar tirar uma peça do tesouro | Botões provisórios na ficha de cada aldeão: "Rito no altar ígneo (3 dias, 6 de comida; sem traje no corpo nem no estoque, falha)" e "Tirar uma peça do tesouro (Ira +30; 15% de acordá-lo)" |
 | H4-6 obra | Cursor de obra "vai queimar" | A mensagem "[peça]: vai queimar" e chamas pequenas de cubos sobre a peça no cursor; na casa, " · vai queimar" no texto da prévia (`LavaCursor`) |
 | H4-6 gargalos | "Lava a N blocos de [construção]" | Linha na aba Travando (obras e peças de madeira a até 6; grave a 1), sem ícone próprio |
 | H2-5 doença | Filtro "doentes" na lista de moradores | Nada |
