@@ -479,6 +479,18 @@ namespace Hearth.Voxels.Tests
             Assert.AreEqual(50f - DragonRules.IreOffering, lair.D.Ire, 0.5f, "Ira −20");
         }
 
+        /// <summary>O que ele está fazendo, para a mensagem de um teste que falha.</summary>
+        static string Doing(EntityManager em, Entity v)
+        {
+            if (!em.Exists(v)) return "o aldeão não existe";
+            VillagerTask t = em.GetComponentData<VillagerTask>(v);
+            VillagerNeeds n = em.GetComponentData<VillagerNeeds>(v);
+            var s = new System.Text.StringBuilder($"{em.GetComponentData<VillagerStatus>(v).Text} · {t.Kind} passo {t.Step} · em {em.GetComponentData<VillagerBody>(v).Position} · comida {n.Food} energia {n.Energy} vida {n.Health} febre {Colds.HasFever(em, v)}");
+            DynamicBuffer<ColonyMessage> log = em.GetBuffer<ColonyMessage>(Colony.Ensure(em));
+            for (int i = math.max(0, log.Length - 8); i < log.Length; i++) s.Append("\n  ").Append(log[i].Text.ToString());
+            return s.ToString();
+        }
+
         /// <summary>Um passo do mundo com o rebanho andando.</summary>
         static void Step(Lair lair, Entity v, ref Random random)
         {
@@ -503,7 +515,7 @@ namespace Hearth.Voxels.Tests
                 if (em.GetComponentData<Animal>(sheep).Offered) walked += math.distance(at.xz, last.xz);
                 last = at;
             }
-            Assert.IsTrue(em.HasComponent<OfferingTie>(post), "o animal amarrado");
+            Assert.IsTrue(em.HasComponent<OfferingTie>(post), "o animal amarrado: " + Doing(em, v) + (em.Exists(sheep) ? $" · animal em {em.GetComponentData<Animal>(sheep).Position}" : " · sem animal"));
             Assert.IsFalse(em.Exists(sheep), "saiu do cercado");
             Assert.IsFalse(em.HasComponent<TieOrder>(v), "a ordem acabou");
             Assert.Less(math.distance(last.xz, (float2)em.GetComponentData<MechanicalPart>(post).Anchor.xz), 5f, "chegou ao poste a pé");
@@ -548,6 +560,7 @@ namespace Hearth.Voxels.Tests
             TieOrder order = after.Em.GetComponentData<TieOrder>(v2);
             Assert.IsTrue(after.Em.Exists(order.Animal) && after.Em.GetComponentData<Animal>(order.Animal).Yoke == v2, "a corda");
             Assert.AreEqual(mid.x, after.Em.GetComponentData<Animal>(order.Animal).Position.x, 1e-3f, "no lugar onde estava");
+            Colony.SetClock(after.Em, new ColonyClock { FixedDeltaTime = Dt, TimeScale = 1f }); // o save volta em pausa
             LeadToThePost(after, v2, order.Animal, order.Post);
         }
 

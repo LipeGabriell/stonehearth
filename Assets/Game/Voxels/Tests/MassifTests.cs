@@ -148,6 +148,18 @@ namespace Hearth.Voxels.Tests
             Assert.AreEqual(Item.GlacialCrystal, Recipes.All[recipe].In2, "pede cristal glacial");
         }
 
+        /// <summary>O que ele está fazendo, para a mensagem de um teste que falha.</summary>
+        static string Doing(EntityManager em, Entity v)
+        {
+            if (!em.Exists(v)) return "o aldeão não existe";
+            VillagerTask t = em.GetComponentData<VillagerTask>(v);
+            VillagerNeeds n = em.GetComponentData<VillagerNeeds>(v);
+            var s = new System.Text.StringBuilder($"{em.GetComponentData<VillagerStatus>(v).Text} · {t.Kind} passo {t.Step} · em {em.GetComponentData<VillagerBody>(v).Position} · comida {n.Food} energia {n.Energy} vida {n.Health} febre {Colds.HasFever(em, v)}");
+            DynamicBuffer<ColonyMessage> log = em.GetBuffer<ColonyMessage>(Colony.Ensure(em));
+            for (int i = math.max(0, log.Length - 8); i < log.Length; i++) s.Append("\n  ").Append(log[i].Text.ToString());
+            return s.ToString();
+        }
+
         /// <summary>Do menu à despensa: a caixa de gelo e a câmara fria pedidas, montadas com a peça do
         /// estoque, a caixa abastecida por um morador, e a comida ao lado não estraga. A tenda e o tapete
         /// de pele também se montam.</summary>
@@ -160,6 +172,7 @@ namespace Hearth.Voxels.Tests
             var pieces = new[] { (PartKind.IceBox, Item.IceBox, new int3(20, Floor, 22)), (PartKind.ColdChamber, Item.ColdChamber, new int3(24, Floor, 18)),
                 (PartKind.Tent, Item.Tent, new int3(36, Floor, 24)), (PartKind.FurRug, Item.FurRug, new int3(40, Floor, 28)) };
             Entity v = peak.Villager(new int3(28, Floor, 24));
+            em.AddComponentData(v, new Equipment { Coat = true }); // no pico, sem casaco, ele cai de frio
             peak.Stock(Item.Meat, 5);
             peak.Tick();
             float Rots()
@@ -177,7 +190,7 @@ namespace Hearth.Voxels.Tests
                 Assert.AreEqual(PlaceError.None, MechanicsApi.TryPlace(em, kind, at, 0, out Entity part, built: false));
                 peak.Stock(item, 1);
                 for (int i = 0; i < 2000 && !MechanicsSystem.IsBuilt(em, part); i++) { peak.Rest(v); peak.Tick(); }
-                Assert.IsTrue(MechanicsSystem.IsBuilt(em, part), $"{kind} montada");
+                Assert.IsTrue(MechanicsSystem.IsBuilt(em, part), $"{kind} montada: {Doing(em, v)}");
                 if (kind == PartKind.IceBox)
                 {
                     Assert.Greater(Rots(), 0f, "caixa sem gelo não faz nada");
