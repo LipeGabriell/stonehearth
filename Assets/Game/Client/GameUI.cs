@@ -1265,6 +1265,7 @@ namespace Hearth.Client
             UpdateCampSheet();
             UpdateDraftHandles();
             UpdatePatrolMap();
+            UpdateWay(); // EXTRA-2: a ficha do caminho
             UpdateCaptiveBalloons();
             UpdateMeasure(mouse);
             UpdateBulletins();

@@ -372,6 +372,61 @@ namespace Hearth.Voxels.Tests
             yield return Capture("outposts-found-A.png");
         }
 
+        /// <summary>EXTRA-2, a ficha do caminho (specs/mockups/Caminho-B.png, com as peças do guia): a
+        /// linha de carroça de um posto com três pontos, o mapa com os trechos e a rota livre, a
+        /// ficha lateral com cada trecho, o total e a diferença para a rota livre.</summary>
+        [UnityTest, Timeout(900000)]
+        public IEnumerator RouteSheet()
+        {
+            GameBootstrap.AutoStartSeed = 12345;
+            SceneManager.LoadScene("Game");
+            for (int i = 0; i < 4000 && !GameBootstrap.Playing; i++) yield return null;
+            Assert.IsTrue(GameBootstrap.Playing);
+            var em = World.DefaultGameObjectInjectionWorld.EntityManager;
+            var banner = UnityEngine.Object.FindAnyObjectByType<GameBootstrap>().Banner;
+            _scene = new RenderTexture(1600, 900, 24, RenderTextureFormat.ARGB32);
+            _ui = new RenderTexture(1600, 900, 0, RenderTextureFormat.ARGB32);
+            Camera.main.targetTexture = _scene;
+            GameUI.Instance.RenderTo(_ui);
+            var people = new System.Collections.Generic.List<Entity>();
+            using (var q = em.CreateEntityQuery(typeof(Villager)))
+            using (var all = q.ToEntityArray(Allocator.Temp))
+                foreach (Entity v in all) people.Add(v);
+            TerrainContext context = VoxelWorldBootstrap.TerrainContextOf(em);
+            int3 Ground(int dx, int dz) => new int3(banner.x + dx, TerrainGenerator.SurfaceHeight(banner.x + dx, banner.z + dz, context) + 1, banner.z + dz);
+            // No chão de lá: na altura do estandarte o marco ficava no ar (ou na rocha) e nada chegava a ele.
+            Entity post = Outposts.FoundForTests(em, Ground(170, 0), people.GetRange(0, Mathf.Min(3, people.Count)));
+            Assert.AreNotEqual(Entity.Null, post);
+            Outposts.Rename(em, post, "Pedra Funda");
+            Ambushes.Known(em).Add(new OrcRoadKnown { Cell = Ground(85, 0), At = 0 });
+            var points = new System.Collections.Generic.List<int3> { Ground(40, 30), Ground(95, 40), Ground(140, 20) };
+            yield return null;
+            GameUI.Instance.OpenWayForTests("Pedra Funda", Carts.ParkingSpot(em), em.GetComponentData<Outpost>(post).Site, true, post, points);
+            var clock = System.Diagnostics.Stopwatch.StartNew();
+            for (int i = 0; i < 3000 && clock.Elapsed.TotalSeconds < 60; i++)
+            {
+                yield return null;
+                VisualElement sheet = GameUI.Instance.GetComponent<UIDocument>().rootVisualElement.Q("caminho-ficha");
+                if (sheet != null && sheet.Q<Button>("caminho-concluir") != null && sheet.Q<Button>("caminho-concluir").tooltip != "planejando…") break;
+            }
+            for (int i = 0; i < 10; i++) yield return null;
+            VisualElement root = GameUI.Instance.GetComponent<UIDocument>().rootVisualElement;
+            Assert.IsNotNull(root.Q("caminho-ficha"), "the route sheet");
+            Assert.IsNotNull(root.Q("caminho-mapa"), "the map");
+            Assert.IsNotNull(root.Q("trecho-3"), "a line for each stretch");
+            yield return Capture("caminho-B.png");
+
+            // A pé, pelos mesmos pontos: os trechos com passagem, o total e a diferença para a rota livre.
+            GameUI.Instance.OpenWayForTests("Pedra Funda", Carts.ParkingSpot(em), em.GetComponentData<Outpost>(post).Site, false, Entity.Null, points);
+            clock.Restart();
+            for (int i = 0; i < 6000 && clock.Elapsed.TotalSeconds < 120 && root.Q("caminho-diferenca") == null; i++) yield return null;
+            for (int i = 0; i < 10; i++) yield return null;
+            yield return Capture("caminho-B-a-pe.png");
+            var said = new System.Collections.Generic.List<string>();
+            root.Q("caminho-ficha").Query<Label>().ForEach(l => said.Add(l.text));
+            Assert.IsNotNull(root.Q("caminho-diferenca"), $"the difference from the free route, after {clock.Elapsed.TotalSeconds:0} s: {string.Join(" | ", said)}");
+        }
+
         /// <summary>H2-5, Tempo C (specs/mockups/Clima-C.png): the clock in one line and, under it,
         /// the next days in icons and the Secura.</summary>
         [UnityTest, Timeout(600000)]

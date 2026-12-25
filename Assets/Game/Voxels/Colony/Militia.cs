@@ -438,6 +438,7 @@ namespace Hearth.Village
                 if (m.Duty == MilitiaDuty.None || m.Duty == MilitiaDuty.Returning) continue;
                 m.Duty = m.Weapon != MilitiaWeapon.None ? MilitiaDuty.Returning : MilitiaDuty.None;
                 em.SetComponentData(v, m);
+                if (Patrols.MilitiaOnPatrol(em, v)) Patrols.Assign(em, v, 0, false); // EXTRA-2: dispensado, sai da ronda
                 sim?.Muster(v);
                 if (proud) Thoughts.Add(em, v, ThoughtKind.DefendedTheVillage, now);
             }

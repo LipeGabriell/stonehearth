@@ -1,7 +1,7 @@
 # Testes de regressao em copia isolada. Pode rodar com o projeto aberto no editor.
 [CmdletBinding()]
 param(
-    [ValidateSet('construcao','interface','hud','desempenho','h2','arte','nevoa','mundo','medidas','vulcao','eventos','tudo')]
+    [ValidateSet('construcao','interface','hud','desempenho','h2','arte','nevoa','mundo','medidas','vulcao','rota','eventos','tudo')]
     [string]$Grupo = 'construcao',
     # So no h2: 1, 2 ou 3 roda um terco (uns 26 minutos cada, em vez de 80); as tres juntas sao o h2 inteiro.
     [ValidateRange(0,3)][int]$Parte = 0,
@@ -25,6 +25,16 @@ $Cases = switch ($Grupo) {
         'VelocidadeRegraTests'
     }
     'tudo' { '' }
+    # EXTRA-2: a rodada curta da rota por pontos (o h2 e o desempenho inteiros as incluem).
+    'rota' {
+        'RouteTests'
+        'RoutePerformanceTests'
+        'VillagerTests.Assault_'
+        'VillagerTests.Patrols'
+        'VillagerTests.PatrolRoute'
+        'TravelTests'
+        'CartHallTests'
+    }
     # H4-6: só o que a lava, o vulcão, o dragão e o Mago tocam (a rodada curta; o h2 inteiro os inclui).
     'vulcao' {
         'WaterSimulationTests'
@@ -145,6 +155,8 @@ $Cases = switch ($Grupo) {
         'GovernmentTests'
         # H4-4: pântano corrompido (lama, passadiço, resina, mancha, marcos, Miasma, podridão, criaturas, bruxa, receitas, save).
         'SwampTests'
+        # EXTRA-2: rota por pontos (trechos, ponto inalcançável, linha guardada, volta, corte, mudar na estrada, save).
+        'RouteTests'
         # H4-7: eventos mundiais (erupção, surto e semente, dragão errante, migração, meteoros, astrolábio, save em cada fase).
         'WorldEventTests'
     }
@@ -174,6 +186,8 @@ $Cases = switch ($Grupo) {
         'GameDemoCapture.TradesMenu'
         # 0,5×, 1×, 2×, 3× e a pausa, no jogo de verdade.
         'VelocidadeTests'
+        # EXTRA-2: a ficha do caminho (prancha Caminho-B).
+        'GameDemoCapture.RouteSheet'
     }
     'desempenho' {
         'GameScenarioTests.TwelveVillagers_StayWithinTheFrameBudget'
@@ -193,6 +207,8 @@ $Cases = switch ($Grupo) {
         'LavaPerformanceTests'
         # H4-4: o quadro do pântano (criaturas) e a mancha posta em dia nas áreas carregadas.
         'SwampPerformanceTests'
+        # EXTRA-2: planejar 8 trechos de 300 blocos não segura o quadro.
+        'RoutePerformanceTests'
         # H4-7: o segundo dos eventos com a erupção pondo o campo de basalto no chão.
         'WorldEventPerformanceTests'
         # H4-6 Fúria Vulcânica: o ataque furioso com rastro e magma.

@@ -50,6 +50,8 @@ namespace Hearth.Client
         /// <summary>Click the ground: the fighters' rally point.</summary>
         Rally,
         PatrolRoute,
+        /// <summary>EXTRA-2: click the ground for the next point of a group's route (the route sheet is open).</summary>
+        TravelRoute,
         /// <summary>Drag over the tops of walls: a roof alone, in the chosen shape.</summary>
         Roof,
         /// <summary>Click the top of a block (a tower one built): an archer keeps watch there; click a post to take it away.</summary>
@@ -247,6 +249,7 @@ namespace Hearth.Client
             Tool.RemoveWall => "Clique numa parede feita em linha para desmontá-la (o material volta).",
             Tool.Blocks => "Clique para marcar blocos (Ctrl+Z desfaz o último), Enter manda construir.",
             Tool.PatrolRoute => "Clique no chão para adicionar um ponto. Clique nele de novo para remover.",
+            Tool.TravelRoute => "Clique no chão ou no mapa para o próximo ponto do caminho.",
             Tool.Rally => "Clique no chão para marcar o ponto de reunião dos guardas.",
             Tool.Chain => "Clique numa roda dentada e depois na outra para ligar os eixos com uma corrente.",
             Tool.MoveBanner => "Clique em chão firme para levar o estandarte para lá.",
@@ -300,6 +303,11 @@ namespace Hearth.Client
             if (Current == Tool.PatrolRoute && !typing && (k.escapeKey.wasPressedThisFrame || k.enterKey.wasPressedThisFrame))
             {
                 GameUI.Instance?.EndPatrol(k.enterKey.wasPressedThisFrame);
+                return;
+            }
+            if (Current == Tool.TravelRoute && !typing && (k.escapeKey.wasPressedThisFrame || k.enterKey.wasPressedThisFrame))
+            {
+                GameUI.Instance?.EndWay(k.enterKey.wasPressedThisFrame); // EXTRA-2
                 return;
             }
             if (!typing && k.escapeKey.wasPressedThisFrame && GameUI.Instance != null && !GameUI.Instance.Paused && GameUI.Instance.CloseWindow())
@@ -663,6 +671,14 @@ namespace Hearth.Client
                         if (!Nav.IsStandable(ref reader, feet)) { Message = "Escolha um ponto livre."; return; }
                         GameUI.Instance?.AddPatrolPoint(feet);
                     }
+                    break;
+                }
+                case Tool.TravelRoute:
+                {
+                    // EXTRA-2: o chão clicado é o próximo ponto do caminho (a ficha acha o chão de pé perto).
+                    if (_hover.Normal.y != 1) return;
+                    DrawRect(_hover.Voxel, _hover.Voxel);
+                    if (m.leftButton.wasPressedThisFrame && !overUi) GameUI.Instance?.AddWayPoint(feet);
                     break;
                 }
                 case Tool.Rally:
