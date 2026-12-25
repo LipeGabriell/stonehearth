@@ -32,12 +32,17 @@ namespace Hearth.Village
             PartCatalog.Footprint(p.Kind, p.Anchor, p.Orientation, footprint);
             NativeHashMap<int3, Entity> occupied = MechanicsApi.State(em).Occupancy;
             var seen = new HashSet<int3>();
+            // F-003: o telhado e a manivela do poço passam dos lados na altura da cabeça: tira-se água
+            // pela frente ou por trás (os lados, só sem nenhum dos dois livre).
+            int3 front = Directions.RotateOffset(new int3(0, 0, 1), p.Orientation);
+            for (int pass = p.Kind == PartKind.Well ? 0 : 1; pass < 2 && spots.Count == 0; pass++)
             foreach (int3 cell in footprint)
             {
                 if (cell.y != p.Anchor.y) continue; // the object's ground layer
                 foreach (int3 side in Sides)
                 for (int dy = 0; dy >= -1; dy--) // level with it, or a step down
                 {
+                    if (pass == 0 && math.abs(math.dot((float3)side, (float3)front)) < 0.5f) continue;
                     int3 feet = cell + side + new int3(0, dy, 0);
                     if (!seen.Add(feet)) continue;
                     if (!Free(occupied, feet) || !Nav.IsWalkable(ref w, feet)) continue;
@@ -56,6 +61,14 @@ namespace Hearth.Village
                 if (occupied.ContainsKey(feet + new int3(0, h, 0))) return false;
             return true;
         }
+
+        /// <summary>F-003: quem tira água fica este tanto para trás do meio da sua célula (blocos): a
+        /// cabeça e o chapéu não entram no beiral do poço.</summary>
+        public const float WellStandBack = 0.35f;
+
+        /// <summary>Onde exatamente fica quem tira água do poço, na célula de uso (feet), virado para facing.</summary>
+        public static float3 WellStandPoint(int3 feet, int3 facing) =>
+            VillagerBody.Centre(feet) + math.normalizesafe(new float3(feet.x - facing.x, 0f, feet.z - facing.z)) * WellStandBack;
 
         /// <summary>The object's footprint cell nearest a villager's feet: the one to face while working.</summary>
         public static int3 Facing(EntityManager em, Entity part, int3 feet)

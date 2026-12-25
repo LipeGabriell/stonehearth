@@ -292,7 +292,7 @@ namespace Hearth.Voxels.Tests
                 Workplaces.Spots(em, ref reader, well, spots);
                 Assert.Greater(spots.Count, 0, "a free cell beside the well");
                 int3 facing = Workplaces.Facing(em, well, spots[0]);
-                float3 feet = VillagerBody.Centre(spots[0]);
+                float3 feet = Workplaces.WellStandPoint(spots[0], facing); // onde o jogo o põe
                 float3 d = (float3)facing + 0.5f - feet;
                 Entity drawer = ColonySetup.SpawnVillager(em, "Poco", o, Profession.Farmer, 34u);
                 poses.Add((drawer, feet, math.atan2(d.x, d.z), false, false, -1, Entity.Null)); // de pé no lugar de uso
