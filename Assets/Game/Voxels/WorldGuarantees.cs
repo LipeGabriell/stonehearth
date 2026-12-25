@@ -400,7 +400,7 @@ namespace Hearth.Voxels
             if (!Place(PlaceKind.Cradle, out PlanPlace cradle)) return;
             var kinds = new NativeArray<int>(6, Allocator.Temp);
             int each = WorldMeasure.OreEvery * WorldMeasure.OreEvery * Geology.Grain * Geology.Grain * Geology.Grain;
-            Count(cradle, WorldMeasure.OreReach, kinds);
+            Count(cradle, WorldMeasure.OreReach, WorldMeasure.OreEvery, kinds);
             Set(WorldNeed.Coal, kinds[0] * each);
             Set(WorldNeed.Copper, kinds[1] * each);
             Set(WorldNeed.Iron, kinds[2] * each);
@@ -408,16 +408,25 @@ namespace Hearth.Voxels
             Set(WorldNeed.Tin, kinds[4] * each);
             Set(WorldNeed.Silver, kinds[5] * each);
             for (int i = 0; i < 6; i++) kinds[i] = 0;
-            if (Place(PlaceKind.FrozenMassif, out PlanPlace massif)) Count(massif, WorldMeasure.ShallowReach, kinds);
+            if (Place(PlaceKind.FrozenMassif, out PlanPlace massif))
+            {
+                Count(massif, WorldMeasure.ShallowReach, WorldMeasure.OreEvery, kinds);
+                // São poucos bolsões: a amostra pode não cair em nenhum. Aí contam-se todas as colunas.
+                if (kinds[5] == 0)
+                {
+                    each = Geology.Grain * Geology.Grain * Geology.Grain;
+                    Count(massif, WorldMeasure.ShallowReach, 1, kinds);
+                }
+            }
             Set(WorldNeed.ShallowSilver, kinds[5] * each);
             kinds.Dispose();
         }
 
-        void Count(in PlanPlace place, int reach, NativeArray<int> kinds)
+        void Count(in PlanPlace place, int reach, int every, NativeArray<int> kinds)
         {
             int2 lo = (int2)math.floor((place.Centre - place.Radius) / Geology.Cell), hi = (int2)math.floor((place.Centre + place.Radius) / Geology.Cell);
-            for (int z = lo.y; z <= hi.y; z += WorldMeasure.OreEvery)
-            for (int x = lo.x; x <= hi.x; x += WorldMeasure.OreEvery)
+            for (int z = lo.y; z <= hi.y; z += every)
+            for (int x = lo.x; x <= hi.x; x += every)
                 if (math.distance(((float2)new int2(x, z) + 0.5f) * Geology.Cell, place.Centre) <= place.Radius)
                     Geology.CountColumn(new int2(x, z), reach, Ctx, kinds);
         }

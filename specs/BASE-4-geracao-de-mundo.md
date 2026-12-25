@@ -209,9 +209,9 @@ Todo insumo de receita que nenhuma receita faz tem uma linha nesta tabela; o tes
 | Pântano: nenhum fungo tóxico nem erva-de-bruxa | 6 | 6 | 4 | 4 | 0 | 0 |
 | Mago de Fogo e dragão: túnel do ninho fechado | 2 | 5 | 5 | 6 | 8 | 9 |
 | Druida: o espírito sem lugar | 1 | 1 | 2 | 2 | 1 | 2 |
-| Montanhas: prata rasa (P) ou flor-da-neve (G) | 1 | 1 | 0 | 0 | 1 | 1 |
+| Montanhas: nenhuma flor-da-neve | 0 | 0 | 0 | 0 | 1 | 1 |
 | **Mundos com algum objetivo impossível, de 40** | 36 | 36 | 28 | 27 | 22 | 22 |
-| (os mesmos, sem contar a vila de pastores) | 23 | 26 | 12 | 15 | 10 | 12 |
+| (os mesmos, sem contar a vila de pastores) | 22 | 26 | 12 | 15 | 10 | 12 |
 | Defeito menor: pedra de pé dentro da água | 10 | 11 | 8 | 12 | 12 | 13 |
 
 Depois (versão 27), nas mesmas 240 sementes: **0** incompletos. Com as 8 tentativas falhando de propósito, o conserto entregou o mundo inteiro em todas as sementes experimentadas.
