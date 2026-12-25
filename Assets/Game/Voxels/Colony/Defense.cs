@@ -608,7 +608,7 @@ namespace Hearth.Village
         }
 
         /// <summary>
-        /// A villager dies: what they carried drops where they were, their bed and their place as
+        /// A villager dies: what they carried, their tools and gear drop where they were (Belongings), their bed and their place as
         /// mayor are free, a partner is widowed, things they had claimed are let go, and the whole
         /// village mourns for days. Then they are gone.
         /// </summary>
@@ -625,6 +625,7 @@ namespace Hearth.Village
                 Carrying c = em.GetComponentData<Carrying>(v);
                 if (c.Count > 0) StockpileOps.Drop(em, c.Item, c.Count, at);
             }
+            Belongings.Leave(em, v); // a ferramenta do ofício, as armas e a roupa: no chão, ou com o grupo em viagem
             using (var q = em.CreateEntityQuery(typeof(BedOwner)))
             using (var beds = q.ToEntityArray(Allocator.Temp))
                 foreach (Entity bed in beds)

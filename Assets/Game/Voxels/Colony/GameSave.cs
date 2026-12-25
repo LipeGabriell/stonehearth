@@ -107,6 +107,8 @@ namespace Hearth.Village
             public int titlesTold;
             /// <summary>A craftsman lent by a clan: when they go home (0 for a villager of the village).</summary>
             public double lentUntil;
+            /// <summary>O que traz de quem morreu na viagem: item, quantos, item, quantos…</summary>
+            public List<int> comradeGear = new List<int>();
             /// <summary>Mood samples for the trend arrow (0 in older saves: the arrow starts steady).</summary>
             public float moodHourAgo, moodLastSample; public double moodSampledAt;
             /// <summary>H3-4: titles and marks (bits), a strong tradition, the main stats (a child's come from the parents).</summary>
@@ -680,6 +682,8 @@ namespace Hearth.Village
                     vd.assaultHealth = a.LastHealth;
                 }
                 if (em.HasComponent<Lent>(e)) vd.lentUntil = em.GetComponentData<Lent>(e).Until;
+                if (em.HasBuffer<ComradeGear>(e))
+                    foreach (ComradeGear g in em.GetBuffer<ComradeGear>(e, true)) { vd.comradeGear.Add((int)g.Item); vd.comradeGear.Add(g.Count); }
                 if (em.HasComponent<ToolGrade>(e))
                 {
                     ToolGrade tools = em.GetComponentData<ToolGrade>(e);
@@ -1295,6 +1299,11 @@ namespace Hearth.Village
                 var tools = new ToolGrade { IronPickaxe = v.ironPickaxe, IronAxe = v.ironAxe, BlackPickaxe = v.blackPickaxe, BlackAxe = v.blackAxe };
                 em.SetComponentData(e, tools);
                 if (v.lentUntil > 0) em.AddComponentData(e, new Lent { Until = v.lentUntil });
+                if (v.comradeGear != null && v.comradeGear.Count >= 2)
+                {
+                    DynamicBuffer<ComradeGear> load = em.AddBuffer<ComradeGear>(e);
+                    for (int i = 0; i + 1 < v.comradeGear.Count; i += 2) load.Add(new ComradeGear { Item = (Item)v.comradeGear[i], Count = v.comradeGear[i + 1] });
+                }
                 if (v.xpBy != null && v.xpBy.Count > 0)
                 {
                     var kept = new TradeExperience();

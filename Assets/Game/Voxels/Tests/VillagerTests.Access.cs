@@ -159,6 +159,64 @@ namespace Hearth.Voxels.Tests
             Assert.IsFalse(Alchemy.NeedsAsh(_em, field), "canteiro coberto não pede mais");
         }
 
+        /// <summary>Cinza e adubo alquímico no mesmo canteiro: vale o maior (50%), não os dois.</summary>
+        [Test]
+        public void Access_AshAndFertilizerTogether_CountOnlyTheBetterOfTheTwo()
+        {
+            Entity field = _em.CreateEntity(typeof(Field), typeof(FieldCell));
+            _em.SetComponentData(field, new Field { Min = new int3(30, Floor - 1, 20), Size = new int2(4, 1), Crop = Crop.Wheat });
+            DynamicBuffer<FieldCell> cells = _em.GetBuffer<FieldCell>(field);
+            cells.Add(new FieldCell { Stage = CropStage.Growing });
+            cells.Add(new FieldCell { Stage = CropStage.Growing, Ashen = true });
+            cells.Add(new FieldCell { Stage = CropStage.Growing, Fertilized = true });
+            cells.Add(new FieldCell { Stage = CropStage.Growing, Ashen = true, Fertilized = true });
+            FeedAndRest(Villager(new int3(40, Floor, 28)));
+            Tick(20);
+            cells = _em.GetBuffer<FieldCell>(field);
+            Assert.Greater(cells[0].Growth, 0f);
+            Assert.AreEqual(1.25f, cells[1].Growth / cells[0].Growth, 1e-3f, "cinza");
+            Assert.AreEqual(1.5f, cells[2].Growth / cells[0].Growth, 1e-3f, "adubo");
+            Assert.AreEqual(1.5f, cells[3].Growth / cells[0].Growth, 1e-3f, "os dois: só o maior");
+        }
+
+        /// <summary>Morre o único carpinteiro: o serrote fica no chão, alguém o guarda, e outro vira carpinteiro.</summary>
+        [Test]
+        public void Access_TheOnlyCarpenterDies_TheSawIsPickedUp_AndAnotherTakesTheTrade()
+        {
+            Entity carpenter = Villager(new int3(36, Floor, 24), Profession.Carpenter);
+            Entity other = Villager(new int3(26, Floor, 24));
+            int3 feet = _em.GetComponentData<VillagerBody>(carpenter).Feet;
+            Assert.AreEqual(0, Around(Item.Saw));
+            Defense.Die(_em, carpenter, "de febre, sem tratamento");
+            bool there = false;
+            using (var q = _em.CreateEntityQuery(typeof(GroundItem)))
+            using (var all = q.ToComponentDataArray<GroundItem>(Allocator.Temp))
+                foreach (GroundItem g in all) there |= g.Item == Item.Saw && math.distance((float3)g.Cell, (float3)feet) < 3f;
+            Assert.IsTrue(there, "o serrote no chão, onde ele morreu");
+            for (int i = 0; i < 800 && InStock(Item.Saw) == 0; i++) { FeedAndRest(other); Tick(); }
+            Assert.AreEqual(1, InStock(Item.Saw), "recolhido");
+            _em.SetComponentData(other, new ProfessionRequest { Wanted = Profession.Carpenter, Pending = true });
+            for (int i = 0; i < 600 && _em.GetComponentData<Villager>(other).Profession != Profession.Carpenter; i++) { FeedAndRest(other); Tick(); }
+            Assert.AreEqual(Profession.Carpenter, _em.GetComponentData<Villager>(other).Profession);
+        }
+
+        /// <summary>O equipamento também fica: a melhor arma no lugar da de ofício, a armadura, as ferramentas.</summary>
+        [Test]
+        public void Access_AFallenGuard_LeavesTheWeaponsTheArmourAndTheTools()
+        {
+            Entity guard = Villager(new int3(36, Floor, 24), Profession.Guard);
+            Villager who = _em.GetComponentData<Villager>(guard);
+            who.IronSword = true;
+            who.Lantern = true;
+            _em.SetComponentData(guard, who);
+            _em.AddComponentData(guard, new Equipment { Helmet = true, Scales = true, StarBlade = true });
+            _em.SetComponentData(guard, new ToolGrade { IronAxe = true, BlackPickaxe = true });
+            Defense.Die(_em, guard, "não resistiu aos ferimentos, sem tratamento");
+            foreach (Item item in new[] { Item.Sword, Item.Helmet, Item.ScaleArmor, Item.StarBlade, Item.IronAxe, Item.BlackPickaxe, Item.Lantern })
+                Assert.AreEqual(1, Around(item), ItemCatalog.Name(item));
+            Assert.AreEqual(0, Around(Item.WoodenSword), "trocou a de madeira pela de ferro: só uma volta");
+        }
+
         /// <summary>Pedidos no menu, a porta na parede e o portão no chão, de madeira ancestral, só ficam
         /// prontos com as 2 toras de cada um; aguentam o dobro e a lava não os queima.</summary>
         [Test]

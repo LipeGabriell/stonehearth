@@ -40,7 +40,7 @@ namespace Hearth.Village
                 float factor = dry && !cell.NeedsWater ? 1f : WeatherFactor;
                 // H4-7: sob a cinza, metade; o canteiro que ficou sob ela, depois, 25% mais rápido.
                 float ash = AshReach > 0f && field.Size.x > 0 && math.distancesq((float2)field.Ground(i).xz, AshAt) <= AshReach * AshReach ? WorldEventRules.AshGrowth : 1f;
-                cell.Growth += growth * factor * ash * (cell.Ashen ? WorldEventRules.AshBonus : 1f) * (cell.Fertilized ? AlchemyRules.FertilizerGrowth : 1f) * (field.Size.x > 0 ? Tended(field.Ground(i)) : 1f);
+                cell.Growth += growth * factor * ash * Fed(cell) * (field.Size.x > 0 ? Tended(field.Ground(i)) : 1f);
                 if (cell.Growth >= 1f)
                 {
                     cell.Growth = 1f;
@@ -49,6 +49,10 @@ namespace Hearth.Village
                 cells[i] = cell;
             }
         }
+
+        /// <summary>O adubo do canteiro: o alquímico ou a cinza, o maior dos dois (não multiplicam).</summary>
+        static float Fed(in FieldCell cell) =>
+            math.max(cell.Fertilized ? AlchemyRules.FertilizerGrowth : 1f, cell.Ashen ? WorldEventRules.AshBonus : 1f);
 
         /// <summary>H4-5: a sombra da árvore antiga e as fadas (o maior dos dois, não somados).</summary>
         float Tended(int3 ground)

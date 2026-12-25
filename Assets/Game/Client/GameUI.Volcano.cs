@@ -77,6 +77,7 @@ namespace Hearth.Client
             foreach (Entity post in parts)
             {
                 if (em.GetComponentData<MechanicalPart>(post).Kind != PartKind.OfferingPost || em.HasComponent<OfferingTie>(post) || !MechanicsSystem.IsBuilt(em, post)) continue;
+                if (Dragon.BeingLed(em, post)) { body.Add(Cozy.Chip("levando um animal ao poste", Cozy.ChipKind.Info)); break; }
                 Entity post1 = post;
                 body.Add(Cozy.Btn($"Amarrar um animal no poste (Ira −{DragonRules.IreOffering:0} no próximo voo)", () =>
                 {

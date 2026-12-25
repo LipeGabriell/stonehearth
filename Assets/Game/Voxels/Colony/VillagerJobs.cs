@@ -44,6 +44,7 @@ namespace Hearth.Village
                 Visit(v);
                 return;
             }
+            Belongings.Unload(em, v); // o que trouxe de quem morreu na viagem
             // H2-1: a founder at the outpost's marker raises it (or waits there) before anything else.
             if (TryOutpostFounder(v)) return;
             if (LeavingAPost(v)) return;

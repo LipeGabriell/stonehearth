@@ -383,7 +383,7 @@ namespace Hearth.Village
             foreach (Entity e in all)
             {
                 Animal a = em.GetComponentData<Animal>(e);
-                if (a.Yoke == Entity.Null || a.Use == OxUse.Cart) continue; // o da carroça anda com o condutor
+                if (a.Yoke == Entity.Null || a.Use == OxUse.Cart || a.Offered) continue; // o da oferenda (H4-6) segue quem o leva; o da carroça anda com o condutor
                 bool farmer = em.Exists(a.Yoke) && em.HasComponent<Villager>(a.Yoke)
                     && em.GetComponentData<Villager>(a.Yoke).Profession == Profession.Farmer;
                 if (night || !farmer || a.Use != OxUse.Plough) Release(em, e);

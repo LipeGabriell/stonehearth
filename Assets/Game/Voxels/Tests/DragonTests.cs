@@ -232,8 +232,8 @@ namespace Hearth.Voxels.Tests
             for (int i = 0; i < 6; i++) Hearth.Village.Dragon.CrystalMined(em2);
             em2.AddComponentData(Colony.Ensure(em2), new ColonyBanner { Cell = new int3(24, Floor, 24) });
             Assert.AreEqual(PlaceError.None, MechanicsApi.TryPlace(em2, PartKind.OfferingPost, new int3(34, Floor, 20), 0, out Entity post, built: true, check: false));
-            lair2.Animal(new float3(30.5f, Floor, 22.5f));
-            Assert.IsTrue(Hearth.Village.Dragon.TieOffering(em2, post, out string why), why);
+            Entity ewe = lair2.Animal(new float3(30.5f, Floor, 22.5f));
+            Assert.IsTrue(Hearth.Village.Dragon.TieOffering(em2, post, ewe, out string why), why);
             DragonData d2 = lair2.D;
             d2.NextFlight = lair2.Now;
             lair2.SetD(d2);
@@ -460,16 +460,15 @@ namespace Hearth.Voxels.Tests
             Assert.IsNull(PlaceCatalog.Warning(em, PartKind.OfferingPost, at), "dentro do território");
             StringAssert.Contains("fora do território", PlaceCatalog.Warning(em, PartKind.OfferingPost, at + new int3(900, 0, 0)));
             Assert.AreEqual(PlaceError.None, MechanicsApi.TryPlace(em, PartKind.OfferingPost, at, 0, out Entity post, built: false));
-            lair.Animal(new float3(30.5f, Floor, 22.5f));
-            Assert.IsFalse(Hearth.Village.Dragon.TieOffering(em, post, out string why), "por montar, não");
+            Entity sheep = lair.Animal(new float3(20.5f, Floor, 27.5f));
+            Assert.IsFalse(Hearth.Village.Dragon.TieOffering(em, post, sheep, out string why), "por montar, não");
             StringAssert.Contains("pronto", why);
             Entity v = lair.Villager(new int3(28, Floor, 24));
             lair.Stock(Item.OfferingPost, 1);
             for (int i = 0; i < 1500 && !MechanicsSystem.IsBuilt(em, post); i++) { lair.Rest(v); lair.Tick(); }
             Assert.IsTrue(MechanicsSystem.IsBuilt(em, post), "montado");
             em.AddComponentData(v, new TieOrder { Post = post });
-            for (int i = 0; i < 1500 && !em.HasComponent<OfferingTie>(post); i++) { lair.Rest(v); lair.Tick(); }
-            Assert.IsTrue(em.HasComponent<OfferingTie>(post), "o animal amarrado");
+            LeadToThePost(lair, v, sheep, post);
             DragonData d = lair.D;
             d.Ire = 50f;
             d.NextRoutine = double.MaxValue;
@@ -478,6 +477,78 @@ namespace Hearth.Voxels.Tests
             lair.Tick();
             Assert.IsFalse(em.HasComponent<OfferingTie>(post), "ele a levou");
             Assert.AreEqual(50f - DragonRules.IreOffering, lair.D.Ire, 0.5f, "Ira −20");
+        }
+
+        /// <summary>Um passo do mundo com o rebanho andando.</summary>
+        static void Step(Lair lair, Entity v, ref Random random)
+        {
+            lair.Rest(v);
+            lair.Tick();
+            Pens.Wander(lair.Em, Dt, ref random);
+        }
+
+        /// <summary>O animal vai andando ao lado de quem o leva, sem salto, do cercado ao poste.</summary>
+        static void LeadToThePost(Lair lair, Entity v, Entity sheep, Entity post)
+        {
+            EntityManager em = lair.Em;
+            var random = new Random(5);
+            float3 last = em.GetComponentData<Animal>(sheep).Position;
+            float walked = 0f, straight = math.distance(last, (float3)em.GetComponentData<MechanicalPart>(post).Anchor);
+            for (int i = 0; i < 2500 && !em.HasComponent<OfferingTie>(post); i++)
+            {
+                Step(lair, v, ref random);
+                if (!em.Exists(sheep)) break;
+                float3 at = em.GetComponentData<Animal>(sheep).Position;
+                Assert.LessOrEqual(math.distance(at.xz, last.xz), Pens.LedSpeed * Dt + 1e-3f, "anda, não salta");
+                if (em.GetComponentData<Animal>(sheep).Offered) walked += math.distance(at.xz, last.xz);
+                last = at;
+            }
+            Assert.IsTrue(em.HasComponent<OfferingTie>(post), "o animal amarrado");
+            Assert.IsFalse(em.Exists(sheep), "saiu do cercado");
+            Assert.IsFalse(em.HasComponent<TieOrder>(v), "a ordem acabou");
+            Assert.Less(math.distance(last.xz, (float2)em.GetComponentData<MechanicalPart>(post).Anchor.xz), 5f, "chegou ao poste a pé");
+            Assert.Greater(walked, straight * 0.5f, "andou o caminho");
+        }
+
+        /// <summary>No meio do caminho: sem quem o leve, o animal volta ao cercado; salvo e carregado, segue de
+        /// onde estava, com o mesmo aldeão, até o poste.</summary>
+        [Test]
+        public void TheOfferingOnItsWay_GoesHomeIfLetGo_AndGoesOnAfterSaveAndLoad()
+        {
+            using var lair = new Lair("Oferenda a caminho");
+            lair.Dragon.Enabled = false;
+            EntityManager em = lair.Em;
+            var random = new Random(9);
+            var at = new int3(42, Floor, 20);
+            Assert.AreEqual(PlaceError.None, MechanicsApi.TryPlace(em, PartKind.OfferingPost, at, 0, out Entity post, built: true, check: false));
+            Entity sheep = lair.Animal(new float3(20.5f, Floor, 27.5f));
+            Entity v = lair.Villager(new int3(24, Floor, 24));
+            em.AddComponentData(v, new TieOrder { Post = post });
+            Assert.IsTrue(Hearth.Village.Dragon.BeingLed(em, post));
+            bool Halfway(EntityManager m, Entity s) => m.GetComponentData<Animal>(s).Offered && m.GetComponentData<Animal>(s).Position.x > 27f;
+            for (int i = 0; i < 2000 && !Halfway(em, sheep); i++) Step(lair, v, ref random);
+            Assert.IsTrue(Halfway(em, sheep), "a caminho");
+            // Largado: volta andando ao cercado.
+            em.RemoveComponent<TieOrder>(v);
+            Pen pen = em.GetComponentData<Pen>(em.GetComponentData<Animal>(sheep).Pen);
+            for (int i = 0; i < 400 && !pen.Contains(em.GetComponentData<Animal>(sheep).Position); i++) Step(lair, v, ref random);
+            Assert.IsTrue(pen.Contains(em.GetComponentData<Animal>(sheep).Position), "de volta ao cercado");
+            Assert.IsFalse(em.GetComponentData<Animal>(sheep).Offered);
+            // De novo, e salvo no meio.
+            em.AddComponentData(v, new TieOrder { Post = post });
+            for (int i = 0; i < 2000 && !Halfway(em, sheep); i++) Step(lair, v, ref random);
+            float3 mid = em.GetComponentData<Animal>(sheep).Position;
+            var dto = UnityEngine.JsonUtility.FromJson<GameSave.ColonyDto>(UnityEngine.JsonUtility.ToJson(GameSave.Capture(em)));
+            using var after = new Lair("Depois da oferenda");
+            after.Dragon.Enabled = false;
+            GameSave.RestoreColony(after.Em, dto);
+            after.Dragon.Enabled = false;
+            Entity v2 = ColonyLog.Find(after.Em, em.GetComponentData<Villager>(v).Id);
+            Assert.IsTrue(after.Em.HasComponent<TieOrder>(v2), "a ordem");
+            TieOrder order = after.Em.GetComponentData<TieOrder>(v2);
+            Assert.IsTrue(after.Em.Exists(order.Animal) && after.Em.GetComponentData<Animal>(order.Animal).Yoke == v2, "a corda");
+            Assert.AreEqual(mid.x, after.Em.GetComponentData<Animal>(order.Animal).Position.x, 1e-3f, "no lugar onde estava");
+            LeadToThePost(after, v2, order.Animal, order.Post);
         }
 
         /// <summary>O crânio: o menu diz por que não há (dragão vivo, ou fugido); morto o dragão, é montado e
