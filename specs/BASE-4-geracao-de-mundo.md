@@ -200,20 +200,32 @@ Todo insumo de receita que nenhuma receita faz tem uma linha nesta tabela; o tes
 
 ### Antes (versão 26): em quantos mundos cada coisa faltava
 
-40 sementes (1 a 40) por combinação, 240 mundos, contados com a mesma tabela. **204 de 240** tinham alguma linha abaixo do mínimo; em **171** havia objetivo de fato impossível (sem contar pedra molhada, lama e fungo abaixo do mínimo, que não impedem nada; "ruínas" quer dizer sem descida a pé para as seis tábuas: só cavando). Deserto, frio e lugar inválido da planta: **0 de 240** em qualquer combinação; o deserto e o frio passavam por sorte do ruído, sem nada que os garantisse.
+40 sementes (1 a 40) por combinação, 240 mundos, contados no Unity com a mesma tabela. Em **167 de 240** havia objetivo impossível. Deserto, frio e lugar inválido da planta: **0 de 240**; o deserto e o frio saíam sempre, mas por sorte do ruído, sem nada que os garantisse. "Ruínas" quer dizer menos de seis (uma por tábua) com descida a pé: as outras, só cavando até elas.
 
 | Objetivo impossível por falta de | Pequeno, Platôs | Pequeno, Natural | Médio, Platôs | Médio, Natural | Grande, Platôs | Grande, Natural |
 | --- | --- | --- | --- | --- | --- | --- |
-| Base: vila de pastores (o gado) | 33 | 28 | 23 | 21 | 16 | 14 |
-| Cavernas: 6 ruínas com descida a pé (as tábuas) | 20 | 20 | 2 | 4 | 1 | 1 |
+| Base: vila de pastores (a única fonte de gado) | 33 | 28 | 23 | 19 | 17 | 14 |
+| Cavernas: 6 ruínas com descida a pé | 20 | 20 | 2 | 4 | 1 | 1 |
 | Pântano: nenhum fungo tóxico nem erva-de-bruxa | 6 | 6 | 4 | 4 | 0 | 0 |
-| Mago de Fogo e dragão: túnel do ninho fechado | 2 | 5 | 5 | 6 | 8 | 9 |
-| Druida: o espírito sem lugar | 1 | 1 | 2 | 2 | 1 | 2 |
+| Mago de Fogo e dragão: túnel do ninho enterrado | 2 | 5 | 5 | 6 | 7 | 9 |
+| Druida: o espírito sem lugar | 1 | 1 | 1 | 1 | 1 | 2 |
 | Montanhas: nenhuma flor-da-neve | 0 | 0 | 0 | 0 | 1 | 1 |
-| **Mundos com algum objetivo impossível, de 40** | 36 | 36 | 28 | 27 | 22 | 22 |
-| (os mesmos, sem contar a vila de pastores) | 22 | 26 | 12 | 15 | 10 | 12 |
-| Defeito menor: pedra de pé dentro da água | 10 | 11 | 8 | 12 | 12 | 13 |
+| **Mundos com algum objetivo impossível, de 40** | **36** | **36** | **28** | **25** | **21** | **21** |
+| Os mesmos, sem contar a vila de pastores | 22 | 26 | 11 | 14 | 9 | 12 |
+| Defeito menor: pedra de pé dentro da água | 10 | 11 | 7 | 11 | 11 | 12 |
 
-Depois (versão 27), nas mesmas 240 sementes: **0** incompletos. Com as 8 tentativas falhando de propósito, o conserto entregou o mundo inteiro em todas as sementes experimentadas.
+Defeito menor também: cabra-montês quase nenhuma no maciço (0 ou 1) nas 5 sementes olhadas de cada combinação; a pele grossa ainda vinha do urso e dos lobos.
 
-@@TEMPOS@@
+### Depois (versão 27)
+
+Nas mesmas 240 sementes, **0** incompletos, com o mesmo número de plantas refeitas de antes (10 a 12 no Pequeno e no Médio, 5 no Grande). Com as 8 tentativas falhando de propósito, o conserto entregou o mundo inteiro nas 24 combinações do teste (sementes 7 e 42, com e sem os empurrões da planta).
+
+Tempo do mapa (média de 40 sementes, em ms, com a máquina dividida com outras rodadas, por isso a variação para os dois lados):
+
+| | Pequeno, Platôs | Pequeno, Natural | Médio, Platôs | Médio, Natural | Grande, Platôs | Grande, Natural |
+| --- | --- | --- | --- | --- | --- | --- |
+| Versão 26 | 1001 | 938 | 2804 | 2108 | 3899 | 3668 |
+| Versão 27 | 887 | 1186 | 2506 | 2457 | 4185 | 4790 |
+| Dos quais uma conta das garantias | 106 | 147 | 205 | 204 | 342 | 428 |
+
+O conserto, quando é preciso, custa as 8 tentativas e mais uma: 6 a 9 s no Pequeno, 12 a 26 s no Médio e 23 a 39 s no Grande.
