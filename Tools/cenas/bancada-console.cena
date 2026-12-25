@@ -1,6 +1,8 @@
 # A própria bancada: o console do F10 com a ajuda e um comando, e a etiqueta na tela de mundos.
 mundo semente=12345
 esperar 3s
+estado
+painel-f9 12h
 console ajuda
 esperar 2s
 capturar console.png

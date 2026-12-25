@@ -8,7 +8,7 @@ esperar 4s
 capturar sinais.png
 evento fase=evento
 velocidade x=4
-esperar ate=meteoros max=90s
+esperar ate=meteoros max=60s
 velocidade x=1
 carregar em=meteoro1 raio=3
 esperar carregar

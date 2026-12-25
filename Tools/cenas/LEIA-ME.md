@@ -29,7 +29,7 @@ Com a bancada ligada, **F10** abre o console. Nele:
 
 O "aqui" é o ponto sob o cursor no momento em que o console abriu. Para trocar o "aqui", aperte F10 com o cursor noutro lugar. A paleta de botões roda os comandos mais usados sobre esse ponto.
 
-Todo comando que muda o mundo deixa nele a marca **mundo de testes**. A marca vai no save (`benchWorld` em colony.json, `test` em meta.json) e aparece como uma etiqueta na tela de mundos. Os comandos de leitura, `camera` e `corte` não marcam.
+Todo comando que muda o mundo deixa nele a marca **mundo de testes**. A marca vai no save (`benchWorld` em colony.json, `test` em meta.json) e aparece como uma etiqueta na tela de mundos. Os comandos de leitura, `camera`, `corte` e `ver-tudo` não marcam. Usar qualquer botão do painel F9 marca do mesmo jeito.
 
 ## Formato de um comando
 
@@ -178,6 +178,8 @@ Um comando por linha. Linhas em branco e linhas que começam com `#` são ignora
 - `ficha [quem=]`: a ficha de um aldeão.
 - `console [linha]`: abre o console do F10 e roda a linha nele. `console` de novo fecha. `tela-mundos`: a tela de mundos com um mundo limpo e um de testes, de mentira.
 
+- Nas cenas, a câmera fica na altura do lugar pedido. No jogo, ela desce à altura do gerador, que não conhece o cone do vulcão.
+- `painel-f9 <botão>`: aperta um botão do painel F9 pelo texto (por exemplo, `12h`).
 - `pausa-de-perigo sim`: deixa o aviso de perigo pausar o jogo, como para o jogador. Sem isso, o corredor anota o aviso no log, tira o cartão e segue na velocidade do roteiro.
 
 O "aqui" de cada linha é onde a câmera olha naquele momento. Um comando recusado não para a cena: a recusa fica anotada no log. Um erro do próprio jogo no log também não para a cena: ele vai para o `erros.txt` dela.

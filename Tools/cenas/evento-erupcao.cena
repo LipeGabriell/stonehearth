@@ -5,7 +5,7 @@ hora h=12
 evento tipo=erupcao fase=sinais
 carregar em=cratera raio=8 camadas=2
 esperar carregar
-camera olhar=vulcao de=leste dist=60 distancia=170 giro=270 inclinacao=30
+camera olhar=cratera distancia=190 giro=270 inclinacao=35
 esperar 5s
 capturar erupcao-sinais.png
 evento fase=evento
@@ -13,7 +13,7 @@ velocidade x=3
 esperar 20s
 capturar erupcao.png
 hora h=12
-camera olhar=cratera distancia=110 giro=270 inclinacao=40
+camera olhar=cratera distancia=80 giro=270 inclinacao=50
 esperar 5s
 capturar erupcao-perto.png
 despejar estado.txt

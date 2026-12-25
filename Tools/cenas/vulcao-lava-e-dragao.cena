@@ -5,10 +5,10 @@ ver-tudo sim
 hora h=12
 carregar em=cratera raio=8 camadas=2
 esperar carregar
-camera olhar=vulcao de=leste dist=60 distancia=170 giro=270 inclinacao=30
+camera olhar=cratera distancia=190 giro=270 inclinacao=35
 esperar 5s
 capturar vulcao.png
-camera olhar=cratera distancia=90 giro=270 inclinacao=50
+camera olhar=cratera distancia=60 giro=270 inclinacao=55
 esperar 3s
 capturar cratera.png
 aldeoes n=2 em=vulcao
@@ -19,7 +19,7 @@ esperar 8s
 camera olhar=dragao distancia=40 inclinacao=25 seguir=sim
 esperar 4s
 capturar dragao-voando.png
-dragao estado=pousado em=vulcao de=norte dist=10
+dragao estado=pousado em=vulcao de=norte dist=16
 camera olhar=dragao distancia=30 giro=30 inclinacao=12
 esperar 6s
 capturar dragao-pousado.png

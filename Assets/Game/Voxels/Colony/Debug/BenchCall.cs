@@ -273,8 +273,10 @@ namespace Hearth.Village
                         DynamicBuffer<MeteorCrater> craters = Meteors.Craters(Em);
                         if (craters.Length == 0) throw new BenchError("Nenhuma cratera de meteoro.");
                         // As que já caíram primeiro (meteoroN = a N-ésima caída; sem nenhuma caída, a N-ésima marcada).
-                        for (int i = 0, seen = 0; i < craters.Length; i++)
-                            if (craters[i].Fallen && ++seen == index) return Ground(craters[i].Column);
+                        var fallen = new List<MeteorCrater>();
+                        for (int i = 0; i < craters.Length; i++) if (craters[i].Fallen) fallen.Add(craters[i]);
+                        fallen.Sort((a, b) => a.FallAt.CompareTo(b.FallAt));
+                        if (fallen.Count > 0) return Ground(fallen[math.clamp(index - 1, 0, fallen.Count - 1)].Column);
                         return Ground(craters[math.clamp(index - 1, 0, craters.Length - 1)].Column);
                     }
             }

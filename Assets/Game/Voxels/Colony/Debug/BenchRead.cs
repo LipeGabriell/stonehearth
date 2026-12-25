@@ -59,7 +59,7 @@ namespace Hearth.Village
             foreach (Entity e in BenchCall.All<TravelGroup>(c.Em))
             {
                 TravelGroup g = c.Em.GetComponentData<TravelGroup>(e);
-                sb.Append($"{g.Faction} {g.Errand}: {g.State}, {g.Progress * 100f:0}%{(g.Blocked ? " BLOQUEADA" : "")}{(g.Asleep ? " dormindo" : "")}, de {g.From} a {g.To}\n");
+                sb.Append($"{g.Faction} {g.Errand}: {g.State}, passo {g.Progress:0}{(g.Blocked ? " BLOQUEADA" : "")}{(g.Asleep ? " dormindo" : "")}, de {g.From} a {g.To}\n");
             }
             return sb.Length == 0 ? "(nenhuma)" : sb.ToString().TrimEnd();
         }

@@ -35,6 +35,7 @@ namespace Hearth.Client
             {
                 if (rig == null) return;
                 rig.Follow = null;
+                rig.HoldHeight = DebugBench.HoldCameraHeight;
                 rig.JumpTo(new Vector3(at.x + 0.5f, at.y, at.z + 0.5f));
                 rig.SetView(float.IsNaN(yaw) ? rig.Yaw : yaw, float.IsNaN(pitch) ? rig.Pitch : pitch, float.IsNaN(dist) ? rig.Distance : dist);
             };

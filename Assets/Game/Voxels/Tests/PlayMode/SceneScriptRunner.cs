@@ -41,6 +41,7 @@ namespace Hearth.Voxels.Tests
         {
             yield return Close();
             DebugBench.Enabled = false;
+            DebugBench.HoldCameraHeight = false;
             DebugBench.OutputDir = null;
         }
 
@@ -112,6 +113,7 @@ namespace Hearth.Voxels.Tests
             _speed = 1f;
             _dangerPauses = false;
             DebugBench.LastSpot = null;
+            DebugBench.HoldCameraHeight = true;
             string[] lines = File.ReadAllLines(path);
             bool started = false;
             var clock = System.Diagnostics.Stopwatch.StartNew();
@@ -179,6 +181,22 @@ namespace Hearth.Voxels.Tests
                         yield return null;
                         Note($"{line} → ok");
                         continue;
+                    case "painel-f9":
+                        {
+                            // painel-f9 <botão>: abre o painel F9 e aperta o botão com esse texto, como o jogador.
+                            string wanted = line.Substring(words[0].Length).Trim();
+                            GameUI.Instance.SendMessage("ToggleDev");
+                            yield return null;
+                            Button button = null;
+                            GameUI.Instance.GetComponent<UIDocument>().rootVisualElement.Query<Button>().ForEach(b => { if (b.text == wanted) button = b; });
+                            if (button != null)
+                                using (var press = NavigationSubmitEvent.GetPooled()) { press.target = button; button.SendEvent(press); }
+                            else result.Failed++;
+                            yield return null;
+                            GameUI.Instance.SendMessage("ToggleDev");
+                            Note($"{line} → {(button != null ? "apertado" : "RECUSADO: não há esse botão")}; mundo de testes: {DebugBench.Marked(em)}");
+                            continue;
+                        }
                     case "tela-mundos":
                         // A tela de mundos com um mundo limpo e um de testes de mentira, para ver a etiqueta.
                         GameUI.Instance.ShowWorlds(new List<GameUI.WorldSlot>

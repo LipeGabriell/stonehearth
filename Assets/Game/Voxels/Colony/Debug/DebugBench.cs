@@ -64,6 +64,8 @@ namespace Hearth.Village
         // Postos pelo cliente (câmera, clima na tela); sem cliente (testes EditMode), ficam nulos
         // e os comandos que dependem deles dizem isso.
 
+        /// <summary>As cenas prendem a câmera na altura do lugar pedido; no console, ela segue o chão como sempre.</summary>
+        public static bool HoldCameraHeight;
         /// <summary>Câmera: foco, giro, inclinação, distância (NaN = manter).</summary>
         public static Action<float3, float, float, float> CameraHook;
         /// <summary>Seguir um ponto que anda (null: parar de seguir).</summary>
