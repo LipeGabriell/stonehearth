@@ -444,7 +444,7 @@ namespace Hearth.Client
                         DefenseRules r = Defense.Rules(Em);
                         r.Alert = !r.Alert;
                         Defense.SetRules(Em, r);
-                        ToolController.Instance.Message = r.Alert ? "Alerta: quem não luta vai para debaixo de um teto." : "Alerta encerrado: todos voltam à rotina.";
+                        ToolController.Instance.Message = r.Alert ? "Alerta: quem não luta procura abrigo." : "Alerta encerrado: todos voltam à rotina.";
                         OpenSubmenu("defesa");
                     }, rules.Alert ? "Encerra o alerta e deixa os moradores voltarem à rotina." : "Durante um ataque, moradores que não lutam procuram abrigo.");
                     foreach ((string label, Stance stance, string tip) in new[]

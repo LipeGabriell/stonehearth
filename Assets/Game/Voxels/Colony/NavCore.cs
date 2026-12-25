@@ -91,6 +91,15 @@ namespace Hearth.Village
             return false;
         }
 
+        /// <summary>Um bloco de verdade onde ficaria o corpo. O andaime não conta: é uma armação aberta, e
+        /// quem sobe ou desce por fora dela passa por dentro da coluna.</summary>
+        public static bool WalledUp(ref VoxelReader w, int3 feet)
+        {
+            for (int h = 0; h < Body; h++)
+                if (w.IsStructural(feet + new int3(0, h, 0))) return true;
+            return false;
+        }
+
         public static bool IsWalkable(ref VoxelReader w, int3 feet) => IsStandable(ref w, feet) && !InObject(ref w, feet);
 
         static bool IsGoal(int3 cell, NativeArray<int3> goals)

@@ -850,6 +850,7 @@ namespace Hearth.Voxels.Tests
             double now = WorldTime.DayLength * 0.4;
             em.SetComponentData(colony, new WorldTime { Seconds = now });
             animals.Update();
+            double cpu = MedidaDeTempo.ProcessadorMs();
             var watch = System.Diagnostics.Stopwatch.StartNew();
             for (int f = 0; f < frames; f++)
             {
@@ -859,9 +860,10 @@ namespace Hearth.Voxels.Tests
                 animals.Update();
             }
             watch.Stop();
+            cpu = MedidaDeTempo.ProcessadorMs() - cpu;
             double average = watch.Elapsed.TotalMilliseconds / frames;
             UnityEngine.Debug.Log($"Rebanho, 40 animais: {average:0.0000} ms por quadro em média.");
-            Assert.Less(average, 0.3, "average per frame");
+            MedidaDeTempo.Conferir("o rebanho de 40 animais por quadro", average, cpu / frames, 0.3, 0, 0, frames);
         }
     }
 }

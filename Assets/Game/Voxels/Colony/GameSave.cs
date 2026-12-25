@@ -1108,7 +1108,7 @@ namespace Hearth.Village
             {
                 foreach (LogDto m in dto.messages)
                 {
-                    var text = new FixedString128Bytes();
+                    var text = new FixedString512Bytes();
                     text.CopyFromTruncated(m.text ?? "");
                     em.GetBuffer<ColonyMessage>(colony).Add(new ColonyMessage
                     {
@@ -1120,7 +1120,7 @@ namespace Hearth.Village
             {
                 foreach (string line in dto.log) // an older save: plain lines
                 {
-                    var text = new FixedString128Bytes();
+                    var text = new FixedString512Bytes();
                     text.CopyFromTruncated(line);
                     em.GetBuffer<ColonyMessage>(colony).Add(new ColonyMessage { Text = text, Time = dto.time });
                 }

@@ -687,7 +687,7 @@ namespace Hearth.Client
                     if (!ConstructionApi.TryWallAt(Em, _hover.Voxel, out WallSegment wall, out _)) { Message = "Clique numa parede feita com a ferramenta Parede."; break; }
                     PlanCheck check = ConstructionApi.SubmitRemoveWall(Em, wall, out _);
                     Message = check.Ok ? "A parede vai ser desmontada; o material volta para o estoque."
-                        : check.Problem == PlanProblem.Floating ? "Não dá: algo apoiado nela ficaria no ar." : "Não deu para desmontar: " + check;
+                        : check.Problem == PlanProblem.Floating ? "Não dá para tirar esta parede, porque algo apoiado nela ficaria no ar." : "Não deu para desmontar: " + check;
                     Sounds.Ui(check.Ok ? "confirm" : "error", 0.45f);
                     break;
                 }
@@ -735,7 +735,7 @@ namespace Hearth.Client
                         if (!Em.HasBuffer<TreePlantOrder>(colony)) Em.AddBuffer<TreePlantOrder>(colony);
                         Em.GetBuffer<TreePlantOrder>(colony).Add(new TreePlantOrder { Spot = feet });
                         int saplings = Colony.Stock(Em).Get(Item.Sapling);
-                        Message = saplings > 0 ? "Cova marcada: um fazendeiro experiente planta a muda." : "Cova marcada (sem mudas no estoque: corte árvores para ter mudas).";
+                        Message = saplings > 0 ? "Cova marcada: um fazendeiro experiente planta a muda." : "Cova marcada, mas não há mudas no estoque. Corte árvores para conseguir algumas.";
                         Sounds.Ui("confirm", 0.4f);
                     }
                     break;
@@ -773,7 +773,7 @@ namespace Hearth.Client
                                 PartKind was = fixtures[there].Kind;
                                 fixtures.RemoveAt(there);
                                 History.End(Em);
-                                Message = $"{Capital(PartCatalog.Name(was))} tirada do projeto.";
+                                Message = $"Saiu do projeto: {PartCatalog.Name(was)}.";
                                 Sounds.Ui("click", 0.4f);
                                 break;
                             }
@@ -786,7 +786,7 @@ namespace Hearth.Client
                             }
                             fixtures.Add(new SiteFixture { Kind = PlaceKind, Anchor = spot, Orientation = Orientation, Style = StyleInHand });
                             History.End(Em);
-                            Message = $"{Capital(PartCatalog.Name(PlaceKind))} no projeto da casa: os aldeões fazem e põem quando ela ficar pronta.";
+                            Message = $"{Capital(PartCatalog.Name(PlaceKind))} no projeto. Os aldeões fazem e colocam quando a casa ficar pronta.";
                             Sounds.Ui("place", 0.45f);
                         }
                         break;
@@ -801,14 +801,14 @@ namespace Hearth.Client
                         if (PartCatalog.CoinCost(PlaceKind) > 0)
                         {
                             placed = Spending.PlaceBought(Em, PlaceKind, feet, Orientation, out _, out string why);
-                            Message = placed ? $"{Capital(PartCatalog.Name(PlaceKind))} encomendada ({PartCatalog.CoinCost(PlaceKind)} moedas): os aldeões trazem a pedra e montam."
+                            Message = placed ? $"Encomenda feita por {PartCatalog.CoinCost(PlaceKind)} moedas: {PartCatalog.Name(PlaceKind)}. Os aldeões trazem a pedra e montam."
                                              : "Não deu: " + why + ".";
                         }
                         else
                         {
                             PlaceError error = MechanicsApi.TryPlace(Em, PlaceKind, feet, Orientation, out _, built: false, style: StyleInHand);
                             placed = error == PlaceError.None;
-                            Message = placed ? $"{PartCatalog.Name(PlaceKind)} planejada: os aldeões trazem o material."
+                            Message = placed ? $"No projeto: {PartCatalog.Name(PlaceKind)}. Os aldeões trazem o material."
                                 : error == PlaceError.OnePerPlace ? "Já há uma mesa do prefeito neste lugar." : "Não cabe aqui (" + error + ").";
                         }
                         Sounds.Ui(placed ? "place" : "error", 0.45f);

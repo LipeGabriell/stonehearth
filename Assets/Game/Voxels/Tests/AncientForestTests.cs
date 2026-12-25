@@ -854,7 +854,7 @@ namespace Hearth.Voxels.Tests
             // Curar a terra espera o pântano (H4-4).
             Entity v = em.CreateEntity(typeof(Villager), typeof(VillagerBody));
             em.AddComponentData(v, new Druid { Vigor = 100f });
-            StringAssert.Contains("H4-4", Druids.Cannot(em, v, DruidPower.HealLand, true));
+            StringAssert.Contains("não tem pântano", Druids.Cannot(em, v, DruidPower.HealLand, true));
 
             // Nenhum poder muda máquina, oficina ou receita.
             int recipes = Recipes.All.Length;

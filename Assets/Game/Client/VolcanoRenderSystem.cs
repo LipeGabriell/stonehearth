@@ -82,7 +82,11 @@ namespace Hearth.Client
         /// <summary>A raiz da asa direita no modelo (voxels do estudo; a esquerda em -x), como em h4.py.</summary>
         static readonly Vector3 WingRoot = new Vector3(11f, 27f, 5f);
         /// <summary>Onde sai o fogo: a boca do Rubro (voxels do estudo).</summary>
-        static readonly Vector3 Mouth = new Vector3(0f, 32f, 50f);
+        public static readonly Vector3 Mouth = new Vector3(0f, 32f, 50f);
+
+        /// <summary>Um ponto do modelo do dragão (voxels do estudo) no mundo.</summary>
+        public static Vector3 DragonPoint(Vector3 position, float heading, Vector3 voxels) =>
+            position + Quaternion.Euler(0f, heading * Mathf.Rad2Deg, 0f) * (voxels * V * DragonScale);
 
         static void Box(Vector3 at, Quaternion turn, Vector3 size, Color color, bool glow = false) =>
             CubeFx.Add(Matrix4x4.TRS(at, turn, size), color, glow);

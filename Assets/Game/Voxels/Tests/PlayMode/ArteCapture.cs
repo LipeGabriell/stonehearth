@@ -51,7 +51,7 @@ namespace Hearth.Voxels.Tests
             for (int i = 0; i < 4000 && !GameBootstrap.Playing; i++) yield return null;
             Assert.IsTrue(GameBootstrap.Playing, "the game started");
             EntityManager em = World.DefaultGameObjectInjectionWorld.EntityManager;
-            Colony.SetClock(em, new ColonyClock { TimeScale = 0f });
+            Estudio.PararVila(em);
             {
                 // Meio-dia, para a luz não mudar entre as capturas.
                 Entity colony = Colony.Ensure(em);
@@ -203,7 +203,7 @@ namespace Hearth.Voxels.Tests
             for (int i = 0; i < 4000 && !GameBootstrap.Playing; i++) yield return null;
             Assert.IsTrue(GameBootstrap.Playing, "the game started");
             EntityManager em = World.DefaultGameObjectInjectionWorld.EntityManager;
-            Colony.SetClock(em, new ColonyClock { TimeScale = 0f });
+            Estudio.PararVila(em);
             {
                 Entity colony = Colony.Ensure(em);
                 WorldTime noon = em.GetComponentData<WorldTime>(colony);
@@ -273,12 +273,16 @@ namespace Hearth.Voxels.Tests
             }
 
             // As criaturas, desenhadas à mão a cada quadro.
+            bool fury = false; // as brasas da Fúria nos dois Rubros
             var drawer = new GameObject("ArteH4").AddComponent<Drawer>();
             drawer.Draw = () =>
             {
                 float t = Time.time;
-                VolcanoRenderSystem.Dragon(new DragonData { Set = true, Position = At(30f, 0f, 12f), Heading = math.PI / 2f, State = DragonState.Sleeping }, t);
-                VolcanoRenderSystem.Dragon(new DragonData { Set = true, Position = At(54f, 2f, 14f), Heading = 0f, State = DragonState.Flying }, t);
+                var landed = new DragonData { Set = true, Position = At(30f, 0f, 12f), Heading = math.PI / 2f, State = DragonState.Sleeping };
+                var flying = new DragonData { Set = true, Position = At(54f, 2f, 14f), Heading = 0f, State = DragonState.Flying };
+                VolcanoRenderSystem.Dragon(landed, t);
+                VolcanoRenderSystem.Dragon(flying, t);
+                if (fury) { DragonFuryRenderSystem.ScaleFire(landed, t); DragonFuryRenderSystem.ScaleFire(flying, t); }
                 for (int k = 0; k < 3; k++)
                 {
                     Vector3 p = At(1.5f + k * 2f, 1.2f + (k % 2) * 0.4f, 25.5f);
@@ -338,6 +342,10 @@ namespace Hearth.Voxels.Tests
                 yield return Shot(At(10f, 1.5f, 14.5f), 160f, 20f, 18f, "arte-h4-formas-druida.png");
                 yield return Shot(At(28f, 3f, 8f), 145f, 22f, 26f, "arte-h4-dragao-terra.png");
                 yield return Shot(At(50f, 3f, 10f), 160f, 35f, 30f, "arte-h4-dragao-asas.png");
+                fury = true;
+                yield return Shot(At(28f, 3f, 8f), 145f, 22f, 26f, "arte-h4-dragao-furia-terra.png");
+                yield return Shot(At(50f, 3f, 10f), 160f, 35f, 30f, "arte-h4-dragao-furia-asas.png");
+                fury = false;
                 yield return Shot(At(10f, 1f, 28.5f), 170f, 20f, 18f, "arte-h4-fauna-floresta.png");
                 yield return Shot(At(48f, 2f, 30.5f), 180f, 20f, 20f, "arte-h4-espiritos.png");
                 yield return Shot(At(28f, 3f, 23f), 200f, 22f, 24f, "arte-h4-guardiao.png");

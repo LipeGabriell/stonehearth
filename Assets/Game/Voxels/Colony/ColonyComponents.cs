@@ -773,7 +773,8 @@ namespace Hearth.Village
     [InternalBufferCapacity(0)]
     public struct ColonyMessage : IBufferElementData
     {
-        public FixedString128Bytes Text;
+        /// <summary>Up to 509 bytes: 125 cut the long warnings in the middle.</summary>
+        public FixedString512Bytes Text;
         public double Time;
         public MessageKind Kind;
         public bool HasAt;
@@ -821,7 +822,7 @@ namespace Hearth.Village
             double time = 0;
             using (var timeQuery = em.CreateEntityQuery(typeof(WorldTime)))
                 if (!timeQuery.IsEmpty) time = timeQuery.GetSingleton<WorldTime>().Seconds;
-            var fixedText = new FixedString128Bytes();
+            var fixedText = new FixedString512Bytes();
             fixedText.CopyFromTruncated(text);
             log.Add(new ColonyMessage
             {
