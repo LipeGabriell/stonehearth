@@ -235,6 +235,10 @@ namespace Hearth.Village
         public bool ScaleVest;
         /// <summary>H4-7: a lâmina estelar do Guarda (ataque 6,5); não se gasta.</summary>
         public bool StarBlade;
+        /// <summary>H4-6: a espada de aço negro do Guarda (ataque 5,5), no lugar da de ferro.</summary>
+        public bool BlackSword;
+        /// <summary>H4-6: a flecha de obsidiana do Arqueiro (+1 de ataque): gasta no ataque de vila em que lutou.</summary>
+        public bool ObsidianArrow;
     }
 
     /// <summary>The numbers of the fights.</summary>
@@ -269,8 +273,36 @@ namespace Hearth.Village
             Professions.Fights(p) ? Reach(p, better) : Druids.Fights(em, v) ? MeleeReach : Militia.Reach(Militia.Of(em, v).Weapon);
 
         public static float AttackOf(EntityManager em, Entity v, Profession p, bool better) =>
-            Professions.Fights(p) ? (p == Profession.Guard && Meteors.HasStarBlade(em, v) ? WorldEventRules.StarBladeAttack : Attack(p, better)) // H4-7: a lâmina estelar
+            Professions.Fights(p) ? Armed(em, v, p, better)
             : Druids.Fights(em, v) ? Druids.Attack(em, v, p, better) : Militia.Attack(em, v);
+
+        /// <summary>O ataque do ofício com a arma que ele tem: a lâmina estelar (H4-7), a espada de aço negro e
+        /// a flecha de obsidiana (H4-6).</summary>
+        public static float Armed(Profession p, bool better, in Equipment gear) =>
+            p == Profession.Guard && gear.StarBlade ? WorldEventRules.StarBladeAttack
+            : p == Profession.Guard && gear.BlackSword ? VolcanoRecipes.BlackSwordAttack
+            : Attack(p, better) + (p == Profession.Archer && gear.ObsidianArrow ? VolcanoRecipes.ArrowAttack : 0f);
+
+        public static float Armed(EntityManager em, Entity v, Profession p, bool better) =>
+            Armed(p, better, em.HasComponent<Equipment>(v) ? em.GetComponentData<Equipment>(v) : default);
+
+        /// <summary>Tem lâmina melhor que a espada de ferro (não vai buscar a de ferro).</summary>
+        public static bool HasBlade(EntityManager em, Entity v)
+        {
+            if (!em.HasComponent<Equipment>(v)) return false;
+            Equipment gear = em.GetComponentData<Equipment>(v);
+            return (gear.BlackSword || gear.StarBlade) && em.GetComponentData<Villager>(v).Profession == Profession.Guard;
+        }
+
+        /// <summary>H4-6: o ataque à vila acabou: quem lutou com a flecha de obsidiana gastou uma.</summary>
+        public static void SpendArrow(EntityManager em, Entity v)
+        {
+            if (!em.HasComponent<Equipment>(v)) return;
+            Equipment gear = em.GetComponentData<Equipment>(v);
+            if (!gear.ObsidianArrow || em.GetComponentData<Villager>(v).Profession != Profession.Archer) return;
+            gear.ObsidianArrow = false;
+            em.SetComponentData(v, gear);
+        }
 
         /// <summary>The siege engines: how far they reach (the catapult also not too near) and how hard they hit.</summary>
         public static float EngineReach(PartKind kind) => kind == PartKind.Catapult ? 16f : 12f;

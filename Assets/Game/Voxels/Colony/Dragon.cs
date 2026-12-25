@@ -794,7 +794,7 @@ namespace Hearth.Village
                     float reach = Combat.Reach(who.Profession, who.IronSword) + 2f;
                     if (dist <= reach)
                     {
-                        float attack = Combat.Attack(who.Profession, who.IronSword) + Alchemy.AttackBonus(em, v, living: true);
+                        float attack = Combat.Armed(em, v, who.Profession, who.IronSword) + Alchemy.AttackBonus(em, v, living: true);
                         Dragon.Fought(em, who.Id);
                         Dragon.Hurt(em, ref d, Combat.Hit(attack, DragonRules.Defense) * dt, now);
                         if (d.Gone) return;

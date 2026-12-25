@@ -1558,8 +1558,12 @@ namespace Hearth.Village
             if (want == default && archer.Profession == Profession.Archer && !archer.IronSword && !gear.Longbow && Available(v, Item.Longbow, 1)) want = Item.Longbow;
             // H4-7: o Guarda pega a lâmina estelar.
             if (want == default && archer.Profession == Profession.Guard && !gear.StarBlade && Available(v, Item.StarBlade, 1)) want = Item.StarBlade;
-            if (want != Item.Helmet && want != Item.Vest && want != Item.ScaleArmor && want != Item.Longbow && want != Item.StarBlade) return false;
-            Begin(v, new VillagerTask { Kind = TaskKind.Equip, Item = want, Count = 1 }, "vestindo " + ItemCatalog.Name(want).ToLowerInvariant());
+            // H4-6: a espada de aço negro, ao Guarda sem a estelar; uma flecha de obsidiana por ataque, ao Arqueiro.
+            if (want == default && archer.Profession == Profession.Guard && !gear.StarBlade && !gear.BlackSword && Available(v, Item.BlackSword, 1)) want = Item.BlackSword;
+            if (want == default && archer.Profession == Profession.Archer && !gear.ObsidianArrow && Available(v, Item.ObsidianArrow, 1)) want = Item.ObsidianArrow;
+            if (want == default) return false;
+            bool arm = want is Item.Longbow or Item.StarBlade or Item.BlackSword or Item.ObsidianArrow;
+            Begin(v, new VillagerTask { Kind = TaskKind.Equip, Item = want, Count = 1 }, (arm ? "buscando " : "vestindo ") + ItemCatalog.Name(want).ToLowerInvariant());
             return true;
         }
 
@@ -1592,11 +1596,30 @@ namespace Hearth.Village
                 gear.Vest = false;
             }
             else if (task.Item == Item.Longbow) gear.Longbow = true; // H4-5
-            else if (task.Item == Item.StarBlade) gear.StarBlade = true; // H4-7
+            else if (task.Item == Item.StarBlade)
+            {
+                gear.StarBlade = true; // H4-7
+                if (gear.BlackSword) StockpileOps.Drop(em, Item.BlackSword, 1, em.GetComponentData<VillagerBody>(v).Feet); // a de aço negro fica para outro
+                gear.BlackSword = false;
+            }
+            else if (task.Item == Item.BlackSword) TakeBlackSword(v, ref gear); // H4-6
+            else if (task.Item == Item.ObsidianArrow) gear.ObsidianArrow = true; // H4-6: gasta no ataque em que lutar (Combat.SpendArrow)
             else if (PutOnSwampGear(em, v, task.Item, ref gear)) { } // H4-4: a máscara de ervas e o colete de escamas
             else if (!gear.Coat && !gear.Suit && !gear.Scales && !gear.ScaleVest) gear.Vest = true;
             if (em.HasComponent<Equipment>(v)) em.SetComponentData(v, gear); else em.AddComponentData(v, gear);
             Finish(v);
+        }
+
+        /// <summary>H4-6: a espada de aço negro no lugar da de ferro, que volta ao estoque.</summary>
+        void TakeBlackSword(Entity v, ref Equipment gear)
+        {
+            EntityManager em = EntityManager;
+            gear.BlackSword = true;
+            Villager guard = em.GetComponentData<Villager>(v);
+            if (!guard.IronSword) return;
+            guard.IronSword = false;
+            em.SetComponentData(v, guard);
+            StockpileOps.Drop(em, Item.Sword, 1, em.GetComponentData<VillagerBody>(v).Feet);
         }
 
         /// <summary>Someone knocked down nearby: the healer goes at once; anyone else once the raid is over.</summary>
@@ -2662,7 +2685,7 @@ namespace Hearth.Village
         {
             EntityManager em = EntityManager;
             var soldier = em.GetComponentData<Villager>(v);
-            if (!soldier.IronSword && Professions.BetterWeapon(soldier.Profession, soldier.Experience, out Item better) &&
+            if (!soldier.IronSword && !Combat.HasBlade(em, v) && Professions.BetterWeapon(soldier.Profession, soldier.Experience, out Item better) &&
                 (carried.Count == 0 ? Available(v, better, 1) : carried.Item == better))
             {
                 Begin(v, new VillagerTask { Kind = TaskKind.TakeProfession, Item = better, Count = 1, Index = 3 },
@@ -2675,7 +2698,15 @@ namespace Hearth.Village
 
             bool Take(WorkKind work)
             {
-                if (!Professions.IronTool(work, out Item iron) || tools.Has(iron)) return false;
+                // H4-6: a de aço negro primeiro; quem a tem não volta à de ferro.
+                Item black = Professions.BlackTool(work);
+                if (tools.Has(black)) return false;
+                return Fetches(black) || Professions.IronTool(work, out Item iron) && Fetches(iron);
+            }
+
+            bool Fetches(Item iron)
+            {
+                if (tools.Has(iron)) return false;
                 if (held.Count > 0 ? held.Item != iron : !Available(v, iron, 1) || !FindSlotWith(v, iron, out _, out _))
                     return false;
                 Begin(v, new VillagerTask { Kind = TaskKind.TakeProfession, Item = iron, Count = 1, Index = 1 },
@@ -2695,6 +2726,16 @@ namespace Hearth.Village
                 if (who.IronSword) oldTool = better;
                 who.IronSword = false;
                 EntityManager.SetComponentData(v, who);
+            }
+            // H4-6: a espada de aço negro e a flecha não gasta ficam para quem luta.
+            if (EntityManager.HasComponent<Equipment>(v))
+            {
+                Equipment gear = EntityManager.GetComponentData<Equipment>(v);
+                int3 feet = EntityManager.GetComponentData<VillagerBody>(v).Feet;
+                if (gear.BlackSword) StockpileOps.Drop(EntityManager, Item.BlackSword, 1, feet);
+                if (gear.ObsidianArrow) StockpileOps.Drop(EntityManager, Item.ObsidianArrow, 1, feet);
+                gear.BlackSword = gear.ObsidianArrow = false;
+                EntityManager.SetComponentData(v, gear);
             }
             if (Carried(v).Count == 0) SetCarried(v, oldTool, 1);
             else StockpileOps.Drop(EntityManager, oldTool, 1, EntityManager.GetComponentData<VillagerBody>(v).Feet);
@@ -2786,9 +2827,15 @@ namespace Hearth.Village
                 ToolGrade tools = em.GetComponentData<ToolGrade>(v);
                 tools.IronPickaxe |= task.Item == Item.IronPickaxe;
                 tools.IronAxe |= task.Item == Item.IronAxe;
+                tools.BlackPickaxe |= task.Item == Item.BlackPickaxe;
+                tools.BlackAxe |= task.Item == Item.BlackAxe;
                 em.SetComponentData(v, tools);
                 Carrying held = Carried(v);
                 SetCarried(v, held.Item, held.Count - 1);
+                // H4-6: a de aço negro no lugar da de ferro, que fica para outro.
+                if (task.Item == Item.BlackPickaxe && tools.IronPickaxe) { tools.IronPickaxe = false; StockpileOps.Drop(em, Item.IronPickaxe, 1, em.GetComponentData<VillagerBody>(v).Feet); }
+                if (task.Item == Item.BlackAxe && tools.IronAxe) { tools.IronAxe = false; StockpileOps.Drop(em, Item.IronAxe, 1, em.GetComponentData<VillagerBody>(v).Feet); }
+                em.SetComponentData(v, tools);
                 ColonyLog.Post(em, $"{owner.Name} agora trabalha com {ItemCatalog.Name(task.Item).ToLowerInvariant()}.", MessageKind.Villager, null, v);
                 Finish(v);
                 return;
@@ -3771,7 +3818,7 @@ namespace Hearth.Village
         }
 
         bool HasIronPickaxe(Entity v) =>
-            EntityManager.HasComponent<ToolGrade>(v) && EntityManager.GetComponentData<ToolGrade>(v).IronPickaxe;
+            EntityManager.HasComponent<ToolGrade>(v) && EntityManager.GetComponentData<ToolGrade>(v).HardPick;
 
         public static int BlocksPerDrop(ushort block) => block switch
         {

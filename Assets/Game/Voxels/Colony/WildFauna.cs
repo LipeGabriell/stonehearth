@@ -223,7 +223,9 @@ namespace Hearth.Village
         public float3 At;
         public Profession Job;
         public Entity Training;
-        public bool Watchdog, HasBait, IronSword;
+        public bool Watchdog, HasBait;
+        /// <summary>O ataque do ofício com a arma que ele tem (Combat.Armed).</summary>
+        public float Attack;
         /// <summary>H4-2: óleo de rastejante na arma (+1 de ataque contra lobo e urso).</summary>
         public bool Oil;
         public static int2 Cell(float3 at) => (int2)math.floor(at.xz / 12f);
@@ -235,10 +237,11 @@ namespace Hearth.Village
     {
         public NativeParallelMultiHashMap<int2, FaunaContact>.ParallelWriter Grid;
         [ReadOnly] public ComponentLookup<PotionEffect> Effects;
+        [ReadOnly] public ComponentLookup<Equipment> Gear;
         void Execute(Entity e, in Villager who, in VillagerBody body, in VillagerNeeds needs, in VillagerTask task)
         {
             if (!who.IsTrader)
-                Grid.Add(FaunaContact.Cell(body.Position), new FaunaContact { Id = e, At = body.Position, Job = who.Profession, IronSword = who.IronSword,
+                Grid.Add(FaunaContact.Cell(body.Position), new FaunaContact { Id = e, At = body.Position, Job = who.Profession, Attack = Combat.Armed(who.Profession, who.IronSword, Gear.HasComponent(e) ? Gear[e] : default),
                     Oil = Effects.HasComponent(e) && Effects[e].Kind == Potion.Oil,
                     Training = task.Kind == TaskKind.Tame ? task.Entity : Entity.Null, HasBait = task.Step >= 2 });
         }
@@ -317,7 +320,7 @@ namespace Hearth.Village
                     if (d < 64 && (fighter || p == Profession.Shepherd || p == Profession.Trapper)) protectedFlock = true;
                     float reach = p == Profession.Trapper ? Combat.BowReach : fighter ? Combat.Reach(p) : 0f;
                     if (reach > 0 && d <= reach * reach)
-                        a.Health -= Combat.Hit(p == Profession.Trapper ? 1.5f : Combat.Attack(p, person.IronSword) + (person.Oil ? AlchemyRules.OilAttack : 0f),
+                        a.Health -= Combat.Hit(p == Profession.Trapper ? 1.5f : person.Attack + (person.Oil ? AlchemyRules.OilAttack : 0f),
                             a.Kind == WildAnimalKind.MossBoar ? ForestRules.BoarDefense : 0.5f) * Dt;
                 } while (Grid.TryGetNextValue(out person, ref iterator));
             }
@@ -887,7 +890,7 @@ namespace Hearth.Village
             GuardWolves.Steer(em, animals);
             using var events = new NativeArray<FaunaContactResult>(animals.Length, Allocator.TempJob);
             var view = VoxelReader.Create(em).ForJobs(GetBufferLookup<VoxelCell>(true));
-            JobHandle indexed = new IndexVillagersJob { Grid = grid.AsParallelWriter(), Effects = GetComponentLookup<PotionEffect>(true) }.ScheduleParallel(Dependency);
+            JobHandle indexed = new IndexVillagersJob { Grid = grid.AsParallelWriter(), Effects = GetComponentLookup<PotionEffect>(true), Gear = GetComponentLookup<Equipment>(true) }.ScheduleParallel(Dependency);
             JobHandle livestock = stock.IsEmpty ? Dependency :
                 new IndexLivestockJob { Grid = flock.AsParallelWriter() }.ScheduleParallel(Dependency);
             using var incense = Hearth.Village.Incense.Burning(em, now, Allocator.TempJob); // H4-4

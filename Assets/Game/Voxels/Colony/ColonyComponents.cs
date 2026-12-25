@@ -190,6 +190,9 @@ namespace Hearth.Village
             return work is WorkKind.Mine or WorkKind.Chop;
         }
 
+        /// <summary>H4-6: a ferramenta de aço negro do mesmo trabalho (VolcanoRecipes.BlackToolSpeed).</summary>
+        public static Item BlackTool(WorkKind work) => work == WorkKind.Mine ? Item.BlackPickaxe : Item.BlackAxe;
+
         /// <summary>How much faster an iron tool works.</summary>
         public const float IronToolSpeed = 1.3f;
 
@@ -605,7 +608,7 @@ namespace Hearth.Village
         public bool NeedsWater;
         /// <summary>H4-2: adubo alquímico; a próxima colheita daqui cresce 50% mais rápido.</summary>
         public bool Fertilized;
-        /// <summary>H4-7: ficou sob a cinza da erupção; a próxima colheita daqui cresce 25% mais rápido.</summary>
+        /// <summary>H4-6: cinza espalhada pelo lavrador, ou (H4-7) ficou sob a da erupção; a próxima colheita daqui cresce 25% mais rápido.</summary>
         public bool Ashen;
     }
 

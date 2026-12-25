@@ -500,6 +500,32 @@ namespace Hearth.Village
             return false;
         }
 
+        /// <summary>H4-6: espalha uma cinza no canteiro: até 9 blocos sem adubo e sem cinza.</summary>
+        public static int SpreadAsh(EntityManager em, Entity field)
+        {
+            if (!em.Exists(field) || !em.HasBuffer<FieldCell>(field)) return 0;
+            DynamicBuffer<FieldCell> cells = em.GetBuffer<FieldCell>(field);
+            int done = 0;
+            for (int i = 0; i < cells.Length && done < VolcanoRecipes.AshPlotBlocks; i++)
+            {
+                FieldCell c = cells[i];
+                if (c.Fertilized || c.Ashen) continue;
+                c.Ashen = true;
+                cells[i] = c;
+                done++;
+            }
+            return done;
+        }
+
+        /// <summary>H4-6: o campo marcado ainda tem bloco sem adubo nem cinza.</summary>
+        public static bool NeedsAsh(EntityManager em, Entity field)
+        {
+            if (!em.HasComponent<Field>(field) || !em.GetComponentData<Field>(field).FertilizeMarked) return false;
+            foreach (FieldCell c in em.GetBuffer<FieldCell>(field, true))
+                if (!c.Fertilized && !c.Ashen) return true;
+            return false;
+        }
+
         public static void MarkField(EntityManager em, Entity field, bool on)
         {
             if (!em.HasComponent<Field>(field)) return;

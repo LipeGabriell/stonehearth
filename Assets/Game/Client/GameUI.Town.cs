@@ -368,6 +368,7 @@ namespace Hearth.Client
         {
             Item.Axe, Item.Pickaxe, Item.Hoe, Item.Saw, Item.Ladle, Item.IronPickaxe, Item.IronAxe, Item.WoodenSword, Item.Sword, Item.Hammer, Item.Chisel,
             Item.FishingRod, Item.Crook, Item.Snare, Item.Bow, Item.Shield, Item.Helmet, Item.Vest, Item.Wheelbarrow,
+            Item.BlackPickaxe, Item.BlackAxe, Item.BlackSword, Item.ObsidianArrow,
         };
 
         static int StockCategory(Item item) =>

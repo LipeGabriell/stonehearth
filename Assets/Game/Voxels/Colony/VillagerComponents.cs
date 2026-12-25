@@ -555,13 +555,23 @@ namespace Hearth.Village
     public struct ToolGrade : IComponentData
     {
         public bool IronPickaxe, IronAxe;
+        /// <summary>H4-6: as de aço negro (no lugar das de ferro, que voltam ao estoque).</summary>
+        public bool BlackPickaxe, BlackAxe;
+        /// <summary>Tira o que pede picareta de ferro (cristal, obsidiana…): a de ferro ou a de aço negro.</summary>
+        public bool HardPick => IronPickaxe || BlackPickaxe;
 
         public bool Has(Item tool) => tool switch
         {
             Item.IronPickaxe => IronPickaxe,
             Item.IronAxe => IronAxe,
+            Item.BlackPickaxe => BlackPickaxe,
+            Item.BlackAxe => BlackAxe,
             _ => false,
         };
+
+        /// <summary>Quanto a ferramenta dele acelera a mineração (ou o corte): aço negro, ferro ou nada.</summary>
+        public float Speed(bool mining) => (mining ? BlackPickaxe : BlackAxe) ? VolcanoRecipes.BlackToolSpeed
+            : (mining ? IronPickaxe : IronAxe) ? Professions.IronToolSpeed : 1f;
     }
 
     public static class Retirement

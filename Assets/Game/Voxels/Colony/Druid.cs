@@ -128,7 +128,7 @@ namespace Hearth.Village
         {
             DruidForm.Wolf => ForestRules.WolfAttack,
             DruidForm.Bear => ForestRules.BearAttack,
-            _ => Combat.Attack(p, better),
+            _ => Combat.Armed(em, v, p, better),
         };
 
         public static float DefenseOf(EntityManager em, Entity v, Profession p, in Equipment gear) =>

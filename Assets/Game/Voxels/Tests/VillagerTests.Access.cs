@@ -8,7 +8,8 @@ using Unity.Mathematics;
 
 namespace Hearth.Voxels.Tests
 {
-    /// <summary>O que a madeira ancestral abre (H4-5): a porta e o portão, pedidos, pagos e montados.</summary>
+    /// <summary>O que se faz tem efeito (H4-6): o aço negro, a flecha de obsidiana, a cinza; e o que a
+    /// madeira ancestral abre (H4-5): a porta e o portão, pedidos, pagos e montados.</summary>
     public partial class VillagerTests
     {
         /// <summary>No estoque, no chão ou na mão de alguém.</summary>
@@ -22,6 +23,140 @@ namespace Hearth.Voxels.Tests
             using (var all = q.ToComponentDataArray<Carrying>(Allocator.Temp))
                 foreach (Carrying c in all) if (c.Item == item) n += c.Count;
             return n;
+        }
+
+        [TestCase(true)]
+        [TestCase(false)]
+        public void Access_ABlackSteelTool_ReplacesTheIronOne_AndWorksFaster(bool pick)
+        {
+            Item black = pick ? Item.BlackPickaxe : Item.BlackAxe, iron = pick ? Item.IronPickaxe : Item.IronAxe;
+            TaskKind work = pick ? TaskKind.Mine : TaskKind.Chop;
+            Entity v = Villager(new int3(26, Floor, 24));
+            _em.SetComponentData(v, new ToolGrade { IronPickaxe = pick, IronAxe = !pick });
+            Stock(black, 1);
+            for (int i = 0; i < 600 && !_em.GetComponentData<ToolGrade>(v).Has(black); i++) { FeedAndRest(v); Tick(); }
+            ToolGrade tools = _em.GetComponentData<ToolGrade>(v);
+            Assert.IsTrue(tools.Has(black), "pegou a de aço negro");
+            Assert.IsFalse(tools.Has(iron), "no lugar da de ferro");
+            Assert.AreEqual(1, Around(iron), "que fica para outro");
+            Assert.AreEqual(0, Around(black));
+            if (pick) Assert.IsTrue(tools.HardPick, "a de aço negro também tira cristal e obsidiana");
+            for (int i = 0; i < 400; i++) { FeedAndRest(v); Tick(); }
+            Assert.IsFalse(_em.GetComponentData<ToolGrade>(v).Has(iron), "e não volta à de ferro");
+            float Speed(ToolGrade grade)
+            {
+                _em.SetComponentData(v, new VillagerTask { Kind = work });
+                _em.SetComponentData(v, grade);
+                return _villagers.WorkSpeedNow(v);
+            }
+            float bare = Speed(default);
+            Assert.AreEqual(bare * 1.5f, Speed(tools), 1e-3f, "trabalha a 1,5");
+            Assert.AreEqual(bare * 1.3f, Speed(new ToolGrade { IronPickaxe = pick, IronAxe = !pick }), 1e-3f, "a de ferro, 1,3");
+        }
+
+        /// <summary>O que um lutador tira, num passo, da vida de um orc posto ali (o ataque de verdade).</summary>
+        float DamageOn(RaidSystem raids, Entity fighter, int away)
+        {
+            Entity orc = raids.Spawn(_em.GetComponentData<VillagerBody>(fighter).Feet + new int3(away, 0, 0), RaiderKind.Raider);
+            float before = _em.GetComponentData<Raider>(orc).Health;
+            raids.Update();
+            float after = _em.GetComponentData<Raider>(orc).Health;
+            _em.DestroyEntity(orc);
+            return before - after;
+        }
+
+        Equipment Gear(Entity v) => _em.HasComponent<Equipment>(v) ? _em.GetComponentData<Equipment>(v) : default;
+
+        [Test]
+        public void Access_ABlackSteelSword_GivesTheGuardItsAttack_AndGoesBackWhenHeLeaves()
+        {
+            Entity v = Villager(new int3(26, Floor, 24), Profession.Guard);
+            RaidSystem raids = RaidWorld(new int3(24, Floor, 24));
+            Villager who = _em.GetComponentData<Villager>(v);
+            who.IronSword = true;
+            _em.SetComponentData(v, who);
+            float iron = DamageOn(raids, v, 1);
+            Assert.Greater(iron, 0f);
+            Stock(Item.BlackSword, 1);
+            for (int i = 0; i < 600 && !Gear(v).BlackSword; i++) { FeedAndRest(v); Tick(); }
+            Assert.IsTrue(Gear(v).BlackSword, "o Guarda pegou a espada");
+            Assert.IsFalse(_em.GetComponentData<Villager>(v).IronSword);
+            Assert.AreEqual(1, Around(Item.Sword), "a de ferro fica para outro");
+            Assert.AreEqual(5.5f, Combat.AttackOf(_em, v, Profession.Guard, false), 1e-4f, "ataque 5,5");
+            float black = DamageOn(raids, v, 1);
+            Assert.AreEqual(5.5f / 4.5f, black / iron, 1e-2f, "o orc perde na proporção do ataque");
+            for (int i = 0; i < 400; i++) { FeedAndRest(v); Tick(); }
+            Assert.IsFalse(_em.GetComponentData<Villager>(v).IronSword, "não troca a de aço negro pela de ferro");
+            _em.SetComponentData(v, new ProfessionRequest { Wanted = Profession.Worker, Pending = true });
+            for (int i = 0; i < 400 && Around(Item.BlackSword) == 0; i++) { FeedAndRest(v); Tick(); }
+            Assert.AreEqual(1, Around(Item.BlackSword), "deixou o ofício: a espada volta");
+            Assert.IsFalse(Gear(v).BlackSword);
+        }
+
+        [Test]
+        public void Access_AnObsidianArrow_AddsOneToTheArcher_AndIsSpentInTheRaidHeFought()
+        {
+            Entity v = Villager(new int3(26, Floor, 24), Profession.Archer);
+            RaidSystem raids = RaidWorld(new int3(24, Floor, 24));
+            float plain = DamageOn(raids, v, 4);
+            Assert.Greater(plain, 0f);
+            Stock(Item.ObsidianArrow, 3);
+            for (int i = 0; i < 600 && !Gear(v).ObsidianArrow; i++) { FeedAndRest(v); Tick(); }
+            Assert.IsTrue(Gear(v).ObsidianArrow, "o Arqueiro pegou a flecha");
+            Assert.AreEqual(2, Around(Item.ObsidianArrow), "uma só");
+            float obsidian = DamageOn(raids, v, 4);
+            Assert.AreEqual(3f / 2f, obsidian / plain, 1e-2f, "ataque 2 + 1");
+            LivesSystem.EndRaid(_em, won: true);
+            Assert.IsTrue(Gear(v).ObsidianArrow, "não lutou: não gastou");
+            Lives.SetFlag(_em, v, LifeFlags.FoughtThisRaid, true);
+            LivesSystem.EndRaid(_em, won: true);
+            Assert.IsFalse(Gear(v).ObsidianArrow, "lutou no ataque: gastou uma");
+            for (int i = 0; i < 600 && !Gear(v).ObsidianArrow; i++) { FeedAndRest(v); Tick(); }
+            Assert.IsTrue(Gear(v).ObsidianArrow, "e pega outra do estoque");
+            Assert.AreEqual(1, Around(Item.ObsidianArrow));
+        }
+
+        [Test]
+        public void Access_Ash_FertilizesAMarkedField_NineBlocksEach_AndTheHarvestGrowsAQuarterFaster()
+        {
+            Entity field = _em.CreateEntity(typeof(Field), typeof(FieldCell));
+            _em.SetComponentData(field, new Field { Min = new int3(30, Floor - 1, 20), Size = new int2(3, 6), Crop = Crop.Wheat });
+            DynamicBuffer<FieldCell> cells = _em.GetBuffer<FieldCell>(field);
+            for (int i = 0; i < 18; i++) cells.Add(new FieldCell { Stage = CropStage.Growing });
+            Stock(Item.Ash, 2);
+            Entity v = Villager(new int3(28, Floor, 22), Profession.Farmer);
+            for (int i = 0; i < 200; i++) { FeedAndRest(v); Tick(); }
+            Assert.AreEqual(2, Around(Item.Ash), "sem a marca do jogador, ninguém aduba");
+            int Ashen()
+            {
+                int n = 0;
+                foreach (FieldCell c in _em.GetBuffer<FieldCell>(field)) if (c.Ashen) n++;
+                return n;
+            }
+            Alchemy.MarkField(_em, field, true);
+            for (int i = 0; i < 1200 && Ashen() < 9; i++) { FeedAndRest(v); Tick(); }
+            Assert.AreEqual(9, Ashen(), "uma cinza, nove blocos");
+            Assert.AreEqual(1, Around(Item.Ash));
+            Alchemy.MarkField(_em, field, false);
+            cells = _em.GetBuffer<FieldCell>(field);
+            for (int i = 0; i < cells.Length; i++)
+            {
+                FieldCell c = cells[i];
+                c.Stage = CropStage.Growing;
+                c.Growth = 0f;
+                cells[i] = c;
+            }
+            Tick(20);
+            cells = _em.GetBuffer<FieldCell>(field);
+            FieldCell ashed = default, plain = default;
+            foreach (FieldCell c in cells) if (c.Ashen) ashed = c; else plain = c;
+            Assert.Greater(plain.Growth, 0f);
+            Assert.AreEqual(1.25f, ashed.Growth / plain.Growth, 1e-3f, "25% mais rápido");
+            Alchemy.MarkField(_em, field, true);
+            for (int i = 0; i < 1200 && Ashen() < 18; i++) { FeedAndRest(v); Tick(); }
+            Assert.AreEqual(18, Ashen(), "a segunda, os outros nove");
+            Assert.AreEqual(0, Around(Item.Ash));
+            Assert.IsFalse(Alchemy.NeedsAsh(_em, field), "canteiro coberto não pede mais");
         }
 
         /// <summary>Pedidos no menu, a porta na parede e o portão no chão, de madeira ancestral, só ficam
@@ -76,6 +211,24 @@ namespace Hearth.Voxels.Tests
             Assert.AreEqual(PartCatalog.ForceSeconds(PartKind.Gate) * 2f, PartCatalog.ForceSeconds(PartKind.Gate, PartStyles.Ancient(0)), 1e-4f, "aguenta o dobro");
             Assert.IsTrue(Fire.Wooden(PartKind.Gate));
             Assert.IsFalse(Fire.Wooden(_em.GetComponentData<MechanicalPart>(gate)) || Fire.Wooden(_em.GetComponentData<MechanicalPart>(door)), "a lava não queima");
+        }
+
+        [Test]
+        public void Access_BlackSteelAndTheArrow_SurviveSaveAndLoad()
+        {
+            Entity v = Villager(new int3(26, Floor, 24), Profession.Archer);
+            _em.AddComponentData(v, new Equipment { ObsidianArrow = true, BlackSword = true });
+            _em.SetComponentData(v, new ToolGrade { BlackAxe = true, BlackPickaxe = true });
+            int id = _em.GetComponentData<Villager>(v).Id;
+            var dto = UnityEngine.JsonUtility.FromJson<GameSave.ColonyDto>(UnityEngine.JsonUtility.ToJson(GameSave.Capture(_em)));
+            _em.DestroyEntity(v);
+            TearDown();
+            SetUp();
+            GameSave.RestoreColony(_em, dto);
+            Entity back = ColonyLog.Find(_em, id);
+            Assert.IsTrue(Gear(back).ObsidianArrow && Gear(back).BlackSword);
+            ToolGrade tools = _em.GetComponentData<ToolGrade>(back);
+            Assert.IsTrue(tools.BlackAxe && tools.BlackPickaxe);
         }
     }
 }

@@ -692,6 +692,7 @@ namespace Hearth.Village
                 if ((life.Flags & LifeFlags.FoughtThisRaid) == 0) continue;
                 if ((life.Flags & LifeFlags.ScarTested) != 0) life.Flags &= ~(LifeFlags.ScarFresh | LifeFlags.ScarTested);
                 life.Flags &= ~LifeFlags.FoughtThisRaid;
+                Combat.SpendArrow(em, v); // H4-6
                 if (won) life.RaidsWon = (byte)math.min(255, life.RaidsWon + 1);
                 em.SetComponentData(v, life);
                 if (won && life.RaidsWon >= MarkRules.VeteranRaids) Marks.Give(em, v, VillagerMark.Veteran);

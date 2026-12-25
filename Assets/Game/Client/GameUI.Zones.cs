@@ -70,17 +70,19 @@ namespace Hearth.Client
                 crops.Add(tile);
             }
             Add(crops);
-            // H4-2, provisório até o mockup: marcar o campo para o adubo alquímico.
-            if (DeepKnowledge.AlchemyUnlocked(em))
+            // H4-2, provisório até o mockup: marcar o campo para o adubo alquímico ou a cinza (H4-6).
+            if (DeepKnowledge.AlchemyUnlocked(em) || f.FertilizeMarked || Colony.Stock(em).Get(Item.Ash) > 0)
             {
                 int fertile = 0;
-                foreach (FieldCell c in em.GetBuffer<FieldCell>(field, true)) if (c.Fertilized) fertile++;
+                foreach (FieldCell c in em.GetBuffer<FieldCell>(field, true)) if (c.Fertilized || c.Ashen) fertile++;
                 var fert = Cozy.Row(6);
                 fert.style.marginTop = 8;
                 fert.style.alignItems = Align.Center;
                 Button mark = Cozy.Btn(f.FertilizeMarked ? "Adubar: sim" : "Adubar: não", () => { Alchemy.MarkField(Em, field, !f.FertilizeMarked); RenderWindow(); },
                     f.FertilizeMarked ? Cozy.BtnKind.Primary : Cozy.BtnKind.Secondary, small: true);
-                mark.tooltip = $"1 dose por {AlchemyRules.FertilizerCells} quadrados: a próxima colheita +{(AlchemyRules.FertilizerGrowth - 1f) * 100f:0}%";
+                mark.name = "field-fertilize";
+                mark.tooltip = (DeepKnowledge.AlchemyUnlocked(em) ? $"Adubo alquímico · 1 dose por {AlchemyRules.FertilizerCells} quadrados: a próxima colheita +{(AlchemyRules.FertilizerGrowth - 1f) * 100f:0}%\n" : "")
+                    + $"Cinza · {VolcanoRecipes.AshPerPlot} por {VolcanoRecipes.AshPlotBlocks} quadrados: +{(VolcanoRecipes.AshGrowth - 1f) * 100f:0}% · no estoque: {Colony.Stock(em).Get(Item.Ash)}";
                 fert.Add(mark);
                 fert.Add(Cozy.Txt($"{fertile} de {size} adubados", 12f, Cozy.CremeSuave));
                 Add(fert);

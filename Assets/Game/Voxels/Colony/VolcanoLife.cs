@@ -351,7 +351,7 @@ namespace Hearth.Village
                 if (!Combat.Fighter(em, v)) continue;
                 Villager who = em.GetComponentData<Villager>(v);
                 if (math.distance(em.GetComponentData<VillagerBody>(v).Position, c.Position) > Combat.Reach(who.Profession, who.IronSword)) continue;
-                float attack = Combat.Attack(who.Profession, who.IronSword) + Alchemy.AttackBonus(em, v, living: true);
+                float attack = Combat.Armed(em, v, who.Profession, who.IronSword) + Alchemy.AttackBonus(em, v, living: true);
                 c.Health -= Combat.Hit(attack, VolcanoLife.Defense(c, now)) * dt;
                 if (c.Kind == VolcanoCreatureKind.Beetle && now >= c.CurledUntil && now - c.LastHit > VolcanoCreatureRules.BeetleCurlSeconds)
                     c.CurledUntil = now + VolcanoCreatureRules.BeetleCurlSeconds;

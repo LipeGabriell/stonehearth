@@ -614,7 +614,7 @@ namespace Hearth.Village
                 if (!Professions.Fights(who.Profession) || who.Retired) continue;
                 float reach = Combat.Reach(who.Profession, who.IronSword) + (c.Kind == MassifCreatureKind.Troll ? 0.6f : 0f);
                 if (math.distance(em.GetComponentData<VillagerBody>(v).Position, c.Position) > reach) continue;
-                float attack = Combat.Attack(who.Profession, who.IronSword) + Alchemy.AttackBonus(em, v, living: c.Kind == MassifCreatureKind.Troll);
+                float attack = Combat.Armed(em, v, who.Profession, who.IronSword) + Alchemy.AttackBonus(em, v, living: c.Kind == MassifCreatureKind.Troll);
                 c.Health -= Combat.Hit(attack, Massif.DefenseOf(c.Kind)) * dt;
                 c.LastHit = now;
             }
