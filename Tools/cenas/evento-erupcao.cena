@@ -9,11 +9,12 @@ camera olhar=cratera distancia=190 giro=270 inclinacao=35
 esperar 5s
 capturar erupcao-sinais.png
 evento fase=evento
+clima tipo=limpo horas=24
 velocidade x=3
 esperar 20s
 capturar erupcao.png
 hora h=12
-camera olhar=cratera distancia=80 giro=270 inclinacao=50
+camera olhar=cratera distancia=70 giro=300 inclinacao=22
 esperar 5s
 capturar erupcao-perto.png
 despejar estado.txt

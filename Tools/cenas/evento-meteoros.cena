@@ -10,10 +10,11 @@ evento fase=evento
 velocidade x=4
 esperar ate=meteoros max=60s
 velocidade x=1
+manha
+clima tipo=limpo horas=24
 carregar em=meteoro1 raio=3
 esperar carregar
-camera olhar=meteoro1 distancia=40 inclinacao=55
-hora h=12
+camera olhar=meteoro1 distancia=30 giro=200 inclinacao=70
 esperar 5s
 capturar cratera.png
 despejar estado.txt

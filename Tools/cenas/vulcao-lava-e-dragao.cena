@@ -8,7 +8,7 @@ esperar carregar
 camera olhar=cratera distancia=190 giro=270 inclinacao=35
 esperar 5s
 capturar vulcao.png
-camera olhar=cratera distancia=60 giro=270 inclinacao=55
+camera olhar=cratera distancia=38 giro=270 inclinacao=55
 esperar 3s
 capturar cratera.png
 aldeoes n=2 em=vulcao
@@ -16,7 +16,7 @@ criar tipo=salamandra n=2 em=vulcao de=oeste dist=4
 lava em=vulcao de=leste dist=5
 dragao estado=voando ira=60
 esperar 8s
-camera olhar=dragao distancia=40 inclinacao=25 seguir=sim
+camera olhar=dragao distancia=22 inclinacao=14 seguir=sim
 esperar 4s
 capturar dragao-voando.png
 dragao estado=pousado em=vulcao de=norte dist=16
