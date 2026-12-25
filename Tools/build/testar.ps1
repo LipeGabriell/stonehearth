@@ -30,6 +30,9 @@ $Cases = switch ($Grupo) {
         'DragonTests'
         'DragonTerritoryTests'
         'LavaPerformanceTests'
+        # H4-6 Fúria Vulcânica (a segunda fase do dragão) e o custo dela por quadro.
+        'DragonFuryTests'
+        'DragonFuryPerformanceTests'
     }
     # H4-7: os eventos mundiais (a rodada curta; o h2 inteiro os inclui).
     'eventos' { 'WorldEventTests'; 'WorldEventPerformanceTests'; 'GameSaveTests' }
@@ -130,6 +133,8 @@ $Cases = switch ($Grupo) {
         'LavaColonyTests'
         'DragonTests'
         'DragonTerritoryTests'
+        # H4-6 Fúria Vulcânica: limiar, Ira, queda, ninho, fuga, avisos, magma, rastro, asas, rugido, sopro, save.
+        'DragonFuryTests'
         # H4-5: floresta ancestral e o Druida (Favor, guardiões, pacto, rito, formas, poderes, save).
         'AncientForestTests'
         # H3-3: postura, caminhos e governo (tributo, feira, treino, decreto, assembleia, contratos, Conselho, reforma, save).
@@ -179,6 +184,8 @@ $Cases = switch ($Grupo) {
         'SwampPerformanceTests'
         # H4-7: o segundo dos eventos com a erupção pondo o campo de basalto no chão.
         'WorldEventPerformanceTests'
+        # H4-6 Fúria Vulcânica: o ataque furioso com rastro e magma.
+        'DragonFuryPerformanceTests'
     }
 }
 $Tests = $Cases | ForEach-Object { if ($_) { "Hearth.Voxels.Tests.$_" } else { "Hearth.Voxels.Tests" } }

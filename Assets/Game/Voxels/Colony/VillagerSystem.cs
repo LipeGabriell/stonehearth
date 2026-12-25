@@ -406,6 +406,7 @@ namespace Hearth.Village
             if (Catch(v, body, day, infirmary)) return; // the fever took them
             UpdateWarmth(v); // H4-3: o Calor, uma vez por hora de jogo
             UpdateHeat(v); // H4-6: lava nos pés, calor do vulcão sem traje
+            UpdateDragonShove(v); // H4-6 Fúria: empurrado pelas asas, larga o que fazia
             UpdateMiasma(v); // H4-4: o Miasma, uma vez por hora; o veneno de aranha
             needs = em.GetComponentData<VillagerNeeds>(v);
             if (!em.HasBuffer<Thought>(v)) return;

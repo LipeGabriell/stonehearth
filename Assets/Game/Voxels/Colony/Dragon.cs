@@ -53,6 +53,9 @@ namespace Hearth.Village
         public FixedString64Bytes LastReason;
         /// <summary>O que o move agora (a ficha mostra): o alvo do ataque, a presa.</summary>
         public FixedString64Bytes Doing;
+        /// <summary>A Fúria Vulcânica (a segunda fase): liga uma vez, com a vida a 50%, e fica até o fim.</summary>
+        public bool Fury;
+        public double FurySince;
 
         public bool Gone => State == DragonState.Fled || State == DragonState.Dead;
         public bool Alive => Set && !Gone;
@@ -133,6 +136,8 @@ namespace Hearth.Village
             t.Add(new DragonTreasure { Item = Item.IgneousCrystal, Count = DragonRules.TreasureCrystals });
             t.Add(new DragonTreasure { Item = Item.IgneousCore, Count = DragonRules.TreasureCores });
             if (!em.HasBuffer<DragonFighter>(colony)) em.AddBuffer<DragonFighter>(colony);
+            // Um dragão novo no ninho (o errante de H4-7 que fica com ele) começa sem a fúria do outro.
+            DragonFury.Reset(em);
         }
 
         /// <summary>O próximo voo: o meio-dia do próximo quarto dia (com Ira 90 ou mais, o do dia seguinte).</summary>
@@ -269,6 +274,8 @@ namespace Hearth.Village
             }
             if (d.Health <= DragonRules.Health * DragonRules.FleeAt && !d.Trapped) Vanquish(em, ref d, died: false);
             else if (d.Health <= 0f) Vanquish(em, ref d, died: true);
+            // A segunda fase: pela vida, uma vez (a Ira não entra).
+            DragonFury.Check(em, ref d, now);
         }
 
         public static void Hurt(EntityManager em, float damage)
@@ -385,14 +392,18 @@ namespace Hearth.Village
             if (dt <= 0f) return;
             double now = em.GetComponentData<WorldTime>(colony).Seconds;
             DragonData d = Dragon.State(em);
-            if (!d.Set || d.Gone) return;
+            if (!d.Set) return;
+            // A fúria: o rastro e a intimidação apagam no prazo (mesmo depois de ele ir embora).
+            DragonFury.Upkeep(em, dt, now);
+            if (d.Gone) { if (DragonFury.Preparing(em)) DragonFury.Specials(em, ref d, now); return; }
 
             if (now >= d.NextRoutine) { Routine(em, ref d, now); d.NextRoutine = now + Dragon.Hour * DragonRules.RoutineHours; }
             switch (d.State)
             {
                 case DragonState.Sleeping:
                     d.Position = VillagerBody.Centre(d.Nest);
-                    if (now >= d.NextFlight) TakeOff(em, ref d, now);
+                    // Na fúria, a decolagem abre as asas antes (o aviso) e empurra quem está perto.
+                    if (now >= d.NextFlight && DragonFury.TakeOff(em, ref d, now)) TakeOff(em, ref d, now);
                     break;
                 case DragonState.Flying:
                     Circle(ref d, now);
@@ -406,7 +417,8 @@ namespace Hearth.Village
                     break;
                 case DragonState.Grounded:
                     GroundFight(em, ref d, dt, now);
-                    if (!d.Gone && d.State == DragonState.Grounded && now >= d.GroundedUntil)
+                    // Caído não decola antes do prazo (nem abre as asas); na fúria, o empurrão vem na decolagem.
+                    if (!d.Gone && d.State == DragonState.Grounded && now >= d.GroundedUntil && DragonFury.TakeOff(em, ref d, now))
                     {
                         d.State = DragonState.Flying;
                         d.FlightDamage = 0f;
@@ -421,6 +433,8 @@ namespace Hearth.Village
                     if (!d.Gone && d.State == DragonState.Awake && PeopleIn(em, d, nestOnly: true) == 0 && now - d.Since > 30.0) Sleep(ref d, now);
                     break;
             }
+            // Os especiais da fúria (a preparação, o efeito, o próximo), depois do estado.
+            if (!d.Gone) DragonFury.Specials(em, ref d, now);
             Dragon.Save(em, d);
         }
 
@@ -646,6 +660,14 @@ namespace Hearth.Village
         {
             float3 over = d.Target + new float3(0f, 8f, 0f);
             d.Position = over;
+            if (d.Fury)
+            {
+                // Na fúria, as passagens (e o mergulho e o magma) são especiais com aviso (DragonFury);
+                // depois da última, e sem nada em preparação, ele volta.
+                if (d.Passes < DragonFuryRules.FuryPasses || DragonFury.Preparing(em)) return;
+                EndRaid(em, ref d, now);
+                return;
+            }
             if (now - d.Since < (d.Passes + 1) * PassSeconds) return;
             // Uma passagem: o sopro numa faixa de 12 × 3, cada vez num sentido.
             float a = d.Passes * (math.PI / DragonRules.Passes) + (float)(math.hash(new uint2((uint)d.Target.x, (uint)d.Target.z)) % 628u) / 100f;
@@ -653,6 +675,11 @@ namespace Hearth.Village
             Breath(em, d.Target, new float2(math.sin(a), math.cos(a)), now);
             d.Passes++;
             if (d.Passes < DragonRules.Passes) return;
+            EndRaid(em, ref d, now);
+        }
+
+        static void EndRaid(EntityManager em, ref DragonData d, double now)
+        {
             d.Ire = math.max(0f, d.Ire - DragonRules.IreAfterAttack);
             d.LastReason = "atacou";
             ColonyLog.Post(em, $"{d.Name} voltou ao ninho depois do ataque.", MessageKind.Danger, (int3)math.floor(d.Target));
@@ -669,31 +696,37 @@ namespace Hearth.Village
             float2 side = new float2(-along.y, along.x);
             int ignited = 0;
             int3 c = (int3)math.floor(centre);
-            var cells = new HashSet<int3>();
+            // As colunas da faixa uma vez cada (sem conjunto gerenciado: o quadro do sopro não aloca).
+            var columns = new NativeHashSet<int2>(128, Allocator.Temp);
             for (float u = -DragonRules.BreathLength / 2f; u <= DragonRules.BreathLength / 2f; u += 0.5f)
             for (float s = -DragonRules.BreathWidth / 2f; s <= DragonRules.BreathWidth / 2f; s += 0.5f)
-            {
-                float2 p = centre.xz + along * u + side * s;
-                int2 col = (int2)math.floor(p);
-                for (int y = -4; y <= 12; y++) cells.Add(new int3(col.x, c.y + y, col.y));
-            }
-            foreach (int3 cell in cells)
-            {
-                if (!Lava.Burns(w.Block(cell))) continue;
-                Lava.Request(em, new LavaRequest { Voxel = cell, Kind = LavaRequestKind.Ignite });
-                ignited++;
-            }
-            using (var q = em.CreateEntityQuery(typeof(MechanicalPart)))
-            using (var parts = q.ToEntityArray(Allocator.Temp))
-                foreach (Entity e in parts)
+                columns.Add((int2)math.floor(centre.xz + along * u + side * s));
+            foreach (int2 col in columns)
+                for (int y = -4; y <= 12; y++)
                 {
-                    MechanicalPart p = em.GetComponentData<MechanicalPart>(e);
-                    if (!Fire.Wooden(p.Kind) || em.HasComponent<BurningPart>(e) || !InStrip(centre, along, (float3)p.Anchor + 0.5f)) continue;
-                    // Balista sobre pedra, atrás de mureta de pedra, resiste.
-                    if (p.Kind == PartKind.Ballista && Sheltered(ref w, p.Anchor)) continue;
-                    em.AddComponentData(e, new BurningPart { Until = now + LavaRules.BurnSeconds });
+                    var cell = new int3(col.x, c.y + y, col.y);
+                    if (!Lava.Burns(w.Block(cell))) continue;
+                    Lava.Request(em, new LavaRequest { Voxel = cell, Kind = LavaRequestKind.Ignite });
                     ignited++;
                 }
+            columns.Dispose();
+            using (var q = em.CreateEntityQuery(ComponentType.ReadOnly<MechanicalPart>(), ComponentType.Exclude<BurningPart>()))
+            using (var entities = q.ToEntityArray(Allocator.Temp))
+            using (var parts = q.ToComponentDataArray<MechanicalPart>(Allocator.Temp))
+            {
+                var hits = new NativeList<Entity>(32, Allocator.Temp);
+                for (int i = 0; i < parts.Length; i++)
+                {
+                    MechanicalPart p = parts[i];
+                    if (!InStrip(centre, along, (float3)p.Anchor + 0.5f) || !Fire.Wooden(p.Kind)) continue;
+                    // Balista sobre pedra, atrás de mureta de pedra, resiste.
+                    if (p.Kind == PartKind.Ballista && Sheltered(ref w, p.Anchor)) continue;
+                    hits.Add(entities[i]);
+                }
+                Fire.Burn(em, hits.AsArray(), now);
+                ignited += hits.Length;
+                hits.Dispose();
+            }
             using (var q = em.CreateEntityQuery(typeof(Villager), typeof(VillagerBody)))
             using (var all = q.ToEntityArray(Allocator.Temp))
                 foreach (Entity v in all)
@@ -780,6 +813,9 @@ namespace Hearth.Village
             Entity nearest = Entity.Null;
             float nearestD = float.MaxValue;
             float2 facing = new float2(math.sin(d.Heading), math.cos(d.Heading));
+            // Na fúria, preparando um especial ele não morde nem varre (o aviso é o que vem); o sopro
+            // é um especial com aviso.
+            bool busy = d.Fury && DragonFury.Preparing(em);
             foreach (Entity v in all)
             {
                 if (!em.Exists(v) || em.HasComponent<KnockedOut>(v) || em.HasComponent<Travelling>(v)) continue;
@@ -788,7 +824,8 @@ namespace Hearth.Village
                 float3 at = em.GetComponentData<VillagerBody>(v).Position;
                 float dist = math.distance(at, d.Position);
                 if (dist < nearestD) { nearestD = dist; nearest = v; }
-                if (Combat.Fighter(em, v))
+                // Intimidado pelo rugido: não bate nele.
+                if (Combat.Fighter(em, v) && !DragonFury.Dreaded(em, v, now))
                 {
                     float reach = Combat.Reach(who.Profession, who.IronSword) + 2f;
                     if (dist <= reach)
@@ -801,10 +838,10 @@ namespace Hearth.Village
                 }
                 // A cauda: quem está a até 3 atrás dele.
                 float2 rel = at.xz - d.Position.xz;
-                if (math.length(rel) <= DragonRules.TailReach && math.dot(rel, facing) < 0f && now >= d.NextBite)
+                if (!busy && math.length(rel) <= DragonRules.TailReach && math.dot(rel, facing) < 0f && now >= d.NextBite)
                     Wound(em, v, DragonRules.TailAttack, now);
             }
-            if (nearest == Entity.Null) return;
+            if (nearest == Entity.Null || busy) return;
             float3 target = em.GetComponentData<VillagerBody>(nearest).Position;
             float3 delta = target - d.Position;
             if (math.lengthsq(delta.xz) > 0.01f) d.Heading = math.atan2(delta.x, delta.z);
@@ -813,23 +850,30 @@ namespace Hearth.Village
                 Wound(em, nearest, DragonRules.Attack, now);
                 d.NextBite = now + 1.5;
             }
-            if (now >= d.NextBreath && nearestD <= DragonRules.GroundBreathReach)
+            if (!d.Fury && now >= d.NextBreath && nearestD <= DragonRules.GroundBreathReach)
             {
-                // O sopro no chão: um cone de 10 blocos à frente.
-                foreach (Entity v in all)
-                {
-                    if (!em.Exists(v) || em.HasComponent<KnockedOut>(v)) continue;
-                    float3 at = em.GetComponentData<VillagerBody>(v).Position;
-                    float2 rel = at.xz - d.Position.xz;
-                    float len = math.length(rel);
-                    if (len > DragonRules.GroundBreathReach || len < 0.01f || math.dot(rel / len, new float2(math.sin(d.Heading), math.cos(d.Heading))) < 0.7f) continue;
-                    bool scales = em.HasComponent<Equipment>(v) && em.GetComponentData<Equipment>(v).Scales;
-                    VillagerNeeds n = em.GetComponentData<VillagerNeeds>(v);
-                    n.Health = math.max(0f, n.Health - DragonRules.BreathHurt * (scales ? 0.5f : 1f));
-                    em.SetComponentData(v, n);
-                    if (n.Health <= 0.02f) Defense.KnockDown(em, v, now);
-                }
+                Cone(em, d.Position, new float2(math.sin(d.Heading), math.cos(d.Heading)), now);
                 d.NextBreath = now + DragonRules.GroundBreathSeconds;
+            }
+        }
+
+        /// <summary>O sopro no chão: um cone de 10 blocos à frente (tira 40%; a armadura de escamas, metade).</summary>
+        public static void Cone(EntityManager em, float3 from, float2 facing, double now)
+        {
+            using var q = em.CreateEntityQuery(typeof(Villager), typeof(VillagerBody));
+            using var all = q.ToEntityArray(Allocator.Temp);
+            foreach (Entity v in all)
+            {
+                if (!em.Exists(v) || em.HasComponent<KnockedOut>(v) || em.HasComponent<Travelling>(v)) continue;
+                float3 at = em.GetComponentData<VillagerBody>(v).Position;
+                float2 rel = at.xz - from.xz;
+                float len = math.length(rel);
+                if (len > DragonRules.GroundBreathReach || len < 0.01f || math.dot(rel / len, facing) < 0.7f) continue;
+                bool scales = em.HasComponent<Equipment>(v) && em.GetComponentData<Equipment>(v).Scales;
+                VillagerNeeds n = em.GetComponentData<VillagerNeeds>(v);
+                n.Health = math.max(0f, n.Health - DragonRules.BreathHurt * (scales ? 0.5f : 1f));
+                em.SetComponentData(v, n);
+                if (n.Health <= 0.02f) Defense.KnockDown(em, v, now);
             }
         }
 
