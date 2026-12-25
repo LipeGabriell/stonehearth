@@ -54,6 +54,11 @@ Cada arquivo desta pasta fecha uma mecânica: as decisões já estão tomadas, c
 | — | [EXTRA-2-rota-por-pontos.md](EXTRA-2-rota-por-pontos.md) | Aprovada em 22/12; em implementação |
 | — | [EXTRA-3-animal-de-estimacao.md](EXTRA-3-animal-de-estimacao.md) | Aprovada em 22/12 a direção do companheiro; em implementação |
 | 12a | [EXTRA-1-rebanho-e-fauna.md](EXTRA-1-rebanho-e-fauna.md) | Feito em fatia: falta o boi levado pelo dragão (H4-6; em emboscada, H2-3, feito), a cabra (H4-3: tipo declarado, desligado), comprar animais do mascate (o primeiro casal vem do vizinho; gado só com vila de pastores conhecida), o lobo de guarda acompanhando o tratador em viagem (BASE-2: campo `Follows`, não ligado), os orcs indo atrás do lobo de guarda (`Defense.cs` não mexido: hoje ele só leva golpe de orc colado nele), o filhote da ursa que fica 2 dias depois de ela morrer, os ganchos de caixa de gelo (H4-3), dragão (H4-6), Druida (H4-5) e neve e cinza sobre o pasto (H4-7), as telas que pedem mockup (ficha do cercado, do boi, do lobo de guarda, poupar fêmeas na ficha do caçador; dos gargalos falta "[lobo] com fome", os de cercado sem casal e pasto acabando estão na aba Travando) e a arte (provisórios em PENDENCIAS) |
+| — | [EXTRA-4-minimapa-e-grupos-no-mapa.md](EXTRA-4-minimapa-e-grupos-no-mapa.md) | Aprovada em 22/12, a implementar: minimapa fixo, a pintura do mapa da H3-5, marcador de grupo e carroça, chamar de volta. Muda a decisão de H3-5 sobre o minimapa. Primeira na ordem sugerida entre as cinco |
+| — | [EXTRA-7-comprar-animais.md](EXTRA-7-comprar-animais.md) | Aprovada em 22/12, a implementar: encomendar ao mascate e buscar com a carroça, sexo sorteado; acaba o primeiro casal grátis da EXTRA-1. Segunda na ordem sugerida |
+| — | [EXTRA-8-carroca-que-quebra.md](EXTRA-8-carroca-que-quebra.md) | Aprovada em 22/12, a implementar: estado, manutenção e quebra da carroça. Terceira na ordem sugerida |
+| — | [EXTRA-5-sede-e-fome-que-mata.md](EXTRA-5-sede-e-fome-que-mata.md) | Aprovada em 22/12, a implementar: sede e fome que mata, em duas intensidades. Muda a decisão de H2-5 sobre a sede. Quarta na ordem sugerida |
+| — | [EXTRA-6-envelhecer-e-morrer.md](EXTRA-6-envelhecer-e-morrer.md) | Aprovada em 22/12, a implementar: idade, velhice, morte natural e cemitério, em duas intensidades. Muda a decisão de H3-4 sobre a velhice. Quinta na ordem sugerida |
 
 ## Decisões do Felipe ainda em aberto
 
@@ -73,7 +78,7 @@ Cada especificação segue a opção recomendada; se ele decidir diferente, o ar
 | H2-3 | Lutador pode cair e ser levado numa emboscada? | Sim: some o piso de 20% de vida. |
 | H2-4 | O que acontece com um posto tomado que ninguém retoma? | Em 6 dias os orcs o esvaziam e vão embora; fica a ruína, que pode ser refundada. |
 | H2-4 | Posto longe do acampamento é atacado? | Não: só a até 120 blocos do acampamento, e só depois de descoberto. |
-| H2-5 | Aldeão passa a ter sede? | Não: a seca pesa pela lavoura, pela roda d'água e pela caça. |
+| H2-5 | Aldeão passa a ter sede? | Decidido em 22/12: sim, e fome e sede passam a matar (EXTRA-5). Era não. |
 | H2-5 | Febre sem tratamento mata? | Sim: 10% de vida por dia. |
 | H2-5 | Água represada evapora na seca? | Não: é o que dá valor à represa. |
 | H2-6 | O Fundeiro continua sendo ofício? | Não: a funda vira arma de milícia, ao lado da lança. |
@@ -100,8 +105,8 @@ Cada especificação segue a opção recomendada; se ele decidir diferente, o ar
 | H3-4 | Como se forma um casal? | Por dois solteiros felizes que já são amigos, não mais pela ordem do registro. |
 | H3-4 | Existe inimizade entre aldeões? | Não: só amizade (decidida em 18/12, versão enxuta), até 3 amigos por aldeão. |
 | H3-4 | O filho herda atributos e personalidade? | Atributos: média dos pais, com ±1. Personalidade: metade das vezes a de um dos pais. |
-| H3-4 | Aldeão envelhece e morre de velhice? | Não. |
-| H3-5 | Há minimapa fixo no HUD? | Não: o mapa é uma tela que se abre. |
+| H3-4 | Aldeão envelhece e morre de velhice? | Decidido em 22/12: sim (EXTRA-6). Era não. |
+| H3-5 | Há minimapa fixo no HUD? | Decidido em 22/12: sim, no canto inferior direito, além da tela do mapa (EXTRA-4). Era não. |
 | H3-5 | O mapa mostra o mundo todo? | Só o que a câmera já desenhou ou um aldeão já pisou; ameaça só enquanto vista. |
 | H4 | Quantas criaturas novas por região? | Decidido em 18/12: quantas couberem e fizerem sentido. |
 | H4-6 | A lava escorre? | Decidido em 18/12: sim, pela lógica da água com outros parâmetros; queima madeira. |
