@@ -59,6 +59,7 @@ Cada arquivo desta pasta fecha uma mecânica: as decisões já estão tomadas, c
 | — | [EXTRA-8-carroca-que-quebra.md](EXTRA-8-carroca-que-quebra.md) | Aprovada em 22/12, a implementar: estado, manutenção e quebra da carroça. Terceira na ordem sugerida |
 | — | [EXTRA-5-sede-e-fome-que-mata.md](EXTRA-5-sede-e-fome-que-mata.md) | Aprovada em 22/12, a implementar: sede e fome que mata, em duas intensidades. Muda a decisão de H2-5 sobre a sede. Quarta na ordem sugerida |
 | — | [EXTRA-6-envelhecer-e-morrer.md](EXTRA-6-envelhecer-e-morrer.md) | Aprovada em 22/12, a implementar: idade, velhice, morte natural e cemitério, em duas intensidades. Muda a decisão de H3-4 sobre a velhice. Quinta na ordem sugerida |
+| — | [EXTRA-9-conquistas.md](EXTRA-9-conquistas.md) | Aprovada em 22/12, a implementar: 88 conquistas |
 
 ## Decisões do Felipe ainda em aberto
 
