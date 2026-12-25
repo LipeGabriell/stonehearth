@@ -577,7 +577,7 @@ namespace Hearth.Voxels.Tests
             SystemHandle edit = world.CreateSystem<VoxelEditSystem>();
             var mechanics = world.CreateSystemManaged<Hearth.Voxels.Mechanics.MechanicsSystem>();
             var watch = new System.Diagnostics.Stopwatch();
-            double worst = 0;
+            double worst = 0, cpu = 0;
             int slow = 0;
             void Tick(bool measure)
             {
@@ -585,11 +585,13 @@ namespace Hearth.Voxels.Tests
                 construction.Update();
                 stock.Update();
                 long before = watch.ElapsedTicks;
+                double cpuBefore = MedidaDeTempo.ProcessadorMs();
                 watch.Start();
                 villagers.Update();
                 watch.Stop();
                 if (measure)
                 {
+                    cpu += MedidaDeTempo.ProcessadorMs() - cpuBefore;
                     double ms = (watch.ElapsedTicks - before) * 1000.0 / System.Diagnostics.Stopwatch.Frequency;
                     worst = System.Math.Max(worst, ms);
                     if (ms > 16.0) slow++;
@@ -619,8 +621,7 @@ namespace Hearth.Voxels.Tests
             for (int i = 0; i < frames; i++) Tick(true);
             double average = watch.Elapsed.TotalMilliseconds / frames;
             Debug.Log($"[Scale] 12 villagers: VillagerSystem {average:0.00} ms on average, worst frame {worst:0.0} ms, {slow} frames over 16 ms");
-            Assert.Less(average, 6.0, "average villager cost per frame");
-            Assert.LessOrEqual(slow, 3, "at most a rare hitch (first use of a code path) in a minute of play");
+            MedidaDeTempo.Conferir("os aldeões por quadro, com 12", average, cpu / frames, 6.0, slow, 3, frames);
         }
     }
 }

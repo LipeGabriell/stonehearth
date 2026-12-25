@@ -199,7 +199,7 @@ namespace Hearth.Village
                     {
                         s.Found = true;
                         AncientForests.Set(em, s);
-                        ColonyLog.Post(em, "Uma floresta de árvores enormes. No meio dela, um círculo de pedras.", MessageKind.Goal, map.Forest.Spirit);
+                        ColonyLog.Post(em, "Acharam uma floresta de árvores enormes com um círculo de pedras no meio.", MessageKind.Goal, map.Forest.Spirit);
                         break;
                     }
             // Perder-se: em Arisca e Hostil, por hora de jogo dentro da floresta.
@@ -661,7 +661,7 @@ namespace Hearth.Village
             ForestState s = AncientForests.Of(em);
             if (s.NextGuardian <= 0) { s.NextGuardian = em.GetComponentData<WorldTime>(colony).Seconds + ForestRules.GuardianRegrowDays * WorldTime.DayLength; AncientForests.Set(em, s); }
             AncientForests.Change(em, ForestRules.KillGuardian, "um guardião foi morto");
-            ColonyLog.Post(em, "O guardião caiu: só ficaram as toras.", MessageKind.Danger, at);
+            ColonyLog.Post(em, "O guardião caiu e deixou só as toras.", MessageKind.Danger, at);
         }
 
         /// <summary>

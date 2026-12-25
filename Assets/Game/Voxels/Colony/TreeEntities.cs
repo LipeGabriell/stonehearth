@@ -68,7 +68,8 @@ namespace Hearth.Village
 
         protected override void OnUpdate()
         {
-            double now = SystemAPI.Time.ElapsedTime;
+            // Tempo real: com o jogo parado, a câmera ainda anda e as árvores de lá podem ser escolhidas.
+            double now = UnityEngine.Time.realtimeSinceStartupAsDouble;
             if (now < _next) return;
             _next = now + 0.5;
             EntityManager em = EntityManager;

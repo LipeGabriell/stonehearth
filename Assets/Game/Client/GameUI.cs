@@ -1021,20 +1021,20 @@ namespace Hearth.Client
                 card.Add(guide);
                 string[] lines =
                 {
-                    $"Câmera: {K(GameAction.CameraForward)}{K(GameAction.CameraLeft)}{K(GameAction.CameraBack)}{K(GameAction.CameraRight)} ou setas movem · segure o botão direito e arraste para girar e inclinar · roda aproxima · {K(GameAction.TurnLeft)}/{K(GameAction.TurnRight)} giram.",
+                    $"Câmera: {K(GameAction.CameraForward)}{K(GameAction.CameraLeft)}{K(GameAction.CameraBack)}{K(GameAction.CameraRight)} ou as setas movem, e a roda do mouse aproxima. Para girar e inclinar, segure o botão direito e arraste, ou use {K(GameAction.TurnLeft)} e {K(GameAction.TurnRight)}.",
                     $"Barra de baixo: Cidade ({K(GameAction.City)}), Moradores ({K(GameAction.Citizens)}), Construir ({K(GameAction.Build)}), Colocar ({K(GameAction.Place)}), Colher ({K(GameAction.Chop)}), Zonas ({K(GameAction.Zones)}), Ofícios ({K(GameAction.Trades)}), Vizinhos ({K(GameAction.Neighbours)}), Diário ({K(GameAction.Diary)}). Velocidade: {K(GameAction.Pause)} a {K(GameAction.Speed3)}. As teclas mudam em Pausa › Atalhos.",
                     $"Subterrâneo: {K(GameAction.LayerDown)} e {K(GameAction.LayerUp)} (ou Page Down / Page Up, ou Ctrl + roda) cortam a vista em camadas; Home volta à superfície. Cavernas só aparecem depois que um aldeão passa por lá.",
-                    "Clique num aldeão: o quadro dele aparece embaixo à esquerda. Ficha mostra mente/corpo/espírito, atributos e necessidades; ali se troca o ofício.",
-                    $"Nomes: aparece o do aldeão sob o mouse e o do selecionado; segure Alt para ver todos, ou aperte {K(GameAction.Names)} para deixar todos sempre à vista.",
-                    $"Casas: {K(GameAction.BuildingView)} tira os telhados das casas prontas; de novo, baixa as paredes para mobiliar; de novo, volta ao normal.",
-                    $"Seguir: {K(GameAction.Follow)} (com um aldeão selecionado) ou duplo clique no rosto dele na lista de Moradores; mover a câmera solta.",
-                    "Andares: Page Up a partir da superfície corta a vista acima do chão (Térreo); Shift sobe um andar inteiro.",
+                    "Aldeões: clique num deles para abrir o quadro no canto de baixo, à esquerda. Na Ficha você vê os atributos e as necessidades e troca o ofício.",
+                    $"Nomes: passe o mouse num aldeão para ver o nome dele. Segure Alt para ver todos, ou aperte {K(GameAction.Names)} para deixar todos sempre à vista.",
+                    $"Casas: {K(GameAction.BuildingView)} esconde os telhados das casas prontas. Aperte outra vez para baixar as paredes e mais uma para voltar ao normal.",
+                    $"Seguir: {K(GameAction.Follow)} acompanha o aldeão selecionado, e o duplo clique no rosto dele na lista de Moradores faz o mesmo. Mova a câmera para soltar.",
+                    "Andares: na superfície, Page Up corta a vista acima do térreo. Com Shift, a vista sobe um andar inteiro.",
                     "Ofícios precisam da ferramenta correspondente no estoque: enxada (fazendeiro), serrote (carpinteiro), concha (cozinheiro), martelo (ferreiro). Qualquer morador pode cortar árvores e minerar quando autorizado.",
                     "Estoque: arraste no chão. Os aldeões guardam ali o que colhem e buscam ali o que precisam.",
                     "Cortar / Colher / Escavar: arraste sobre árvores, arbustos ou rocha. Campo: arraste na terra para o fazendeiro plantar trigo.",
                     "Casa: escolha o tamanho e clique no chão. Os aldeões trazem toras, montam andaimes e constroem.",
                     $"Oficinas e móveis: a bancada faz ferramentas e móveis de madeira; o forno faz pão; o moinho faz farinha. {K(GameAction.Rotate)} gira o objeto.",
-                    "Ofícios: escolha a receita, faça N agora, repita ou mantenha N no estoque. Faltou insumo? A vila pede sozinha.",
+                    "Ofícios: escolha a receita e a quantidade, ou mande repetir ou manter um número no estoque. Se faltar material, a vila faz o pedido sozinha.",
                     "Vizinhos: comerciantes visitam a vila; compre, venda e atenda pedidos para ganhar moedas e amizade.",
                     "Esc ou um clique com o botão direito cancelam a ferramenta. A vila é salva sozinha a cada dia.",
                 };
@@ -1233,20 +1233,7 @@ namespace Hearth.Client
         {
             if (scale > 0f) _dangerCard?.RemoveFromHierarchy();
             if (scale > 0f && Em.HasComponent<ColonyDefeat>(Colony.Ensure(Em))) return;
-            // Colony systems use ColonyClock; Unity's animation, physics and ambient effects use
-            // scaled frame time. Keep both clocks in step so Pause really freezes the whole scene.
-            Time.timeScale = Mathf.Max(0f, scale);
-            Entity colony = Colony.Ensure(Em);
-            ColonyClock clock = Em.GetComponentData<ColonyClock>(colony);
-            clock.TimeScale = scale;
-            Em.SetComponentData(colony, clock);
-            using var waterQuery = Em.CreateEntityQuery(typeof(Hearth.Voxels.WaterSettings));
-            if (!waterQuery.IsEmpty)
-            {
-                var water = waterQuery.GetSingleton<Hearth.Voxels.WaterSettings>();
-                water.StepsPerSecond = 8f * Mathf.Max(scale, 0f);
-                waterQuery.SetSingleton(water);
-            }
+            GameSpeed.Set(Em, scale); // simulação, água, lava, animações e efeitos: tudo deriva daqui
         }
 
         // ------------------------------------------------------------------ per frame

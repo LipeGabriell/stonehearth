@@ -236,7 +236,7 @@ namespace Hearth.Village
             Druid d = em.GetComponentData<Druid>(v);
             if (p == DruidPower.Human) return d.Form == DruidForm.Human ? "já está em forma de gente" : null;
             if (d.Silenced) return "está calado (Favor abaixo de 0)";
-            if (p == DruidPower.HealLand && !Swamps.Exists(em)) return "pede a mancha do pântano (H4-4): não há pântano neste mundo";
+            if (p == DruidPower.HealLand && !Swamps.Exists(em)) return "só vale na mancha do pântano, e este mundo não tem pântano";
             if (d.Form != DruidForm.Human) return "em forma de bicho não usa outros poderes";
             if (p == DruidPower.Owl && !night) return "a coruja só voa à noite";
             if (d.Vigor < Cost(p)) return $"Vigor {d.Vigor:0} (pede {Cost(p):0})";

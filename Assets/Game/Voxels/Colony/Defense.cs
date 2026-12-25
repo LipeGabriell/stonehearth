@@ -314,7 +314,7 @@ namespace Hearth.Village
         public const float BannerPickUpSeconds = 1f, BannerRaiseSeconds = 10f;
         /// <summary>A villager goes for the banner on the ground this near its place (farther: the day's wait brings it back).</summary>
         public const float BannerFetchReach = 48f;
-        /// <summary>Everyone's mood while the banner is out ("Perdemos o estandarte").</summary>
+        /// <summary>Everyone's mood while the banner is out ("A vila perdeu o estandarte").</summary>
         public const sbyte LostBannerMood = -15;
         /// <summary>The camp's alert does not go below this while the banner is out.</summary>
         public const float LostBannerAlert = 50f;
@@ -532,7 +532,7 @@ namespace Hearth.Village
             em.SetComponentData(v, n);
             em.SetComponentData(v, new PathState());
             int hours = (int)math.round(Combat.BleedOutDays * 24f);
-            ColonyLog.Post(em, $"{em.GetComponentData<Villager>(v).Name} caiu ferido(a)! Precisa ser tratado(a) pelo curandeiro (ou com ataduras) em até {hours} horas, ou morre.", MessageKind.Danger, null, v);
+            ColonyLog.Post(em, $"{em.GetComponentData<Villager>(v).Name} caiu com ferimentos graves! Precisa do curandeiro ou de ataduras em até {hours} horas, ou morre.", MessageKind.Danger, null, v);
         }
 
         /// <summary>Can this villager treat a wounded one? The healer always; anyone else with a
@@ -605,7 +605,7 @@ namespace Hearth.Village
             if (Mayors.MayorId(em) == me.Id) Mayors.Appoint(em, 0);
             Lives.OnDeath(em, v, how); // H3-4: the book, family mourning, friends
             if (Governance.OfVillage(em, v)) Governance.OnLoss(em); // H3-3: a promessa Vila segura
-            Militia.OnLost(em, v); // H2-6: a milícia convocada perde o "Defendi a vila"
+            Militia.OnLost(em, v); // H2-6: a milícia convocada perde o "Defendeu a vila"
             using (var q = em.CreateEntityQuery(typeof(GroundItem)))
             using (var items = q.ToEntityArray(Allocator.Temp))
                 foreach (Entity e in items)
@@ -1821,7 +1821,7 @@ namespace Hearth.Village
                     return true;
                 }
                 StopHunting(ref r, steps);
-                Defense.Die(em, prey, "morto(a) pelos orcs enquanto estava caído(a) sem ninguém para defender");
+                Defense.Die(em, prey, "os orcs atacaram quando não havia ninguém por perto para defender");
                 return true;
             }
             if (!r.Hunting || prey != r.Prey || now >= r.RepathAt)
@@ -1875,7 +1875,7 @@ namespace Hearth.Village
             r.HasPath = false;
             Lives.OnTaken(em, prey); // H3-4: friends feel it
             Militia.OnLost(em, prey); // H2-6
-            ColonyLog.Post(em, $"Um orc sequestrador está levando {em.GetComponentData<Villager>(prey).Name}! Derrubem-no antes que fuja.", MessageKind.Danger, r.Feet, prey);
+            ColonyLog.Post(em, $"Um orc sequestrador está levando {em.GetComponentData<Villager>(prey).Name}! Derrube o orc antes que fuja.", MessageKind.Danger, r.Feet, prey);
         }
 
         /// <summary>The captor got away some other way than the road home: the captive is held in
@@ -1891,7 +1891,7 @@ namespace Hearth.Village
                 em.SetComponentData(v, b);
             }
             int hours = (int)math.round(Combat.CaptiveDays * 24f);
-            ColonyLog.Post(em, $"{em.GetComponentData<Villager>(v).Name} foi levado(a) para o acampamento orc! Pague o resgate ({Combat.RansomCoins} moedas) ou mande os lutadores em até {hours} horas, ou os orcs o(a) matam.", MessageKind.Danger, null, v);
+            ColonyLog.Post(em, $"{em.GetComponentData<Villager>(v).Name} foi parar na jaula dos orcs! Pague o resgate ({Combat.RansomCoins} moedas) ou mande lutadores. Quem não for salvo em {hours} horas morre.", MessageKind.Danger, null, v);
         }
 
         /// <summary>Captives at the camp: a warning when time is short, death when it runs out. One
@@ -1914,7 +1914,7 @@ namespace Hearth.Village
                 }
                 if (now >= c.KillAt)
                 {
-                    Defense.Die(em, v, "morto(a) pelos orcs no acampamento, sem resgate");
+                    Defense.Die(em, v, "o resgate não chegou a tempo no acampamento orc");
                     continue;
                 }
                 if (!c.Warned && c.KillAt - now < WorldTime.DayLength / 4.0)

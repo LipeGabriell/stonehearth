@@ -8,12 +8,12 @@ orcs estrada
 carregar em=ultimo raio=5
 esperar carregar
 velocidade x=3
-esperar 10s
+esperar horas=3 max=240s
 camera olhar=ultimo distancia=45 inclinacao=55
 esperar 4s
 capturar bando-na-espera.png
 enviar carroca vila=acampamento
-esperar 20s
+esperar horas=6 max=240s
 capturar trecho.png
 camera olhar=carroca distancia=30
 esperar 2s

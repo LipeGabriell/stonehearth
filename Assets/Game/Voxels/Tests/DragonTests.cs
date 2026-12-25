@@ -275,7 +275,7 @@ namespace Hearth.Voxels.Tests
         // ------------------------------------------------------------------ 14 · vencido
 
         /// <summary>Aceite 14: com 25% de vida ele foge (2 escamas, sem crânio); preso sob teto, luta
-        /// até morrer (8 escamas e o crânio, "Vencemos o dragão" e a marca a quem lutou).</summary>
+        /// até morrer (8 escamas e o crânio, "A vila venceu o dragão" e a marca a quem lutou).</summary>
         [Test]
         public void At25PercentItFlees_TrappedItDies_DeadLeavesEightScalesAndTheSkull_FledTwo()
         {
@@ -305,7 +305,7 @@ namespace Hearth.Voxels.Tests
                 Assert.IsTrue(Marks.Has(lair.Em.GetComponentData<Villager>(guard), VillagerMark.DragonSlayer), "Matador de dragão");
                 bool slain = false;
                 foreach (Thought t in lair.Em.GetBuffer<Thought>(guard)) slain |= t.Kind == ThoughtKind.DragonSlain;
-                Assert.IsTrue(slain, "Vencemos o dragão");
+                Assert.IsTrue(slain, "A vila venceu o dragão");
             }
         }
 

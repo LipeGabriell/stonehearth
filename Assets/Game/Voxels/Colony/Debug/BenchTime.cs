@@ -41,22 +41,11 @@ namespace Hearth.Village
 
         static float ParseHour(string s) => float.Parse(s.TrimEnd('h'), System.Globalization.CultureInfo.InvariantCulture);
 
-        /// <summary>As duas velocidades em passo, como o GameUI.SetSpeed (relógio da colônia, do Unity e da água).</summary>
+        /// <summary>A velocidade do jogo, pela fonte única (GameSpeed): água, lava e animações derivam dela.</summary>
         public static string Speed(EntityManager em, float scale)
         {
             scale = math.clamp(scale, 0f, 16f);
-            Entity colony = Colony.Ensure(em);
-            ColonyClock clock = em.GetComponentData<ColonyClock>(colony);
-            clock.TimeScale = scale;
-            em.SetComponentData(colony, clock);
-            UnityEngine.Time.timeScale = scale;
-            using var water = em.CreateEntityQuery(typeof(WaterSettings));
-            if (!water.IsEmpty)
-            {
-                WaterSettings w = water.GetSingleton<WaterSettings>();
-                w.StepsPerSecond = 8f * scale;
-                water.SetSingleton(w);
-            }
+            GameSpeed.Set(em, scale);
             return scale == 0f ? "Pausado." : $"Velocidade {scale}×.";
         }
 

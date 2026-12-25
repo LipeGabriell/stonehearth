@@ -222,7 +222,7 @@ namespace Hearth.Client
                     tile.tooltip = crop == Crop.Fallow ? "O campo descansa: nada é plantado nem colhido."
                         : $"{Capital(Crops.Name(crop))}: {Crops.DaysToGrow(crop).ToString("0.##", PtBr)} dias no ritmo normal"
                           + (growth > 0f ? $", agora uns {days.ToString("0.0", PtBr)}." : "; no inverno nada cresce.")
-                          + $" Rende {ItemCatalog.CountName(yield, count)} por quadrado. Cresce 50% mais rápido no(a) {WorldTime.SeasonName(Crops.Likes(crop)).ToLowerInvariant()} (★).";
+                          + $" Rende {ItemCatalog.CountName(yield, count)} por quadrado. Na estação preferida ({WorldTime.SeasonName(Crops.Likes(crop)).ToLowerInvariant()} ★), cresce 50% mais rápido.";
                     crops.Add(tile);
                 }
                 box.Add(crops);

@@ -228,7 +228,7 @@ namespace Hearth.Village
         public float HealthAtStart;
     }
 
-    /// <summary>"Vi o cervo-branco": a última vez (de novo só depois de 10 dias).</summary>
+    /// <summary>"Viu o cervo-branco": a última vez (de novo só depois de 10 dias).</summary>
     public struct SawWhiteDeer : IComponentData
     {
         public double Last;

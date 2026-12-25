@@ -406,8 +406,8 @@ namespace Hearth.Village
                     em.SetComponentData(g, c);
                 }
             }
-            ColonyLog.Post(em, going.Count == 1 ? $"{em.GetComponentData<Villager>(going[0]).Name} foi mandado(a) em ajuda à estrada."
-                : $"{going.Count} lutadores foram mandados em ajuda à estrada.", MessageKind.Danger, spot);
+            ColonyLog.Post(em, going.Count == 1 ? $"{em.GetComponentData<Villager>(going[0]).Name} saiu para ajudar na estrada."
+                : $"{going.Count} lutadores saíram para ajudar na estrada.", MessageKind.Danger, spot);
             return true;
         }
 

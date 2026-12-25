@@ -305,7 +305,7 @@ namespace Hearth.Village
                 em.SetComponentData(v, b);
                 em.SetComponentData(v, new Captive { AtCamp = true, KillAt = now + Combat.CaptiveDays * WorldTime.DayLength });
                 int hours = (int)math.round(Combat.CaptiveDays * 24f);
-                ColonyLog.Post(em, $"{em.GetComponentData<Villager>(v).Name} está na jaula do acampamento orc! Pague o resgate ({Combat.RansomCoins} moedas) ou mande os lutadores em até {hours} horas, ou os orcs o(a) matam.", MessageKind.Danger, null, v);
+                ColonyLog.Post(em, $"{em.GetComponentData<Villager>(v).Name} está na jaula do acampamento orc! Pague o resgate ({Combat.RansomCoins} moedas) ou mande lutadores. Quem não for salvo em {hours} horas morre.", MessageKind.Danger, null, v);
             }
             r.Carrying = Entity.Null;
             r.State = RaiderState.Approach;
