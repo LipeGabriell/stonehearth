@@ -14,6 +14,7 @@ $Cases = switch ($Grupo) {
         'ConstructionAndMechanicsTests'
         # Acesso: nada com custo fica sem botão.
         'PlaceCatalogTests'
+        'VillagerTests.Access_'
         'VillagerTests.ManualHouse'
         'VillagerTests.StartingGrain'
         'VillagerTests.Villagers_BuildAHouse'
@@ -143,6 +144,7 @@ $Cases = switch ($Grupo) {
         'WorldEventTests'
         # Acesso: toda peça e todo bloco com custo num menu; aço negro, flecha, cinza e madeira ancestral com efeito.
         'PlaceCatalogTests'
+        'VillagerTests.Access_'
     }
     # Interface: a rodada curta do HUD B (estandartes, tecido, alertas) e do menu de Ofícios.
     'hud' {

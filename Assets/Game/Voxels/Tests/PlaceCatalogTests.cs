@@ -73,5 +73,23 @@ namespace Hearth.Voxels.Tests
             }
             Assert.IsEmpty(lost, "blocos com custo que nenhuma ferramenta põe: " + string.Join("; ", lost));
         }
+
+        /// <summary>H4-5 e H4-6: obsidiana e madeira ancestral entre as paredes, os pisos e os blocos; e o
+        /// estilo de peça que custa madeira ancestral tem a escolha no menu.</summary>
+        [Test]
+        public void ObsidianAndAncientWood_AreOffered_WhereverTheyCost()
+        {
+            foreach (ushort b in new[] { BlockIds.Obsidian, BlockIds.AncientPlanks })
+                foreach (var list in new[] { PlaceCatalog.Walls, PlaceCatalog.Floors, PlaceCatalog.Blocks })
+                    Assert.IsTrue(System.Array.Exists(list, m => m.block == b), $"bloco {b}");
+            foreach (PartKind kind in System.Enum.GetValues(typeof(PartKind)))
+                for (int style = 0; style < 256; style++)
+                {
+                    ObjectBuild b = ObjectCosts.For(kind, (byte)style);
+                    if (b.Cost1 == Item.AncientLog || (b.Need2 > 0 && b.Cost2 == Item.AncientLog))
+                        Assert.IsTrue(PlaceCatalog.AncientChoice(kind), $"{kind}, estilo {style}");
+                }
+            Assert.AreEqual(Item.AncientLog, ObjectCosts.For(PartKind.Gate, PartStyles.Ancient(0)).Cost1);
+        }
     }
 }

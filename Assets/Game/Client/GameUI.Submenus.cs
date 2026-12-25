@@ -311,7 +311,7 @@ namespace Hearth.Client
             card.style.display = inHand.HasValue ? DisplayStyle.Flex : DisplayStyle.None;
             if (!inHand.HasValue) return;
             PartKind k2 = inHand.Value;
-            ObjectBuild c2 = ObjectCosts.For(k2, PartStyles.HasTiers(k2) ? tools.PlaceStyle : (byte)0);
+            ObjectBuild c2 = ObjectCosts.For(k2, tools.StyleInHand);
             var line = Cozy.Row(8);
             line.style.alignItems = Align.Center;
             line.Add(Cozy.Icon(PlaceIcon(k2), Cozy.Mel, 22f));
@@ -330,6 +330,19 @@ namespace Hearth.Client
             card.Add(about);
             string no = PlaceCatalog.Blocked(Em, k2);
             if (no != null) card.Add(Cozy.Txt(Capital(no) + ".", 11f, Cozy.Telha, wrap: true));
+            if (PlaceCatalog.AncientChoice(k2)) card.Add(AncientRow(tools, () => FillPlaceGrid(grid, card)));
+        }
+
+        /// <summary>H4-5: a madeira da porta e do portão: comum, ou ancestral (com o que custa e o que dá).</summary>
+        VisualElement AncientRow(ToolController tools, System.Action redraw)
+        {
+            var box = Cozy.Column();
+            box.name = "ancient-choice";
+            box.Add(PaletteRow("Madeira", Cozy.Seg(new[] { "Comum", "Ancestral" }, tools.AncientWood ? 1 : 0, i => { tools.AncientWood = i == 1; redraw(); }, small: true)));
+            if (tools.AncientWood)
+                box.Add(Cozy.Txt($"{ItemCatalog.CountName(Item.AncientLog, ObjectCosts.AncientLogs)} · no estoque: {Colony.Stock(Em).Get(Item.AncientLog)} · aguenta o dobro contra arrombamento, a lava não queima", 11f,
+                    Colony.Stock(Em).Get(Item.AncientLog) >= ObjectCosts.AncientLogs ? Cozy.CremeSuave : Cozy.Telha, wrap: true));
+            return box;
         }
 
         static void MaterialCost(VisualElement tile, Item item, int need, int have)
@@ -763,6 +776,7 @@ namespace Hearth.Client
                         }, small: true)));
                         if (tools.DoorLeaf == PartStyles.ReinforcedLeaf)
                             Note($"1 barra de ferro · no estoque: {stock.Get(Item.IronBar)} · aguenta o dobro contra arrombamento");
+                        box.Add(AncientRow(tools, () => OpenSubmenu("construir")));
                     }
                     Note("Instalação ao concluir a obra.");
                     break;

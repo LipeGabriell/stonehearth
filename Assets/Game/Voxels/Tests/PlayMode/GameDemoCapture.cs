@@ -1387,11 +1387,34 @@ namespace Hearth.Voxels.Tests
                 foreach (PartKind kind in PlaceCatalog.Shown(em, c)) Assert.IsNotNull(root.Q("place-" + kind), $"{kind} no menu Colocar");
             StringAssert.Contains("Só depois de matar o dragão", root.Q("place-" + PartKind.DragonSkull).tooltip);
             yield return Capture("place-menu.png");
+            // O portão na mão: a escolha da madeira; o altar: a descrição com a regra.
+            ToolController.Instance.PlaceKind = PartKind.Gate;
+            ToolController.Instance.AncientWood = true;
+            ToolController.Instance.SetTool(Tool.Place);
+            GameUI.Instance.SendMessage("OpenSubmenu", "colocar");
+            for (int i = 0; i < 10; i++) yield return null;
+            Assert.IsNotNull(root.Q("ancient-choice"), "a madeira do portão");
+            Assert.IsTrue(PartStyles.IsAncient(PartKind.Gate, ToolController.Instance.StyleInHand));
+            yield return Capture("place-menu-portao-ancestral.png");
             ToolController.Instance.PlaceKind = PartKind.DragonSkull;
             ToolController.Instance.SetTool(Tool.Place);
             GameUI.Instance.SendMessage("OpenSubmenu", "colocar");
             for (int i = 0; i < 10; i++) yield return null;
+            Assert.IsNull(root.Q("ancient-choice"));
             yield return Capture("place-menu-cranio.png");
+            // Construir: os blocos e a porta.
+            ToolController.Instance.SetTool(Tool.Blocks);
+            GameUI.Instance.SendMessage("ShowBuildTool", "blocos");
+            for (int i = 0; i < 10; i++) yield return null;
+            Assert.IsNotNull(root.Q("material-" + BlockIds.Obsidian), "o bloco de obsidiana");
+            Assert.IsNotNull(root.Q("material-" + BlockIds.AncientPlanks), "o bloco de madeira ancestral");
+            yield return Capture("build-menu-blocos.png");
+            GameUI.Instance.SendMessage("ShowBuildTool", "porta");
+            for (int i = 0; i < 10; i++) yield return null;
+            Assert.IsNotNull(root.Q("ancient-choice"), "a madeira da porta");
+            Assert.IsTrue(PartStyles.IsAncient(PartKind.Door, ToolController.Instance.DoorInHand));
+            yield return Capture("build-menu-porta-ancestral.png");
+            ToolController.Instance.AncientWood = false;
             ToolController.Instance.SetTool(Tool.Select);
         }
 

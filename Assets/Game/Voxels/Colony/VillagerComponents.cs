@@ -957,6 +957,9 @@ namespace Hearth.Village
 
     public static class ObjectCosts
     {
+        /// <summary>H4-5: as toras ancestrais de uma porta ou de um portão.</summary>
+        public const int AncientLogs = 2;
+
         /// <summary>What villagers must bring to build a placed object (Stonehearth's measure: one
         /// to three of something; wood is whole logs).</summary>
         /// <summary>The same for a piece of a given design (PartStyles). Every tier of furniture
@@ -964,8 +967,8 @@ namespace Hearth.Village
         /// finish it, the fine one cloth. A reinforced door takes iron.</summary>
         public static ObjectBuild For(PartKind kind, byte style)
         {
-            if (PartStyles.Reinforced(kind, style)) return PartStyles.IsAncient(kind, style) ? Cost(Item.IronBar, 1, Item.AncientLog, 2) : Cost(Item.IronBar, 1);
-            if (PartStyles.IsAncient(kind, style)) return Cost(Item.AncientLog, 2); // H4-5: a porta e o portão ancestrais
+            if (PartStyles.Reinforced(kind, style)) return PartStyles.IsAncient(kind, style) ? Cost(Item.IronBar, 1, Item.AncientLog, AncientLogs) : Cost(Item.IronBar, 1);
+            if (PartStyles.IsAncient(kind, style)) return Cost(Item.AncientLog, AncientLogs); // H4-5: a porta e o portão ancestrais
             byte tier = PartStyles.Tier(kind, style);
             ObjectBuild bill = For(kind);
             if (!PartStyles.HasTiers(kind) || tier == PartStyles.Rough) return bill;

@@ -156,7 +156,11 @@ namespace Hearth.Client
         public byte DoorStyle, WindowStyle;
         /// <summary>The door's leaf (PartStyles.Leaf) and, for furniture in hand, its tier (PartStyles).</summary>
         public byte DoorLeaf, PlaceStyle;
-        byte StyleInHand => PartStyles.HasTiers(PlaceKind) ? PlaceStyle : (byte)0;
+        /// <summary>H4-5: a porta e o portão de madeira ancestral.</summary>
+        public bool AncientWood;
+        public byte StyleInHand => PartStyles.HasTiers(PlaceKind) ? PlaceStyle : AncientWood && PlaceCatalog.AncientChoice(PlaceKind) ? PartStyles.Ancient(0) : (byte)0;
+        /// <summary>O estilo da porta escolhida em Construir: o batente, a folha e a madeira.</summary>
+        public byte DoorInHand => AncientWood ? PartStyles.Ancient(PartStyles.Door(DoorStyle, DoorLeaf)) : PartStyles.Door(DoorStyle, DoorLeaf);
         /// <summary>O cursor está dizendo por que a peça não pode (ou não serve) ali.</summary>
         bool _ruleShown;
         /// <summary>The blueprint the Blueprint tool builds.</summary>
@@ -511,7 +515,7 @@ namespace Hearth.Client
                     if (m.leftButton.wasPressedThisFrame && !overUi)
                     {
                         History.Begin(Em);
-                        PlanCheck check = ConstructionApi.SubmitOpening(Em, house, wall, !OpeningIsWindow, out _, OpeningIsWindow ? WindowStyle : PartStyles.Door(DoorStyle, DoorLeaf));
+                        PlanCheck check = ConstructionApi.SubmitOpening(Em, house, wall, !OpeningIsWindow, out _, OpeningIsWindow ? WindowStyle : DoorInHand);
                         History.End(Em);
                         Message = check.Ok ? (OpeningIsWindow ? "Janela planejada." : "Porta planejada.") : "Não cabe uma abertura aqui (perto demais do canto ou da borda).";
                         Sounds.Ui(check.Ok ? "confirm" : "error", 0.45f);
@@ -803,7 +807,7 @@ namespace Hearth.Client
                     if (rules != null) Message = $"{Capital(PartCatalog.Name(PlaceKind))}: {rules}.";
                     else if (_ruleShown) Message = "";
                     _ruleShown = rules != null;
-                    if (LavaCursor.Burns(Em, PlaceKind, feet, Orientation)) { LavaCursor.Mark(feet); Message = $"{Capital(PartCatalog.Name(PlaceKind))}: {LavaCursor.WillBurn}"; } // H4-6
+                    if (LavaCursor.Burns(Em, PlaceKind, feet, Orientation, StyleInHand)) { LavaCursor.Mark(feet); Message = $"{Capital(PartCatalog.Name(PlaceKind))}: {LavaCursor.WillBurn}"; } // H4-6
                     if (m.leftButton.wasPressedThisFrame && !overUi)
                     {
                         bool placed;

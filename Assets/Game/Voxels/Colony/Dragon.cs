@@ -689,7 +689,7 @@ namespace Hearth.Village
                 foreach (Entity e in parts)
                 {
                     MechanicalPart p = em.GetComponentData<MechanicalPart>(e);
-                    if (!Fire.Wooden(p.Kind) || em.HasComponent<BurningPart>(e) || !InStrip(centre, along, (float3)p.Anchor + 0.5f)) continue;
+                    if (!Fire.Wooden(p) || em.HasComponent<BurningPart>(e) || !InStrip(centre, along, (float3)p.Anchor + 0.5f)) continue;
                     // Balista sobre pedra, atrás de mureta de pedra, resiste.
                     if (p.Kind == PartKind.Ballista && Sheltered(ref w, p.Anchor)) continue;
                     em.AddComponentData(e, new BurningPart { Until = now + LavaRules.BurnSeconds });

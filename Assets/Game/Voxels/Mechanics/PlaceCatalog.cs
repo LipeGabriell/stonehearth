@@ -53,12 +53,14 @@ namespace Hearth.Voxels.Mechanics
             ("Madeira", 0, Item.Log), ("Tijolo de pedra", BlockIds.StoneBrick, Item.StoneBrick), ("Pedra escura", BlockIds.StoneBrickDark, Item.DarkStone),
             ("Arenito", BlockIds.SandstoneBrick, Item.Sandstone), ("Tijolo de barro", BlockIds.ClayBrick, Item.ClayBrick),
             ("Enxaimel", BlockIds.Plaster, Item.Clay), ("Sapê", BlockIds.Thatch, Item.Grain),
+            ("Obsidiana", BlockIds.Obsidian, Item.Obsidian), ("Madeira ancestral (a lava não queima)", BlockIds.AncientPlanks, Item.AncientLog),
         };
 
         public static readonly (string name, ushort block, Item picture)[] Floors =
         {
             ("Tijolo de pedra", BlockIds.StoneBrick, Item.StoneBrick), ("Tábuas", BlockIds.Planks, Item.Log), ("Pedra escura", BlockIds.StoneBrickDark, Item.DarkStone),
             ("Arenito", BlockIds.SandstoneBrick, Item.Sandstone), ("Tijolo de barro", BlockIds.ClayBrick, Item.ClayBrick),
+            ("Obsidiana", BlockIds.Obsidian, Item.Obsidian), ("Madeira ancestral (a lava não queima)", BlockIds.AncientPlanks, Item.AncientLog),
         };
 
         public static readonly (string name, ushort block, Item picture)[] Covers =
@@ -71,7 +73,8 @@ namespace Hearth.Voxels.Mechanics
         {
             ("Tijolo de pedra", BlockIds.StoneBrick, Item.StoneBrick), ("Pedra escura", BlockIds.StoneBrickDark, Item.DarkStone), ("Arenito", BlockIds.SandstoneBrick, Item.Sandstone),
             ("Tijolo de barro", BlockIds.ClayBrick, Item.ClayBrick), ("Madeira", BlockIds.Planks, Item.Log), ("Reboco", BlockIds.Plaster, Item.Clay),
-            ("Sapê", BlockIds.Thatch, Item.Grain), ("Tirar", BlockIds.Air, Item.Log),
+            ("Sapê", BlockIds.Thatch, Item.Grain), ("Obsidiana", BlockIds.Obsidian, Item.Obsidian),
+            ("Madeira ancestral (a lava não queima)", BlockIds.AncientPlanks, Item.AncientLog), ("Tirar", BlockIds.Air, Item.Log),
         };
 
         /// <summary>Blocos com custo que não são escolhidos numa lista de materiais, com o porquê.</summary>
@@ -86,10 +89,11 @@ namespace Hearth.Voxels.Mechanics
             { BlockIds.Stone, "rocha do terreno: só o mundo gera" },
             { BlockIds.StoneDark, "rocha do terreno: só o mundo gera" },
             { BlockIds.Sandstone, "rocha do terreno: só o mundo gera" },
-            { BlockIds.Obsidian, "falta o botão (próximo grupo)" },
-            { BlockIds.AncientPlanks, "falta o botão (próximo grupo)" },
             { BlockIds.SandstoneDark, "rocha do terreno: só o mundo gera" },
         };
+
+        /// <summary>H4-5: peças que se podem pedir em madeira ancestral (a escolha "Madeira" no menu).</summary>
+        public static bool AncientChoice(PartKind kind) => kind == PartKind.Door || kind == PartKind.Gate;
 
         // ------------------------------------------------------------------ motivos
 
