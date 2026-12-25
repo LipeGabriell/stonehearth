@@ -91,5 +91,63 @@ namespace Hearth.Voxels.Tests
                 }
             Assert.AreEqual(Item.AncientLog, ObjectCosts.For(PartKind.Gate, PartStyles.Ancient(0)).Cost1);
         }
+
+        // ------------------------------------------------------------------ como fazer
+
+        /// <summary>Todo insumo que nenhuma receita faz diz de onde vem, e não manda ao mercado.</summary>
+        [Test]
+        public void EveryRawInput_SaysWhereItComesFrom()
+        {
+            foreach (RecipeDef r in Recipes.All)
+                foreach (Item item in r.N2 > 0 ? new[] { r.In1, r.In2 } : new[] { r.In1 })
+                {
+                    if (Recipes.Making(item) >= 0) continue;
+                    string hint = ItemSources.Hint(item);
+                    Assert.IsNotNull(hint, $"{ItemCatalog.Name(item)} ({r.Name}): sem dica");
+                    StringAssert.DoesNotContain("mercado", hint);
+                }
+        }
+
+        /// <summary>
+        /// A primeira ferramenta de cada ofício: todo estoque inicial tem a bancada e o serrote, e do
+        /// carpinteiro saem, receita a receita, as ferramentas de todos os outros. Só o serrote pede quem
+        /// já é do ofício: a dica diz isso, e não manda ao mercado (nenhum vizinho o vende).
+        /// </summary>
+        [Test]
+        public void TheFirstToolOfEveryTrade_ComesFromTheStartingStock()
+        {
+            foreach (ColonySetup.StartKit kit in System.Enum.GetValues(typeof(ColonySetup.StartKit)))
+            foreach (ColonySetup.Origin origin in System.Enum.GetValues(typeof(ColonySetup.Origin)))
+            {
+                var have = new HashSet<Item>();
+                foreach ((Item item, int count) in ColonySetup.KitContents(kit, origin, out _)) if (count > 0) have.Add(item);
+                Assert.IsTrue(have.Contains(Item.Workbench) && have.Contains(Item.Saw), $"{kit}: a bancada e o serrote");
+                var trades = new HashSet<Profession> { Profession.Worker };
+                for (bool more = true; more;)
+                {
+                    more = false;
+                    for (int p = 1; p < Professions.Count; p++)
+                    {
+                        var trade = (Profession)p;
+                        if (trades.Contains(trade) || !Professions.Tool(trade, out Item tool) || !have.Contains(tool)) continue;
+                        more |= trades.Add(trade);
+                    }
+                    foreach (RecipeDef r in Recipes.All)
+                        if ((r.Origin == 0 || r.Origin == 1 + (int)origin) && trades.Contains(r.Profession)) more |= have.Add(r.Out);
+                }
+                for (int p = 1; p < Professions.Count; p++)
+                    if (Professions.Tool((Profession)p, out Item tool))
+                        Assert.IsTrue(trades.Contains((Profession)p), $"{kit}, {origin}: {Professions.Name((Profession)p)} (falta {ItemCatalog.Name(tool)})");
+            }
+            foreach (RecipeDef r in Recipes.All)
+                if (Professions.Tool(r.Profession, out Item own) && own == r.Out) Assert.AreEqual(Item.Saw, r.Out, "só o serrote pede quem já é do ofício");
+            foreach (TownKind k in System.Enum.GetValues(typeof(TownKind)))
+            {
+                TownKinds.Goods g = TownKinds.GoodsOf(k);
+                Assert.IsFalse(g.P1 == Item.Saw || g.P2 == Item.Saw, "nenhum vizinho vende serrote");
+            }
+            Assert.IsNull(ItemSources.FirstTool(Item.Saw, 1), "no estoque: nada a dizer");
+            StringAssert.Contains("só um carpinteiro faz outro", ItemSources.FirstTool(Item.Saw, 0));
+        }
     }
 }
