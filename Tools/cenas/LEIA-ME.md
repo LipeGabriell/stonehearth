@@ -64,9 +64,9 @@ Há 72 comandos em 7 famílias. A ajuda completa sai de `ajuda`.
 **tempo** (9):
 
 - `pausar`
-- `velocidade x=1`
+- `velocidade x=1`: de 0 a 16, pela fonte única do jogo (`GameSpeed`). 3× é 3× de verdade.
 - `pular [horas=N] [dias=N]`: as regras diárias contam uma vez por pulo.
-- `hora h=12`
+- `hora h=12`: a hora do dia de hoje. Se ela já passou, o relógio volta; para seguir em frente, use `manha` ou `pular`.
 - `noite`: 22h.
 - `manha`: 8h do dia seguinte.
 - `estacao nome=inverno`
@@ -165,7 +165,7 @@ Um comando por linha. Linhas em branco e linhas que começam com `#` são ignora
 - `mundo [semente=12345] [tamanho=pequeno|medio|grande] [relevo=natural|patamares|platos]`: abre o jogo, com o estandarte onde a busca automática põe. Vem na primeira linha. Sem ela, o corredor usa 12345, médio e natural.
 - `esperar 5s`: tempo real.
 - `esperar 120q`: quadros.
-- `esperar horas=2`: horas do jogo.
+- `esperar horas=2 [max=120s]`: horas do jogo. Prefira esta quando a cena muda a velocidade: ela chega ao mesmo ponto em qualquer uma. A 3×, uma hora do jogo leva de 9 a 11 s.
 - `esperar carregar`: até os pedaços pedidos chegarem.
 - `esperar ate=<condição> [max=60s]`. As condições:
   - `combate`, `orcs`, `sem-orcs`, `caido`;
@@ -176,11 +176,16 @@ Um comando por linha. Linhas em branco e linhas que começam com `#` são ignora
 - `capturar nome.png [ui=nao]`: a cena com a interface, 1600 × 900.
 - `janela <id> [aba=Nome]` / `janela fechar`: o mesmo que clicar no estandarte da barra. Os ids são cidade, moradores, construir, colocar, colher, zonas, oficios, defesa, vizinhos, diario. `aba=` abre a aba da janela da Cidade (Geral, Travando, Estoque, Metas, Diário, Vizinhos, Mapa).
 - `ficha [quem=]`: a ficha de um aldeão.
-- `console [linha]`: abre o console do F10 e roda a linha nele. `console` de novo fecha. `tela-mundos`: a tela de mundos com um mundo limpo e um de testes, de mentira.
-
-- Nas cenas, a câmera fica na altura do lugar pedido. No jogo, ela desce à altura do gerador, que não conhece o cone do vulcão.
+- `console [linha]`: abre o console do F10 e roda a linha nele. `console` de novo fecha.
+- `tela-mundos`: a tela de mundos com um mundo limpo e um de testes, de mentira.
 - `painel-f9 <botão>`: aperta um botão do painel F9 pelo texto (por exemplo, `12h`).
 - `pausa-de-perigo sim`: deixa o aviso de perigo pausar o jogo, como para o jogador. Sem isso, o corredor anota o aviso no log, tira o cartão e segue na velocidade do roteiro.
+
+Sobre a câmera:
+
+- Nas cenas, ela fica na altura do lugar pedido. No jogo, desce à altura do gerador, que não conhece o cone do vulcão.
+- As nuvens começam em y 122 e tapam a vista. Perto de um cume, use distância ou inclinação menores.
+- O clima é sorteado quando o tempo pula. Se a cena precisa de céu limpo, ponha `clima tipo=limpo`.
 
 O "aqui" de cada linha é onde a câmera olha naquele momento. Um comando recusado não para a cena: a recusa fica anotada no log. Um erro do próprio jogo no log também não para a cena: ele vai para o `erros.txt` dela.
 
@@ -192,7 +197,9 @@ Tools\build\testar.ps1 -Grupo cena -Cena todas
 Tools\build\testar.ps1 -Grupo cena -Cena "C:\algum\lugar\minha.cena,posto-atacado" -Saida D:\capturas
 ```
 
-O valor de `-Cena` pode ser um nome de `Tools/cenas` (sem `.cena`), um caminho, uma lista separada por vírgulas ou `todas`. Cada cena abre um jogo novo, e a sessão do Unity é uma só para todas. Conte de 2 a 5 minutos por cena, mais a importação da cópia.
+O valor de `-Cena` pode ser um nome de `Tools/cenas` (sem `.cena`), um caminho, uma lista separada por vírgulas ou `todas`. Cada cena abre um jogo novo, e a sessão do Unity é uma só para todas: junte as cenas numa rodada. Cada cena leva de 15 s a 3,5 min, mais a importação da cópia.
+
+Com outras rodadas do Unity abertas na máquina, passe pela fila (`fila.ps1`), se ela estiver em uso.
 
 As saídas ficam em `Captures/cenas/<cena>/` na worktree de onde o script foi chamado, ou na pasta dada em `-Saida`. A pasta `Captures` é ignorada pelo Git. Em cada cena:
 

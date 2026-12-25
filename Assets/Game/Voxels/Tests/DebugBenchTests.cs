@@ -85,7 +85,7 @@ namespace Hearth.Voxels.Tests
         };
 
         [TearDown]
-        public void Off() { DebugBench.Enabled = false; DebugBench.OutputDir = null; }
+        public void Off() { DebugBench.Enabled = false; DebugBench.OutputDir = null; UnityEngine.Time.timeScale = 1f; }
 
         [Test]
         public void EveryCommand_HasHelp_AndRunsWithoutAnException()
