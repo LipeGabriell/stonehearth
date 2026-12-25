@@ -594,7 +594,7 @@ namespace Hearth.Client
             catch (System.Exception e)
             {
                 Debug.LogException(e);
-                _ui.ShowLoading("Não foi possível abrir o save (veja o Console).");
+                _ui.ShowLoading("Não foi possível abrir esta vila. O arquivo pode estar danificado.");
                 yield break;
             }
             VoxelWorldConfig config;
@@ -682,7 +682,7 @@ namespace Hearth.Client
             catch (System.Exception e)
             {
                 Debug.LogException(e);
-                ColonyLog.Post(em, "Não foi possível salvar (veja o Console).");
+                ColonyLog.Post(em, "Não foi possível salvar a vila. Confira o espaço livre no disco.");
             }
         }
 

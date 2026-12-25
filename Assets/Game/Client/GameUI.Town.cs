@@ -291,7 +291,7 @@ namespace Hearth.Client
                 if (Expedition.CanSend(em))
                 {
                     Button send = Cozy.Button("Nova expedição…", () => { _expeditionPeople.Clear(); _expeditionItems.Clear(); OpenWindow("expedicao"); }, Cozy.Honey, 11f);
-                    send.tooltip = "Até 3 moradores e 10 itens vão fundar uma vila nova (num save novo).";
+                    send.tooltip = "Até 3 moradores e 10 itens saem para fundar outra vila, que fica num save separado.";
                     send.style.marginTop = 6;
                     send.style.alignSelf = Align.FlexStart;
                     spend.Add(send);
@@ -308,7 +308,7 @@ namespace Hearth.Client
                 CatchPolicy current = TrapperRules.Of(em);
                 foreach ((string label, CatchPolicy policy, string tip) in new[]
                 {
-                    ("Soltar", CatchPolicy.Release, "O bicho é solto: ninguém se machuca."),
+                    ("Soltar", CatchPolicy.Release, "O bicho é solto sem se machucar."),
                     ("Mascote", CatchPolicy.Pet, "Traz o coelho para quem ainda não tem mascote."),
                     ("Carne", CatchPolicy.Meat, "O bicho vira carne para a cozinha."),
                 })
@@ -630,7 +630,7 @@ namespace Hearth.Client
             about.Add(Line("Amizade", Trade.Mood(t), t.Relation >= 0 ? Cozy.Broto : Cozy.Telha));
             VisualElement bar = Cozy.Bar(t.Relation >= 0 ? Cozy.Sage : Cozy.Terracotta, 240f);
             Cozy.Fill(bar, (t.Relation + 1f) * 0.5f);
-            bar.tooltip = "A amizade sobe com negócios e pedidos atendidos; pedido sem resposta a baixa um pouco.";
+            bar.tooltip = "A amizade sobe com negócios e pedidos atendidos, e cai um pouco quando um pedido fica sem resposta.";
             about.Add(bar);
             about.Add(Line("Preço de compra", $"{(buyPct >= 0 ? "+" : "")}{buyPct}%"));
             about.Add(Line("Preço de venda", $"{(sellPct >= 0 ? "+" : "")}{sellPct}%"));

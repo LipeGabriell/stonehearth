@@ -271,7 +271,7 @@ namespace Hearth.Village
                     FlushWalks();
                     DropTask(v);
                     // Carried off by the orcs: not here until ransomed or rescued.
-                    SetStatus(v, "preso(a) no acampamento dos orcs");
+                    SetStatus(v, "em cativeiro no acampamento dos orcs");
                     continue;
                 }
                 if (_anyJourney && em.HasComponent<OnJourney>(v) && Journey(v)) continue; // on the road (BASE-2)
@@ -288,7 +288,7 @@ namespace Hearth.Village
                     // Fallen in a fight: lying there wounded until someone treats them.
                     DropTask(v);
                     em.SetComponentData(v, new PathState());
-                    SetStatus(v, "ferido(a) no chão, precisa de tratamento");
+                    SetStatus(v, "no chão, precisa de tratamento");
                     continue;
                 }
                 // H4-5: sem a ferramenta, no rito, em voo de coruja: nada mais neste quadro.
@@ -407,6 +407,7 @@ namespace Hearth.Village
             if (Catch(v, body, day, infirmary)) return; // the fever took them
             UpdateWarmth(v); // H4-3: o Calor, uma vez por hora de jogo
             UpdateHeat(v); // H4-6: lava nos pés, calor do vulcão sem traje
+            UpdateDragonShove(v); // H4-6 Fúria: empurrado pelas asas, larga o que fazia
             UpdateMiasma(v); // H4-4: o Miasma, uma vez por hora; o veneno de aranha
             needs = em.GetComponentData<VillagerNeeds>(v);
             if (!em.HasBuffer<Thought>(v)) return;

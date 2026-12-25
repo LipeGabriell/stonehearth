@@ -46,7 +46,7 @@ namespace Hearth.Village
         public bool Lost;
         public uint Seed;
         /// <summary>O que aconteceu (para a entrada do diário na volta).</summary>
-        public FixedString128Bytes Story;
+        public FixedString512Bytes Story;
     }
 
     /// <summary>H2-6: um membro da expedição: o ofício com que partiu, a pilha que traz, a ferida e se morreu.</summary>

@@ -50,32 +50,62 @@ namespace Hearth.Village
         /// <summary>Tests and tools: how much burned since the start.</summary>
         public static int BurnedCount, TreesBurned;
 
+        /// <summary>Nenhuma peça ocupa célula a mais de tantos blocos (no plano) da âncora: o que está mais
+        /// longe do fogo nem tem as células olhadas.</summary>
+        public const int PartReach = 8;
+
         /// <summary>Acende a madeira num raio (blocos e peças): o pote incendiário, a lança e o muro do Mago, o sopro.</summary>
         public static void Ignite(EntityManager em, int3 centre, int radius, double now)
         {
+            var one = new NativeArray<int3>(1, Allocator.Temp);
+            one[0] = centre;
+            Ignite(em, one, radius, now);
+            one.Dispose();
+        }
+
+        /// <summary>O mesmo em vários pontos de uma vez (as explosões de magma), com uma passada só pelas peças.</summary>
+        public static void Ignite(EntityManager em, NativeArray<int3> centres, int radius, double now)
+        {
             VoxelReader w = VoxelReader.Create(em);
-            for (int y = -radius; y <= radius; y++)
-            for (int z = -radius; z <= radius; z++)
-            for (int x = -radius; x <= radius; x++)
-            {
-                int3 c = centre + new int3(x, y, z);
-                if (math.lengthsq(new float3(x, y, z)) > radius * radius + 0.01f) continue;
-                if (Lava.Burns(w.Block(c))) Lava.Request(em, new LavaRequest { Voxel = c, Kind = LavaRequestKind.Ignite });
-            }
-            using var q = em.CreateEntityQuery(typeof(MechanicalPart));
-            using var parts = q.ToEntityArray(Allocator.Temp);
+            foreach (int3 centre in centres)
+                for (int y = -radius; y <= radius; y++)
+                for (int z = -radius; z <= radius; z++)
+                for (int x = -radius; x <= radius; x++)
+                {
+                    int3 c = centre + new int3(x, y, z);
+                    if (math.lengthsq(new float3(x, y, z)) > radius * radius + 0.01f) continue;
+                    if (Lava.Burns(w.Block(c))) Lava.Request(em, new LavaRequest { Voxel = c, Kind = LavaRequestKind.Ignite });
+                }
+            // As peças em bloco (sem uma consulta por peça), a distância antes de tudo.
+            using var q = em.CreateEntityQuery(ComponentType.ReadOnly<MechanicalPart>(), ComponentType.Exclude<BurningPart>());
+            using var entities = q.ToEntityArray(Allocator.Temp);
+            using var parts = q.ToComponentDataArray<MechanicalPart>(Allocator.Temp);
             var cells = new NativeList<int3>(32, Allocator.Temp);
-            foreach (Entity e in parts)
+            var hits = new NativeList<Entity>(32, Allocator.Temp);
+            for (int i = 0; i < parts.Length; i++)
             {
-                MechanicalPart p = em.GetComponentData<MechanicalPart>(e);
-                if (!Wooden(p.Kind) || em.HasComponent<BurningPart>(e)) continue;
+                MechanicalPart p = parts[i];
+                bool near = false;
+                for (int k = 0; k < centres.Length; k++) near |= math.cmax(math.abs(p.Anchor.xz - centres[k].xz)) <= radius + PartReach;
+                if (!near || !Wooden(p.Kind)) continue;
                 cells.Clear();
                 PartCatalog.Footprint(p.Kind, p.Anchor, p.Orientation, cells);
                 bool hit = false;
-                foreach (int3 c in cells) hit |= math.distancesq((float3)c, (float3)centre) <= radius * radius + 0.01f;
-                if (hit) em.AddComponentData(e, new BurningPart { Until = now + LavaRules.BurnSeconds });
+                for (int j = 0; j < cells.Length && !hit; j++)
+                    for (int k = 0; k < centres.Length; k++) hit |= math.distancesq((float3)cells[j], (float3)centres[k]) <= radius * radius + 0.01f;
+                if (hit) hits.Add(entities[i]);
             }
+            Burn(em, hits.AsArray(), now);
+            hits.Dispose();
             cells.Dispose();
+        }
+
+        /// <summary>Põe a arder, de uma vez, as peças dadas (nenhuma ardia).</summary>
+        public static void Burn(EntityManager em, NativeArray<Entity> parts, double now)
+        {
+            if (parts.Length == 0) return;
+            em.AddComponent<BurningPart>(parts);
+            foreach (Entity e in parts) em.SetComponentData(e, new BurningPart { Until = now + LavaRules.BurnSeconds });
         }
 
         /// <summary>A peça de madeira tocada (a até 1 bloco de lava) começa a arder.</summary>
@@ -259,7 +289,7 @@ namespace Hearth.Village
             PartKind kind = p.Kind;
             MechanicsApi.Remove(em, part);
             Fire.Burned(em, at, 0, kind, true);
-            ColonyLog.Post(em, $"A {PartCatalog.Name(kind)} queimou.", MessageKind.Danger, at);
+            ColonyLog.Post(em, $"A lava queimou: {PartCatalog.Name(kind)}.", MessageKind.Danger, at);
         }
     }
 }

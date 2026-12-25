@@ -161,7 +161,7 @@ namespace Hearth.Village
         public const int VillageFoodReserve = 4;
         /// <summary>Hungrier than this, with nothing to eat at the post: the resident walks home.</summary>
         public const float LeaveHunger = 0.15f;
-        /// <summary>"Passei fome no posto". PROVISIONAL value: the spec gives no number.</summary>
+        /// <summary>"Passou fome no posto". PROVISIONAL value: the spec gives no number.</summary>
         public const sbyte StarvedAtPostMood = -10;
         public const float StarvedAtPostDays = 3f;
         /// <summary>A lookout on watch at the post sees orc bands on the road this near the marker (blocks).</summary>

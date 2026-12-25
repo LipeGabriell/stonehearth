@@ -3,6 +3,8 @@
 param(
     [ValidateSet('construcao','interface','hud','desempenho','h2','arte','nevoa','mundo','medidas','vulcao','eventos','tudo')]
     [string]$Grupo = 'construcao',
+    # So no h2: 1, 2 ou 3 roda um terco (uns 26 minutos cada, em vez de 80); as tres juntas sao o h2 inteiro.
+    [ValidateRange(0,3)][int]$Parte = 0,
     [switch]$Listar
 )
 $ErrorActionPreference = 'Stop'
@@ -30,6 +32,9 @@ $Cases = switch ($Grupo) {
         'DragonTests'
         'DragonTerritoryTests'
         'LavaPerformanceTests'
+        # H4-6 Fúria Vulcânica (a segunda fase do dragão) e o custo dela por quadro.
+        'DragonFuryTests'
+        'DragonFuryPerformanceTests'
     }
     # H4-7: os eventos mundiais (a rodada curta; o h2 inteiro os inclui).
     'eventos' { 'WorldEventTests'; 'WorldEventPerformanceTests'; 'GameSaveTests' }
@@ -130,6 +135,8 @@ $Cases = switch ($Grupo) {
         'LavaColonyTests'
         'DragonTests'
         'DragonTerritoryTests'
+        # H4-6 Fúria Vulcânica: limiar, Ira, queda, ninho, fuga, avisos, magma, rastro, asas, rugido, sopro, save.
+        'DragonFuryTests'
         # H4-5: floresta ancestral e o Druida (Favor, guardiões, pacto, rito, formas, poderes, save).
         'AncientForestTests'
         # H3-3: postura, caminhos e governo (tributo, feira, treino, decreto, assembleia, contratos, Conselho, reforma, save).
@@ -181,7 +188,19 @@ $Cases = switch ($Grupo) {
         'SwampPerformanceTests'
         # H4-7: o segundo dos eventos com a erupção pondo o campo de basalto no chão.
         'WorldEventPerformanceTests'
+        # H4-6 Fúria Vulcânica: o ataque furioso com rastro e magma.
+        'DragonFuryPerformanceTests'
     }
+}
+if ($Parte -gt 0) {
+    if ($Grupo -ne 'h2') { throw 'A parte so vale para o grupo h2.' }
+    # As classes mais demoradas, repartidas pelo tempo medido em 25/12. O que nao estiver nas duas
+    # primeiras listas vai na terceira: um teste novo nunca fica de fora.
+    $Um = 'DiplomacyTests','AmbushTests','OrcPatrolTests','SettlementTests'
+    $Dois = 'CityTests','OutpostRaidTests','CartTests','MilitiaEngineerExpeditionTests','StreamAnchorTests'
+    $Falta = @($Um + $Dois | Where-Object { $Cases -notcontains $_ })
+    if ($Falta.Count -gt 0) { throw "Fora do h2: $($Falta -join ', ')" }
+    $Cases = switch ($Parte) { 1 { $Um } 2 { $Dois } 3 { $Cases | Where-Object { $_ -notin $Um -and $_ -notin $Dois } } }
 }
 $Tests = $Cases | ForEach-Object { if ($_) { "Hearth.Voxels.Tests.$_" } else { "Hearth.Voxels.Tests" } }
 if ($Listar) { $Tests; return }

@@ -336,7 +336,7 @@ namespace Hearth.Voxels.Tests
             foreach (Entity v in people)
             {
                 Assert.IsTrue(Marks.Has(Em.GetComponentData<Villager>(v), VillagerMark.HungerHardened), "Calejado de fome");
-                Assert.IsTrue(HasThought(v, ThoughtKind.StarvedAtPost), "Passei fome no posto");
+                Assert.IsTrue(HasThought(v, ThoughtKind.StarvedAtPost), "Passou fome no posto");
                 Assert.IsFalse(Marks.MayBeSentTo(Em, v, place), "never sent back there");
             }
             using var q = Em.CreateEntityQuery(typeof(VoxelWorldState));
