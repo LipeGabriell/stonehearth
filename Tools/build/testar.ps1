@@ -3,6 +3,8 @@
 param(
     [ValidateSet('construcao','interface','hud','desempenho','h2','arte','nevoa','mundo','medidas','vulcao','eventos','tudo')]
     [string]$Grupo = 'construcao',
+    # So no h2: 1, 2 ou 3 roda um terco (uns 26 minutos cada, em vez de 80); as tres juntas sao o h2 inteiro.
+    [ValidateRange(0,3)][int]$Parte = 0,
     [switch]$Listar
 )
 $ErrorActionPreference = 'Stop'
@@ -187,6 +189,16 @@ $Cases = switch ($Grupo) {
         # H4-6 Fúria Vulcânica: o ataque furioso com rastro e magma.
         'DragonFuryPerformanceTests'
     }
+}
+if ($Parte -gt 0) {
+    if ($Grupo -ne 'h2') { throw 'A parte so vale para o grupo h2.' }
+    # As classes mais demoradas, repartidas pelo tempo medido em 25/12. O que nao estiver nas duas
+    # primeiras listas vai na terceira: um teste novo nunca fica de fora.
+    $Um = 'DiplomacyTests','AmbushTests','OrcPatrolTests','SettlementTests'
+    $Dois = 'CityTests','OutpostRaidTests','CartTests','MilitiaEngineerExpeditionTests','StreamAnchorTests'
+    $Falta = @($Um + $Dois | Where-Object { $Cases -notcontains $_ })
+    if ($Falta.Count -gt 0) { throw "Fora do h2: $($Falta -join ', ')" }
+    $Cases = switch ($Parte) { 1 { $Um } 2 { $Dois } 3 { $Cases | Where-Object { $_ -notin $Um -and $_ -notin $Dois } } }
 }
 $Tests = $Cases | ForEach-Object { if ($_) { "Hearth.Voxels.Tests.$_" } else { "Hearth.Voxels.Tests" } }
 if ($Listar) { $Tests; return }
