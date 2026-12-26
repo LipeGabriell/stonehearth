@@ -182,7 +182,7 @@ namespace Hearth.Village
         }
 
         /// <summary>O que dá para fazer quando não há caminho a pé (as escadas já entraram na conta).</summary>
-        static string WhatToDo(string why) => why != null && why.EndsWith("sem caminho")
+        static string WhatToDo(string why, NoRoute missing) => missing == NoRoute.NoWay
             ? $"{why} a pé. Há água funda ou um paredão de mais de {TravelRules.MostLadder} blocos no meio: faça uma ponte ou uma rampa"
             : why;
     }

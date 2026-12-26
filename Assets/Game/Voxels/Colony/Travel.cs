@@ -1080,6 +1080,9 @@ namespace Hearth.Village
                 foreach (TravelMember m in em.GetBuffer<TravelMember>(g)) members.Add(m.Member);
                 bool cart = em.HasComponent<TravelCart>(g);
                 string why = found ? null : cart && _viaFailedReason != WalkPlanJob.NoGround ? NoCartWay(g, t, nearest) : "sem caminho";
+                NoRoute missing = found ? NoRoute.None
+                    : cart && _viaFailedReason != WalkPlanJob.NoGround ? _barrierBridge ? NoRoute.Bridge : NoRoute.Ramp
+                    : _viaPoints > 0 && _viaFailed > 0 && _viaFailedReason == WalkPlanJob.NoGround ? NoRoute.NoGround : NoRoute.NoWay;
                 if (!found) why = StretchWhy(why); // EXTRA-2: o trecho que falhou
                 if (found && t.Faction == TravelFaction.Village && !cart)
                 {
@@ -1088,8 +1091,8 @@ namespace Hearth.Village
                 }
                 if (why != null)
                 {
-                    if (t.Faction == TravelFaction.Village && (!cart || !CartStopTold(g, t, why, now)))
-                        NotLeaving($"{(cart ? "A carroça" : "O grupo")} para {t.Destination} não partiu: {WhatToDo(why)}.", cart ? CartBarrierCell(g, t.From) : t.From, now);
+                    if (t.Faction == TravelFaction.Village && (!cart || !CartStopTold(g, t, why, missing, now)))
+                        NotLeaving($"{(cart ? "A carroça" : "O grupo")} para {t.Destination} não partiu: {WhatToDo(why, missing)}.", cart ? CartBarrierCell(g, t.From) : t.From, now);
                     else UnityEngine.Debug.LogWarning($"[Travel] a group ({t.Faction}) for {t.Destination} did not set off: {why}");
                     if (cart) Carts.NoWay(em, em.GetComponentData<TravelCart>(g).Cart, why);
                     Dissolve(g, setOff: false);
