@@ -62,7 +62,7 @@ namespace Hearth.Fighting
     {
         public int Compare(CombatNote a, CombatNote b)
         {
-            int c = a.Kind.CompareTo(b.Kind);
+            int c = ((byte)a.Kind).CompareTo((byte)b.Kind); // o CompareTo do enum aloca a cada comparação
             if (c == 0) c = a.Source.CompareTo(b.Source);
             if (c == 0) c = a.Strike.CompareTo(b.Strike);
             return c != 0 ? c : a.Part.CompareTo(b.Part);
