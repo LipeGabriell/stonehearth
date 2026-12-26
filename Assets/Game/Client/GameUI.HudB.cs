@@ -268,7 +268,7 @@ namespace Hearth.Client
             var speed = Cozy.Row(0);
             speed.style.marginLeft = 14;
             speed.style.marginBottom = 0;
-            string[] labels = { "❚❚", "½", "1×", "2×", "3×" };
+            string[] labels = { "", "½", "1×", "2×", "3×" };
             string[] names = { "Pausa", "0,5×", "1×", "2×", "3×" };
             float[] scales = { 0f, 0.5f, 1f, 2f, 3f };
             for (int i = 0; i < labels.Length; i++)
@@ -281,6 +281,7 @@ namespace Hearth.Client
                 b.style.paddingLeft = b.style.paddingRight = 6;
                 b.tooltip = $"Velocidade: {names[i]} ({i + 1})";
                 b.name = "velocidade-" + i;
+                if (i == 0) b.Add(PauseBars());
                 _speedButtons.Add(b);
                 speed.Add(b);
             }
@@ -342,6 +343,26 @@ namespace Hearth.Client
             _pins = ItemPins.Parse(PlayerPrefs.GetString(PinsKey, ""));
             RebuildTracker();
             _hud.Add(topRight);
+        }
+
+        /// <summary>As duas barras da pausa, desenhadas: o símbolo de texto não existe nas fontes do jogo, e quando a
+        /// fonte de reserva do sistema falhava o botão saía vazio.</summary>
+        static VisualElement PauseBars()
+        {
+            var bars = new VisualElement { name = "barras-da-pausa", pickingMode = PickingMode.Ignore };
+            bars.style.flexDirection = FlexDirection.Row;
+            bars.style.justifyContent = Justify.Center;
+            bars.style.alignSelf = Align.Center;
+            for (int i = 0; i < 2; i++)
+            {
+                var bar = new VisualElement { pickingMode = PickingMode.Ignore };
+                bar.style.width = 5;
+                bar.style.height = 14;
+                bar.style.marginLeft = bar.style.marginRight = 2;
+                bar.style.backgroundColor = Cozy.Creme;
+                bars.Add(bar);
+            }
+            return bars;
         }
 
         /// <summary>Um número do resumo: o ícone e o valor (o tooltip diz o que é).</summary>

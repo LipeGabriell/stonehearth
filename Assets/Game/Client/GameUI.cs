@@ -205,7 +205,7 @@ namespace Hearth.Client
                 else
                 {
                     tile.style.justifyContent = Justify.Center;
-                    Button createButton = Cozy.Button("＋ Criar mundo", () => create(index), Cozy.CreamDark, 17f);
+                    Button createButton = Cozy.Button("+ Criar mundo", () => create(index), Cozy.CreamDark, 17f);
                     createButton.style.height = 44;
                     tile.Add(createButton);
                 }
@@ -597,7 +597,7 @@ namespace Hearth.Client
                     (VisualElement tile, Label state) = tiles[i];
                     tile.style.backgroundColor = selected ? Cozy.MadeiraClara : Cozy.Paper;
                     Cozy.Border(tile, selected ? Cozy.Honey : Cozy.Moldura, 2f);
-                    state.text = selected ? "✓ Selecionado" : "Selecionar";
+                    state.text = selected ? "Selecionado" : "Selecionar";
                     state.style.color = selected ? Cozy.Honey : Cozy.InkSoft;
                 }
                 count.text = $"{chosen.Count} de 4 selecionados";

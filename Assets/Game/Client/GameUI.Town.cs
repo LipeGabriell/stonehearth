@@ -216,7 +216,7 @@ namespace Hearth.Client
 
                 ImmigrationCheck check = ImmigrationCheck.Of(em);
                 VisualElement arrive = Section("Requisitos para receber moradores");
-                void Need(string label, string value, bool ok) => arrive.Add(Line((ok ? "✓ " : "✗ ") + label, value, ok ? Cozy.Broto : Cozy.Telha));
+                void Need(string label, string value, bool ok) => arrive.Add(Line(label, value, ok ? Cozy.Broto : Cozy.Telha, icon: ok ? "icons/check" : "icons/x"));
                 Need("Ânimo médio", $"{Mathf.RoundToInt(check.Mood * 100f)}% / {Mathf.RoundToInt(check.MoodNeeded * 100f)}%", check.MoodOk);
                 Need("Comida", $"{check.Food} / {check.FoodNeeded}", check.FoodOk);
                 Need("Vagas", $"{check.AtHome} / {ImmigrationCheck.MostPeople}", check.RoomOk);
@@ -523,7 +523,12 @@ namespace Hearth.Client
                 node.style.backgroundColor = next ? Cozy.Fundo : new Color(0, 0, 0, 0);
                 if (next) Cozy.Border(node, Cozy.Honey, 2f);
                 node.style.opacity = reached || next ? 1f : 0.55f;
-                node.Add(Cozy.Txt((reached ? "✓ " : "") + TownRanks.Names[i], 13f, reached ? Cozy.Broto : next ? Cozy.Mel : Cozy.Creme));
+                var title = Cozy.Row(4);
+                title.style.alignItems = Align.Center;
+                title.style.marginBottom = 0;
+                if (reached) title.Add(Cozy.Icon("icons/check", Color.white, 14f));
+                title.Add(Cozy.Txt(TownRanks.Names[i], 13f, reached ? Cozy.Broto : next ? Cozy.Mel : Cozy.Creme));
+                node.Add(title);
                 if (i > 0)
                 {
                     string want = $"{TownRanks.From[i]} pontos" + (TownRanks.NeedsLandmark(i) ? $" · {TownRanks.Landmark(i)}" : "") + $" · +{TownRanks.Reward[i]} moedas"

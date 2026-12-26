@@ -505,6 +505,36 @@ namespace Hearth.Voxels.Tests
                 if (turn == 0) yield return Capture("avisos-inteiros.png");
             }
 
+            // Com um aldeão selecionado, nenhum cartão cobre o dele; e a pausa tem as duas barras à vista.
+            using (var vq = em.CreateEntityQuery(typeof(Villager), typeof(VillagerBody)))
+            using (var all = vq.ToEntityArray(Allocator.Temp)) ColonyRenderSystem.Selected = all[0];
+            em.SetComponentData(colony, new PendingImmigrant { Person = -1 });
+            for (int turn = 0; turn < 3; turn++)
+            {
+                if (turn == 2) em.SetComponentData(colony, asks); // os dois pedidos juntos: o cartão do aldeão vai para o lado
+                ColonyLog.Post(em, $"Mais uma linha no diário, com texto bastante para ocupar duas linhas do cartão ({turn}).", MessageKind.Goal);
+                yield return new WaitForSecondsRealtime(1f);
+                VisualElement frame = root.Q("cartao-do-aldeao");
+                Assert.AreEqual(DisplayStyle.Flex, frame.resolvedStyle.display, "someone is selected");
+                foreach (VisualElement card in column.Children())
+                    if (card.resolvedStyle.display != DisplayStyle.None)
+                        Assert.IsFalse(card.worldBound.Overlaps(frame.worldBound), $"a card over the villager's ({turn}): {card.worldBound} and {frame.worldBound}");
+                yield return Capture($"avisos-e-aldeao-{turn}.png");
+            }
+            ColonyRenderSystem.Selected = Entity.Null;
+            GameSpeed.Set(em, 0f);
+            yield return new WaitForSecondsRealtime(0.8f);
+            VisualElement bars = root.Q("velocidade-0").Q("barras-da-pausa");
+            Assert.AreEqual(2, bars.childCount);
+            foreach (VisualElement bar in bars.Children())
+            {
+                Assert.Greater(bar.worldBound.height, 8f, "a bar to see");
+                Color ink = bar.resolvedStyle.backgroundColor, ground = root.Q("velocidade-0").resolvedStyle.backgroundColor;
+                Assert.Greater(Mathf.Abs(ink.grayscale - ground.grayscale), 0.25f, "over a button of another tone");
+            }
+            yield return Capture("avisos-pausa.png");
+            GameSpeed.Set(em, 1f);
+
             // A secura e o tempo no canto, em menos de um segundo.
             WeatherSystem.Set(em, WeatherKind.Drought, 72f);
             yield return new WaitForSecondsRealtime(0.9f);

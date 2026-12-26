@@ -594,6 +594,7 @@ namespace Hearth.Client
         void BuildUnitFrame()
         {
             _unitFrame = Cozy.Panel(Cozy.Row(0), 8f);
+            _unitFrame.name = "cartao-do-aldeao";
             _unitFrame.style.paddingTop = 22;
             _unitFrame.style.position = Position.Absolute;
             _unitFrame.style.left = 24;
@@ -1483,7 +1484,7 @@ namespace Hearth.Client
                     row.Add(Cozy.Button("▲", () => { ProductionApi.Move(Em, order, -1); RenderWindow(); }, Cozy.CreamDark, 11f));
                     row.Add(Cozy.Button("▼", () => { ProductionApi.Move(Em, order, +1); RenderWindow(); }, Cozy.CreamDark, 11f));
                     row.Add(Cozy.Button("Topo", () => { ProductionApi.Move(Em, order, int.MinValue); RenderWindow(); }, Cozy.CreamDark, 11f));
-                    Button urgent = Cozy.Button(o.Urgent ? "Urgente ✓" : "Urgente", () => { ProductionApi.SetUrgent(Em, order, !o.Urgent); RenderWindow(); },
+                    Button urgent = Cozy.Button(o.Urgent ? "É urgente" : "Urgente", () => { ProductionApi.SetUrgent(Em, order, !o.Urgent); RenderWindow(); },
                         o.Urgent ? Cozy.Terracotta : Cozy.CreamDark, 12f);
                     urgent.tooltip = "Passa na frente da fila de quem faz isto, sem apagar os outros pedidos.";
                     row.Add(urgent);
@@ -2126,6 +2127,8 @@ namespace Hearth.Client
             }
             float[] scales = { 0f, 0.5f, 1f, 2f, 3f };
             for (int i = 0; i < _speedButtons.Count; i++) Cozy.SetActive(_speedButtons[i], Mathf.Approximately(scales[i], scale));
+            VisualElement bars = _speedButtons.Count > 0 ? _speedButtons[0].Q("barras-da-pausa") : null;
+            if (bars != null) foreach (VisualElement bar in bars.Children()) bar.style.backgroundColor = _speedButtons[0].style.color.value;
             // Com a câmera num posto ou numa cidade, o resumo é de lá: o nome, a comida e quem mora lá.
             CountPeople(out int people, out float mood, watched != colony ? watched : Entity.Null);
             _people.text = people.ToString();
@@ -2379,7 +2382,10 @@ namespace Hearth.Client
             float whole = _bulletins.parent != null ? _bulletins.parent.resolvedStyle.height : 0f;
             float room = whole * (900f - TopoLivre - 4f - BaseLivre) / 900f;
             if (float.IsNaN(room) || room <= 0f) return;
-            float used = 0f;
+            // Com alguém selecionado, a coluna acaba acima do cartão dele.
+            float full = room, frame = _unitFrame.resolvedStyle.display == DisplayStyle.None ? 0f : _unitFrame.resolvedStyle.height;
+            if (frame > 0f) room = Mathf.Min(room, _unitFrame.layout.yMin - _bulletins.layout.yMin - 8f);
+            float used = 0f, asks = 0f;
             foreach (VisualElement card in _bulletins.Children())
             {
                 if (card.resolvedStyle.display == DisplayStyle.None) continue;
@@ -2387,7 +2393,12 @@ namespace Hearth.Client
                 if (float.IsNaN(h) || h <= 0f) return; // um cartão novo ainda sem medida: no próximo quadro
                 used += h + card.resolvedStyle.marginBottom;
                 if (card == _tutorial) _tutorialHeight = h + card.resolvedStyle.marginBottom;
+                if (card == _immigrant || card == _encounter) asks += h + card.resolvedStyle.marginBottom;
             }
+            // Os pedidos que esperam resposta não saem: se só eles já não cabem acima do cartão, ele vai para o lado.
+            bool aside = frame > 0f && asks > room;
+            _unitFrame.style.left = aside ? 10 + 330 + 12 : 24;
+            if (aside) room = full;
             if (used > room + 1f)
             {
                 if (_bulletinCards.Count > 1)
