@@ -126,9 +126,10 @@ namespace Hearth.Voxels.Geo
                 if (d >= 0 && Height[i] >= 0f && (up[d] < 0 || Flow[i] > Flow[up[d]])) up[d] = i;
             }
             // Com um rio que já vem de longe; se não há, com um riacho que nasce no alto.
+            HomeStream(up);
             // Cada pedido que falha aceita uma queda mais baixa, um riacho menor ou um lugar um pouco mais longe.
             if (!Fall(up, true, 420f, 16, 1f, 1.45f) && !Fall(up, true, 420f, 16, 0.35f, 1.45f) && !Fall(up, true, 460f, 12, 0.35f, 1.6f)
-                && !Fall(up, true, 460f, FallLeast, 0.3f, 1.8f)) Fall(up, true, 640f, FallLeast, 0.2f, 2.6f);
+                && !Fall(up, true, 460f, FallLeast, 0.3f, 1.75f) && !Fall(up, true, 640f, FallLeast, 0.12f, 1.75f)) Fall(up, true, 640f, FallLeast, 0.2f, 2.6f);
             Fall(up, false, 460f, 14, 1f, 99f);
 
             float scale = Plan.Side <= 1536f ? 0f : Plan.Side <= 2304f ? 1f : 2f;
@@ -142,6 +143,26 @@ namespace Hearth.Voxels.Geo
         }
 
         float2 At(int i) => (new float2(i % Size, i / Size) + 0.5f) * Cell;
+
+        /// <summary>Quanto do meio do berço um rio passa, no máximo; e a altura de onde ele tem de vir.</summary>
+        const float StreamNear = 165f, StreamFrom = 15f;
+
+        /// <summary>O riacho da vila: se nenhum rio passa perto do meio do berço, o curso de água mais cheio dali vira rio desde
+        /// a encosta em que nasce.</summary>
+        void HomeStream(NativeArray<int> up)
+        {
+            int most = -1;
+            for (int i = 0; i < Height.Length; i++)
+            {
+                if (Height[i] < 1f || Down[i] < 0 || math.distance(At(i), Plan.Cradle) > StreamNear * 0.9f) continue;
+                if (most < 0 || Flow[i] > Flow[most]) most = i;
+            }
+            if (most < 0 || Flow[most] >= Channel * 0.35f) return;
+            int source = most;
+            while (up[source] >= 0 && Height[source] < StreamFrom) source = up[source];
+            if (Height[source] < StreamFrom) return;
+            for (int i = source; i >= 0 && Height[i] >= 0f && Flow[i] < Channel * 2f; i = Down[i]) Basin[i] = Basin[i] == 0 ? Spring : Basin[i];
+        }
 
         // ------------------------------------------------------------------ as cachoeiras
 
@@ -162,7 +183,7 @@ namespace Hearth.Voxels.Geo
                 for (int k = 0; k < 160 && path < longest * 1.5f; k++)
                 {
                     int next = up[u];
-                    if (next < 0 || Basin[next] != 0 || Table[next] != 0) break;
+                    if (next < 0 || Basin[next] == 1 || Table[next] != 0) break;
                     path += math.distance(At(u), At(next));
                     u = next;
                     int top = GeoTerraces.River(Filled[u]), drop = top - low;
@@ -281,7 +302,7 @@ namespace Hearth.Voxels.Geo
             if (math.any(p < 60f) || math.any(p > Plan.Side - 60f)) return false;
             if (math.distance(p, Plan.Volcano) < GeoRules.ConeRadius * 1.7f || math.distance(p, Plan.Landmark) < 78f) return false;
             int i = Id(p);
-            if (Height[i] < 1f || Basin[i] != 0) return false;
+            if (Height[i] < 1f || Basin[i] == 1) return false;
             for (int k = 0; k < Tables.Length; k++)
                 if (Tables[k].Near(p, reach) && Tables[k].Depth(Plan, p) > -46f) return false;
             return true;

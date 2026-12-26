@@ -108,7 +108,7 @@ namespace Hearth.Voxels.Geo
             if (home.Flat < LeastFlat) list.Add($"berço com pouco chão plano: {home.Flat}");
             if (home.Landmark < 10f) list.Add($"berço sem marco: {home.Landmark:F0}");
             if (home.Gates < 1 || home.Gates > 5) list.Add($"berço com {home.Gates} entradas");
-            if (home.Water > 150f) list.Add($"água longe do berço: {home.Water:F0}");
+            if (home.Water > math.max(150f, w.Plan.CradleRadius * 0.5f)) list.Add($"água longe do berço: {home.Water:F0}");
             far.Dispose();
             return list;
         }
