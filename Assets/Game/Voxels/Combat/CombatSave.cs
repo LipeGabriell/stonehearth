@@ -28,7 +28,7 @@ namespace Hearth.Fighting
             public string cast = ""; public int castTarget; public float ax, ay, az, dx, dz, gone; public double starts, ends; public bool advancing; public long rolls;
             public List<int> struck = new List<int>();
             public string ordered = ""; public bool orderedAt; public float ox, oy, oz;
-            public double nextLook; public bool wake, inDanger, hasPlace; public int px, py, pz;
+            public double nextLook, nextAim; public int aimedAt; public bool wake, inDanger, hasPlace; public int px, py, pz;
             public List<StateDto> states = new List<StateDto>();
             public List<CoolDto> cooldowns = new List<CoolDto>();
             public List<PointDto> marks = new List<PointDto>();
@@ -66,7 +66,7 @@ namespace Hearth.Fighting
                         fighter = f.Id, owner = f.Owner, sheet = set.IdOf(CombatSheets.Fighter, f.Sheet), phases = f.PhasesDone, phase = f.Phase, coolTimes = f.CooldownTimes, health = em.GetComponentData<Vitals>(e).Health,
                         x = b.Position.x, y = b.Position.y, z = b.Position.z, hx = b.Home.x, hy = b.Home.y, hz = b.Home.z, heading = b.Heading, posture = (int)b.Posture,
                         target = i.Target, hurtBy = i.HurtBy, hurtAt = i.HurtAt, ordered = set.IdOf(CombatSheets.Strike, i.Ordered), orderedAt = i.OrderedAt, ox = i.OrderPoint.x, oy = i.OrderPoint.y, oz = i.OrderPoint.z,
-                        nextLook = i.NextLook, wake = i.Wake, inDanger = i.InDanger, hasPlace = i.HasPlace, px = i.Place.x, py = i.Place.y, pz = i.Place.z,
+                        nextLook = i.NextLook, nextAim = i.NextAim, aimedAt = i.AimedAt, wake = i.Wake, inDanger = i.InDanger, hasPlace = i.HasPlace, px = i.Place.x, py = i.Place.y, pz = i.Place.z,
                         cast = set.IdOf(CombatSheets.Strike, c.Strike), castTarget = c.Target, ax = c.At.x, ay = c.At.y, az = c.At.z, dx = c.Dir.x, dz = c.Dir.y, starts = c.Starts, ends = c.Ends,
                         advancing = c.Advancing, gone = c.Gone, rolls = c.Rolls,
                     };
@@ -124,7 +124,7 @@ namespace Hearth.Fighting
                 em.SetComponentData(e, v);
                 CombatIntent i = CombatIntent.Idle;
                 i.Target = d.target; i.HurtBy = d.hurtBy; i.HurtAt = d.hurtAt; i.Ordered = Of(CombatSheets.Strike, d.ordered, d.sheet);
-                i.OrderedAt = d.orderedAt; i.OrderPoint = new float3(d.ox, d.oy, d.oz); i.NextLook = d.nextLook; i.Wake = d.wake; i.InDanger = d.inDanger; i.HasPlace = d.hasPlace; i.Place = new int3(d.px, d.py, d.pz);
+                i.OrderedAt = d.orderedAt; i.OrderPoint = new float3(d.ox, d.oy, d.oz); i.NextLook = d.nextLook; i.NextAim = d.nextAim; i.AimedAt = d.aimedAt; i.Wake = d.wake; i.InDanger = d.inDanger; i.HasPlace = d.hasPlace; i.Place = new int3(d.px, d.py, d.pz);
                 em.SetComponentData(e, i);
                 var c = new Casting { Strike = Of(CombatSheets.Strike, d.cast, d.sheet), Target = d.castTarget, At = new float3(d.ax, d.ay, d.az), Dir = new float2(d.dx, d.dz), Starts = d.starts, Ends = d.ends,
                     Advancing = d.advancing, Gone = d.gone, Rolls = (uint)d.rolls };

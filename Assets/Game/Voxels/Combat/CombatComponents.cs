@@ -93,6 +93,9 @@ namespace Hearth.Fighting
         /// <summary>A célula reservada para ele em volta do alvo.</summary>
         public int3 Place;
         [MarshalAs(UnmanagedType.U1)] public bool HasPlace;
+        /// <summary>O último aldeão que ele mirou, e quando o faz correr de novo.</summary>
+        public int AimedAt;
+        public double NextAim;
         /// <summary>Um golpe mandado (comando, fase): sai assim que ele estiver livre, sem olhar recarga nem distância.</summary>
         public ushort Ordered;
         [MarshalAs(UnmanagedType.U1)] public bool OrderedAt;

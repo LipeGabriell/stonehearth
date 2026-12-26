@@ -41,15 +41,15 @@ namespace Hearth.Voxels.Tests
         [Test]
         public void ODuelo_ComGruposDeDez_TerminaEDaSempreOMesmo()
         {
-            CombatBench.DuelResult a = CombatBench.Fight("guarda", 10, "javali-de-musgo", 14, 2), b = CombatBench.Fight("guarda", 10, "javali-de-musgo", 14, 2);
+            CombatBench.DuelResult a = CombatBench.Fight("guarda", 10, "javali-de-treino", 14, 2), b = CombatBench.Fight("guarda", 10, "javali-de-treino", 14, 2);
             Assert.AreEqual(2, a.WinsA + a.WinsB, "as duas lutas acabaram");
             Assert.AreEqual((a.WinsA, a.WinsB, a.Seconds, a.LifeLeft), (b.WinsA, b.WinsB, b.Seconds, b.LifeLeft));
             UnityEngine.Debug.Log($"[Duelo] 10 guardas contra 14 javalis: guardas {a.WinsA}, javalis {a.WinsB}, {a.Seconds:0.0} s, sobra {a.LifeLeft * 100f:0}%");
-            CombatBench.DuelResult c = CombatBench.Fight("guarda", 1, "javali-de-musgo", 1, 3);
+            CombatBench.DuelResult c = CombatBench.Fight("guarda", 1, "javali-de-treino", 1, 3);
             // Quem ganha e em quanto tempo sai da conta de cada um: a vida do outro dividida pelo que ele tira por segundo.
             using var r = new CombateTests.Ringue();
             CombatNumbers guarda = CombatVillagers.NumbersOf(r.Em, ColonySetup.SpawnVillager(r.Em, "guarda", int3.zero, Profession.Guard, 7));
-            FighterBlob ficha = CombatSheets.Blob.Value.Fighters[CombatSheets.IndexOf(CombatSheets.Fighter, "javali-de-musgo")];
+            FighterBlob ficha = CombatSheets.Blob.Value.Fighters[CombatSheets.IndexOf(CombatSheets.Fighter, "javali-de-treino")];
             float cai = ficha.Health / CombatMath.PerSecond(guarda.PlainAttack, ficha.Defense), derruba = guarda.Points * 0.9f / CombatMath.PerSecond(ficha.Attack, guarda.PlainDefense);
             UnityEngine.Debug.Log($"[Duelo] um contra um: o javali cairia em {cai:0.0} s, o guarda em {derruba:0.0} s; deu {c.WinsA} a {c.WinsB} em {c.Seconds:0.0} s");
             Assert.AreEqual(cai < derruba ? 3 : 0, c.WinsA, "ganha quem a conta diz");

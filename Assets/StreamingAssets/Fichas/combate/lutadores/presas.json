@@ -1,0 +1,11 @@
+[
+  { "id": "cervo", "nome": "Cervo", "lado": "presas", "natureza": "vivo", "vida": 8, "defesa": 0,
+    "corpo": { "raio": 0.6, "frente": 1.1, "calmo": 1.6, "passo": 4.2, "correr": 5.5, "folego": 7.5 }, "golpes": [],
+    "presa": { "percebe": 9, "percebe_espreita": 4.5, "bando": 7, "ferida_x": 0.75 } },
+  { "id": "cabra-montes", "base": "cervo", "nome": "Cabra-montês", "vida": 14 },
+  { "id": "cervo-branco", "base": "cervo", "nome": "Cervo-branco", "vida": 20 },
+  { "id": "coelho", "nome": "Coelho", "lado": "presas", "natureza": "vivo", "vida": 8, "defesa": 0,
+    "corpo": { "raio": 0.3, "frente": 0.65, "calmo": 1.6, "passo": 4.2, "correr": 5.7, "folego": 5 }, "golpes": [],
+    "presa": { "percebe": 7, "percebe_espreita": 4, "bando": 5, "ferida_x": 0.75 } },
+  { "id": "lebre-das-neves", "base": "coelho", "nome": "Lebre-das-neves" }
+]

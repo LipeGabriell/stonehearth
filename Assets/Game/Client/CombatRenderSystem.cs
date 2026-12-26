@@ -48,6 +48,7 @@ namespace Hearth.Client
             _zones = GetEntityQuery(ComponentType.ReadOnly<GroundZone>(), ComponentType.ReadOnly<ZoneCell>());
             _shots = GetEntityQuery(ComponentType.ReadOnly<Projectile>());
             RequireForUpdate<WorldTime>();
+            RequireForUpdate<Hearth.Voxels.Construction.ColonyClock>();
         }
 
         protected override void OnUpdate()
@@ -57,7 +58,7 @@ namespace Hearth.Client
             if (_fighters.IsEmptyIgnoreFilter && _zones.IsEmptyIgnoreFilter && _shots.IsEmptyIgnoreFilter && combat.Impacts.Count == 0) return;
             Camera cam = Camera.main;
             float3 eye = cam != null ? (float3)cam.transform.position : float3.zero;
-            double now = SystemAPI.GetSingleton<WorldTime>().Seconds;
+            double now = CombatClock.Now(SystemAPI.GetSingleton<WorldTime>(), SystemAPI.GetSingleton<Hearth.Voxels.Construction.ColonyClock>()); // o relógio das fichas
             Bodies(eye, (float)now);
             Warnings(eye, now);
             Ground(eye, (float)now);

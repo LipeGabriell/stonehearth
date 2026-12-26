@@ -231,7 +231,9 @@ Fichas/combate/
 
 ### 3.3 A ficha por dentro
 
-Obrigatórios: `id`, `nome`, `lado`, `vida`, `defesa` e `golpes` (a lista pode ser vazia). O resto tem padrão escrito no `LEIA-ME.md`. Distâncias em blocos, tempos em segundos do relógio do jogo (`WorldTime`). Em 1× esse relógio anda dois segundos por segundo real: um aviso de 2 s dura 1 s na tela, como já é com o aviso do dragão. O passo e o golpe contínuo contam pelo quadro, também como hoje.
+Obrigatórios: `id`, `nome`, `lado`, `vida`, `defesa` e `golpes` (a lista pode ser vazia). O resto tem padrão escrito no `LEIA-ME.md`. Distâncias em blocos, tempos em segundos.
+
+**Um relógio só para a ficha (decidido em 26/12).** Um segundo escrito numa ficha é um segundo na tela em 1×, para aviso, recarga, estado, passo e golpe: um aviso de 2 s dura 2 s. A pausa e a velocidade (`GameSpeed`) valem sozinhas. Quem escreve ficha não precisa saber do relógio do jogo. No código, `CombatClock` é a única conta: o relógio do jogo (`WorldTime`, que anda dois segundos por segundo na tela em 1×) dividido pelo ritmo do calendário. Ao migrar algo que hoje conta pelo `WorldTime`, o número é dividido por dois na ficha para a luta sair igual (a mordida do lobo, de 2,4 s do relógio, virou `recarga` 1.2). As cenas de ouro rodam nesse ritmo desde então.
 
 O Rubro, com o mergulho completo (os outros golpes abreviados):
 
@@ -510,6 +512,16 @@ Regras para o mundo continuar em pé:
 7. **Difícil de assistir não é regra:** sem sangue nem morte demorada; a presa cai e a matilha come em volta, no tom do jogo.
 
 Entra em três lotes, logo depois das fases 5 (feras e presas), 4 (regiões) e 6 (orcs). O primeiro é a caçada do lobo ao cervo.
+
+**Como ficou (fase 2, lote 3, 26/12).** `Colony/Hunts.cs`; os números estão em `Fichas/combate/lutadores/feras.json` (`caca`, `territorio.feras`) e `presas.json` (`presa`), e as regras gerais em `HuntRules`.
+
+- **Quando:** de manhã (5h às 9h30) e no fim da tarde (15h30 às 20h30), uma refeição por dia por matilha, até 3 perseguições. Escolhe presa a até 90 blocos da toca e a mais de 12 de qualquer pessoa. Sem presa com corpo, vale a conta da virada do dia, como antes; a presa que se viu cair é a refeição do dia, e a conta não tira outra.
+- **Como:** trota até 20 blocos, espreita a 1,9 por segundo, dispara a 8, e o primeiro vai nela enquanto os outros cortam a frente e fecham os lados. Presa e lobo têm arrancada e fôlego: quem é visto de longe perde a presa, e cerca de uma presa em cada quatro é atenta o bastante para fugir antes do bote. Desiste em 18 s e descansa 45. A presa corre em bando, desvia do que está na frente e fica mais lenta ferida.
+- **Comer:** a presa caída fica deitada enquanto a matilha come em volta (12 s). Do cervo sobram 1 de carne e o couro no chão; do coelho, nada.
+- **Piso e teto:** nenhuma espécie desce de 2 por região, nem na conta do dia, e uma região não perde mais de 2 presas por dia para as caçadas que se veem.
+- **Território:** o urso enfrenta lobo e orc que chegam a 8 blocos dele, dentro do território da toca. O orc para e revida, e os que estão a até 7 blocos ajudam. Lobo de outra toca é posto para fora a 14 blocos. Orc morto por fera não dá título, troféu nem favor à vila.
+- **Decisão devagar:** começar caçada, uma vez por segundo; escolher quem enfrentar, três vezes por segundo.
+- **Ainda não:** urso caçando peixe ou cervo ferido, a carcaça atraindo outros bichos, presa indo para o mato ou a água, filhote com a mãe, as criaturas das regiões, os orcs caçando para comer, e o save no meio de uma caçada (ela recomeça).
 
 ### 3.15 Ataques em área e a esquiva
 
@@ -792,7 +804,7 @@ As esquisitices de 2.4 entram nas cenas de propósito, para o bloco `herdado` se
 | **2. Rubro e errante** | Fichas `rubro` e `errante`, entidade com corpo, cérebros, classes e armas da vila como ficha | As duas lutas iguais, com números editáveis | `DragonFuryRules`; `DragonSystem.GroundFight`, `Wound`, `Cone` e a parte de dano de `Breath`; `DragonFury.Choose`, `Resolve`, `DiveStrike`, `Explode`, `Intimidate`, `WingBlast`; `DragonDread`, `DragonFireTrail`, `DragonMagmaMark`; `WanderingDragon.Ground`; o `switch` de `DragonFuryRenderSystem` | 3 lotes |
 | **3. Guardião** | Ficha `guardiao`, desarme, guardião do pacto | Floresta igual | `AncientForestSystem.TakeHits` e `Hurt`, o dano de `Defend`, `Disarmed` | 1 lote |
 | **4. Criaturas dos lugares** | Vulcão e maciço num lote; pântano e cavernas em outro | Regiões iguais | `Wound`/`TakeBlows` de `Massif.cs` e `VolcanoLife.cs`; `Hurt`/`TakeHits` do pântano; `Hurt` e o dano de `Creatures` da caverna; `SpiderPoison`, `SalamanderBurn`, `Tongued`; as constantes de vida, ataque e defesa | 2 lotes |
-| **5. Fauna** | Lobo, urso, javali e variantes, lobo de guarda, mascote, boi. O movimento segue em `WildMovementJob` | Bichos iguais | O dano dentro de `WildMovementJob`, o trecho de ferimento de `WildFaunaSystem`, `GuardWolves.Fight`, `OxenFightBack`, `s_foes`, a grade própria da fauna | 2 lotes |
+| **5. Fauna** (feita antes da 2, em 26/12: predadores e presas; faltam mascote e as fichas do lobo de guarda e do boi) | Lobo, urso, javali e variantes, lobo de guarda, mascote, boi. O movimento segue em `WildMovementJob` | Bichos iguais | O dano dentro de `WildMovementJob`, o trecho de ferimento de `WildFaunaSystem`, `GuardWolves.Fight`, `OxenFightBack`, `s_foes`, a grade própria da fauna | 2 lotes |
 | **6. Orcs, vila, máquinas e Mago** | Orcs e soldados como ficha e camadas; balista e catapulta como projétil; lança e muro | Ataque à vila, posto, estrada e acampamento iguais | O dano de `UpdateRaiders`, `HitBystander`, `_aim`, `_engineHit`, `_better`; `War.RaiderAttack` e `RaiderDefense`; `Combat.Attack`, `Defense`, `Raider*`, `Engine*`; `Ballistas` dos dragões; `FireMages.Lance` e `HurtCrossers` | 3 lotes |
 | **7. Faxina e correções** | As diferenças que o Felipe aprovar, um commit por grupo, cada um com a tabela antes e depois | A luta com as correções | O bloco `herdado`, `LegacyCombat`, as cenas de ouro (regravadas uma vez e mantidas como guarda) | 2 lotes |
 

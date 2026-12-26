@@ -125,12 +125,14 @@ namespace Hearth.Fighting
                 if (_set != null) CombatFighters.Remap(em, _set);
                 _set = CombatSheets.Set;
             }
-            float dt = em.HasComponent<ColonyClock>(colony) ? em.GetComponentData<ColonyClock>(colony).DeltaTime(SystemAPI.Time.DeltaTime) : SystemAPI.Time.DeltaTime;
+            ColonyClock clock = em.HasComponent<ColonyClock>(colony) ? em.GetComponentData<ColonyClock>(colony) : new ColonyClock { TimeScale = 1f };
+            float dt = clock.DeltaTime(SystemAPI.Time.DeltaTime);
             if (dt <= 0f) return;
-            double now = em.GetComponentData<WorldTime>(colony).Seconds;
+            // Tudo o que é ficha conta em segundos de tela; o que é do aldeão (Defender-se, o aviso, a queda), no relógio do jogo.
+            double clockNow = em.GetComponentData<WorldTime>(colony).Seconds, now = clockNow / CombatClock.Rate(clock);
 
             ReadZonesAndShots(em, now);
-            GatherPersons(em, now);
+            GatherPersons(em, now, clockNow);
             int persons = _contacts.Length;
             int most = persons + _fighters.CalculateEntityCountWithoutFiltering();
             if (_contacts.Capacity < most) _contacts.Capacity = most * 2;
@@ -163,8 +165,8 @@ namespace Hearth.Fighting
             long back = System.Diagnostics.Stopwatch.GetTimestamp();
             using (s_main.Auto())
             {
-                WritePersons(em, now);
-                Notes(em, now);
+                WritePersons(em, clockNow);
+                Notes(em, now, clockNow);
                 Landed(em, now);
                 Deaths(em, now);
             }
@@ -225,7 +227,7 @@ namespace Hearth.Fighting
         }
 
         /// <summary>Os aldeões perto da luta entram no índice; o que levam é relido de meio em meio segundo.</summary>
-        void GatherPersons(EntityManager em, double now)
+        void GatherPersons(EntityManager em, double now, double clock)
         {
             _contacts.Clear();
             ushort village = CombatSheets.IndexOf(CombatSheets.Side, "vila");
@@ -255,7 +257,7 @@ namespace Hearth.Fighting
                     _cards[all[i]] = card;
                 }
                 CombatNumbers n = card.Numbers;
-                n.Exposure = at[i].GuardUntil > now ? 0.5f : 1f;
+                n.Exposure = at[i].GuardUntil > clock ? 0.5f : 1f;
                 _contacts.Add(new CombatContact
                 {
                     Id = who.Id, Entity = all[i], Position = at[i].Position, Heading = at[i].Heading, Radius = 0f, Health = em.GetComponentData<VillagerNeeds>(all[i]).Health, Reach = card.Reach, Ranged = card.Ranged,
@@ -278,7 +280,8 @@ namespace Hearth.Fighting
                 if (c.Struck)
                 {
                     float3 from = c.StruckByIndex >= 0 ? _contacts[c.StruckByIndex].Position : c.Position;
-                    Defense.WarnVictim(em, c.Entity, from, AttackerName(em, c.StruckBy, c.StruckByIndex), now);
+                    bool warned = now < em.GetComponentData<VillagerBody>(c.Entity).ThreatUntil;
+                    Defense.WarnVictim(em, c.Entity, from, warned ? null : AttackerName(em, c.StruckBy, c.StruckByIndex), now);
                     if (!em.Exists(c.Entity)) continue;
                 }
                 if (c.Moved)
@@ -299,7 +302,7 @@ namespace Hearth.Fighting
             return e != Entity.Null && em.Exists(e) && em.HasComponent<Fighter>(e) ? CombatFighters.Name(em, e) : "algo que caiu do céu";
         }
 
-        void Notes(EntityManager em, double now)
+        void Notes(EntityManager em, double now, double clock)
         {
             if (_notes.IsEmpty()) return;
             _noteList.Clear();
@@ -313,6 +316,18 @@ namespace Hearth.Fighting
                     case CombatNoteKind.Impact:
                         _impacts.Add(new CombatImpact { Strike = n.Strike, At = n.At, Dir = n.Dir, Time = now });
                         break;
+                    case CombatNoteKind.Aimed:
+                    {
+                        Entity victim = _contacts[n.Target].Entity;
+                        if (!em.Exists(victim) || em.HasComponent<KnockedOut>(victim)) break;
+                        // Quem luta reage sem alarde; o aviso é de quem não luta (e do guarda, só quando apanha).
+                        if (Defense.FacesThreat(em, victim)) { World.GetExistingSystemManaged<VillagerSystem>()?.Alarm(victim); break; }
+                        bool warned = clock < em.GetComponentData<VillagerBody>(victim).ThreatUntil;
+                        Defense.WarnVictim(em, victim, n.At, warned ? null : AttackerName(em, n.Source, -1), clock); // já avisado, o nome não é lido
+                        // Já avisado e ainda perseguido: corre de novo quando para.
+                        if (warned && em.HasComponent<VillagerTask>(victim) && em.GetComponentData<VillagerTask>(victim).Kind != TaskKind.MoveOrder) Defense.Flee(em, victim, n.At);
+                        break;
+                    }
                     case CombatNoteKind.Phase:
                     {
                         // Strike é a ficha do lutador; Ref, a fase.
@@ -454,7 +469,7 @@ namespace Hearth.Fighting
                     Side = fighter ? em.GetComponentData<Fighter>(e).Side : (byte)CombatSheets.IndexOf(CombatSheets.Side, "vila"),
                 };
             }
-            double now = em.GetComponentData<WorldTime>(Colony.Ensure(em)).Seconds;
+            double now = CombatClock.Now(em);
             new AskJob { Db = CombatSheets.Blob, Danger = _danger, Terrain = terrain, Flat = flat, Who = asked, Answers = said, Taken = _taken, Now = now }.Schedule(Dependency).Complete();
             var back = new DangerAnswer[order.Length];
             for (int i = 0; i < order.Length; i++) back[order[i]] = said[i];

@@ -210,7 +210,7 @@ namespace Hearth.Fighting
                 if (who.Count == 0) throw new BenchError($"em= perto, uma ficha ou o nome de um aldeão (veio \"{em}\").");
                 names.Add(c.Names(who));
             }
-            foreach (Entity e in who) CombatFighters.AddState(c.Em, e, state, c.Now + seconds);
+            foreach (Entity e in who) CombatFighters.AddState(c.Em, e, state, CombatClock.Now(c.Em) + seconds);
             DebugBench.Mark(c.Em);
             return $"{CombatSheets.Name(CombatSheets.State, state)} em {string.Join(", ", names)} por {N(seconds)} s.";
         }
@@ -403,7 +403,7 @@ namespace Hearth.Fighting
             if (combat.Dangers.Length == 0) return "Nenhuma área marcada agora.";
             var sb = new StringBuilder($"Áreas marcadas: {combat.Dangers.Length}");
             foreach (DangerArea a in combat.Dangers)
-                sb.Append($"\n  {CombatSheets.Name(CombatSheets.Strike, a.Strike)} de {a.Owner} ({Sheets.IdOf(CombatSheets.Side, a.Side)}), em {math.round(a.Area.At)}, cai em {N((float)(a.Lands - c.Now))} s");
+                sb.Append($"\n  {CombatSheets.Name(CombatSheets.Strike, a.Strike)} de {a.Owner} ({Sheets.IdOf(CombatSheets.Side, a.Side)}), em {math.round(a.Area.At)}, cai em {N((float)(a.Lands - CombatClock.Now(c.Em)))} s");
             var who = new List<Entity>();
             InDanger(c.Em, combat, who);
             var answers = new List<DangerAnswer>();
@@ -413,7 +413,7 @@ namespace Hearth.Fighting
             {
                 if (!answers[i].Inside) continue;
                 inside++;
-                sb.Append($"\n  {c.Em.GetComponentData<Villager>(who[i]).Name}: dentro, {N((float)(answers[i].Lands - c.Now))} s; ").Append(answers[i].HasExit ? $"sai por {answers[i].Exit}, {N(answers[i].Steps)} blocos" : "sem saída a pé");
+                sb.Append($"\n  {c.Em.GetComponentData<Villager>(who[i]).Name}: dentro, {N((float)(answers[i].Lands - CombatClock.Now(c.Em)))} s; ").Append(answers[i].HasExit ? $"sai por {answers[i].Exit}, {N(answers[i].Steps)} blocos" : "sem saída a pé");
             }
             if (inside == 0) sb.Append("\n  Nenhum aldeão dentro.");
             return sb.ToString();
