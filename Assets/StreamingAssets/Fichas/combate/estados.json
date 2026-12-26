@@ -1,0 +1,5 @@
+[
+  { "id": "atordoado", "nome": "Atordoado", "segundos": 3, "parado": true },
+  { "id": "queimadura", "nome": "Queimadura", "segundos": 4, "fracao_por_segundo": 0.05, "para_em": 0.05, "elemento": "fogo" },
+  { "id": "veneno-de-aranha", "nome": "Veneno de aranha", "segundos": 20, "fracao_por_segundo": 0.01, "para_em": 0.05, "elemento": "veneno" }
+]

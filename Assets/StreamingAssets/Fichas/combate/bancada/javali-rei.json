@@ -1,0 +1,29 @@
+{
+  "id": "javali-rei", "nome": "Javali-rei", "lado": "feras", "natureza": "vivo", "cerebro": "territorio",
+  "vida": 160, "ataque": 4, "defesa": 2,
+  "corpo": { "raio": 0.8, "passo": 2.6 },
+  "territorio": { "raio": 14, "persegue_ate": 30 },
+  "modelo": "javali-de-musgo", "porte": 1.7,
+  "golpes": ["javali-rei.presas", "javali-rei.investida"],
+  "fases": [
+    { "id": "ferido", "gatilho": { "vida_ate": 0.5 }, "aviso": "{nome} está ferido e chama os outros!", "usa": "javali-rei.chamado", "recarga_x": 0.6 }
+  ],
+  "ao_morrer": { "queda": [ { "item": "Meat", "n": 8 }, { "item": "ThickPelt", "n": 3 } ] },
+  "definicoes": [
+    { "id": "javali-rei.presas", "nome": "Presas",
+      "recarga": 1.5,
+      "forma": { "tipo": "corpo-a-corpo", "alcance": 1.7 },
+      "efeitos": [ { "tipo": "dano", "peso": 1.5 } ] },
+    { "id": "javali-rei.investida", "nome": "Investida",
+      "quando": { "alvo_de": 3, "alvo_ate": 10 },
+      "aviso": { "segundos": 1.5 }, "recarga": 12, "prioridade": 1,
+      "forma": { "tipo": "linha", "centro": "eu", "comprimento": 10, "largura": 2, "altura": 2 },
+      "movimento": { "tipo": "avanca-na-forma", "passo": 9, "ao_bater": { "estado": "atordoado", "segundos": 3 } },
+      "efeitos": [ { "tipo": "dano", "peso": 3 }, { "tipo": "empurrar", "blocos": 3 } ],
+      "desenho": { "animacao": "golpe", "particula": "pedra", "som": "mine" } },
+    { "id": "javali-rei.chamado", "nome": "Chamado",
+      "aviso": { "segundos": 1 }, "recarga": 30,
+      "forma": { "tipo": "eu" },
+      "efeitos": [ { "tipo": "invocar", "ficha": "javali-de-musgo", "n": 2, "raio": 6, "teto": 2 } ] }
+  ]
+}
