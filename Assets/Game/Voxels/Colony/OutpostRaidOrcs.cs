@@ -308,7 +308,7 @@ namespace Hearth.Village
                 ForceGate(ref r, dt, now);
                 return;
             }
-            if (r.Siege != 0 && r.Next >= steps.Length && Besiege(e, ref r, site, dt, now, ref world)) return;
+            if (AtSiege(r, steps) && Besiege(e, ref r, site, dt, now, ref world)) return;
             bool loaded = r.LootCount > 0 || r.Carrying != Entity.Null;
             Entity pile = Entity.Null;
             int3 pileCell = default;

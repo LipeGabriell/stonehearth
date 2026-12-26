@@ -117,6 +117,7 @@ namespace Hearth.Village
             at = spot;
             World.GetExistingSystemManaged<TravelSystem>()?.ForgetFlood(_site.Asker);
             SiteMs = _site.Clock.Elapsed.TotalMilliseconds;
+            if (SiteMs > 1000.0) UnityEngine.Debug.Log($"[Orcs] camp site chosen in {SiteMs:0} ms, {SiteRoutes} routes, {_site.Tried + 1} places looked at");
             EntityManager.DestroyEntity(_site.Asker);
             _site = null;
             return SiteAnswer.Found;

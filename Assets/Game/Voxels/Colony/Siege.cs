@@ -448,9 +448,13 @@ namespace Hearth.Village
                 return s.Goal.Equals(goal);
             }
             SiegeStep work = s.Steps[s.Front];
-            float3 at = VillagerBody.Centre(work.From);
-            if (math.distance(r.Position.xz, at.xz) <= SiegeRules.WorkReach && math.abs(r.Position.y - at.y) <= SiegeRules.WorkHeight)
+            if (InReach(r, work))
             {
+                // Trabalha de onde está (cada um na sua célula): o resto do caminho não interessa mais.
+                EntityManager.GetBuffer<RaiderStep>(e).Clear();
+                r.Next = 0;
+                r.HasPath = true;
+                r.RepathAt = now;
                 Labour(ref r, s, work, dt, now, ref world);
                 return true;
             }
@@ -458,15 +462,43 @@ namespace Hearth.Village
             if (now >= r.RepathAt)
             {
                 r.RepathAt = now + 2.0;
-                _goals.Clear();
-                _goals.Add(work.From);
                 world = Fresh();
+                Abreast(ref world, work.From);
                 DynamicBuffer<RaiderStep> steps = EntityManager.GetBuffer<RaiderStep>(e);
                 if (FindPath(r.Feet, ref world, steps, ref r) || Follow(e, ref r, s, s.Front - 1)) s.MovedAt = now;
                 else ComeCloser(ref r, work.From, steps, ref world);
             }
             if (now - s.MovedAt > SiegeRules.StuckSeconds) PlanSiege(s, r, now);
             return true;
+        }
+
+        static bool InReach(in Raider r, in SiegeStep work)
+        {
+            float3 at = VillagerBody.Centre(work.From);
+            return math.distance(r.Position.xz, at.xz) <= SiegeRules.WorkReach && math.abs(r.Position.y - at.y) <= SiegeRules.WorkHeight;
+        }
+
+        /// <summary>É a vez do cerco? Quem não tem mais passos, e quem já alcança o trecho em obra mesmo com
+        /// passos à frente: na fila, o de trás espera o da frente e nunca acabaria o caminho.</summary>
+        bool AtSiege(in Raider r, DynamicBuffer<RaiderStep> steps)
+        {
+            if (r.Siege == 0) return false;
+            if (r.Next >= steps.Length) return true;
+            foreach (Siege s in _sieges)
+                if (s.Id == r.Siege) return s.Pending == null && !s.Failed && s.Front < s.Steps.Count && InReach(r, s.Steps[s.Front]);
+            return false;
+        }
+
+        /// <summary>Os lugares de onde se trabalha num trecho, lado a lado (FindPath deixa de fora os que já têm alguém).</summary>
+        void Abreast(ref VoxelReader world, int3 front)
+        {
+            _goals.Clear();
+            _goals.Add(front);
+            int reach = (int)SiegeRules.WorkReach;
+            for (int dz = -reach; dz <= reach; dz++)
+            for (int dx = -reach; dx <= reach; dx++)
+                if ((dx != 0 || dz != 0) && dx * dx + dz * dz <= SiegeRules.WorkReach * SiegeRules.WorkReach
+                    && Nav.TryStandNear(ref world, front.xz + new int2(dx, dz), front.y, CharacterScale.MaxClimb, out int3 feet)) _goals.Add(feet);
         }
 
         /// <summary>O cerco deste orc: o dele, um em andamento com o alvo por perto (ajuda nele), ou um novo.</summary>

@@ -27,6 +27,12 @@ namespace Hearth.Village
             using var queue = new NativeQueue<int3>(Allocator.Temp);
             var open = queue;
             if (math.any(From.xz < 0) || math.any(From.xz >= size)) return;
+            // O ponto pode estar numa obra (estrada cortada, pilar): vale o chão gerado da coluna.
+            if (!Surface.StandableOnFoot(From))
+            {
+                int ground = Surface.FootHeight(From.xz, CartSurface.Blocked);
+                if (ground != CartSurface.Blocked) From.y = ground;
+            }
             Reached.Set(From.x + From.z * size.x, true);
             open.Enqueue(From);
             while (open.TryDequeue(out int3 at))

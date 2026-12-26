@@ -316,7 +316,10 @@ namespace Hearth.Client
             Texture2D palette = PaletteOf(look, job, trader);
             float seed = villager.Id * 1.37f;
             bool holding = carrying.Count > 0;
-            bool working = body.Working && !holding;
+            VillagerTask task = em.HasComponent<VillagerTask>(v) ? em.GetComponentData<VillagerTask>(v) : default;
+            // F-003: tirar água do poço e pegar arma no suporte não têm o golpe da ferramenta do ofício: de pé ali.
+            bool atEase = task.Kind == TaskKind.Militia || (task.Kind == TaskKind.WaterField && task.Block == 1 && task.Step == 1);
+            bool working = body.Working && !holding && !atEase;
             Gear gear = GearOf(em, v, job, trader);
 
             // ---- where the body is, and how it is used: each piece of furniture or station has its
@@ -324,7 +327,6 @@ namespace Hearth.Client
             Quaternion facing = Quaternion.Euler(0, body.Heading * Mathf.Rad2Deg, 0);
             // Children are drawn smaller (the same model, scaled: no new overlaps).
             Matrix4x4 root = Matrix4x4.TRS(body.Position, facing, Vector3.one * (em.HasComponent<Child>(v) ? Families.ChildScale : 1f));
-            VillagerTask task = em.HasComponent<VillagerTask>(v) ? em.GetComponentData<VillagerTask>(v) : default;
             bool Placed(Entity e) => e != Entity.Null && em.Exists(e) && em.HasComponent<MechanicalPart>(e);
             Use use = Use.None;
             bool contact = false;
