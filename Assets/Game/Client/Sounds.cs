@@ -108,7 +108,7 @@ namespace Hearth.Client
                     if (Vector3.Distance(at, Camera.transform.position) > 70f) continue;
                     _next.TryGetValue(v, out float next);
                     if (Time.time < next) continue;
-                    _next[v] = Time.time + UnityEngine.Random.Range(0.55f, 0.8f) / Mathf.Max(1f, scale * 0.5f);
+                    _next[v] = Time.time + UnityEngine.Random.Range(0.55f, 0.8f); // tempo de jogo: já vem na velocidade
                     Sounds.At(sound, at);
                 }
             }

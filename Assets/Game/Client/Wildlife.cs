@@ -76,5 +76,28 @@ namespace Hearth.Client
             VoxArt.Draw("animals/deer_neck", neck);
         }
 
+        /// <summary>As canelas do cervo-branco (arte H4 aprovada) e onde cada uma se prende (voxels do modelo).</summary>
+        static readonly (string Path, Vector3 At)[] WhiteDeerLegs =
+        {
+            ("fauna/whitedeer_leg_fl", new Vector3(-3f, 7f, 9f)), ("fauna/whitedeer_leg_fr", new Vector3(4f, 7f, 9f)),
+            ("fauna/whitedeer_leg_bl", new Vector3(-3f, 7f, -8f)), ("fauna/whitedeer_leg_br", new Vector3(4f, 7f, -8f)),
+        };
+
+        /// <summary>O cervo-branco C: o passo do cervo (as canelas em diagonal, o corpo subindo um
+        /// pouco). O pescoço fica parado: a cabeça grande, com a galhada, entraria no chão ao pastar.</summary>
+        public static void DrawWhiteDeer(Matrix4x4 root, bool moving, float phase)
+        {
+            const float V = VoxMesher.VoxelSize;
+            float step = moving ? Mathf.Sin(phase) * 28f : 0f;
+            float bob = moving ? Mathf.Abs(Mathf.Sin(phase)) * 0.05f : 0f; // o casco girado não entra no chão
+            Matrix4x4 deer = root * Matrix4x4.Translate(new Vector3(0, bob, 0));
+            VoxArt.Draw("fauna/whitedeer", deer);
+            for (int i = 0; i < 4; i++)
+            {
+                float swing = i == 0 || i == 3 ? step : -step;
+                VoxArt.Draw(WhiteDeerLegs[i].Path, deer * Matrix4x4.TRS(WhiteDeerLegs[i].At * V, Quaternion.Euler(swing, 0, 0), Vector3.one));
+            }
+        }
+
     }
 }

@@ -81,13 +81,17 @@ namespace Hearth.Client
                 string name = place == Settlements.Village(em) ? "da vila" : "do posto";
                 Button b = Cozy.Button($"Mandar ajuda {name} · {fighters.Count}", () =>
                 {
-                    if (!Ambushes.SendHelp(Em, spot, fighters, out string why)) ToolController.Instance.Message = "Não deu: " + why + ".";
+                    string why = null;
+                    // EXTRA-2: pelo caminho traçado, se houver.
+                    if (!WithWay("ajuda", () => Ambushes.SendHelp(Em, spot, fighters, out why))) ToolController.Instance.Message = "Não deu: " + why + ".";
+                    else _wayDrafts.Remove("ajuda");
                     RenderWindow();
                 }, Cozy.Terracotta, 11f);
                 b.tooltip = "Viajam até lá e entram na luta ao chegar";
                 row.Add(b);
             }
             if (row.childCount == 0) row.Add(Cozy.Txt("Sem lutador livre para mandar.", 11f, Cozy.CremeSuave));
+            else row.Add(WayButton("ajuda", "a emboscada", Defense.RallyPoint(em), spot, false, RenderWindow)); // EXTRA-2
             return row;
         }
 

@@ -11,6 +11,9 @@ namespace Hearth.Voxels.Tests
 {
     public class GameSaveTests
     {
+        /// <summary>Longer than the 125 bytes the log used to keep: it must arrive whole, end included.</summary>
+        const string LongWarning = "Mariana está na jaula do acampamento orc! Pague o resgate (120 moedas) ou mande lutadores. Quem não for salvo em 24 horas morre, e o prazo já está correndo.";
+
         sealed class Game : System.IDisposable
         {
             public readonly Unity.Entities.World World;
@@ -236,6 +239,7 @@ namespace Hearth.Voxels.Tests
                 game.Tick(); // the stock counts it
 
                 // Messages of different kinds, one with a place and one about a villager.
+                ColonyLog.Post(em, LongWarning, MessageKind.Danger);
                 ColonyLog.Post(em, "Falta lenha no estoque.", MessageKind.Danger, banner + new int3(2, 0, 3));
                 using (var vq = em.CreateEntityQuery(typeof(Hearth.Village.Villager)))
                 using (var vs = vq.ToEntityArray(Allocator.Temp))
@@ -352,9 +356,10 @@ namespace Hearth.Voxels.Tests
                 Assert.IsTrue(VoxelWorldBootstrap.TryGetBlock(em, banner + new int3(-6, -1, -6), out ushort dug));
                 Assert.AreEqual(BlockIds.Air, dug, "voxel edits are restored");
                 DynamicBuffer<ColonyMessage> log = em.GetBuffer<ColonyMessage>(Colony.Ensure(em));
-                bool danger = false, lost = false;
+                bool danger = false, lost = false, whole = false;
                 foreach (ColonyMessage m in log)
                 {
+                    if (m.Text.ToString() == LongWarning) whole = true;
                     if (m.Text.ToString() == "Falta lenha no estoque.")
                     {
                         danger = true;
@@ -370,6 +375,7 @@ namespace Hearth.Voxels.Tests
                         Assert.AreNotEqual(Entity.Null, ColonyLog.Find(em, m.Who), "and leads to the villager it is about");
                     }
                 }
+                Assert.IsTrue(whole, "a long warning is kept to the end");
                 Assert.IsTrue(danger && lost, "the log comes back with its messages");
                 Entity chestAfter = Entity.Null;
                 foreach (Entity e in All(em))

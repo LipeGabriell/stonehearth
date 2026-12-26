@@ -24,7 +24,7 @@ namespace Hearth.Village
         }
 
         /// <summary>A frase da confirmação.</summary>
-        public static string Confirm(EntityManager em, Entity town) => $"Isto é guerra com {em.GetComponentData<Town>(town).Name}, e não tem volta.";
+        public static string Confirm(EntityManager em, Entity town) => $"Isso declara guerra a {em.GetComponentData<Town>(town).Name}, e não tem volta.";
 
         /// <summary>
         /// A vila vira Inimiga: a relação trava em −1; sem mascate, enviado, pedido, queixa, tratado,
@@ -76,7 +76,7 @@ namespace Hearth.Village
                 foreach (Entity other in all)
                     if (other != town && em.GetComponentData<Town>(other).Known) Diplomacy.Change(em, other, -DiplomacyRules.AttackedFirst);
             }
-            // Quem se mudou de lá fica, com o pensamento "Minha terra virou inimiga".
+            // Quem se mudou de lá fica, com o pensamento "A terra natal virou inimiga".
             using (var vq = em.CreateEntityQuery(typeof(MovedFrom)))
             using (var movers = vq.ToEntityArray(Allocator.Temp))
                 foreach (Entity v in movers)

@@ -372,6 +372,61 @@ namespace Hearth.Voxels.Tests
             yield return Capture("outposts-found-A.png");
         }
 
+        /// <summary>EXTRA-2, a ficha do caminho (specs/mockups/Caminho-B.png, com as peças do guia): a
+        /// linha de carroça de um posto com três pontos, o mapa com os trechos e a rota livre, a
+        /// ficha lateral com cada trecho, o total e a diferença para a rota livre.</summary>
+        [UnityTest, Timeout(900000)]
+        public IEnumerator RouteSheet()
+        {
+            GameBootstrap.AutoStartSeed = 12345;
+            SceneManager.LoadScene("Game");
+            for (int i = 0; i < 4000 && !GameBootstrap.Playing; i++) yield return null;
+            Assert.IsTrue(GameBootstrap.Playing);
+            var em = World.DefaultGameObjectInjectionWorld.EntityManager;
+            var banner = UnityEngine.Object.FindAnyObjectByType<GameBootstrap>().Banner;
+            _scene = new RenderTexture(1600, 900, 24, RenderTextureFormat.ARGB32);
+            _ui = new RenderTexture(1600, 900, 0, RenderTextureFormat.ARGB32);
+            Camera.main.targetTexture = _scene;
+            GameUI.Instance.RenderTo(_ui);
+            var people = new System.Collections.Generic.List<Entity>();
+            using (var q = em.CreateEntityQuery(typeof(Villager)))
+            using (var all = q.ToEntityArray(Allocator.Temp))
+                foreach (Entity v in all) people.Add(v);
+            TerrainContext context = VoxelWorldBootstrap.TerrainContextOf(em);
+            int3 Ground(int dx, int dz) => new int3(banner.x + dx, TerrainGenerator.SurfaceHeight(banner.x + dx, banner.z + dz, context) + 1, banner.z + dz);
+            // No chão de lá: na altura do estandarte o marco ficava no ar (ou na rocha) e nada chegava a ele.
+            Entity post = Outposts.FoundForTests(em, Ground(170, 0), people.GetRange(0, Mathf.Min(3, people.Count)));
+            Assert.AreNotEqual(Entity.Null, post);
+            Outposts.Rename(em, post, "Pedra Funda");
+            Ambushes.Known(em).Add(new OrcRoadKnown { Cell = Ground(85, 0), At = 0 });
+            var points = new System.Collections.Generic.List<int3> { Ground(40, 30), Ground(95, 40), Ground(140, 20) };
+            yield return null;
+            GameUI.Instance.OpenWayForTests("Pedra Funda", Carts.ParkingSpot(em), em.GetComponentData<Outpost>(post).Site, true, post, points);
+            var clock = System.Diagnostics.Stopwatch.StartNew();
+            for (int i = 0; i < 3000 && clock.Elapsed.TotalSeconds < 60; i++)
+            {
+                yield return null;
+                VisualElement sheet = GameUI.Instance.GetComponent<UIDocument>().rootVisualElement.Q("caminho-ficha");
+                if (sheet != null && sheet.Q<Button>("caminho-concluir") != null && sheet.Q<Button>("caminho-concluir").tooltip != "planejando…") break;
+            }
+            for (int i = 0; i < 10; i++) yield return null;
+            VisualElement root = GameUI.Instance.GetComponent<UIDocument>().rootVisualElement;
+            Assert.IsNotNull(root.Q("caminho-ficha"), "the route sheet");
+            Assert.IsNotNull(root.Q("caminho-mapa"), "the map");
+            Assert.IsNotNull(root.Q("trecho-3"), "a line for each stretch");
+            yield return Capture("caminho-B.png");
+
+            // A pé, pelos mesmos pontos: os trechos com passagem, o total e a diferença para a rota livre.
+            GameUI.Instance.OpenWayForTests("Pedra Funda", Carts.ParkingSpot(em), em.GetComponentData<Outpost>(post).Site, false, Entity.Null, points);
+            clock.Restart();
+            for (int i = 0; i < 6000 && clock.Elapsed.TotalSeconds < 120 && root.Q("caminho-diferenca") == null; i++) yield return null;
+            for (int i = 0; i < 10; i++) yield return null;
+            yield return Capture("caminho-B-a-pe.png");
+            var said = new System.Collections.Generic.List<string>();
+            root.Q("caminho-ficha").Query<Label>().ForEach(l => said.Add(l.text));
+            Assert.IsNotNull(root.Q("caminho-diferenca"), $"the difference from the free route, after {clock.Elapsed.TotalSeconds:0} s: {string.Join(" | ", said)}");
+        }
+
         /// <summary>H2-5, Tempo C (specs/mockups/Clima-C.png): the clock in one line and, under it,
         /// the next days in icons and the Secura.</summary>
         [UnityTest, Timeout(600000)]
@@ -623,7 +678,7 @@ namespace Hearth.Voxels.Tests
             Hearth.Village.Villager titled = em.GetComponentData<Hearth.Village.Villager>(laura);
             titled.Titles |= (ushort)(1 << (int)DeedKind.Felled);
             em.SetComponentData(laura, titled);
-            ColonyLog.Post(em, $"{Name(laura)} agora é conhecido(a) como \"Lenhador de mão cheia\" (50 feitos).", MessageKind.Goal, null, laura);
+            ColonyLog.Post(em, $"{Name(laura)} ganhou o apelido de \"Lenhador de mão cheia\" (50 feitos).", MessageKind.Goal, null, laura);
             At(7);
             Pair(laura, partner);
             Pair(partner, laura);
@@ -812,6 +867,60 @@ namespace Hearth.Voxels.Tests
             for (int i = 0; i < 10; i++) yield return null;
             yield return Capture("citizens-work.png");
             WorkRules.SetSuspended(em, WorkKind.Build, false);
+        }
+
+        /// <summary>Os tetos altos (22/12) na tela: 100 na lista de Moradores, com rolagem até o último, e
+        /// uma cidade cheia na janela dos Postos (no cartão, os primeiros rostos e a conta do resto).</summary>
+        [UnityTest, Timeout(600000)]
+        public IEnumerator CemMoradores_NaLista_EUmaCidadeCheia()
+        {
+            GameBootstrap.AutoStartSeed = 12345;
+            SceneManager.LoadScene("Game");
+            for (int i = 0; i < 4000 && !GameBootstrap.Playing; i++) yield return null;
+            Assert.IsTrue(GameBootstrap.Playing, "the game started");
+            EntityManager em = World.DefaultGameObjectInjectionWorld.EntityManager;
+            int3 banner = UnityEngine.Object.FindAnyObjectByType<GameBootstrap>().Banner;
+            Colony.SetClock(em, new ColonyClock { TimeScale = 0f });
+            _scene = new RenderTexture(1600, 900, 24, RenderTextureFormat.ARGB32);
+            _ui = new RenderTexture(1600, 900, 0, RenderTextureFormat.ARGB32);
+            Camera.main.targetTexture = _scene;
+            GameUI.Instance.RenderTo(_ui);
+            int people;
+            using (var q = em.CreateEntityQuery(typeof(Villager))) people = q.CalculateEntityCount();
+            var residents = new System.Collections.Generic.List<Entity>();
+            for (int i = people; i < ImmigrationCheck.MostPeople; i++)
+            {
+                Entity v = ColonySetup.SpawnVillager(em, "Morador " + i, banner + new int3(i % 9 - 4, 0, i / 9 % 9 - 4), (Profession)(i % 6), (uint)(100 + i * 7));
+                if (residents.Count < CityRules.MostResidents) residents.Add(v);
+            }
+            GameUI.Instance.OpenWindow("moradores", "Lista");
+            for (int i = 0; i < 10; i++) yield return null;
+            VisualElement root = GameUI.Instance.GetComponent<UIDocument>().rootVisualElement;
+            var rows = root.Query<Button>().Where(b => b.tooltip == "Localizar na vila").ToList();
+            Assert.AreEqual(ImmigrationCheck.MostPeople, rows.Count, "uma linha por morador");
+            var body = (ScrollView)typeof(GameUI).GetField("_windowBody", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance).GetValue(GameUI.Instance);
+            yield return Capture("moradores-100-topo.png");
+            body.verticalScroller.value = body.verticalScroller.highValue;
+            for (int i = 0; i < 5; i++) yield return null;
+            // A janela pode ter sido refeita na captura: as linhas de agora.
+            rows = root.Query<Button>().Where(b => b.tooltip == "Localizar na vila").ToList();
+            Rect view = body.contentViewport.worldBound, last = rows[rows.Count - 1].worldBound;
+            Assert.IsTrue(last.yMin >= view.yMin && last.yMax <= view.yMax, $"a rolagem chega ao último: linha {last}, janela {view}");
+            yield return Capture("moradores-100-fim.png");
+            GameUI.Instance.OpenWindow("moradores", "Trabalhos");
+            for (int i = 0; i < 10; i++) yield return null;
+            yield return Capture("trabalhos-100.png");
+
+            Entity post = Outposts.FoundForTests(em, banner + new int3(170, 0, 0), residents);
+            Assert.AreNotEqual(Entity.Null, post);
+            Cities.CharterForTests(em, post, residents[0]);
+            yield return null;
+            GameUI.Instance.OpenWindow("postos");
+            for (int i = 0; i < 10; i++) yield return null;
+            Assert.IsNotNull(root.Query<Label>().Where(l => l.text == $"{CityRules.MostResidents}/{CityRules.MostResidents}").First(), "a conta da cidade cheia");
+            body.scrollOffset = Vector2.zero;
+            for (int i = 0; i < 5; i++) yield return null;
+            yield return Capture("cidade-40.png");
         }
 
         /// <summary>The zones submenu opening upward: the field chosen, its crops above the strip;
@@ -2184,7 +2293,7 @@ namespace Hearth.Voxels.Tests
             GameUI.Instance.RenderTo(_ui);
             var rig = cam.GetComponent<CameraRig>();
             rig.JumpTo(new Vector3(banner.x, banner.y, banner.z));
-            Colony.SetClock(em, new ColonyClock { TimeScale = 0.01f });
+            Estudio.VilaQuaseParada(em);
 
             // Dark heavy clouds, the wind blowing hard (the banner flies straight out, the plants
             // bow), rain, and a bolt of lightning in front of the village: set at once.
@@ -2252,7 +2361,7 @@ namespace Hearth.Voxels.Tests
                 for (int i = 0; i < 150; i++) yield return null;
                 yield return Capture(file);
             }
-            Colony.SetClock(em, new ColonyClock { TimeScale = 0.01f });
+            Estudio.VilaQuaseParada(em);
             for (int i = 0; i < 200; i++) yield return null;
             // The sun rises around yaw 147 and sets around yaw 35 (DayNight.SkyDirection).
             yield return At(9.5f, 150f, 3f, 30f, "sky-day.png");
@@ -2589,7 +2698,7 @@ namespace Hearth.Voxels.Tests
             for (int i = 0; i < 4000 && !GameBootstrap.Playing; i++) yield return null;
             Assert.IsTrue(GameBootstrap.Playing);
             EntityManager em = World.DefaultGameObjectInjectionWorld.EntityManager;
-            Colony.SetClock(em, new ColonyClock { TimeScale = 0f });
+            Estudio.PararVila(em);
             int3 banner = UnityEngine.Object.FindAnyObjectByType<GameBootstrap>().Banner;
 
             // Open, flat ground: a 12 x 5 strip with nothing above it.
@@ -2761,7 +2870,7 @@ namespace Hearth.Voxels.Tests
             for (int i = 0; i < 4000 && !GameBootstrap.Playing; i++) yield return null;
             Assert.IsTrue(GameBootstrap.Playing);
             EntityManager em = World.DefaultGameObjectInjectionWorld.EntityManager;
-            Colony.SetClock(em, new ColonyClock { TimeScale = 0f });
+            Estudio.PararVila(em);
             int3 banner = UnityEngine.Object.FindAnyObjectByType<GameBootstrap>().Banner;
             // A grass floor beside the village, clear above, and a room of planks on it: x 0..8,
             // z 0..6, walls 5 tall (no roof), a door in the -z wall (x 3..5), a window in the +x
@@ -2848,7 +2957,7 @@ namespace Hearth.Voxels.Tests
             for (int i = 0; i < 4000 && !GameBootstrap.Playing; i++) yield return null;
             Assert.IsTrue(GameBootstrap.Playing);
             EntityManager em = World.DefaultGameObjectInjectionWorld.EntityManager;
-            Colony.SetClock(em, new ColonyClock { TimeScale = 0f });
+            Estudio.PararVila(em);
             int3 banner = UnityEngine.Object.FindAnyObjectByType<GameBootstrap>().Banner;
             VoxelReader reader = VoxelReader.Create(em);
             int3 Ground(int x, int z)

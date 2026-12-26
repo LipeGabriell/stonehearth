@@ -444,7 +444,7 @@ namespace Hearth.Client
                         DefenseRules r = Defense.Rules(Em);
                         r.Alert = !r.Alert;
                         Defense.SetRules(Em, r);
-                        ToolController.Instance.Message = r.Alert ? "Alerta: quem não luta vai para debaixo de um teto." : "Alerta encerrado: todos voltam à rotina.";
+                        ToolController.Instance.Message = r.Alert ? "Alerta: quem não luta procura abrigo." : "Alerta encerrado: todos voltam à rotina.";
                         OpenSubmenu("defesa");
                     }, rules.Alert ? "Encerra o alerta e deixa os moradores voltarem à rotina." : "Durante um ataque, moradores que não lutam procuram abrigo.");
                     foreach ((string label, Stance stance, string tip) in new[]
@@ -1796,6 +1796,11 @@ namespace Hearth.Client
                 AddCompassRow(compass, em, cartographer,
                     ("SO", new int2(-1, -1)), ("S", new int2(0, -1)), ("SE", new int2(1, -1)));
                 explore.Add(compass);
+                // EXTRA-2: traçar o caminho da expedição (o rumo do último ponto vale para o destino de prévia).
+                int3 at = em.GetComponentData<VillagerBody>(cartographer).Feet;
+                IReadOnlyList<int3> drawn = WayDraft("expedicao");
+                int2 toward = drawn == null ? int2.zero : (int2)math.sign(drawn[drawn.Count - 1].xz - at.xz);
+                explore.Add(WayButton("expedicao", "a expedição", at, Journeys.DestinationFor(em, cartographer, toward), false, () => OpenWindow("cidade", "Mapa")));
             }
             side.Add(explore);
             AddRegionalDiscoveryPanel(side);
@@ -1883,7 +1888,9 @@ namespace Hearth.Client
         void SendCartographer(EntityManager em, Entity cartographer, int2 toward)
         {
             string why = null;
-            bool sent = em.Exists(cartographer) && Journeys.Send(em, cartographer, toward, out why);
+            // EXTRA-2: pelo caminho traçado, se houver; o último trecho, até o desconhecido, é do jogo.
+            bool sent = em.Exists(cartographer) && WithWay("expedicao", () => Journeys.Send(em, cartographer, toward, out why));
+            if (sent) _wayDrafts.Remove("expedicao");
             if (!sent)
             {
                 if (ToolController.Instance != null) ToolController.Instance.Message = "Não deu para partir: " + (why ?? "o cartógrafo não está disponível") + ".";

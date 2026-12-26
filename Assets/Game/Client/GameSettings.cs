@@ -160,10 +160,10 @@ namespace Hearth.Client
 
         public static string Describe(Quality q) => q switch
         {
-            Quality.Low => "Para computadores mais simples: imagem um pouco menos nítida, sombras só por perto, sem plantas balançando nem vento visível, poucas partículas.",
-            Quality.Medium => "Sombras até meia distância, bordas um pouco suavizadas, todos os detalhes.",
-            Quality.High => "Tudo nítido, sombras até longe, todos os detalhes.",
-            _ => "Do seu jeito: cada detalhe abaixo como você escolheu.",
+            Quality.Low => "Para computadores mais simples. A imagem perde um pouco de nitidez, as sombras só aparecem de perto e o vento deixa de mover as plantas.",
+            Quality.Medium => "As sombras vão até meia distância, as bordas ficam um pouco suavizadas e todos os detalhes aparecem.",
+            Quality.High => "A imagem fica nítida, com sombras até longe e todos os detalhes.",
+            _ => "Usa as opções que você escolheu abaixo.",
         };
 
         /// <summary>Put the settings into effect (what the renderers read each frame they read here).</summary>

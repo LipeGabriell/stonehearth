@@ -153,8 +153,8 @@ namespace Hearth.Village
         {
             Villager who = em.GetComponentData<Villager>(v);
             if (!Professions.Fights(who.Profession) || who.IsTrader || em.HasComponent<Child>(v)) return "não luta";
-            if (em.HasComponent<KnockedOut>(v)) return "ferido(a)";
-            if (em.HasComponent<Captive>(v)) return "preso(a)";
+            if (em.HasComponent<KnockedOut>(v)) return "precisa de tratamento";
+            if (em.HasComponent<Captive>(v)) return "em cativeiro";
             if (em.HasComponent<Away>(v) || em.HasComponent<OnJourney>(v)) return "fora";
             if (em.HasComponent<Assaulting>(v)) return "no ataque";
             VillagerNeeds n = em.GetComponentData<VillagerNeeds>(v);
@@ -755,7 +755,7 @@ namespace Hearth.Village
             b.Sleeping = false;
             em.SetComponentData(v, b);
             int hours = (int)math.round(Combat.CaptiveDays * 24f);
-            ColonyLog.Post(em, $"{em.GetComponentData<Villager>(v).Name} ficou caído(a) no acampamento e foi para a jaula! Pague o resgate ({Combat.RansomCoins} moedas) ou volte em até {hours} horas.", MessageKind.Danger, null, v);
+            ColonyLog.Post(em, $"{em.GetComponentData<Villager>(v).Name} caiu no acampamento e foi parar na jaula! Pague o resgate ({Combat.RansomCoins} moedas) ou volte em até {hours} horas.", MessageKind.Danger, null, v);
         }
 
         /// <summary>On the way home: each member who is back (off the road) is out of the attack; then it is over.</summary>

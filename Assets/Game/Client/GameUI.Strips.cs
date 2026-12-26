@@ -222,7 +222,7 @@ namespace Hearth.Client
                     tile.tooltip = crop == Crop.Fallow ? "O campo descansa: nada é plantado nem colhido."
                         : $"{Capital(Crops.Name(crop))}: {Crops.DaysToGrow(crop).ToString("0.##", PtBr)} dias no ritmo normal"
                           + (growth > 0f ? $", agora uns {days.ToString("0.0", PtBr)}." : "; no inverno nada cresce.")
-                          + $" Rende {ItemCatalog.CountName(yield, count)} por quadrado. Cresce 50% mais rápido no(a) {WorldTime.SeasonName(Crops.Likes(crop)).ToLowerInvariant()} (★).";
+                          + $" Rende {ItemCatalog.CountName(yield, count)} por quadrado. Na estação preferida ({WorldTime.SeasonName(Crops.Likes(crop)).ToLowerInvariant()} ★), cresce 50% mais rápido.";
                     crops.Add(tile);
                 }
                 box.Add(crops);
@@ -495,7 +495,10 @@ namespace Hearth.Client
                     string why = blocked ?? CampAssaults.Unworkable(em, o) ?? (o == CampObjective.Totem ? CampAssaults.TotemBlock(em) : null);
                     Button b = Cozy.Button($"Atacar: {CampAssaults.Name(o)}", () =>
                     {
-                        if (!CampAssaults.Send(Em, CampAssaults.Ready(Em), chosen, out string no)) ToolController.Instance.Message = "Não deu: " + no + ".";
+                        string no = null;
+                        // EXTRA-2: pelo caminho traçado, se houver.
+                        if (!WithWay("ataque", () => CampAssaults.Send(Em, CampAssaults.Ready(Em), chosen, out no))) ToolController.Instance.Message = "Não deu: " + no + ".";
+                        else _wayDrafts.Remove("ataque");
                         OpenSubmenu("defesa");
                     }, Cozy.Sage, 11f);
                     // The totem may be chosen with the chief there (the group fights it first); the rest only when it can be done.
@@ -504,6 +507,9 @@ namespace Hearth.Client
                     row.Add(b);
                 }
                 box.Add(row);
+                // EXTRA-2: traçar o caminho do ataque.
+                if (OrcCamps.Has(em, out _, out OrcCamp camp) && camp.Built)
+                    box.Add(WayButton("ataque", "acampamento orc", Defense.RallyPoint(em), CampAssaults.Approach(em, camp), false, () => OpenSubmenu("defesa")));
                 var who = new List<string>();
                 foreach (var (v, why) in CampAssaults.Fighters(em))
                     who.Add($"{em.GetComponentData<Villager>(v).Name}{(why == null ? "" : $" ({why})")}");

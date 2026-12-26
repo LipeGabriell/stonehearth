@@ -92,7 +92,7 @@ namespace Hearth.Village
             var festival = new Festival { Until = Now(em) + WorldTime.DayLength };
             if (em.HasComponent<Festival>(colony)) em.SetComponentData(colony, festival);
             else em.AddComponentData(colony, festival);
-            ColonyLog.Post(em, "Festa da colheita! Hoje a vila toda celebra.", MessageKind.Goal);
+            ColonyLog.Post(em, "Hoje é dia de festa da colheita.", MessageKind.Goal);
             Governance.OnFestival(em, Now(em)); // H3-3: a promessa "Uma festa"
             return true;
         }

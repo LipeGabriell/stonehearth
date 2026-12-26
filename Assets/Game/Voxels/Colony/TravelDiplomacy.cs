@@ -102,7 +102,7 @@ namespace Hearth.Village
         {
             if (t.Errand != TravelErrand.Embassy || t.Homeward) return false;
             Envoys.EmissaryArrived(EntityManager, g, now);
-            TurnBack(g, ref t, "a vila", config);
+            TurnHome(g, ref t, "a vila", config);
             return true;
         }
 

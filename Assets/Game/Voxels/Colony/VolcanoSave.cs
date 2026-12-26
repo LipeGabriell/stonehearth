@@ -180,6 +180,9 @@ namespace Hearth.Village
         public List<CreatureDto> creatures = new List<CreatureDto>();
         public List<int> sulfur = new List<int>();
         public List<double> sulfurAt = new List<double>();
+        /// <summary>A Fúria Vulcânica: ligada e desde quando; o especial, as recargas, as marcas, o rastro, os intimidados.</summary>
+        public bool fury; public double furySince;
+        public DragonFurySave furyState = new DragonFurySave();
 
         public static DragonSave Capture(EntityManager em)
         {
@@ -196,7 +199,9 @@ namespace Hearth.Village
                 save.health = d.Health; save.ire = d.Ire; save.laps = d.Laps; save.passes = d.Passes; save.flightDamage = d.FlightDamage;
                 save.tx = d.Target.x; save.ty = d.Target.y; save.tz = d.Target.z; save.px = d.Position.x; save.py = d.Position.y; save.pz = d.Position.z;
                 save.heading = d.Heading; save.lastReason = d.LastReason.ToString(); save.doing = d.Doing.ToString();
+                save.fury = d.Fury; save.furySince = d.FurySince;
             }
+            save.furyState = DragonFurySave.Capture(em);
             if (em.HasBuffer<DragonTreasure>(colony))
                 foreach (DragonTreasure t in em.GetBuffer<DragonTreasure>(colony)) { save.treasure.Add((int)t.Item); save.treasure.Add(t.Count); }
             if (em.HasBuffer<DragonFighter>(colony))
@@ -244,8 +249,9 @@ namespace Hearth.Village
                     GroundedUntil = save.groundedUntil, NextRoutine = save.nextRoutine, NextBreath = save.nextBreath, NextBite = save.nextBite,
                     Health = save.health, Ire = save.ire, Laps = save.laps, Passes = save.passes, FlightDamage = save.flightDamage,
                     Target = new float3(save.tx, save.ty, save.tz), Position = new float3(save.px, save.py, save.pz), Heading = save.heading,
-                    LastReason = save.lastReason ?? "", Doing = save.doing ?? "",
+                    LastReason = save.lastReason ?? "", Doing = save.doing ?? "", Fury = save.fury, FurySince = save.furySince,
                 });
+            DragonFurySave.Restore(em, save.furyState);
             DynamicBuffer<DragonTreasure> t = em.HasBuffer<DragonTreasure>(colony) ? em.GetBuffer<DragonTreasure>(colony) : em.AddBuffer<DragonTreasure>(colony);
             t.Clear();
             for (int i = 0; i + 1 < save.treasure.Count; i += 2) t.Add(new DragonTreasure { Item = (Item)save.treasure[i], Count = save.treasure[i + 1] });

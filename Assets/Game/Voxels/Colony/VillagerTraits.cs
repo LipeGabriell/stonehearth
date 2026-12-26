@@ -127,7 +127,7 @@ namespace Hearth.Village
             VillagerMerit.Builder => "Prática de construção",
             VillagerMerit.Artisan => "Prática artesanal",
             VillagerMerit.Grower => "Prática no campo",
-            VillagerMerit.Trailblazer => "Desbravador(a)",
+            VillagerMerit.Trailblazer => "Prática na estrada",
             VillagerMerit.Rescuer => "Resgatista",
             _ => "",
         };

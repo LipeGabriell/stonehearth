@@ -111,6 +111,9 @@ namespace Hearth.Village
         {
             EntityManager em = EntityManager;
             if (!Militia.Fights(em, v)) return false;
+            // EXTRA-2: posto na ronda, no turno dela, anda os pontos em vez de esperar no ponto de reunião.
+            Villager who = em.GetComponentData<Villager>(v);
+            if (Patrols.MilitiaOnPatrol(em, v) && Patrols.OnShift(who, _time.IsNight) && Patrols.Next(em, v, who, out _)) return false;
             float3 at = em.GetComponentData<VillagerBody>(v).Position;
             int3 rally = Defense.RallyPoint(em, HomeOf(v));
             if (math.distance(at, (float3)rally) > HoldRadius)

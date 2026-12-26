@@ -113,6 +113,8 @@ namespace Hearth.Voxels.Tests
                 { ThoughtKind.Nauseous, SwampRules.NauseousMood },
                 // H4-7: a terra tremeu (sinais da erupção) e a cinza no ar (−3 cada).
                 { ThoughtKind.EarthShook, -3 }, { ThoughtKind.AshInTheAir, -3 },
+                // H4-6 Fúria Vulcânica: o rugido do dragão (valor de teste).
+                { ThoughtKind.DragonRoar, -6 },
             };
             foreach (ThoughtKind k in System.Enum.GetValues(typeof(ThoughtKind)))
             {

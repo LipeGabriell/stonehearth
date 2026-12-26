@@ -144,7 +144,7 @@ namespace Hearth.Village
             Advance(ref next, w.Until);
             if (next.Kind != WeatherKind.Blizzard) return;
             int hours = (int)math.ceil((w.Until - now) / Hour);
-            Alerts.Warn(EntityManager, $"Nevasca em {hours} h: nas montanhas e no frio, o passo cai e quem viaja para; a carroça não anda.");
+            Alerts.Warn(EntityManager, $"Nevasca em {hours} h. Nas montanhas e no frio todos andam mais devagar, e os viajantes e as carroças param.");
         }
 
         /// <summary>The day's weather is noted as it comes; when a new day starts, the last one moves

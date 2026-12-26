@@ -275,3 +275,24 @@ Roteiro manual (30 min): achar o vulcão; caçar salamandras e fazer o traje; co
 ## Fora
 
 Fogo que se espalha de casa em casa, incêndio florestal, balde de lava, moinho ou máquina movidos a lava, domar o dragão, ovo e filhote de dragão, dragão que fala ou negocia, mais de um dragão por mundo (salvo o evento de H4-7), dragão de gelo, magos de outros elementos, Mago que encanta arma ou máquina, armas de fogo e pólvora.
+
+## Adendo: Fúria Vulcânica, aprovada em 22/12
+
+Texto aprovado (de `MECANICAS-APROVADAS-ASTRA.md`, "H4-6 — Dragão Rubro, Fúria Vulcânica"):
+
+> Felipe aprovou a segunda fase de combate a partir de 50% da vida máxima (300 de 600). O gatilho é a vida. A Ira territorial continua regendo a frequência das incursões aos 60 e 90 pontos. Preservar a queda por balista e a fuga aos 25% de vida, com a exceção do ninho bloqueado.
+>
+> - Mostrar fogo escapando pelas frestas das escamas durante a fase.
+> - O rugido intimida soldados. Os mergulhos deixam rastros de fogo.
+> - Marcar no chão as áreas das explosões de magma antes do impacto.
+> - Aumentar a frequência do sopro e empurrar unidades próximas com as asas na decolagem.
+> - Animar a preparação de cada especial antes de aplicar o efeito. Dar tempo para reposicionar as tropas.
+>
+> Verificar em teste a passagem pelo limiar de 50%, a independência da Ira, a queda durante a fase, o ninho bloqueado e a fuga. Evitar disparar ataques aéreos enquanto estiver impedido de voar. Ajustar em teste os tempos de aviso, recargas, danos, alcance e duração da intimidação. Esses valores seguem em aberto.
+
+Como entrou (`Colony/DragonFury.cs`, números em `DragonFuryRules`, todos de teste):
+
+- **Gatilho**: a vida chegando a 300 ou menos liga a fase uma vez (aviso com pausa "entrou em Fúria Vulcânica"); fica ligada até ele fugir ou morrer, mesmo curado acima de 50% dormindo. A Ira não liga nem desliga; continua decidindo o ataque (60) e o voo diário (90). Fuga aos 25% e o ninho bloqueado (preso, luta até morrer) como antes.
+- **Especiais**: rugido, mergulho, magma, sopro e asas. Cada um tem uma **preparação** (o especial, o lugar, a área e quando acaba ficam no estado do jogo; o cliente desenha) e só faz efeito no fim; preparando, ele não morde nem varre. No ataque (no ar): mergulho, magma, a passagem de sopro e o rugido; no chão (caído ou no ninho): rugido e o cone de sopro. Caído pela balista, o que se preparava do ar é cancelado e nada do ar começa até ele poder voar de novo; as asas só abrem depois do minuto no chão. Preso no ninho, nada do ar.
+- **Sorteio** do próximo especial entre os prontos pelo hash (contador da fase e a posição do ninho): não desloca o gerador de ninguém.
+- Save: a fase e desde quando, o especial em preparação (qual, onde, início e fim), as recargas, o contador do sorteio, as áreas de magma, o rastro aceso e os intimidados (pelo id).

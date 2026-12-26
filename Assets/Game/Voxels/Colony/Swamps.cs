@@ -812,7 +812,7 @@ namespace Hearth.Village
                 }
                 default:
                 {
-                    if (essenceCarried <= 0) return $"{name} não viu essência nenhuma.";
+                    if (essenceCarried <= 0) return $"{name} não recebeu essência nenhuma.";
                     paid = essenceCarried;
                     AddCoins(em, essenceCarried * SwampRules.EssenceBuys);
                     return $"{name} comprou {ItemCatalog.CountName(Item.Essence, essenceCarried)} por {essenceCarried * SwampRules.EssenceBuys} moedas.";

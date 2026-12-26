@@ -98,6 +98,7 @@ namespace Hearth.Voxels.Tests
                 long searchBefore = Nav.SearchTicks;
                 long islandsBefore = NavIslands.Ticks;
                 int gcBefore = System.GC.CollectionCount(0);
+                double cpuBefore = measure ? MedidaDeTempo.ProcessadorMs() : 0;
                 if (measure) _watch.Start();
                 _streaming.Update(World.Unmanaged);
                 Run(_managed[0], measure);
@@ -107,6 +108,7 @@ namespace Hearth.Voxels.Tests
                 for (int i = 3; i < _managed.Count; i++) Run(_managed[i], measure);
                 if (!measure) return;
                 _watch.Stop();
+                _cpuMs += MedidaDeTempo.ProcessadorMs() - cpuBefore;
                 double ms = (_watch.ElapsedTicks - before) * 1000.0 / System.Diagnostics.Stopwatch.Frequency;
                 double pathMs = (Nav.SearchTicks - searchBefore) * 1000.0 / System.Diagnostics.Stopwatch.Frequency;
                 Worst = System.Math.Max(Worst, ms);
@@ -126,6 +128,10 @@ namespace Hearth.Voxels.Tests
                 Frames++;
             }
 
+            double _cpuMs;
+            /// <summary>Processador da linha principal por quadro (sem a espera pelos outros programas da máquina).</summary>
+            public double AverageCpu => Frames > 0 ? _cpuMs / Frames : 0;
+
             public double Average => Frames > 0 ? _watch.Elapsed.TotalMilliseconds / Frames : 0;
 
             public void ResetClock()
@@ -134,6 +140,7 @@ namespace Hearth.Voxels.Tests
                 Nav.SearchTicks = 0;
                 Nav.Searches = Nav.Failures = Nav.FailedExpansions = 0;
                 _watch.Reset();
+                _cpuMs = 0;
                 Worst = 0;
                 Slow = 0;
                 SlowFromPaths = SlowFromIslands = SlowWithGc = 0;
@@ -159,8 +166,13 @@ namespace Hearth.Voxels.Tests
                 {
                     VillagerBody b = Em.GetComponentData<VillagerBody>(v);
                     Assert.IsFalse(math.any(math.isnan(b.Position)), $"{when}: a villager's position is NaN");
-                    Assert.IsFalse(reader.IsLoaded(b.Feet) && reader.IsSolid(b.Feet) && reader.IsSolid(b.Feet + new int3(0, 1, 0)),
-                        $"{when}: {Em.GetComponentData<Hearth.Village.Villager>(v).Name} is inside rock at {b.Feet}");
+                    // Quem sobe ou desce por um andaime passa por dentro da coluna (uma armação aberta): não é rocha.
+                    int3 head = b.Feet + new int3(0, 1, 0);
+                    if (reader.IsLoaded(b.Feet) && reader.Block(b.Feet) == BlockIds.Scaffold && reader.IsSolid(head))
+                        Debug.Log($"[Stress] {when}: {Em.GetComponentData<Hearth.Village.Villager>(v).Name} on the scaffold at {b.Feet} (walking {Em.GetComponentData<PathState>(v).Active})");
+                    Assert.IsFalse(reader.IsLoaded(b.Feet) && reader.IsStructural(b.Feet) && reader.IsStructural(head),
+                        $"{when}: {Em.GetComponentData<Hearth.Village.Villager>(v).Name} is inside rock at {b.Feet} (blocks {reader.Block(b.Feet)} and {reader.Block(head)}, position {b.Position}, "
+                        + $"{Em.GetComponentData<VillagerTask>(v).Kind}, path {Em.GetComponentData<PathState>(v).Next} of {Em.GetBuffer<PathStep>(v).Length}, walking {Em.GetComponentData<PathState>(v).Active})");
                     VillagerNeeds n = Em.GetComponentData<VillagerNeeds>(v);
                     Assert.Greater(n.Health, 0f, $"{when}: nobody dies of neglect");
                     Assert.GreaterOrEqual(n.Mood, Thoughts.Floor - 1e-4f, $"{when}: the mood floor holds");
@@ -181,19 +193,31 @@ namespace Hearth.Voxels.Tests
             Profession.Carpenter, Profession.Cook, Profession.Smith, Profession.Mason,
         };
 
+        /// <summary>A base da fase de otimização. O que é correção (ninguém na rocha, ninguém morre, nada
+        /// negativo) tem de passar sempre e não depende da máquina; o tempo é medida (MedidaDeTempo).</summary>
         [Test]
-        public void FortyVillagers_EverySystemAtOnce_AtFourTimesSpeed_StayWithinBudget()
+        public void FortyVillagers_EverySystemAtOnce_AtFourTimesSpeed_StayWithinBudget() =>
+            EverySystemAtOnce("Forty", 40, 2700, 10.0); // a minute and a half of play at 30 fps, six game minutes at 4x
+
+        /// <summary>O teto (de teste) da vila principal, com tudo ao mesmo tempo. Aqui o alvo de tempo é o da
+        /// fase de otimização que vem (100 aldeões a 100 quadros por segundo): por ora só se registra.</summary>
+        [Test]
+        public void AHundredVillagers_TheVillagesCeiling_EverySystemAtOnce_StaysSane() =>
+            EverySystemAtOnce("Hundred", ImmigrationCheck.MostPeople, 900, 0);
+
+        void EverySystemAtOnce(string name, int count, int frames, double target)
         {
-            using var c = new Colony40("Forty");
-            c.Start(40);
+            using var c = new Colony40(name);
+            c.Start(count);
             EntityManager em = c.Em;
             List<Entity> people = c.Villagers();
+            Assert.AreEqual(count, people.Count, "todos chegaram");
             for (int i = 0; i < people.Count; i++)
             {
                 Hearth.Village.Villager v = em.GetComponentData<Hearth.Village.Villager>(people[i]);
                 v.Profession = Trades[i % Trades.Length];
                 v.Experience = (i * 13) % 80;
-                v.Retired = i == 39;
+                v.Retired = i % 40 == 39;
                 em.SetComponentData(people[i], v);
             }
             DynamicBuffer<StockpileSlot> slots = em.GetBuffer<StockpileSlot>(c.Pile);
@@ -225,22 +249,20 @@ namespace Hearth.Voxels.Tests
             c.ResetClock();
             Nav.FailureLog = new List<(int3, int3, int, bool)>();
             NavIslands.Refused = NavIslands.Rebuilt = 0;
-            const int frames = 2700; // a minute and a half of play at 30 fps, six game minutes at 4x
             for (int i = 0; i < frames; i++)
             {
                 c.Tick(true);
+                if (i % 90 == 0) c.AssertSane($"frame {i}"); // fora do cronômetro
                 if (i % 450 == 0)
                 {
-                    c.AssertSane($"frame {i}");
-                    Debug.Log($"[Stress] forty, frame {i}: {c.Average:0.0} ms a frame so far; {c.Costs()}");
+                    Debug.Log($"[Stress] {people.Count} villagers, frame {i}: {c.Average:0.0} ms a frame so far; {c.Costs()}");
                 }
             }
             c.AssertSane("the end");
-            Debug.Log($"[Stress] forty, failed searches: {FailureSummary(Nav.FailureLog)}; turned down by the islands without a search: {NavIslands.Refused}, columns labelled: {NavIslands.Rebuilt}");
+            Debug.Log($"[Stress] {people.Count} villagers, failed searches: {FailureSummary(Nav.FailureLog)}; turned down by the islands without a search: {NavIslands.Refused}, columns labelled: {NavIslands.Rebuilt}");
             Nav.FailureLog = null;
-            Debug.Log($"[Stress] 40 villagers, every system, 4x: {c.Average:0.00} ms a frame on average, worst {c.Worst:0.0} ms, {c.Slow} frames over 16 ms ({c.SlowFromPaths} of them mostly path search, {c.SlowFromIslands} mostly the islands, {c.SlowWithGc} with a garbage collection; worst search frame {c.WorstPathMs:0.0} ms; slowest villager step in those frames: {string.Join(", ", c.SlowSteps)}); by system: {c.Costs()}");
-            Assert.Less(c.Average, 10.0, "the whole simulation per frame with forty villagers");
-            Assert.LessOrEqual(c.Slow, 8, "only rare hitches");
+            Debug.Log($"[Stress] {people.Count} villagers, every system, 4x: {c.Average:0.00} ms a frame on average ({c.AverageCpu:0.00} ms of processor), worst {c.Worst:0.0} ms, {c.Slow} frames over 16 ms ({c.SlowFromPaths} of them mostly path search, {c.SlowFromIslands} mostly the islands, {c.SlowWithGc} with a garbage collection; worst search frame {c.WorstPathMs:0.0} ms; slowest villager step in those frames: {string.Join(", ", c.SlowSteps)}); by system: {c.Costs()}");
+            if (target > 0) MedidaDeTempo.Conferir($"a simulação inteira por quadro com {people.Count} aldeões", c.Average, c.AverageCpu, target, c.Slow, 8, frames);
         }
 
         [Test]

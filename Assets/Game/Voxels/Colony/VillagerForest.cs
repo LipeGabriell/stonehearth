@@ -350,7 +350,7 @@ namespace Hearth.Village
                     Finish(v);
                     return;
                 }
-                answer = $"O espírito ouve. O rito não começa: {why}.";
+                answer = $"O espírito não começou o rito: {why}.";
             }
             if (order.Ask == SpiritAsk.Offering && answer != null && answer.Contains("Aceita a oferenda")) SetCarried(v, c.Item, 0);
             if (gift != default)

@@ -237,7 +237,7 @@ namespace Hearth.Village
                     {
                         s.Found = true;
                         Swamps.Set(em, s);
-                        ColonyLog.Post(em, "Um pântano. Do meio dele sai uma mancha escura; na beira, uma palafita.", MessageKind.Goal, Swamp.HutDoor(site));
+                        ColonyLog.Post(em, "Acharam um pântano. Uma mancha escura sai do meio dele, e há uma palafita na beira.", MessageKind.Goal, Swamp.HutDoor(site));
                         break;
                     }
             // As raízes que alguém viu ficam conhecidas.

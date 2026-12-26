@@ -265,6 +265,69 @@ namespace Hearth.Voxels.Tests
             Assert.IsFalse(Cities.IsCity(Em, post));
         }
 
+        // ------------------------------------------------------------------ os tetos (de teste, 22/12)
+
+        /// <summary>O posto cresce até 12 (fundado por 2 a 6), sem mudar o que a carta pede.</summary>
+        [Test]
+        public void OPosto_CresceAte12_EACartaSegueEm6()
+        {
+            Entity post = Post(OutpostRules.MostResidents - 1, out List<Entity> people);
+            Entity more = _w.Villager(_w.Banner + new int3(1, 0, 2), Profession.Worker, 70);
+            Entity another = _w.Villager(_w.Banner + new int3(2, 0, 2), Profession.Worker, 71);
+            Assert.AreEqual(12, OutpostRules.MostResidents);
+            Assert.AreEqual(6, OutpostRules.MostFounders);
+            Assert.AreEqual(6, CityRules.CharterResidents);
+            Assert.IsNull(Outposts.SendBlocked(Em, post, more), "com 11, cabe mais um");
+            Settlements.SetHome(Em, more, Place(post));
+            StringAssert.Contains("o posto já tem 12", Outposts.SendBlocked(Em, post, another));
+        }
+
+        /// <summary>A cidade recebe imigrantes até 40, e o prefeito dela despacha com 40 moradores.</summary>
+        [Test]
+        public void ACidade_RecebeImigrantesAte40_EOPrefeitoDespachaCom40()
+        {
+            Entity post = CityPost(4, out List<Entity> people);
+            Pile(AtPost(2, 1), new int2(3, 3), (Item.Bread, 400));
+            for (int i = people.Count; i < CityRules.MostResidents - 1; i++)
+            {
+                Entity v = _w.Villager(AtPost(1 + i % 4, 14 + i / 4), Profession.Worker, (uint)(100 + i));
+                Settlements.SetHome(Em, v, Place(post));
+                people.Add(v);
+            }
+            Tick(2);
+            Assert.AreEqual(39, Outposts.Headcount(Em, post));
+            void Happy()
+            {
+                foreach (Entity v in Outposts.Residents(Em, post))
+                {
+                    VillagerNeeds n = Em.GetComponentData<VillagerNeeds>(v);
+                    n.Mood = 0.9f;
+                    n.Food = n.Energy = 1f;
+                    Em.SetComponentData(v, n);
+                }
+            }
+            void ImmigrantsAsk()
+            {
+                for (int i = 0; i < 40; i++)
+                {
+                    City c = CityOf(post);
+                    c.NextImmigrant = 0;
+                    Em.SetComponentData(post, c);
+                    Happy();
+                    Tick();
+                }
+            }
+            ImmigrantsAsk();
+            Assert.AreEqual(40, Outposts.Headcount(Em, post), "um chega e completa os 40; o seguinte não entra");
+            Entity another = _w.Villager(_w.Banner + new int3(1, 0, 2), Profession.Worker, 71);
+            StringAssert.Contains("a cidade já tem 40", Outposts.SendBlocked(Em, post, another));
+            Assert.AreEqual(40, Cities.Adults(Em, post).Count);
+
+            Cities.SetDirective(Em, post, CityDirective.Defend);
+            At(Day + 1, CityRules.MorningHour);
+            UntilDispatched(post, Outposts.Residents(Em, post));
+        }
+
         // ------------------------------------------------------------------ 2 e 3 · casas nos lotes
 
         /// <summary>Aceite 2: com Crescer e um lote com planta, morador sem cama faz o prefeito planejar

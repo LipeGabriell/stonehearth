@@ -143,10 +143,10 @@ namespace Hearth.Client
             PartKind.CrystalLamp => $"Luz de {CaveRules.CrystalLampRadius:0} blocos.",
             PartKind.Pedestal => $"Com uma relíquia: +{CaveRules.PedestalRank} no rank da vila.",
             PartKind.SilverBell => "Sino do vigia.",
-            PartKind.MayorDesk => "Uma por cidade, sob teto, fora de casa.",
-            PartKind.StandingStone => $"Com {ForestRules.GroveTrees} árvores vivas a {ForestRules.GroveReach:0} blocos, uma a muda ancestral crescida: o Vigor do Druida se refaz aqui.",
+            PartKind.MayorDesk => "Cada cidade tem uma só. Precisa de teto e não pode ficar dentro de uma casa.",
+            PartKind.StandingStone => $"O Vigor do Druida se refaz aqui quando há {ForestRules.GroveTrees} árvores vivas a até {ForestRules.GroveReach:0} blocos e uma delas é a muda ancestral crescida.",
             PartKind.ContainmentMarker => $"A mancha não avança a menos de {SwampRules.HoldReach:0} blocos dele.",
-            PartKind.Astrolabe => $"A céu aberto. Sinais dos eventos {WorldEventRules.AstrolabeEarlierDays:0} dias antes; previsão de {WorldEventRules.ForecastDaysAstrolabe} dias.",
+            PartKind.Astrolabe => $"Precisa de céu aberto. Mostra os sinais dos eventos {WorldEventRules.AstrolabeEarlierDays:0} dias antes e a previsão do tempo de {WorldEventRules.ForecastDaysAstrolabe} dias.",
             PartKind.WaterWheel => "Gera energia quando água cai sobre a roda; deixe espaço livre para as pás girarem.",
             PartKind.Windmill or PartKind.Windmill2 or PartKind.Windmill3 or PartKind.Windmill4 => $"Gera energia com o vento. As pás ocupam {PartCatalog.SailRadiusOf(kind) * 2 + 1} × {PartCatalog.SailRadiusOf(kind) * 2 + 1} blocos ao girar.",
             PartKind.Shaft or PartKind.VerticalShaft => "Leva energia entre máquinas alinhadas.",
@@ -394,7 +394,7 @@ namespace Hearth.Client
             Add("passadico", "Passadiço", "icons/estrada", Tool.Boardwalk, "Clique no começo e no fim: tábuas sobre a lama e as poças"); // H4-4
             Add("escada", "Escada de mão", "icons/escada", Tool.Ladder, "Clique na parede ou no barranco", null, KeyBindings.Label(GameAction.Ladder));
             list.Add(null);
-            Add("blocos", "Blocos", "icons/bloco", Tool.Blocks, "Cliques marcam blocos; Ctrl+Z desfaz; Enter manda");
+            Add("blocos", "Blocos", "icons/bloco", Tool.Blocks, "Clique para marcar os blocos. Ctrl+Z desfaz e Enter manda construir.");
             Add("desmontar", "Desmontar", "icons/lixeira", Tool.RemoveWall, "Clique numa parede feita com Parede: o material volta");
             list.Add(null);
             Add("plantas", "Plantas", "icons/notepad", Tool.Blueprint, "Casas salvas para construir igual");

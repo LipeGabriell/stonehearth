@@ -51,15 +51,17 @@ namespace Hearth.Voxels.Tests
 
             for (int i = 0; i < 90; i++) w.Tick(); // warm up
             var watch = new System.Diagnostics.Stopwatch();
-            double worst = 0;
+            double worst = 0, cpu = 0;
             int slow = 0;
             const int frames = 1800;
             for (int i = 0; i < frames; i++)
             {
                 long before = watch.ElapsedTicks;
+                double cpuBefore = MedidaDeTempo.ProcessadorMs();
                 watch.Start();
                 w.Tick();
                 watch.Stop();
+                cpu += MedidaDeTempo.ProcessadorMs() - cpuBefore;
                 double ms = (watch.ElapsedTicks - before) * 1000.0 / System.Diagnostics.Stopwatch.Frequency;
                 worst = System.Math.Max(worst, ms);
                 if (ms > 16.0) slow++;
@@ -69,8 +71,7 @@ namespace Hearth.Voxels.Tests
             Debug.Log($"[Stress] 24 at home and 6 at an outpost 300 away: {average:0.00} ms a frame on average, worst {worst:0.0} ms, {slow} frames over 16 ms; "
                       + $"{loaded} columns loaded, {dataOnly} only data; anchors: {anchors}");
             Assert.IsTrue(w.Anchors.IsDataOnly(far), "the outpost stays only data, far from the camera");
-            Assert.Less(average, 10.0, "two places alive cost what forty villagers may");
-            Assert.LessOrEqual(slow, 8, "only rare hitches");
+            MedidaDeTempo.Conferir("24 na vila e 6 num posto a 300 blocos", average, cpu / frames, 10.0, slow, 8, frames);
         }
 
         /// <summary>H2-1, acceptance 10: the same load with the outpost founded and living (its own
@@ -112,16 +113,18 @@ namespace Hearth.Voxels.Tests
 
             for (int i = 0; i < 90; i++) { w.Tick(); posts.Update(); }
             var watch = new System.Diagnostics.Stopwatch();
-            double worst = 0;
+            double worst = 0, cpu = 0;
             int slow = 0;
             const int frames = 1800;
             for (int i = 0; i < frames; i++)
             {
                 long before = watch.ElapsedTicks;
+                double cpuBefore = MedidaDeTempo.ProcessadorMs();
                 watch.Start();
                 w.Tick();
                 posts.Update();
                 watch.Stop();
+                cpu += MedidaDeTempo.ProcessadorMs() - cpuBefore;
                 double ms = (watch.ElapsedTicks - before) * 1000.0 / System.Diagnostics.Stopwatch.Frequency;
                 worst = System.Math.Max(worst, ms);
                 if (ms > 16.0) slow++;
@@ -131,8 +134,7 @@ namespace Hearth.Voxels.Tests
                       + $"{average:0.00} ms a frame on average, worst {worst:0.0} ms, {slow} frames over 16 ms");
             Assert.IsTrue(w.Anchors.IsDataOnly(far), "the outpost stays only data, far from the camera");
             Assert.AreEqual(OutpostPhase.Founded, em.GetComponentData<Outpost>(post).Phase, "still living");
-            Assert.Less(average, 10.0, "an outpost alive costs what forty villagers may");
-            Assert.LessOrEqual(slow, 8, "only rare hitches");
+            MedidaDeTempo.Conferir("24 na vila e um posto fundado de 6", average, cpu / frames, 10.0, slow, 8, frames);
         }
     }
 }

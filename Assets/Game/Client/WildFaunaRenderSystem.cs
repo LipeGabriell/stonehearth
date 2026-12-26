@@ -45,7 +45,8 @@ namespace Hearth.Client
             var root = Matrix4x4.TRS(pos, Quaternion.Euler(0f, a.Heading * Mathf.Rad2Deg, 0f), Vector3.one * scale);
             float graze = a.Moving ? 0f : 0.3f + 0.27f * Mathf.Sin(t * 1.4f);
             if (rabbit) Wildlife.DrawRabbit(root, a.Moving, a.Stride, graze);
-            else if (a.Kind == WildAnimalKind.Deer || a.Kind == WildAnimalKind.WhiteDeer) Wildlife.DrawDeer(root, a.Moving, a.Stride, graze); // H4-5: o cervo-branco, provisório com o cervo
+            else if (a.Kind == WildAnimalKind.WhiteDeer) Wildlife.DrawWhiteDeer(root, a.Moving, a.Stride); // H4-5: o cervo-branco C aprovado
+            else if (a.Kind == WildAnimalKind.Deer) Wildlife.DrawDeer(root, a.Moving, a.Stride, graze);
             else
             {
                 const float V = VoxMesher.VoxelSize;

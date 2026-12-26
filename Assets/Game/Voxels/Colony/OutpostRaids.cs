@@ -366,7 +366,7 @@ namespace Hearth.Village
             em.SetComponentData(v, b);
             Lives.OnTaken(em, v);
             int hours = (int)math.round(Combat.CaptiveDays * 24f);
-            ColonyLog.Post(em, $"{em.GetComponentData<Villager>(v).Name} ficou caído(a) no posto e foi levado(a) para a jaula! Pague o resgate ({Combat.RansomCoins} moedas) ou mande os lutadores em até {hours} horas.", MessageKind.Danger, null, v);
+            ColonyLog.Post(em, $"{em.GetComponentData<Villager>(v).Name} caiu no posto e foi parar na jaula! Pague o resgate ({Combat.RansomCoins} moedas) ou mande os lutadores em até {hours} horas.", MessageKind.Danger, null, v);
         }
 
         /// <summary>

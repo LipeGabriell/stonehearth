@@ -108,7 +108,7 @@ namespace Hearth.Voxels.Tests
         }
 
         /// <summary>Acceptance 4: the chief killed on its way drops the banner; a villager takes it home
-        /// and raises it in 10 s, and the thought "Perdemos o estandarte" goes.</summary>
+        /// and raises it in 10 s, and the thought "A vila perdeu o estandarte" goes.</summary>
         [Test]
         public void Banner_TheChiefFallsOnTheWay_AVillagerPutsItBack()
         {

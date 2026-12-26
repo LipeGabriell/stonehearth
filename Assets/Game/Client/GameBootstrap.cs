@@ -594,7 +594,7 @@ namespace Hearth.Client
             catch (System.Exception e)
             {
                 Debug.LogException(e);
-                _ui.ShowLoading("Não foi possível abrir o save (veja o Console).");
+                _ui.ShowLoading("Não foi possível abrir esta vila. O arquivo pode estar danificado.");
                 yield break;
             }
             VoxelWorldConfig config;
@@ -617,6 +617,10 @@ namespace Hearth.Client
             ColonyLog.Post(em, "Bem-vindo de volta à vila.");
         }
 
+        /// <summary>Entre um salvamento automático e o outro, em segundos REAIS (um dia de jogo a 1×): nem a
+        /// velocidade o apressa, nem a pausa o segura.</summary>
+        const double AutosaveSeconds = WorldTime.DayLength / WorldTime.DefaultCalendarRate;
+
         double _nextAutosave;
 
         void Update()
@@ -625,10 +629,11 @@ namespace Hearth.Client
             if (_planting) ColonyRenderSystem.DrawBanner(Banner, Time.time);
             if (!Playing) return;
             EntityManager em = World.DefaultGameObjectInjectionWorld.EntityManager;
-            double now = em.GetComponentData<WorldTime>(Colony.Ensure(em)).Seconds;
-            if (_nextAutosave == 0) _nextAutosave = now + WorldTime.DayLength;
+            if (em.HasComponent<ColonyDefeat>(Colony.Ensure(em))) return; // a vila caiu: o último salvamento fica
+            double now = Time.unscaledTimeAsDouble;
+            if (_nextAutosave == 0) _nextAutosave = now + AutosaveSeconds;
             if (now < _nextAutosave) return;
-            _nextAutosave = now + WorldTime.DayLength;
+            _nextAutosave = now + AutosaveSeconds;
             Save("Salvo automaticamente.", auto: true);
         }
 
@@ -638,7 +643,6 @@ namespace Hearth.Client
         /// </summary>
         public static void ReturnToMenu()
         {
-            Time.timeScale = 1f;
             Playing = false;
             AutoStartSeed = null;
             ChooseBannerSeed = null;
@@ -682,7 +686,7 @@ namespace Hearth.Client
             catch (System.Exception e)
             {
                 Debug.LogException(e);
-                ColonyLog.Post(em, "Não foi possível salvar (veja o Console).");
+                ColonyLog.Post(em, "Não foi possível salvar a vila. Confira o espaço livre no disco.");
             }
         }
 

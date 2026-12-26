@@ -42,9 +42,9 @@ namespace Hearth.Village
             new Entry { Title = "Debaixo da terra", Text = "Em Colher › Escavar, marque uma área. Qualquer morador autorizado a minerar pode abrir caminho; [ e ] mudam a camada visível." },
             new Entry { Title = "Força das águas", Text = "Um carpinteiro experiente já monta uma roda d'água: sob água que cai, ela gira eixos que movem moinho e serraria." },
             new Entry { Title = "O ferreiro", Text = "O ferreiro usa minério e toras na fornalha de fundição. Para forjar ferramentas, coloque uma bigorna perto da forja." },
-            new Entry { Title = "Viajantes", Text = "Uma vila bonita atrai viajantes. Uma barraca de venda vende o que estiver nela; uma cama marcada \"para viajantes\" os faz pernoitar." },
-            new Entry { Title = "Onde gastar o ouro", Text = "Com moedas sobrando: uma festa da colheita anima todos, um mestre ensina um ofício em dobro, uma cidade amiga aceita encomendas raras." },
-            new Entry { Title = "Treinar", Text = "Um boneco de treino ou uma bancada de aprendiz deixam quem está à toa praticar o ofício, até ficar experiente." },
+            new Entry { Title = "Viajantes", Text = "Viajantes visitam vilas bonitas. Eles compram o que estiver na barraca de venda e passam a noite se houver uma cama marcada \"para viajantes\"." },
+            new Entry { Title = "Onde gastar o ouro", Text = "Com moedas sobrando, você pode dar uma festa da colheita, chamar um mestre para ensinar um ofício em dobro ou encomendar itens raros a uma cidade amiga." },
+            new Entry { Title = "Treinar", Text = "Quem está sem trabalho pratica o ofício num boneco de treino ou numa bancada de aprendiz, até ficar experiente." },
         };
 
         static bool Any<T>(EntityManager em) where T : unmanaged, IComponentData
