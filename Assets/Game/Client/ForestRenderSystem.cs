@@ -90,7 +90,7 @@ namespace Hearth.Client
             WorldMap map = SystemAPI.GetSingleton<WorldMapData>().Map;
             if (!AncientGrove.Any(map)) return;
             Vector3 eye = Camera.main.transform.position;
-            if (!map.Forest.Contains(new float2(eye.x, eye.z)) && math.distance(new float2(eye.x, eye.z), map.Forest.Centre) > map.Forest.Radius + 80f) return;
+            if (map.Forest.Shape.Edge(new float2(eye.x, eye.z)) > 80f) return;
             var reader = VoxelReader.Create(EntityManager);
             int2 c = (int2)math.floor(new float2(eye.x, eye.z));
             int2 cell = (int2)math.floor((float2)c / 16f);

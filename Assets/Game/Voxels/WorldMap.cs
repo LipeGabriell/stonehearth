@@ -803,7 +803,7 @@ namespace Hearth.Voxels
                 float h = PlanPush.PushRelief(p, Height[i], Plan, SeedOffset, cradleAnchor, forestAnchor, massifCrest);
                 for (int k = 0; k < Plan.Length; k++)
                 {
-                    float d = math.distance(p, Plan[k].Centre);
+                    float d = Plan[k].Shape.Far(p);
                     if (d > Plan[k].Radius) continue;
                     if (h < WorldMap.SeaLevel + WorldPlanRules.MendLand && Plan[k].Kind != PlaceKind.Swamp) h = WorldMap.SeaLevel + WorldPlanRules.MendLand;
                     else if (h < WorldMap.SeaLevel) h = WorldMap.SeaLevel + 0.5f;

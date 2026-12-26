@@ -24,8 +24,10 @@ namespace Hearth.Voxels
     /// <summary>One place of the plan: a centre, a radius and what it is.</summary>
     public struct PlanPlace
     {
-        public float2 Centre;
-        public float Radius;
+        /// <summary>O contorno: quem pergunta se um ponto está dentro pergunta a ele.</summary>
+        public PlaceShape Shape;
+        public float2 Centre { get => Shape.Centre; set => Shape.Centre = value; }
+        public float Radius { get => Shape.Radius; set => Shape.Radius = value; }
         /// <summary>The volcano's dragon territory (its radius); 0 for every other place.</summary>
         public float Territory;
         public PlaceKind Kind;
@@ -514,7 +516,7 @@ namespace Hearth.Voxels
             float nearest = float.MaxValue;
             for (int i = 0; plan.IsCreated && i < plan.Length; i++)
             {
-                float d = math.distance(p, plan[i].Centre);
+                float d = plan[i].Shape.Far(p);
                 if (d > plan[i].Radius || d >= nearest) continue;
                 nearest = d;
                 best = i;
@@ -526,7 +528,7 @@ namespace Hearth.Voxels
         public static bool InCradle(float2 p, in NativeArray<PlanPlace> plan)
         {
             if (!TryFind(plan, PlaceKind.Cradle, out PlanPlace cradle)) return true;
-            return math.distance(p, cradle.Centre) <= cradle.Radius;
+            return cradle.Shape.Far(p) <= cradle.Radius;
         }
 
         /// <summary>Os lugares do mundo numa linha, para quem escolhe onde começar (sem dizer onde ficam).</summary>
@@ -574,7 +576,7 @@ namespace Hearth.Voxels
             {
                 PlanPlace q = plan[i];
                 if (q.IsTown || q.Kind == PlaceKind.Desert) continue;
-                float d = math.distance(p, q.Centre);
+                float d = q.Shape.Far(p);
                 if (d >= q.Radius * WorldPlanRules.PushReach || d >= nearest) continue;
                 nearest = d;
                 best = i;
@@ -594,10 +596,10 @@ namespace Hearth.Voxels
         /// <summary>Quanto a serra é multiplicada para a crista mais alta de dentro do maciço chegar a 1.</summary>
         public static float MassifCrest(in PlanPlace massif, float2 seedOffset)
         {
-            float most = 0f, r = massif.Radius * WorldPlanRules.MassifCrestShare;
+            float most = 0f, r = massif.Shape.Reach * WorldPlanRules.MassifCrestShare, within = massif.Radius * WorldPlanRules.MassifCrestShare;
             for (float z = -r; z <= r; z += WorldMap.CellSize)
             for (float x = -r; x <= r; x += WorldMap.CellSize)
-                if (x * x + z * z <= r * r) most = math.max(most, Ridge(massif.Centre + new float2(x, z), seedOffset));
+                if (massif.Shape.Far(massif.Centre + new float2(x, z)) <= within) most = math.max(most, Ridge(massif.Centre + new float2(x, z), seedOffset));
             return math.clamp(1f / math.max(most, 0.01f), 1f, WorldPlanRules.MassifCrestMost);
         }
 
@@ -605,7 +607,7 @@ namespace Hearth.Voxels
         static float DesertWeight(float2 p, in NativeArray<PlanPlace> plan, float taken)
         {
             for (int i = 0; i < plan.Length; i++)
-                if (plan[i].Kind == PlaceKind.Desert) return Weight(math.distance(p, plan[i].Centre), plan[i].Radius) * (1f - math.saturate(taken));
+                if (plan[i].Kind == PlaceKind.Desert) return Weight(plan[i].Shape.Far(p), plan[i].Radius) * (1f - math.saturate(taken));
             return 0f;
         }
 
@@ -679,7 +681,7 @@ namespace Hearth.Voxels
             inCradle = false;
             for (int i = 0; i < plan.Length; i++)
             {
-                if (plan[i].Kind != PlaceKind.Cradle || math.distance(p, plan[i].Centre) > plan[i].Radius) continue;
+                if (plan[i].Kind != PlaceKind.Cradle || !plan[i].Shape.Contains(p)) continue;
                 inCradle = true;
                 temperature = WorldPlanRules.CradleTemperature;
                 humidity = WorldPlanRules.CradleHumidity;
@@ -696,7 +698,7 @@ namespace Hearth.Voxels
             for (int i = 0; i < plan.Length; i++)
             {
                 if (plan[i].Kind != PlaceKind.FrozenMassif) continue;
-                float cold = 1f - math.smoothstep(plan[i].Radius * WorldPlanRules.ColdWhole, plan[i].Radius * WorldPlanRules.ColdReach, math.distance(p, plan[i].Centre));
+                float cold = 1f - math.smoothstep(plan[i].Radius * WorldPlanRules.ColdWhole, plan[i].Radius * WorldPlanRules.ColdReach, plan[i].Shape.Far(p));
                 if (cold > 0f) temperature = math.lerp(temperature, math.min(temperature, WorldPlanRules.ColdTemperature), cold);
             }
             if (at < 0 || w <= 0f) return;
@@ -756,14 +758,14 @@ namespace Hearth.Voxels
             for (int k = 0; k < Plan.Length; k++)
             {
                 PlanPlace q = Plan[k];
-                int2 lo = WorldMap.CellOf(q.Centre - q.Radius), hi = WorldMap.CellOf(q.Centre + q.Radius);
+                int2 lo = WorldMap.CellOf(q.Centre - q.Shape.Reach), hi = WorldMap.CellOf(q.Centre + q.Shape.Reach);
                 int total = 0, land = 0, low = 0;
                 float top = float.MinValue;
                 for (int z = lo.y; z <= hi.y; z++)
                 for (int x = lo.x; x <= hi.x; x++)
                 {
                     var cell = new int2(x, z);
-                    if (math.distance(WorldMap.CellCentre(cell), q.Centre) > q.Radius) continue;
+                    if (q.Shape.Far(WorldMap.CellCentre(cell)) > q.Radius) continue;
                     total++;
                     if (math.any(cell < 0) || math.any(cell >= Size)) continue;
                     int i = x + z * Size.x;
@@ -817,11 +819,11 @@ namespace Hearth.Voxels
             {
                 if (k == cradleIndex) continue;
                 PlanPlace q = Plan[k];
-                int2 lo = math.max(WorldMap.CellOf(q.Centre - q.Radius), 0), hi = math.min(WorldMap.CellOf(q.Centre + q.Radius), Size - 1);
+                int2 lo = math.max(WorldMap.CellOf(q.Centre - q.Shape.Reach), 0), hi = math.min(WorldMap.CellOf(q.Centre + q.Shape.Reach), Size - 1);
                 bool way = false;
                 for (int z = lo.y; z <= hi.y && !way; z++)
                 for (int x = lo.x; x <= hi.x && !way; x++)
-                    way = reached[x + z * Size.x] != 0 && math.distance(WorldMap.CellCentre(new int2(x, z)), q.Centre) <= q.Radius;
+                    way = reached[x + z * Size.x] != 0 && q.Shape.Far(WorldMap.CellCentre(new int2(x, z))) <= q.Radius;
                 if (!way) failures |= WorldPlan.FailPath;
             }
             reached.Dispose();

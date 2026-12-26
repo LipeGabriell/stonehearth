@@ -282,7 +282,7 @@ namespace Hearth.Village
         /// <summary>O raio que a mancha não passa sozinha: 30 blocos além da borda do pântano.</summary>
         public static float Cap(in SwampSite site) =>
             site.HeartMoved ? WorldEventRules.MovedHeartCap // H4-7: o coração nascido da semente, fora do pântano
-            : site.Radius + SwampRules.BlightBeyond - math.distance(site.HeartCentre, site.Centre);
+            : SwampRules.BlightBeyond - site.Shape.Edge(site.HeartCentre);
 
         /// <summary>Copia o estado da mancha para o mapa que o gerador lê (raio, coração, marcos de pé,
         /// terra curada, a palafita de pé). True se algo mudou.</summary>

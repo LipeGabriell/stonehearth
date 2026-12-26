@@ -180,7 +180,7 @@ namespace Hearth.Village
             for (int i = 0; map.HasPlan && i < map.Plan.Length; i++)
             {
                 PlanPlace q = map.Plan[i];
-                if (!q.IsSpecial || math.distance(at, q.Centre) - q.Radius > WorldPlanRules.TownEdgeReach) continue;
+                if (!q.IsSpecial || q.Shape.Edge(at) > WorldPlanRules.TownEdgeReach) continue;
                 switch (q.Kind)
                 {
                     case PlaceKind.FrozenMassif: return TownKind.Frost;

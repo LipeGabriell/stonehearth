@@ -12,8 +12,10 @@ namespace Hearth.Voxels
     public struct SwampSite
     {
         public bool Exists;
-        public float2 Centre;
-        public float Radius;
+        /// <summary>O contorno: quem pergunta se um ponto está dentro pergunta a ele.</summary>
+        public PlaceShape Shape;
+        public float2 Centre { get => Shape.Centre; set => Shape.Centre = value; }
+        public float Radius { get => Shape.Radius; set => Shape.Radius = value; }
         /// <summary>O canto do tronco do coração (3 × 3) e o chão debaixo dele.</summary>
         public int2 Heart;
         public int HeartBase;
@@ -48,7 +50,7 @@ namespace Hearth.Voxels
         public float2 HeartCentre => (float2)Heart + SwampRules.HeartTrunk * 0.5f;
         public int2 Hut => WitchAt == 0 ? HutA : HutB;
         public int HutBase => WitchAt == 0 ? HutABase : HutBBase;
-        public bool Contains(float2 p) => Exists && math.distancesq(p, Centre) <= Radius * Radius;
+        public bool Contains(float2 p) => Exists && Shape.Contains(p);
     }
 
     /// <summary>Os números do pântano gerado (H4-4, Parte A) e da mancha que o gerador desenha.</summary>
@@ -118,7 +120,7 @@ namespace Hearth.Voxels
         public static bool InSwamp(in SwampSite s, float2 p, float2 seedOffset)
         {
             if (!s.Exists) return false;
-            float d = math.distance(p, s.Centre);
+            float d = s.Shape.Far(p);
             if (d > s.Radius + SwampRules.EdgeWobble) return false;
             float wobble = noise.snoise(p * 0.025f + seedOffset * 1.3f + 57.1f) * SwampRules.EdgeWobble;
             return d <= s.Radius + wobble;
@@ -293,7 +295,7 @@ namespace Hearth.Voxels
             into.Clear();
             if (!s.Exists) return;
             int reach = SwampRules.WillowCrownMax + 1;
-            float far = s.Radius + SwampRules.EdgeWobble + reach;
+            float far = s.Shape.Reach + SwampRules.EdgeWobble + reach;
             float2 mid = (float2)(lo + hi) * 0.5f;
             if (math.distance(mid, s.Centre) > far + math.length((float2)(hi - lo)) * 0.5f) return;
             int2 c0 = (int2)math.floor((float2)(lo - reach) / SwampRules.WillowGrid), c1 = (int2)math.floor((float2)(hi + reach) / SwampRules.WillowGrid);
@@ -376,8 +378,8 @@ namespace Hearth.Voxels
         {
             map.Swamp = default;
             var s = new SwampSite();
-            if (WorldPlan.TryFind(map.Plan, PlaceKind.Swamp, out PlanPlace place)) { s.Centre = place.Centre; s.Radius = place.Radius; }
-            else if (!map.HasPlan && SwampTest.Swamp.HasValue) { s.Centre = SwampTest.Swamp.Value.xy; s.Radius = SwampTest.Swamp.Value.z; }
+            if (WorldPlan.TryFind(map.Plan, PlaceKind.Swamp, out PlanPlace place)) s.Shape = place.Shape;
+            else if (!map.HasPlan && SwampTest.Swamp.HasValue) s.Shape = new PlaceShape(SwampTest.Swamp.Value.xy, SwampTest.Swamp.Value.z);
             else return;
             if (!TerrainStyles.UsesNaturalLevels(map.Style)) return;
             s.Exists = true;

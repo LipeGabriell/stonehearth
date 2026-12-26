@@ -88,10 +88,10 @@ namespace Hearth.Voxels.Tests
         static int2 Prey(in WorldMap map, in TerrainContext ctx, ulong seed, PlaceKind kind)
         {
             Assert.IsTrue(WorldPlan.TryFind(map.Plan, kind, out PlanPlace place));
-            int2 lo = Regions.Of((int2)(place.Centre - place.Radius)), hi = Regions.Of((int2)(place.Centre + place.Radius)), prey = 0;
+            int2 lo = Regions.Of((int2)(place.Centre - place.Shape.Reach)), hi = Regions.Of((int2)(place.Centre + place.Shape.Reach)), prey = 0;
             for (int z = lo.y; z <= hi.y; z++)
             for (int x = lo.x; x <= hi.x; x++)
-                if (math.distance(Regions.Centre(new int2(x, z)), place.Centre) <= place.Radius)
+                if (place.Shape.Contains(Regions.Centre(new int2(x, z))))
                     prey += Fauna.Cap(Regions.Rate(new int2(x, z), ctx, seed).Fauna);
             return prey;
         }

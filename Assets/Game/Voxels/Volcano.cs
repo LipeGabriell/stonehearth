@@ -22,8 +22,12 @@ namespace Hearth.Voxels
     public struct VolcanoSite
     {
         public bool Has;
-        public float2 Centre;
-        public float BaseRadius, Territory;
+        /// <summary>O contorno: quem pergunta se um ponto está dentro pergunta a ele.</summary>
+        public PlaceShape Shape;
+        public float2 Centre { get => Shape.Centre; set => Shape.Centre = value; }
+        public float BaseRadius { get => Shape.Radius; set => Shape.Radius = value; }
+        /// <summary>O território do dragão: um alcance em volta do vulcão, sempre redondo.</summary>
+        public float Territory;
         /// <summary>O chão em volta (a base do cone) e o alto da borda.</summary>
         public int BaseY, PeakY;
         public float CraterRadius;
@@ -85,7 +89,7 @@ namespace Hearth.Voxels
         public static byte ZoneAt(in VolcanoSite s, float2 p)
         {
             if (!s.Has) return None;
-            float d = math.distance(p, s.Centre);
+            float d = s.Shape.Far(p);
             if (d < s.CraterRadius) return Crater;
             if (d < s.BaseRadius) return Cone;
             if (d < s.BaseRadius + VolcanoRules.AshRing) return Ring;
@@ -103,7 +107,7 @@ namespace Hearth.Voxels
         /// <summary>A altura do chão do cone num ponto (sem o terreno): a bacia da cratera, a borda, a encosta.</summary>
         public static int ConeSurface(in VolcanoSite s, float2 p)
         {
-            float d = math.distance(p, s.Centre);
+            float d = s.Shape.Far(p);
             float rim = math.lerp(s.PeakY, s.RimLow, NotchWeight(s, p));
             if (d < s.CraterRadius)
             {
@@ -319,7 +323,7 @@ namespace Hearth.Voxels
         /// <summary>O túnel que leva ao ninho, com a boca para este lado.</summary>
         static VolcanoTunnel NestTunnel(in VolcanoSite s, float2 dir)
         {
-            float2 outside = s.Centre + dir * s.BaseRadius * MouthAt, inside = s.Centre + dir * (s.NestRadius - 2f);
+            float2 outside = s.Shape.Toward(dir, MouthAt), inside = s.Centre + dir * (s.NestRadius - 2f);
             return new VolcanoTunnel
             {
                 A = new float3(outside.x, VolcanoShape.ConeSurface(s, outside) - 1, outside.y),
@@ -334,14 +338,14 @@ namespace Hearth.Voxels
             if (!WorldPlan.TryFind(map.Plan, PlaceKind.Volcano, out PlanPlace place)) return;
             // Do lugar e da semente, só: não desloca nenhum sorteio do resto do mundo.
             var random = Random.CreateFromIndex(math.hash(new float3(place.Centre, place.Radius)) ^ math.hash(seedOffset) ^ 0x564F4C43u);
-            var s = new VolcanoSite { Has = true, Centre = place.Centre, BaseRadius = place.Radius, Territory = place.Territory };
+            var s = new VolcanoSite { Has = true, Shape = place.Shape, Territory = place.Territory };
 
             // A base: a altura média do chão no círculo da base.
             float sum = 0f;
             for (int i = 0; i < 16; i++)
             {
                 float a = i * (2f * math.PI / 16f);
-                sum += map.HeightAt(s.Centre + new float2(math.cos(a), math.sin(a)) * s.BaseRadius);
+                sum += map.HeightAt(s.Shape.Toward(new float2(math.cos(a), math.sin(a)), 1f));
             }
             s.BaseY = (int)math.round(math.max(sum / 16f, WorldMap.SeaLevel + 4f));
             s.PeakY = s.BaseY + random.NextInt(VolcanoRules.HeightMin, VolcanoRules.HeightMax + 1);
@@ -366,7 +370,7 @@ namespace Hearth.Voxels
                 float a = start + t * (2f * math.PI / tunnels);
                 float2 dir = new float2(math.cos(a), math.sin(a));
                 if (math.dot(dir, s.Notch) > MouthNotch) { a += 0.6f; dir = new float2(math.cos(a), math.sin(a)); } // longe do rio
-                float2 outside = s.Centre + dir * s.BaseRadius * MouthAt;
+                float2 outside = s.Shape.Toward(dir, MouthAt);
                 var A = new float3(outside.x, VolcanoShape.ConeSurface(s, outside) - 1, outside.y);
                 if (t == 0) { s.Tunnels.Add(NestTunnel(s, dir)); continue; }
                 float2 n = s.Centre + dir * (s.CraterRadius + 6f);
@@ -449,7 +453,7 @@ namespace Hearth.Voxels
                 float2 dir = new float2(math.cos(a), math.sin(a));
                 if (tries < 8 && math.dot(dir, s.Notch) > 0.9f) continue;
                 float d = math.lerp(s.RimRadius + 4f, s.BaseRadius, random.NextFloat(from, to));
-                return (int2)math.floor(s.Centre + dir * d);
+                return (int2)math.floor(s.Shape.Toward(dir, d / s.BaseRadius));
             }
         }
 

@@ -36,8 +36,10 @@ namespace Hearth.Voxels
     public struct ForestSite
     {
         public bool Exists;
-        public float2 Centre;
-        public float Radius;
+        /// <summary>O contorno: quem pergunta se um ponto está dentro pergunta a ele.</summary>
+        public PlaceShape Shape;
+        public float2 Centre { get => Shape.Centre; set => Shape.Centre = value; }
+        public float Radius { get => Shape.Radius; set => Shape.Radius = value; }
         /// <summary>As sete pedras de pé (o canto de cada uma, 2 × 2) e a altura do chão debaixo delas.</summary>
         public FixedList64Bytes<int2> Stones;
         public FixedList32Bytes<int> StoneBase;
@@ -46,7 +48,7 @@ namespace Hearth.Voxels
         /// <summary>O índice da árvore-mãe em WorldMap.AncientTrees.</summary>
         public int Mother;
 
-        public bool Contains(float2 p) => Exists && math.distancesq(p, Centre) <= Radius * Radius;
+        public bool Contains(float2 p) => Exists && Shape.Contains(p);
     }
 
     /// <summary>Os números da geração da floresta ancestral (H4-5, Parte A).</summary>
@@ -98,14 +100,12 @@ namespace Hearth.Voxels
             bool found = false;
             if (WorldPlan.TryFind(map.Plan, PlaceKind.AncientForest, out PlanPlace place))
             {
-                site.Centre = place.Centre;
-                site.Radius = place.Radius;
+                site.Shape = place.Shape;
                 found = true;
             }
             else if (!map.HasPlan && AncientGroveTest.Forest.HasValue)
             {
-                site.Centre = AncientGroveTest.Forest.Value.xy;
-                site.Radius = AncientGroveTest.Forest.Value.z;
+                site.Shape = new PlaceShape(AncientGroveTest.Forest.Value.xy, AncientGroveTest.Forest.Value.z);
                 found = true;
             }
             var trees = new List<AncientTree>();
@@ -134,13 +134,13 @@ namespace Hearth.Voxels
         {
             uint h = Hash(seedOffset, n, 0xA11C);
             float ang = Unit(h) * 6.2831853f;
-            float r = math.sqrt(Unit(math.hash(new uint2(h, 1u)))) * site.Radius * AncientGroveRules.EdgeShare;
+            float share = math.sqrt(Unit(math.hash(new uint2(h, 1u)))) * AncientGroveRules.EdgeShare;
             uint s = math.hash(new uint2(h, 2u));
             int trunk = AncientGroveRules.TrunkMin + (int)(s % (uint)(AncientGroveRules.TrunkMax - AncientGroveRules.TrunkMin + 1));
             int height = AncientGroveRules.HeightMin + (int)((s >> 8) % (uint)(AncientGroveRules.HeightMax - AncientGroveRules.HeightMin + 1));
             // Quanto mais alta, mais larga a copa.
             int crown = trunk + 5 + (height - AncientGroveRules.HeightMin) / 8;
-            float2 c = site.Centre + new float2(math.cos(ang), math.sin(ang)) * r;
+            float2 c = site.Shape.Toward(new float2(math.cos(ang), math.sin(ang)), share);
             byte roots = (byte)(((s >> 16) & 0xF) | (1u << (int)((s >> 20) & 3u)));
             if (math.countbits((uint)roots) < 3) roots |= (byte)(1u << (int)((s >> 22) & 3u));
             return new AncientTree
@@ -251,7 +251,7 @@ namespace Hearth.Voxels
         public static int LayMacro(in WorldMap map, float2 seedOffset)
         {
             if (!WorldPlan.TryFind(map.Plan, PlaceKind.AncientForest, out PlanPlace place)) return 0;
-            var site = new ForestSite { Exists = true, Centre = place.Centre, Radius = place.Radius };
+            var site = new ForestSite { Exists = true, Shape = place.Shape };
             var placed = new List<float2> { place.Centre };
             int wanted = Wanted(seedOffset);
             for (int n = 0; n < 6000 && placed.Count < wanted + 1; n++)
@@ -325,7 +325,7 @@ namespace Hearth.Voxels
             if (!map.Forest.Exists) return false;
             float wobble = noise.snoise(p * 0.03f + seedOffset * 2.1f + 41.3f) * 6f;
             float r = map.Forest.Radius * AncientGroveRules.MossShare + wobble;
-            return math.distancesq(p, map.Forest.Centre) <= r * r;
+            return map.Forest.Shape.Far(p) <= r;
         }
 
         /// <summary>Uma clareira da floresta (onde cresce a flor-da-lua e não cresce árvore comum),
@@ -342,8 +342,7 @@ namespace Hearth.Voxels
         public static bool Crowds(in WorldMap map, float2 p, float margin)
         {
             if (!Any(map)) return false;
-            float far = map.Forest.Radius + 40f;
-            if (math.distancesq(p, map.Forest.Centre) > far * far) return false;
+            if (map.Forest.Shape.Edge(p) > 40f) return false;
             for (int i = 0; i < map.AncientTrees.Length; i++)
             {
                 AncientTree t = map.AncientTrees[i];

@@ -1557,13 +1557,12 @@ namespace Hearth.Voxels
             var ancient = new NativeList<int>(4, Allocator.Temp);
             if (ctx.Map.Forest.Exists)
                 AncientGrove.Collect(ctx.Map, origin, origin + size - 1, ancient);
-            bool forest = ctx.Map.Forest.Exists && math.distancesq((float2)(origin.xz + size.xz / 2), ctx.Map.Forest.Centre)
-                          <= (ctx.Map.Forest.Radius + size.x) * (ctx.Map.Forest.Radius + size.x);
+            bool forest = ctx.Map.Forest.Exists && ctx.Map.Forest.Shape.Edge(origin.xz + size.xz / 2) <= size.x;
             // H4-4: o pântano perto (salgueiros, coração, raízes, palafita, plantas) e a mancha (folhas que caem).
             SwampSite swampSite = ctx.Map.Swamp;
-            float swampReach = swampSite.Radius + SwampRules.EdgeWobble + SwampRules.BlightBeyond + size.x;
+            float swampReach = SwampRules.EdgeWobble + SwampRules.BlightBeyond + size.x;
             float2 subMid = (float2)(origin.xz + size.xz / 2);
-            bool swampNear = swampSite.Exists && (math.distancesq(subMid, swampSite.Centre) <= swampReach * swampReach
+            bool swampNear = swampSite.Exists && (swampSite.Shape.Edge(subMid) <= swampReach
                 // H4-7: o coração nascido da semente e a própria semente, fora do pântano.
                 || (swampSite.HeartMoved && math.distance(subMid, swampSite.HeartCentre) <= Hearth.Village.WorldEventRules.SeedMax + SwampRules.RootDistance + size.x)
                 || (swampSite.SeedBlight > 0f && math.distance(subMid, swampSite.SeedAt) <= swampSite.SeedBlight + size.x));

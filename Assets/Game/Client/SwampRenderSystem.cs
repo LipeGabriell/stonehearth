@@ -51,7 +51,7 @@ namespace Hearth.Client
             if (Camera.main == null) return;
             Vector3 eye = Camera.main.transform.position;
             float2 eyeXZ = new float2(eye.x, eye.z);
-            if (math.distance(eyeXZ, map.Swamp.Centre) > map.Swamp.Radius + SwampRules.BlightBeyond + 120f) return;
+            if (map.Swamp.Shape.Edge(eyeXZ) > SwampRules.BlightBeyond + 120f) return;
             SwampSite s = map.Swamp;
             VoxelReader reader = VoxelReader.Create(EntityManager);
             // O núcleo do coração pulsa (enquanto vive).

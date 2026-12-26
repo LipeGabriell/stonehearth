@@ -233,7 +233,7 @@ namespace Hearth.Village
         public static void Lose(EntityManager em, in WorldMap map, Entity v, float3 at, bool escorted)
         {
             float2 dir = math.normalizesafe(at.xz - map.Forest.Centre, new float2(1, 0));
-            float2 exit = map.Forest.Centre + dir * (map.Forest.Radius + 6f);
+            float2 exit = map.Forest.Shape.Toward(dir, 1f, 6f);
             var lost = new LostInForest { Exit = new float3(exit.x, at.y, exit.y), Escorted = escorted };
             if (em.HasComponent<LostInForest>(v)) em.SetComponentData(v, lost);
             else em.AddComponentData(v, lost);
@@ -331,14 +331,14 @@ namespace Hearth.Village
             if (em.HasComponent<RaidWarning>(colony) || Defense.RaidersAround(em))
             {
                 warned = true;
-                reach = math.distance(banner.xz, map.Forest.Centre) - map.Forest.Radius;
+                reach = map.Forest.Shape.Edge(banner.xz);
             }
             if (!warned || reach > ForestRules.GuardPactReach) // a vila vem antes
                 foreach (Entity post in Outposts.All(em))
                 {
                     if (!PostRaids.UnderAttack(em, post)) continue;
                     float3 site = em.GetComponentData<Outpost>(post).Site;
-                    float d = math.distance(site.xz, map.Forest.Centre) - map.Forest.Radius;
+                    float d = map.Forest.Shape.Edge(site.xz);
                     if (d < reach) { reach = d; target = site; warned = true; }
                 }
             bool wanted = s.PactGuard && s.Favor >= ForestRules.PactFrom && warned && reach <= ForestRules.GuardPactReach;
@@ -377,7 +377,7 @@ namespace Hearth.Village
                 RemoveBody(em, a.Id, ref a);
                 guards = em.GetBuffer<ForestGuardian>(colony);
                 a.Returning = true;
-                a.Arrives = now + math.max(0f, math.distance(at.xz, map.Forest.Centre) - map.Forest.Radius) / ForestRules.GuardianSpeed;
+                a.Arrives = now + math.max(0f, map.Forest.Shape.Edge(at.xz)) / ForestRules.GuardianSpeed;
                 guards[away] = a;
                 ColonyLog.Post(em, "O guardião volta para a floresta ancestral.", MessageKind.Work);
             }
