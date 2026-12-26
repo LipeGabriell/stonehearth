@@ -30,6 +30,9 @@ esperar 2s
 capturar dragao-caido-de-lado.png
 carregar em=ninho raio=3 camadas=6
 esperar carregar
+# Em terra, o dragão só é visto com alguém a até 40 blocos: um de cada lado, longe das poças de lava.
+aldeoes n=1 em=ninho de=oeste dist=9
+aldeoes n=1 em=ninho de=norte dist=9
 dragao estado=dormindo em=ninho
 revelar em=ninho raio=40
 corte em=ninho acima=12
