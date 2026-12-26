@@ -124,6 +124,8 @@ namespace Hearth.Village
         /// <summary>The fighter who struck it last (the deed is theirs when it falls).</summary>
         public Entity StruckBy;
         public double PreyRetryAt;
+        /// <summary>O cerco em que trabalha (RaidSystem.Besiege; 0: nenhum). Não vai ao save.</summary>
+        public int Siege;
 
         public int3 Feet => (int3)math.floor(Position + new float3(0f, 0.01f, 0f));
     }
@@ -134,7 +136,7 @@ namespace Hearth.Village
         public int3 Cell;
     }
 
-    /// <summary>Ladders a climber put up against a wall: taken down when the raid is over.</summary>
+    /// <summary>As escadas e as passagens que os invasores puseram: saem quando o ataque acaba.</summary>
     [InternalBufferCapacity(0)]
     public struct RaidEdit : IBufferElementData
     {
@@ -414,15 +416,14 @@ namespace Hearth.Village
             return math.clamp(s, 1, d == Difficulty.Challenging ? 9 : 6);
         }
 
-        /// <summary>How long a digger takes to open a block: wood soon, stone slowly.</summary>
-        public static float DigSeconds(ushort block) => block switch
-        {
-            BlockIds.Planks or BlockIds.DarkWood or BlockIds.Log or BlockIds.Scaffold => 12f,
-            BlockIds.Dirt or BlockIds.Grass or BlockIds.Sand => 8f,
-            _ => 36f,
-        };
+        /// <summary>Segundos que um orc comum leva para abrir uma camada na altura do corpo (22/12, medidos
+        /// para um bando sem escavador): madeira e palha, terra e areia, e o resto como pedra.</summary>
+        public static float BreachSeconds(ushort block) =>
+            Lava.Burns(block) || block == BlockIds.Web ? SiegeRules.WoodSeconds
+            : CartSurface.Soft(block) || block == BlockIds.Farmland || block == BlockIds.Clay || block == BlockIds.Ash || block == BlockIds.Mud || block == BlockIds.CorruptMud
+                ? SiegeRules.EarthSeconds : SiegeRules.StoneSeconds;
 
-        /// <summary>How many times longer anyone but a digger takes to break through.</summary>
+        /// <summary>O escavador abre tantas vezes mais rápido que os outros.</summary>
         public const float UnskilledDigging = 4f;
     }
 
@@ -783,24 +784,12 @@ namespace Hearth.Village
         readonly List<Entity> _members = new List<Entity>();
         double _nextLook;
 
-        /// <summary>The camp is put down once, somewhere round the banner (at most 74 blocks away), on dry land.</summary>
+        /// <summary>The camp is put down once, round the banner, where a band walks to the village from (FindSite).</summary>
         void FoundCamp(Entity colony, int3 banner, double now)
         {
             EntityManager em = EntityManager;
             if (em.HasComponent<OrcCamp>(colony)) return;
-            var cfg = SystemAPI.GetSingleton<VoxelWorldConfig>();
-            int2 size = cfg.WorldSizeInColumns * cfg.SubchunkSize.xz;
-            var terrain = VoxelWorldBootstrap.TerrainContextOf(em);
-            float angle = _random.NextFloat(0f, 6.283f);
-            int radius = math.min(74, math.cmin(size) / 3);
-            for (int i = 0; i < 24; i++, angle += 2.4f)
-            {
-                var at = banner.xz + (int2)math.round(new float2(math.cos(angle), math.sin(angle)) * radius);
-                if (math.any(at < 5) || math.any(at >= size - 5)) continue;
-                if (TerrainGenerator.Column(at.x, at.y, terrain).HasWater) continue;
-                em.AddComponentData(colony, OrcCamps.Founded(at, now));
-                return;
-            }
+            if (FindSite(banner, null, out int2 at) == SiteAnswer.Found) em.AddComponentData(colony, OrcCamps.Founded(at, now));
         }
 
         /// <summary>
@@ -816,17 +805,10 @@ namespace Hearth.Village
             if (!old.Cleared || old.ReturnAt <= 0 || now < old.ReturnAt) return;
             // H4-7: com o acampamento do clã de pé, nenhum bando se instala (a regra só vale com zero acampamentos).
             if (Migration.ClanCampStands(em)) { old.ReturnAt = 0; em.SetComponentData(colony, old); return; }
-            var cfg = SystemAPI.GetSingleton<VoxelWorldConfig>();
-            int2 size = cfg.WorldSizeInColumns * cfg.SubchunkSize.xz;
-            var terrain = VoxelWorldBootstrap.TerrainContextOf(em);
-            float angle = _random.NextFloat(0f, 6.283f);
-            int radius = math.min(74, math.cmin(size) / 3);
-            for (int i = 0; i < 24; i++, angle += 2.4f)
+            SiteAnswer answer = FindSite(banner, old.Location, out int2 at);
+            if (answer == SiteAnswer.Waiting) return;
+            if (answer == SiteAnswer.Found)
             {
-                var at = banner.xz + (int2)math.round(new float2(math.cos(angle), math.sin(angle)) * radius);
-                if (math.any(at < 5) || math.any(at >= size - 5)) continue;
-                if (math.distance((float2)at, (float2)old.Location) < CampRules.NewCampFarFromOld) continue;
-                if (TerrainGenerator.Column(at.x, at.y, terrain).HasWater) continue;
                 OrcCamp camp = OrcCamps.Founded(at, now);
                 camp.Warriors = CampRules.NewBandWarriors;
                 camp.Supply = CampRules.NewBandSupply;
@@ -918,11 +900,15 @@ namespace Hearth.Village
         /// <summary>Where the band makes for: ground to stand on by the banner.</summary>
         bool VillageGoal(int3 banner, out int3 goal)
         {
+            // Sem chão de pé junto dele (fechado em pedra, num pilar), vale a célula do estandarte: o bando
+            // vai até onde chega a pé e abre caminho dali.
             goal = banner;
             TravelSystem travel = World.GetExistingSystemManaged<TravelSystem>();
             VoxelReader reader = VoxelReader.Create(EntityManager);
             if (reader.IsLoaded(banner) && Nav.TryStandNear(ref reader, banner.xz + new int2(1, 1), banner.y, 6, out int3 near)) goal = near;
-            return travel != null && travel.GroundAt(goal, out goal);
+            if (travel == null) return false;
+            if (travel.GroundAt(goal, out int3 ground)) goal = ground;
+            return true;
         }
 
         /// <summary>Where the orcs coming home make for: ground by the totem.</summary>
@@ -937,7 +923,8 @@ namespace Hearth.Village
         /// <summary>
         /// The band gathers at the totem: the warriors nearest it (as many as the camp's strength,
         /// leaving two on guard), the chief every third time; the village is warned now. With no way
-        /// to the village (even climbing), nothing gathers and the developers' log says so.
+        /// into the village the route goes as near as the walk gets, however far (CampRules.AnyDistance):
+        /// from there the band makes its way in (Besiege).
         /// </summary>
         void Gather(Entity colony, int3 banner, DefenseRules rules, double now)
         {
@@ -962,16 +949,17 @@ namespace Hearth.Village
 
             TravelSystem travel = World.GetExistingSystemManaged<TravelSystem>();
             int3 from = em.GetComponentData<Raider>(warriors[0].e).Feet;
-            // A checagem da rota (com escalada) corre em segundo plano: o bando só se reúne quando ela volta.
+            // A checagem da rota corre em segundo plano: o bando só se reúne quando ela volta. Sem
+            // escalar (F-001); diante da barreira sem abertura, até onde chega mais perto.
             RouteAnswer answer = RouteAnswer.None;
             if (VillageGoal(banner, out int3 goal) && travel != null)
             {
-                answer = travel.RouteLater(colony, from, goal, _route, climb: true);
+                answer = travel.RouteLater(colony, from, goal, _route, nearWithin: CampRules.AnyDistance);
                 if (answer == RouteAnswer.Waiting) return;
             }
             if (answer != RouteAnswer.Found)
             {
-                UnityEngine.Debug.LogWarning($"[Orcs] no way on foot (climbing) from the camp at {camp.Center} to the village at {banner}: no band gathers");
+                UnityEngine.Debug.LogWarning($"[Orcs] no way on foot from the camp at {camp.Center} towards the village at {banner}: no band gathers");
                 camp.RetryAt = now + CampRules.NoRouteRetryHours * hour;
                 em.SetComponentData(colony, camp);
                 return;
@@ -1115,8 +1103,8 @@ namespace Hearth.Village
 
         /// <summary>
         /// An orc of the band that runs (hurt, done stealing, with a captive): home to the camp on
-        /// the road. By the totem, it is in the camp (OrcCamps.Enter). With no way home even
-        /// climbing, it stays where it is and tries again now and then (nothing teleports).
+        /// the road. By the totem, it is in the camp (OrcCamps.Enter). With no way home on foot,
+        /// it stays where it is and tries again now and then (nothing teleports).
         /// True while this is what it does.
         /// </summary>
         bool GoHome(Entity e, ref Raider r, double now)
@@ -1223,7 +1211,13 @@ namespace Hearth.Village
             {
                 var ctx = VoxelWorldBootstrap.TerrainContextOf(em);
                 int y = TerrainGenerator.SurfaceHeight(camp.Location.x, camp.Location.y, ctx) + 1;
-                if (!Nav.TryStandNear(ref world, camp.Location, y, CampRules.CenterSearch, out int3 center))
+                // O chão de lá pode ter sido cavado ou aterrado longe da altura gerada: com a área
+                // carregada, vale o chão mais alto onde se fica de pé na coluna.
+                if (!Nav.TryStandNear(ref world, camp.Location, y, CampRules.CenterSearch, out int3 center)
+                    && world.IsLoaded(new int3(camp.Location.x, y, camp.Location.y)))
+                    for (int h = y + CampRules.EditedGroundSearch; h >= y - CampRules.EditedGroundSearch && center.Equals(default(int3)); h--)
+                        if (Nav.IsWalkable(ref world, new int3(camp.Location.x, h, camp.Location.y))) center = new int3(camp.Location.x, h, camp.Location.y);
+                if (center.Equals(default(int3)))
                 {
                     // The camp's ground is kept loaded by its stream anchor (StreamAnchorSystem); only a
                     // world without anchors (bare test worlds) asks for it here, once.
@@ -1491,7 +1485,7 @@ namespace Hearth.Village
             if (q.IsEmpty)
             {
                 CleanUpRaidEdits(colony);
-                _toldOfWreckage = false; _toldOfBreach = false;
+                _toldOfWreckage = _toldOfBreach = _toldOfLadders = _toldOfPassage = false;
                 return;
             }
             using NativeArray<Entity> raiders = q.ToEntityArray(Allocator.Temp);
@@ -1499,7 +1493,7 @@ namespace Hearth.Village
             bool hasActiveRaid = false;
             foreach (Entity re in raiders)
                 if (!Defense.AwayFromTheVillage(em, re) || em.HasComponent<PostRaider>(re)) { hasActiveRaid = true; break; }
-            if (!hasActiveRaid) { CleanUpRaidEdits(colony); _toldOfWreckage = false; _toldOfBreach = false; }
+            if (!hasActiveRaid) { CleanUpRaidEdits(colony); _toldOfWreckage = _toldOfBreach = _toldOfLadders = _toldOfPassage = false; }
             VoxelReader world = VoxelReader.Create(em);
             world.Barred = true;
             var fighters = new List<(Entity v, float3 at, Profession p, Equipment gear)>();
@@ -2055,26 +2049,27 @@ namespace Hearth.Village
                 ForceGate(ref r, dt, now);
                 return;
             }
-            if (!r.HasPath || r.Next >= steps.Length || now >= r.RepathAt)
+            if (r.Siege != 0 && r.Next >= steps.Length && Besiege(e, ref r, banner, dt, now, ref world)) return;
+            if (MayPlan(r, steps, now))
             {
                 _goals.Clear();
                 _goals.Add(banner);
                 r.RepathAt = now + 3.0;
                 r.HasGate = false;
                 if (!FindPath(r.Feet, ref world, steps, ref r) && !ToTheGate(ref world, steps, ref r)
-                    && !BreakIn(ref r, banner, 3f, ref world) && !ComeCloser(ref r, banner, steps, ref world))
+                    && !Besiege(e, ref r, banner, dt, now, ref world) && !ComeCloser(ref r, banner, em.GetBuffer<RaiderStep>(e), ref world))
                 {
-                    r.State = RaiderState.Flee;
-                    r.HasPath = false;
+                    NoWay(ref r, em.GetBuffer<RaiderStep>(e)); // tenta de novo daqui a pouco (ninguém fica fora de alcance)
                     return;
                 }
+                steps = em.GetBuffer<RaiderStep>(e);
+                if (r.Next >= steps.Length) NoWay(ref r, steps); // no cerco, sem ter de andar agora
             }
             Step(ref r, steps, dt);
         }
 
         /// <summary>To the nearest pile with something in it; there, take what it can carry; then back
-        /// home and away. With no way in: a climber puts up a ladder, a digger opens the wall,
-        /// anyone else gives up and goes.</summary>
+        /// home and away. With no way in, the band makes one (Besiege).</summary>
         void Walk(Entity e, ref Raider r, Entity colony, int3 banner, float dt, double now, ref VoxelReader world)
         {
             EntityManager em = EntityManager;
@@ -2085,9 +2080,11 @@ namespace Hearth.Village
                 return;
             }
             if (r.State == RaiderState.Approach) SmashNearby(ref r, now);
+            steps = em.GetBuffer<RaiderStep>(e);
             if (r.State == RaiderState.Approach && r.Next >= steps.Length)
             {
                 // Arrived (or no path yet): at a pile, steal; else plan the way to one.
+                if (r.Siege != 0 && Besiege(e, ref r, banner, dt, now, ref world)) return;
                 Entity pile = NearestPileWithItems(r.Position, out int3 pileCell);
                 // Empty stockpiles do not make a raid vanish at the edge of the map.
                 int3 destination = pile == Entity.Null ? banner : pileCell;
@@ -2103,11 +2100,9 @@ namespace Hearth.Village
                     Nav.WorkSpots(ref world, destination, _goals);
                     _goals.Add(destination);
                     if (!FindPath(r.Feet, ref world, steps, ref r) && !ToTheGate(ref world, steps, ref r)
-                        && !BreakIn(ref r, destination, 4f, ref world) && !ComeCloser(ref r, destination, steps, ref world))
-                    {
-                        r.State = RaiderState.Flee;
-                        r.HasPath = false;
-                    }
+                        && !Besiege(e, ref r, destination, dt, now, ref world))
+                        ComeCloser(ref r, destination, em.GetBuffer<RaiderStep>(e), ref world); // sem plano agora: tenta de novo daqui a pouco
+                    steps = em.GetBuffer<RaiderStep>(e);
                 }
             }
             if (r.State == RaiderState.Flee && !r.HasPath)
@@ -2120,18 +2115,31 @@ namespace Hearth.Village
             else if (r.State == RaiderState.Flee) r.State = RaiderState.Gone; // home: away into the wild
         }
 
+        /// <summary>É hora de procurar caminho? Quando algo mudou (HasPath apagado), quando acabou de andar o
+        /// que tinha, ou no prazo (RepathAt). Sem saída (NoWay), só no prazo: nunca a cada quadro.</summary>
+        static bool MayPlan(in Raider r, DynamicBuffer<RaiderStep> steps, double now) =>
+            !r.HasPath || now >= r.RepathAt || (steps.Length > 0 && r.Next >= steps.Length);
+
+        /// <summary>Procurou e não achou (ou não tem de andar): fica sem passos até o prazo.</summary>
+        static void NoWay(ref Raider r, DynamicBuffer<RaiderStep> steps)
+        {
+            steps.Clear();
+            r.Next = 0;
+            r.HasPath = true;
+        }
+
         /// <summary>Walks to a cell (as near as it can get), planning again now and then; there, it stands.</summary>
         void GoTo(Entity e, ref Raider r, int3 goal, float dt, double now, ref VoxelReader world)
         {
             DynamicBuffer<RaiderStep> steps = EntityManager.GetBuffer<RaiderStep>(e);
             if (math.distance(r.Position.xz, VillagerBody.Centre(goal).xz) <= Combat.MeleeReach * 0.5f && math.abs(r.Position.y - goal.y) <= 2.5f) return;
-            if (!r.HasPath || r.Next >= steps.Length || now >= r.RepathAt)
+            if (MayPlan(r, steps, now))
             {
                 r.RepathAt = now + 1.5;
                 _goals.Clear();
                 Nav.WorkSpots(ref world, goal, _goals);
                 _goals.Add(goal);
-                if (!FindPath(r.Feet, ref world, steps, ref r)) { r.HasPath = false; return; }
+                if (!FindPath(r.Feet, ref world, steps, ref r)) { NoWay(ref r, steps); return; }
             }
             Step(ref r, steps, dt);
         }
@@ -2297,88 +2305,27 @@ namespace Hearth.Village
             r.HasPath = false;
         }
 
-        /// <summary>No way to the pile: a climber sets a ladder against the wall in its way, a digger
-        /// opens it (wood quickly, stone slowly). False when this raider cannot.</summary>
-        bool BreakIn(ref Raider r, int3 target, float seconds, ref VoxelReader world)
-        {
-            EntityManager em = EntityManager;
-            // The first built block between it and the target, at body height. With none, and the
-            // target on its own level, whatever ground stands in the way: nothing seals a village in.
-            float3 dir = math.normalizesafe((float3)(target - r.Feet) * new float3(1, 0, 1));
-            int3 wall = default;
-            bool found = false;
-            for (int pass = 0; pass < 2 && !found; pass++)
-            {
-                if (pass == 1 && math.abs(target.y - r.Feet.y) > 2) break;
-                for (int step = 1; step <= 6 && !found; step++)
-                {
-                    int3 c = (int3)math.floor(r.Position + dir * step);
-                    for (int h = 0; h < CharacterScale.BodyCells; h++)
-                    {
-                        int3 v = new int3(c.x, r.Feet.y + h, c.z);
-                        if (world.IsSolid(v) && (pass == 1 || !Exploration.IsNaturalGround(world.Block(v)))) { wall = v; found = true; break; }
-                    }
-                }
-            }
-            if (!found) return false;
-            DynamicBuffer<VoxelEditRequest> edits = em.GetBuffer<VoxelEditRequest>(SystemAPI.GetSingletonEntity<VoxelWorldState>());
-            if (r.Kind == RaiderKind.Climber)
-            {
-                // A ladder up the wall's face, on its own side.
-                int top = wall.y;
-                while (top < wall.y + 8 && world.IsSolid(new int3(wall.x, top + 1, wall.z))) top++;
-                int3 face = wall - (int3)math.round(dir);
-                face.y = r.Feet.y;
-                Entity colony = Colony.Ensure(em);
-                if (!em.HasBuffer<RaidEdit>(colony))
-                {
-                    em.AddBuffer<RaidEdit>(colony);
-                    edits = em.GetBuffer<VoxelEditRequest>(SystemAPI.GetSingletonEntity<VoxelWorldState>());
-                }
-                int rungs = 0;
-                for (int y = face.y; y <= top + 1; y++)
-                {
-                    var v = new int3(face.x, y, face.z);
-                    if (world.Block(v) != BlockIds.Air) continue;
-                    edits.Add(new VoxelEditRequest { Voxel = v, Block = BlockIds.Ladder });
-                    em.GetBuffer<RaidEdit>(colony).Add(new RaidEdit { Voxel = v });
-                    rungs++;
-                }
-                if (rungs > 0) return true;
-                // The ladder is up and there is still no way: it breaks through like the rest.
-            }
-            // Everyone breaks walls; the digger several times faster. Wood gives way long before stone.
-            if (!_toldOfBreach)
-            {
-                _toldOfBreach = true;
-                ColonyLog.Attack(em, "Os orcs estão derrubando a muralha!", wall);
-            }
-            r.WorkTimer += seconds; // time since the last try
-            if (r.WorkTimer < Combat.DigSeconds(world.Block(wall)) * (r.Kind == RaiderKind.Digger ? 1f : Combat.UnskilledDigging)) return true;
-            r.WorkTimer = 0f;
-            // A doorway its whole body fits through.
-            for (int h = 0; h < CharacterScale.BodyCells; h++)
-            {
-                var v = new int3(wall.x, r.Feet.y + h, wall.z);
-                if (world.IsSolid(v)) edits.Add(new VoxelEditRequest { Voxel = v, Block = BlockIds.Air });
-            }
-            return true;
-        }
-
         bool _toldOfBreach;
 
-        /// <summary>When the raid is over, the raiders' ladders come down.</summary>
+        /// <summary>When the raid is over (nobody of it on the road home either), the raiders' ladders
+        /// and passages come down.</summary>
         void CleanUpRaidEdits(Entity colony)
         {
             EntityManager em = EntityManager;
             if (!em.HasBuffer<RaidEdit>(colony) || em.GetBuffer<RaidEdit>(colony).Length == 0) return;
+            using (var q = em.CreateEntityQuery(new EntityQueryDesc
+            {
+                All = new ComponentType[] { typeof(Raider), typeof(OnJourney) },
+                Any = new ComponentType[] { typeof(Warband), typeof(NeighbourSoldier), typeof(ClanRaider), typeof(PostRaider) },
+            }))
+                if (!q.IsEmpty) return;
             using NativeArray<RaidEdit> placed = em.GetBuffer<RaidEdit>(colony).ToNativeArray(Allocator.Temp);
             em.GetBuffer<RaidEdit>(colony).Clear();
             DynamicBuffer<VoxelEditRequest> edits = em.GetBuffer<VoxelEditRequest>(SystemAPI.GetSingletonEntity<VoxelWorldState>());
             VoxelReader world = VoxelReader.Create(em);
             foreach (RaidEdit e in placed)
                 if (!world.IsLoaded(e.Voxel)) em.GetBuffer<RaidEdit>(colony).Add(e);
-                else if (world.Block(e.Voxel) == BlockIds.Ladder) edits.Add(new VoxelEditRequest { Voxel = e.Voxel, Block = BlockIds.Air });
+                else if (world.Block(e.Voxel) is BlockIds.Ladder or BlockIds.Log or BlockIds.StoneDark) edits.Add(new VoxelEditRequest { Voxel = e.Voxel, Block = BlockIds.Air });
         }
 
         // ------------------------------------------------------------------ the knocked down

@@ -34,6 +34,14 @@ namespace Hearth.Village
     public enum CartEnd : byte { Village, Post }
 
     /// <summary>
+    /// F-016 (22/12): o que sobrou nas pilhas de um posto que virou ruína. Asked: a decisão está na
+    /// pilha de alertas; Fetch: um morador da vila leva a carroça até lá, carrega e traz de volta;
+    /// Ignore: fica lá (a ruína guarda o que tem, de ninguém). Muda-se de ideia enquanto houver
+    /// alguma coisa lá.
+    /// </summary>
+    public enum RuinChoice : byte { None, Asked, Fetch, Ignore }
+
+    /// <summary>
     /// An outpost (H2-1), from the planned marker on: the marker, the settlement it became
     /// (<see cref="Place"/>), its supply cart and the rules the player set for it.
     /// </summary>
@@ -81,6 +89,10 @@ namespace Hearth.Village
         public Entity Cart;
         /// <summary>Someone has lived there: once nobody does, it is abandoned.</summary>
         public bool Peopled;
+        /// <summary>F-016: o que fazer com o que sobrou na ruína.</summary>
+        public RuinChoice Leftovers;
+        /// <summary>F-016: o morador da vila que leva a carroça até a ruína e a carrega lá.</summary>
+        public Entity Fetcher;
     }
 
     /// <summary>What is in the outpost's cart, item by item.</summary>
@@ -181,6 +193,9 @@ namespace Hearth.Village
         public const float MoveMarkerReach = 30f;
         /// <summary>The cart's stop at the village: this many blocks (at least, at most) from the banner.</summary>
         public const int GateNear = 3, GateFar = 6;
+        /// <summary>F-016: a estimativa da viagem até a ruína, antes de haver rota: a estrada é tantas
+        /// vezes a reta (como a da frente de obra).</summary>
+        public const float RuinRoadFactor = 1.5f;
 
         public static readonly string[] Names =
         {
@@ -204,6 +219,8 @@ namespace Hearth.Village
         public string name;
         public int foodPerResident, tripsDay, tripsToday;
         public bool bringPickaxe, bringAxe, routeBlocked, hungry, siteBlocked, foundingLoad, cartRetired, peopled;
+        /// <summary>F-016: a decisão sobre o que sobrou na ruína, e quem foi buscar (o número do morador; 0: ninguém).</summary>
+        public int leftovers, fetcher;
         /// <summary>O número da carroça da linha (H2-2; 0: nenhuma).</summary>
         public int cart;
         public List<int> founders = new List<int>();
@@ -691,6 +708,114 @@ namespace Hearth.Village
             em.SetComponentData(post, p);
         }
 
+        // ------------------------------------------------------------------ F-016: o que sobrou na ruína
+
+        /// <summary>As pilhas na área de uma ruína (de ninguém: só a busca as esvazia).</summary>
+        public static List<Entity> RuinPiles(EntityManager em, Entity post)
+        {
+            var list = new List<Entity>();
+            Outpost p = em.GetComponentData<Outpost>(post);
+            if (p.Phase != OutpostPhase.Ruin || p.Place == Entity.Null || !em.Exists(p.Place)) return list;
+            var map = new SettlementMap();
+            map.Refresh(em);
+            using var q = em.CreateEntityQuery(ComponentType.ReadOnly<Stockpile>(), ComponentType.ReadOnly<StockpileSlot>());
+            using var piles = q.ToEntityArray(Allocator.Temp);
+            foreach (Entity pile in piles)
+                if (map.Of(em.GetComponentData<Stockpile>(pile).Min) == p.Place) list.Add(pile);
+            return list;
+        }
+
+        /// <summary>O que sobrou nas pilhas da ruína, item por item (nada: nada a buscar).</summary>
+        public static List<(Item Item, int Count)> RuinLeft(EntityManager em, Entity post)
+        {
+            var count = new Dictionary<Item, int>();
+            foreach (Entity pile in RuinPiles(em, post))
+                foreach (StockpileSlot s in em.GetBuffer<StockpileSlot>(pile, true))
+                {
+                    if (s.Count <= 0) continue;
+                    count.TryGetValue(s.Item, out int n);
+                    count[s.Item] = n + s.Count;
+                }
+            var list = new List<(Item, int)>();
+            foreach (var pair in count) list.Add((pair.Key, pair.Value));
+            list.Sort((a, b) => b.Item2.CompareTo(a.Item2));
+            return list;
+        }
+
+        /// <summary>Horas de jogo de ida e volta da carroça até a ruína (estimativa: a estrada,
+        /// RuinRoadFactor vezes a reta, no passo da carroça no campo).</summary>
+        public static float RuinTripHours(EntityManager em, Entity post)
+        {
+            Outpost p = em.GetComponentData<Outpost>(post);
+            float blocks = 2f * math.distance((float2)p.Gate.xz, p.Site.xz) * OutpostRules.RuinRoadFactor;
+            return blocks / CartRules.NaturalSpeed / (WorldTime.DayLength / 24f);
+        }
+
+        /// <summary>Por que não dá para mandar buscar agora (null: dá).</summary>
+        public static string FetchBlocked(EntityManager em, Entity post)
+        {
+            if (!em.Exists(post) || !em.HasComponent<Outpost>(post)) return "sem posto";
+            Outpost p = em.GetComponentData<Outpost>(post);
+            if (p.Phase != OutpostPhase.Ruin) return "o posto não é ruína";
+            if (RuinLeft(em, post).Count == 0) return "nada sobrou lá";
+            if (p.Leftovers == RuinChoice.Fetch) return null;
+            if (p.CartRetired && Carts.Free(em, p.Gate) == Entity.Null) return "sem carroça livre";
+            return null;
+        }
+
+        /// <summary>
+        /// "Buscar": um morador da vila leva uma carroça livre até a ruína, carrega lá o que sobrou e
+        /// a traz de volta (OutpostSystem e VillagerSystem.RuinFetch). A carroça que ainda volta
+        /// para a vila descarrega antes e sai de novo.
+        /// </summary>
+        public static bool FetchRuin(EntityManager em, Entity post, out string why)
+        {
+            why = FetchBlocked(em, post);
+            if (why != null) return false;
+            Outpost p = em.GetComponentData<Outpost>(post);
+            if (p.Leftovers == RuinChoice.Fetch) return true;
+            p.Leftovers = RuinChoice.Fetch;
+            p.Fetcher = Entity.Null;
+            if (p.CartRetired)
+            {
+                Entity cart = Carts.Free(em, p.Gate);
+                Carts.Claim(em, cart, post);
+                p.Cart = cart;
+                p.CartRetired = false;
+                p.CartCell = em.GetComponentData<Cart>(cart).Cell;
+                p.Leg = CartLeg.Going;
+                p.CartAt = CartEnd.Post;
+                p.Trip = 1;
+                p.Progress = 0f;
+                p.NextRoute = 0;
+                p.BlockedSince = 0;
+                p.RouteBlocked = false;
+                em.GetBuffer<OutpostRoad>(post).Clear();
+                em.GetBuffer<OutpostManifest>(post).Clear();
+            }
+            em.SetComponentData(post, p);
+            ColonyLog.Post(em, $"A carroça vai buscar o que sobrou em {Name(em, post)}.", MessageKind.Work, p.Site);
+            return true;
+        }
+
+        /// <summary>"Ignorar": o que ficou, fica. A carroça que ia buscar dá a volta (com o que já levar).</summary>
+        public static void IgnoreRuin(EntityManager em, Entity post)
+        {
+            if (!em.Exists(post) || !em.HasComponent<Outpost>(post)) return;
+            Outpost p = em.GetComponentData<Outpost>(post);
+            if (p.Phase != OutpostPhase.Ruin) return;
+            bool fetching = p.Leftovers == RuinChoice.Fetch;
+            p.Leftovers = RuinChoice.Ignore;
+            em.SetComponentData(post, p);
+            if (!fetching || p.CartRetired || p.CartAt != CartEnd.Post) return;
+            if (p.Cart != Entity.Null && em.Exists(p.Cart) && em.HasComponent<Cart>(p.Cart))
+            {
+                Entity group = em.GetComponentData<Cart>(p.Cart).Group;
+                if (group != Entity.Null && em.Exists(group)) Travel.Recall(em, group);
+            }
+            CartHome(em, post);
+        }
+
         // ------------------------------------------------------------------ supply rules
 
         public static void SetFoodPerResident(EntityManager em, Entity post, int food)
@@ -776,6 +901,7 @@ namespace Hearth.Village
                     bringPickaxe = p.BringPickaxe, bringAxe = p.BringAxe, routeBlocked = p.RouteBlocked, hungry = p.Hungry,
                     siteBlocked = p.SiteBlocked, foundingLoad = p.FoundingLoad, cartRetired = p.CartRetired, peopled = p.Peopled,
                     cart = Carts.IdOf(em, p.Cart),
+                    leftovers = (int)p.Leftovers, fetcher = Id(p.Fetcher),
                 };
                 foreach (OutpostFounder f in em.GetBuffer<OutpostFounder>(e, true)) if (Id(f.Villager) > 0) dto.founders.Add(Id(f.Villager));
                 foreach (OutpostTraveller t in em.GetBuffer<OutpostTraveller>(e, true))
@@ -820,6 +946,7 @@ namespace Hearth.Village
                     BringPickaxe = dto.bringPickaxe, BringAxe = dto.bringAxe, RouteBlocked = dto.routeBlocked, Hungry = dto.hungry,
                     SiteBlocked = dto.siteBlocked, FoundingLoad = dto.foundingLoad, CartRetired = dto.cartRetired, Peopled = dto.peopled,
                     Cart = Carts.ById(em, dto.cart),
+                    Leftovers = (RuinChoice)dto.leftovers, Fetcher = Find(dto.fetcher),
                 };
                 p.Name.CopyFromTruncated(dto.name ?? "");
                 em.SetComponentData(e, p);

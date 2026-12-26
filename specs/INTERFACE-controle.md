@@ -72,6 +72,7 @@ Família = família do guia; Prancha = referência (ou "sem prancha: padrão X")
 | GameUI.Governo.cs / Government.cs | Rumo, feira, Caminhos, Governo (escolha e em uso) | Cidade | sem prancha: Governo-A/Caminhos-A (lista e detalhes) | só tema | — |
 | GameUI.Outposts.cs | OutpostPanel na aba Geral | Comércio e logística | sem prancha: cartão | só tema | — |
 | GameUI.Outposts.cs | kind "postos" (cartões, colunas, vazio, fundar bloqueado) | Comércio e logística | Postos B (três cartões e ficha) | só tema | outposts-B.png |
+| GameUI.Outposts.cs | F-016 (22/12): na ruína, "O que sobrou" (itens, ida e volta) e `Cozy.Seletor` Buscar/Ignorar; a decisão pendente na pilha de alertas (`Alertar("ruina-…")`, abre os Postos nela) | Comércio e logística | sem prancha: seção na ficha da ruína | só tema | — |
 | GameUI.Outposts.cs | kind "fundar" | Comércio e logística | Fundar posto A | só tema | outposts-found-A.png |
 | GameUI.Outposts.cs | Etiqueta do marco do posto | Comércio e logística | sem prancha: etiqueta | só tema | — |
 | GameUI.City.cs | Carta de cidade, prefeito, cidade, produto, planta, lotes, decisões, capital | Cidade | prefeito, Carta-A, Lote-A, Capital-A | só tema | — |
@@ -119,7 +120,7 @@ Totais (linhas acima, cada linha pode juntar vários estados do mesmo painel): 6
 ## Lacunas registradas
 
 - Pasto/Galinheiro com Ovelhas/Gado (zonas-*): mecânica de outro lote; o submenu Zonas só ganhou o tecido.
-- A pilha de alertas recebe hoje só o cartão de perigo (o único aviso com pausa). Os avisos de
+- A pilha de alertas recebe o cartão de perigo (o único aviso com pausa) e, desde 22/12, a decisão do que sobrou na ruína de um posto (F-016, sem pausa). Os avisos de
   `origin/feat/telas-defesa` (`GameUI.Avisos.cs`, "Avisos A") devem entrar via `Alertar`/`TirarAlerta`.
 - A janela de Ofícios (receitas, pedidos, qualidade) está com a outra frente; aqui só a moldura e as abas.
 

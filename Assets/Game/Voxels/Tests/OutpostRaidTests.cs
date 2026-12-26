@@ -56,7 +56,7 @@ namespace Hearth.Voxels.Tests
             foreach (int2 offset in new[] { new int2(side, 0), new int2(-side, 0), new int2(side, 6), new int2(-side, 6), new int2(side + 4, 0), new int2(-side - 4, 0) })
             {
                 int2 at = _w.Far + new int2(0, along) + offset;
-                if (!TerrainGenerator.Column(at.x, at.y, _w.Context).HasWater) return at;
+                if (!TerrainGenerator.Column(at.x, at.y, _w.Context).HasWater) return _w.Yard(at); // F-001: ligado à estrada sem escalar
             }
             Assert.Fail("sem chão seco ao lado da estrada");
             return default;
@@ -142,7 +142,8 @@ namespace Hearth.Voxels.Tests
             Tick(2);
         }
 
-        /// <summary>Uma caixa de pedra fechada em volta de quem está ali: "dentro de casa" (teto) e sem saída.</summary>
+        /// <summary>Uma caixa fechada em volta de quem está ali: "dentro de casa" (teto) e sem saída. De rocha
+        /// matriz: os orcs abrem qualquer outra (22/12), e aqui o que se testa é a contagem da tomada.</summary>
         void Box(int3 feet)
         {
             for (int dz = -1; dz <= 1; dz++)
@@ -150,7 +151,7 @@ namespace Hearth.Voxels.Tests
             for (int y = feet.y; y <= feet.y + 3; y++)
             {
                 if (dx == 0 && dz == 0 && y < feet.y + 3) continue;
-                VoxelWorldBootstrap.RequestEdit(Em, new int3(feet.x + dx, y, feet.z + dz), BlockIds.Stone);
+                VoxelWorldBootstrap.RequestEdit(Em, new int3(feet.x + dx, y, feet.z + dz), BlockIds.Bedrock);
             }
         }
 
@@ -393,6 +394,38 @@ namespace Hearth.Voxels.Tests
                 Assert.IsTrue(lost, "A vila perdeu o posto");
             }
             Assert.IsTrue(Logged("tomaram", out _));
+        }
+
+        /// <summary>22/12: nem o posto nem a cidade ficam fora de alcance: murado em volta, o bando abre a
+        /// muralha e chega ao estoque.</summary>
+        [Test]
+        public void AWalledPost_AndAWalledCity_AreReached([Values(false, true)] bool city)
+        {
+            Entity post = Setup(100, Spread(1, back: 6), Profession.Worker, out List<Entity> people);
+            if (city)
+            {
+                Cities.CharterForTests(Em, post, people[0]);
+                Assert.AreEqual(SettlementKind.City, Em.GetComponentData<Settlement>(Get(post).Place).Kind);
+            }
+            int3 middle = AtPost(0, 8);
+            for (int z = -14; z <= 14; z++)
+            for (int x = -14; x <= 14; x++)
+            {
+                if (math.max(math.abs(x), math.abs(z)) < 13) continue;
+                int2 c = middle.xz + new int2(x, z);
+                int top = _w.Top(c);
+                for (int y = 1; y <= 6; y++) VoxelWorldBootstrap.RequestEdit(Em, new int3(c.x, top + y, c.y), BlockIds.StoneBrick);
+            }
+            Tick(4);
+            List<Entity> band = BandAtPost(post, 3);
+            bool stole = false;
+            for (int i = 0; i < 600 * Second && !stole; i++)
+            {
+                Fed(people);
+                Tick();
+                foreach (Entity e in band) stole |= Em.Exists(e) && Em.GetComponentData<Raider>(e).LootCount > 0;
+            }
+            Assert.IsTrue(stole, "chegaram ao estoque: " + State(post, people));
         }
 
         /// <summary>Aceite 4: dois guardas no posto seguram três orcs (o combate é o da vila): o posto

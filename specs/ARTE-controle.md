@@ -384,7 +384,7 @@ Peça a peça, pelo gerador (portado do pacote para `Tools/voxart`, gravado por 
 | Peça | Gerador no jogo | Modelos | O que muda no jogo |
 | --- | --- | --- | --- |
 | Lança B | `villager.spear_study`, `villager.tool("spear")`, `things.militiaspear_item` | `villager/tool_spear`, `items/militiaspear` (novos) | Na mão do miliciano com lança (antes a espada do guarda), apontando +z, a haste 2 × 2 na mão (x 0..1, y 0..1), a lâmina em x −1..2, pé 9 atrás e ponta 31 à frente. O golpe é a **estocada** (`VillagerModel`, constantes `Thrust*`): as duas mãos na haste, 12° para o meio, recua e sai reta à frente; o tronco inclina −3° a 6°. No chão e na pilha, deitada e reduzida a 1/5 (`ItemArt`), porque tem 41 voxels |
-| Suporte B | `things.weaponrack`, `things.weaponrack_spear`, `RACK_SPEARS` | `furniture/weaponrack`, `furniture/weaponrack_spear` (novos) | O suporte vazio no lugar do boneco de treino; uma lança em pé por lança guardada (até 4), nos encaixes do estudo (`ObjectArtRenderSystem.RackSpears`). As fundas guardadas não aparecem (o estudo aprovado só mostra lanças) |
+| Suporte B | `things.weaponrack`, `things.weaponrack_spear`, `RACK_SPEARS` | `furniture/weaponrack`, `furniture/weaponrack_spear` (novos) | O suporte vazio no lugar do boneco de treino; uma lança em pé por lança guardada (até 4), nos encaixes do estudo (`ObjectArtRenderSystem.RackSpears`). Desde 22/12 (F-004) as fundas aparecem penduradas nos encaixes de fora primeiro (provisório) |
 | Poço 07A de madeira | `things.well` (o `well(0)` do estudo com a cobertura de madeira de `preview_poco_madeira`) | `furniture/well` (novo; o caminho que o jogo já procurava) | No lugar do baú de pedra. O poço de pedra antigo (`frontier/well`) fica gerado e sem uso |
 | Lavoura | `lavoura.py` (`study_bed` é o `preview_lote7.bed` só com a terra A e as variantes aprovadas) | `props/furrow` (mesmo caminho e `.meta`), `props/furrow_dry`, `props/furrow_wet` (novos), `props/<cultura>_<fase>` (os 28 de antes, mesmos caminhos e `.meta`) | O monte da terra A em três umidades (seca quando pede água, escura com `WaterDays` > 0, como a aba da lavoura conta); a planta já traz a altura do monte (o `FurrowHeight` saiu) e gira só meia volta (o monte corre ao longo de x). O bloco Farmland nos tons da terra A (topo 643822, lados 784E34) |
 
@@ -394,9 +394,9 @@ Verificação: folhas `Tools/voxart/conferencia_astra.py` (peça ao lado do alde
 
 **Decisões abertas para o Felipe**
 
-- Ocupação do poço: o modelo aprovado tem 2 × 2 e a peça ocupa 1 bloco; o modelo fica centrado e passa meio bloco para cada vizinho.
-- Ocupação do suporte: o modelo tem 27 × 9 voxels (2,7 blocos de largura) e, com as lanças, 4,5 blocos de altura; a peça ocupa 1 × 1 × 2. Idem.
-- Fundas no suporte: o estudo só mostra lanças; onde e como pendurar as fundas.
+- ~~Ocupação do poço~~: decidido em 22/12 (F-003): a peça ocupa 2 × 2 (3 de altura) e o modelo fica no meio dos quatro blocos (`ObjectArtRenderSystem.WellShift`); está no `AnimationClipTests` com quem tira água ao lado.
+- ~~Ocupação do suporte~~: decidido em 22/12 (F-003): a peça ocupa 3 × 1 × 2; acima dos 2 de altura (o topo do cavalete, 2,2, e as lanças, até 4,5) é só desenho, e a colocação pede 5 blocos livres acima do chão (`PartCatalog.RackHeadroom`, `PlaceError.LowCeiling`: sob um teto de 3 as lanças atravessariam). Está no `AnimationClipTests`, com quem pega a arma ao lado.
+- ~~Fundas no suporte~~: decidido em 22/12 (F-004): penduradas, até 4, ocupando lugar de arma como as lanças (até 4 armas no total). Provisório a rever: o modelo do item reduzido a 60% e pendurado na travessa de cima, entre dois ganchos, nos encaixes de fora primeiro (`ObjectArtRenderSystem.SlingAt`; PENDENCIAS).
 - A lança tem 4,1 blocos: na estocada a ponta vai a 4 blocos do corpo.
 
 ### Adendo H4 (22/12): Druida A2, Mago de fogo C2, Rubro, fauna, elemental B3, grande guardião B8 e as formas do Druida

@@ -222,6 +222,8 @@ $Cases = switch ($Grupo) {
         # Acesso: toda peça e todo bloco com custo num menu; aço negro, flecha, cinza e madeira ancestral com efeito.
         'PlaceCatalogTests'
         'VillagerTests.Access_'
+        # 22/12: nenhuma construcao deixa a vila fora de alcance (muros, fossos, pilar, enterrado, pecas).
+        'SiegeTests'
         # EXTRA-10: a fogueira em níveis, as alianças e o troféu da galhada branca.
         'VillageFireTests'
     }
@@ -258,6 +260,8 @@ $Cases = switch ($Grupo) {
         'VelocidadeTests'
         # EXTRA-2: a ficha do caminho (prancha Caminho-B).
         'GameDemoCapture.RouteSheet'
+        # F-016: a ruina com o que sobrou, Buscar ou Ignorar.
+        'GameDemoCapture.RuinChoiceWindow'
         # EXTRA-10: a ficha da fogueira e os quatro níveis no mundo.
         'GameDemoCapture.FireSheetAndLevels'
         # Lacunas (specs/LACUNAS.md): o Reinado na ficha e o F3 fora do HUD.

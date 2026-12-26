@@ -280,6 +280,11 @@ namespace Hearth.Voxels.Tests
                 PartCatalog.Footprint(kind, o + at, orientation, cells);
                 var set = new HashSet<Vector3Int>();
                 foreach (int3 c in cells) set.Add(new Vector3Int(c.x, c.y, c.z));
+                // F-003 (22/12): o suporte ocupa 2 de altura; acima disso (as lanças em pé, até 4,5) é só
+                // desenho, e a colocação guarda esses blocos livres (PartCatalog.Headroom).
+                for (int i = 0; i < cells.Length; i++)
+                    for (int h = 1; cells[i].y == o.y + at.y && h < PartCatalog.Headroom(kind); h++)
+                        set.Add(new Vector3Int(cells[i].x, cells[i].y + h, cells[i].z));
                 cells.Dispose();
                 parts[$"{kind}#{e.Index}"] = set;
                 return e;
@@ -314,6 +319,12 @@ namespace Hearth.Voxels.Tests
             Put(PartKind.Door, new int3(30, 0, 25));
             Put(PartKind.Door, new int3(33, 0, 25), style: PartStyles.Door(PartStyles.WorkedSurround, 2));
             Put(PartKind.Door, new int3(38, 0, 25), style: PartStyles.Door(PartStyles.WorkedSurround, PartStyles.ReinforcedLeaf));
+            // F-003 (22/12): o poço 07A, que ocupa 2 x 2 (o modelo inteiro dentro dos seus blocos).
+            int3 wellAt = new int3(-5, 0, 9);
+            Entity well = Put(PartKind.Well, wellAt);
+            // F-003: o suporte de armas, 3 x 1 x 2, com lanças em pé e (F-004) fundas penduradas.
+            Entity rack = Put(PartKind.WeaponRack, new int3(-4, 0, 16));
+            Militia.SetRack(em, rack, new WeaponRack { Spears = 2, Slings = 2 });
 
             // Villagers: one of each trade at work, two carrying, one asleep on the floor and one in
             // bed, one standing, a trader; one at each station where the game puts them to work (a
@@ -386,6 +397,28 @@ namespace Hearth.Voxels.Tests
             var tasks = new Dictionary<Entity, VillagerTask>();
             foreach (var t in trainees)
                 tasks[t.Key] = new VillagerTask { Kind = TaskKind.Train, Entity = t.Value, Target = em.GetComponentData<MechanicalPart>(t.Value).Anchor, Timer = 9999f };
+            {
+                // Tirando água do poço, de uma célula livre ao lado dele (não dentro), virado para ele.
+                Workplaces.Spots(em, ref reader, well, spots);
+                Assert.Greater(spots.Count, 0, "a free cell beside the well");
+                int3 facing = Workplaces.Facing(em, well, spots[0]);
+                float3 feet = Workplaces.WellStandPoint(spots[0], facing); // onde o jogo o põe
+                float3 d = (float3)facing + 0.5f - feet;
+                Entity drawer = ColonySetup.SpawnVillager(em, "Poco", o, Profession.Farmer, 34u);
+                poses.Add((drawer, feet, math.atan2(d.x, d.z), false, false, -1, Entity.Null)); // de pé no lugar de uso
+                tasks[drawer] = new VillagerTask { Kind = TaskKind.WaterField, Step = 1, Block = 1, Extra = o + wellAt, Timer = 9999f };
+            }
+            {
+                // Pegando a arma no suporte, de uma célula livre ao lado dele, virado para ele.
+                Workplaces.Spots(em, ref reader, rack, spots);
+                Assert.Greater(spots.Count, 0, "a free cell beside the rack");
+                int3 facing = Workplaces.Facing(em, rack, spots[0]);
+                float3 feet = VillagerBody.Centre(spots[0]);
+                float3 d = (float3)facing + 0.5f - feet;
+                Entity taker = ColonySetup.SpawnVillager(em, "Suporte", o, Profession.Worker, 35u);
+                poses.Add((taker, feet, math.atan2(d.x, d.z), false, false, -1, Entity.Null)); // de pé no lugar de uso
+                tasks[taker] = new VillagerTask { Kind = TaskKind.Militia, Entity = rack, Target = em.GetComponentData<MechanicalPart>(rack).Anchor, Timer = 9999f };
+            }
             foreach (var (piece, name, task, sleeping) in new[]
             {
                 (bed, "NaCama", new VillagerTask { Kind = TaskKind.Sleep, Entity = bed, Step = 1, Timer = 9999f }, true),

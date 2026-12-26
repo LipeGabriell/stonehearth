@@ -28,11 +28,11 @@ Por quem resolve: 95 das abertas são "código, sem decisão".
 3. ~~**X-003**~~ (fechada): "Pasto acaba em 0,0 dia" na aba Travando.
 4. ~~**X-004**~~ (fechada): o texto de depuração (F3) fica por cima do resumo da vila no HUD novo.
 5. **P-001**: o teste `TwelveVillagers_StayWithinTheFrameBudget` passa do limite de quadros lentos (de 4 a 19 quadros, contra o teto de 3).
-6. **A-001 e A-002**: o poço (2 × 2) e o suporte de armas (2,7 blocos de largura) transbordam do bloco que ocupam.
+6. ~~**A-001 e A-002**: o poço (2 × 2) e o suporte de armas (2,7 blocos de largura) transbordam do bloco que ocupam.~~ Fechadas em 22/12 (F-003).
 7. **I-010**: para atacar o acampamento, reforçar ou retomar um posto e mandar ajuda numa emboscada, não se escolhe quem vai: vão todos os lutadores.
 8. **M-010 e I-020**: a carroça não é peça colocada e não tem ficha (condutor, carga, rota).
 9. ~~**M-003, M-004 e M-005**~~ (fechadas): as toras da escada, a tenda e as provisões da expedição saem do estoque sem ninguém andar até a pilha. Isso fura a regra 4 do README ("Tudo que o jogador faz é físico").
-10. **F-001**: os orcs escalam paredão de qualquer altura por regra provisória.
+10. ~~**F-001**: os orcs escalam paredão de qualquer altura por regra provisória.~~ Fechada em 22/12: sobem só 2 blocos.
 
 ---
 
@@ -49,7 +49,7 @@ Por quem resolve: 95 das abertas são "código, sem decisão".
 | M-010 | H2-2 | A carroça não é peça colocada (2 × 1): fica estacionada perto do estandarte. | M | código, sem decisão | README H2-2; PENDENCIAS, Arte provisória, "Peça colocada na vila (2 × 1)" |
 | M-011 | H2-2, H2-6 | Não existem a carroça quebrada nem o conserto pelo Engenheiro. | M | código, sem decisão | README H2-2 e H2-6 |
 | M-013 | H2-2 | A marca de "falta rampa/ponte" não vai para o save. | P | código, sem decisão | MECANICAS, Carroça, Save: "A marca de 'falta rampa/ponte' não é salva" |
-| M-014 | H2-1 | A carroça não vai uma última vez à ruína buscar o que sobrou; e falta definir quem a carrega lá. | M | decisão do Felipe | README H2-1 ("quem a carrega lá continua em aberto") |
+| M-014 | H2-1 | A carroça não vai uma última vez à ruína buscar o que sobrou; e falta definir quem a carrega lá. **Fechada em 22/12 (F-016): o jogador escolhe Buscar ou Ignorar; quem leva a carroça e a carrega lá é um morador da vila.** | M | decisão do Felipe | README H2-1 ("quem a carrega lá continua em aberto") |
 | M-015 | H2-4 | Com Alerta de 50 a 74, o acampamento não escolhe entre o bando de estrada (H2-3) e o bando ao posto. A H2-3 já existe; o README ainda diz que não. | M | código, sem decisão | README H2-4: "a escolha entre o bando de estrada (H2-3, não existe ainda…) e o posto" |
 | M-016 | H2-6 | Com o estandarte tomado, a expedição volta à vila em vez de ir ao assentamento de pé mais perto. | P | código, sem decisão | README H2-6 |
 | M-017 | H2-6 | O tipo `Away` continua no código (81 referências), mas só o carregamento de save o põe (`GameSave.cs:1221`). É código morto (conferido). | P | código, sem decisão | README H2-6: "o tipo `Away` ainda existe (sem uso)" |
@@ -107,7 +107,7 @@ Aqui ficam só as leituras que mudam o jogo ou que o Felipe pode querer diferent
 
 | # | Spec | Lacuna | Tamanho | Quem resolve | Fonte |
 |---|---|---|---|---|---|
-| D-001 | H4-3 | Quem leva a oferenda ao troll não é atacado no caminho (`Massif.cs:402`, `TaskKind.Offering`, conferido). A spec só dá passagem por 5 dias depois de o troll comer a oferenda; a regra foi acrescentada (segundo o coordenador, para um teste passar). | P | decisão do Felipe | README H4-3, última leitura; spec H4-3, linha 139; coordenador |
+| D-001 | H4-3 | Quem leva a oferenda ao troll não é atacado no caminho (`Massif.cs:402`, `TaskKind.Offering`, conferido). A spec só dá passagem por 5 dias depois de o troll comer a oferenda; a regra foi acrescentada (segundo o coordenador, para um teste passar). **Fechada em 22/12 (F-020): a regra saiu.** | P | decisão do Felipe | README H4-3, última leitura; spec H4-3, linha 139; coordenador |
 | D-002 | H4-4 | A spec pede o veneno de lâmina como dano por 10 s depois do golpe e só nas criaturas do pântano. Hoje é +1 por segundo enquanto o alvo apanha, em qualquer alvo. | P | código, sem decisão | README H4-4; MECANICAS, Pântano, Poções; coordenador |
 | D-003 | H4-4 | O junco colhido vale trigo, porque o sapê do jogo é feito de trigo. | P | decisão do Felipe | README H4-4; coordenador |
 | D-004 | H4-4 | A turfa só vale carvão nas receitas próprias "(turfa)" da lanterna e do aço negro, 2 turfas por carvão, porque as fornalhas queimam tora. | P | decisão do Felipe | README H4-4; coordenador |
@@ -142,7 +142,7 @@ Aqui ficam só as leituras que mudam o jogo ou que o Felipe pode querer diferent
 | D-033 | BASE-1 | **Contradição:** o README diz "posto ainda sem dono no jogo: só a API", e o MECANICAS diz que o posto (H2-1) já põe âncora de raio 3. O README está desatualizado. | P | código, sem decisão | README BASE-1 × MECANICAS, Carga de áreas e Posto |
 | D-034 | H3-4 | **Contradição:** o README H3-4 e o MECANICAS (Vivência) dizem que Calejado de fome, Fundador e as viagens de emissário "só têm a função". O código já chama os três (`OutpostSystem.cs:455`, `Cities.cs:639`, `Envoys.cs:342`), e os postos já usam `Lives.MoveByOrder`. Conferido: os dois documentos estão desatualizados. | P | código, sem decisão | README H3-4; MECANICAS, Vivência; código |
 | D-035 | H4-1 | **Contradição:** o PENDENCIAS diz que a lente "não se monta: falta a ordem de montar" e que o sino espera a milícia. O MECANICAS e o código já têm "Montar lente" (`GameUI.Gearbox.cs:115`) e o sino ligado à milícia (`VillagerMilitia.cs:60` e `:174`). Conferido: o PENDENCIAS está desatualizado. | P | código, sem decisão | PENDENCIAS, H4-1 lente e sino × MECANICAS |
-| D-036 | Terreno | **Contradição:** o MECANICAS (Geração) e o código (`TerrainStyles.Name`: "Natural (teste)") ainda oferecem o relevo Patamares e chamam o Natural de "teste". A decisão de 13/12, guardada na memória do projeto, é só o relevo Natural. | P | decisão do Felipe | MECANICAS §1, Geração; `TerrainGenerator.cs:233`; memória "Terrain style decision" |
+| D-036 | Terreno | **Contradição:** o MECANICAS (Geração) e o código (`TerrainStyles.Name`: "Natural (teste)") ainda oferecem o relevo Patamares e chamam o Natural de "teste". A decisão de 13/12, guardada na memória do projeto, é só o relevo Natural. **Respondida em 22/12 (F-021): os Platôs amplos ficam e são o padrão; Natural continua, sem o "(teste)".** | P | decisão do Felipe | MECANICAS §1, Geração; `TerrainGenerator.cs:233`; memória "Terrain style decision" |
 | D-037 | H4-5 | A porta e o portão ancestrais queimam na lava, mas o bloco de madeira ancestral e o tronco não. `Fire.Wooden` conta `Door` e `Gate` de qualquer estilo, e `Lava.Burns` não tem a madeira ancestral (conferido). A H4-5 diz que a madeira ancestral não queima. | P | código, sem decisão | coordenador; `LavaColony.cs:22`; `Lava.cs:247`; MECANICAS, Floresta, Itens |
 
 ## 3. Sem teste ou não verificado
@@ -244,8 +244,8 @@ Pacote aprovado (`ARTE-controle.md`): dos 188 VOX, **34 estão integrados** (lot
 
 | # | Spec | Lacuna | Tamanho | Quem resolve | Fonte |
 |---|---|---|---|---|---|
-| A-001 | H2-5 | O poço aprovado tem 2 × 2, e a peça ocupa 1 bloco: o modelo passa meio bloco para cada vizinho. | P | decisão do Felipe | ARTE-controle §5; PENDENCIAS, lote A; coordenador |
-| A-002 | H2-6 | O suporte tem 2,7 blocos de largura e 4,5 de altura com as lanças, numa peça de 1 × 1 × 2. | P | decisão do Felipe | ARTE-controle §5; coordenador |
+| A-001 | H2-5 | O poço aprovado tem 2 × 2, e a peça ocupa 1 bloco: o modelo passa meio bloco para cada vizinho. **Fechada em 22/12 (F-003): o poço ocupa 2 × 2.** | P | decisão do Felipe | ARTE-controle §5; PENDENCIAS, lote A; coordenador |
+| A-002 | H2-6 | O suporte tem 2,7 blocos de largura e 4,5 de altura com as lanças, numa peça de 1 × 1 × 2. **Fechada em 22/12 (F-003): o suporte ocupa 3 × 1 × 2 e pede 5 blocos livres acima do chão.** | P | decisão do Felipe | ARTE-controle §5; coordenador |
 | A-003 | H2-6 | As fundas guardadas não aparecem no suporte: o estudo aprovado só mostra lanças. | P | decisão do Felipe | ARTE-controle §5; PENDENCIAS, H2-6; coordenador |
 | A-004 | Arte | Lote B, vegetação: árvores nos portes, mudas, plantas menores e trilha pisada A/B (E32, E33, E4). | G | lote de arte B | ARTE-controle §4 |
 | A-005 | Arte | Lote C, móveis da casa (22 VOX): camas, cadeiras, mesas, baú, caixote, cofre, lampião, tapetes que se juntam e vasos; tampas móveis. | G | lote de arte C | ARTE-controle §4 |
@@ -295,31 +295,33 @@ Não há som livre no pacote, e nenhum som foi feito.
 
 ## 8. Decisões abertas do Felipe
 
-| # | Spec | Lacuna | Tamanho | Quem resolve | Fonte |
-|---|---|---|---|---|---|
-| F-001 | H1-1 | Os orcs continuam escalando paredão de qualquer altura (hoje provisório: `CampRules.ClimbWalkPerBlock`, cada bloco subido custa 3 blocos de caminhada), ou ficam com o alcance a pé de 2 blocos? | M | decisão do Felipe | README H1-1; MECANICAS, Viagem, Grupos orcs |
-| F-002 | H3-3 | Os Caminhos continuam escolha exclusiva (os dois que ficam de fora ficam para sempre, como hoje)? | P | decisão do Felipe | coordenador; MECANICAS, Rank |
-| F-003 | H2-5, H2-6 | O poço passa a ocupar 2 × 2, ou o modelo encolhe para 1 bloco? E o suporte (peça de 1 × 1 × 2, modelo de 2,7 de largura)? Ver A-001 e A-002. | P | decisão do Felipe | ARTE-controle §5; coordenador |
-| F-004 | H2-6 | Onde e como pendurar as fundas no suporte? | P | decisão do Felipe | ARTE-controle §5 |
-| F-005 | H2-5 | A faixa de aviso da seca no alto da tela (da prancha Tempo C) entra? | P | decisão do Felipe | PENDENCIAS, "Telas já escolhidas" |
-| F-006 | BASE-1 | O zoom máximo fica limitado ao raio da área desenhada, para o olho não ficar dentro da névoa? | P | decisão do Felipe | PENDENCIAS, Para olhar com calma; coordenador |
-| F-007 | Pranchas | ~~A rota por pontos ("Caminho por pontos", mecânica nova pedida pelo Felipe) entra? Antes, ela precisa de spec.~~ **Fechada em 22/12**: spec EXTRA-2 aprovada e feita (tela `Caminho-B` na ficha do caminho). | M | decisão do Felipe | PENDENCIAS, "Escolhidas em 20/12"; coordenador; EXTRA-2 |
-| F-008 | Pets | ~~A mecânica do animal de estimação vai ser revista, como ele pediu? Também precisa de spec.~~ **Fechada em 22/12**: EXTRA-3 aprovada (direção a, com tabela de espécies e o lobo do Caçador na caça) e implementada no ramo da EXTRA-3. | M | fechada | `specs/EXTRA-3-animal-de-estimacao.md` |
-| F-009 | Ofícios | Que benefício próprio Especialista e Mestre têm fora da fabricação (militares e ofícios que não fabricam)? **(ramo ainda não integrado)** | M | decisão do Felipe | ramo ofícios: MECANICAS, "Pendente para o Felipe"; coordenador |
-| F-010 | Ofícios | O pedido reservado a um artesão que ficou indisponível de vez (morreu, trocou de ofício, foi embora) fica parado até a troca à mão, como hoje, ou volta a Automático? **(ramo ainda não integrado)** | P | decisão do Felipe | ramo ofícios: MECANICAS, Pedido; coordenador |
-| F-011 | Ofícios | Quem assina a peça: só a Épica feita por um Mestre, como hoje, ou outra regra? **(ramo ainda não integrado)** | P | decisão do Felipe | ramo ofícios; coordenador |
-| F-012 | Ofícios | Como conciliar a obra-prima dos móveis com a qualidade nova? E o título Artesão dedicado e o caminho Ofício também passam a valer para a qualidade nova? **(ramo ainda não integrado)** | M | decisão do Felipe | ramo ofícios; coordenador |
-| F-013 | Ofícios | Os números de efeito e de preço por qualidade (×1,1 a ×1,5 e ×1,5 a ×5) e as chances por nível são de teste: quais ficam? **(ramo ainda não integrado)** | P | decisão do Felipe | ramo ofícios: `MECANICAS-APROVADAS-ASTRA.md` §1 |
-| F-014 | Ofícios | O save de antes do lote de Ofícios é migrado ou descartado? Ver D-030. **(ramo ainda não integrado)** | P | decisão do Felipe | ramo ofícios |
-| F-015 | H4-5 | Convocar o grande guardião: qual o custo, quanto Favor, quanto dura e qual a recarga? | M | decisão do Felipe | coordenador (sem outra fonte nesta ponta) |
-| F-016 | H2-1 | A carroça volta à ruína para buscar o que sobrou? E quem a carrega lá? Ver M-014. | P | decisão do Felipe | README H2-1 |
-| F-017 | H2-1 | O que o vigia do posto adianta quando a vila já tem o aviso? O pensamento "Passei fome no posto" fica em −10? | P | decisão do Felipe | README H2-1 |
-| F-018 | H2-6, H2-2 | Expedição A ou B? Carroça A ou B? | P | decisão do Felipe | PENDENCIAS, "Em aberto" |
-| F-019 | H3, H4 | Qual versão fica, entre os mockups publicados e ainda sem escolha: Carta-A, Cidade-A/B, Lote-A, Capital-A, Vizinho-A/B, Proposta-A, Guerra-A, Governo-A, Caminhos-A, Espirito-A, Druida-A, Dragao-A e Mago-A? | M | decisão do Felipe | PENDENCIAS, "Mockups do que ainda vai entrar" |
-| F-020 | H4-3 | Fica a regra acrescentada de que o troll não ataca quem leva a oferenda? Ver D-001. Recomendação, com base na spec: tirar, porque a spec só dá passagem depois de o troll comer a oferenda. | P | decisão do Felipe | spec H4-3, linha 139 |
-| F-021 | Terreno | Os Patamares continuam no jogo, ou fica só o relevo Natural, sem o "(teste)" no nome? Ver D-036. | P | decisão do Felipe | memória "Terrain style decision"; MECANICAS |
-| F-023 | H3-3 | No Reinado o governante pode abdicar (deixar o cargo em vida)? Se pode, quem assume: o herdeiro na hora, ou o jogador nomeia com "Tempos incertos"? A spec só trata a morte. Hoje (X-002, 22/12) a ficha não deixa: o botão fica apagado com o motivo. | P | decisão do Felipe | spec H3-3, linha 70; X-002 |
-| F-022 | H3-2 | A inimizade por vila vira facção mais identificador na viagem (grupos de vilas inimigas lutando na estrada), como já foi apontado para os clãs orcs? Ver D-010. | M | decisão do Felipe | README H3-2, "Para a revisão dos clãs orcs" |
+O Felipe respondeu todas em 22/12 (coluna "Resposta"). As marcadas **Fechada** foram implementadas nesse dia, no ramo das decisões; as outras ficam para os lotes de cada uma.
+
+| # | Spec | Lacuna | Tamanho | Quem resolve | Fonte | Resposta (22/12) |
+|---|---|---|---|---|---|---|
+| F-001 | H1-1 | Os orcs continuam escalando paredão de qualquer altura (hoje provisório: `CampRules.ClimbWalkPerBlock`, cada bloco subido custa 3 blocos de caminhada), ou ficam com o alcance a pé de 2 blocos? | M | decisão do Felipe | README H1-1; MECANICAS, Viagem, Grupos orcs | Só 2 blocos, como os aldeões. **Fechada**: sem escalada (sai `CampRules.ClimbWalkPerBlock`); diante de uma barreira sem abertura o bando vai até onde chega a pé, a qualquer distância, e abre caminho (arromba, derruba, põe escada, faz passagem). Princípio do Felipe: nenhuma construção do jogador deixa a vila fora de alcance. Os acampamentos só nascem de onde um bando chega a pé. |
+| F-002 | H3-3 | Os Caminhos continuam escolha exclusiva (os dois que ficam de fora ficam para sempre, como hoje)? | P | decisão do Felipe | coordenador; MECANICAS, Rank | Os Caminhos ficam escolha exclusiva: três de cinco, os de fora para sempre. |
+| F-003 | H2-5, H2-6 | O poço passa a ocupar 2 × 2, ou o modelo encolhe para 1 bloco? E o suporte (peça de 1 × 1 × 2, modelo de 2,7 de largura)? Ver A-001 e A-002. | P | decisão do Felipe | ARTE-controle §5; coordenador | Poço 2 × 2 e suporte 3 × 1 × 2. **Fechada**: as duas ocupações no jogo; o suporte pede 5 blocos livres acima do chão (as lanças chegam a 4,5). |
+| F-004 | H2-6 | Onde e como pendurar as fundas no suporte? | P | decisão do Felipe | ARTE-controle §5 | Fundas penduradas, até 4. **Fechada**: penduradas na travessa, no lugar de arma como as lanças (até 4 no total); desenho provisório a rever (PENDENCIAS). |
+| F-005 | H2-5 | A faixa de aviso da seca no alto da tela (da prancha Tempo C) entra? | P | decisão do Felipe | PENDENCIAS, "Telas já escolhidas" | Decidida pelo guia de interface (`specs/GUIA-INTERFACE-ASTRA.md`), sem nova votação. |
+| F-006 | BASE-1 | O zoom máximo fica limitado ao raio da área desenhada, para o olho não ficar dentro da névoa? | P | decisão do Felipe | PENDENCIAS, Para olhar com calma; coordenador | Sem resposta. |
+| F-007 | Pranchas | ~~A rota por pontos ("Caminho por pontos", mecânica nova pedida pelo Felipe) entra? Antes, ela precisa de spec.~~ | M | decisão do Felipe | PENDENCIAS, "Escolhidas em 20/12"; coordenador; EXTRA-2 | Rota por pontos: escrever a spec e mostrar antes de implementar. **Fechada**: spec EXTRA-2 aprovada e feita (tela `Caminho-B` na ficha do caminho). |
+| F-008 | Pets | ~~A mecânica do animal de estimação vai ser revista, como ele pediu? Também precisa de spec.~~ | M | fechada | `specs/EXTRA-3-animal-de-estimacao.md` | Pet: escrever proposta de revisão e mostrar. **Fechada**: EXTRA-3 aprovada (direção a, com tabela de espécies e o lobo do Caçador na caça) e implementada. |
+| F-009 | Ofícios | Que benefício próprio Especialista e Mestre têm fora da fabricação (militares e ofícios que não fabricam)? **(ramo ainda não integrado)** | M | decisão do Felipe | ramo ofícios: MECANICAS, "Pendente para o Felipe"; coordenador | Especialista +1 degrau e Mestre +2 do bônus que o ofício já dá. |
+| F-010 | Ofícios | O pedido reservado a um artesão que ficou indisponível de vez (morreu, trocou de ofício, foi embora) fica parado até a troca à mão, como hoje, ou volta a Automático? **(ramo ainda não integrado)** | P | decisão do Felipe | ramo ofícios: MECANICAS, Pedido; coordenador | O pedido para e a troca é à mão (como está). |
+| F-011 | Ofícios | Quem assina a peça: só a Épica feita por um Mestre, como hoje, ou outra regra? **(ramo ainda não integrado)** | P | decisão do Felipe | ramo ofícios; coordenador | Toda Épica é assinada. |
+| F-012 | Ofícios | Como conciliar a obra-prima dos móveis com a qualidade nova? E o título Artesão dedicado e o caminho Ofício também passam a valer para a qualidade nova? **(ramo ainda não integrado)** | M | decisão do Felipe | ramo ofícios; coordenador | Móveis com as duas regras separadas. |
+| F-013 | Ofícios | Os números de efeito e de preço por qualidade (×1,1 a ×1,5 e ×1,5 a ×5) e as chances por nível são de teste: quais ficam? **(ramo ainda não integrado)** | P | decisão do Felipe | ramo ofícios: `MECANICAS-APROVADAS-ASTRA.md` §1 | Ficam os números de teste. |
+| F-014 | Ofícios | O save de antes do lote de Ofícios é migrado ou descartado? Ver D-030. **(ramo ainda não integrado)** | P | decisão do Felipe | ramo ofícios | Saves descartados, sem migração. |
+| F-015 | H4-5 | Convocar o grande guardião: qual o custo, quanto Favor, quanto dura e qual a recarga? | M | decisão do Felipe | coordenador (sem outra fonte nesta ponta) | Valores de teste: exige Favor 80, gasta 40, dura 1 dia, recarga 15 dias. |
+| F-016 | H2-1 | A carroça volta à ruína para buscar o que sobrou? E quem a carrega lá? Ver M-014. | P | decisão do Felipe | README H2-1 | Opção de mandar buscar ou ignorar. **Fechada**: Buscar / Ignorar na pilha de alertas e na ficha da ruína; buscar manda um morador da vila com uma carroça livre, que carrega lá e traz de volta. |
+| F-017 | H2-1 | O que o vigia do posto adianta quando a vila já tem o aviso? O pensamento "Passei fome no posto" fica em −10? | P | decisão do Felipe | README H2-1 | O vigia não adianta nada a mais; "Passei fome no posto" fica em −10. |
+| F-018 | H2-6, H2-2 | Expedição A ou B? Carroça A ou B? | P | decisão do Felipe | PENDENCIAS, "Em aberto" | Decidida pelo guia de interface (`specs/GUIA-INTERFACE-ASTRA.md`), sem nova votação. |
+| F-019 | H3, H4 | Qual versão fica, entre os mockups publicados e ainda sem escolha: Carta-A, Cidade-A/B, Lote-A, Capital-A, Vizinho-A/B, Proposta-A, Guerra-A, Governo-A, Caminhos-A, Espirito-A, Druida-A, Dragao-A e Mago-A? | M | decisão do Felipe | PENDENCIAS, "Mockups do que ainda vai entrar" | Decidida pelo guia de interface (`specs/GUIA-INTERFACE-ASTRA.md`), sem nova votação. |
+| F-020 | H4-3 | Fica a regra acrescentada de que o troll não ataca quem leva a oferenda? Ver D-001. Recomendação, com base na spec: tirar, porque a spec só dá passagem depois de o troll comer a oferenda. | P | decisão do Felipe | spec H4-3, linha 139 | Tirar a regra do troll. **Fechada**: quem leva a oferenda é atacado como qualquer um; a passagem só depois de o troll comer. |
+| F-021 | Terreno | Os Patamares continuam no jogo, ou fica só o relevo Natural, sem o "(teste)" no nome? Ver D-036. | P | decisão do Felipe | memória "Terrain style decision"; MECANICAS | O relevo em patamares ("Platôs amplos") fica e é o padrão; Natural continua como opção, sem o "(teste)" no nome. **Fechada a troca de nome** (`TerrainStyles.Name`). |
+| F-022 | H3-2 | A inimizade por vila vira facção mais identificador na viagem (grupos de vilas inimigas lutando na estrada), como já foi apontado para os clãs orcs? Ver D-010. | M | decisão do Felipe | README H3-2, "Para a revisão dos clãs orcs" | Cada vila vira um lado próprio e vilas inimigas lutam na estrada (lote próprio, ainda não feito). |
+| F-023 | H3-3 | No Reinado o governante pode abdicar (deixar o cargo em vida)? Se pode, quem assume: o herdeiro na hora, ou o jogador nomeia com "Tempos incertos"? A spec só trata a morte. Hoje (X-002, 22/12) a ficha não deixa: o botão fica apagado com o motivo. | P | decisão do Felipe | spec H3-3, linha 70; X-002 | Sem resposta. |
 
 ## 9. Desempenho
 

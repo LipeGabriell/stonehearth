@@ -498,6 +498,90 @@ namespace Hearth.Voxels.Tests
             Assert.AreEqual("Ruína de " + Outposts.Name(Em, post), Settlements.Name(Em, l.Place));
         }
 
+        /// <summary>Todos os moradores, alimentados e descansados (as viagens são longas).</summary>
+        void FeedAll()
+        {
+            using var q = Em.CreateEntityQuery(ComponentType.ReadOnly<Villager>(), ComponentType.ReadOnly<VillagerNeeds>());
+            using var all = q.ToEntityArray(Allocator.Temp);
+            foreach (Entity v in all) Fed(v);
+        }
+
+        /// <summary>
+        /// F-016 (22/12): o posto vira ruína com carga nas pilhas, e o jogador escolhe. A decisão
+        /// espera (e vai e volta no save); "Ignorar" deixa tudo lá; mudando de ideia, "Buscar" manda
+        /// um morador da vila com a carroça, que carrega lá (das pilhas da ruína) e traz tudo de volta,
+        /// também depois de um save com a carroça a caminho.
+        /// </summary>
+        [Test]
+        public void ARuinWithLeftovers_AsksToFetchOrIgnore_AndFetchingBringsItAllHome_AlsoAfterASave()
+        {
+            Entity post = Founded(1, out List<Entity> people, atHome: 2);
+            Outposts.SetFoodPerResident(Em, post, 0);
+            Outposts.SetTool(Em, post, Item.Pickaxe, false);
+            Outposts.SetTool(Em, post, Item.Axe, false);
+            Pile(AtPost(-3, 2), new int2(2, 1), (Item.Stone, 10), (Item.Log, 6));
+            Tick(2);
+            Outposts.Abandon(Em, post);
+            for (int i = 0; i < 3000 && !(Get(post).Leftovers == RuinChoice.Asked && Get(post).CartRetired); i++) { FeedAll(); Tick(); }
+            Assert.AreEqual(RuinChoice.Asked, Get(post).Leftovers, "a decisão espera: " + State(post, people));
+            Assert.IsTrue(Get(post).CartRetired, "a carroça da linha voltou e ficou livre");
+            var left = Outposts.RuinLeft(Em, post);
+            Assert.AreEqual(2, left.Count, "o que sobrou, por item");
+            Assert.AreEqual(Item.Stone, left[0].Item);
+            Assert.AreEqual(10, left[0].Count);
+            Assert.Greater(Outposts.RuinTripHours(Em, post), 0f, "a viagem, em horas");
+
+            // A decisão pendente vai e volta no save.
+            post = Load(Save());
+            Assert.AreEqual(RuinChoice.Asked, Get(post).Leftovers);
+            Assert.AreEqual(OutpostPhase.Ruin, Get(post).Phase);
+
+            // Ignorar: o que ficou, fica (e a carroça não sai).
+            Outposts.IgnoreRuin(Em, post);
+            for (int i = 0; i < 40; i++) { FeedAll(); Tick(); }
+            Assert.AreEqual(RuinChoice.Ignore, Get(post).Leftovers);
+            Assert.IsTrue(Get(post).CartRetired, "ninguém foi");
+            Assert.AreEqual(10, Outposts.RuinLeft(Em, post)[0].Count, "tudo lá");
+
+            // O estoque da vila depois de guardado o que estava no chão desde o começo.
+            for (int i = 0; i < 400; i++) { FeedAll(); Tick(); }
+            int stone = VillageStock.Get(Item.Stone), logs = VillageStock.Get(Item.Log);
+
+            // Mudou de ideia: Buscar. Um morador da vila leva a carroça.
+            Assert.IsNull(Outposts.FetchBlocked(Em, post));
+            Assert.IsTrue(Outposts.FetchRuin(Em, post, out string why), why);
+            Assert.AreEqual(RuinChoice.Fetch, Get(post).Leftovers);
+            for (int i = 0; i < 2000 && !(Get(post).Fetcher != Entity.Null && Get(post).Progress > 20f); i++) { FeedAll(); Tick(); }
+            Entity fetcher = Get(post).Fetcher;
+            Assert.AreNotEqual(Entity.Null, fetcher, "alguém foi com a carroça: " + State(post, people));
+            Entity homeOf = Em.HasComponent<Home>(fetcher) ? Em.GetComponentData<Home>(fetcher).Settlement : Entity.Null;
+            Assert.IsTrue(homeOf == Entity.Null || homeOf == Settlements.Village(Em), "um morador da vila");
+            Assert.IsTrue(Em.HasComponent<OnJourney>(fetcher), "na estrada, com a carroça");
+            int fetcherId = Em.GetComponentData<Villager>(fetcher).Id;
+
+            // Salvo com a carroça a caminho da ruína: continua de onde estava.
+            post = Load(Save());
+            Outpost l = Get(post);
+            Assert.AreEqual(RuinChoice.Fetch, l.Leftovers);
+            Assert.AreEqual(CartEnd.Post, l.CartAt);
+            Assert.AreEqual(CartLeg.Going, l.Leg);
+            Assert.AreNotEqual(Entity.Null, l.Fetcher, "quem foi, pelo número");
+            Assert.AreEqual(fetcherId, Em.GetComponentData<Villager>(l.Fetcher).Id);
+
+            bool home = false;
+            for (int i = 0; i < 12000 && !home; i++)
+            {
+                FeedAll();
+                Tick();
+                home = VillageStock.Get(Item.Stone) == stone + 10 && VillageStock.Get(Item.Log) == logs + 6;
+            }
+            Assert.IsTrue(home, $"tudo em casa (pedra {VillageStock.Get(Item.Stone)}/{stone + 10}, toras {VillageStock.Get(Item.Log)}/{logs + 6}): " + State(post, new List<Entity> { Get(post).Fetcher }));
+            Assert.AreEqual(0, Outposts.RuinLeft(Em, post).Count, "nada sobrou lá");
+            for (int i = 0; i < 400 && !Get(post).CartRetired; i++) { FeedAll(); Tick(); }
+            Assert.AreEqual(RuinChoice.None, Get(post).Leftovers, "a decisão acabou");
+            Assert.IsTrue(Get(post).CartRetired, "a carroça livre de novo");
+        }
+
         // ------------------------------------------------------------------ rules at the edges
 
         /// <summary>Where a marker may go, and why not, and what a founding load needs.</summary>

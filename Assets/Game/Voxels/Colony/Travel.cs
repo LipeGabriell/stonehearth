@@ -185,6 +185,8 @@ namespace Hearth.Village
         /// 19/12 on 32 lines of 300 blocks: 60 000 found 5 (every other failed on this budget, none
         /// on the ground's reading), 600 000 found all 32, in 0.1 to 1 s on the Natural relief.</summary>
         public const int WalkSearchBudget = 600000;
+        /// <summary>Quem vai até onde der (o bando orc): trechos tentados antes da busca inteira, e as células dela.</summary>
+        public const int NearLegTries = 4, NearSearchBudget = 2000000;
         /// <summary>Cells one route of the cart's planner holds (a walk in two levels has no such limit).</summary>
         public const int OneRouteCells = CartRouteJob.MaxRoute;
         /// <summary>A route this long or shorter (blocks, straight) is one search; longer ones go in two levels (WalkPlanJob).</summary>
@@ -215,11 +217,23 @@ namespace Hearth.Village
             Enemies(a.Faction, b.Faction) && !(a.Errand == TravelErrand.Tribute && a.Faction != TravelFaction.Orcs) && !(b.Errand == TravelErrand.Tribute && b.Faction != TravelFaction.Orcs);
 
         /// <summary>
-        /// Orcs plan with the climbing profile (CampRules.ClimbWalkPerBlock, PROVISIONAL), board the
-        /// road where they stand, keep to it past other live areas, and leave it near where they go
-        /// (the village: CampRules.EnterVillageReach; the camp: CampRules.EnterCampReach).
+        /// Orcs board the road where they stand, keep to it past other live areas, and leave it near
+        /// where they go (the village: CampRules.EnterVillageReach; the camp: CampRules.EnterCampReach).
         /// </summary>
-        public static bool Climbs(TravelFaction f) => f == TravelFaction.Orcs;
+        public static bool OrcRoad(TravelFaction f) => f == TravelFaction.Orcs;
+
+        /// <summary>Who puts up ladders on the road (BASE-2): the village and the neighbours. The orcs
+        /// do not, and climb no wall either (F-001, 22/12: up and down MaxClimb, like the villagers).</summary>
+        public static bool BuildsLadders(TravelFaction f) => f != TravelFaction.Orcs;
+
+        /// <summary>Uma rota de bando orc que não chega (F-001: muralha sem abertura) vai até onde a
+        /// caminhada chega mais perto, a qualquer distância do alvo; de lá o bando entra
+        /// a pé no mundo (portão, muralha, fosso: RaidSystem.Besiege). 0 para os outros grupos.</summary>
+        public static float NearWithin(in TravelGroup t) =>
+            t.Faction == TravelFaction.Orcs && !t.Homeward && t.Errand is TravelErrand.Raid or TravelErrand.WarBand ? CampRules.AnyDistance : 0f;
+
+        /// <summary>Each block climbed on a ladder takes as long as walking this many blocks.</summary>
+        public const float LadderWalkPerBlock = 3f;
     }
 
     /// <summary>
@@ -375,9 +389,9 @@ namespace Hearth.Village
         {
             int2 step = to.xz - from.xz;
             bool turns = (!before.Equals(from) && !(from.xz - before.xz).Equals(step)) || (!after.Equals(to) && !(after.xz - to.xz).Equals(step));
-            // A wall climbed (orcs only plan such steps): each block up takes its own time.
+            // Up a ladder (a rise past a step): each block up takes its own time.
             int up = to.y - from.y;
-            float climb = up > CharacterScale.MaxClimb ? up * CampRules.ClimbWalkPerBlock : 0f;
+            float climb = up > CharacterScale.MaxClimb ? up * TravelRules.LadderWalkPerBlock : 0f;
             return (turns ? math.SQRT2 * 0.5f : 1f) + climb;
         }
 
@@ -704,6 +718,8 @@ namespace Hearth.Village
             _orphans.Clear();
             foreach (Pending p in _queries.Values) p.Dispose();
             _queries.Clear();
+            foreach (Flood f in _floods.Values) f.Dispose();
+            _floods.Clear();
             DisposePreview(); // EXTRA-2
         }
 
@@ -740,10 +756,10 @@ namespace Hearth.Village
 
         bool CanPlan => !_config.IsEmpty && !_state.IsEmpty && !_map.IsEmpty && !_blocks.IsEmpty;
 
-        /// <summary>A route on foot (the cart's planner, walking profile; orcs climbing walls with
-        /// climb): without new ladders if there is one at all; else, when the group may build
-        /// (ladders), the one with the fewest ladder blocks within LadderDetour times the distance.</summary>
-        bool PlanOnFoot(int3 from, int3 to, List<int3> route, bool nearest = false, bool climb = false, bool ladders = false)
+        /// <summary>A route on foot (the cart's planner, walking profile): without new ladders if
+        /// there is one at all; else, when the group may build (ladders), the one with the fewest
+        /// ladder blocks within LadderDetour times the distance.</summary>
+        bool PlanOnFoot(int3 from, int3 to, List<int3> route, bool nearest = false, bool ladders = false)
         {
             if (!nearest)
             {
@@ -755,27 +771,27 @@ namespace Hearth.Village
                 using var result = new NativeArray<int>(WalkPlanJob.Size, Allocator.TempJob);
                 using var none = new NativeArray<int3>(0, Allocator.TempJob);
                 using var stretches = new NativeArray<RouteStretch>(0, Allocator.TempJob);
-                new WalkPlanJob { Surface = Surface(), From = from, To = to, Climb = climb, Ladders = ladders && !climb, Route = cells, Result = result,
+                new WalkPlanJob { Surface = Surface(), From = from, To = to, Ladders = ladders, Route = cells, Result = result,
                     Via = none, Stretches = stretches }.Schedule().Complete();
                 if (result[WalkPlanJob.Found] == 0) return false;
                 for (int i = 0; i < cells.Length; i++) route.Add(cells[i]);
                 return true;
             }
-            if (PlanOnce(from, to, route, nearest, climb, false, 0)) return true;
-            if (!ladders || climb) return false;
+            if (PlanOnce(from, to, route, nearest, false, 0)) return true;
+            if (!ladders) return false;
             int most = (int)math.ceil(TravelRules.LadderDetour * math.distance((float2)from.xz, (float2)to.xz)) + 1;
-            return PlanOnce(from, to, route, nearest, false, true, most);
+            return PlanOnce(from, to, route, nearest, true, most);
         }
 
-        bool PlanOnce(int3 from, int3 to, List<int3> route, bool nearest, bool climb, bool ladders, int mostSteps)
+        bool PlanOnce(int3 from, int3 to, List<int3> route, bool nearest, bool ladders, int mostSteps)
         {
             route.Clear();
             if (!CanPlan) return false;
             EntityManager.CompleteAllTrackedJobs();
             CartSurface surface = Surface();
             var requests = new NativeArray<CartRouteRequest>(1, Allocator.TempJob);
-            requests[0] = new CartRouteRequest { Start = from, End = to, Walk = true, Nearest = nearest, Climb = climb, Ladders = ladders, MostSteps = mostSteps,
-                Budget = climb ? 0 : TravelRules.WalkSearchBudget };
+            requests[0] = new CartRouteRequest { Start = from, End = to, Walk = true, Nearest = nearest, Ladders = ladders, MostSteps = mostSteps,
+                Budget = TravelRules.WalkSearchBudget };
             using var paths = new NativeArray<int3>(CartRouteJob.MaxRoute, Allocator.TempJob);
             using var lengths = new NativeArray<int>(1, Allocator.TempJob);
             new CartRouteJob { Surface = surface, Requests = requests, Paths = paths, Lengths = lengths }.Schedule(1, 1).Complete();
@@ -786,8 +802,8 @@ namespace Hearth.Village
 
         /// <summary>A route on foot between two spots, as a group would take it (empty when there is
         /// none); with nearest, the way to the cell it could reach nearest the spot instead.</summary>
-        public bool RouteOnFoot(int3 from, int3 to, List<int3> route, bool nearest = false, bool climb = false, bool ladders = false) =>
-            PlanOnFoot(from, to, route, nearest, climb, ladders);
+        public bool RouteOnFoot(int3 from, int3 to, List<int3> route, bool nearest = false, bool ladders = false) =>
+            PlanOnFoot(from, to, route, nearest, ladders);
 
         /// <summary>Ground to stand on near a spot (the loaded world first, else the generated one with its edits).</summary>
         public bool GroundAt(int3 near, out int3 feet) => Ground(near, out feet);
@@ -852,7 +868,13 @@ namespace Hearth.Village
             // Com carroça (H2-2), a rota sai de onde ela está; o condutor anda até ela.
             int3 from = cart != Entity.Null ? em.GetComponentData<Cart>(cart).Cell
                 : (int3)math.floor(Travel.PositionOf(em, members[0]) + new float3(0f, 0.01f, 0f));
-            if (!Ground(to, out to)) { why = "sem caminho"; return false; }
+            // O bando orc vai mesmo sem chão de pé no alvo: chega perto e abre caminho (RaidSystem.Besiege).
+            int3 wanted = to;
+            if (!Ground(to, out to))
+            {
+                if (faction != TravelFaction.Orcs || errand != TravelErrand.Raid) { why = "sem caminho"; return false; }
+                to = wanted;
+            }
             LoadAnchors();
             VoxelWorldConfig config = _config.GetSingleton<VoxelWorldConfig>();
             if (cart == Entity.Null && errand == TravelErrand.None && SameArea(from, to, config))
@@ -958,19 +980,19 @@ namespace Hearth.Village
             _cutAt = int.MaxValue;
             Drop(g);
             if (!CanPlan) return;
-            bool climbs = TravelRules.Climbs(faction);
             bool cart = EntityManager.HasComponent<TravelCart>(g);
+            float near = EntityManager.HasComponent<TravelGroup>(g) ? TravelRules.NearWithin(EntityManager.GetComponentData<TravelGroup>(g)) : 0f;
             // EXTRA-2: com pontos, a busca passa pelos que faltam (ou, num corte, só vai até o próximo).
             PlanVia(g, tail, cutAt, ref to, _via, out int first, out int splice, out int target);
-            Pending p = Start(from, to, climbs, !climbs && !cart, cart, tail, _via);
+            Pending p = Start(from, to, TravelRules.BuildsLadders(faction) && !cart, cart, tail, near, _via);
             p.FirstVia = first;
             p.Splice = splice;
             p.Target = target;
             _pending[g] = p;
         }
 
-        /// <summary>Uma busca em segundo plano (a pé, escalando ou de carroça) sobre uma cópia das edições.</summary>
-        Pending Start(int3 from, int3 to, bool climbs, bool ladders, bool cart, int tail, List<int3> via = null, bool stats = false)
+        /// <summary>Uma busca em segundo plano (a pé ou de carroça) sobre uma cópia das edições.</summary>
+        Pending Start(int3 from, int3 to, bool ladders, bool cart, int tail, float nearWithin = 0f, List<int3> via = null, bool stats = false, bool natural = false)
         {
             EntityManager.CompleteAllTrackedJobs();
             int points = via?.Count ?? 0;
@@ -984,10 +1006,10 @@ namespace Hearth.Village
             };
             for (int i = 0; i < points; i++) p.Via[i] = via[i];
             CartSurface surface = Surface();
-            if (!PlanAtOnce)
+            if (!PlanAtOnce || natural)
             {
                 p.Edits = new NativeHashMap<VoxelDeltaKey, ushort>(math.max(16, surface.Edits.Count), Allocator.Persistent);
-                foreach (var pair in surface.Edits) p.Edits.TryAdd(pair.Key, pair.Value);
+                if (!natural) foreach (var pair in surface.Edits) p.Edits.TryAdd(pair.Key, pair.Value);
                 p.Water = new NativeHashMap<VoxelDeltaKey, byte>(math.max(16, surface.WaterKept.Count), Allocator.Persistent);
                 foreach (var pair in surface.WaterKept) p.Water.TryAdd(pair.Key, pair.Value);
                 p.Loaded = new NativeHashMap<int3, Entity>(1, Allocator.Persistent);
@@ -995,7 +1017,7 @@ namespace Hearth.Village
                 surface.WaterKept = p.Water;
                 surface.Loaded = p.Loaded;
             }
-            p.Handle = new WalkPlanJob { Surface = surface, From = from, To = to, Climb = climbs, Ladders = ladders, Cart = cart, CartStepMs = CartStepMs(),
+            p.Handle = new WalkPlanJob { Surface = surface, From = from, To = to, NearWithin = nearWithin, Ladders = ladders, Cart = cart, CartStepMs = CartStepMs(),
                 Route = p.Route, Result = p.Result, Via = p.Via, Stretches = p.Stretches, Stats = stats }.Schedule();
             if (PlanAtOnce) p.Handle.Complete();
             return p;
@@ -1008,15 +1030,17 @@ namespace Hearth.Village
         /// Uma rota pedida em segundo plano: Waiting enquanto a busca corre (pergunte de novo nos
         /// quadros seguintes, com o mesmo asker), depois Found (com a rota) ou None. Uma pergunta
         /// por asker; a resposta é a da busca começada na primeira pergunta. Com PlanAtOnce
-        /// (testes), responde já.
+        /// (testes), responde já. Com nearWithin, sem caminho até to vale a rota até onde a caminhada
+        /// chega mais perto, a até tantos blocos de to (WalkPlanJob.NearWithin). Com natural, o terreno
+        /// gerado, sem as obras de ninguém.
         /// </summary>
-        public RouteAnswer RouteLater(Entity asker, int3 from, int3 to, List<int3> route, bool climb = false, bool ladders = false, bool cart = false)
+        public RouteAnswer RouteLater(Entity asker, int3 from, int3 to, List<int3> route, bool ladders = false, bool cart = false, float nearWithin = 0f, bool natural = false)
         {
             route.Clear();
             if (!_queries.TryGetValue(asker, out Pending p))
             {
                 if (!CanPlan) return RouteAnswer.None;
-                p = Start(from, to, climb, ladders && !climb, cart, -1);
+                p = Start(from, to, ladders, cart, -1, nearWithin, natural: natural);
                 _queries[asker] = p;
             }
             if (!p.Handle.IsCompleted) return RouteAnswer.Waiting;
@@ -1078,12 +1102,12 @@ namespace Hearth.Village
                 // Where they leave from: the last cell of the route still in the live area they stand in, or the
                 // foot (or the top) of its first new ladder, which only a group on the road puts up (Build).
                 int depart = 0, wall = int.MaxValue;
-                if (!TravelRules.Climbs(t.Faction) && !cart) { Tall(_plan); wall = Wall(last: false); }
+                if (!TravelRules.OrcRoad(t.Faction) && !cart) { Tall(_plan); wall = Wall(last: false); }
                 if (cart) ClearBarrier(em.GetComponentData<TravelCart>(g).Cart);
                 route = em.GetBuffer<TravelStep>(g);
                 var origin = new List<StreamAnchor>();
                 Covering(t.From, config, origin, encounters: false);
-                if (origin.Count > 0 && !TravelRules.Climbs(t.Faction) && !cart)
+                if (origin.Count > 0 && !TravelRules.OrcRoad(t.Faction) && !cart)
                     while (depart < wall && depart + 1 < _plan.Count && Covers(origin, _plan[depart + 1], config)) depart++;
                 float speed = float.MaxValue;
                 foreach (Entity m in members) speed = math.min(speed, TravelRules.SpeedOf(em, m));
@@ -1317,7 +1341,7 @@ namespace Hearth.Village
             int first = last;
             for (int i = math.clamp(math.max(t.Board, (int)t.Progress), 0, last); i <= last; i++)
                 if (Covers(_destination, route[i].Cell, config)) { first = i; break; }
-            if (!TravelRules.Climbs(t.Faction)) return PastWalls(route, first);
+            if (!TravelRules.OrcRoad(t.Faction)) return PastWalls(route, first);
             if (t.Errand != TravelErrand.Raid && t.Errand != TravelErrand.Return) return first;
             // An orc band keeps to the road until near the village; orcs coming home, until by the totem.
             float reach = t.Errand == TravelErrand.Raid && !t.Homeward ? CampRules.EnterVillageReach : CampRules.EnterCampReach;
@@ -1549,7 +1573,7 @@ namespace Hearth.Village
                 return;
             }
             // A carroça e a caravana vizinha (H2-3) ficam na estrada ao passar por outra área viva.
-            if (lead != before && lead > t.Board && !TravelRules.Climbs(t.Faction) && !cart && !em.HasComponent<NeighbourCaravan>(g))
+            if (lead != before && lead > t.Board && !TravelRules.OrcRoad(t.Faction) && !cart && !em.HasComponent<NeighbourCaravan>(g))
             {
                 DynamicBuffer<TravelStep> route = em.GetBuffer<TravelStep>(g);
                 bool through = OnTheWay(route[lead].Cell, t, config);
@@ -1616,8 +1640,8 @@ namespace Hearth.Village
             EntityManager em = EntityManager;
             DynamicBuffer<TravelStep> route = em.GetBuffer<TravelStep>(g);
             int i = (int)t.Progress;
-            // Orcs climb the face instead (H1-1); only those on foot put up ladders.
-            if (TravelRules.Climbs(t.Faction) || i + 1 >= route.Length || math.abs(route[i + 1].Cell.y - route[i].Cell.y) <= CharacterScale.MaxClimb)
+            // Only those who build put up ladders (not the orcs, F-001: their road has no wall).
+            if (!TravelRules.BuildsLadders(t.Faction) || i + 1 >= route.Length || math.abs(route[i + 1].Cell.y - route[i].Cell.y) <= CharacterScale.MaxClimb)
             {
                 t.Building = false;
                 return;
@@ -1671,7 +1695,10 @@ namespace Hearth.Village
         bool AtBoard(Entity member, int3 board)
         {
             float3 at = Travel.PositionOf(EntityManager, member);
-            bool Near(int3 cell) => math.distance(at.xz, VillagerBody.Centre(cell).xz) <= TravelRules.BoardReach
+            // Também pela célula em que está: um orc fora do meio da sua, na diagonal da entrada, já não
+            // tem para onde andar (GoTo chega às células em volta) e o grupo o esperaria para sempre.
+            float2 middle = math.floor(at.xz) + 0.5f;
+            bool Near(int3 cell) => math.min(math.distance(at.xz, VillagerBody.Centre(cell).xz), math.distance(middle, VillagerBody.Centre(cell).xz)) <= TravelRules.BoardReach
                 && math.abs(at.y - cell.y) <= CharacterScale.MaxClimb + 0.5f;
             return Near(board) || (_targets.TryGetValue(member, out var sent) && sent.Board.Equals(board) && Near(sent.Target));
         }
@@ -2099,7 +2126,7 @@ namespace Hearth.Village
                     if (t.Building && i == (int)t.Progress + 1) continue;
                     cut = !surface.StandableOnFoot(route[i].Cell)
                         || (em.HasComponent<TravelCart>(g) ? surface.CartStep(route[i - 1].Cell, route[i].Cell) == CartSurface.CartNone
-                            : !surface.FootStep(route[i - 1].Cell, route[i].Cell, TravelRules.Climbs(t.Faction)) && surface.LadderBlocks(route[i - 1].Cell, route[i].Cell) < 0);
+                            : !surface.FootStep(route[i - 1].Cell, route[i].Cell) && (TravelRules.BuildsLadders(t.Faction) ? surface.LadderBlocks(route[i - 1].Cell, route[i].Cell) < 0 : surface.LadderBlocks(route[i - 1].Cell, route[i].Cell) != 0));
                     if (cut) cutIndex = i; // EXTRA-2: com pontos, só o trecho cortado é planejado de novo
                 }
                 if (!cut) return;

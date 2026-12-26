@@ -35,7 +35,7 @@ namespace Hearth.Voxels.Tests
         /// <summary>
         /// Where the camp goes: on the natural ground beside the road's far end (the road is cut
         /// level through the hills, so its floor can be far from the ground's height the camp
-        /// looks round), clear of water. Its way to the village may climb down into the cut.
+        /// looks round), clear of water, in a yard level with the road (TravelWorld.Yard, F-001).
         /// </summary>
         int2 CampSpot()
         {
@@ -43,7 +43,7 @@ namespace Hearth.Voxels.Tests
             foreach (int2 offset in new[] { new int2(side, 0), new int2(-side, 0), new int2(side, 6), new int2(-side, 6), new int2(side + 4, 0), new int2(-side - 4, 0) })
             {
                 int2 at = _w.Far + offset;
-                if (!TerrainGenerator.Column(at.x, at.y, _w.Context).HasWater) return at;
+                if (!TerrainGenerator.Column(at.x, at.y, _w.Context).HasWater) return _w.Yard(at); // F-001: ligado à estrada sem escalar
             }
             Assert.Fail("no dry ground beside the road's end");
             return default;
@@ -136,6 +136,45 @@ namespace Hearth.Voxels.Tests
             foreach (int2 c in _w.LoadedColumns())
                 Assert.IsTrue(math.cmax(math.abs(c - home)) <= nearHome || math.cmax(math.abs(c - CampColumn)) <= nearCamp,
                     $"column {c} between the camp and the village was loaded (tick {tick})");
+        }
+
+        /// <summary>22/12, o princípio do Felipe: uma muralha a qualquer distância (aqui a uns 100 blocos do
+        /// estandarte, muito além dos 48 de antes) não deixa a vila fora de alcance. O bando se reúne, vai
+        /// até ela, abre e segue até o estandarte, com o plano feito fora do quadro.</summary>
+        [Test]
+        public void AWallFarFromTheBanner_IsReached_Opened_AndTheBandGoesOn()
+        {
+            Camp();
+            int2 size = _w.Config.WorldSizeInColumns * _w.Config.SubchunkSize.xz;
+            for (int z = -101; z <= 101; z++)
+            for (int x = -101; x <= 101; x++)
+            {
+                if (math.max(math.abs(x), math.abs(z)) < 100) continue;
+                int2 c = _w.Banner.xz + new int2(x, z);
+                if (math.any(c < 1) || math.any(c >= size - 1)) continue;
+                int top = _w.Top(c);
+                for (int y = 1; y <= 7; y++) VoxelWorldBootstrap.RequestEdit(Em, new int3(c.x, top + y, c.y), BlockIds.StoneBrick);
+            }
+            _w.Tick(4);
+            List<Entity> band = Gather(4, 8);
+            Leave();
+            _w.Travel.PlanAtOnce = false;
+            float nearest = float.MaxValue;
+            double opened = 0;
+            for (int i = 0; i < 6000 && nearest > 6f; i++)
+            {
+                _w.Tick();
+                foreach (Entity e in band)
+                {
+                    if (!Em.Exists(e) || Em.HasComponent<Travelling>(e)) continue;
+                    float d = math.distance(Em.GetComponentData<Raider>(e).Position.xz, VillagerBody.Centre(_w.Banner).xz);
+                    if (opened == 0 && d < 98f) opened = _w.Now;
+                    nearest = math.min(nearest, d);
+                }
+                if ((i & 7) == 0) System.Threading.Thread.Sleep(1); // o plano corre em segundo plano
+            }
+            Debug.Log($"[Cerco] muralha a 100 blocos: dentro aos {opened:0} s, mais perto {nearest:0}, planos {_w.Raids.SiegePlans}, a cópia segurou {_w.Raids.SiegeCopyMs:0.0} ms, {_w.Raids.SiegeExpanded} células no último");
+            Assert.LessOrEqual(nearest, 6f, "o bando passou a muralha e chegou ao estandarte");
         }
 
         /// <summary>

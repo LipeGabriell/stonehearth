@@ -391,7 +391,8 @@ namespace Hearth.Client
                     else
                     {
                         int3 destination = _hover.Voxel + _hover.Normal;
-                        TurnToWall(Em.GetComponentData<MechanicalPart>(_movingPart).Kind);
+                        PartKind movingKind = Em.GetComponentData<MechanicalPart>(_movingPart).Kind;
+                        TurnToWall(movingKind);
                         string busy = Hearth.Village.StockpileOps.PartBusy(Em, _movingPart, false);
                         if (busy != null) { Message = busy; return; }
                         PlaceError moved = MechanicsApi.TryMove(Em, _movingPart, destination, Orientation);
@@ -401,7 +402,7 @@ namespace Hearth.Client
                             PlaceError.Occupied => "O novo local já está ocupado.",
                             PlaceError.NotLoaded => "O novo local ainda não foi carregado.",
                             PlaceError.LinkedPart => "Desconecte a corrente antes de mover esta peça.",
-                            PlaceError.NeedsWall or PlaceError.TooHigh or PlaceError.NeedsLava => $"{Capital(PartCatalog.Name(PlaceKind))}: {PlaceCatalog.Why(moved, PlaceKind)}.",
+                            PlaceError.NeedsWall or PlaceError.TooHigh or PlaceError.NeedsLava or PlaceError.LowCeiling => $"{Capital(PartCatalog.Name(movingKind))}: {PlaceCatalog.Why(moved, movingKind)}.",
                             _ => "Não foi possível mover o objeto."
                         };
                         if (moved == PlaceError.None) _movingPart = Entity.Null;
@@ -815,7 +816,9 @@ namespace Hearth.Client
                             if (!fits)
                             {
                                 History.End(Em);
-                                Message = rule != PlaceError.None ? $"{Capital(PartCatalog.Name(PlaceKind))}: {PlaceCatalog.Why(rule, PlaceKind)}." : "Espaço ocupado. Clique na base de um móvel planejado para removê-lo.";
+                                Message = rule != PlaceError.None ? $"{Capital(PartCatalog.Name(PlaceKind))}: {PlaceCatalog.Why(rule, PlaceKind)}."
+                                    : Em.GetComponentData<BuildingSpec>(planned).Room.WallHeight < PartCatalog.Headroom(PlaceKind) ? $"{Capital(PartCatalog.Name(PlaceKind))}: {PlaceCatalog.Why(PlaceError.LowCeiling, PlaceKind)}."
+                                    : "Espaço ocupado. Clique na base de um móvel planejado para removê-lo.";
                                 Sounds.Ui("error", 0.3f);
                                 break;
                             }

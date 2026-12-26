@@ -372,6 +372,42 @@ namespace Hearth.Voxels.Tests
             yield return Capture("outposts-found-A.png");
         }
 
+        /// <summary>F-016: a ruína de um posto com o que sobrou, a escolha Buscar ou Ignorar na janela dos
+        /// postos, e o alerta que pergunta.</summary>
+        [UnityTest, Timeout(600000)]
+        public IEnumerator RuinChoiceWindow()
+        {
+            GameBootstrap.AutoStartSeed = 12345;
+            SceneManager.LoadScene("Game");
+            for (int i = 0; i < 4000 && !GameBootstrap.Playing; i++) yield return null;
+            Assert.IsTrue(GameBootstrap.Playing);
+            var em = World.DefaultGameObjectInjectionWorld.EntityManager;
+            var banner = UnityEngine.Object.FindAnyObjectByType<GameBootstrap>().Banner;
+            _scene = new RenderTexture(1600, 900, 24, RenderTextureFormat.ARGB32);
+            _ui = new RenderTexture(1600, 900, 0, RenderTextureFormat.ARGB32);
+            Camera.main.targetTexture = _scene;
+            GameUI.Instance.RenderTo(_ui);
+            TerrainContext context = VoxelWorldBootstrap.TerrainContextOf(em);
+            int3 site = new int3(banner.x + 170, TerrainGenerator.SurfaceHeight(banner.x + 170, banner.z, context) + 1, banner.z);
+            Entity post = Outposts.FoundForTests(em, site, null);
+            Assert.AreNotEqual(Entity.Null, post);
+            Outposts.Rename(em, post, "Pedra Funda");
+            Entity pile = StockpileOps.Create(em, site + new int3(2, 0, 2), new int2(3, 2));
+            StockpileOps.Deposit(em.GetBuffer<StockpileSlot>(pile), Item.Stone, 34);
+            StockpileOps.Deposit(em.GetBuffer<StockpileSlot>(pile), Item.Log, 12);
+            for (int i = 0; i < 10; i++) yield return null;
+            Outpost p = em.GetComponentData<Outpost>(post);
+            p.Phase = OutpostPhase.Ruin;
+            p.Leftovers = RuinChoice.Asked;
+            em.SetComponentData(post, p);
+            for (int i = 0; i < 90; i++) yield return null;
+            Debug.Log($"[Ruína] {em.GetComponentData<Outpost>(post).Phase} {em.GetComponentData<Outpost>(post).Leftovers}, sobrou {Outposts.RuinLeft(em, post).Count}");
+            yield return Capture("ruina-alerta.png");
+            GameUI.Instance.OpenWindow("postos");
+            for (int i = 0; i < 10; i++) yield return null;
+            yield return Capture("ruina-escolha.png");
+        }
+
         /// <summary>EXTRA-2, a ficha do caminho (specs/mockups/Caminho-B.png, com as peças do guia): a
         /// linha de carroça de um posto com três pontos, o mapa com os trechos e a rota livre, a
         /// ficha lateral com cada trecho, o total e a diferença para a rota livre.</summary>

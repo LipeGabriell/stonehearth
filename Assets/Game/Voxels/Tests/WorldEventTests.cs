@@ -593,6 +593,29 @@ namespace Hearth.Voxels.Tests
 
         // ------------------------------------------------------------------ 9 · migração
 
+        /// <summary>F-001 (22/12): o clã sobe só 2 blocos, como os aldeões: durante os sinais a rota a pé
+        /// toma o lugar da linha traçada, da borda ao lugar, sem degrau maior que isso.</summary>
+        [Test]
+        public void TheClansRoad_IsWalked_WithNoStepHigherThanTwo()
+        {
+            using var land = new Land("Migração a pé");
+            EntityManager em = land.Em;
+            TravelSystem travel = land.World.CreateSystemManaged<TravelSystem>();
+            travel.PlanAtOnce = true;
+            land.SetDay(70, 6f);
+            Assert.IsTrue(WorldEvents.Force(em, WorldEventKind.Migration, land.Now));
+            for (int i = 0; i < 400 && !Migration.Of(em).Planned && Migration.Of(em).Tries < WorldEventRules.ClanMostTries; i++) WorldEvents.Second(em, land.Now);
+            MigrationState m = Migration.Of(em);
+            Assert.IsTrue(m.Planned, $"uma rota a pé ({m.Tries} tentativas)");
+            Debug.Log($"[Migração] rota a pé na tentativa {m.Tries + 1}, {m.Length:0} blocos");
+            DynamicBuffer<ClanRoute> route = Migration.Route(em);
+            Assert.AreEqual(m.Edge, route[0].Cell.xz, "da borda");
+            Assert.AreEqual(m.Destination, route[route.Length - 1].Cell.xz, "ao lugar");
+            Assert.IsFalse(m.LastResort, "um lugar de onde o bando chega à vila a pé");
+            for (int i = 0; i + 1 < route.Length; i++)
+                Assert.LessOrEqual(math.abs(route[i + 1].Cell.y - route[i].Cell.y), CharacterScale.MaxClimb, $"degrau em {route[i].Cell}");
+        }
+
         [Test]
         public void AMigration_Travels2To4Days_InterceptedAndDispersedLeavesNoCampAndTheCarts_NotInterceptedMakesTwoCampsNeverThree()
         {

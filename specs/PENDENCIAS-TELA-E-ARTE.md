@@ -190,7 +190,7 @@ Tamanho, modelos e pose aprovados nas folhas `Captures/Arte/carrocas.png` e `Cap
 
 Deixaram de ser provisórios: a lavoura (terra A do lote 7, seca quando pede água e escura depois de regada, e as sete culturas nas quatro fases: trigo C, milho B, cenoura A, nabo A, abóbora C, linho C, flor de tinta A), a lança da milícia B (na mão, com a estocada de duas mãos, e deitada na pilha), o suporte de armas B (vazio e com 1 a 4 lanças em pé) e o poço 07A de madeira. Gerados por `python Tools/voxart/build.py` (`lavoura.py`, `villager.tool("spear")`, `things.weaponrack`, `things.well`); `python Tools/voxart/confere_astra.py` confere que a geometria é a dos VOX aprovados.
 
-**Dúvida aberta para o Felipe — ocupação**: o poço aprovado tem 2 × 2 e o suporte 2,7 blocos de largura (4,5 de altura com as lanças), mas as duas peças ainda ocupam 1 bloco (o suporte, 1 × 2 de altura). A regra não mudou: os modelos ficam centrados no bloco e passam para os vizinhos até a decisão.
+**Ocupação (decidida em 22/12, F-003)**: o poço ocupa 2 × 2 (3 de altura), com o modelo no meio dos quatro blocos; o suporte ocupa 3 × 1 × 2 e pede 5 blocos livres acima do chão (as lanças chegam a 4,5: sob teto de 3 atravessariam), com o motivo na mensagem ("Teto baixo").
 
 ## Arte provisória
 
@@ -236,7 +236,7 @@ Deixaram de ser provisórios: a lavoura (terra A do lote 7, seca quando pede ág
 | H4-2 alquimia | Pose de trabalho na bancada, gesto de beber (3 s) | A pose de oficina de sempre; o gesto de comer |
 | H4-2 alquimia | Marca de quem está sob efeito | Dois cubinhos acesos da cor da poção subindo (`Client/AlchemyRenderSystem.cs`) |
 | H2-6 milícia | Ícone da lança de milícia | Ícone das espadas recolorido (a lança B na mão, a estocada e o item no chão entraram em 22/12) |
-| H2-6 milícia | Fundas guardadas no suporte | O suporte B (22/12) mostra só as lanças; as fundas guardadas não aparecem |
+| H2-6 milícia | Fundas guardadas no suporte (F-004, 22/12: penduradas, até 4, no lugar de arma como as lanças) | **Provisório, a rever**: o modelo do item (`items/sling`) virado com o comprimento para baixo, a 60% do tamanho, pendurado na travessa de cima entre dois ganchos, no encaixe de uma arma (os de fora primeiro; as lanças em pé nos que sobram). Sem arte nova; a 60% para caber entre os ganchos sem tocar a lança ao lado (`ObjectArtRenderSystem.SlingAt`) |
 | H2-6 expedição | Trouxa de viagem nas costas | Nada (a própria spec aceita) |
 | H4-5 floresta | Blocos: madeira e folha ancestrais, musgo, pedra de pé, flor-da-lua | Blocos lisos de três tons desenhados pelo terreno (cores em `BlockRegistry`); a flor-da-lua é um bloco claro inteiro, com um cubinho aceso em cima à noite |
 | H4-5 floresta | Árvore ancestral em três portes e a árvore-mãe, com raízes em arco | Gerada em blocos pela regra (`AncientGrove.BlockAt`): tronco, raízes em viga e pé, copa em camadas octogonais; sem modelo de voxel por cima; os três portes são a variação de tronco e altura |

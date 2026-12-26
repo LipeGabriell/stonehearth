@@ -50,6 +50,8 @@ namespace Hearth.Village
             // H2-1: a founder at the outpost's marker raises it (or waits there) before anything else.
             if (TryOutpostFounder(v)) return;
             if (LeavingAPost(v)) return;
+            // F-016: quem foi buscar o que sobrou numa ruína, lá: carrega a carroça e espera nela.
+            if (RuinFetch(v)) return;
             // At the orc camp with the attack (H1-3): the fight and the objective, nothing else.
             if (_anyAssault && Assault(v)) return;
             // Mandado a um posto (H2-4: reforço ou retomada), lá: a luta e o marco, nada mais.
@@ -4396,7 +4398,22 @@ namespace Hearth.Village
             var cells = em.GetBuffer<FieldCell>(task.Entity);
             if ((uint)task.Index >= (uint)cells.Length || !cells[task.Index].NeedsWater ||
                 cells[task.Index].Stage != CropStage.Growing) { Finish(v); return; }
-            if (task.Step==0) { Next(v,ref task,1,DrawSeconds(task)); return; }
+            if (task.Step==0)
+            {
+                if (task.Block==1 && MechanicsApi.State(em).Occupancy.TryGetValue(task.Extra, out Entity well) && em.Exists(well))
+                {
+                    // F-003: ao lado do poço de 2 x 2, virado para o bloco em frente, um pouco para trás.
+                    VillagerBody body = em.GetComponentData<VillagerBody>(v);
+                    task.Extra = Workplaces.Facing(em, well, body.Feet);
+                    if (math.csum(math.abs(body.Feet.xz - task.Extra.xz)) == 1)
+                    {
+                        body.Position = Workplaces.WellStandPoint(body.Feet, task.Extra);
+                        em.SetComponentData(v, body);
+                    }
+                }
+                Next(v,ref task,1,DrawSeconds(task));
+                return;
+            }
             if (task.Step==1)
             {
                 if (task.Block!=1 && _w.Water(task.Extra)<Water.Max/2) { Finish(v); return; }

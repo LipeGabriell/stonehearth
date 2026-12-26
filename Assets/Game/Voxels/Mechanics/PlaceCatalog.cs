@@ -125,12 +125,13 @@ namespace Hearth.Voxels.Mechanics
             PlaceError.OnePerPlace => kind == PartKind.IgneousAltar ? "já há um altar ígneo no mundo" : "já há uma mesa do prefeito neste lugar",
             PlaceError.NeedsWall => "precisa de uma parede de 2 × 2 blocos atrás",
             PlaceError.TooHigh => "fica alto demais para alguém pendurar",
+            PlaceError.LowCeiling => $"teto baixo, precisa de {PartCatalog.Headroom(kind)} blocos de altura",
             PlaceError.LinkedPart => "desconecte a corrente antes",
             _ => "não cabe virada assim",
         };
 
         /// <summary>Um erro que é regra da peça, e não falta de espaço: o cursor diz o motivo antes do clique.</summary>
-        public static bool IsRule(PlaceError error) => error is PlaceError.NeedsLava or PlaceError.NeedsSky or PlaceError.OnePerPlace or PlaceError.NeedsWall or PlaceError.TooHigh;
+        public static bool IsRule(PlaceError error) => error is PlaceError.NeedsLava or PlaceError.NeedsSky or PlaceError.OnePerPlace or PlaceError.NeedsWall or PlaceError.TooHigh or PlaceError.LowCeiling;
 
         /// <summary>A peça cabe ali, mas não vai servir (null: serve).</summary>
         public static string Warning(EntityManager em, PartKind kind, int3 at) =>

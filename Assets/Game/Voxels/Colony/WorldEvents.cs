@@ -88,6 +88,8 @@ namespace Hearth.Village
         public const float LandingSearch = 120f;
 
         // ------------------------------------------------------------ migração orc
+        /// <summary>F-001: lugares tentados por borda, e quantos ao todo, até o clã desistir por falta de caminho a pé.</summary>
+        public const int ClanTriesPerEdge = 3, ClanMostTries = 12;
         public const int ClanMin = 12, ClanMax = 16, ClanCarts = 2;
         public const float ClanDaysMin = 2f, ClanDaysMax = 4f;
         /// <summary>Grupo ou posto do jogador a até 40 blocos do caminho é atacado de passagem.</summary>
