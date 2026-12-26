@@ -136,5 +136,5 @@ Diverge (de propósito ou por limite): velocidades do jogo (❚❚ ½ 1× 2× 3�
 também a comida; sob o relógio ficam a previsão, o corte da vista, a pilha de alertas e os itens fixados
 (e o botão "travando" à esquerda dele), que a prancha não tem; fontes Baloo 2 / Nunito no lugar de
 Georgia / Segoe UI; o degradê do tecido em seis faixas (luz em blocos); as bordas diagonais da ponta
-saem suavizadas pelo Painter2D; o FPS (F3) fica em cima ao centro; a ficha do aldeão agora rola dentro da
+saem suavizadas pelo Painter2D; o FPS (F3) fica no canto de baixo à esquerda, com largura limitada, fora do resumo da vila, do relógio, dos alertas e da barra (lacuna X-004, 22/12; antes ficava em cima ao centro, por cima do resumo); a ficha do aldeão agora rola dentro da
 janela (ela cabe entre o HUD e a barra, que fica acessível).

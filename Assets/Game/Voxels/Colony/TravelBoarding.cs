@@ -131,8 +131,7 @@ namespace Hearth.Village
             {
                 NotLeaving($"O grupo para {t.Destination} não partiu: {name} não acha saída a pé de onde está. Ponha uma escada ou abra passagem ali, e mande o grupo de novo.", at, now, member);
                 foreach (TravelMember m in em.GetBuffer<TravelMember>(g)) _hop.Remove(m.Member);
-                if (t.Errand == TravelErrand.Assault) CampAssaults.CallOff(em);
-                Dissolve(g);
+                Dissolve(g, setOff: false);
                 return true;
             }
             // Já na estrada (ou voltando para casa): espera e tenta tudo de novo mais tarde; o aviso, uma vez.

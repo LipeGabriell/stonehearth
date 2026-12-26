@@ -478,6 +478,30 @@ namespace Hearth.Voxels.Tests
             Assert.AreEqual(BlockIds.Grass, Block(cell), "five days on: grass");
         }
 
+        /// <summary>X-003: a aba Travando com a grama comida até o fim diz "Pasto acabou" (não "0,0 dia"),
+        /// e uma sobra menor que 0,1 dia, "menos de 0,1 dia".</summary>
+        [Test]
+        public void ThePastureLine_SaysItIsGone_NotZeroDays()
+        {
+            Assert.AreEqual("Pasto acabou", Bottlenecks.PastureTitle(0f));
+            Assert.AreEqual("Pasto acaba em menos de 0,1 dia", Bottlenecks.PastureTitle(0.01f));
+            Assert.AreEqual("Pasto acaba em 0,8 dia", Bottlenecks.PastureTitle(0.8f));
+            Assert.AreEqual("Pasto acaba em 2,5 dias", Bottlenecks.PastureTitle(2.5f));
+
+            Hall();
+            Entity pen = GrassPen(new int3(30, Floor, 20), new int2(2, 2), 1, AnimalKind.Sheep);
+            Pens.Add(_em, pen, AnimalKind.Sheep, 1u);
+            Pens.Add(_em, pen, AnimalKind.Sheep, 2u, female: false);
+            Pens.Morning(_em, 1);
+            Tick();
+            Assert.AreEqual(0, _em.GetComponentData<Pen>(pen).Grass, "a grama acabou");
+            var stuck = new Bottlenecks();
+            stuck.Refresh(_em, force: true);
+            Bottleneck line = stuck.Lines.Find(l => l.Kind == BottleneckKind.PastureEnding);
+            Assert.AreEqual("Pasto acabou", line.Title);
+            foreach (Bottleneck l in stuck.Lines) StringAssert.DoesNotContain("0,0 dia", l.Title + " " + l.Detail);
+        }
+
         /// <summary>Aceite 9, the walk: the shepherd milks the cow beside the pen.</summary>
         [Test]
         public void TheShepherd_MilksTheCow()
