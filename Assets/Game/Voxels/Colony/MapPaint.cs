@@ -18,7 +18,7 @@ namespace Hearth.Village
     /// A coluna carregada é lida do mundo; a que alguém pisou sem carregar (quem viaja), do gerador com
     /// as edições por cima.
     /// </summary>
-    [BurstCompile]
+    [BurstCompile(CompileSynchronously = true)]
     struct PaintColumnsJob : IJob
     {
         public VoxelWorldConfig Config;
@@ -370,7 +370,7 @@ namespace Hearth.Village
     }
 
     /// <summary>A grade de regiões, cada uma um quadrado com um fio em volta.</summary>
-    [BurstCompile]
+    [BurstCompile(CompileSynchronously = true)]
     struct MapRegionsJob : IJob
     {
         [ReadOnly] public NativeArray<byte> Regions;
@@ -404,7 +404,7 @@ namespace Hearth.Village
     /// O recorte do mapa que uma tela mostra: de um canto do mundo, tantos blocos por ponto, em cores. A cor é
     /// a do bloco de cima, mais clara nas alturas; o que ninguém viu fica coberto.
     /// </summary>
-    [BurstCompile]
+    [BurstCompile(CompileSynchronously = true)]
     public struct MapPictureJob : IJob
     {
         [ReadOnly] public NativeArray<ushort> Cells;
