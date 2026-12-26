@@ -562,9 +562,21 @@ namespace Hearth.Voxels.Tests
             Assert.AreEqual(3, preview.Logs, "a log in each stretch");
             foreach (RouteStretch s in preview.Stretches) Assert.AreEqual(1, s.Logs);
             StockpileOps.Deposit(hall.Em.GetBuffer<StockpileSlot>(hall.Pile), Item.Log, 1);
+            Entity group = Entity.Null;
             Assert.IsTrue(Routes.With(hall.Em, points, () =>
-                Hearth.Village.Travel.Send(hall.Em, new List<Entity> { v }, to, TravelFaction.Village, "o alto", TravelErrand.None, out _, out why)), why);
-            Assert.AreEqual(3, hall.Em.GetComponentData<Carrying>(v).Count, "three logs carried");
+                Hearth.Village.Travel.Send(hall.Em, new List<Entity> { v }, to, TravelFaction.Village, "o alto", TravelErrand.None, out group, out why)), why);
+            // Lacuna M-003: as três ficam reservadas, e quem vai as busca na pilha antes da estrada.
+            Assert.AreEqual(3, TravelPacks.Pending(hall.Em, Item.Log), "three logs reserved");
+            Assert.AreEqual(0, hall.Em.GetComponentData<Carrying>(v).Count, "none in hand yet");
+            for (int i = 0; i < 1200 && TravelPacks.Packing(hall.Em, group, v); i++)
+            {
+                hall.Rest(v);
+                hall.Tick();
+            }
+            Assert.IsFalse(TravelPacks.Packing(hall.Em, group, v), "fetched them");
+            Carrying hand = hall.Em.GetComponentData<Carrying>(v);
+            Assert.AreEqual(Item.Log, hand.Item);
+            Assert.AreEqual(3, hand.Count, "three logs carried");
         }
 
         /// <summary>Aceite 12: a expedição com pontos: as regiões por onde os pontos passam ficam conhecidas na volta.</summary>
