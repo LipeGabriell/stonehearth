@@ -387,6 +387,8 @@ Todos lidos no código, nenhum reproduzido. "Acesso" é o ramo `worktree-agent-a
 
 ## 9. Decisões do Felipe
 
+**Respondidas em 26/12:** as cinco como recomendado ("pode seguir com as cinco"). Pensamentos, peças e itens viram fichas antes da EXTRA-5; bônus iguais na reforma, com a conta visível e o teto decidido depois; veste-se a roupa do perigo do momento, e em ataque a armadura; peixe cru se come só sem outra comida e a escama de dragão resiste à lava; save durável quando outras pessoas jogarem.
+
 | # | Pergunta | Recomendado |
 | --- | --- | --- |
 | 1 | Paramos para refazer essas cinco antes das próximas mecânicas? | Sim para pensamentos, peças e itens, antes da sede (EXTRA-5). O resto entra na hora marcada na seção 5. |
