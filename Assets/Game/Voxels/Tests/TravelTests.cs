@@ -1202,7 +1202,7 @@ namespace Hearth.Voxels.Tests
                 int2 at = w.Em.GetComponentData<OrcCamp>(colony).Location;
                 Assert.IsTrue(w.Travel.GroundAt(w.Feet(at), out int3 camp));
                 w.Travel.GroundAt(home, out int3 goal);
-                bool walks = w.Travel.RouteLater(w.Em.CreateEntity(), camp, goal, route) == RouteAnswer.Found;
+                bool walks = w.Travel.RouteLater(w.Em.CreateEntity(), camp, goal, route, nearWithin: CampRules.AnyDistance) == RouteAnswer.Found && route[route.Count - 1].Equals(goal);
                 Assert.AreEqual(w.Raids.SiteGap <= 0f, walks, "o que a escolha diz é o que a viagem acha");
                 if (walks) reach++;
                 else { last++; gaps.Append($" {w.Raids.SiteGap:0}"); }
@@ -1218,7 +1218,7 @@ namespace Hearth.Voxels.Tests
             var time = System.Diagnostics.Stopwatch.StartNew();
             for (int i = 0; i < 400 && !Migration.Of(w.Em).Planned && Migration.Of(w.Em).Tries < WorldEventRules.ClanMostTries; i++) WorldEvents.Second(w.Em, w.Now);
             MigrationState m = Migration.Of(w.Em);
-            Debug.Log($"[MedidaClã] {size} {TerrainStyles.Name(style)} semente {seed}: {(m.Planned ? m.LastResort ? $"último caso, faltam {m.SpareGap:0}" : "alcança" : "sem lugar, o clã não vem")}, "
+            Debug.Log($"[MedidaClã] {size} {TerrainStyles.Name(style)} semente {seed}: {(m.Planned ? m.LastResort ? $"{(m.Isolated ? "vila isolada pelo relevo" : "último caso")}, faltam {m.SpareGap:0}" : "alcança" : "sem lugar, o clã não vem")}, "
                 + $"tentativa {m.Tries + 1}, {m.Length:0} blocos, {time.ElapsedMilliseconds} ms em segundo plano");
         }
 

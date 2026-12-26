@@ -39,11 +39,11 @@ namespace Hearth.Village
         /// <summary>Quem quer chegar a um ponto a até tantos blocos de um cerco em andamento ajuda nele.</summary>
         public const float SharedReach = 48f;
         /// <summary>O plano olha até tantos blocos em volta da reta, e tantas células.</summary>
-        public const int Margin = 64, Budget = 500000;
+        public const int Margin = 64, Budget = 200000;
         /// <summary>Sem ninguém trabalhando nem chegando por tantos segundos, o plano é refeito.</summary>
         public const float StuckSeconds = 15f;
         /// <summary>Sem plano nenhum, tenta de novo depois de tantos segundos.</summary>
-        public const float RetrySeconds = 10f;
+        public const float RetrySeconds = 30f;
         /// <summary>Um cerco que ninguém procura há tantos segundos é esquecido.</summary>
         public const float ForgetSeconds = 60f;
         /// <summary>Células do plano andadas de cada vez (depois, procura o caminho direto de novo).</summary>
@@ -216,6 +216,10 @@ namespace Hearth.Village
             step = new SiegeStep { From = from, Cell = to };
             if (to.y - 2 <= Surface.Config.MinY || to.y + 8 >= Surface.Config.MaxY) return false;
             TerrainColumn there = Column(to.xz, columns);
+            // O chão primeiro: em desnível, sem chão não há passo (e quase tudo no ar sai aqui).
+            int3 floor = to - new int3(0, 1, 0);
+            bool stands = Solid(floor, there) || IsLadder(floor, there) || IsLadder(to, there);
+            if (!stands && (from.y != to.y || (!Things.IsEmpty && Things.ContainsKey(floor)))) return false;
             float dig = 0f, other = 0f, gate = 0f;
             for (int h = 0; h < CharacterScale.BodyCells; h++)
                 if (!Clears(to + new int3(0, h, 0), there, h == 0, ref dig, ref other, ref gate)) return false;
@@ -224,10 +228,8 @@ namespace Hearth.Village
             TerrainColumn lowColumn = from.y < to.y ? Column(from.xz, columns) : there;
             for (int k = 0; k < math.abs(from.y - to.y); k++)
                 if (!Clears(low + new int3(0, CharacterScale.BodyCells + k, 0), lowColumn, false, ref dig, ref other, ref gate)) return false;
-            int3 floor = to - new int3(0, 1, 0);
-            if (!Solid(floor, there) && !IsLadder(floor, there) && !IsLadder(to, there))
+            if (!stands)
             {
-                if (from.y != to.y || Things.ContainsKey(floor)) return false;
                 step.Work = SiegeWork.Passage;
                 other += SiegeRules.PassageSeconds;
             }

@@ -36,6 +36,9 @@ namespace Hearth.Village
         public int2 SpareEdge, SpareDestination;
         public float SpareGap;
         public bool LastResort;
+        /// <summary>De lugar nenhum se chega a pé à vila (um planalto sem saída): vale o primeiro lugar com
+        /// caminho desde a borda; de lá o bando abre caminho (RaidSystem.Besiege).</summary>
+        public bool Isolated;
         /// <summary>A volta do lugar à vila sendo medida no terreno sem as obras (não salvo).</summary>
         public bool HomeNatural;
     }
@@ -272,10 +275,8 @@ namespace Hearth.Village
             }
             // Primeiro, de onde se chega a pé à vila (o mundo todo, uma vez); o que está fora nem tem a rota pedida.
             if (!travel.FloodLater(m.Planner, HomeGround(em, travel))) return false;
-            if (!m.LastResort && em.GetBuffer<ClanPlan>(m.Planner).Length == 0 && (!travel.Reaches(m.Planner, m.Edge) || !travel.Reaches(m.Planner, m.Destination)))
+            if (!m.LastResort && !m.Isolated && em.GetBuffer<ClanPlan>(m.Planner).Length == 0 && (!travel.Reaches(m.Planner, m.Edge) || !travel.Reaches(m.Planner, m.Destination)))
             {
-                // Se nenhum servir (a vila num planalto sem saída), o primeiro ainda vale de último caso.
-                if (m.SpareGap <= 0f) { m.SpareGap = math.distance((float2)m.Destination, (float2)Banners.HomeCell(em).xz); m.SpareEdge = m.Edge; m.SpareDestination = m.Destination; }
                 return Another(em, m);
             }
             List<float2> points = Points((float2)m.Edge, (float2)m.Destination, Dragon.State(em));
@@ -318,6 +319,13 @@ namespace Hearth.Village
                 float gap = answer == RouteAnswer.Found ? math.distance((float3)way[way.Count - 1], (float3)home) : float.MaxValue * 0.5f;
                 if (gap > (m.HomeNatural ? CampRules.SiteNear : 0f))
                 {
+                    if (m.Isolated)
+                    {
+                        UnityEngine.Debug.LogWarning($"[Orcs] the village at {home} is cut off on foot by the ground itself: the clan settles at {m.Destination}, {gap:0} blocks short");
+                        m.SpareGap = gap;
+                        m.LastResort = true;
+                        return Settle(em, m);
+                    }
                     if (m.SpareGap <= 0f || gap < m.SpareGap) { m.SpareGap = gap; m.SpareEdge = m.Edge; m.SpareDestination = m.Destination; }
                     if (!m.HomeNatural) { m.HomeNatural = true; Set(em, m); return false; }
                     return Another(em, m);
@@ -336,7 +344,12 @@ namespace Hearth.Village
             m.HomeNatural = false;
             if (m.LastResort) { m.Tries = WorldEventRules.ClanMostTries; Forget(em, m); Set(em, m); return true; }
             m.Tries++;
-            while (m.Tries < WorldEventRules.ClanMostTries && !TryNext(em, ref m)) m.Tries++;
+            while (m.Tries < WorldEventRules.ClanMostTries && !TryNext(em, ref m))
+            {
+                // Nem um lugar ou uma borda da mancha: a vila está isolada pelo próprio relevo.
+                if (!m.Isolated && m.SpareGap <= 0f) { m.Isolated = true; m.Tries = 0; }
+                else m.Tries++;
+            }
             if (m.Tries >= WorldEventRules.ClanMostTries && m.SpareGap > 0f)
             {
                 UnityEngine.Debug.LogWarning($"[Orcs] no place for the clan walks all the way to the village: {m.SpareDestination} stops {m.SpareGap:0} blocks short");
@@ -371,7 +384,7 @@ namespace Hearth.Village
         /// <summary>Outra tentativa: o lugar (e a borda) dela, com a linha traçada no mapa até a rota vir.</summary>
         static bool TryNext(EntityManager em, ref MigrationState m)
         {
-            if (!Choose(em, m.Tries, out int2 edge, out float2 dest, m.Planner)) return false;
+            if (!Choose(em, m.Tries, out int2 edge, out float2 dest, m.Isolated ? Entity.Null : m.Planner)) return false;
             Head(em, ref m, edge, dest);
             return true;
         }

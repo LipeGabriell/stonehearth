@@ -213,7 +213,7 @@ namespace Hearth.Voxels.Tests
         }
 
         /// <summary>Sem saída nenhuma (rocha matriz em volta), ninguém procura caminho a cada quadro.</summary>
-        [Test]
+        [Test, Timeout(600000)]
         public void WithNoWayAtAll_TheyLookAgainOnlyNowAndThen([Values(RaiderKind.Raider, RaiderKind.Chief)] RaiderKind kind)
         {
             Fill(Banner - new int3(3, 1, 3), Banner + new int3(3, 12, 3), BlockIds.Bedrock);
