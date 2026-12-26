@@ -1846,7 +1846,61 @@ namespace Hearth.Voxels.Tests
             GameUI.Instance.RenderTo(_ui);
             GameUI.Instance.SendMessage("OpenSubmenu", "colocar");
             for (int i = 0; i < 10; i++) yield return null;
+            // Um botão por peça do catálogo, de verdade na tela (a varredura de PlaceCatalogTests cobre o resto).
+            VisualElement root = GameUI.Instance.GetComponent<UIDocument>().rootVisualElement;
+            var em = World.DefaultGameObjectInjectionWorld.EntityManager;
+            for (int c = 0; c < PlaceCatalog.Categories.Length; c++)
+                foreach (PartKind kind in PlaceCatalog.Shown(em, c)) Assert.IsNotNull(root.Q("place-" + kind), $"{kind} no menu Colocar");
+            StringAssert.Contains("Só depois de matar o dragão", root.Q("place-" + PartKind.DragonSkull).tooltip);
             yield return Capture("place-menu.png");
+            // O portão na mão: a escolha da madeira; o altar: a descrição com a regra.
+            ToolController.Instance.PlaceKind = PartKind.Gate;
+            ToolController.Instance.AncientWood = true;
+            ToolController.Instance.SetTool(Tool.Place);
+            GameUI.Instance.SendMessage("OpenSubmenu", "colocar");
+            for (int i = 0; i < 10; i++) yield return null;
+            Assert.IsNotNull(root.Q("ancient-choice"), "a madeira do portão");
+            Assert.IsTrue(PartStyles.IsAncient(PartKind.Gate, ToolController.Instance.StyleInHand));
+            Readable(root);
+            yield return Capture("place-menu-portao-ancestral.png");
+            ToolController.Instance.PlaceKind = PartKind.DragonSkull;
+            ToolController.Instance.SetTool(Tool.Place);
+            GameUI.Instance.SendMessage("OpenSubmenu", "colocar");
+            for (int i = 0; i < 10; i++) yield return null;
+            Assert.IsNull(root.Q("ancient-choice"));
+            Readable(root);
+            yield return Capture("place-menu-cranio.png");
+            // Construir: os blocos e a porta.
+            ToolController.Instance.SetTool(Tool.Blocks);
+            GameUI.Instance.SendMessage("ShowBuildTool", "blocos");
+            for (int i = 0; i < 10; i++) yield return null;
+            Assert.IsNotNull(root.Q("material-" + BlockIds.Obsidian), "o bloco de obsidiana");
+            Assert.IsNotNull(root.Q("material-" + BlockIds.AncientPlanks), "o bloco de madeira ancestral");
+            yield return Capture("build-menu-blocos.png");
+            GameUI.Instance.SendMessage("ShowBuildTool", "porta");
+            for (int i = 0; i < 10; i++) yield return null;
+            Assert.IsNotNull(root.Q("ancient-choice"), "a madeira da porta");
+            Assert.IsTrue(PartStyles.IsAncient(PartKind.Door, ToolController.Instance.DoorInHand));
+            yield return Capture("build-menu-porta-ancestral.png");
+            ToolController.Instance.AncientWood = false;
+            ToolController.Instance.SetTool(Tool.Select);
+        }
+
+        /// <summary>O cartão da peça na mão: as linhas uma embaixo da outra, inteiras e dentro do cartão.</summary>
+        static void Readable(VisualElement root)
+        {
+            VisualElement card = root.Q("place-card");
+            Assert.IsNotNull(card, "o cartão da peça");
+            float bottom = 0f;
+            foreach (VisualElement part in card.Children())
+            {
+                Assert.GreaterOrEqual(part.worldBound.yMin, bottom - 1f, "uma linha por cima da outra");
+                Assert.LessOrEqual(part.worldBound.yMax, card.worldBound.yMax + 1f, "linha fora do cartão");
+                bottom = part.worldBound.yMax;
+                foreach (VisualElement inside in part.Query<Label>().ToList())
+                    Assert.LessOrEqual(inside.worldBound.yMax, part.worldBound.yMax + 1f, "texto fora da linha: " + ((Label)inside).text);
+            }
+            Assert.LessOrEqual(card.worldBound.yMax, card.parent.worldBound.yMax + 1f, "cartão fora do painel");
         }
 
         /// <summary>The map keeps unknown towns hidden until a cartographer makes contact.</summary>

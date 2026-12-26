@@ -348,12 +348,33 @@ namespace Hearth.Village
             _ => "morto",
         };
 
-        /// <summary>O poste de oferenda recebe um animal do cercado mais perto (o tratador o leva).</summary>
-        public static bool TieOffering(EntityManager em, Entity post, out string why)
+        /// <summary>Quem leva este animal ainda o está levando (a ordem de pé, e ele na vila).</summary>
+        public static bool StillLeading(EntityManager em, Entity by, Entity animal) =>
+            em.Exists(by) && em.HasComponent<TieOrder>(by) && em.GetComponentData<TieOrder>(by).Animal == animal
+            && !em.HasComponent<Captive>(by) && !em.HasComponent<Away>(by) && !em.HasComponent<Travelling>(by);
+
+        /// <summary>Alguém já está levando um animal a este poste.</summary>
+        public static bool BeingLed(EntityManager em, Entity post)
+        {
+            using var q = em.CreateEntityQuery(typeof(TieOrder));
+            using var all = q.ToComponentDataArray<TieOrder>(Allocator.Temp);
+            foreach (TieOrder o in all) if (o.Post == post) return true;
+            return false;
+        }
+
+        /// <summary>O poste aceita um animal agora.</summary>
+        public static bool CanTie(EntityManager em, Entity post, out string why)
         {
             why = null;
             if (!em.Exists(post) || em.GetComponentData<MechanicalPart>(post).Kind != PartKind.OfferingPost) { why = "não é um poste de oferenda"; return false; }
+            if (!MechanicsSystem.IsBuilt(em, post)) { why = "o poste ainda não está pronto"; return false; }
             if (em.HasComponent<OfferingTie>(post)) { why = "já há um animal amarrado"; return false; }
+            return true;
+        }
+
+        /// <summary>O animal de cercado mais perto do poste, livre (nem no arado, nem na carroça, nem já levado).</summary>
+        public static Entity NearestOffering(EntityManager em, Entity post)
+        {
             int3 at = em.GetComponentData<MechanicalPart>(post).Anchor;
             using var q = em.CreateEntityQuery(typeof(Animal));
             using var all = q.ToEntityArray(Allocator.Temp);
@@ -362,10 +383,18 @@ namespace Hearth.Village
             foreach (Entity a in all)
             {
                 Animal an = em.GetComponentData<Animal>(a);
+                if (an.Yoke != Entity.Null || !em.Exists(an.Pen) || (an.IsOx && an.Use == OxUse.Cart)) continue;
                 float dist = math.distance(an.Position, (float3)at);
                 if (dist < bestD) { bestD = dist; best = a; }
             }
-            if (best == Entity.Null) { why = "não há animal de rebanho"; return false; }
+            return best;
+        }
+
+        /// <summary>Amarra no poste o animal que chegou até ele.</summary>
+        public static bool TieOffering(EntityManager em, Entity post, Entity best, out string why)
+        {
+            if (!CanTie(em, post, out why)) return false;
+            if (!em.Exists(best) || !em.HasComponent<Animal>(best)) { why = "não há animal de rebanho"; return false; }
             Animal animal = em.GetComponentData<Animal>(best);
             em.AddComponentData(post, new OfferingTie { Kind = animal.Kind, Name = animal.Name, KeeperId = animal.KeeperId });
             em.DestroyEntity(best);
@@ -726,7 +755,7 @@ namespace Hearth.Village
                 for (int i = 0; i < parts.Length; i++)
                 {
                     MechanicalPart p = parts[i];
-                    if (!InStrip(centre, along, (float3)p.Anchor + 0.5f) || !Fire.Wooden(p.Kind)) continue;
+                    if (!InStrip(centre, along, (float3)p.Anchor + 0.5f) || !Fire.Wooden(p)) continue;
                     // Balista sobre pedra, atrás de mureta de pedra, resiste.
                     if (p.Kind == PartKind.Ballista && Sheltered(ref w, p.Anchor)) continue;
                     hits.Add(entities[i]);
@@ -838,7 +867,7 @@ namespace Hearth.Village
                     float reach = Combat.Reach(who.Profession, who.IronSword) + 2f;
                     if (dist <= reach)
                     {
-                        float attack = Combat.Attack(who.Profession, who.IronSword) * Pieces.GearFactor(em, v, weapon: true) + Alchemy.AttackBonus(em, v, living: true);
+                        float attack = Combat.Armed(em, v, who.Profession, who.IronSword) * Pieces.GearFactor(em, v, weapon: true) + Combat.ArrowBonus(em, v) + Alchemy.AttackBonus(em, v, living: true);
                         Dragon.Fought(em, who.Id);
                         Dragon.Hurt(em, ref d, Combat.Hit(attack, DragonRules.Defense) * dt, now);
                         if (d.Gone) return;

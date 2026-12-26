@@ -104,6 +104,8 @@ namespace Hearth.Village
         public bool Plough;
         /// <summary>The farmer an ox at the plough walks beside (not saved: at night it is home).</summary>
         public Entity Yoke;
+        /// <summary>H4-6: levado por Yoke ao poste de oferenda (TieOrder); sem quem o leve, volta ao cercado.</summary>
+        public bool Offered;
         /// <summary>Walking to another pen through the gate <see cref="Via"/> (rotation).</summary>
         public bool Herding;
         public float3 Via;
@@ -134,6 +136,8 @@ namespace Hearth.Village
     public static class Pens
     {
         public const float Speed = 1.2f;
+        /// <summary>Puxado pela corda acompanha o passo de quem o leva (o aldeão anda a 3).</summary>
+        public const float LedSpeed = 4.5f;
         /// <summary>The shortest and the longest side of a pen.</summary>
         public const int SmallestSide = 2, LongestSide = 16;
 
@@ -281,6 +285,7 @@ namespace Hearth.Village
                 if (!em.Exists(a.Pen)) { em.DestroyEntity(e); continue; }
                 Pen p = em.GetComponentData<Pen>(a.Pen);
                 bool loose = false;
+                if (a.Offered && !Dragon.StillLeading(em, a.Yoke, e)) { a.Offered = false; a.Yoke = Entity.Null; }
                 if (a.Yoke != Entity.Null)
                 {
                     if (em.Exists(a.Yoke) && em.HasComponent<VillagerBody>(a.Yoke))
@@ -319,7 +324,7 @@ namespace Hearth.Village
                 }
                 else
                 {
-                    float step = math.min(dist, Speed * (loose ? 2f : 1f) * dt);
+                    float step = math.min(dist, (a.Offered ? LedSpeed : Speed * (loose ? 2f : 1f)) * dt);
                     a.Position += d / dist * step;
                     a.Heading = math.atan2(d.x, d.z);
                 }

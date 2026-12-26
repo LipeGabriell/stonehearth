@@ -309,6 +309,8 @@ namespace Hearth.Village
         public int People, Houses, StockValue, Goals, Monuments;
         /// <summary>H4-1: relíquias expostas em pedestais.</summary>
         public int Relics;
+        /// <summary>H4-6: o crânio do dragão exposto.</summary>
+        public int Skulls;
         public float Mood;
         /// <summary>H3-1: os pontos que vêm das cidades ligadas (metade dos de cada uma).</summary>
         public int FromCities;
@@ -320,7 +322,7 @@ namespace Hearth.Village
         public int FromStock => StockValue / StockDivisor;
         public int FromGoals => Goals * PerGoal;
         public int FromMood => (int)math.round(Mood * ForMood);
-        public int FromMonuments => Monuments * PerMonument;
+        public int FromMonuments => Monuments * PerMonument + Skulls * DragonRules.SkullRank;
         public int FromRelics => Relics * CaveRules.PedestalRank;
         public int Total => FromPeople + FromHouses + FromStock + FromGoals + FromMood + FromMonuments + FromRelics + FromCities;
 
@@ -407,7 +409,8 @@ namespace Hearth.Village
                     var part = em.GetComponentData<Hearth.Voxels.Mechanics.MechanicalPart>(e);
                     if (!Hearth.Voxels.Mechanics.PartCatalog.IsMonument(part.Kind) || !Hearth.Voxels.Mechanics.MechanicsSystem.IsBuilt(em, e)) continue;
                     if (split ? !Counts(map.Of(part.Anchor)) : place != Entity.Null) continue;
-                    score.Monuments++;
+                    if (part.Kind == Hearth.Voxels.Mechanics.PartKind.DragonSkull) score.Skulls++;
+                    else score.Monuments++;
                 }
             return score;
         }

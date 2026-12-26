@@ -88,8 +88,8 @@ namespace Hearth.Voxels.Mechanics
                         var model = em.GetComponentData<MechanicalPart>(fitted);
                         model.OpeningStyle = o.Style;
                         em.SetComponentData(fitted, model);
-                        // A reinforced door hangs only once its iron has been brought.
-                        if (o.Door && PartStyles.Reinforced(PartKind.Door, o.Style))
+                        // A reinforced door hangs only once its iron has been brought (H4-5: and an ancient one, its logs).
+                        if (o.Door && (PartStyles.Reinforced(PartKind.Door, o.Style) || PartStyles.IsAncient(PartKind.Door, o.Style)))
                             em.AddComponentData(fitted, Hearth.Village.ObjectCosts.For(PartKind.Door, o.Style));
                     }
                 openings.Dispose();

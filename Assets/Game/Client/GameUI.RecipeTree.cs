@@ -149,7 +149,7 @@ namespace Hearth.Client
                 inputs.Add(box);
                 if (recipe < 0)
                 {
-                    if (missing > 0) box.Add(Cozy.Txt(GatherHint(item), 12f, Cozy.CremeSuave, wrap: true));
+                    if (missing > 0 && ItemSources.Hint(item) is string hint) box.Add(Cozy.Txt(hint, 12f, Cozy.CremeSuave, wrap: true));
                     return;
                 }
                 RecipeDef maker = Recipes.All[recipe];
@@ -204,7 +204,7 @@ namespace Hearth.Client
                     Check(Capital(ItemCatalog.Name(tool)), stock.Get(tool) > 0);
                     int source = Recipes.Making(tool);
                     if (source >= 0 && source != index) work.Add(Link("Como fazer · " + ItemCatalog.Name(tool), source));
-                    else if (source == index) work.Add(Cozy.Txt("Use o serrote inicial ou compre um no mercado.", 12f, Cozy.CremeSuave, wrap: true));
+                    else if (source == index && ItemSources.FirstTool(tool, stock.Get(tool)) is string gone) work.Add(Cozy.Txt(gone, 12f, Cozy.Mel, wrap: true));
                 }
             }
             if (!qualified)
@@ -270,28 +270,8 @@ namespace Hearth.Client
             }
             if (Recipes.All[index].Knowledge != Knowledge.None && !DeepKnowledge.Has(em, Recipes.All[index].Knowledge))
                 work.Add(Cozy.Txt($"Pede a {DeepKnowledge.Name(Recipes.All[index].Knowledge).ToLowerInvariant()}, de uma ruína.", 13f, Cozy.Mel));
-            else if (!Recipes.ForVillage(em, index)) work.Add(Cozy.Txt("Receita de outra origem.", 13f, Cozy.Mel));
+            else if (!Recipes.ForVillage(em, index)) work.Add(Cozy.Txt(Capital(Recipes.Missing(em, index)) + ".", 13f, Cozy.Mel, wrap: true));
             Add(columns);
         }
-
-        static string GatherHint(Item item) => item switch
-        {
-            Item.Log => "Marque árvores para cortar.",
-            Item.Stone => $"Escave rocha ({BuildCredit.RockPerStone} blocos) ou junte {BuildCredit.LoosePerStone} fragmentos.",
-            Item.IronOre or Item.TinOre or Item.CopperOre or Item.Coal => "Escave um veio desse minério.",
-            Item.Clay => "Escave argila.",
-            Item.Grain => "Fazendeiro · plante trigo.",
-            Item.Dye => "Fazendeiro · plante flor de tinta.",
-            Item.Flax or Item.Pumpkin or Item.Carrot or Item.Turnip => "Fazendeiro · plante em um campo.",
-            Item.Hide => "Caçador · cace animais que fornecem pele.",
-            Item.Wool => "Pastor · crie ovelhas.",
-            Item.Egg => "Pastor · crie galinhas.",
-            Item.Milk => "Pastor · ordenhe as vacas.",
-            Item.Fish => "Pescador · pesque na água.",
-            Item.Wax => "Apicultor · colha nas colmeias.",
-            Item.Apple => "Colha numa macieira.",
-            Item.Herbs or Item.Berries => "Colha em arbustos de frutinhas.",
-            _ => "Procure no mercado.",
-        };
     }
 }

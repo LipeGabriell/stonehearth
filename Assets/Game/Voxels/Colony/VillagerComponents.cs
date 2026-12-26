@@ -562,17 +562,45 @@ namespace Hearth.Village
         }
     }
 
-    /// <summary>Iron tools the villager carries for shared jobs.</summary>
+    /// <summary>A picareta e o machado que o aldeão leva para os trabalhos de todos: um de cada, o melhor que achou.</summary>
     public struct ToolGrade : IComponentData
     {
         public bool IronPickaxe, IronAxe;
+        /// <summary>As comuns (madeira e pedra), até achar melhor.</summary>
+        public bool Pickaxe, Axe;
+        /// <summary>H4-6: as de aço negro (no lugar das de ferro, que voltam ao estoque).</summary>
+        public bool BlackPickaxe, BlackAxe;
+        /// <summary>Tira o que pede picareta de ferro (cristal, obsidiana…): a de ferro ou a de aço negro.</summary>
+        public bool HardPick => IronPickaxe || BlackPickaxe;
 
         public bool Has(Item tool) => tool switch
         {
+            Item.Pickaxe => Pickaxe,
+            Item.Axe => Axe,
             Item.IronPickaxe => IronPickaxe,
             Item.IronAxe => IronAxe,
+            Item.BlackPickaxe => BlackPickaxe,
+            Item.BlackAxe => BlackAxe,
             _ => false,
         };
+
+        /// <summary>A picareta (ou o machado) dele; default sem nenhuma.</summary>
+        public Item Best(bool mining) => mining
+            ? BlackPickaxe ? Item.BlackPickaxe : IronPickaxe ? Item.IronPickaxe : Pickaxe ? Item.Pickaxe : default
+            : BlackAxe ? Item.BlackAxe : IronAxe ? Item.IronAxe : Axe ? Item.Axe : default;
+
+        /// <summary>Quanto a ferramenta dele acelera a mineração (ou o corte): nenhuma 1, comum 1,15, ferro 1,3, aço negro 1,5.</summary>
+        public float Speed(bool mining) => Professions.ToolSpeed(Best(mining));
+
+        /// <summary>Fica com esta no lugar da que tinha para o mesmo trabalho; devolve a que largou (default: nenhuma).</summary>
+        public Item Take(Item tool)
+        {
+            bool mining = tool is Item.Pickaxe or Item.IronPickaxe or Item.BlackPickaxe;
+            Item old = Best(mining);
+            if (mining) { Pickaxe = tool == Item.Pickaxe; IronPickaxe = tool == Item.IronPickaxe; BlackPickaxe = tool == Item.BlackPickaxe; }
+            else { Axe = tool == Item.Axe; IronAxe = tool == Item.IronAxe; BlackAxe = tool == Item.BlackAxe; }
+            return old == tool ? default : old;
+        }
     }
 
     public static class Retirement
@@ -968,6 +996,9 @@ namespace Hearth.Village
 
     public static class ObjectCosts
     {
+        /// <summary>H4-5: as toras ancestrais de uma porta ou de um portão.</summary>
+        public const int AncientLogs = 2;
+
         /// <summary>What villagers must bring to build a placed object (Stonehearth's measure: one
         /// to three of something; wood is whole logs).</summary>
         /// <summary>The same for a piece of a given design (PartStyles). Every tier of furniture
@@ -975,8 +1006,8 @@ namespace Hearth.Village
         /// finish it, the fine one cloth. A reinforced door takes iron.</summary>
         public static ObjectBuild For(PartKind kind, byte style)
         {
-            if (PartStyles.Reinforced(kind, style)) return PartStyles.IsAncient(kind, style) ? Cost(Item.IronBar, 1, Item.AncientLog, 2) : Cost(Item.IronBar, 1);
-            if (PartStyles.IsAncient(kind, style)) return Cost(Item.AncientLog, 2); // H4-5: a porta e o portão ancestrais
+            if (PartStyles.Reinforced(kind, style)) return PartStyles.IsAncient(kind, style) ? Cost(Item.IronBar, 1, Item.AncientLog, AncientLogs) : Cost(Item.IronBar, 1);
+            if (PartStyles.IsAncient(kind, style)) return Cost(Item.AncientLog, AncientLogs); // H4-5: a porta e o portão ancestrais
             byte tier = PartStyles.Tier(kind, style);
             ObjectBuild bill = For(kind);
             if (!PartStyles.HasTiers(kind) || tier == PartStyles.Rough) return bill;

@@ -393,15 +393,28 @@ namespace Hearth.Voxels.Mechanics
                 if (state.Occupancy.ContainsKey(cell)) { error = PlaceError.Occupied; break; }
             }
             cells.Dispose();
+            return error == PlaceError.None ? Rule(em, kind, anchor, orientation) : error;
+        }
+
+        /// <summary>A regra própria da peça naquele lugar (o espaço à parte): também vale para a peça
+        /// desenhada na planta de uma casa.</summary>
+        public static PlaceError Rule(EntityManager em, PartKind kind, int3 anchor, byte orientation) => kind switch
+        {
             // H3-1: uma mesa do prefeito por assentamento.
-            if (error == PlaceError.None && kind == PartKind.MayorDesk && Hearth.Village.Cities.DeskTaken(em, anchor)) error = PlaceError.OnePerPlace;
+            PartKind.MayorDesk => Hearth.Village.Cities.DeskTaken(em, anchor) ? PlaceError.OnePerPlace : PlaceError.None,
             // H4-6: o altar ígneo, um por mundo, só a até 2 blocos de lava.
-            if (error == PlaceError.None && kind == PartKind.IgneousAltar) error = Hearth.Village.Altar.CanPlace(em, anchor, orientation);
+            PartKind.IgneousAltar => Hearth.Village.Altar.CanPlace(em, anchor, orientation),
             // H4-7: o astrolábio, a céu aberto.
-            if (error == PlaceError.None && kind == PartKind.Astrolabe) error = Hearth.Village.WorldEvents.CanPlaceAstrolabe(em, anchor, orientation);
-            // EXTRA-10: a peça de parede.
-            if (error == PlaceError.None && PartCatalog.OnWall(kind)) error = Hearth.Village.WallPieces.CanPlace(ref world, kind, anchor, orientation);
-            return error;
+            PartKind.Astrolabe => Hearth.Village.WorldEvents.CanPlaceAstrolabe(em, anchor, orientation),
+            _ => OnWall(em, kind, anchor, orientation),
+        };
+
+        /// <summary>EXTRA-10: a peça de parede pede a parede atrás dela.</summary>
+        static PlaceError OnWall(EntityManager em, PartKind kind, int3 anchor, byte orientation)
+        {
+            if (!PartCatalog.OnWall(kind)) return PlaceError.None;
+            VoxelReader world = VoxelReader.Create(em);
+            return Hearth.Village.WallPieces.CanPlace(ref world, kind, anchor, orientation);
         }
 
         /// <summary>Move an existing object without replacing its entity, so linked stock,
@@ -422,6 +435,8 @@ namespace Hearth.Voxels.Mechanics
                 if (state.Occupancy.TryGetValue(cell, out Entity other) && other != part)
                 { next.Dispose(); return PlaceError.Occupied; }
             }
+            // H4-6: o altar não se muda para longe da lava.
+            if (value.Kind == PartKind.IgneousAltar && !Hearth.Village.Altar.NearLava(em, anchor, orientation)) { next.Dispose(); return PlaceError.NeedsLava; }
             if (PartCatalog.OnWall(value.Kind))
             {
                 PlaceError wall = Hearth.Village.WallPieces.CanPlace(ref world, value.Kind, anchor, orientation);

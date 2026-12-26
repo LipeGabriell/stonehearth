@@ -314,9 +314,28 @@ namespace Hearth.Client
             if (villager.Profession is Profession.Guard or Profession.Archer && Professions.Tool(villager.Profession, out Item plainWeapon))
             {
                 Professions.BetterWeapon(villager.Profession, int.MaxValue, out Item betterWeapon);
-                Label weapon = Cozy.Txt(ItemCatalog.Name(villager.IronSword ? betterWeapon : plainWeapon), 12f, Cozy.Creme);
-                weapon.tooltip = PiecesNote(em, v, villager.IronSword ? betterWeapon : plainWeapon).TrimStart('\n'); // Ofícios
+                Equipment armed = em.HasComponent<Equipment>(v) ? em.GetComponentData<Equipment>(v) : default;
+                Item blade = Combat.BladeOf(villager.Profession, armed);
+                Item inHand = blade != default ? blade : villager.IronSword ? betterWeapon : plainWeapon;
+                bool arrow = villager.Profession == Profession.Archer && armed.ObsidianArrow;
+                Label weapon = Cozy.Txt(ItemCatalog.Name(inHand) + (arrow ? $" · {ItemCatalog.Name(Item.ObsidianArrow).ToLowerInvariant()} (ataque +{VolcanoRecipes.ArrowAttack:0})" : ""), 12f, Cozy.Creme);
+                weapon.tooltip = PiecesNote(em, v, inHand).TrimStart('\n'); // Ofícios
                 chips.Add(weapon);
+            }
+            // A picareta e o machado que ele leva, com o ganho de verdade (material vezes qualidade).
+            if (em.HasComponent<ToolGrade>(v))
+            {
+                ToolGrade tools = em.GetComponentData<ToolGrade>(v);
+                foreach (TaskKind work in new[] { TaskKind.Mine, TaskKind.Chop })
+                {
+                    Item tool = tools.Best(work == TaskKind.Mine);
+                    if (tool == default) continue;
+                    string gain = (work == TaskKind.Mine ? "mineração " : "corte ") + Cozy.Change(tools.Speed(work == TaskKind.Mine) * Pieces.ToolFactor(em, v, work));
+                    string note = PiecesNote(em, v, tool).TrimStart('\n');
+                    VisualElement chip = Cozy.Chip($"{ItemCatalog.Name(tool)} · {gain}", Cozy.ChipKind.Info);
+                    chip.name = "tool-" + work;
+                    Chip(chip, note.Length > 0 ? note : $"{ItemCatalog.Name(tool)} de qualidade comum.");
+                }
             }
             who.Add(chips);
             // Experience in the trade, to the next level.

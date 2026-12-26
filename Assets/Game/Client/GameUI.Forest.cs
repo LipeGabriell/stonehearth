@@ -55,7 +55,7 @@ namespace Hearth.Client
                     SpiritAsk.Sapling => $"muda ancestral com Favor {ForestRules.SaplingFrom}",
                     SpiritAsk.PactGuard => $"não derrubar árvore ancestral (quebrar: {ForestRules.BreakGuardPact}); um guardião defende a vila a até {ForestRules.GuardPactReach:0} blocos",
                     SpiritAsk.PactBranches => $"uma oferenda a cada 3 dias ({ForestRules.MissBranchOffering} por falta); {ForestRules.PactBranches} galhos por dia no círculo",
-                    SpiritAsk.Druid => $"Favor {ForestRules.DruidFrom}; {ForestRules.RiteDays:0} dias no círculo com {ForestRules.RiteFood} de comida; {ForestRules.StaffLogs} toras ancestrais para o cajado",
+                    SpiritAsk.Druid => $"Favor {ForestRules.DruidFrom}; {ForestRules.RiteDays:0} dias no círculo com {ForestRules.RiteFood} de comida; " + (Druids.StaffWaits(em) ? "o cajado do Druida anterior está à espera" : $"{ForestRules.StaffLogs} toras ancestrais para o cajado"),
                     _ => "o Favor da floresta",
                 };
                 strip.Add(b);

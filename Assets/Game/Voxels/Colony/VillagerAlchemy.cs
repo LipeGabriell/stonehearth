@@ -189,19 +189,22 @@ namespace Hearth.Village
             return true;
         }
 
-        /// <summary>O lavrador, pela regra do adubo: leva uma dose a um canteiro marcado que ainda tem bloco sem adubo.</summary>
+        /// <summary>O lavrador, no canteiro marcado que ainda tem bloco sem adubo: o adubo alquímico, pela
+        /// regra dele; sem ele, a cinza (H4-6).</summary>
         bool TryFertilize(Entity v)
         {
             EntityManager em = EntityManager;
-            if (Alchemy.Rule(em, Potion.Fertilizer) != PotionRule.FarmerFields || !Spare(v, Potion.Fertilizer)) return false;
+            bool dose = Alchemy.Rule(em, Potion.Fertilizer) == PotionRule.FarmerFields && Spare(v, Potion.Fertilizer);
+            if (!dose && !Available(v, Item.Ash, VolcanoRecipes.AshPerPlot + Pending(v, Item.Ash))) return false;
             using NativeArray<Entity> fields = _fields.ToEntityArray(Allocator.Temp);
             foreach (Entity f in fields)
             {
-                if (!Alchemy.NeedsFertilizer(em, f)) continue;
+                if (dose ? !Alchemy.NeedsFertilizer(em, f) : !Alchemy.NeedsAsh(em, f)) continue;
                 Field field = em.GetComponentData<Field>(f);
                 int3 ground = field.Ground(0);
                 if (!Ours(v, ground) || IsReserved(field.Min + new int3(0, 2, 0), v) || !Reserve(field.Min + new int3(0, 2, 0), v)) continue;
-                Begin(v, new VillagerTask { Kind = TaskKind.Fertilize, Entity = f, Target = ground, Item = Item.Fertilizer, Count = 1 }, "levando adubo ao canteiro");
+                Begin(v, new VillagerTask { Kind = TaskKind.Fertilize, Entity = f, Target = ground, Item = dose ? Item.Fertilizer : Item.Ash, Count = dose ? 1 : VolcanoRecipes.AshPerPlot },
+                    dose ? "levando adubo ao canteiro" : "levando cinza ao canteiro");
                 return true;
             }
             return false;
@@ -290,10 +293,11 @@ namespace Hearth.Village
         void DoFertilize(Entity v, VillagerTask task)
         {
             EntityManager em = EntityManager;
-            if (!em.Exists(task.Entity) || !Alchemy.NeedsFertilizer(em, task.Entity)) { Finish(v); return; }
+            bool ash = task.Item == Item.Ash; // H4-6
+            if (!em.Exists(task.Entity) || !(ash ? Alchemy.NeedsAsh(em, task.Entity) : Alchemy.NeedsFertilizer(em, task.Entity))) { Finish(v); return; }
             if (task.Step <= 1)
             {
-                if (!Fetch(v, ref task, Item.Fertilizer, 1)) return;
+                if (!Fetch(v, ref task, task.Item, task.Count)) return;
                 Next(v, ref task, 2);
                 return;
             }
@@ -301,11 +305,18 @@ namespace Hearth.Village
             {
                 if (!WalkToWork(v, task.Target, includeTarget: true)) { Fail(v, task.Target, "sem caminho até o canteiro"); return; }
                 Next(v, ref task, 3, AlchemyRules.FertilizeSeconds);
-                SetStatus(v, "espalhando adubo");
+                SetStatus(v, ash ? "espalhando cinza" : "espalhando adubo");
                 return;
             }
             if (!Work(v, ref task, task.Target)) return;
-            if (!UseCarriedDose(v, Item.Fertilizer)) { Fail(v, task.Target, "sem adubo"); return; }
+            if (!UseCarriedDose(v, task.Item)) { Fail(v, task.Target, "sem adubo"); return; }
+            if (ash)
+            {
+                Alchemy.SpreadAsh(em, task.Entity);
+                GainExperience(v);
+                Finish(v);
+                return;
+            }
             if (Alchemy.Fertilize(em, task.Entity, out string why) == 0)
             {
                 StockpileOps.Drop(em, Item.Fertilizer, 1, em.GetComponentData<VillagerBody>(v).Feet);

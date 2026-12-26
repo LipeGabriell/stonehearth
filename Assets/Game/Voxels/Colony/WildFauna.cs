@@ -249,7 +249,9 @@ namespace Hearth.Village
         public float3 At;
         public Profession Job;
         public Entity Training;
-        public bool Watchdog, HasBait, IronSword;
+        public bool Watchdog, HasBait;
+        /// <summary>O ataque do ofício com a arma que ele tem (Combat.Armed), e o que a flecha soma.</summary>
+        public float Attack, Arrow;
         /// <summary>H4-2: óleo de rastejante na arma (+1 de ataque contra lobo e urso).</summary>
         public bool Oil;
         /// <summary>Ofícios: o fator da qualidade da melhor arma que ele leva.</summary>
@@ -263,13 +265,16 @@ namespace Hearth.Village
     {
         public NativeParallelMultiHashMap<int2, FaunaContact>.ParallelWriter Grid;
         [ReadOnly] public ComponentLookup<PotionEffect> Effects;
-        [ReadOnly] public BufferLookup<Piece> Gear;
+        [ReadOnly] public ComponentLookup<Equipment> Gear;
+        [ReadOnly] public BufferLookup<Piece> Worn;
         void Execute(Entity e, in Villager who, in VillagerBody body, in VillagerNeeds needs, in VillagerTask task)
         {
+            Equipment gear = Gear.HasComponent(e) ? Gear[e] : default;
             if (!who.IsTrader)
-                Grid.Add(FaunaContact.Cell(body.Position), new FaunaContact { Id = e, At = body.Position, Job = who.Profession, IronSword = who.IronSword,
+                Grid.Add(FaunaContact.Cell(body.Position), new FaunaContact { Id = e, At = body.Position, Job = who.Profession,
+                    Attack = Combat.Armed(who.Profession, who.IronSword, gear), Arrow = Combat.ArrowBonus(who.Profession, gear),
                     Oil = Effects.HasComponent(e) && Effects[e].Kind == Potion.Oil,
-                    Weapon = Gear.TryGetBuffer(e, out DynamicBuffer<Piece> worn) ? GearQuality.Best(worn, weapon: true) : 1f,
+                    Weapon = Worn.TryGetBuffer(e, out DynamicBuffer<Piece> worn) ? GearQuality.Best(worn, weapon: true, Combat.BladeOf(who.Profession, gear)) : 1f,
                     Training = task.Kind == TaskKind.Tame ? task.Entity : Entity.Null, HasBait = task.Step >= 2 });
         }
     }
@@ -347,7 +352,8 @@ namespace Hearth.Village
                     if (d < 64 && (fighter || p == Profession.Shepherd || p == Profession.Trapper)) protectedFlock = true;
                     float reach = p == Profession.Trapper ? Combat.BowReach : fighter ? Combat.Reach(p) : 0f;
                     if (reach > 0 && d <= reach * reach)
-                        a.Health -= Combat.Hit(p == Profession.Trapper ? 1.5f * person.Weapon : Combat.Attack(p, person.IronSword) * person.Weapon + (person.Oil ? AlchemyRules.OilAttack : 0f),
+                        a.Health -= Combat.Hit(p == Profession.Trapper ? 1.5f * person.Weapon
+                                : person.Attack * person.Weapon + person.Arrow + (person.Oil ? AlchemyRules.OilAttack : 0f),
                             a.Kind == WildAnimalKind.MossBoar ? ForestRules.BoarDefense : 0.5f) * Dt;
                 } while (Grid.TryGetNextValue(out person, ref iterator));
             }
@@ -947,7 +953,7 @@ namespace Hearth.Village
             GuardWolves.Steer(em, animals);
             using var events = new NativeArray<FaunaContactResult>(animals.Length, Allocator.TempJob);
             var view = VoxelReader.Create(em).ForJobs(GetBufferLookup<VoxelCell>(true));
-            JobHandle indexed = new IndexVillagersJob { Grid = grid.AsParallelWriter(), Effects = GetComponentLookup<PotionEffect>(true), Gear = GetBufferLookup<Piece>(true) }.ScheduleParallel(Dependency);
+            JobHandle indexed = new IndexVillagersJob { Grid = grid.AsParallelWriter(), Effects = GetComponentLookup<PotionEffect>(true), Gear = GetComponentLookup<Equipment>(true), Worn = GetBufferLookup<Piece>(true) }.ScheduleParallel(Dependency);
             JobHandle livestock = stock.IsEmpty ? Dependency :
                 new IndexLivestockJob { Grid = flock.AsParallelWriter() }.ScheduleParallel(Dependency);
             // EXTRA-3: o mascote que é presa é alvo do lobo selvagem como bicho de cercado.

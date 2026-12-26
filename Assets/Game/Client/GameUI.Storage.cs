@@ -50,6 +50,7 @@ namespace Hearth.Client
                 case Item.WoodenSword: case Item.Sword: case Item.Hammer: case Item.Chisel: case Item.FishingRod: case Item.Crook: case Item.Snare: case Item.Bow:
                 case Item.Shield: case Item.Helmet: case Item.Vest: case Item.Spindle: case Item.Smoker: case Item.Bandage:
                 case Item.Lute: case Item.Sling: case Item.MilitiaSpear: case Item.TanningKnife: case Item.Crossbow: case Item.EngineerSquare:
+                case Item.BlackPickaxe: case Item.BlackAxe: case Item.BlackSword: case Item.ObsidianArrow:
                     return 3;
                 case Item.Bed: case Item.Table: case Item.Chair: case Item.Chest: case Item.Crate: case Item.Wheelbarrow: case Item.Vase:
                 case Item.Pot: case Item.Trophy: case Item.Candle: case Item.Lantern: case Item.Compass: case Item.Chain:
@@ -158,6 +159,7 @@ namespace Hearth.Client
                     count.style.bottom = 1;
                     tile.Add(count);
                     tile.tooltip = $"{ItemCatalog.Name(s.Item)} · {s.Count}" + (ItemCatalog.IsFood(s.Item) && s.Spoil > 0.6f ? " · quase estragando" : "")
+                        + (ToolNote(s.Item).Length > 0 ? "\n" + Capital(ToolNote(s.Item)) : "")
                         + PiecesNote(em, Settlements.Of(em, sp.Min), s.Item); // Ofícios: qualidade e autor das peças do lugar
                     if (ItemCatalog.IsFood(s.Item) && s.Spoil > 0.6f) Cozy.Border(tile, Cozy.Terracotta, 2f, 0f);
                 }

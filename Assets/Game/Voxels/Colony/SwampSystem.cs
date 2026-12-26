@@ -739,7 +739,7 @@ namespace Hearth.Village
                 if (d > reach || !Combat.Sees(ref w, p.At, c.Position)) continue;
                 float attack = hunter ? SwampCreatureRules.HunterAttack : Druids.Attack(em, p.E, p.Job, p.Iron);
                 attack *= Pieces.GearFactor(em, p.E, weapon: true); // Ofícios: a qualidade da arma
-                c.Health -= Combat.Hit(attack + Alchemy.AttackBonus(em, p.E, living: c.Kind != SwampCreatureKind.Drowned), SwampCreatures.Defense(c.Kind)) * dt;
+                c.Health -= Combat.Hit(attack + (hunter ? 0f : Combat.ArrowBonus(em, p.E)) + Alchemy.AttackBonus(em, p.E, living: c.Kind != SwampCreatureKind.Drowned), SwampCreatures.Defense(c.Kind)) * dt;
                 // H4-4: o veneno de lâmina: o alvo vivo perde 1 de vida por segundo (contado enquanto apanha).
                 if (c.Kind != SwampCreatureKind.Drowned && Alchemy.Active(em, p.E, Potion.BladePoison)) c.Health -= SwampRules.BladePoisonPerSecond * dt;
             }

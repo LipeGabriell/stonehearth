@@ -31,6 +31,9 @@ namespace Hearth.Village
             _ => false,
         };
 
+        /// <summary>A peça que está lá: a porta e o portão de madeira ancestral (H4-5) não queimam.</summary>
+        public static bool Wooden(in MechanicalPart p) => Wooden(p.Kind) && !PartStyles.IsAncient(p.Kind, p.OpeningStyle);
+
         /// <summary>
         /// O ponto único onde a madeira queimada some do mundo (bloco ou peça): o que é árvore, o que
         /// era da vila. A floresta ancestral (H4-5) liga aqui o −20 de Favor por dia quando o que
@@ -88,7 +91,7 @@ namespace Hearth.Village
                 MechanicalPart p = parts[i];
                 bool near = false;
                 for (int k = 0; k < centres.Length; k++) near |= math.cmax(math.abs(p.Anchor.xz - centres[k].xz)) <= radius + PartReach;
-                if (!near || !Wooden(p.Kind)) continue;
+                if (!near || !Wooden(p)) continue;
                 cells.Clear();
                 PartCatalog.Footprint(p.Kind, p.Anchor, p.Orientation, cells);
                 bool hit = false;
@@ -257,7 +260,7 @@ namespace Hearth.Village
                 foreach (Entity e in parts)
                 {
                     MechanicalPart p = em.GetComponentData<MechanicalPart>(e);
-                    if (!Fire.Wooden(p.Kind) || em.HasComponent<BurningPart>(e)) continue;
+                    if (!Fire.Wooden(p) || em.HasComponent<BurningPart>(e)) continue;
                     if (Fire.NearLava(lava.Cells, p, _scratch)) em.AddComponentData(e, new BurningPart { Until = now + LavaRules.BurnSeconds });
                 }
             // O que está no chão numa célula de lava some (pedra, minério, metal e obsidiana ficam).

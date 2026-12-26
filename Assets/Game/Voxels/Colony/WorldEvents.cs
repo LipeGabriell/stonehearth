@@ -44,7 +44,7 @@ namespace Hearth.Village
         public const int FieldPointsPerFrame = 1;
         /// <summary>Cinza num raio de 700 do vulcão por 10 dias; a lavoura cresce pela metade nos 5 primeiros;
         /// o canteiro que ficou sob ela dá a colheita seguinte 25% mais rápido.</summary>
-        public const float AshRadius = 700f, AshDays = 10f, AshSlowDays = 5f, AshGrowth = 0.5f, AshBonus = 1.25f;
+        public const float AshRadius = 700f, AshDays = 10f, AshSlowDays = 5f, AshGrowth = 0.5f, AshBonus = VolcanoRecipes.AshGrowth;
         /// <summary>O céu sob a cinza (número para o céu, que é de outra frente): a luz cai a tanto.</summary>
         public const float AshLight = 0.65f;
         /// <summary>Elementais: até 6 vivos na erupção (3 fora dela); a Ira do dragão vai a 60 no primeiro dia.</summary>

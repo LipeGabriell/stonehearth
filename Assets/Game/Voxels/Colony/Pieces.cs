@@ -35,13 +35,15 @@ namespace Hearth.Village
             _ => 1f,
         };
 
-        /// <summary>O fator da melhor arma (ou armadura) entre as peças que alguém usa.</summary>
-        public static float Best(in DynamicBuffer<Piece> worn, bool weapon)
+        /// <summary>O fator da melhor arma (ou armadura) entre as peças que alguém usa; com a lâmina na mão
+        /// (held), só a dela conta, não a da espada guardada.</summary>
+        public static float Best(in DynamicBuffer<Piece> worn, bool weapon, Item held = default)
         {
             CraftQuality best = CraftQuality.Common;
             for (int i = 0; i < worn.Length; i++)
             {
                 Piece p = worn[i];
+                if (weapon && held != default && p.Item != held) continue;
                 if ((weapon ? CraftQualities.IsWeapon(p.Item) : CraftQualities.IsArmor(p.Item)) && p.Quality > best) best = p.Quality;
             }
             return Factor(best);
@@ -359,6 +361,13 @@ namespace Hearth.Village
             if (c.Count > 0) Pass(em, from, to, c.Item, c.Count);
         }
 
+        /// <summary>Caiu no chão, longe ou perto de casa, o que ele levava na mão: a peça passa ao lugar onde caiu.</summary>
+        public static void Fell(EntityManager em, Entity v, Item item, int n, float3 at)
+        {
+            Entity from = HomeEvenAway(em, v), to = Settlements.Of(em, at);
+            if (from != to) Pass(em, from, to, item, n);
+        }
+
         /// <summary>O que um aldeão usa (arma, armadura, ferramenta do ofício, ferramenta de ferro).</summary>
         public static int Worn(EntityManager em, Entity v, Item item)
         {
@@ -375,7 +384,8 @@ namespace Hearth.Village
                 Equipment g = em.GetComponentData<Equipment>(v);
                 if (item == Item.Helmet && g.Helmet || item == Item.Vest && g.Vest || item == Item.ScaleArmor && g.Scales
                     || item == Item.ScaleVest && g.ScaleVest || item == Item.FurCoat && g.Coat || item == Item.SalamanderSuit && g.Suit
-                    || item == Item.Longbow && g.Longbow || item == Item.HerbMask && g.Mask || item == Item.StarBlade && g.StarBlade) n++;
+                    || item == Item.Longbow && g.Longbow || item == Item.HerbMask && g.Mask || item == Item.StarBlade && g.StarBlade
+                    || item == Item.BlackSword && g.BlackSword) n++;
             }
             // O farnel (a refeição levada para o trabalho ou para a viagem).
             if (em.HasComponent<Lunch>(v))
@@ -437,6 +447,17 @@ namespace Hearth.Village
             if (home == Entity.Null) home = Settlements.Of(em, em.GetComponentData<VillagerBody>(villager).Position);
             int excess = Count(em, villager, item) - Worn(em, villager, item);
             if (excess > 0) Move(em, villager, home, item, excess, best: true);
+        }
+
+        /// <summary>Largou onde está o que não usa mais: as peças ficam no assentamento daquele lugar.</summary>
+        public static void Shed(EntityManager em, Entity villager)
+        {
+            Entity place = Settlements.Of(em, em.GetComponentData<VillagerBody>(villager).Position);
+            foreach (Piece p in Of(em, villager))
+            {
+                int excess = Count(em, villager, p.Item) - Worn(em, villager, p.Item);
+                if (excess > 0) Move(em, villager, place, p.Item, excess, best: true);
+            }
         }
 
         /// <summary>O aldeão levou n de uma comida no farnel: as melhores peças dela vão com ele.</summary>
@@ -516,7 +537,8 @@ namespace Hearth.Village
         public static float GearFactor(EntityManager em, Entity v, bool weapon)
         {
             if (!Has(em, v)) return 1f;
-            return GearQuality.Best(em.GetBuffer<Piece>(v, true), weapon);
+            Item held = weapon && em.HasComponent<Equipment>(v) ? Combat.BladeOf(em.GetComponentData<Villager>(v).Profession, em.GetComponentData<Equipment>(v)) : default;
+            return GearQuality.Best(em.GetBuffer<Piece>(v, true), weapon, held);
         }
 
         /// <summary>

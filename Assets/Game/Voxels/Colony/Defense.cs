@@ -235,6 +235,10 @@ namespace Hearth.Village
         public bool ScaleVest;
         /// <summary>H4-7: a lâmina estelar do Guarda (ataque 6,5); não se gasta.</summary>
         public bool StarBlade;
+        /// <summary>H4-6: a espada de aço negro do Guarda (ataque 5,5), no lugar da de ferro.</summary>
+        public bool BlackSword;
+        /// <summary>H4-6: a flecha de obsidiana do Arqueiro (+1 de ataque): gasta no ataque de vila em que lutou.</summary>
+        public bool ObsidianArrow;
     }
 
     /// <summary>The numbers of the fights.</summary>
@@ -269,8 +273,47 @@ namespace Hearth.Village
             Professions.Fights(p) ? Reach(p, better) : Druids.Fights(em, v) ? MeleeReach : Militia.Reach(Militia.Of(em, v).Weapon);
 
         public static float AttackOf(EntityManager em, Entity v, Profession p, bool better) =>
-            Professions.Fights(p) ? (p == Profession.Guard && Meteors.HasStarBlade(em, v) ? WorldEventRules.StarBladeAttack : Attack(p, better)) // H4-7: a lâmina estelar
+            Professions.Fights(p) ? Armed(em, v, p, better)
             : Druids.Fights(em, v) ? Druids.Attack(em, v, p, better) : Militia.Attack(em, v);
+
+        /// <summary>O ataque do ofício com a arma que ele tem: a lâmina estelar (H4-7) ou a espada de aço negro
+        /// (H4-6). A conta de toda luta: isto, vezes a qualidade da arma (Pieces.GearFactor), mais o que soma
+        /// (ArrowBonus, óleo, traços).</summary>
+        public static float Armed(Profession p, bool better, in Equipment gear) =>
+            p == Profession.Guard && gear.StarBlade ? WorldEventRules.StarBladeAttack
+            : p == Profession.Guard && gear.BlackSword ? VolcanoRecipes.BlackSwordAttack
+            : Attack(p, better);
+
+        /// <summary>A lâmina que o Guarda usa no lugar da espada (default: a do ofício).</summary>
+        public static Item BladeOf(Profession p, in Equipment gear) =>
+            p != Profession.Guard ? default : gear.StarBlade ? Item.StarBlade : gear.BlackSword ? Item.BlackSword : default;
+
+        /// <summary>H4-6: o que a flecha de obsidiana soma ao ataque do Arqueiro.</summary>
+        public static float ArrowBonus(Profession p, in Equipment gear) => p == Profession.Archer && gear.ObsidianArrow ? VolcanoRecipes.ArrowAttack : 0f;
+
+        public static float ArrowBonus(EntityManager em, Entity v) =>
+            em.HasComponent<Equipment>(v) ? ArrowBonus(em.GetComponentData<Villager>(v).Profession, em.GetComponentData<Equipment>(v)) : 0f;
+
+        public static float Armed(EntityManager em, Entity v, Profession p, bool better) =>
+            Armed(p, better, em.HasComponent<Equipment>(v) ? em.GetComponentData<Equipment>(v) : default);
+
+        /// <summary>Tem lâmina melhor que a espada de ferro (não vai buscar a de ferro).</summary>
+        public static bool HasBlade(EntityManager em, Entity v)
+        {
+            if (!em.HasComponent<Equipment>(v)) return false;
+            Equipment gear = em.GetComponentData<Equipment>(v);
+            return (gear.BlackSword || gear.StarBlade) && em.GetComponentData<Villager>(v).Profession == Profession.Guard;
+        }
+
+        /// <summary>H4-6: o ataque à vila acabou: quem lutou com a flecha de obsidiana gastou uma.</summary>
+        public static void SpendArrow(EntityManager em, Entity v)
+        {
+            if (!em.HasComponent<Equipment>(v)) return;
+            Equipment gear = em.GetComponentData<Equipment>(v);
+            if (!gear.ObsidianArrow || em.GetComponentData<Villager>(v).Profession != Profession.Archer) return;
+            gear.ObsidianArrow = false;
+            em.SetComponentData(v, gear);
+        }
 
         /// <summary>The siege engines: how far they reach (the catapult also not too near) and how hard they hit.</summary>
         public static float EngineReach(PartKind kind) => kind == PartKind.Catapult ? 16f : 12f;
@@ -576,7 +619,7 @@ namespace Hearth.Village
         }
 
         /// <summary>
-        /// A villager dies: what they carried drops where they were, their bed and their place as
+        /// A villager dies: what they carried, their tools and gear drop where they were (Belongings), their bed and their place as
         /// mayor are free, a partner is widowed, things they had claimed are let go, and the whole
         /// village mourns for days. Then they are gone.
         /// </summary>
@@ -591,8 +634,14 @@ namespace Hearth.Village
             {
                 ExtraLoad.Unload(em, v, at);
                 Carrying c = em.GetComponentData<Carrying>(v);
-                if (c.Count > 0) StockpileOps.Drop(em, c.Item, c.Count, at);
+                if (c.Count > 0)
+                {
+                    StockpileOps.Drop(em, c.Item, c.Count, at);
+                    em.SetComponentData(v, new Carrying());
+                    Pieces.Fell(em, v, c.Item, c.Count, at); // Ofícios: o registro fica onde caiu
+                }
             }
+            Belongings.Leave(em, v); // a ferramenta do ofício, as armas e a roupa: no chão, ou com o grupo em viagem
             using (var q = em.CreateEntityQuery(typeof(BedOwner)))
             using (var beds = q.ToEntityArray(Allocator.Temp))
                 foreach (Entity bed in beds)
@@ -1604,7 +1653,7 @@ namespace Hearth.Village
                     float d = math.distance(f.at, r.Position);
                     if (!_rangedFighter[fi] && d <= Combat.HoldReach && !presses) engaged = true; // held by the guard coming at it
                     if (_aim[fi] != index) continue;
-                    r.Health -= Combat.Hit(Combat.AttackOf(em, f.v, f.p, _better[fi]) * Pieces.GearFactor(em, f.v, weapon: true) + VillagerTraits.OrcAttack(em.GetComponentData<Villager>(f.v)) + Alchemy.AttackBonus(em, f.v, living: true), War.RaiderDefense(em, e, r.Kind)) * dt;
+                    r.Health -= Combat.Hit(Combat.AttackOf(em, f.v, f.p, _better[fi]) * Pieces.GearFactor(em, f.v, weapon: true) + Combat.ArrowBonus(em, f.v) + VillagerTraits.OrcAttack(em.GetComponentData<Villager>(f.v)) + Alchemy.AttackBonus(em, f.v, living: true), War.RaiderDefense(em, e, r.Kind)) * dt;
                     if (!Professions.Fights(f.p) && Militia.Fights(em, f.v)) Militia.Practise(em, f.v, dt, Settlements.HomeOf(em, f.v)); // H2-6: aprende como guarda
                     r.StruckBy = f.v;
                     hurt = true;

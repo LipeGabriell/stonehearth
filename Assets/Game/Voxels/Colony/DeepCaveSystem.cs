@@ -520,7 +520,7 @@ namespace Hearth.Village
                     if (p.Down || !awake) continue;
                     float reach = p.Job == Profession.Trapper ? Combat.BowReach : Professions.Fights(p.Job) ? Combat.Reach(p.Job) : 0f;
                     if (reach <= 0f || d > reach || !Combat.Sees(ref w, p.At, c.Position)) continue;
-                    float attack = (p.Job == Profession.Trapper ? 1.5f : Combat.Attack(p.Job, p.Iron)) * Pieces.GearFactor(em, p.E, weapon: true) + Alchemy.AttackBonus(em, p.E, living: !sentinel); // H4-2: o óleo não vale na pedra
+                    float attack = (p.Job == Profession.Trapper ? 1.5f : Combat.Armed(em, p.E, p.Job, p.Iron)) * Pieces.GearFactor(em, p.E, weapon: true) + Combat.ArrowBonus(em, p.E) + Alchemy.AttackBonus(em, p.E, living: !sentinel); // H4-2: o óleo não vale na pedra
                     c.Health -= Combat.Hit(attack, sentinel ? CaveRules.SentinelDefense : CaveRules.CrawlerDefense) * dt;
                     if (reach > Combat.MeleeReach + 0.5f) { shot = true; shooter = p.At; }
                 }

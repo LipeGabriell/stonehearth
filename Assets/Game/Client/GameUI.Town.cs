@@ -417,6 +417,7 @@ namespace Hearth.Client
         {
             Item.Axe, Item.Pickaxe, Item.Hoe, Item.Saw, Item.Ladle, Item.IronPickaxe, Item.IronAxe, Item.WoodenSword, Item.Sword, Item.Hammer, Item.Chisel,
             Item.FishingRod, Item.Crook, Item.Snare, Item.Bow, Item.Shield, Item.Helmet, Item.Vest, Item.Wheelbarrow,
+            Item.BlackPickaxe, Item.BlackAxe, Item.BlackSword, Item.ObsidianArrow,
         };
 
         static int StockCategory(Item item) =>
@@ -489,7 +490,7 @@ namespace Hearth.Client
                     Label count = Cozy.Txt(n.ToString(), 12f, n > 0 ? Cozy.Creme : Cozy.Telha);
                     count.pickingMode = PickingMode.Ignore;
                     slot.Add(count);
-                    slot.tooltip = $"{ItemCatalog.Name(item)}: {n}\n" + (pinned ? "Fixado ao lado do relógio · clique para tirar" : "Clique para fixar ao lado do relógio");
+                    slot.tooltip = $"{ItemCatalog.Name(item)}: {n}\n" + (ToolNote(item).Length > 0 ? Capital(ToolNote(item)) + "\n" : "") + (pinned ? "Fixado ao lado do relógio · clique para tirar" : "Clique para fixar ao lado do relógio");
                     grid.Add(slot);
                 }
                 if (shown == 0) grid.Add(Cozy.Txt(_stockSearch.Length > 0 ? "Nenhum item encontrado." : "Nenhum item nesta categoria.", 12f, Cozy.CremeSuave));

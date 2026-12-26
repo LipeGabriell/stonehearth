@@ -463,6 +463,24 @@ namespace Hearth.Voxels.Tests
             Assert.AreEqual(40, Colony.Stock(_em).Get(Item.Log), "one log came back for twenty-four blocks");
         }
 
+        /// <summary>H4-5 e H4-6: os blocos de obsidiana e de madeira ancestral, pelo que custam.</summary>
+        [TestCase(BlockIds.Obsidian, Item.Obsidian)]
+        [TestCase(BlockIds.AncientPlanks, Item.AncientLog)]
+        public void ObsidianAndAncientWoodBlocks_AreBuiltFromTheirOwnMaterial(ushort block, Item item)
+        {
+            Colony.SetStock(_em, new ColonyStock { Log = 5, Stone = 5 });
+            var cells = new System.Collections.Generic.List<int3>();
+            for (int x = 30; x < 35; x++) cells.Add(new int3(x, Floor, 24));
+            Assert.IsTrue(ConstructionApi.SubmitBlocks(_em, cells, block, out Entity site).Ok);
+            Tick(60);
+            Assert.AreNotEqual(SiteStatus.Complete, _em.GetComponentData<ConstructionSite>(site).Status, "sem o material, espera");
+            Colony.AddToStock(_em, item, 1);
+            Tick(60);
+            Assert.AreEqual(SiteStatus.Complete, _em.GetComponentData<ConstructionSite>(site).Status);
+            Assert.AreEqual(block, Block(cells[0]));
+            Assert.AreEqual(0, Colony.Stock(_em).Get(item), "uma unidade para os cinco");
+        }
+
         [Test]
         public void FiveBricks_TakeOneStone_AndABlockInMidAirIsRefused()
         {

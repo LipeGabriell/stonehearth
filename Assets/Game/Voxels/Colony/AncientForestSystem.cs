@@ -444,14 +444,20 @@ namespace Hearth.Village
             }
             if (fail != null)
             {
+                byte staff = s.RiteStaff;
+                if (staff == Druids.FromTree) s.StaffsKept++;
+                s.RiteStaff = 0;
                 s.RiteId = 0;
                 s.RiteRetryFrom = now + ForestRules.RiteRetryDays * WorldTime.DayLength;
                 AncientForests.Set(em, s);
                 if (v != Entity.Null && em.Exists(v))
                 {
                     if (em.HasComponent<InRite>(v)) em.RemoveComponent<InRite>(v);
-                    StockpileOps.Drop(em, Item.AncientLog, ForestRules.StaffLogs, em.GetComponentData<VillagerBody>(v).Feet);
+                    int3 feet = em.GetComponentData<VillagerBody>(v).Feet;
+                    if (staff == Druids.FromStock) { StockpileOps.Drop(em, Item.DruidStaff, 1, feet); Druids.StaffFell(em); }
+                    else if (staff == 0) StockpileOps.Drop(em, Item.AncientLog, ForestRules.StaffLogs, feet);
                 }
+                else if (staff == Druids.FromStock) Druids.KeepStaff(em); // não há mais quem o segure: volta à árvore-mãe
                 ColonyLog.Post(em, $"O rito do Druida falhou: {fail}. Pode ser tentado de novo em {ForestRules.RiteRetryDays:0} dias.", MessageKind.Danger, map.Forest.Spirit);
                 return;
             }
@@ -459,6 +465,7 @@ namespace Hearth.Village
             em.RemoveComponent<InRite>(v);
             Druids.Make(em, v);
             s.RiteId = 0;
+            s.RiteStaff = 0;
             s.DruidId = em.GetComponentData<Villager>(v).Id;
             AncientForests.Set(em, s);
             ColonyLog.Post(em, $"{em.GetComponentData<Villager>(v).Name} é o Druida da floresta ancestral. Recebeu o cajado.", MessageKind.Goal, map.Forest.Spirit, v);
@@ -471,11 +478,19 @@ namespace Hearth.Village
             ForestState s = AncientForests.Of(em);
             if (why == null && s.Favor < ForestRules.DruidFrom) why = $"pede Favor {ForestRules.DruidFrom}";
             if (why == null && food < ForestRules.RiteFood) why = $"pede {ForestRules.RiteFood} de comida levada";
-            if (why == null && !Trade.TakeFromStock(em, Item.AncientLog, ForestRules.StaffLogs)) why = $"faltam {ForestRules.StaffLogs} toras ancestrais";
+            byte staff = 0;
+            if (why == null)
+            {
+                // O cajado de quem veio antes, se há; senão, um novo, das toras.
+                if (s.StaffsKept > 0) { s.StaffsKept--; staff = Druids.FromTree; }
+                else if (Trade.TakeFromStock(em, Item.DruidStaff, 1)) staff = Druids.FromStock;
+            }
+            if (why == null && staff == 0 && !Trade.TakeFromStock(em, Item.AncientLog, ForestRules.StaffLogs)) why = $"faltam {ForestRules.StaffLogs} toras ancestrais";
             if (why != null) return false;
             s.RiteId = em.GetComponentData<Villager>(v).Id;
             s.RiteStart = now;
             s.RiteFood = food;
+            s.RiteStaff = staff;
             AncientForests.Set(em, s);
             var rite = new InRite { Start = now, HealthAtStart = em.GetComponentData<VillagerNeeds>(v).Health };
             if (em.HasComponent<InRite>(v)) em.SetComponentData(v, rite);
@@ -499,6 +514,7 @@ namespace Hearth.Village
             AncientSaplings.GroveBack(em);
             // Morto o Druida: outro só depois de 20 dias.
             if (!em.HasComponent<ForestState>(colony)) return;
+            Druids.StaffHome(em, now);
             ForestState s = em.GetComponentData<ForestState>(colony);
             if (s.DruidId != 0 && Druids.Find(em, s.DruidId) == Entity.Null)
             {
@@ -641,7 +657,7 @@ namespace Hearth.Village
                 float reach = druid ? Combat.MeleeReach : Combat.Reach(p.Job);
                 if (d > reach || !Combat.Sees(ref w, p.At, c.Position)) continue;
                 if (!c.Awake && !c.Pact) continue;
-                c.Health -= Combat.Hit(Druids.Attack(em, p.E, p.Job, p.Iron) * Pieces.GearFactor(em, p.E, weapon: true) + Alchemy.AttackBonus(em, p.E, living: true), ForestRules.GuardianDefense) * dt;
+                c.Health -= Combat.Hit(Druids.Attack(em, p.E, p.Job, p.Iron) * Pieces.GearFactor(em, p.E, weapon: true) + Combat.ArrowBonus(em, p.E) + Alchemy.AttackBonus(em, p.E, living: true), ForestRules.GuardianDefense) * dt;
                 if (!c.Pact) { c.HurtBy = p.E; c.LastHurt = now; }
             }
         }

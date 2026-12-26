@@ -417,7 +417,7 @@ namespace Hearth.Village
                     foreach (Entity e in parts)
                     {
                         MechanicalPart p = em.GetComponentData<MechanicalPart>(e);
-                        if (!Fire.Wooden(p.Kind)) continue;
+                        if (!Fire.Wooden(p)) continue;
                         int d = LavaDistance(lava.Cells, p.Anchor, LavaRules.HouseFireReach);
                         if (d == int.MaxValue) continue;
                         Lines.Add(new Bottleneck

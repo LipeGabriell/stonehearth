@@ -518,7 +518,7 @@ namespace Hearth.Village
             if (task.Kind is TaskKind.Mine or TaskKind.Chop && EntityManager.HasComponent<ToolGrade>(v))
             {
                 ToolGrade tools = EntityManager.GetComponentData<ToolGrade>(v);
-                if (task.Kind == TaskKind.Mine ? tools.IronPickaxe : tools.IronAxe) iron = Professions.IronToolSpeed;
+                iron = tools.Speed(task.Kind == TaskKind.Mine); // H4-6: e a de aço negro
             }
             float dark = InTheDark(v, villager) ? Lighting.DarkFactor : 1f;
             // H4-1: na caverna a noite não conta; conta o claro (vela, lamparina, cristal) ou o escuro.

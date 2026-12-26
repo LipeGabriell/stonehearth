@@ -82,6 +82,8 @@ namespace Hearth.Village
             public double sawWhiteDeer = double.MinValue; public bool longbow;
             /// <summary>H4-7: a lâmina estelar do Guarda.</summary>
             public bool starBlade;
+            /// <summary>H4-6: a espada e as ferramentas de aço negro; a flecha de obsidiana.</summary>
+            public bool blackSword, obsidianArrow, blackPickaxe, blackAxe, pickaxe, axe;
             /// <summary>H4-4: o Miasma (-1: nunca entrou), a última conta, se estava dentro; a máscara e o que resta; o colete de
             /// escamas; o veneno de aranha (até quando); o puxão do sapo; o trato com a bruxa pendente (-1: nenhum).</summary>
             public float miasma = -1f; public double miasmaSince; public bool miasmaInside, mask, scaleVest; public float maskLeft;
@@ -108,6 +110,8 @@ namespace Hearth.Village
             public int titlesTold;
             /// <summary>A craftsman lent by a clan: when they go home (0 for a villager of the village).</summary>
             public double lentUntil;
+            /// <summary>O que traz de quem morreu na viagem, com o registro de cada peça.</summary>
+            public List<PiecesSave.LoadDto> comradeGear = new List<PiecesSave.LoadDto>();
             /// <summary>Mood samples for the trend arrow (0 in older saves: the arrow starts steady).</summary>
             public float moodHourAgo, moodLastSample; public double moodSampledAt;
             /// <summary>H3-4: titles and marks (bits), a strong tradition, the main stats (a child's come from the parents).</summary>
@@ -641,7 +645,8 @@ namespace Hearth.Village
                 vd.ringWedding = rings.Wedding; vd.ringsKept = rings.Kept;
                 vd.childAge = em.HasComponent<Child>(e) ? em.GetComponentData<Child>(e).AgeDays : -1f;
                 if (em.HasComponent<Equipment>(e)) { vd.helmet = em.GetComponentData<Equipment>(e).Helmet; vd.vest = em.GetComponentData<Equipment>(e).Vest; vd.coat = em.GetComponentData<Equipment>(e).Coat; vd.suit = em.GetComponentData<Equipment>(e).Suit; vd.scales = em.GetComponentData<Equipment>(e).Scales; vd.longbow = em.GetComponentData<Equipment>(e).Longbow;
-                    vd.mask = em.GetComponentData<Equipment>(e).Mask; vd.maskLeft = em.GetComponentData<Equipment>(e).MaskLeft; vd.scaleVest = em.GetComponentData<Equipment>(e).ScaleVest; vd.starBlade = em.GetComponentData<Equipment>(e).StarBlade; }
+                    vd.mask = em.GetComponentData<Equipment>(e).Mask; vd.maskLeft = em.GetComponentData<Equipment>(e).MaskLeft; vd.scaleVest = em.GetComponentData<Equipment>(e).ScaleVest; vd.starBlade = em.GetComponentData<Equipment>(e).StarBlade;
+                    vd.blackSword = em.GetComponentData<Equipment>(e).BlackSword; vd.obsidianArrow = em.GetComponentData<Equipment>(e).ObsidianArrow; }
                 // H4-4: o Miasma, o veneno, o puxão e o trato com a bruxa.
                 if (em.HasComponent<Miasma>(e)) { Miasma mi = em.GetComponentData<Miasma>(e); vd.miasma = mi.Value; vd.miasmaSince = mi.Since; vd.miasmaInside = mi.Inside; }
                 if (em.HasComponent<SpiderPoison>(e)) vd.poisonUntil = em.GetComponentData<SpiderPoison>(e).Until;
@@ -694,11 +699,17 @@ namespace Hearth.Village
                     vd.assaultHealth = a.LastHealth;
                 }
                 if (em.HasComponent<Lent>(e)) vd.lentUntil = em.GetComponentData<Lent>(e).Until;
+                if (em.HasBuffer<ComradeGear>(e))
+                    foreach (ComradeGear g in em.GetBuffer<ComradeGear>(e, true)) vd.comradeGear.Add(new PiecesSave.LoadDto(g));
                 if (em.HasComponent<ToolGrade>(e))
                 {
                     ToolGrade tools = em.GetComponentData<ToolGrade>(e);
                     vd.ironPickaxe = tools.IronPickaxe;
                     vd.ironAxe = tools.IronAxe;
+                    vd.blackPickaxe = tools.BlackPickaxe;
+                    vd.blackAxe = tools.BlackAxe;
+                    vd.pickaxe = tools.Pickaxe;
+                    vd.axe = tools.Axe;
                 }
                 if (em.HasComponent<TradeExperience>(e))
                     foreach (ushort xp in em.GetComponentData<TradeExperience>(e).ByProfession) vd.xpBy.Add(xp);
@@ -1227,8 +1238,8 @@ namespace Hearth.Village
                 if (v.partner != 0) em.AddComponentData(e, new Family { PartnerId = v.partner, HappyDays = v.happyDays, Children = v.children });
                 Rings.Set(em, e, new FamilyRings { Wedding = (byte)v.ringWedding, Kept = (byte)v.ringsKept });
                 if (v.childAge >= 0f) em.AddComponentData(e, new Child { AgeDays = v.childAge });
-                if (v.helmet || v.vest || v.coat || v.suit || v.scales || v.longbow || v.mask || v.scaleVest || v.starBlade)
-                    em.AddComponentData(e, new Equipment { Helmet = v.helmet, Vest = v.vest, Coat = v.coat, Suit = v.suit, Scales = v.scales, Longbow = v.longbow, Mask = v.mask, MaskLeft = v.maskLeft, ScaleVest = v.scaleVest, StarBlade = v.starBlade });
+                if (v.helmet || v.vest || v.coat || v.suit || v.scales || v.longbow || v.mask || v.scaleVest || v.starBlade || v.blackSword || v.obsidianArrow)
+                    em.AddComponentData(e, new Equipment { Helmet = v.helmet, Vest = v.vest, Coat = v.coat, Suit = v.suit, Scales = v.scales, Longbow = v.longbow, Mask = v.mask, MaskLeft = v.maskLeft, ScaleVest = v.scaleVest, StarBlade = v.starBlade, BlackSword = v.blackSword, ObsidianArrow = v.obsidianArrow });
                 if (v.miasma >= 0f) em.AddComponentData(e, new Miasma { Value = v.miasma, Since = v.miasmaSince, Inside = v.miasmaInside });
                 if (v.poisonUntil > 0) em.AddComponentData(e, new SpiderPoison { Until = v.poisonUntil });
                 if (v.tonguedUntil > 0) em.AddComponentData(e, new Tongued { Until = v.tonguedUntil });
@@ -1302,9 +1313,14 @@ namespace Hearth.Village
                 if (v.meals != null)
                     foreach (int m in v.meals) em.GetBuffer<MealMemory>(e).Add(new MealMemory { Food = (Item)m });
                 em.SetComponentData(e, new MealBuff { Kind = (BuffKind)v.buff, Until = v.buffUntil });
-                var tools = new ToolGrade { IronPickaxe = v.ironPickaxe, IronAxe = v.ironAxe };
+                var tools = new ToolGrade { IronPickaxe = v.ironPickaxe, IronAxe = v.ironAxe, BlackPickaxe = v.blackPickaxe, BlackAxe = v.blackAxe, Pickaxe = v.pickaxe, Axe = v.axe };
                 em.SetComponentData(e, tools);
                 if (v.lentUntil > 0) em.AddComponentData(e, new Lent { Until = v.lentUntil });
+                if (v.comradeGear != null && v.comradeGear.Count > 0)
+                {
+                    DynamicBuffer<ComradeGear> load = em.AddBuffer<ComradeGear>(e);
+                    foreach (PiecesSave.LoadDto g in v.comradeGear) load.Add(g.Gear());
+                }
                 if (v.xpBy != null && v.xpBy.Count > 0)
                 {
                     var kept = new TradeExperience();

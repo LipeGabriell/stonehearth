@@ -430,7 +430,7 @@ namespace Hearth.Village
             foreach (Entity e in all)
             {
                 MechanicalPart p = em.GetComponentData<MechanicalPart>(e);
-                if (Fire.Wooden(p.Kind)) parts.Add((e, p));
+                if (Fire.Wooden(p)) parts.Add((e, p));
             }
         }
 
