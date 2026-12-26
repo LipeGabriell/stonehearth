@@ -80,10 +80,9 @@ namespace Hearth.Voxels
             if (_owned.WaterChanged.IsCreated) _owned.WaterChanged.Dispose();
             if (_owned.PendingSprings.IsCreated) _owned.PendingSprings.Dispose();
 
-            // As rotas em segundo plano leem o mapa e podem estar no meio da conta (sair para o menu).
-            state.World.GetExistingSystemManaged<Hearth.Village.TravelSystem>()?.FinishPlans();
-            state.World.GetExistingSystemManaged<Hearth.Village.RaidSystem>()?.FinishPlans();
-            // The world map lives on the config entity; this system outlives every reader of it.
+            // The world map lives on the config entity; this system outlives every reader of it. As rotas em
+            // segundo plano também o leem: TravelSystem e RaidSystem as esperam em OnStopRunning, que roda em
+            // todos antes do primeiro OnDestroy (aqui dentro o Entities não deixa perguntar por outro sistema).
             using var maps = state.EntityManager.CreateEntityQuery(typeof(WorldMapData));
             using var mapData = maps.ToComponentDataArray<WorldMapData>(Allocator.Temp);
             foreach (WorldMapData data in mapData)

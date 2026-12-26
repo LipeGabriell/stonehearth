@@ -403,8 +403,8 @@ namespace Hearth.Village
         /// <summary>Testes: a rota de quem cerca fica pronta no mesmo quadro (como TravelSystem.PlanAtOnce).</summary>
         public bool SiegeAtOnce;
 
-        /// <summary>Espera os planos em segundo plano (o mundo vai embora).</summary>
-        internal void FinishPlans()
+        /// <summary>O mundo vai embora (ou os ataques param): espera os planos em segundo plano, que leem o mapa dele.</summary>
+        protected override void OnStopRunning()
         {
             foreach (Siege s in _sieges) s.Pending?.Handle.Complete();
         }
