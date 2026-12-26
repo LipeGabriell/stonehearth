@@ -137,6 +137,19 @@ namespace Hearth.Voxels
 
         public bool IsSea(int i) => Height[i] < SeaLevel;
 
+        /// <summary>A coluna é de mar: a célula dela é, ou (na geração nova) a própria coluna.</summary>
+        public bool IsSeaAt(int2 column)
+        {
+            if (Blocks.Made)
+            {
+                if (math.any(column < 0) || math.any(column >= Blocks.Side)) return false;
+                int i = Blocks.Index(column);
+                return Blocks.Water[i] == SeaWaterTop && Blocks.Ground[i] < SeaLevel - 1;
+            }
+            int2 cell = CellOf(column);
+            return InBounds(cell) && IsSea(Index(cell));
+        }
+
         public bool IsRiver(int i) => Flow[i] >= MinRiverFlow && !IsSea(i) && Downstream[i] >= 0;
 
         /// <summary>River half width in voxels, growing with the water it carries.</summary>

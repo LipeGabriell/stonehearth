@@ -148,7 +148,7 @@ namespace Hearth.Village
             {
                 float a = start + i * (2f * math.PI / n) + r.NextFloat(-0.4f, 0.4f);
                 float2 p = site.Shape.Toward(new float2(math.cos(a), math.sin(a)), WorldEventRules.VentSlope);
-                int y = VolcanoShape.ConeSurface(site, p);
+                int y = VolcanoShape.Ground(site, map, p);
                 var vent = new int3((int)math.floor(p.x), y + 1, (int)math.floor(p.y));
                 vents = Vents(em);
                 vents.Add(new EruptionVent { Cell = vent });
@@ -211,7 +211,8 @@ namespace Hearth.Village
         /// <summary>A altura do relevo para a lava: o cone dentro dele, o mapa geral fora.</summary>
         static float Height(in WorldMap map, in VolcanoSite site, float2 p)
         {
-            if (site.Has && site.Shape.Contains(p)) return VolcanoShape.ConeSurface(site, p);
+            if (site.Has && site.Shape.Contains(p)) return VolcanoShape.Ground(site, map, p);
+            if (map.IsCreated && map.Blocks.Made) return map.Blocks.Ground[map.Blocks.Index((int2)math.floor(p))];
             return map.IsCreated && map.Height.IsCreated ? map.HeightAt(p) : 0f;
         }
 

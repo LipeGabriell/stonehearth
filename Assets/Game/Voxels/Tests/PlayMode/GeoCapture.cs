@@ -53,7 +53,7 @@ namespace Hearth.Voxels.Tests
         struct Spot { public string Name; public float2 At; public float Yaw, Pitch, Distance; }
 
         [UnityTest, Timeout(3600000)]
-        public IEnumerator Views([Values(6L, 20L, 3L)] long seed, [Values(TerrainStyles.Geo, TerrainStyles.Highlands)] byte style)
+        public IEnumerator Views([Values(3L, 6L, 20L)] long seed, [Values(TerrainStyles.Geo, TerrainStyles.Highlands)] byte style)
         {
             GameBootstrap.AutoStartSeed = seed;
             GameBootstrap.AutoStartStyle = style;
@@ -213,6 +213,45 @@ namespace Hearth.Voxels.Tests
             Nearest("10-borda-pantano", (x, z) => Edge(x, z, c => c.Swamp != 0, c => c.Swamp == 0 && !c.HasWater), 30f, 100f, (x, z) => Toward(x, z, c => c.Swamp != 0));
             Nearest("11-borda-floresta", (x, z) => Edge(x, z, c => c.Mossy, c => !c.Mossy && !c.HasWater), 30f, 110f, (x, z) => Toward(x, z, c => c.Mossy));
             Nearest("12-vulcao", (x, z) => Edge(x, z, c => c.Volcano == VolcanoShape.Ring, c => c.Volcano == 0 && !c.HasWater), 16f, 190f, (x, z) => Toward(x, z, c => c.Volcano >= VolcanoShape.Cone));
+            // O que cada lugar tem dentro.
+            WorldMap map = ctx.Map;
+            void From(string name, float2 at, float2 look, float pitch, float distance) =>
+                spots.Add(new Spot { Name = name, At = at, Yaw = math.degrees(math.atan2(look.x, look.y)), Pitch = pitch, Distance = distance });
+            if (map.Volcano.Has)
+            {
+                From("14-cratera", map.Volcano.Centre, map.Volcano.Notch, 38f, 120f);
+                float3 mouth = map.Volcano.Tunnels[0].A;
+                From("15-boca-do-ninho", mouth.xz, math.normalizesafe(map.Volcano.Centre - mouth.xz), 14f, 40f);
+            }
+            if (map.Swamp.Exists) From("16-coracao-do-pantano", map.Swamp.HeartCentre, new float2(0.4f, 1f), 26f, 60f);
+            if (map.Forest.Exists) From("17-arvore-mae", (float2)map.Forest.Spirit.xz, new float2(1f, 0.3f), 18f, 80f);
+            if (map.Massif.Has) From("18-toca", (float2)map.Massif.DenMouth.xz, math.normalizesafe((float2)(map.Massif.Den.xz - map.Massif.DenMouth.xz)), 18f, 45f);
+            int town = 0;
+            foreach (PlanPlace q in map.Plan)
+                if (q.IsTown && town++ < 2) From($"{18 + town}-vila-{town}", q.Centre, math.normalizesafe(q.Centre - home), 32f, 110f);
+            foreach (Cavern cave in map.Caverns)
+                if (cave.SkyRadius > 0f) { From("21-claraboia", cave.Skylight, new float2(1f, 1f), 45f, 45f); break; }
+            if (map.Blocks.Made)
+            {
+                // A estrada a meio caminho da primeira vila.
+                foreach (PlanPlace q in map.Plan)
+                {
+                    if (!q.IsTown) continue;
+                    float2 half = math.lerp(home, q.Centre, 0.6f);
+                    float least = float.MaxValue;
+                    float2 best = half;
+                    for (int z = -90; z <= 90; z++)
+                    for (int x = -90; x <= 90; x++)
+                    {
+                        float2 c = half + new float2(x, z);
+                        if (!map.Blocks.IsRoad(map.Blocks.Index((int2)c)) || math.lengthsq(new float2(x, z)) >= least) continue;
+                        least = math.lengthsq(new float2(x, z));
+                        best = c;
+                    }
+                    From("22-estrada", best, math.normalizesafe(q.Centre - home), 24f, 70f);
+                    break;
+                }
+            }
             return spots;
         }
 

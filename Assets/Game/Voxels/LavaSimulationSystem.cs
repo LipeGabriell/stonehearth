@@ -324,8 +324,7 @@ namespace Hearth.Voxels
         public bool IsSea(int3 voxel)
         {
             if (voxel.y > WorldMap.SeaWaterTop) return false;
-            int2 cell = WorldMap.CellOf(voxel.xz);
-            return Map.InBounds(cell) && Map.IsSea(Map.Index(cell));
+            return Map.IsSeaAt(voxel.xz);
         }
 
         public byte Get(int3 voxel) => Cells.TryGetValue(voxel, out LavaCell c) ? c.Amount : (byte)0;
@@ -454,8 +453,7 @@ namespace Hearth.Voxels
         bool IsSea(int3 voxel)
         {
             if (voxel.y > WorldMap.SeaWaterTop) return false;
-            int2 cell = WorldMap.CellOf(voxel.xz);
-            return Map.InBounds(cell) && Map.IsSea(Map.Index(cell));
+            return Map.IsSeaAt(voxel.xz);
         }
 
         static int3 Face(int d) => d switch
