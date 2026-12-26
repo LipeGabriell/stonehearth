@@ -44,6 +44,8 @@ namespace Hearth.Village
         public int Rolled;
         /// <summary>O cartógrafo morreu: o grupo volta já, e as regiões não ficam conhecidas.</summary>
         public bool Lost;
+        /// <summary>EXTRA-4: chamada de volta pelo jogador: volta sem achados, com o caminho andado no mapa.</summary>
+        public bool CalledBack;
         public uint Seed;
         /// <summary>O que aconteceu (para a entrada do diário na volta).</summary>
         public FixedString512Bytes Story;
@@ -376,6 +378,36 @@ namespace Hearth.Village
             return false;
         }
 
+        /// <summary>
+        /// EXTRA-4: chamada de volta na estrada. As regiões da rota até ali ficam para o mapa; o que já
+        /// tivesse sido achado no destino fica por lá (a exploração não acabou).
+        /// </summary>
+        internal static void CalledBack(EntityManager em, Entity group)
+        {
+            Entity party = Entity.Null;
+            using (var q = em.CreateEntityQuery(typeof(ExpeditionParty)))
+            using (var all = q.ToEntityArray(Allocator.Temp))
+                foreach (Entity p in all) if (GroupOf(em, p) == group) { party = p; break; }
+            if (party == Entity.Null) return;
+            ExpeditionParty e = em.GetComponentData<ExpeditionParty>(party);
+            e.CalledBack = true;
+            em.SetComponentData(party, e);
+            DynamicBuffer<ExpeditionMember> members = em.GetBuffer<ExpeditionMember>(party);
+            for (int i = 0; i < members.Length; i++)
+            {
+                ExpeditionMember m = members[i];
+                m.Count = 0;
+                members[i] = m;
+            }
+            if (e.ExploreUntil > 0) return; // chegou: as da rota inteira já estão anotadas
+            var set = new HashSet<int2>();
+            int lead = (int)em.GetComponentData<TravelGroup>(group).Progress;
+            DynamicBuffer<TravelStep> route = em.GetBuffer<TravelStep>(group, true);
+            for (int i = 0; i <= lead && i < route.Length; i++) set.Add(Regions.Of(route[i].Cell.xz));
+            DynamicBuffer<ExpeditionRegion> seen = em.GetBuffer<ExpeditionRegion>(party);
+            foreach (int2 r in set) seen.Add(new ExpeditionRegion { Region = r });
+        }
+
         // ------------------------------------------------------------------ a cada instante
 
         /// <summary>Perigos por dia fora, a chegada em casa e o fim da expedição (VillagerSystem, a cada quadro).</summary>
@@ -408,7 +440,7 @@ namespace Hearth.Village
                     if (v != Entity.Null && em.HasComponent<OnJourney>(v)) walking = true;
                 }
                 if (walking) continue;
-                if (e.ExploreUntil <= 0 && !e.Lost)
+                if (e.ExploreUntil <= 0 && !e.Lost && !e.CalledBack)
                 {
                     ColonyLog.Post(em, "A expedição não partiu.", MessageKind.Villager, e.Home);
                     em.DestroyEntity(party);
@@ -559,8 +591,11 @@ namespace Hearth.Village
                 if (m.Dead) continue;
                 Entity v = ColonyLog.Find(em, m.Id);
                 if (v == Entity.Null) continue;
-                Deeds.Add(em, v, DeedKind.Explored);
-                Marks.OnExpeditionReturned(em, v); // H3-4: three make them Travelled
+                if (!e.CalledBack)
+                {
+                    Deeds.Add(em, v, DeedKind.Explored);
+                    Marks.OnExpeditionReturned(em, v); // H3-4: three make them Travelled
+                }
                 Thoughts.Add(em, v, ThoughtKind.ReturnedFromJourney, now);
                 if (m.Count <= 0) continue;
                 piles++;
@@ -577,7 +612,7 @@ namespace Hearth.Village
                 em.SetComponentData(v, new Carrying { Item = m.Find, Count = m.Count, UnitCost = ItemCatalog.Value(m.Find) });
             }
             string story = e.Story.ToString();
-            string text = $"A expedição voltou com {piles} {(piles == 1 ? "pilha" : "pilhas")}" + (brought.Count > 0 ? ": " + string.Join(", ", brought) : "") + "."
+            string text = (e.CalledBack ? "A expedição chamada de volta chegou" : $"A expedição voltou com {piles} {(piles == 1 ? "pilha" : "pilhas")}") + (brought.Count > 0 ? ": " + string.Join(", ", brought) : "") + "."
                 + (string.IsNullOrEmpty(story) ? "" : " " + story + ".")
                 + (cartographerBack ? " As regiões do caminho ficaram no mapa." : " Sem o cartógrafo, nada ficou no mapa.");
             ColonyLog.Post(em, text, MessageKind.Villager, e.Home, e.Cartographer);
@@ -654,7 +689,7 @@ namespace Hearth.Village
             public int cartographer, towardX, towardZ, rolled;
             public GameSave.V3 home, destination;
             public double left, exploreUntil;
-            public bool lost;
+            public bool lost, calledBack;
             public uint seed;
             public string story;
             public List<MemberSave> members = new List<MemberSave>();
@@ -673,7 +708,7 @@ namespace Hearth.Village
                 {
                     cartographer = e.Cartographer, towardX = e.Toward.x, towardZ = e.Toward.y, rolled = e.Rolled,
                     home = new GameSave.V3(e.Home), destination = new GameSave.V3(e.Destination),
-                    left = e.Left, exploreUntil = e.ExploreUntil, lost = e.Lost, seed = e.Seed, story = e.Story.ToString(),
+                    left = e.Left, exploreUntil = e.ExploreUntil, lost = e.Lost, calledBack = e.CalledBack, seed = e.Seed, story = e.Story.ToString(),
                 };
                 foreach (ExpeditionMember m in em.GetBuffer<ExpeditionMember>(p))
                     dto.members.Add(new MemberSave { id = m.Id, job = (int)m.Job, find = (int)m.Find, count = m.Count, wounded = m.Wounded, dead = m.Dead });
@@ -695,7 +730,7 @@ namespace Hearth.Village
                 var e = new ExpeditionParty
                 {
                     Cartographer = dto.cartographer, Toward = new int2(dto.towardX, dto.towardZ), Rolled = dto.rolled,
-                    Home = dto.home.I, Destination = dto.destination.I, Left = dto.left, ExploreUntil = dto.exploreUntil, Lost = dto.lost, Seed = dto.seed,
+                    Home = dto.home.I, Destination = dto.destination.I, Left = dto.left, ExploreUntil = dto.exploreUntil, Lost = dto.lost, CalledBack = dto.calledBack, Seed = dto.seed,
                 };
                 e.Story.CopyFromTruncated(dto.story ?? "");
                 em.SetComponentData(p, e);

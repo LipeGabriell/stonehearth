@@ -93,6 +93,10 @@ namespace Hearth.Village
         public RuinChoice Leftovers;
         /// <summary>F-016: o morador da vila que leva a carroça até a ruína e a carrega lá.</summary>
         public Entity Fetcher;
+        /// <summary>EXTRA-4: a carroça da linha foi chamada de volta: esta viagem não conta ao chegar, e a linha só
+        /// carrega e sai de novo a partir de HoldUntil.</summary>
+        public bool CalledBack;
+        public double HoldUntil;
     }
 
     /// <summary>What is in the outpost's cart, item by item.</summary>
@@ -221,6 +225,9 @@ namespace Hearth.Village
         public bool bringPickaxe, bringAxe, routeBlocked, hungry, siteBlocked, foundingLoad, cartRetired, peopled;
         /// <summary>F-016: a decisão sobre o que sobrou na ruína, e quem foi buscar (o número do morador; 0: ninguém).</summary>
         public int leftovers, fetcher;
+        /// <summary>EXTRA-4: a carroça foi chamada de volta, e até quando a linha espera.</summary>
+        public bool calledBack;
+        public double holdUntil;
         /// <summary>O número da carroça da linha (H2-2; 0: nenhuma).</summary>
         public int cart;
         public List<int> founders = new List<int>();
@@ -634,13 +641,15 @@ namespace Hearth.Village
         }
 
         /// <summary>A resident heads for the village (called back, hungry, the post abandoned).</summary>
-        internal static bool GoHome(EntityManager em, Entity post, Entity v, out string why)
+        /// <param name="byGame">Sem ordem do jogador (fome, posto abandonado): não há o que chamar de volta (EXTRA-4).</param>
+        internal static bool GoHome(EntityManager em, Entity post, Entity v, out string why, bool byGame = false)
         {
             why = null;
             Entity colony = Colony.Ensure(em);
             if (!em.HasComponent<ColonyBanner>(colony)) { why = "sem estandarte"; return false; }
             int3 banner = em.GetComponentData<ColonyBanner>(colony).Cell;
-            if (!Travel.Send(em, new List<Entity> { v }, banner, TravelFaction.Village, "a vila", TravelErrand.None, out _, out why)) return false;
+            if (!Travel.Send(em, new List<Entity> { v }, banner, TravelFaction.Village, "a vila", TravelErrand.None, out Entity walking, out why)) return false;
+            if (byGame) Travel.ByGame(em, walking, home: true);
             Entity escorted = Ambushes.EscortOf(em, v);
             if (escorted != Entity.Null) Ambushes.SetEscort(em, escorted, v, false); // H2-3: sai da escolta ao mudar de lugar
             em.GetBuffer<OutpostTraveller>(post).Add(new OutpostTraveller { Villager = v, ToPost = false });
@@ -671,7 +680,7 @@ namespace Hearth.Village
                 return;
             }
             if (p.Phase != OutpostPhase.Founded) return;
-            foreach (Entity v in Residents(em, post)) GoHome(em, post, v, out _);
+            foreach (Entity v in Residents(em, post)) GoHome(em, post, v, out _, byGame: true);
             // The area becomes a ruin (no anchor) once those leaving are on the road (OutpostSystem):
             // until then its ground stays loaded for them to walk out on.
             p = em.GetComponentData<Outpost>(post);
@@ -705,6 +714,26 @@ namespace Hearth.Village
             p.NextRoute = 0;
             em.GetBuffer<OutpostRoad>(post).Clear();
             em.GetBuffer<OutpostManifest>(post).Clear();
+            em.SetComponentData(post, p);
+        }
+
+        /// <summary>
+        /// EXTRA-4: o jogador chamou de volta a carroça desta linha, na estrada. Ela volta para a ponta de onde
+        /// saiu, com a carga (e o imposto, se vinha da cidade); a viagem não conta ao chegar, e a linha espera
+        /// MapRules.SendAgainAfter. O grupo fundador: a fundação é cancelada. Quem ia buscar o que sobrou numa
+        /// ruína: a escolha volta para o jogador.
+        /// </summary>
+        internal static void CartCalledBack(EntityManager em, Entity post, double now)
+        {
+            Outpost p = em.GetComponentData<Outpost>(post);
+            if (p.Phase is OutpostPhase.Loading or OutpostPhase.Travelling) { Abandon(em, post); return; }
+            if (p.Phase == OutpostPhase.Ruin && p.Leftovers == RuinChoice.Fetch) p.Leftovers = RuinChoice.Asked;
+            p.CartAt = p.CartAt == CartEnd.Post ? CartEnd.Village : CartEnd.Post;
+            p.Trip = (byte)(p.CartAt == CartEnd.Post ? 1 : 2);
+            p.CalledBack = true;
+            p.HoldUntil = now + MapRules.SendAgainAfter;
+            p.NextRoute = 0;
+            p.BlockedSince = 0;
             em.SetComponentData(post, p);
         }
 
@@ -901,7 +930,7 @@ namespace Hearth.Village
                     bringPickaxe = p.BringPickaxe, bringAxe = p.BringAxe, routeBlocked = p.RouteBlocked, hungry = p.Hungry,
                     siteBlocked = p.SiteBlocked, foundingLoad = p.FoundingLoad, cartRetired = p.CartRetired, peopled = p.Peopled,
                     cart = Carts.IdOf(em, p.Cart),
-                    leftovers = (int)p.Leftovers, fetcher = Id(p.Fetcher),
+                    leftovers = (int)p.Leftovers, fetcher = Id(p.Fetcher), calledBack = p.CalledBack, holdUntil = p.HoldUntil,
                 };
                 foreach (OutpostFounder f in em.GetBuffer<OutpostFounder>(e, true)) if (Id(f.Villager) > 0) dto.founders.Add(Id(f.Villager));
                 foreach (OutpostTraveller t in em.GetBuffer<OutpostTraveller>(e, true))
@@ -946,7 +975,7 @@ namespace Hearth.Village
                     BringPickaxe = dto.bringPickaxe, BringAxe = dto.bringAxe, RouteBlocked = dto.routeBlocked, Hungry = dto.hungry,
                     SiteBlocked = dto.siteBlocked, FoundingLoad = dto.foundingLoad, CartRetired = dto.cartRetired, Peopled = dto.peopled,
                     Cart = Carts.ById(em, dto.cart),
-                    Leftovers = (RuinChoice)dto.leftovers, Fetcher = Find(dto.fetcher),
+                    Leftovers = (RuinChoice)dto.leftovers, Fetcher = Find(dto.fetcher), CalledBack = dto.calledBack, HoldUntil = dto.holdUntil,
                 };
                 p.Name.CopyFromTruncated(dto.name ?? "");
                 em.SetComponentData(e, p);

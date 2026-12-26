@@ -32,6 +32,16 @@ namespace Hearth.Village
                 SetStatus(v, Travel.Status(em, v));
                 return true;
             }
+            if (Travel.Escaping(em, v) && !em.HasComponent<KnockedOut>(v) && em.GetComponentData<VillagerTask>(v).Kind is TaskKind.None or TaskKind.Defend)
+            {
+                // EXTRA-4: largou a luta: só anda até a estrada (a ordem vem do grupo), sem voltar a ela.
+                FlushWalks();
+                DropTask(v);
+                em.SetComponentData(v, new PathState());
+                UpdateNeeds(v);
+                if (em.Exists(v)) SetStatus(v, Travel.Status(em, v));
+                return true;
+            }
             if (!Travel.Holding(em, v) || em.HasComponent<KnockedOut>(v)) return false;
             if (Professions.Fights(em.GetComponentData<Villager>(v).Profession) && _localEnemies.Count > 0) return false;
             FlushWalks();

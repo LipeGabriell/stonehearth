@@ -1507,8 +1507,10 @@ namespace Hearth.Village
                     // H2-3: os de fora da caravana vizinha lutam e apanham como os da vila.
                     if ((villager.IsTrader && !em.HasComponent<NeighbourFolk>(v)) || em.HasComponent<Away>(v) || em.HasComponent<Captive>(v) || em.HasComponent<Travelling>(v)) continue;
                     float3 at = em.GetComponentData<VillagerBody>(v).Position;
-                    if (em.HasComponent<KnockedOut>(v)) { _fallen.Add((v, at)); continue; }
+                    // EXTRA-4: o caído que alguém leva para fora da luta não fica no chão para ser levado.
+                    if (em.HasComponent<KnockedOut>(v)) { if (!em.HasComponent<CarriedOut>(v)) _fallen.Add((v, at)); continue; }
                     _standing.Add((v, at));
+                    if (Travel.Escaping(em, v)) continue; // largou a luta: apanha, e não bate
                     // H2-6: e a milícia armada; H4-5: e o Druida em forma de lobo ou urso.
                     if (Professions.Fights(villager.Profession) || Militia.Fights(em, v) || Druids.Fights(em, v))
                         fighters.Add((v, at, villager.Profession, em.HasComponent<Equipment>(v) ? em.GetComponentData<Equipment>(v) : default));

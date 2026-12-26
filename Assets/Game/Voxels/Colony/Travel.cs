@@ -270,6 +270,14 @@ namespace Hearth.Village
             em.SetComponentData(group, t);
         }
 
+        /// <summary>EXTRA-4: o grupo foi mandado pelo jogo, não pelo jogador (o pino dele não tem "Chamar de volta").</summary>
+        public static void ByGame(EntityManager em, Entity group, bool home = false)
+        {
+            if (group == Entity.Null || !em.Exists(group)) return;
+            if (em.HasComponent<SentByGame>(group)) em.SetComponentData(group, new SentByGame { Home = home });
+            else em.AddComponentData(group, new SentByGame { Home = home });
+        }
+
         public static bool InGroup(EntityManager em, Entity e, out Entity group, out TravelGroup t)
         {
             group = Entity.Null;
@@ -285,6 +293,14 @@ namespace Hearth.Village
         /// fights the enemy in reach, nobody goes back to work).</summary>
         public static bool Holding(EntityManager em, Entity v) =>
             !em.HasComponent<Travelling>(v) && InGroup(em, v, out _, out TravelGroup t) && t.State == TravelState.Meeting;
+
+        /// <summary>EXTRA-4: o grupo deste morador largou a luta e ele ainda anda até a estrada.</summary>
+        public static bool Escaping(EntityManager em, Entity v)
+        {
+            if (!em.HasComponent<OnJourney>(v)) return false;
+            Entity g = em.GetComponentData<OnJourney>(v).Group;
+            return em.Exists(g) && em.HasComponent<Escaping>(g);
+        }
 
         /// <summary>The fraction of the way done (0 to 1).</summary>
         public static float Fraction(EntityManager em, Entity group)
@@ -307,6 +323,7 @@ namespace Hearth.Village
             if (t.Building) return "construindo uma escada na estrada";
             double now = em.GetComponentData<WorldTime>(Colony.Ensure(em)).Seconds;
             if (now < t.MealUntil) return "comendo na estrada";
+            if (em.HasComponent<Escaping>(group)) return "largando a luta";
             if (t.State == TravelState.Stopped && em.HasComponent<TravelTent>(group) && em.GetComponentData<TravelTent>(group).Pitched)
                 return "na tenda, esperando a nevasca passar"; // H4-3
             if (t.State == TravelState.Stopped && WeatherSystem.KindNow(em) == WeatherKind.Blizzard) return "parado pela nevasca";
@@ -365,6 +382,26 @@ namespace Hearth.Village
                     float3 p = em.GetComponentData<VillagerBody>(m.Member).Position;
                     float d = math.distance(p, at);
                     if (d >= best) continue;
+                    best = d;
+                    goal = em.GetComponentData<VillagerBody>(m.Member).Feet;
+                }
+            }
+            // EXTRA-4: quem largou a luta é perseguido até FleeChase do lugar dela.
+            using var fled = em.CreateEntityQuery(ComponentType.ReadOnly<Escaping>(), ComponentType.ReadOnly<FledFrom>(), ComponentType.ReadOnly<TravelMember>());
+            if (fled.IsEmpty) return true;
+            float3 spot = VillagerBody.Centre(em.GetComponentData<TravelMeeting>(t.Meeting).Cell);
+            using var runners = fled.ToEntityArray(Allocator.Temp);
+            foreach (Entity g in runners)
+            {
+                bool ours = false;
+                foreach (FledFrom f in em.GetBuffer<FledFrom>(g, true)) ours |= f.Group == group;
+                if (!ours) continue;
+                foreach (TravelMember m in em.GetBuffer<TravelMember>(g, true))
+                {
+                    if (!Standing(em, m.Member) || !em.HasComponent<VillagerBody>(m.Member)) continue;
+                    float3 p = em.GetComponentData<VillagerBody>(m.Member).Position;
+                    float d = math.distance(p, at);
+                    if (d >= best || math.distance(p.xz, spot.xz) > MapRules.FleeChase) continue;
                     best = d;
                     goal = em.GetComponentData<VillagerBody>(m.Member).Feet;
                 }
@@ -434,6 +471,8 @@ namespace Hearth.Village
             public int raider = -1;
             public int slot, stage;
             public double heldSince;
+            /// <summary>EXTRA-4: caído levado para fora da luta: o número de quem o leva.</summary>
+            public int carrier;
         }
 
         [Serializable]
@@ -477,6 +516,13 @@ namespace Hearth.Village
             public bool fastReturn;
             /// <summary>Lacunas M-003 a M-005: o que os membros ainda vão buscar no estoque antes de partir.</summary>
             public List<PackSave> packs = new List<PackSave>();
+            /// <summary>EXTRA-4: mandado pelo jogo (1; 2 indo para casa); chamado de volta pela rota mais rápida; saindo da
+            /// luta; de quem fugiu (o índice do grupo) e até quando; e onde e quando os nossos o viram.</summary>
+            public int byGame;
+            public bool recallFast, escaping;
+            public List<int> fled = new List<int>();
+            public List<double> fledUntil = new List<double>();
+            public MapSeen.Save seen = new MapSeen.Save();
         }
 
         /// <summary>Every travelling group. Orcs are referred to by their place among the raiders as the save lists them.</summary>
@@ -506,6 +552,13 @@ namespace Hearth.Village
                 if (em.HasBuffer<TravelVia>(g))
                     foreach (TravelVia v in em.GetBuffer<TravelVia>(g)) { dto.via.Add(new GameSave.V3(v.Cell)); dto.viaIndex.Add(v.Index); }
                 dto.fastReturn = em.HasComponent<RouteFastReturn>(g);
+                if (em.HasComponent<SentByGame>(g)) dto.byGame = em.GetComponentData<SentByGame>(g).Home ? 2 : 1;
+                dto.recallFast = em.HasComponent<RecallFast>(g);
+                dto.escaping = em.HasComponent<Escaping>(g);
+                if (em.HasBuffer<FledFrom>(g))
+                    foreach (FledFrom fled in em.GetBuffer<FledFrom>(g))
+                        if (index.TryGetValue(fled.Group, out int from)) { dto.fled.Add(from); dto.fledUntil.Add(fled.Until); }
+                dto.seen = MapSeen.Capture(em, g);
                 dto.packs = TravelPacks.Capture(em, g);
                 if (em.HasComponent<TravelTent>(g))
                 {
@@ -539,6 +592,11 @@ namespace Hearth.Village
                     if (em.HasComponent<Villager>(m.Member)) saved.villager = em.GetComponentData<Villager>(m.Member).Id;
                     else saved.raider = raiders.IndexOf(m.Member);
                     if (saved.villager == 0 && saved.raider < 0) continue;
+                    if (em.HasComponent<CarriedOut>(m.Member))
+                    {
+                        Entity carrier = em.GetComponentData<CarriedOut>(m.Member).Carrier;
+                        if (em.Exists(carrier) && em.HasComponent<Villager>(carrier)) saved.carrier = em.GetComponentData<Villager>(carrier).Id;
+                    }
                     dto.members.Add(saved);
                 }
                 if (em.Exists(t.Meeting) && em.HasComponent<TravelMeeting>(t.Meeting))
@@ -588,6 +646,10 @@ namespace Hearth.Village
                         via.Add(new TravelVia { Cell = dto.via[i].I, Index = dto.viaIndex != null && i < dto.viaIndex.Count ? dto.viaIndex[i] : -1 });
                 }
                 if (dto.fastReturn) em.AddComponent<RouteFastReturn>(g);
+                if (dto.byGame > 0) em.AddComponentData(g, new SentByGame { Home = dto.byGame == 2 });
+                if (dto.recallFast) em.AddComponent<RecallFast>(g);
+                if (dto.escaping) em.AddComponent<Escaping>(g);
+                MapSeen.Restore(em, g, dto.seen);
                 if (dto.tentLogs >= 0) em.AddComponentData(g, new TravelTent { Logs = dto.tentLogs, Pitched = dto.tentPitched, FireUntil = dto.tentFire });
                 Entity cart = Carts.ById(em, dto.cart);
                 if (cart != Entity.Null)
@@ -632,11 +694,25 @@ namespace Hearth.Village
                     em.AddComponentData(m.Member, new OnJourney { Group = g });
                     if (m.Stage == TravelStage.OnRoad) em.AddComponentData(m.Member, new Travelling { Group = g, Slot = m.Slot });
                 }
+                foreach (MemberSave m in dto.members)
+                {
+                    if (m.carrier <= 0) continue;
+                    Entity fallen = ColonyLog.Find(em, m.villager), carrier = ColonyLog.Find(em, m.carrier);
+                    if (fallen != Entity.Null && carrier != Entity.Null) em.AddComponentData(fallen, new CarriedOut { Carrier = carrier });
+                }
                 DynamicBuffer<TravelMember> list = em.GetBuffer<TravelMember>(g);
                 foreach (TravelMember m in members) list.Add(m);
                 TravelPacks.Restore(em, g, dto.packs);
             }
             EnsureEdits(em);
+            for (int i = 0; i < saved.Count; i++)
+            {
+                if (saved[i].fled == null || saved[i].fled.Count == 0) continue;
+                DynamicBuffer<FledFrom> fled = em.AddBuffer<FledFrom>(groups[i]);
+                for (int k = 0; k < saved[i].fled.Count; k++)
+                    if (saved[i].fled[k] >= 0 && saved[i].fled[k] < groups.Count && k < saved[i].fledUntil.Count)
+                        fled.Add(new FledFrom { Group = groups[saved[i].fled[k]], Until = saved[i].fledUntil[k] });
+            }
             // Meetings: one owner for both groups, its anchor put down again.
             for (int i = 0; i < saved.Count; i++)
             {
@@ -1446,6 +1522,7 @@ namespace Hearth.Village
             foreach (TravelMember m in em.GetBuffer<TravelMember>(g))
                 if (!em.HasComponent<KnockedOut>(m.Member)) carried = true;
             bool waiting = false;
+            bool escaping = em.HasComponent<Escaping>(g); // EXTRA-4: largaram a luta e andam até a estrada
             // Lacunas M-003 a M-005: quem ainda tem o que buscar no estoque vai à pilha antes da estrada.
             if (em.HasBuffer<TravelPack>(g))
             {
@@ -1462,6 +1539,12 @@ namespace Hearth.Village
             {
                 TravelMember m = em.GetBuffer<TravelMember>(g)[i];
                 if (m.Stage != TravelStage.ToStart) continue;
+                if (escaping && FleeStep(g, i, out bool gone))
+                {
+                    if (gone) i--;
+                    else if (em.GetBuffer<TravelMember>(g)[i].Stage == TravelStage.ToStart) waiting = true;
+                    continue;
+                }
                 if (TravelPacks.Packing(em, g, m.Member))
                 {
                     waiting = true;
@@ -1479,7 +1562,10 @@ namespace Hearth.Village
                 if (Held(g, i, t, now, board)) return;
                 if (check && Board(g, t, m.Member, now)) return; // sem saída: o grupo desistiu
             }
+            if (escaping && em.GetBuffer<TravelMember>(g).Length == 0) { Dissolve(g); return; } // todos caíram na saída
+            if (escaping && waiting && em.HasComponent<TravelCart>(g)) { CartFollows(g); return; }
             if (waiting) { Place(g, t); return; }
+            if (escaping) em.RemoveComponent<Escaping>(g);
             if (t.Rejoin)
             {
                 // Everyone is back on the road past the area (or the meeting): on from there.
@@ -1504,6 +1590,7 @@ namespace Hearth.Village
                 t.Recalled = false;
                 TurnBack(g, ref t, "a vila", config);
             }
+            if (t.Homeward && em.HasComponent<RecallFast>(g)) FastHome(g, ref t); // EXTRA-4: a volta mais rápida
             if (check)
             {
                 if (TravelRules.ToTheCamp(t.Errand) && !t.Homeward && !Defense.CampStands(em))
@@ -1907,7 +1994,7 @@ namespace Hearth.Village
             Drop(g);
             // O ataque que não saiu acaba aqui: sem isto, um grupo desfeito contava como chegado ao acampamento.
             if (!setOff && em.GetComponentData<TravelGroup>(g).Errand == TravelErrand.Assault) CampAssaults.CallOff(em);
-            if (em.HasComponent<TravelCart>(g)) CartStops(g);
+            if (em.HasComponent<TravelCart>(g)) CartStops(g, setOff);
             if (setOff && em.GetBuffer<TravelStep>(g).Length > 0)
                 Frost.UnpackTent(em, g, em.GetBuffer<TravelStep>(g)[math.clamp((int)em.GetComponentData<TravelGroup>(g).Progress, 0, em.GetBuffer<TravelStep>(g).Length - 1)].Cell); // H4-3
             else if (em.HasComponent<TravelTent>(g))
@@ -2159,7 +2246,7 @@ namespace Hearth.Village
                 Entity ga = groups[a], gb = groups[b];
                 if (!em.Exists(ga) || !em.Exists(gb)) continue;
                 TravelGroup ta = em.GetComponentData<TravelGroup>(ga), tb = em.GetComponentData<TravelGroup>(gb);
-                if (!TravelRules.Fight(ta, tb) || !OnTheRoad(ga, ta) || !OnTheRoad(gb, tb)) continue;
+                if (!TravelRules.Fight(ta, tb) || !OnTheRoad(ga, ta) || !OnTheRoad(gb, tb) || Fled(em, ga, gb, now)) continue;
                 int3 la = Lead(ga, ta), lb = Lead(gb, tb);
                 if (math.distance((float3)la, (float3)lb) > TravelRules.MeetReach) continue;
                 if (!MeetingGround((la + lb) / 2, out int3 spot)) continue; // water or cliff all round: they pass
@@ -2171,7 +2258,7 @@ namespace Hearth.Village
                 StartMeeting(gb, ref tb, meeting);
                 TellMeeting(ga, ta, gb, tb, spot);
             }
-            JoinMeetings(groups);
+            JoinMeetings(groups, now);
 
             using NativeArray<Entity> meetings = _meetings.ToEntityArray(Allocator.Temp);
             VoxelReader reader = VoxelReader.Create(em);
