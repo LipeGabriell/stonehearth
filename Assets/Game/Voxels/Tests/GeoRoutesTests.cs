@@ -1,6 +1,8 @@
 using System.Collections.Generic;
 using Hearth.Village;
 using NUnit.Framework;
+using Unity.Collections;
+using Unity.Jobs;
 using Unity.Mathematics;
 using UnityEngine;
 
@@ -26,12 +28,15 @@ namespace Hearth.Voxels.Tests
             int3 home = TravelMeasures.Stand(w, middle, middle);
             var route = new List<int3>();
             var bad = new List<string>();
+            // Por onde uma caravana anda: um bloco por passo, sem abrir caminho.
+            using var carts = new NativeArray<byte>(w.Context.Map.Blocks.Ground.Length, Allocator.TempJob);
+            new Geo.ReachJob { Blocks = w.Context.Map.Blocks, From = home.xz, Seen = carts, Cart = true }.Schedule().Complete();
             foreach (PlanPlace place in w.Context.Map.Plan)
             {
                 if (place.Kind == PlaceKind.Cradle) continue;
                 string name = $"{WorldPlan.Name(place.Kind)} em {(int2)place.Centre}";
                 float2 back = math.normalizesafe(cradle.Centre - place.Centre);
-                int3 end = TravelMeasures.Stand(w, (int2)math.round(place.IsTown ? place.Centre : place.Shape.Toward(back, 1f)), middle);
+                int3 end = TravelMeasures.Stand(w, (int2)math.round(place.IsTown ? place.Centre : place.Kind == PlaceKind.FrozenMassif ? (float2)w.Context.Map.Massif.DenMouth.xz : place.Shape.Toward(back, 1f)), middle);
                 bool walk = w.Travel.RouteOnFoot(home, end, route);
                 string line = $"{name}: a pé {(walk ? $"{route.Count} células" : "NÃO")}";
                 if (!walk) bad.Add($"{name}: sem caminho a pé");
@@ -43,6 +48,9 @@ namespace Hearth.Voxels.Tests
                     if (cart) w.Travel.CartSeconds(route, out opens);
                     line += cart ? $", carroça {route.Count} células, {opens} degraus a abrir" : ", carroça NÃO";
                     if (!cart) bad.Add($"{name}: sem caminho de carroça");
+                    bool caravan = false;
+                    for (int k = 0; k < 441 && !caravan; k++) caravan = carts[w.Context.Map.Blocks.Index((int2)place.Centre + new int2(k % 21 - 10, k / 21 - 10))] != 0;
+                    if (!caravan) bad.Add($"{name}: a caravana não passa");
                 }
                 Debug.Log($"[GeoRotas] {size} {seed} {line}");
             }

@@ -15,10 +15,12 @@ namespace Hearth.Voxels.Geo
         [ReadOnly] public GeoBlocks Blocks;
         public int2 From;
         public NativeArray<byte> Seen;
+        /// <summary>De carroça, sem abrir degrau: sobe um bloco por passo.</summary>
+        [System.Runtime.InteropServices.MarshalAs(System.Runtime.InteropServices.UnmanagedType.U1)] public bool Cart;
 
         public void Execute()
         {
-            int side = Blocks.Side;
+            int side = Blocks.Side, climb = Cart ? 1 : CharacterScaleClimb;
             var queue = new NativeList<int>(side * 8, Allocator.Temp);
             int start = Dry(From);
             if (start < 0) return;
@@ -32,7 +34,7 @@ namespace Hearth.Voxels.Geo
                     int ox = x + (k == 0 ? 1 : k == 1 ? -1 : 0), oz = z + (k == 2 ? 1 : k == 3 ? -1 : 0);
                     if (ox < 0 || oz < 0 || ox >= side || oz >= side) continue;
                     int j = ox + oz * side;
-                    if (Seen[j] != 0 || Blocks.Water[j] - Blocks.Ground[j] > Wade || math.abs(Blocks.Ground[j] - Blocks.Ground[i]) > CharacterScaleClimb) continue;
+                    if (Seen[j] != 0 || Blocks.Water[j] - Blocks.Ground[j] > Wade || math.abs(Blocks.Ground[j] - Blocks.Ground[i]) > climb) continue;
                     Seen[j] = 1;
                     queue.Add(j);
                 }
