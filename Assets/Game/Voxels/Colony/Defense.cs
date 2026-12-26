@@ -460,9 +460,16 @@ namespace Hearth.Village
             bool fights = FacesThreat(em, v);
             var name = em.GetComponentData<Villager>(v).Name;
             ColonyLog.Attack(em, $"{name} está sob ataque de {attacker}! " + (fights ? "Vai reagir." : "Vai tentar fugir."), body.Feet, v);
-            if (fights) return;
+            em.World.GetExistingSystemManaged<VillagerSystem>()?.Alarm(v);
+            if (!fights) Flee(em, v, enemy);
+        }
+
+        /// <summary>Corre para longe de quem o persegue (até uns 10 blocos).</summary>
+        public static void Flee(EntityManager em, Entity v, float3 enemy)
+        {
             var sim = em.World.GetExistingSystemManaged<VillagerSystem>();
             if (sim == null) return;
+            var body = em.GetComponentData<VillagerBody>(v);
             var reader = VoxelReader.Create(em);
             float2 away = math.normalizesafe(body.Position.xz - enemy.xz, new float2(1, 0));
             for (int distance = 10; distance >= 3; distance -= 2)

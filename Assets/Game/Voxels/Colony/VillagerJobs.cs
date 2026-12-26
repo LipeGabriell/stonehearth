@@ -1287,6 +1287,8 @@ namespace Hearth.Village
             if (_now < _nextWatch) return;
             _nextWatch = _now + 0.5;
             var em = EntityManager;
+            foreach (Entity v in _alarmed) if (em.Exists(v) && Defense.FacesThreat(em, v)) Rouse(v);
+            _alarmed.Clear();
             _localEnemies.Clear();
             using var patrols = em.CreateEntityQuery(typeof(Raider), typeof(OrcPatrol));
             using var beasts = em.CreateEntityQuery(typeof(WildAnimal));
@@ -1340,6 +1342,12 @@ namespace Hearth.Village
             using (var creatures = massif.ToEntityArray(Allocator.Temp))
                 foreach (var c in creatures)
                     if (EnemyPosition(c, out float3 where) && Near(where, ProtectRadius)) _localEnemies.Add(c);
+            // BASE-5, fase 2: quem luta pelas fichas contra a vila, por quem está perto.
+            using (var fighters = em.CreateEntityQuery(ComponentType.ReadOnly<Hearth.Fighting.Fighter>()))
+                if (!fighters.IsEmpty)
+                    using (var creatures = fighters.ToEntityArray(Allocator.Temp))
+                        foreach (var c in creatures)
+                            if (EnemyPosition(c, out float3 where) && Near(where, ProtectRadius)) _localEnemies.Add(c);
             foreach (var person in people)
             {
                 var who = em.GetComponentData<Villager>(person);
@@ -1354,24 +1362,37 @@ namespace Hearth.Village
                     if (task.Kind == TaskKind.Sleep && em.GetComponentData<VillagerNeeds>(person).Energy <= 0.5f) continue;
                     if (task.Kind == TaskKind.Equip || Carried(person).Count > 0) continue;
                 }
-                if (task.Kind is TaskKind.Defend or TaskKind.MoveOrder or TaskKind.HelpUp or TaskKind.Craft
-                    or TaskKind.TakeProfession or TaskKind.Eat or TaskKind.TendStall) continue;
-                if (task.Kind == TaskKind.Equip && FarFromEnemies(person)) continue; // termina de vestir a armadura
-                if (task.Kind == TaskKind.Haul) Release(task.Entity,person);
-                if (task.Kind == TaskKind.BuildObject) UnreserveObject(task.Entity,person);
-                if (task.Kind == TaskKind.Sleep)
-                {
-                    _sleepingIn.Remove(person);
-                    var body = em.GetComponentData<VillagerBody>(person);
-                    body.Sleeping = false;
-                    body.Position = VillagerBody.Centre(body.Feet);
-                    em.SetComponentData(person,body);
-                }
-                DropTask(person);
-                em.SetComponentData(person, new PathState());
-                _think[person] = 0;
+                Rouse(person);
             }
         }
+
+        /// <summary>Quem luta larga o que faz (menos o que não se larga) e decide já.</summary>
+        void Rouse(Entity person)
+        {
+            var em = EntityManager;
+            if (!em.HasComponent<VillagerTask>(person) || em.HasComponent<KnockedOut>(person)) return;
+            var task = em.GetComponentData<VillagerTask>(person);
+            if (task.Kind is TaskKind.Defend or TaskKind.MoveOrder or TaskKind.HelpUp or TaskKind.Craft
+                or TaskKind.TakeProfession or TaskKind.Eat or TaskKind.TendStall) return;
+            if (task.Kind == TaskKind.Equip && FarFromEnemies(person)) return; // termina de vestir a armadura
+            if (task.Kind == TaskKind.Haul) Release(task.Entity,person);
+            if (task.Kind == TaskKind.BuildObject) UnreserveObject(task.Entity,person);
+            if (task.Kind == TaskKind.Sleep)
+            {
+                _sleepingIn.Remove(person);
+                var body = em.GetComponentData<VillagerBody>(person);
+                body.Sleeping = false;
+                body.Position = VillagerBody.Centre(body.Feet);
+                em.SetComponentData(person,body);
+            }
+            DropTask(person);
+            em.SetComponentData(person, new PathState());
+            _think[person] = 0;
+            _urgent.Add(person);
+        }
+
+        /// <summary>O corpo de quem é grande: bate-se nele de mais longe.</summary>
+        float EnemyRadius(Entity e) => EntityManager.HasComponent<Hearth.Fighting.CombatBody>(e) ? EntityManager.GetComponentData<Hearth.Fighting.CombatBody>(e).Radius : 0f;
 
         bool EnemyPosition(Entity e, out float3 position)
         {
@@ -1389,6 +1410,11 @@ namespace Hearth.Village
                 MassifCreature c = em.GetComponentData<MassifCreature>(e);
                 position = c.Position;
                 return c.Health > 0 && (c.Kind == MassifCreatureKind.IceElemental || c.Target != 0);
+            }
+            if (em.HasComponent<Hearth.Fighting.Fighter>(e))
+            {
+                position = em.GetComponentData<Hearth.Fighting.CombatBody>(e).Position;
+                return em.GetComponentData<Hearth.Fighting.Vitals>(e).Health > 0f && Hearth.Fighting.CombatFighters.AgainstTheVillage(em, e);
             }
             if (!em.HasComponent<WildAnimal>(e)) return false;
             var a = em.GetComponentData<WildAnimal>(e);
@@ -1468,7 +1494,7 @@ namespace Hearth.Village
             if (target != Entity.Null && EnemyPosition(target,out var targetPosition))
             {
                 bool ranged = Combat.RangedOf(em, v, villager.Profession); // H2-6: a funda da milícia também
-                float reach = ranged ? Combat.ReachOf(em, v, villager.Profession, false) - 1f : Combat.MeleeReach - 0.4f;
+                float reach = (ranged ? Combat.ReachOf(em, v, villager.Profession, false) - 1f : Combat.MeleeReach - 0.4f) + EnemyRadius(target);
                 int3 rf = (int3)math.floor(targetPosition);
                 if (math.sqrt(best) > reach)
                 {
@@ -1504,7 +1530,7 @@ namespace Hearth.Village
             VillagerTask task = em.GetComponentData<VillagerTask>(v);
             if (task.Kind != TaskKind.Defend || task.Entity == Entity.Null) return true;
             if (!EnemyPosition(task.Entity, out var enemy) ||
-                ((Defense.AwayFromTheVillage(em, task.Entity) || em.HasComponent<WildAnimal>(task.Entity))
+                ((Defense.AwayFromTheVillage(em, task.Entity) || em.HasComponent<WildAnimal>(task.Entity) || em.HasComponent<Hearth.Fighting.Fighter>(task.Entity))
                  && !_localEnemies.Contains(task.Entity) && !em.HasComponent<Assaulting>(v) && !em.HasComponent<PostRelief>(v)
                  && !em.HasComponent<TownRescue>(v) && !em.HasComponent<NeighbourFolk>(v))) // H3-2: socorro e guardas vizinhos vão atrás dos orcs da vila vizinha
             {
@@ -1515,7 +1541,7 @@ namespace Hearth.Village
             }
             float3 at = em.GetComponentData<VillagerBody>(v).Position;
             Profession job = em.GetComponentData<Villager>(v).Profession;
-            float reach = Combat.RangedOf(em, v, job) ? Combat.ReachOf(em, v, job, false) - 1f : Combat.MeleeReach - 0.4f;
+            float reach = (Combat.RangedOf(em, v, job) ? Combat.ReachOf(em, v, job, false) - 1f : Combat.MeleeReach - 0.4f) + EnemyRadius(task.Entity);
             var defender = em.GetComponentData<Villager>(v);
             if (Patrols.OnShift(defender,_time.IsNight) && Patrols.Assigned(em,defender).Policy == 2 &&
                 math.distance(enemy, (float3)task.Extra) > HoldRadius + 2)
@@ -1550,7 +1576,7 @@ namespace Hearth.Village
                 Face(v, (int3)math.floor(at));
                 var em = EntityManager;
                 Villager who = em.GetComponentData<Villager>(v);
-                float reach = Combat.ReachOf(em, v, who.Profession, who.IronSword);
+                float reach = Combat.ReachOf(em, v, who.Profession, who.IronSword) + EnemyRadius(task.Entity);
                 if (math.distancesq(em.GetComponentData<VillagerBody>(v).Position, at) > reach * reach)
                 { task.Timer = 0; _think[v] = 0; }
             }

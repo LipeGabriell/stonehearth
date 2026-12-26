@@ -166,7 +166,7 @@ namespace Hearth.Fighting
             using (s_main.Auto())
             {
                 WritePersons(em, clockNow);
-                Notes(em, now);
+                Notes(em, now, clockNow);
                 Landed(em, now);
                 Deaths(em, now);
             }
@@ -301,7 +301,7 @@ namespace Hearth.Fighting
             return e != Entity.Null && em.Exists(e) && em.HasComponent<Fighter>(e) ? CombatFighters.Name(em, e) : "algo que caiu do céu";
         }
 
-        void Notes(EntityManager em, double now)
+        void Notes(EntityManager em, double now, double clock)
         {
             if (_notes.IsEmpty()) return;
             _noteList.Clear();
@@ -315,6 +315,16 @@ namespace Hearth.Fighting
                     case CombatNoteKind.Impact:
                         _impacts.Add(new CombatImpact { Strike = n.Strike, At = n.At, Dir = n.Dir, Time = now });
                         break;
+                    case CombatNoteKind.Aimed:
+                    {
+                        Entity victim = _contacts[n.Target].Entity;
+                        if (!em.Exists(victim) || em.HasComponent<KnockedOut>(victim)) break;
+                        bool warned = clock < em.GetComponentData<VillagerBody>(victim).ThreatUntil;
+                        Defense.WarnVictim(em, victim, n.At, AttackerName(em, n.Source, -1), clock);
+                        // Já avisado e ainda perseguido: corre de novo quando para.
+                        if (warned && !Defense.FacesThreat(em, victim) && em.HasComponent<VillagerTask>(victim) && em.GetComponentData<VillagerTask>(victim).Kind != TaskKind.MoveOrder) Defense.Flee(em, victim, n.At);
+                        break;
+                    }
                     case CombatNoteKind.Phase:
                     {
                         // Strike é a ficha do lutador; Ref, a fase.
