@@ -117,6 +117,9 @@ namespace Hearth.Village
                     em.SetComponentData(e, g);
                 }
             if (lost.Count == 0) return;
+            // Ofícios: estraga a pior peça primeiro (os registros que ficaram sem unidade saem, os piores antes).
+            foreach (Entity place in Settlements.Ordered(em))
+                foreach (var pair in lost) Pieces.Trim(em, place, pair.Key);
             var text = new System.Text.StringBuilder("Estragou: ");
             bool first = true;
             foreach (var pair in lost)

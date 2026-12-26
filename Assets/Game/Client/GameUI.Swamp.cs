@@ -48,7 +48,7 @@ namespace Hearth.Client
             // A bruxa: o que oferece, o preço (dobrado com a mancha perto) e o que o aldeão leva.
             string witch = Swamps.WitchName(s.WitchLook);
             var name = Cozy.Chip(witch + (Swamps.Doubled(em) ? " · preços dobrados" : ""), Swamps.Doubled(em) ? Cozy.ChipKind.Bad : Cozy.ChipKind.Outline);
-            name.tooltip = "Mora na palafita, na beira do pântano. O trato é em pessoa: o aldeão vai até lá.";
+            name.tooltip = "Mora numa palafita na beira do pântano. Para negociar, um aldeão precisa ir até lá.";
             strip.Add(name);
             int essence = Colony.Stock(em).Get(Item.Essence);
             foreach (byte bit in Swamps.RecipeBits)

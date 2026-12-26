@@ -14,8 +14,8 @@ namespace Hearth.Voxels.Mechanics
     /// </summary>
     public static class PlaceCatalog
     {
-        public static readonly string[] Categories = { "Oficinas", "Treino", "Criação", "Defesa", "Marcos", "Praça", "Móveis", "Enfeites", "Engenharia" };
-        public const int Workshops = 0, Furniture = 6, Ornaments = 7, Engineering = 8;
+        public static readonly string[] Categories = { "Oficinas", "Treino", "Criação", "Defesa", "Praça", "Móveis", "Enfeites", "Engenharia" };
+        public const int Workshops = 0, Furniture = 5, Ornaments = 6, Engineering = 7;
 
         static readonly PartKind[][] s_kinds =
         {
@@ -23,10 +23,9 @@ namespace Hearth.Voxels.Mechanics
             new[] { PartKind.TrainingDummy, PartKind.ApprenticeBench },
             new[] { PartKind.Fence, PartKind.Gate, PartKind.Beehive, PartKind.Well },
             new[] { PartKind.Trap, PartKind.Ballista, PartKind.Catapult, PartKind.TrophyStand, PartKind.WeaponRack },
-            new[] { PartKind.Shrine, PartKind.OfferingPost, PartKind.IgneousAltar },
-            new[] { PartKind.Statue, PartKind.Fountain, PartKind.DragonSkull },
+            new[] { PartKind.Statue, PartKind.Fountain, PartKind.DragonSkull, PartKind.OfferingPost, PartKind.IgneousAltar },
             new[] { PartKind.Bed, PartKind.Table, PartKind.SideTable, PartKind.Chair, PartKind.Chest, PartKind.Crate, PartKind.IceBox, PartKind.ColdChamber, PartKind.Strongbox, PartKind.MarketStall, PartKind.MayorDesk, PartKind.Tent },
-            new[] { PartKind.Rug, PartKind.FurRug, PartKind.FlowerPot, PartKind.Lamp, PartKind.LampPost, PartKind.Vase, PartKind.ClothBanner, PartKind.CrystalLamp, PartKind.Pedestal, PartKind.SilverBell, PartKind.StandingStone, PartKind.ContainmentMarker, PartKind.Astrolabe },
+            new[] { PartKind.Rug, PartKind.FurRug, PartKind.FlowerPot, PartKind.Lamp, PartKind.LampPost, PartKind.Vase, PartKind.ClothBanner, PartKind.AntlerTrophy, PartKind.CrystalLamp, PartKind.Pedestal, PartKind.SilverBell, PartKind.StandingStone, PartKind.ContainmentMarker, PartKind.Astrolabe },
             new[] { PartKind.WaterWheel, PartKind.Windmill, PartKind.Windmill2, PartKind.Windmill3, PartKind.Windmill4, PartKind.Shaft, PartKind.VerticalShaft, PartKind.Gearbox, PartKind.HandCrank, PartKind.ChainSprocket },
         };
 
@@ -42,7 +41,7 @@ namespace Hearth.Voxels.Mechanics
         {
             { PartKind.Door, "Construir › Porta: vai no vão de uma parede" },
             { PartKind.Window, "Construir › Janela: vai no vão de uma parede" },
-            { PartKind.VillageHearth, "a vila já começa com a fogueira e nenhum título a pede mais (TownRanks.NeedsLandmark)" },
+            { PartKind.VillageHearth, "a vila já começa com a fogueira, que sobe de nível por obra (VillageFires)" },
         };
 
         // ------------------------------------------------------------------ materiais
@@ -124,12 +123,14 @@ namespace Hearth.Voxels.Mechanics
             PlaceError.NeedsLava => $"precisa estar a até {MageRules.AltarLavaReach} blocos de lava",
             PlaceError.NeedsSky => "precisa de céu aberto",
             PlaceError.OnePerPlace => kind == PartKind.IgneousAltar ? "já há um altar ígneo no mundo" : "já há uma mesa do prefeito neste lugar",
+            PlaceError.NeedsWall => "precisa de uma parede de 2 × 2 blocos atrás",
+            PlaceError.TooHigh => "fica alto demais para alguém pendurar",
             PlaceError.LinkedPart => "desconecte a corrente antes",
             _ => "não cabe virada assim",
         };
 
         /// <summary>Um erro que é regra da peça, e não falta de espaço: o cursor diz o motivo antes do clique.</summary>
-        public static bool IsRule(PlaceError error) => error is PlaceError.NeedsLava or PlaceError.NeedsSky or PlaceError.OnePerPlace;
+        public static bool IsRule(PlaceError error) => error is PlaceError.NeedsLava or PlaceError.NeedsSky or PlaceError.OnePerPlace or PlaceError.NeedsWall or PlaceError.TooHigh;
 
         /// <summary>A peça cabe ali, mas não vai servir (null: serve).</summary>
         public static string Warning(EntityManager em, PartKind kind, int3 at) =>

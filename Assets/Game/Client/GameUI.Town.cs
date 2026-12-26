@@ -110,7 +110,7 @@ namespace Hearth.Client
                 VisualElement bar = Cozy.Bar(Cozy.Honey, 220f);
                 Cozy.Fill(bar, TownRanks.Progress(rank.Rank, score.Total));
                 bar.style.marginTop = 4;
-                string landmark = TownRanks.NeedsLandmark(rank.Rank + 1) ? $" e {PartCatalog.Name(TownRanks.Landmark(rank.Rank + 1)).ToLowerInvariant()}" : "";
+                string landmark = TownRanks.NeedsLandmark(rank.Rank + 1) ? $" e {TownRanks.Landmark(rank.Rank + 1)}" : "";
                 who.Add(bar);
                 who.Add(Cozy.Txt($"{TownRanks.Names[rank.Rank + 1]} aos {TownRanks.From[rank.Rank + 1]} pontos{landmark}", 12f, Cozy.CremeSuave, wrap: true));
                 if (rank.Rank + 1 == TownRanks.RegionalCenter && TownRanks.RegionalRequirement(em) is string regional)
@@ -172,7 +172,7 @@ namespace Hearth.Client
                 void Need(string label, string value, bool ok) => arrive.Add(Line((ok ? "✓ " : "✗ ") + label, value, ok ? Cozy.Broto : Cozy.Telha));
                 Need("Ânimo médio", $"{Mathf.RoundToInt(check.Mood * 100f)}% / {Mathf.RoundToInt(check.MoodNeeded * 100f)}%", check.MoodOk);
                 Need("Comida", $"{check.Food} / {check.FoodNeeded}", check.FoodOk);
-                Need("Vagas", $"{check.People} / {ImmigrationCheck.MostPeople}", check.RoomOk);
+                Need("Vagas", $"{check.AtHome} / {ImmigrationCheck.MostPeople}", check.RoomOk);
                 if (!check.BannerOk) Need("Estandarte", "fora do lugar", false); // H1-4
                 left.Add(arrive);
 
@@ -250,7 +250,7 @@ namespace Hearth.Client
                     if (!Spending.HoldFestival(Em, out string why) && ToolController.Instance != null) ToolController.Instance.Message = "Não deu para fazer a festa: " + why + ".";
                     RenderWindow();
                 }, festival ? Cozy.Honey : Cozy.CreamDark, 11f);
-                party.tooltip = "Um dia de festa: todos ficam bem mais animados.";
+                party.tooltip = $"Um dia de festa: ânimo +{Spending.FestivalMood(em)} para todos.";
                 party.SetEnabled(!festival);
                 partyLine.Add(party);
                 spend.Add(partyLine);
@@ -291,7 +291,7 @@ namespace Hearth.Client
                 if (Expedition.CanSend(em))
                 {
                     Button send = Cozy.Button("Nova expedição…", () => { _expeditionPeople.Clear(); _expeditionItems.Clear(); OpenWindow("expedicao"); }, Cozy.Honey, 11f);
-                    send.tooltip = "Até 3 moradores e 10 itens vão fundar uma vila nova (num save novo).";
+                    send.tooltip = "Até 3 moradores e 10 itens saem para fundar outra vila, que fica num save separado.";
                     send.style.marginTop = 6;
                     send.style.alignSelf = Align.FlexStart;
                     spend.Add(send);
@@ -308,8 +308,7 @@ namespace Hearth.Client
                 CatchPolicy current = TrapperRules.Of(em);
                 foreach ((string label, CatchPolicy policy, string tip) in new[]
                 {
-                    ("Soltar", CatchPolicy.Release, "O bicho é solto: ninguém se machuca."),
-                    ("Mascote", CatchPolicy.Pet, "Traz o coelho para quem ainda não tem mascote."),
+                    ("Soltar", CatchPolicy.Release, "O bicho é solto sem se machucar."),
                     ("Carne", CatchPolicy.Meat, "O bicho vira carne para a cozinha."),
                 })
                 {
@@ -440,7 +439,7 @@ namespace Hearth.Client
                     Label count = Cozy.Txt(n.ToString(), 12f, n > 0 ? Cozy.Creme : Cozy.Telha);
                     count.pickingMode = PickingMode.Ignore;
                     slot.Add(count);
-                    slot.tooltip = $"{ItemCatalog.Name(item)}: {n}\n" + (pinned ? "Fixado ao lado do relógio · clique para tirar" : "Clique para fixar ao lado do relógio");
+                    slot.tooltip = $"{ItemCatalog.Name(item)}: {n}\n" + (ToolNote(item).Length > 0 ? Capital(ToolNote(item)) + "\n" : "") + (pinned ? "Fixado ao lado do relógio · clique para tirar" : "Clique para fixar ao lado do relógio");
                     grid.Add(slot);
                 }
                 if (shown == 0) grid.Add(Cozy.Txt(_stockSearch.Length > 0 ? "Nenhum item encontrado." : "Nenhum item nesta categoria.", 12f, Cozy.CremeSuave));
@@ -477,7 +476,7 @@ namespace Hearth.Client
                 node.Add(Cozy.Txt((reached ? "✓ " : "") + TownRanks.Names[i], 13f, reached ? Cozy.Broto : next ? Cozy.Mel : Cozy.Creme));
                 if (i > 0)
                 {
-                    string want = $"{TownRanks.From[i]} pontos" + (TownRanks.NeedsLandmark(i) ? $" · {PartCatalog.Name(TownRanks.Landmark(i)).ToLowerInvariant()}" : "") + $" · +{TownRanks.Reward[i]} moedas"
+                    string want = $"{TownRanks.From[i]} pontos" + (TownRanks.NeedsLandmark(i) ? $" · {TownRanks.Landmark(i)}" : "") + $" · +{TownRanks.Reward[i]} moedas"
                         + (i == TownStances.FromRank ? " · postura da vila" : "")
                         + (i == TownRanks.RegionalCenter ? $" · {TownRanks.RegionalSatellites} cidades ligadas · governo regional" : "");
                     Label w = Cozy.Txt(want, 10f, Cozy.CremeSuave);
@@ -631,7 +630,7 @@ namespace Hearth.Client
             about.Add(Line("Amizade", Trade.Mood(t), t.Relation >= 0 ? Cozy.Broto : Cozy.Telha));
             VisualElement bar = Cozy.Bar(t.Relation >= 0 ? Cozy.Sage : Cozy.Terracotta, 240f);
             Cozy.Fill(bar, (t.Relation + 1f) * 0.5f);
-            bar.tooltip = "A amizade sobe com negócios e pedidos atendidos; pedido sem resposta a baixa um pouco.";
+            bar.tooltip = "A amizade sobe com negócios e pedidos atendidos, e cai um pouco quando um pedido fica sem resposta.";
             about.Add(bar);
             about.Add(Line("Preço de compra", $"{(buyPct >= 0 ? "+" : "")}{buyPct}%"));
             about.Add(Line("Preço de venda", $"{(sellPct >= 0 ? "+" : "")}{sellPct}%"));
@@ -714,6 +713,8 @@ namespace Hearth.Client
                 send.tooltip = "Pagamento na chegada. O prazo do pedido vale para a saída.";
                 send.SetEnabled(stock.Get(t.RequestItem) >= t.RequestCount && Em.GetComponentData<WorldTime>(Colony.Ensure(Em)).Seconds <= t.RequestUntil);
                 req.Add(send);
+                // EXTRA-2: o caminho guardado da linha de carroça com esta vila.
+                deals.Add(WayButton("vila:" + t.Name, t.Name.ToString(), Carts.ParkingSpot(Em), Trade.TownGate(Em, t), true, RenderWindow, line: town));
                 deals.Add(req);
                 // H2-3: a escolta da carroça que vai levar (a livre mais perto do estandarte).
                 Entity colonyE = Colony.Ensure(Em);
@@ -725,17 +726,20 @@ namespace Hearth.Client
             }
             if (t.Relation >= Spending.RareOrderFriendship)
             {
-                Item rare = Item.GoldOre;
-                foreach (Item r in Spending.Rare) if (r != t.Produces1 && r != t.Produces2) { rare = r; break; }
-                Item wanted = rare;
-                Button order = Cozy.Button($"Encomendar {ItemCatalog.Name(rare).ToLowerInvariant()} · {Spending.RareOrderPrice(rare)} moedas", () =>
+                int offered = 0;
+                foreach (Item r in Spending.Rare)
                 {
-                    if (!Spending.OrderRare(Em, town, wanted, out string why) && ToolController.Instance != null) ToolController.Instance.Message = "Não deu para encomendar: " + why + ".";
-                    RenderWindow();
-                }, Cozy.CreamDark, 11f);
-                order.tooltip = $"Chega em {Spending.RareOrderDays:0} dias.";
-                order.style.marginTop = 4;
-                deals.Add(order);
+                    if (r == t.Produces1 || r == t.Produces2 || offered++ >= Spending.RareOffers) continue;
+                    Item wanted = r;
+                    Button order = Cozy.Button($"Encomendar {ItemCatalog.Name(wanted).ToLowerInvariant()} · {Spending.RareOrderPrice(wanted)} moedas", () =>
+                    {
+                        if (!Spending.OrderRare(Em, town, wanted, out string why) && ToolController.Instance != null) ToolController.Instance.Message = "Não deu para encomendar: " + why + ".";
+                        RenderWindow();
+                    }, Cozy.CreamDark, 11f);
+                    order.tooltip = $"Chega em {Spending.RareOrderDays:0} dias.";
+                    order.style.marginTop = 4;
+                    deals.Add(order);
+                }
             }
             if (deals.childCount > 1) into.Add(deals);
 

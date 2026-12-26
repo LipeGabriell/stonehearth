@@ -103,6 +103,11 @@ namespace Hearth.Client
             CityStrip(post); // H3-1: a carta, ou a ficha da cidade
         }
 
+        /// <summary>Rostos no cartão do lugar (um terço da janela); de quem passa disso, só a conta.</summary>
+        const int CardFaces = 8;
+        /// <summary>Linhas de moradores à vista na coluna do lugar; acima disso, a lista rola.</summary>
+        const int ResidentRows = 8;
+
         /// <summary>A card: name, state, faces, food in days and the cart, the chosen one bracketed.</summary>
         VisualElement OutpostCard(Entity e)
         {
@@ -152,13 +157,15 @@ namespace Hearth.Client
             var people = Cozy.Row(6);
             people.style.marginTop = 8;
             List<Entity> faces = p.Phase == OutpostPhase.Founded ? Outposts.Residents(em, e) : Founders(e);
-            foreach (Entity v in faces)
+            for (int i = 0; i < faces.Count && i < CardFaces; i++)
             {
+                Entity v = faces[i];
                 Villager villager = em.GetComponentData<Villager>(v);
                 VisualElement face = Portraits.Element(villager.VisualLook, villager.Profession, 26f);
                 face.tooltip = $"{villager.Name} · {Professions.Name(villager.Profession)}";
                 people.Add(face);
             }
+            if (faces.Count > CardFaces) people.Add(Cozy.Txt($"+{faces.Count - CardFaces}", 13f, Cozy.CremeSuave));
             people.Add(Cozy.Grow());
             if (p.Phase == OutpostPhase.Founded)
             {
@@ -264,14 +271,23 @@ namespace Hearth.Client
                 row.Add(Cozy.Chip(t.ToPost ? "a caminho" : "voltando", Cozy.ChipKind.Info));
                 list.Add(row);
             }
-            if (list.childCount > 0) column.Add(list);
+            if (list.childCount > ResidentRows)
+            {
+                // Uma cidade cheia: a lista rola no lugar dela, sem empurrar a ficha da cidade para longe.
+                var scroll = new ScrollView(ScrollViewMode.Vertical);
+                Cozy.StyleScroll(scroll);
+                scroll.style.maxHeight = ResidentRows * 48f;
+                scroll.Add(list);
+                column.Add(scroll);
+            }
+            else if (list.childCount > 0) column.Add(list);
             if (!founded) return;
 
             var send = Cozy.Btn("Mandar morador", () => { _outpostSending = !_outpostSending; RenderWindow(); },
                 _outpostSending ? Cozy.BtnKind.Primary : Cozy.BtnKind.Secondary, "icons/person");
             send.style.alignSelf = Align.FlexStart;
             send.style.marginTop = 10;
-            int most = Cities.MostResidents(em, post); // H3-1: a cidade, até 12
+            int most = Cities.MostResidents(em, post); // H3-1: a cidade tem o teto dela
             if (Outposts.Headcount(em, post) >= most) { send.SetEnabled(false); send.style.opacity = 0.5f; send.tooltip = $"No máximo {most} moradores"; }
             column.Add(send);
             if (!_outpostSending) return;
@@ -447,6 +463,8 @@ namespace Hearth.Client
                 look.tooltip = "Ver a carroça";
                 state.Add(look);
                 column.Add(state);
+                // EXTRA-2: o caminho guardado da linha (vale para toda viagem dela até apagar).
+                column.Add(WayButton("linha:" + Outposts.Name(em, post), Outposts.Name(em, post), Carts.ParkingSpot(em), p.Site, true, () => OpenWindow("postos"), line: post));
                 var load = Cozy.Row(6);
                 load.style.marginTop = 8;
                 load.style.flexWrap = Wrap.Wrap;
@@ -485,7 +503,12 @@ namespace Hearth.Client
                     ToolController.Instance?.BeginMarker(moving);
                 }, Cozy.BtnKind.Primary));
             }
-            if (p.Phase is OutpostPhase.Founded or OutpostPhase.Taken) actions.Add(ReliefButton(post, p));
+            if (p.Phase is OutpostPhase.Founded or OutpostPhase.Taken)
+            {
+                actions.Add(ReliefButton(post, p));
+                // EXTRA-2: o caminho do reforço ou da retomada.
+                actions.Add(WayButton("posto:" + Outposts.Name(em, post), Outposts.Name(em, post), Defense.RallyPoint(em), p.Site, false, () => OpenWindow("postos"), label: p.Phase == OutpostPhase.Taken ? "Caminho da retomada" : "Caminho do reforço"));
+            }
             if (p.Phase == OutpostPhase.Taken)
             {
                 bool stay = _outpostStay;
@@ -533,7 +556,10 @@ namespace Hearth.Client
             string blocked = PostRaids.ReliefBlocked(em, post);
             Button go = Cozy.Btn(retake ? "Retomar" : "Mandar reforço", () =>
             {
-                if (!PostRaids.Send(Em, post, ready, retake && _outpostStay, out string fail)) _outpostNotice = fail;
+                string fail = null;
+                string key = "posto:" + Outposts.Name(Em, post);
+                if (!WithWay(key, () => PostRaids.Send(Em, post, ready, retake && _outpostStay, out fail))) _outpostNotice = fail; // EXTRA-2
+                else _wayDrafts.Remove(key);
                 RenderWindow();
             }, retake ? Cozy.BtnKind.Primary : Cozy.BtnKind.Secondary, "icons/people");
             go.tooltip = notes.Count > 0 ? string.Join("\n", notes) : "ninguém luta";

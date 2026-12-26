@@ -72,6 +72,7 @@ namespace Hearth.Village
             clothes.Vest = true;
             if (equipped) em.SetComponentData(cartographer, clothes);
             else em.AddComponentData(cartographer, clothes);
+            Pieces.Equip(em, cartographer, Item.Vest); // Ofícios
             return true;
         }
 

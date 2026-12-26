@@ -28,6 +28,7 @@ namespace Hearth.Village
                 if (Carried(o).Item == item && Carried(o).Count > 0) continue; // já saiu do estoque
                 n++;
             }
+            if (_anyJourney) n += TravelPacks.Pending(EntityManager, item, HomeOf(v)); // as que uma expedição de partida vai buscar
             return n;
         }
 
@@ -321,7 +322,11 @@ namespace Hearth.Village
                 StockpileOps.Drop(em, Item.Fertilizer, 1, em.GetComponentData<VillagerBody>(v).Feet);
                 ColonyLog.Post(em, $"Adubo recusado: {why}.", MessageKind.Work, task.Target, v);
             }
-            else StockpileOps.Drop(em, Item.Flask, 1, em.GetComponentData<VillagerBody>(v).Feet);
+            else
+            {
+                StockpileOps.Drop(em, Item.Flask, 1, em.GetComponentData<VillagerBody>(v).Feet);
+                Pieces.Spent(em, v, Item.Fertilizer); // Ofícios
+            }
             GainExperience(v);
             Finish(v);
         }

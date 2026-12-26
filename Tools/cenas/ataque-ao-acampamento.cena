@@ -1,0 +1,21 @@
+# H2-5: o acampamento orc de pé (o do mundo, ou um novo) e o ataque da vila a ele (objetivo: o totem).
+mundo semente=12345
+vila aldeoes=10 comida=100
+aldeoes n=4 oficio=guarda nivel=2
+ver-tudo sim
+hora h=9
+orcs acampamento em=vila de=leste dist=110
+carregar em=acampamento raio=5
+esperar carregar
+esperar ate=acampamento max=40s
+camera olhar=acampamento distancia=35 giro=40 inclinacao=50
+esperar 4s
+capturar acampamento.png
+velocidade x=3
+enviar assalto objetivo=totem n=4
+esperar horas=9 max=240s
+capturar assalto-a-caminho.png
+camera olhar=acampamento distancia=30 giro=220
+esperar horas=6 max=240s
+capturar assalto-no-acampamento.png
+despejar estado.txt

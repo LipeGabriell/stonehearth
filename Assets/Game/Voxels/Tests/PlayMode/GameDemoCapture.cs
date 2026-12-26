@@ -372,6 +372,61 @@ namespace Hearth.Voxels.Tests
             yield return Capture("outposts-found-A.png");
         }
 
+        /// <summary>EXTRA-2, a ficha do caminho (specs/mockups/Caminho-B.png, com as peças do guia): a
+        /// linha de carroça de um posto com três pontos, o mapa com os trechos e a rota livre, a
+        /// ficha lateral com cada trecho, o total e a diferença para a rota livre.</summary>
+        [UnityTest, Timeout(900000)]
+        public IEnumerator RouteSheet()
+        {
+            GameBootstrap.AutoStartSeed = 12345;
+            SceneManager.LoadScene("Game");
+            for (int i = 0; i < 4000 && !GameBootstrap.Playing; i++) yield return null;
+            Assert.IsTrue(GameBootstrap.Playing);
+            var em = World.DefaultGameObjectInjectionWorld.EntityManager;
+            var banner = UnityEngine.Object.FindAnyObjectByType<GameBootstrap>().Banner;
+            _scene = new RenderTexture(1600, 900, 24, RenderTextureFormat.ARGB32);
+            _ui = new RenderTexture(1600, 900, 0, RenderTextureFormat.ARGB32);
+            Camera.main.targetTexture = _scene;
+            GameUI.Instance.RenderTo(_ui);
+            var people = new System.Collections.Generic.List<Entity>();
+            using (var q = em.CreateEntityQuery(typeof(Villager)))
+            using (var all = q.ToEntityArray(Allocator.Temp))
+                foreach (Entity v in all) people.Add(v);
+            TerrainContext context = VoxelWorldBootstrap.TerrainContextOf(em);
+            int3 Ground(int dx, int dz) => new int3(banner.x + dx, TerrainGenerator.SurfaceHeight(banner.x + dx, banner.z + dz, context) + 1, banner.z + dz);
+            // No chão de lá: na altura do estandarte o marco ficava no ar (ou na rocha) e nada chegava a ele.
+            Entity post = Outposts.FoundForTests(em, Ground(170, 0), people.GetRange(0, Mathf.Min(3, people.Count)));
+            Assert.AreNotEqual(Entity.Null, post);
+            Outposts.Rename(em, post, "Pedra Funda");
+            Ambushes.Known(em).Add(new OrcRoadKnown { Cell = Ground(85, 0), At = 0 });
+            var points = new System.Collections.Generic.List<int3> { Ground(40, 30), Ground(95, 40), Ground(140, 20) };
+            yield return null;
+            GameUI.Instance.OpenWayForTests("Pedra Funda", Carts.ParkingSpot(em), em.GetComponentData<Outpost>(post).Site, true, post, points);
+            var clock = System.Diagnostics.Stopwatch.StartNew();
+            for (int i = 0; i < 3000 && clock.Elapsed.TotalSeconds < 60; i++)
+            {
+                yield return null;
+                VisualElement sheet = GameUI.Instance.GetComponent<UIDocument>().rootVisualElement.Q("caminho-ficha");
+                if (sheet != null && sheet.Q<Button>("caminho-concluir") != null && sheet.Q<Button>("caminho-concluir").tooltip != "planejando…") break;
+            }
+            for (int i = 0; i < 10; i++) yield return null;
+            VisualElement root = GameUI.Instance.GetComponent<UIDocument>().rootVisualElement;
+            Assert.IsNotNull(root.Q("caminho-ficha"), "the route sheet");
+            Assert.IsNotNull(root.Q("caminho-mapa"), "the map");
+            Assert.IsNotNull(root.Q("trecho-3"), "a line for each stretch");
+            yield return Capture("caminho-B.png");
+
+            // A pé, pelos mesmos pontos: os trechos com passagem, o total e a diferença para a rota livre.
+            GameUI.Instance.OpenWayForTests("Pedra Funda", Carts.ParkingSpot(em), em.GetComponentData<Outpost>(post).Site, false, Entity.Null, points);
+            clock.Restart();
+            for (int i = 0; i < 6000 && clock.Elapsed.TotalSeconds < 120 && root.Q("caminho-diferenca") == null; i++) yield return null;
+            for (int i = 0; i < 10; i++) yield return null;
+            yield return Capture("caminho-B-a-pe.png");
+            var said = new System.Collections.Generic.List<string>();
+            root.Q("caminho-ficha").Query<Label>().ForEach(l => said.Add(l.text));
+            Assert.IsNotNull(root.Q("caminho-diferenca"), $"the difference from the free route, after {clock.Elapsed.TotalSeconds:0} s: {string.Join(" | ", said)}");
+        }
+
         /// <summary>H2-5, Tempo C (specs/mockups/Clima-C.png): the clock in one line and, under it,
         /// the next days in icons and the Secura.</summary>
         [UnityTest, Timeout(600000)]
@@ -442,6 +497,73 @@ namespace Hearth.Voxels.Tests
             GameUI.Instance.OpenCamp();
             for (int i = 0; i < 10; i++) yield return null;
             yield return Capture("acampamento-A.png");
+        }
+
+        /// <summary>EXTRA-10: a ficha da fogueira (parada, pronta para pedir, em obra e no fim) e os quatro
+        /// níveis no mundo, de dia e à noite, com gente em volta; e o troféu da galhada numa parede.</summary>
+        [UnityTest, Timeout(900000)]
+        public IEnumerator FireSheetAndLevels()
+        {
+            GameBootstrap.AutoStartSeed = 12345;
+            SceneManager.LoadScene("Game");
+            for (int i = 0; i < 4000 && !GameBootstrap.Playing; i++) yield return null;
+            Assert.IsTrue(GameBootstrap.Playing, "the game started");
+            EntityManager em = World.DefaultGameObjectInjectionWorld.EntityManager;
+            int3 banner = UnityEngine.Object.FindAnyObjectByType<GameBootstrap>().Banner;
+            _scene = new RenderTexture(1600, 900, 24, RenderTextureFormat.ARGB32);
+            _ui = new RenderTexture(1600, 900, 0, RenderTextureFormat.ARGB32);
+            Camera.main.targetTexture = _scene;
+            GameUI.Instance.RenderTo(_ui);
+            DevControls.SetHour(10f);
+            // Um chão plano ao lado do estandarte, com uma parede ao fundo.
+            int3 fire = banner + new int3(9, 0, 8);
+            for (int x = -6; x <= 6; x++)
+            for (int z = -6; z <= 6; z++)
+            {
+                VoxelWorldBootstrap.RequestEdit(em, fire + new int3(x, -1, z), BlockIds.Grass);
+                VoxelWorldBootstrap.RequestEdit(em, fire + new int3(x, -2, z), BlockIds.Dirt);
+                for (int y = 0; y <= 8; y++) VoxelWorldBootstrap.RequestEdit(em, fire + new int3(x, y, z), BlockIds.Air);
+            }
+            for (int x = -4; x <= 4; x++)
+            for (int y = 0; y <= 4; y++)
+                VoxelWorldBootstrap.RequestEdit(em, fire + new int3(x, y, 6), BlockIds.Planks);
+            for (int i = 0; i < 120; i++) yield return null;
+            Assert.IsTrue(VillageFires.Move(em, fire, out string why), why);
+            Assert.AreEqual(PlaceError.None, MechanicsApi.TryPlace(em, PartKind.AntlerTrophy, fire + new int3(1, 1, 5), WallPieces.Facing(new int3(0, 0, -1)), out _));
+            CameraRig rig = Camera.main.GetComponent<CameraRig>();
+            rig.JumpTo(new Vector3(fire.x + 0.5f, fire.y, fire.z + 1.5f));
+            rig.SetView(25f, 40f, 17f);
+            GameUI.Instance.OpenFire();
+            yield return Capture("fogueira-ficha-1.png");
+            Assert.IsTrue(VillageFires.Begin(em, out why), why);
+            VillageFire work = VillageFires.Of(em);
+            work.Have1 = 7;
+            VillageFires.Set(em, work);
+            GameUI.Instance.OpenFire();
+            yield return Capture("fogueira-ficha-2-obra.png");
+            GameUI.Instance.CloseWindow();
+            for (int i = 0; i < 20; i++) yield return null;
+            yield return Capture("fogueira-obra-no-mundo.png");
+            for (int level = FireRules.First; level <= FireRules.Top; level++)
+            {
+                VillageFires.SetLevel(em, level);
+                DevControls.SetHour(11f);
+                for (int i = 0; i < 40; i++) yield return null;
+                yield return Capture($"fogueira-nivel-{level}-dia.png");
+                DevControls.SetHour(22f);
+                for (int i = 0; i < 200; i++) yield return null;
+                yield return Capture($"fogueira-nivel-{level}-noite.png");
+                DevControls.SetHour(11f);
+                GameUI.Instance.OpenFire();
+                for (int i = 0; i < 20; i++) yield return null;
+                yield return Capture($"fogueira-ficha-nivel-{level}.png");
+                GameUI.Instance.CloseWindow();
+            }
+            VillageFires.SetLevel(em, FireRules.First);
+            rig.JumpTo(new Vector3(fire.x + 1f, fire.y + 1f, fire.z + 5f));
+            rig.SetView(20f, 25f, 9f);
+            for (int i = 0; i < 20; i++) yield return null;
+            yield return Capture("galhada-na-parede.png");
         }
 
         /// <summary>BASE-4, Berço A (specs/mockups/Berco-A.png): the village's lands outlined, the
@@ -555,6 +677,78 @@ namespace Hearth.Voxels.Tests
             yield return Capture("game-hunt.png");
         }
 
+        /// <summary>O mascote na tela: a ficha dele, "Adotar" na do bicho selvagem e o Caçador com três lobos.</summary>
+        [UnityTest, Timeout(1200000)]
+        public IEnumerator PetSheets()
+        {
+            GameBootstrap.AutoStartSeed = 12345;
+            SceneManager.LoadScene("Game");
+            for (int i = 0; i < 4000 && !GameBootstrap.Playing; i++) yield return null;
+            Assert.IsTrue(GameBootstrap.Playing);
+            var em = World.DefaultGameObjectInjectionWorld.EntityManager;
+            int3 banner = UnityEngine.Object.FindAnyObjectByType<GameBootstrap>().Banner;
+            Camera cam = Camera.main;
+            _scene = new RenderTexture(1600, 900, 24, RenderTextureFormat.ARGB32);
+            _ui = new RenderTexture(1600, 900, 0, RenderTextureFormat.ARGB32);
+            cam.targetTexture = _scene;
+            GameUI.Instance.RenderTo(_ui);
+            for (int i = 0; i < 60; i++) yield return null;
+            Estudio.PararVila(em);
+            DevControls.SetHour(10f);
+            DevControls.SetWeather(WeatherKind.Clear);
+            VoxelReader reader = VoxelReader.Create(em);
+            int3 Feet(int x, int z)
+            {
+                Assert.IsTrue(Nav.TryStandNear(ref reader, banner.xz + new int2(x, z), banner.y, 8, out int3 at));
+                return at;
+            }
+            int today = em.GetComponentData<WorldTime>(Colony.Ensure(em)).Day;
+            Entity Animal(WildAnimalKind kind, int3 feet, float health)
+            {
+                float3 at = VillagerBody.Centre(feet);
+                Entity e = em.CreateEntity(typeof(WildAnimal));
+                em.SetComponentData(e, new WildAnimal { Kind = kind, Position = at, WanderTarget = at, Den = at, Health = health, MaxHealth = health,
+                    NextDecision = double.MaxValue, HomeRegion = Regions.Of(feet.xz), Heading = math.PI });
+                return e;
+            }
+            Entity owner = ColonySetup.SpawnVillager(em, "Lia", Feet(6, -6), Profession.Farmer, 7);
+            Entity rabbit = Animal(WildAnimalKind.Rabbit, Feet(8, -6), 8f);
+            Pets.Bond(em, rabbit, owner, today);
+            GameUI.Instance.OpenWildAnimal(rabbit);
+            yield return Capture("pet-sheet.png");
+            WildAnimal hungry = em.GetComponentData<WildAnimal>(rabbit);
+            hungry.FedDay = today - 3;
+            em.SetComponentData(rabbit, hungry);
+            GameUI.Instance.OpenWildAnimal(rabbit);
+            yield return Capture("pet-sheet-hungry.png");
+            Entity wild = Animal(WildAnimalKind.Rabbit, Feet(10, -4), 8f);
+            GameUI.Instance.OpenWildAnimal(wild);
+            yield return Capture("pet-adopt.png");
+
+            Entity trapper = ColonySetup.SpawnVillager(em, "Breno", Feet(6, 6), Profession.Trapper, 11);
+            Hearth.Village.Villager who = em.GetComponentData<Hearth.Village.Villager>(trapper);
+            who.Experience = 600;
+            em.SetComponentData(trapper, who);
+            Entity first = Entity.Null;
+            for (int k = 0; k < 3; k++)
+            {
+                Entity wolf = Animal(WildAnimalKind.Wolf, Feet(3 + 3 * k, 9), FaunaRules.WolfHealth);
+                Pets.Bond(em, wolf, trapper, today);
+                if (k == 0) first = wolf;
+            }
+            GameUI.Instance.OpenWildAnimal(first);
+            yield return Capture("pet-wolf-sheet.png");
+            GameUI.Instance.OpenSheet(trapper);
+            for (int i = 0; i < 10; i++) yield return null;
+            yield return Capture("pet-trapper-sheet.png");
+            GameUI.Instance.SendMessage("CloseWindow");
+            var rig = cam.GetComponent<CameraRig>();
+            rig.JumpTo(em.GetComponentData<VillagerBody>(trapper).Position);
+            rig.SetView(180f, 32f, 16f);
+            for (int i = 0; i < 40; i++) yield return null;
+            yield return Capture("pet-trapper-wolves.png");
+        }
+
         /// <summary>The sheet's two tabs ("Agora" and "Vida") with a life behind them: a surname,
         /// a title, two marks, a partner and a child, a mother in the book of the dead and a
         /// father alive, two friends, and a fever on its second day.</summary>
@@ -623,7 +817,7 @@ namespace Hearth.Voxels.Tests
             Hearth.Village.Villager titled = em.GetComponentData<Hearth.Village.Villager>(laura);
             titled.Titles |= (ushort)(1 << (int)DeedKind.Felled);
             em.SetComponentData(laura, titled);
-            ColonyLog.Post(em, $"{Name(laura)} agora é conhecido(a) como \"Lenhador de mão cheia\" (50 feitos).", MessageKind.Goal, null, laura);
+            ColonyLog.Post(em, $"{Name(laura)} ganhou o apelido de \"Lenhador de mão cheia\" (50 feitos).", MessageKind.Goal, null, laura);
             At(7);
             Pair(laura, partner);
             Pair(partner, laura);
@@ -812,6 +1006,65 @@ namespace Hearth.Voxels.Tests
             for (int i = 0; i < 10; i++) yield return null;
             yield return Capture("citizens-work.png");
             WorkRules.SetSuspended(em, WorkKind.Build, false);
+        }
+
+        /// <summary>Os tetos altos (22/12) na tela: 100 na lista de Moradores, com rolagem até o último, e
+        /// uma cidade cheia na janela dos Postos (no cartão, os primeiros rostos e a conta do resto).</summary>
+        [UnityTest, Timeout(600000)]
+        public IEnumerator CemMoradores_NaLista_EUmaCidadeCheia()
+        {
+            GameBootstrap.AutoStartSeed = 12345;
+            SceneManager.LoadScene("Game");
+            for (int i = 0; i < 4000 && !GameBootstrap.Playing; i++) yield return null;
+            Assert.IsTrue(GameBootstrap.Playing, "the game started");
+            EntityManager em = World.DefaultGameObjectInjectionWorld.EntityManager;
+            int3 banner = UnityEngine.Object.FindAnyObjectByType<GameBootstrap>().Banner;
+            Colony.SetClock(em, new ColonyClock { TimeScale = 0f });
+            _scene = new RenderTexture(1600, 900, 24, RenderTextureFormat.ARGB32);
+            _ui = new RenderTexture(1600, 900, 0, RenderTextureFormat.ARGB32);
+            Camera.main.targetTexture = _scene;
+            GameUI.Instance.RenderTo(_ui);
+            int people;
+            using (var q = em.CreateEntityQuery(typeof(Villager))) people = q.CalculateEntityCount();
+            var residents = new System.Collections.Generic.List<Entity>();
+            for (int i = people; i < ImmigrationCheck.MostPeople; i++)
+            {
+                Entity v = ColonySetup.SpawnVillager(em, "Morador " + i, banner + new int3(i % 9 - 4, 0, i / 9 % 9 - 4), (Profession)(i % 6), (uint)(100 + i * 7));
+                if (residents.Count < CityRules.MostResidents) residents.Add(v);
+            }
+            GameUI.Instance.OpenWindow("moradores", "Lista");
+            for (int i = 0; i < 10; i++) yield return null;
+            VisualElement root = GameUI.Instance.GetComponent<UIDocument>().rootVisualElement;
+            var rows = root.Query<Button>().Where(b => b.tooltip == "Localizar na vila").ToList();
+            Assert.AreEqual(ImmigrationCheck.MostPeople, rows.Count, "uma linha por morador");
+            var body = (ScrollView)typeof(GameUI).GetField("_windowBody", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance).GetValue(GameUI.Instance);
+            yield return Capture("moradores-100-topo.png");
+            body.verticalScroller.value = body.verticalScroller.highValue;
+            for (int i = 0; i < 5; i++) yield return null;
+            // Refeita duas vezes seguidas, a janela fica onde estava.
+            var render = typeof(GameUI).GetMethod("RenderWindow", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance);
+            render.Invoke(GameUI.Instance, null);
+            render.Invoke(GameUI.Instance, null);
+            for (int i = 0; i < 5; i++) yield return null;
+            // A janela pode ter sido refeita na captura: as linhas de agora.
+            rows = root.Query<Button>().Where(b => b.tooltip == "Localizar na vila").ToList();
+            Rect view = body.contentViewport.worldBound, last = rows[rows.Count - 1].worldBound;
+            Assert.IsTrue(last.yMin >= view.yMin && last.yMax <= view.yMax, $"a rolagem chega ao último: linha {last}, janela {view}");
+            yield return Capture("moradores-100-fim.png");
+            GameUI.Instance.OpenWindow("moradores", "Trabalhos");
+            for (int i = 0; i < 10; i++) yield return null;
+            yield return Capture("trabalhos-100.png");
+
+            Entity post = Outposts.FoundForTests(em, banner + new int3(170, 0, 0), residents);
+            Assert.AreNotEqual(Entity.Null, post);
+            Cities.CharterForTests(em, post, residents[0]);
+            yield return null;
+            GameUI.Instance.OpenWindow("postos");
+            for (int i = 0; i < 10; i++) yield return null;
+            Assert.IsNotNull(root.Query<Label>().Where(l => l.text == $"{CityRules.MostResidents}/{CityRules.MostResidents}").First(), "a conta da cidade cheia");
+            body.scrollOffset = Vector2.zero;
+            for (int i = 0; i < 5; i++) yield return null;
+            yield return Capture("cidade-40.png");
         }
 
         /// <summary>The zones submenu opening upward: the field chosen, its crops above the strip;
@@ -1088,6 +1341,106 @@ namespace Hearth.Voxels.Tests
             GameUI.Instance.SendMessage("OpenSubmenu", "oficios");
             for (int i = 0; i < 10; i++) yield return null;
             yield return Capture("hud-B-oficios-vazio.png");
+        }
+
+        /// <summary>
+        /// Lacunas X-001, X-002 e X-004: no Reinado, a ficha de outro morador tem "Nomear" apagado e a
+        /// do rei, "Deixar o cargo" apagado, os dois com o motivo; e o texto do F3, ligado, fica fora
+        /// do resumo da vila, do relógio, dos alertas e da barra, em 1600 × 900 e em 1280 × 720.
+        /// </summary>
+        [UnityTest, Timeout(900000)]
+        public IEnumerator Lacunas_ReinadoNaFicha_EFpsForaDoHud()
+        {
+            GameBootstrap.AutoStartSeed = 12345;
+            SceneManager.LoadScene("Game");
+            for (int i = 0; i < 4000 && !GameBootstrap.Playing; i++) yield return null;
+            Assert.IsTrue(GameBootstrap.Playing, "the game started");
+            EntityManager em = World.DefaultGameObjectInjectionWorld.EntityManager;
+            Camera cam = Camera.main;
+            var root = GameUI.Instance.GetComponent<UIDocument>().rootVisualElement;
+            _scene = new RenderTexture(1600, 900, 24, RenderTextureFormat.ARGB32);
+            _ui = new RenderTexture(1600, 900, 0, RenderTextureFormat.ARGB32);
+            cam.targetTexture = _scene;
+            GameUI.Instance.RenderTo(_ui);
+            Entity king, folk;
+            using (var q = em.CreateEntityQuery(typeof(Hearth.Village.Villager)))
+            using (var villagers = q.ToEntityArray(Allocator.Temp))
+            {
+                king = villagers[0];
+                folk = villagers[1];
+            }
+            Mayors.Appoint(em, em.GetComponentData<Hearth.Village.Villager>(king).Id);
+            Entity colony = Colony.Ensure(em);
+            if (em.HasComponent<ColonyRank>(colony)) em.SetComponentData(colony, new ColonyRank { Rank = TownRanks.City });
+            else em.AddComponentData(colony, new ColonyRank { Rank = TownRanks.City });
+            Assert.IsTrue(TownGovernments.Choose(em, TownGovernment.Kingdom), "o Reinado");
+            Colony.SetClock(em, new ColonyClock { TimeScale = 0f });
+
+            GameUI.Instance.OpenSheet(folk);
+            for (int i = 0; i < 10; i++) yield return null;
+            Button appoint = root.Q<Button>("nomear-prefeito");
+            Assert.IsNotNull(appoint, "o botão de nomear na ficha");
+            Assert.IsFalse(appoint.enabledSelf, "X-001: apagado enquanto o rei vive");
+            Assert.AreEqual(Mayors.LifeRulerReason, appoint.tooltip, "X-001: com o motivo");
+            GameUI.Instance.PinTooltip(appoint.tooltip, appoint.worldBound.center);
+            yield return Capture("lacunas-reinado-nomear.png");
+            GameUI.Instance.PinTooltip(null, default);
+
+            GameUI.Instance.CloseWindow();
+            GameUI.Instance.OpenSheet(king);
+            for (int i = 0; i < 10; i++) yield return null;
+            Button resign = root.Q<Button>("deixar-cargo");
+            Assert.IsNotNull(resign, "o botão de deixar o cargo na ficha do rei");
+            Assert.IsFalse(resign.enabledSelf, "X-002: o rei não abdica");
+            Assert.AreEqual(Mayors.LifeRulerReason, resign.tooltip, "X-002: com o motivo");
+            yield return Capture("lacunas-reinado-deixar.png");
+            GameUI.Instance.CloseWindow();
+
+            // X-004: o F3 ligado, com um alerta na pilha.
+            bool showFps = GameSettings.ShowFps;
+            try
+            {
+                GameSettings.ShowFps = true;
+                double now = em.GetComponentData<WorldTime>(colony).Seconds;
+                GameUI.Instance.Alertar("lacuna-fps", "aviso", "Orcs avistados perto do moinho", true, now + 100.0, null);
+                foreach ((int w, int h) in new[] { (1600, 900), (1280, 720) })
+                {
+                    _scene.Release();
+                    _ui.Release();
+                    _scene = new RenderTexture(w, h, 24, RenderTextureFormat.ARGB32);
+                    _ui = new RenderTexture(w, h, 0, RenderTextureFormat.ARGB32);
+                    cam.targetTexture = _scene;
+                    GameUI.Instance.RenderTo(_ui);
+                    VisualElement fps = null;
+                    for (int i = 0; i < 300 && (fps == null || string.IsNullOrEmpty((fps as Label)?.text) || float.IsNaN(fps.layout.height)); i++)
+                    {
+                        fps = root.Q("fps-depuracao");
+                        yield return null;
+                    }
+                    for (int i = 0; i < 10; i++) yield return null;
+                    Assert.IsNotNull(fps, "o texto do F3");
+                    Rect at = fps.worldBound;
+                    Assert.Greater(at.height, 0f, "o F3 aparece");
+                    var covered = new System.Collections.Generic.List<(string, VisualElement)>
+                    {
+                        ("resumo", root.Q("resumo-vila")), ("relógio", root.Q("relogio")), ("alertas", root.Q("alertas")),
+                    };
+                    foreach (string id in new[] { "cidade", "moradores", "construir", "colocar", "colher", "zonas", "oficios", "defesa", "vizinhos", "diario" })
+                        covered.Add(("estandarte " + id, GameUI.Instance.EstandarteDe(id)));
+                    foreach ((string what, VisualElement e) in covered)
+                    {
+                        Assert.IsNotNull(e, what);
+                        Assert.IsFalse(at.Overlaps(e.worldBound), $"{w}×{h}: o F3 ({at}) cobre {what} ({e.worldBound})");
+                    }
+                    Assert.LessOrEqual(at.yMax, root.layout.height + 0.5f, "dentro da tela");
+                    yield return Capture($"lacunas-fps-{w}.png");
+                }
+            }
+            finally
+            {
+                GameSettings.ShowFps = showFps;
+                GameUI.Instance.TirarAlerta("lacuna-fps");
+            }
         }
 
         /// <summary>The recipe card makes batch yield, inputs and working time visible together.</summary>
@@ -2238,7 +2591,7 @@ namespace Hearth.Voxels.Tests
             GameUI.Instance.RenderTo(_ui);
             var rig = cam.GetComponent<CameraRig>();
             rig.JumpTo(new Vector3(banner.x, banner.y, banner.z));
-            Colony.SetClock(em, new ColonyClock { TimeScale = 0.01f });
+            Estudio.VilaQuaseParada(em);
 
             // Dark heavy clouds, the wind blowing hard (the banner flies straight out, the plants
             // bow), rain, and a bolt of lightning in front of the village: set at once.
@@ -2306,7 +2659,7 @@ namespace Hearth.Voxels.Tests
                 for (int i = 0; i < 150; i++) yield return null;
                 yield return Capture(file);
             }
-            Colony.SetClock(em, new ColonyClock { TimeScale = 0.01f });
+            Estudio.VilaQuaseParada(em);
             for (int i = 0; i < 200; i++) yield return null;
             // The sun rises around yaw 147 and sets around yaw 35 (DayNight.SkyDirection).
             yield return At(9.5f, 150f, 3f, 30f, "sky-day.png");
@@ -2643,7 +2996,7 @@ namespace Hearth.Voxels.Tests
             for (int i = 0; i < 4000 && !GameBootstrap.Playing; i++) yield return null;
             Assert.IsTrue(GameBootstrap.Playing);
             EntityManager em = World.DefaultGameObjectInjectionWorld.EntityManager;
-            Colony.SetClock(em, new ColonyClock { TimeScale = 0f });
+            Estudio.PararVila(em);
             int3 banner = UnityEngine.Object.FindAnyObjectByType<GameBootstrap>().Banner;
 
             // Open, flat ground: a 12 x 5 strip with nothing above it.
@@ -2815,7 +3168,7 @@ namespace Hearth.Voxels.Tests
             for (int i = 0; i < 4000 && !GameBootstrap.Playing; i++) yield return null;
             Assert.IsTrue(GameBootstrap.Playing);
             EntityManager em = World.DefaultGameObjectInjectionWorld.EntityManager;
-            Colony.SetClock(em, new ColonyClock { TimeScale = 0f });
+            Estudio.PararVila(em);
             int3 banner = UnityEngine.Object.FindAnyObjectByType<GameBootstrap>().Banner;
             // A grass floor beside the village, clear above, and a room of planks on it: x 0..8,
             // z 0..6, walls 5 tall (no roof), a door in the -z wall (x 3..5), a window in the +x
@@ -2902,7 +3255,7 @@ namespace Hearth.Voxels.Tests
             for (int i = 0; i < 4000 && !GameBootstrap.Playing; i++) yield return null;
             Assert.IsTrue(GameBootstrap.Playing);
             EntityManager em = World.DefaultGameObjectInjectionWorld.EntityManager;
-            Colony.SetClock(em, new ColonyClock { TimeScale = 0f });
+            Estudio.PararVila(em);
             int3 banner = UnityEngine.Object.FindAnyObjectByType<GameBootstrap>().Banner;
             VoxelReader reader = VoxelReader.Create(em);
             int3 Ground(int x, int z)

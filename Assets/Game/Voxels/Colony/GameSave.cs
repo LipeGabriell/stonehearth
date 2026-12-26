@@ -19,7 +19,8 @@ namespace Hearth.Village
     /// </summary>
     public static class GameSave
     {
-        public const int Version = 2;
+        // 3: lote 1 de Ofícios (cinco níveis, qualidade, autoria, pedido reservado) e eventos mundiais (H4-7). Save anterior não carrega.
+        public const int Version = 3;
 
         [Serializable] public struct V3 { public int x, y, z; public V3(int3 v) { x = v.x; y = v.y; z = v.z; } public int3 I => new int3(x, y, z); }
 
@@ -82,7 +83,7 @@ namespace Hearth.Village
             /// <summary>H4-7: a lâmina estelar do Guarda.</summary>
             public bool starBlade;
             /// <summary>H4-6: a espada e as ferramentas de aço negro; a flecha de obsidiana.</summary>
-            public bool blackSword, obsidianArrow, blackPickaxe, blackAxe;
+            public bool blackSword, obsidianArrow, blackPickaxe, blackAxe, pickaxe, axe;
             /// <summary>H4-4: o Miasma (-1: nunca entrou), a última conta, se estava dentro; a máscara e o que resta; o colete de
             /// escamas; o veneno de aranha (até quando); o puxão do sapo; o trato com a bruxa pendente (-1: nenhum).</summary>
             public float miasma = -1f; public double miasmaSince; public bool miasmaInside, mask, scaleVest; public float maskLeft;
@@ -92,6 +93,8 @@ namespace Hearth.Village
             /// <summary>The illness: kind, treatments (in halves), last treated and last reckoned day, bed and tea this cold; immune until.</summary>
             public int illKind, illHalfTreatments, illTreatedDay, illCountedDay; public bool illSleptInBed, illHadTea; public double immuneUntil;
             public int partner, happyDays, children; public float childAge = -1f;
+            /// <summary>EXTRA-10: as alianças que usa (a do casamento e as herdadas).</summary>
+            public int ringWedding, ringsKept;
             public bool helmet, vest; public double knockedUntil; public float knockedFinishing;
             /// <summary>H4-3: o casaco de pele; o Calor (-1: ainda sem conta), a última conta, o nível sentido e o do lugar.</summary>
             public bool coat; public bool suit, scales; public float warmth = -1f; public double warmthSince; public int warmthFelt, warmthLevel; public bool warmthColdGround, warmthNearFire;
@@ -107,8 +110,8 @@ namespace Hearth.Village
             public int titlesTold;
             /// <summary>A craftsman lent by a clan: when they go home (0 for a villager of the village).</summary>
             public double lentUntil;
-            /// <summary>O que traz de quem morreu na viagem: item, quantos, item, quantos…</summary>
-            public List<int> comradeGear = new List<int>();
+            /// <summary>O que traz de quem morreu na viagem, com o registro de cada peça.</summary>
+            public List<PiecesSave.LoadDto> comradeGear = new List<PiecesSave.LoadDto>();
             /// <summary>Mood samples for the trend arrow (0 in older saves: the arrow starts steady).</summary>
             public float moodHourAgo, moodLastSample; public double moodSampledAt;
             /// <summary>H3-4: titles and marks (bits), a strong tradition, the main stats (a child's come from the parents).</summary>
@@ -188,7 +191,7 @@ namespace Hearth.Village
             public int role, profession, makes, house, level, bought, boughtVisit; public double levelAt, goneUntil;
         }
         [Serializable] public class LogDto { public string text; public double time; public int kind; public bool hasAt; public V3 at; public int who; }
-        [Serializable] public class OrderDto { public int recipe, mode, amount, made, sequence, settlement; public bool automatic, finished, paused, urgent; }
+        [Serializable] public class OrderDto { public int recipe, mode, amount, made, sequence, settlement; public bool automatic, finished, paused, urgent; public int artisanId; public string artisanName; public bool artisanWarned; }
         [Serializable] public class TownDto
         {
             public VisitingCart visitor;
@@ -211,8 +214,12 @@ namespace Hearth.Village
             public double time; public float timeScale, calendarRate; public int coins; public int[] materialCredit; public bool hasHuntingArea; public V3 huntMin, huntMax; public V3 banner; public int milestones;
             /// <summary>The village's name ("" in older saves).</summary>
             public string villageName = "";
+            /// <summary>A bancada de depuração mexeu neste mundo (false nos saves antigos).</summary>
+            public bool benchWorld;
             public bool hasHerbArea; public V3 herbMin, herbMax;
             public bool hasCampfire; public float fireX, fireY, fireZ;
+            /// <summary>EXTRA-10: o nível da fogueira e a obra do próximo (o entregue e o trabalho feito).</summary>
+            public int fireLevel, fireHave1, fireHave2, fireHave3; public bool fireBuilding; public float fireDone;
             /// <summary>Hidden trades found and the village's foraging toward them (0 in older saves).</summary>
             public int unlockFlags, foraged;
             public bool raining; public double weatherUntil; public uint weatherSeed;
@@ -247,10 +254,9 @@ namespace Hearth.Village
             public bool raidComing; public double raidAt; public int raidStrength; public bool raidChief;
             public List<RaiderDto> raiders = new List<RaiderDto>();
             public List<V3> raidEdits = new List<V3>();
-            /// <summary>What the trapper does with a catch (0 let go, 1 a pet, 2 meat).</summary>
+            /// <summary>What the trapper does with a catch (0 let go, 1 meat). EXTRA-3: os mascotes vão
+            /// com a fauna (WildAnimal domado com Pet), sem lista própria.</summary>
             public int catchPolicy;
-            /// <summary>Pets: name, owner, where they are.</summary>
-            public List<PetDto> pets = new List<PetDto>();
             /// <summary>Pens and their animals.</summary>
             public List<PenDto> pens = new List<PenDto>();
             /// <summary>Regions seen on journeys: x, z pairs.</summary>
@@ -314,6 +320,8 @@ namespace Hearth.Village
             public List<Settlements.SettlementSave> settlements = new List<Settlements.SettlementSave>();
             /// <summary>Groups travelling on the road (BASE-2): route, progress, members, meetings.</summary>
             public List<Travel.GroupSave> travel = new List<Travel.GroupSave>();
+            /// <summary>EXTRA-2: os caminhos guardados nas linhas de carroça e os pontos da volta de quem chegou por eles.</summary>
+            public Routes.RouteSave routes = new Routes.RouteSave();
             /// <summary>H2-2: as carroças, as obras de caminho marcadas fora da vila e a trilha pisada.</summary>
             public List<Carts.CartSave> carts = new List<Carts.CartSave>();
             public List<RoadWorks.WorkSave> roadWorks = new List<RoadWorks.WorkSave>();
@@ -349,6 +357,8 @@ namespace Hearth.Village
             public SwampSave swamp = new SwampSave();
             /// <summary>H3-3: governo, decreto, assembleia e promessa, contratos, tributo, feira e treino.</summary>
             public GovernmentSave government3 = new GovernmentSave();
+            /// <summary>Ofícios (lote 1): as peças notáveis (qualidade e autoria) com quem as guarda.</summary>
+            public PiecesSave pieces = new PiecesSave();
             /// <summary>H4-7: o relógio de eventos e o evento em curso (todas as fases), as crateras, o segundo acampamento.</summary>
             public WorldEventSave worldEvents = new WorldEventSave();
         }
@@ -423,7 +433,6 @@ namespace Hearth.Village
                 regionalSites = RegionalDiscovery.Capture(em, colony),
                 knownRegions = KnownOf(em, colony),
                 pens = PensOf(em),
-                pets = PetsOf(em),
                 catchPolicy = (int)TrapperRules.Of(em),
                 difficulty = (int)Defense.Rules(em).Difficulty, stance = (int)Defense.Rules(em).Stance,
                 hasRally = Defense.Rules(em).HasRally, rally = new V3(Defense.Rules(em).Rally), alert = Defense.Rules(em).Alert,
@@ -452,6 +461,7 @@ namespace Hearth.Village
                 huntMax = new V3(huntingArea.GetValueOrDefault().Max),
                 banner = em.HasComponent<ColonyBanner>(colony) ? new V3(em.GetComponentData<ColonyBanner>(colony).Cell) : default,
                 villageName = VillageName.Of(em),
+                benchWorld = em.HasComponent<BenchWorld>(colony),
                 hasHerbArea = em.HasComponent<HerbArea>(colony),
                 hasCampfire = em.HasComponent<ColonyCampfire>(colony),
                 fireX = em.HasComponent<ColonyCampfire>(colony) ? em.GetComponentData<ColonyCampfire>(colony).At.x : 0f,
@@ -463,12 +473,17 @@ namespace Hearth.Village
                 unlockFlags = em.HasComponent<ColonyUnlocks>(colony) ? em.GetComponentData<ColonyUnlocks>(colony).Flags : 0,
                 foraged = em.HasComponent<ColonyUnlocks>(colony) ? em.GetComponentData<ColonyUnlocks>(colony).Foraged : 0,
             };
+            VillageFire fire = VillageFires.Of(em);
+            dto.fireLevel = fire.Level; dto.fireBuilding = fire.Building; dto.fireDone = fire.Done;
+            dto.fireHave1 = fire.Have1; dto.fireHave2 = fire.Have2; dto.fireHave3 = fire.Have3;
             dto.outposts = Outposts.Capture(em, settlementOrder);
             dto.cities = Cities.Capture(em); // H3-1
             dto.postRaids = PostRaids.Capture(em, All(em, typeof(Raider)));
             dto.h26 = H26Save.Capture(em);
+            dto.routes = Routes.Capture(em); // EXTRA-2
             dto.diplomacy = DiplomacySave.Capture(em, All(em, typeof(Raider))); // H3-2
             dto.government3 = GovernmentSave.Capture(em); // H3-3
+            dto.pieces = PiecesSave.Capture(em); // Ofícios
             using (var stateQuery = em.CreateEntityQuery(typeof(VoxelWorldState)))
             {
                 if (!stateQuery.IsEmpty)
@@ -626,6 +641,8 @@ namespace Hearth.Village
                 }
                 if (em.HasComponent<Immunity>(e)) vd.immuneUntil = em.GetComponentData<Immunity>(e).Until;
                 if (em.HasComponent<Family>(e)) { Family f = em.GetComponentData<Family>(e); vd.partner = f.PartnerId; vd.happyDays = f.HappyDays; vd.children = f.Children; }
+                FamilyRings rings = Rings.Of(em, e);
+                vd.ringWedding = rings.Wedding; vd.ringsKept = rings.Kept;
                 vd.childAge = em.HasComponent<Child>(e) ? em.GetComponentData<Child>(e).AgeDays : -1f;
                 if (em.HasComponent<Equipment>(e)) { vd.helmet = em.GetComponentData<Equipment>(e).Helmet; vd.vest = em.GetComponentData<Equipment>(e).Vest; vd.coat = em.GetComponentData<Equipment>(e).Coat; vd.suit = em.GetComponentData<Equipment>(e).Suit; vd.scales = em.GetComponentData<Equipment>(e).Scales; vd.longbow = em.GetComponentData<Equipment>(e).Longbow;
                     vd.mask = em.GetComponentData<Equipment>(e).Mask; vd.maskLeft = em.GetComponentData<Equipment>(e).MaskLeft; vd.scaleVest = em.GetComponentData<Equipment>(e).ScaleVest; vd.starBlade = em.GetComponentData<Equipment>(e).StarBlade;
@@ -683,7 +700,7 @@ namespace Hearth.Village
                 }
                 if (em.HasComponent<Lent>(e)) vd.lentUntil = em.GetComponentData<Lent>(e).Until;
                 if (em.HasBuffer<ComradeGear>(e))
-                    foreach (ComradeGear g in em.GetBuffer<ComradeGear>(e, true)) { vd.comradeGear.Add((int)g.Item); vd.comradeGear.Add(g.Count); }
+                    foreach (ComradeGear g in em.GetBuffer<ComradeGear>(e, true)) vd.comradeGear.Add(new PiecesSave.LoadDto(g));
                 if (em.HasComponent<ToolGrade>(e))
                 {
                     ToolGrade tools = em.GetComponentData<ToolGrade>(e);
@@ -691,6 +708,8 @@ namespace Hearth.Village
                     vd.ironAxe = tools.IronAxe;
                     vd.blackPickaxe = tools.BlackPickaxe;
                     vd.blackAxe = tools.BlackAxe;
+                    vd.pickaxe = tools.Pickaxe;
+                    vd.axe = tools.Axe;
                 }
                 if (em.HasComponent<TradeExperience>(e))
                     foreach (ushort xp in em.GetComponentData<TradeExperience>(e).ByProfession) vd.xpBy.Add(xp);
@@ -821,7 +840,8 @@ namespace Hearth.Village
                 ProductionOrder o = em.GetComponentData<ProductionOrder>(e);
                 if (o.Finished && o.Automatic) continue;
                 dto.orders.Add(new OrderDto { recipe = o.Recipe, mode = (int)o.Mode, amount = o.Amount, made = o.Made, automatic = o.Automatic, finished = o.Finished, paused = o.Paused, urgent = o.Urgent, sequence = o.Sequence,
-                    settlement = o.Settlement == Entity.Null ? 0 : math.max(0, settlementOrder.IndexOf(o.Settlement)) });
+                    settlement = o.Settlement == Entity.Null ? 0 : math.max(0, settlementOrder.IndexOf(o.Settlement)),
+                    artisanId = o.ArtisanId, artisanName = o.ArtisanName.ToString(), artisanWarned = o.ArtisanWarned }); // Ofícios
             }
             foreach (Entity e in All(em, typeof(Town)))
             {
@@ -891,8 +911,12 @@ namespace Hearth.Village
             if (!em.HasComponent<ColonyBanner>(colony)) em.AddComponent<ColonyBanner>(colony);
             em.SetComponentData(colony, new ColonyBanner { Cell = dto.banner.I });
             if (!string.IsNullOrEmpty(dto.villageName)) VillageName.Set(em, dto.villageName);
+            if (dto.benchWorld && !em.HasComponent<BenchWorld>(colony)) em.AddComponent<BenchWorld>(colony);
             if (dto.hasHerbArea) em.AddComponentData(colony, new HerbArea { Min = dto.herbMin.I, Max = dto.herbMax.I });
             if (dto.hasCampfire) em.AddComponentData(colony, new ColonyCampfire { At = new float3(dto.fireX, dto.fireY, dto.fireZ) });
+            if (dto.fireLevel > 0)
+                VillageFires.Set(em, new VillageFire { Level = (byte)dto.fireLevel, Building = dto.fireBuilding, Done = dto.fireDone,
+                    Have1 = dto.fireHave1, Have2 = dto.fireHave2, Have3 = dto.fireHave3 });
             em.SetComponentData(colony, new Treasury { Coins = dto.coins });
             if (dto.hasHuntingArea) em.AddComponentData(colony, new HuntingArea { Min = dto.huntMin.I, Max = dto.huntMax.I, SpareFemales = dto.huntSpare });
             if (dto.materialCredit != null) BuildCredit.Save(em, BuildCredit.Restore(dto.materialCredit));
@@ -952,14 +976,6 @@ namespace Hearth.Village
                 DynamicBuffer<RaidEdit> edits = em.AddBuffer<RaidEdit>(colony);
                 foreach (V3 voxel in dto.raidEdits) edits.Add(new RaidEdit { Voxel = voxel.I });
             }
-            if (dto.pets != null)
-                foreach (PetDto pd in dto.pets)
-                {
-                    Entity pe = em.CreateEntity(typeof(Pet));
-                    var pet = new Pet { OwnerId = pd.owner, Position = new float3(pd.x, pd.y, pd.z) };
-                    pet.Name.CopyFromTruncated(pd.name);
-                    em.SetComponentData(pe, pet);
-                }
             if (dto.pens != null)
                 foreach (PenDto pd in dto.pens)
                 {
@@ -1117,7 +1133,7 @@ namespace Hearth.Village
             {
                 foreach (LogDto m in dto.messages)
                 {
-                    var text = new FixedString128Bytes();
+                    var text = new FixedString512Bytes();
                     text.CopyFromTruncated(m.text ?? "");
                     em.GetBuffer<ColonyMessage>(colony).Add(new ColonyMessage
                     {
@@ -1129,7 +1145,7 @@ namespace Hearth.Village
             {
                 foreach (string line in dto.log) // an older save: plain lines
                 {
-                    var text = new FixedString128Bytes();
+                    var text = new FixedString512Bytes();
                     text.CopyFromTruncated(line);
                     em.GetBuffer<ColonyMessage>(colony).Add(new ColonyMessage { Text = text, Time = dto.time });
                 }
@@ -1220,6 +1236,7 @@ namespace Hearth.Village
                     });
                 if (v.immuneUntil > 0) em.AddComponentData(e, new Immunity { Until = v.immuneUntil });
                 if (v.partner != 0) em.AddComponentData(e, new Family { PartnerId = v.partner, HappyDays = v.happyDays, Children = v.children });
+                Rings.Set(em, e, new FamilyRings { Wedding = (byte)v.ringWedding, Kept = (byte)v.ringsKept });
                 if (v.childAge >= 0f) em.AddComponentData(e, new Child { AgeDays = v.childAge });
                 if (v.helmet || v.vest || v.coat || v.suit || v.scales || v.longbow || v.mask || v.scaleVest || v.starBlade || v.blackSword || v.obsidianArrow)
                     em.AddComponentData(e, new Equipment { Helmet = v.helmet, Vest = v.vest, Coat = v.coat, Suit = v.suit, Scales = v.scales, Longbow = v.longbow, Mask = v.mask, MaskLeft = v.maskLeft, ScaleVest = v.scaleVest, StarBlade = v.starBlade, BlackSword = v.blackSword, ObsidianArrow = v.obsidianArrow });
@@ -1296,13 +1313,13 @@ namespace Hearth.Village
                 if (v.meals != null)
                     foreach (int m in v.meals) em.GetBuffer<MealMemory>(e).Add(new MealMemory { Food = (Item)m });
                 em.SetComponentData(e, new MealBuff { Kind = (BuffKind)v.buff, Until = v.buffUntil });
-                var tools = new ToolGrade { IronPickaxe = v.ironPickaxe, IronAxe = v.ironAxe, BlackPickaxe = v.blackPickaxe, BlackAxe = v.blackAxe };
+                var tools = new ToolGrade { IronPickaxe = v.ironPickaxe, IronAxe = v.ironAxe, BlackPickaxe = v.blackPickaxe, BlackAxe = v.blackAxe, Pickaxe = v.pickaxe, Axe = v.axe };
                 em.SetComponentData(e, tools);
                 if (v.lentUntil > 0) em.AddComponentData(e, new Lent { Until = v.lentUntil });
-                if (v.comradeGear != null && v.comradeGear.Count >= 2)
+                if (v.comradeGear != null && v.comradeGear.Count > 0)
                 {
                     DynamicBuffer<ComradeGear> load = em.AddBuffer<ComradeGear>(e);
-                    for (int i = 0; i + 1 < v.comradeGear.Count; i += 2) load.Add(new ComradeGear { Item = (Item)v.comradeGear[i], Count = v.comradeGear[i + 1] });
+                    foreach (PiecesSave.LoadDto g in v.comradeGear) load.Add(g.Gear());
                 }
                 if (v.xpBy != null && v.xpBy.Count > 0)
                 {
@@ -1487,11 +1504,14 @@ namespace Hearth.Village
                 order.Urgent = o.urgent;
                 if (o.sequence != 0) order.Sequence = o.sequence;
                 if (o.settlement > 0 && o.settlement < settlements.Count) order.Settlement = settlements[o.settlement];
+                order.ArtisanId = o.artisanId; // Ofícios: o pedido reservado continua reservado
+                order.ArtisanName.CopyFromTruncated(o.artisanName ?? "");
+                order.ArtisanWarned = o.artisanWarned;
                 em.SetComponentData(e, order);
             }
             foreach (TownDto t in dto.towns)
             {
-                Entity e = em.CreateEntity(typeof(Town));
+                Entity e = em.CreateEntity(typeof(Town), typeof(Piece));
                 em.SetName(e, t.name);
                 var town = new Town
                 {
@@ -1531,6 +1551,7 @@ namespace Hearth.Village
             Cities.Restore(em, dto.cities); // H3-1: depois dos postos e das obras
             RegionalDiscovery.Restore(em, colony, dto.regionalSites);
             Travel.Restore(em, dto.travel, raiders);
+            Routes.Restore(em, dto.routes); // EXTRA-2: depois das vilas, dos postos e dos moradores
             Ambushes.Restore(em, dto.ambush, raiders);
             VillageRecord.Restore(em, dto.record);
             OrcPatrols.Restore(em, dto.orcPatrol);
@@ -1540,6 +1561,7 @@ namespace Hearth.Village
             H26Save.Restore(em, dto.h26); // H2-6: depois dos moradores, das peças e dos grupos de viagem
             DiplomacySave.Restore(em, dto.diplomacy, raiders); // H3-2: depois das vilas, dos moradores e dos grupos
             GovernmentSave.Restore(em, dto.government3); // H3-3: depois das vilas e dos moradores
+            PiecesSave.Restore(em, dto.pieces); // Ofícios: depois dos assentamentos, carroças, postos, moradores e pedidos
             WorldEventSave.Restore(em, dto.worldEvents, raiders); // H4-7: depois dos grupos em viagem (o clã) e das vilas
         }
         static List<RaiderDto> RaidersOf(EntityManager em)
@@ -1729,17 +1751,6 @@ namespace Hearth.Village
             if (!em.HasBuffer<PlantedTree>(colony)) return list;
             foreach (PlantedTree t in em.GetBuffer<PlantedTree>(colony))
                 list.Add(new PlantedDto { at = new V3(t.Tree.Base), stage = t.Stage, days = t.Days });
-            return list;
-        }
-
-        [Serializable] public class PetDto { public string name; public int owner; public float x, y, z; }
-
-        static List<PetDto> PetsOf(EntityManager em)
-        {
-            var list = new List<PetDto>();
-            using var q = em.CreateEntityQuery(typeof(Pet));
-            using var pets = q.ToComponentDataArray<Pet>(Allocator.Temp);
-            foreach (Pet p in pets) list.Add(new PetDto { name = p.Name.ToString(), owner = p.OwnerId, x = p.Position.x, y = p.Position.y, z = p.Position.z });
             return list;
         }
 

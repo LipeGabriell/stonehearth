@@ -334,6 +334,7 @@ namespace Hearth.Village
             int today = Today(em);
             string cause = em.HasComponent<Captive>(v) ? "levado pelos orcs" : how;
             VillageRecord.Add(em, v, today, cause);
+            Pets.OwnerGone(em, v); // EXTRA-3: o mascote passa ao parceiro ou a um filho, ou espera 3 dias
             Dictionary<int, Entity> byId = ById(em);
             var close = new List<int>();
             Close(em, v, byId, close);

@@ -324,6 +324,12 @@ namespace Hearth.Voxels.Tests
             Assert.AreEqual(2, Band().Count);
             var orcs = Band();
             Entity cart = CartOut(out Entity driver, piles: 3);
+            // Ofícios: mais pães raros do que cabem na pilha que fica: os que sobram vão com o saque.
+            var cook = new Villager { Id = 903, Profession = Profession.Cook };
+            cook.Name = "Lia";
+            Piece loaf = Pieces.Made(cook, Item.Bread, CraftQuality.Rare);
+            loaf.Count = OutpostRules.StackSize + 5;
+            Pieces.Add(Em, cart, loaf);
             float supply = CampNow.Supply;
             bool met = false, ran = false;
             for (int i = 0; i < 6000; i++)
@@ -342,6 +348,9 @@ namespace Hearth.Voxels.Tests
             foreach (Entity o in orcs) Assert.IsTrue(Em.Exists(o) && Em.HasComponent<AtCamp>(o) && !Em.HasComponent<RoadBand>(o), "each orc is home");
             Assert.AreEqual(supply + 2 * CampRules.SupplyPerPile, CampNow.Supply, 0.5f, "10 of supply for each pile that got there");
             Assert.AreEqual(2 * OutpostRules.StackSize, OrcCamps.LootOf(Em, Item.Bread), "the bread is in the depot");
+            Assert.AreEqual(OutpostRules.StackSize, Pieces.Count(Em, cart, Item.Bread), "a pilha que ficou, com as peças que cabem nela");
+            Assert.AreEqual(5, Pieces.Count(Em, Pieces.Orcs(Em), Item.Bread), "as outras foram com o saque até o depósito");
+            Assert.AreEqual("Lia", Pieces.Of(Em, Pieces.Orcs(Em))[0].MakerName.ToString());
             Assert.IsFalse(Em.Exists(band), "the band's group is over");
         }
 

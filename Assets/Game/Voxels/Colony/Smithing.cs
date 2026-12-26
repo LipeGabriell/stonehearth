@@ -41,15 +41,15 @@ namespace Hearth.Village
             return best;
         }
 
-        /// <summary>Forges a smith is heating or quenching metal in (until when, in real seconds: it
+        /// <summary>Forges a smith is heating or quenching metal in (until when, in game seconds: it
         /// only decides whether the fire is drawn).</summary>
         static readonly Dictionary<Entity, double> s_lit = new Dictionary<Entity, double>();
 
         /// <summary>A smith works the metal in this forge: its fire burns a moment longer.</summary>
-        public static void Light(Entity forge) => s_lit[forge] = UnityEngine.Time.realtimeSinceStartupAsDouble + 0.5;
+        public static void Light(Entity forge) => s_lit[forge] = UnityEngine.Time.timeAsDouble + 0.5;
 
         /// <summary>Is someone heating or quenching metal in this forge now (for its fire)?</summary>
         public static bool IsLit(Entity forge) =>
-            s_lit.TryGetValue(forge, out double until) && until > UnityEngine.Time.realtimeSinceStartupAsDouble;
+            s_lit.TryGetValue(forge, out double until) && until > UnityEngine.Time.timeAsDouble;
     }
 }

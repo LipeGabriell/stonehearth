@@ -52,6 +52,93 @@ namespace Hearth.Voxels.Tests
             float bare = Speed(default);
             Assert.AreEqual(bare * 1.5f, Speed(tools), 1e-3f, "trabalha a 1,5");
             Assert.AreEqual(bare * 1.3f, Speed(new ToolGrade { IronPickaxe = pick, IronAxe = !pick }), 1e-3f, "a de ferro, 1,3");
+            Assert.AreEqual(bare * 1.15f, Speed(new ToolGrade { Pickaxe = pick, Axe = !pick }), 1e-3f, "a comum, 1,15");
+        }
+
+        /// <summary>A comum ajuda e não é obrigatória: quem a acha a leva, troca pela de ferro, e a comum fica
+        /// para outro; a qualidade multiplica.</summary>
+        [Test]
+        public void Access_TheCommonPickaxe_IsTakenThenChangedForTheIronOne_AndQualityMultiplies()
+        {
+            Entity v = Villager(new int3(26, Floor, 24));
+            _em.SetComponentData(v, new VillagerTask { Kind = TaskKind.Mine });
+            float bare = _villagers.WorkSpeedNow(v);
+            Assert.Greater(bare, 0f, "sem ferramenta, trabalha");
+            _em.SetComponentData(v, new VillagerTask());
+            Stock(Item.Pickaxe, 1);
+            Pieces.Add(_em, Settlements.Village(_em), Pieces.Made(Smith(), Item.Pickaxe, CraftQuality.Epic));
+            for (int i = 0; i < 600 && !_em.GetComponentData<ToolGrade>(v).Pickaxe; i++) { FeedAndRest(v); Tick(); }
+            Assert.IsTrue(_em.GetComponentData<ToolGrade>(v).Pickaxe, "pegou a comum");
+            Assert.AreEqual(1, Pieces.Count(_em, v, Item.Pickaxe), "com o registro");
+            VillagerTask doing = _em.GetComponentData<VillagerTask>(v);
+            _em.SetComponentData(v, new VillagerTask { Kind = TaskKind.Mine });
+            Assert.AreEqual(bare * 1.15f * CraftQualities.ToolEffect(CraftQuality.Epic), _villagers.WorkSpeedNow(v), 1e-3f, "1,15 vezes a qualidade");
+            _em.SetComponentData(v, doing);
+            Stock(Item.IronPickaxe, 1);
+            for (int i = 0; i < 600 && !_em.GetComponentData<ToolGrade>(v).IronPickaxe; i++) { FeedAndRest(v); Tick(); }
+            ToolGrade tools = _em.GetComponentData<ToolGrade>(v);
+            Assert.IsTrue(tools.IronPickaxe && !tools.Pickaxe, "a de ferro no lugar da comum");
+            Assert.AreEqual(1, Around(Item.Pickaxe), "que fica para outro");
+            Assert.AreEqual(1, Pieces.Count(_em, Settlements.Village(_em), Item.Pickaxe), "com o registro dela");
+            Assert.AreEqual(0, Pieces.Reconcile(_em));
+        }
+
+        static Villager Smith()
+        {
+            var smith = new Villager { Id = 900, Profession = Profession.Smith, Experience = TradeLevels.MasterAt };
+            smith.Name = "Brita";
+            return smith;
+        }
+
+        /// <summary>A conta de toda luta: a base da arma, vezes a qualidade dela, mais os bônus.</summary>
+        [Test]
+        public void Access_TheAttack_IsTheWeaponTimesItsQuality_PlusTheBonuses()
+        {
+            Entity guard = Villager(new int3(26, Floor, 24), Profession.Guard);
+            RaidSystem raids = RaidWorld(new int3(24, Floor, 24));
+            _em.AddComponentData(guard, new Equipment { BlackSword = true });
+            float plain = DamageOn(raids, guard, 1);
+            Pieces.Add(_em, guard, Pieces.Made(Smith(), Item.BlackSword, CraftQuality.Rare));
+            Assert.AreEqual(1.2f, DamageOn(raids, guard, 1) / plain, 1e-2f, "aço negro de qualidade rara");
+            Assert.AreEqual(0, Pieces.Reconcile(_em), "a espada de aço negro conta como peça em uso");
+            // A lâmina estelar na mão, a espada épica guardada: só a lâmina conta.
+            Villager who = _em.GetComponentData<Villager>(guard);
+            who.IronSword = true;
+            _em.SetComponentData(guard, who);
+            _em.SetComponentData(guard, new Equipment { StarBlade = true });
+            _em.GetBuffer<Piece>(guard).Clear();
+            float star = DamageOn(raids, guard, 1);
+            Pieces.Add(_em, guard, Pieces.Made(Smith(), Item.Sword, CraftQuality.Epic));
+            Assert.AreEqual(star, DamageOn(raids, guard, 1), 1e-4f);
+            _em.DestroyEntity(guard);
+            // A flecha soma depois da qualidade do arco: 2 × 1,2 + 1.
+            Entity archer = Villager(new int3(26, Floor, 24), Profession.Archer);
+            float bow = DamageOn(raids, archer, 4);
+            Pieces.Add(_em, archer, Pieces.Made(Smith(), Item.Bow, CraftQuality.Rare));
+            _em.AddComponentData(archer, new Equipment { ObsidianArrow = true });
+            Assert.AreEqual((2f * 1.2f + 1f) / 2f, DamageOn(raids, archer, 4) / bow, 1e-2f);
+        }
+
+        /// <summary>O que cai com a morte leva a qualidade e o autor, e quem o pega de novo os recebe.</summary>
+        [Test]
+        public void Access_WhatTheDeadLeave_KeepsItsQualityAndMaker()
+        {
+            Entity village = Settlements.Village(_em);
+            Entity guard = Villager(new int3(36, Floor, 24), Profession.Guard);
+            _em.AddComponentData(guard, new Equipment { Helmet = true, BlackSword = true, Mask = true, MaskLeft = 1f });
+            Pieces.Add(_em, guard, Pieces.Made(Smith(), Item.BlackSword, CraftQuality.Epic));
+            Pieces.Add(_em, guard, Pieces.Made(Smith(), Item.Helmet, CraftQuality.Rare));
+            Defense.Die(_em, guard, "não resistiu aos ferimentos, sem tratamento");
+            Assert.AreEqual(1, Around(Item.HerbMask), "a máscara em uso também cai");
+            Assert.AreEqual(1, Pieces.Count(_em, village, Item.BlackSword));
+            Assert.AreEqual(1, Pieces.Count(_em, village, Item.Helmet));
+            Assert.AreEqual(0, Pieces.Reconcile(_em), "cada registro com a sua unidade no chão");
+            Entity other = Villager(new int3(26, Floor, 24), Profession.Guard);
+            for (int i = 0; i < 1500 && !Gear(other).BlackSword; i++) { FeedAndRest(other); Tick(); }
+            Assert.IsTrue(Gear(other).BlackSword, "outro Guarda a pegou");
+            Piece sword = Pieces.Of(_em, other).Find(p => p.Item == Item.BlackSword);
+            Assert.AreEqual(CraftQuality.Epic, sword.Quality);
+            Assert.AreEqual("Brita", sword.MakerName.ToString());
         }
 
         /// <summary>O que um lutador tira, num passo, da vida de um orc posto ali (o ataque de verdade).</summary>
@@ -276,7 +363,10 @@ namespace Hearth.Voxels.Tests
         {
             Entity v = Villager(new int3(26, Floor, 24), Profession.Archer);
             _em.AddComponentData(v, new Equipment { ObsidianArrow = true, BlackSword = true });
-            _em.SetComponentData(v, new ToolGrade { BlackAxe = true, BlackPickaxe = true });
+            _em.SetComponentData(v, new ToolGrade { BlackAxe = true, Pickaxe = true });
+            // O que traz de um companheiro morto, com o registro da peça.
+            _em.AddBuffer<ComradeGear>(v).Add(new ComradeGear { Item = Item.Sword, Count = 1, Record = Pieces.Made(Smith(), Item.Sword, CraftQuality.Epic) });
+            _em.GetBuffer<ComradeGear>(v).Add(new ComradeGear { Item = Item.Lantern, Count = 1 });
             int id = _em.GetComponentData<Villager>(v).Id;
             var dto = UnityEngine.JsonUtility.FromJson<GameSave.ColonyDto>(UnityEngine.JsonUtility.ToJson(GameSave.Capture(_em)));
             _em.DestroyEntity(v);
@@ -286,7 +376,12 @@ namespace Hearth.Voxels.Tests
             Entity back = ColonyLog.Find(_em, id);
             Assert.IsTrue(Gear(back).ObsidianArrow && Gear(back).BlackSword);
             ToolGrade tools = _em.GetComponentData<ToolGrade>(back);
-            Assert.IsTrue(tools.BlackAxe && tools.BlackPickaxe);
+            Assert.IsTrue(tools.BlackAxe && tools.Pickaxe && !tools.BlackPickaxe);
+            DynamicBuffer<ComradeGear> load = _em.GetBuffer<ComradeGear>(back);
+            Assert.AreEqual(2, load.Length);
+            Assert.AreEqual(CraftQuality.Epic, load[0].Record.Quality);
+            Assert.AreEqual("Brita", load[0].Record.MakerName.ToString());
+            Assert.AreEqual(0, load[1].Record.Count, "a lanterna não tem registro");
         }
     }
 }

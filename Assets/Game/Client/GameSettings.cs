@@ -134,6 +134,8 @@ namespace Hearth.Client
         public static int ViewDistance { get { Load(); return s_viewDistance; } set { Load(); s_viewDistance = Mathf.Clamp(value, 0, 3); SaveAll(); } }
         /// <summary>The view distance in columns of chunks (16 blocks) around the camera.</summary>
         public static int ViewRadius => ViewDistance switch { 0 => 4, 1 => 6, 2 => 9, _ => 12 };
+        /// <summary>A bancada de depuração (F10, Tools/cenas/LEIA-ME.md): desligada por padrão.</summary>
+        public static bool Bench { get => PlayerPrefs.GetInt(Prefix + "bancada", 0) != 0; set { PlayerPrefs.SetInt(Prefix + "bancada", value ? 1 : 0); PlayerPrefs.Save(); Hearth.Village.DebugBench.Enabled = value || Hearth.Village.DebugBench.ReadCommandLine(); } }
         /// <summary>The frames a second and the slowest frame, in a corner (F3).</summary>
         public static bool ShowFps { get { Load(); return s_showFps; } set { Load(); s_showFps = value; SaveAll(); } }
         /// <summary>Frames a second at most (0: no cap).</summary>
@@ -160,10 +162,10 @@ namespace Hearth.Client
 
         public static string Describe(Quality q) => q switch
         {
-            Quality.Low => "Para computadores mais simples: imagem um pouco menos nítida, sombras só por perto, sem plantas balançando nem vento visível, poucas partículas.",
-            Quality.Medium => "Sombras até meia distância, bordas um pouco suavizadas, todos os detalhes.",
-            Quality.High => "Tudo nítido, sombras até longe, todos os detalhes.",
-            _ => "Do seu jeito: cada detalhe abaixo como você escolheu.",
+            Quality.Low => "Para computadores mais simples. A imagem perde um pouco de nitidez, as sombras só aparecem de perto e o vento deixa de mover as plantas.",
+            Quality.Medium => "As sombras vão até meia distância, as bordas ficam um pouco suavizadas e todos os detalhes aparecem.",
+            Quality.High => "A imagem fica nítida, com sombras até longe e todos os detalhes.",
+            _ => "Usa as opções que você escolheu abaixo.",
         };
 
         /// <summary>Put the settings into effect (what the renderers read each frame they read here).</summary>

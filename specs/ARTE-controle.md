@@ -16,6 +16,8 @@ Contagem (VOX do pacote, antes do Lote A): a integrar 155, depende de outra fren
 
 Depois do Lote A (22/12): **integrado 34** (os 3 de `vox/01` e os 31 de `vox/07`), a integrar 121, depende de outra frente 33. Das linhas sem VOX: integrados E1 (estocada) e E2 (suporte com 1 a 4 lanças).
 
+Adendo H4 (22/12, pacotes `H4/`, 40 VOX contados à parte, seção 5): integrados 39 (14 deles são as partes do aldeão que o jogo já tinha), modelo pronto sem uso 1 (o grande guardião B8); rejeitados no pacote: o guardião e o elemental antigos.
+
 ## 1. Os 188 VOX do pacote
 
 Tamanho em voxels (1 bloco = 10): largura em x × profundidade em z × altura em y, dos limites de `modelos.json`.
@@ -257,8 +259,8 @@ Tamanho em voxels (1 bloco = 10): largura em x × profundidade em z × altura em
 | E40 | Chafariz: cascata em taças (C) e jatos em arco (A) com o pássaro de bronze (B) no centro | 13 | 5 × 5 e 7 × 7 (`lote13-agua-v2-*.gif`, `lote13-centros.png`) | furniture/fountain (7 × 7 hoje) | a integrar (o 5 × 5 pede ocupação nova: decisão) |
 | E41 | Chafarizes da 1ª e 2ª rodadas, 3 × 3, centro anterior | 13 | — | — | rejeitado |
 | E42 | Fonte de parede (B) | 13 | uma, três e cinco bicas | — | em aberto |
-| E43 | Fogueira da vila | 13 | A, pedras baixas (2ª rodada); fogo em partícula | furniture/villagehearth | a integrar |
-| E44 | Santuário | 13 | remover do jogo | `PartKind.Shrine` | a integrar (remoção) |
+| E43 | Fogueira da vila | 13 | A, pedras baixas (2ª rodada); fogo em partícula | furniture/fire_stone (nível 2 da EXTRA-10) | **integrado** (EXTRA-10, 25/12) |
+| E44 | Santuário | 13 | remover do jogo | `PartKind` 26, reservado | **removido** (EXTRA-10, 25/12) |
 | E45 | Troféus A/B da 1ª rodada | 13 | — | — | rejeitado |
 | E46 | Cervo de outono C (110 %), urso macho C (124 %), filhote de guarda C (110 %, medalhão) | 14 | `lote14-portes.png` | fauna | a integrar |
 | E47 | Carroças estacionadas inclinadas (vila e mercadores) e mochila de couro com manta | 14 | A/A e B (`lote14-apoios.png`, `lote14-trouxas.png`) | carroças, viagem | a integrar |
@@ -367,7 +369,7 @@ Cada lote é independente dos outros (gerador próprio, sem mexer em regra de jo
 | **C** | Móveis da casa: camas, cadeiras, mesas, mesas laterais, baú, caixote, cofre, lampião, tapetes, vasos de flores | 22 VOX | Tapetes que se juntam e as partes móveis (tampas do baú e do cofre) |
 | **D** | Oficinas em repouso e em uso, mó lateral, tecido do tear pela produção | 10 VOX + E34, E35, E36 | Conferir a ocupação da fundição (27 de fundo) e do tear (21 de largura) |
 | **E** | Construção: folhas, batentes, janelas 1 × 1 e 2 × 2 abertas e fechadas, portão e cerca | 72 VOX | Portas 2/3/4 ficam para a frente de construção (8 VOX) |
-| **F** | Praça e vila: estátuas, barracas, vasos pintados, postes, estandartes, colmeia, troféu, fogueira A, chafarizes, retirada do santuário | 17 VOX + E40, E43, E44 | Chafariz 5 × 5 pede decisão de ocupação |
+| **F** | Praça e vila: estátuas, barracas, vasos pintados, postes, estandartes, colmeia, troféu, chafarizes (a fogueira A e a retirada do santuário já entraram, na EXTRA-10) | 17 VOX + E40 | Chafariz 5 × 5 pede decisão de ocupação |
 | **G** | Fauna selvagem: cervos, coelhos, lobos, ursos, ártico, peixes, filhotes, lobo de guarda, portes do lote 14 | 0 VOX (E46, E50, E51) | — |
 | **H** | Orcs e defesa: saque, batedores, rastros, posto tomado, ruínas queimadas, orcs por função, vizinhos, resgate e estandarte, avisos da carroça, carroças estacionadas e mochila | 0 VOX (E7–E12, E27–E29, E47) | — |
 | **I** | Cavernas e alquimia: criaturas com os movimentos do lote 14, gruta, ruínas, relíquias, bancada, frascos, gesto de beber, lampião de cristal e peças do lote 4 | 0 VOX (E14–E24, E48) | — |
@@ -396,3 +398,45 @@ Verificação: folhas `Tools/voxart/conferencia_astra.py` (peça ao lado do alde
 - Ocupação do suporte: o modelo tem 27 × 9 voxels (2,7 blocos de largura) e, com as lanças, 4,5 blocos de altura; a peça ocupa 1 × 1 × 2. Idem.
 - Fundas no suporte: o estudo só mostra lanças; onde e como pendurar as fundas.
 - A lança tem 4,1 blocos: na estocada a ponta vai a 4 blocos do corpo.
+
+### Adendo H4 (22/12): Druida A2, Mago de fogo C2, Rubro, fauna, elemental B3, grande guardião B8 e as formas do Druida
+
+Pacotes locais (fora do Git): `Captures/Arte/Modelos-Astra/H4/` (18 VOX), `H4/Fauna/` (15), `H4/Elemental-B3/` (1), `H4/Guardiao-B8/` (1) e `H4/Druida-Bosque-A/` (5). Todas as peças vêm pelo gerador, portado para `Tools/voxart/h4.py` (e `estudos_fauna.py`, os estudos de cervo, lobo e urso copiados de `animals.py` do pacote): cada caixa leva o nome do pedaço a que pertence, e as partes móveis saem dali. `python Tools/voxart/confere_h4.py <pacote H4>` confere as funções contra os 40 VOX: **todas iguais** em geometria e cor.
+
+Paleta: 67 cores novas no fim de `FIXED` (`H4_<hex>`, índices 172 a 238; 240 a 246 seguem do editor de referências). As outras cores do estudo foram para a vizinha da paleta a até 9 em cada canal (as mais usadas ficam exatas). Escalas do pacote (1,55 do Rubro; 1,32 dos espíritos e do guardião) só no desenho do jogo, uma vez (`VolcanoRenderSystem.DragonScale`, `ForestRenderSystem.SpiritScale`, `ForestRenderSystem.GreatGuardianScale`); os `.vox` ficam na escala do estudo. `.vox` novos com `.meta` de GUID novo, no formato dos outros.
+
+| # | Peça (VOX do pacote) | Escolha | Onde entra no jogo | Estado |
+| --- | --- | --- | --- | --- |
+| H1–H7 | Druida, partes 0 a 6 (`druida-A2-parte0..6.vox`) | A2 | o aldeão de hoje (torso, cabeça, cabelo, botas, mãos): já são as peças do jogo | já integrado (as partes do aldeão) |
+| H8 | Druida, parte 7: o traje (`druida-A2-parte7.vox`) | A2, galhada e folhas | `villager/torso_druid[_beard][_tail][_seat]` (o manto no lugar do torso), `villager/crown_druid` (galhada e coroa de folhas, na cabeça), `villager/tool_druidstaff` (cajado) | **integrado** |
+| H9–H15 | Mago, partes 0 a 6 | C2 | as peças do aldeão de hoje | já integrado (as partes do aldeão) |
+| H16 | Mago, parte 7: o traje (`mago-C2-parte7.vox`) | C2: sem coroa, ombreiras menores | `villager/torso_firemage[_beard][_tail][_seat]`, `villager/tool_firestaff` | **integrado** |
+| H17 | Rubro em terra (`rubro-terra.vox`) | Rubro, +55 % | `fauna/dragon_ground` (pousado, dormindo, caído, acordado no ninho) | **integrado** |
+| H18 | Rubro de asas abertas (`rubro-asas.vox`) | Rubro, +55 % | `fauna/dragon_air` + `dragon_wing_r/l` (voando e nas passagens de sopro; as asas batem ±25° como antes) | **integrado** |
+| F1–F3 | Fadas A, B, C (`fadas-A/B/C.vox`) | as três | o grupo da prévia separado: `fauna/fairy_a/b/c` (uma fada cada); as duas fadas de cada flor-da-lua, na volta de antes | **integrado** |
+| F4–F6 | Corujas A, B, C | as três | `fauna/owl_a/b/c`, no alto das árvores ancestrais (variante pela árvore) | **integrado** |
+| F7 | Cervo-branco C | C | `fauna/whitedeer` + quatro canelas (o passo do cervo); pescoço parado | **integrado** |
+| F8–F10 | Espíritos A (cervo), B (urso), C (lobo) | os três, 1,32 | `fauna/spirit_deer/bear/wolf`: o espírito da floresta é o bicho próprio dela (`AncientForests.SpiritKindOf`) | **integrado** |
+| F11 | Abutre B | B | `fauna/vulture` + asas (batendo ±15° como antes), circulando sobre a encosta | **integrado** |
+| F12 | Escaravelho C | C | `fauna/beetle` (enrolado: 0,8 do tamanho, como o cubo de antes encolhia) | **integrado** |
+| F13–F15 | Salamandras A, B, C | as três | `fauna/salamander_a/b/c` (variante pela casa de cada uma) | **integrado** |
+| — | Guardião (A/B/C da fauna) e elemental antigo | — | — | rejeitado (o guardião menor segue provisório, a arte dele em revisão) |
+| E-H4 | Dragão errante dos eventos (H4-7) | o mesmo Rubro | `fauna/wanderer_ground/air/wing_r/l`: o modelo do Rubro, nas mesmas poses e escala, em azul-cinza (cada cor do Rubro trocada por ferro e ardósia da paleta) | **integrado** |
+| G1 | Elemental de fogo B3 (`elemental-B3.vox`) | B3 (magma) | `fauna/elemental` + cabeça, ombros e punhos (pivôs nas juntas); labaredas, coluna da base e fagulhas viram partículas de cubinhos (`CubeFx.Fire`), com as chamas girando de antes | **integrado** |
+| G2 | Grande guardião B8 (`guardiao-B8.vox`) | B8, casca espessa, 1,32 | `fauna/guardian` + cabeça, braços e pernas; `ForestRenderSystem.DrawGreatGuardian` monta | **modelo pronto, aguardando a mecânica do grande guardião** (o jogo tem só os guardiões menores, 3 a 5 por floresta, que seguem provisórios) |
+| D1 | Druida, forma de lobo (`lobo-A.vox`) | Bosque A | `fauna/druid_wolf` + quatro canelas | **integrado** |
+| D2 | Druida, forma de urso (`urso-A.vox`) | Bosque A | `fauna/druid_bear` + quatro canelas | **integrado** |
+| D3 | Druida, forma de cervo (`cervo-A.vox`) | Bosque A | `fauna/druid_deer` + quatro canelas | **integrado** |
+| D4–D5 | Druida, coruja pousada e de asas abertas (`coruja-pousada-A.vox`, `coruja-asas-A.vox`) | Bosque A: a mesma forma em duas poses | `fauna/druid_owl` (parada) e `druid_owl_flying` + asas (andando, batendo ±35° como antes) | **integrado** |
+
+Medidas finais (blocos de 10 voxels; largura × comprimento × altura): Rubro em terra 7,9 × 17,5 × 8,4 e de asas abertas 21,9 (envergadura) × 17,5 × 8,4; espíritos (1,32) cervo 4,5 × 5,5 × 5,5, urso 4,5 × 6,5 × 4,4, lobo 4,5 × 6,1 × 4,4; elemental 4,8 × 1,7 × 3,4 de pedra (5,2 com as labaredas, que agora são partícula; o provisório tinha 2,6 de chamas); grande guardião (1,32) 11,7 × 10,8 × 8,6; cervo-branco 2,3 × 4,0 × 4,2; coruja 1,5 × 1,3 × 2,0; fada 1,0 × 0,5 × 0,9; abutre 1,9 × 3,6 × 2,6; escaravelho 2,4 × 2,7 × 1,7; salamandra 2,3 × 4,3 × 1,3; formas do Druida: lobo 1,6 × 4,6 × 2,5, urso 2,6 × 4,9 × 3,0, cervo 2,5 × 4,0 × 4,2, coruja pousada 1,5 × 1,4 × 2,1 e de asas abertas 5,3 × 2,2 × 1,9.
+
+**Como o traje entra no aldeão.** O estudo põe o traje sobre o aldeão parado, com mãos e cabeça dentro dele. No jogo o tronco do traje vira o torso do ofício e perde só o que fica onde o corpo passa (regras em `h4.torso_traje`): abaixo do torso (as botas), mangas e ombreiras até a altura 7 do torso (as mãos passam embaixo), o que sobressai na frente abaixo da altura 4 (as botas de quem senta no chão), a pedra do broche além de z 8 (as mãos na janela), um cilindro em volta do pescoço (o giro da cabeça e do cabelo) e, com barba, o peito (a barba cobre broche e gola); com rabo de cavalo, uma fenda nas costas; na cadeira, sem a capa que passaria pelo encosto (variantes `_seat`). As mãos dos dois ficam 2 voxels mais para fora (`VillagerModel.RobeHands`) nos mesmos movimentos; o cabelo comprido vai preso em rabo de cavalo; o manto sai na cama. O cajado usa o golpe da lança (estocada): o golpe de cima passaria a ponta do cajado pela galhada. Conferido por simulação das poses do `VillagerModel` (0 voxels um dentro do outro em todas as poses, magros e na porta) e pelo `AnimationClipTests` (Druida e Mago em quatro cabelos, com e sem barba, trabalhando, parados, carregando e sentado).
+
+**Decisões abertas para o Felipe (adendo H4)**
+
+- Manto do Druida e do Mago: a barra subiu 2 voxels (as botas), as mangas perderam as fileiras de baixo, as mãos foram 2 voxels para fora; com barba, saem o broche e a gola. Está bom assim?
+- Cajado: só aparece trabalhando (como as ferramentas), em estocada; segurar o cajado em pé parado seria pose nova.
+- Porta: ao passar por uma porta (a mesma regra que já recolhe as mãos de todo aldeão, `ByADoor`), o manto vira a variante `_door`, só até |x| 5 (4 na altura dos polegares), a galhada vai até |x| 9 e as mãos voltam para junto do corpo: o Druida e o Mago ocupam a largura do aldeão comum (torso com os ombros ±5, mãos a 8, cabelo e chapéu até ±9). Saem 709 voxels do manto do Druida (de 2056), 521 do do Mago (de 1838) e 273 da galhada (de 506; até 10,5 do eixo, porque a cabeça vira), só enquanto passam.
+- Rubro: o clique na ficha do dragão continua a 6 blocos do ponto dele (a regra), e o corpo novo vai 9,6 blocos atrás e 7,8 à frente; o sopro no chão (10 blocos) sai da boca nova. O ninho (raio 30) cabe o dragão; colisão com paredes não existe (ele não tem ocupação na grade).
+- Animações a rever: espírito girando devagar no lugar (como antes), cervo-branco sem pastar, coruja pousada no alto das árvores sem bater asas, escaravelho enrolado pela escala, o golpe do elemental é o punho direito indo 6 voxels à frente e voltando no meio segundo depois de cada pancada, formas do Druida sem a transição.

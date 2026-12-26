@@ -89,11 +89,99 @@ namespace Hearth.Voxels
             foreach (Sinkhole s in map.Sinks) Mark(ref map, math.min(s.From, s.To) - 3f, math.max(s.From, s.To) + 3f, id++);
 
             // H4-1: a camada profunda, ligada a estes salões pelas fendas.
-            DeepKarst.Build(ref map, seedOffset, allocator);
+            // Garantias (22/12): a pé, da superfície até ruínas para todas as tábuas.
+            var reached = new NativeArray<byte>(map.Height.Length, Allocator.TempJob);
+            if (map.HasPlan) new ReachJob { Height = map.Height, Plan = map.Plan, Size = map.Size, Reached = reached }.Schedule().Complete();
+            NativeArray<bool> canOpen = CanOpen(map, reached, Allocator.TempJob);
+            DeepKarst.Build(ref map, seedOffset, canOpen, allocator);
+            if (map.HasPlan) OpenTheWay(ref map, reached);
+            canOpen.Dispose();
+            reached.Dispose();
             // H4-3: os lugares do maciço gelado, como blocos fixos.
             FrozenMassif.Build(ref map, seedOffset);
             // H4-6: o vulcão (o cone na coluna; cristais, veios e enxofre como blocos fixos).
             VolcanoGen.Build(ref map, seedOffset);
+        }
+
+        /// <summary>A claraboia aberta por garantia: o raio, a folga até água, e as outras tentativas dentro do salão.</summary>
+        const float WayRadius = 5.5f, WayClear = 12f;
+        const int WaySpots = 9;
+
+        /// <summary>
+        /// Garantias (22/12): enquanto menos ruínas que tábuas têm descida a pé desde a superfície (claraboia ou
+        /// boca, túneis, fenda), o teto de um salão de cima fechado que leva a uma delas cai: vira claraboia,
+        /// longe de rio e lago, fora do vulcão, do pântano, do círculo da floresta e das vilas.
+        /// </summary>
+        static void OpenTheWay(ref WorldMap map, NativeArray<byte> reached)
+        {
+            var skip = new System.Collections.Generic.HashSet<int>();
+            while (true)
+            {
+                var open = new NativeArray<bool>(map.Caverns.Length, Allocator.Temp);
+                var way = new NativeArray<bool>(map.DeepHalls.Length, Allocator.Temp);
+                CaveWays.OpenCaverns(map, reached, open);
+                CaveWays.OpenHalls(map, open, way);
+                int ready = 0, pick = -1;
+                for (int i = 0; i < way.Length; i++)
+                    if (map.DeepHalls[i].HasRuin && way[i]) ready++;
+                // O salão de cima de uma ruína fechada; sem um que sirva, o de um profundo ligado a ela por túnel.
+                for (int pass = 0; pass < 2 && pick < 0; pass++)
+                for (int i = 0; i < way.Length && pick < 0; i++)
+                {
+                    DeepHall h = map.DeepHalls[i];
+                    if (way[i] || h.Upper < 0 || skip.Contains(h.Upper) || (pass == 0 && !h.HasRuin)) continue;
+                    pick = h.Upper;
+                }
+                open.Dispose();
+                way.Dispose();
+                if (ready >= Hearth.Village.CaveRules.Tablets || pick < 0) return;
+                skip.Add(pick);
+                Cavern cv = map.Caverns[pick];
+                if (!SkylightSpot(map, reached, cv, out float2 at)) continue;
+                cv.Skylight = at;
+                cv.SkyRadius = WayRadius;
+                map.Caverns[pick] = cv;
+            }
+        }
+
+        /// <summary>
+        /// Garantias (25/12): os salões de cima com entrada a pé, ou onde uma claraboia ainda pode ser aberta
+        /// (nenhum num mundo sem planta). É para baixo deles que nascem os salões profundos que faltarem.
+        /// </summary>
+        static NativeArray<bool> CanOpen(in WorldMap map, NativeArray<byte> reached, Allocator allocator)
+        {
+            var can = new NativeArray<bool>(map.Caverns.Length, allocator);
+            if (!map.HasPlan) return can;
+            CaveWays.OpenCaverns(map, reached, can);
+            for (int i = 0; i < can.Length; i++)
+                if (!can[i] && SkylightSpot(map, reached, map.Caverns[i], out _)) can[i] = true;
+            return can;
+        }
+
+        static bool SkylightSpot(in WorldMap map, NativeArray<byte> reached, in Cavern cv, out float2 at)
+        {
+            at = cv.Centre;
+            for (int i = 0; i < map.Plan.Length; i++)
+            {
+                PlanPlace q = map.Plan[i];
+                if (q.Kind != PlaceKind.Cradle && q.Kind != PlaceKind.Desert && q.Kind != PlaceKind.FrozenMassif
+                    && math.distance(q.Centre, cv.Centre) < q.Radius + math.cmax(cv.Radii)) return false;
+            }
+            for (int k = 0; k < WaySpots; k++)
+            {
+                float a = k * 2f * math.PI / (WaySpots - 1);
+                at = k == 0 ? cv.Centre : cv.Centre + new float2(math.cos(a), math.sin(a)) * math.cmin(cv.Radii) * 0.45f;
+                int2 lo = math.max(WorldMap.CellOf(at - WayClear), 0), hi = math.min(WorldMap.CellOf(at + WayClear), map.Size - 1);
+                bool dry = ReachJob.At(map, reached, at);
+                for (int z = lo.y; z <= hi.y && dry; z++)
+                for (int x = lo.x; x <= hi.x && dry; x++)
+                {
+                    int c = map.Index(new int2(x, z));
+                    dry = map.LakeAt[c] < 0 && !map.IsRiver(c) && !map.IsSea(c);
+                }
+                if (dry) return true;
+            }
+            return false;
         }
 
         static void Mark(ref WorldMap map, float2 lo, float2 hi, int id)

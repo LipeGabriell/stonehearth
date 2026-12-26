@@ -195,7 +195,7 @@ namespace Hearth.Village
                 bool visited = swamp.Taught != 0 || swamp.Shown != 0 || swamp.AntidotesSold > 0;
                 Entity town = NearestTown(em, map.Swamp.Centre, float.MaxValue);
                 string by = visited || town == Entity.Null ? $"{witch} manda dizer" : $"Um morador de {em.GetComponentData<Town>(town).Name} traz recado de {witch}";
-                ColonyLog.Post(em, $"{by}: a mancha do pântano vai crescer além do que cresce. Cortar uma raiz a segura.", MessageKind.Danger, WorldEvents.Cell(em, map.Swamp.HeartCentre));
+                ColonyLog.Post(em, $"{by}: a mancha do pântano vai crescer mais que o normal. Cortar uma raiz segura o avanço.", MessageKind.Danger, WorldEvents.Cell(em, map.Swamp.HeartCentre));
                 return true;
             }
             if (g.SeedAlive || (g.HeartMoved && !swamp.HeartDead)) return false;

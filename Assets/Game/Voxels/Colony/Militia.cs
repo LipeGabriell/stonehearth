@@ -67,7 +67,7 @@ namespace Hearth.Village
         public const float PickUpSeconds = 2f, ReturnSeconds = 2f;
         /// <summary>Cada nível de Guarda guardado soma ao ataque, até três níveis.</summary>
         public const float AttackPerLevel = 0.25f;
-        public const int MostLevels = 3;
+        public const int MostLevels = 4; // Ofícios (22/12): o Mestre ganha o quarto degrau
         /// <summary>Experiência de Guarda por segundo batendo num inimigo.</summary>
         public const float PracticePerSecond = 1f;
         /// <summary>Horas convocada até a "Vigília longa" (renovada a cada hora).</summary>
@@ -162,7 +162,7 @@ namespace Hearth.Village
             Militiaman m = Of(em, v);
             m.Marked = true;
             Set(em, v, m);
-            ColonyLog.Post(em, $"{em.GetComponentData<Villager>(v).Name} cresceu corajoso(a) e entrou na milícia.", MessageKind.Villager, null, v);
+            ColonyLog.Post(em, $"{em.GetComponentData<Villager>(v).Name} cresceu com coragem de sobra e entrou na milícia.", MessageKind.Villager, null, v);
         }
 
         /// <summary>Entre lança e funda: a funda para quem tem Curiosidade maior que Músculo.</summary>
@@ -174,8 +174,8 @@ namespace Hearth.Village
         public static float Reach(MilitiaWeapon w) => w == MilitiaWeapon.Sling ? MilitiaRules.SlingReach : MilitiaRules.SpearReach;
         public static bool Ranged(MilitiaWeapon w) => w == MilitiaWeapon.Sling;
 
-        /// <summary>Níveis de Guarda (0 a 3) para o bônus: experiente, especialista e mestre.</summary>
-        public static int Rank(int experience) => math.min(MilitiaRules.MostLevels, EngineerRules.Rank(experience));
+        /// <summary>Degraus de Guarda (0 a 4) para o bônus, pelos cinco níveis (TradeLevels).</summary>
+        public static int Rank(int experience) => math.min(MilitiaRules.MostLevels, TradeLevels.Militia(experience));
 
         public static int GuardExperience(EntityManager em, Entity v)
         {
@@ -218,13 +218,16 @@ namespace Hearth.Village
         {
             if (!em.HasComponent<Militiaman>(v)) return;
             Militiaman m = em.GetComponentData<Militiaman>(v);
-            if (m.Weapon != MilitiaWeapon.None) StockpileOps.Drop(em, ItemOf(m.Weapon), 1, at);
+            Item weapon = ItemOf(m.Weapon);
+            bool had = m.Weapon != MilitiaWeapon.None;
+            if (had) StockpileOps.Drop(em, weapon, 1, at);
             m.Weapon = MilitiaWeapon.None;
             m.Duty = MilitiaDuty.None;
             em.SetComponentData(v, m);
+            if (had) Pieces.Unequip(em, v, weapon); // Ofícios: a peça fica com a arma no chão
         }
 
-        /// <summary>Morreu ou foi levado: a convocação do assentamento dele perde o "Defendi a vila".</summary>
+        /// <summary>Morreu ou foi levado: a convocação do assentamento dele perde o "Defendeu a vila".</summary>
         public static void OnLost(EntityManager em, Entity v)
         {
             Entity home = Settlements.HomeOf(em, v);
@@ -417,7 +420,7 @@ namespace Hearth.Village
 
         /// <summary>
         /// Dispensa: cada um devolve a arma num suporte com vaga (sem vaga, larga no chão) e volta ao
-        /// trabalho. Se houve luta e ninguém dali morreu ou foi levado: "Defendi a vila".
+        /// trabalho. Se houve luta e ninguém dali morreu ou foi levado: "Defendeu a vila".
         /// </summary>
         public static bool Dismiss(EntityManager em, Entity settlement)
         {
@@ -438,6 +441,7 @@ namespace Hearth.Village
                 if (m.Duty == MilitiaDuty.None || m.Duty == MilitiaDuty.Returning) continue;
                 m.Duty = m.Weapon != MilitiaWeapon.None ? MilitiaDuty.Returning : MilitiaDuty.None;
                 em.SetComponentData(v, m);
+                if (Patrols.MilitiaOnPatrol(em, v)) Patrols.Assign(em, v, 0, false); // EXTRA-2: dispensado, sai da ronda
                 sim?.Muster(v);
                 if (proud) Thoughts.Add(em, v, ThoughtKind.DefendedTheVillage, now);
             }

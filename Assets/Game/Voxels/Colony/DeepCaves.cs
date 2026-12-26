@@ -54,7 +54,7 @@ namespace Hearth.Village
         public const int Tablets = 6;
         public const int RelicLooks = 5;
         public const int RelicCoins = 120, RelicGift = 200, PedestalRank = 30;
-        /// <summary>"Vi uma relíquia": quem passa a tanto de um pedestal com relíquia.</summary>
+        /// <summary>"Viu uma relíquia": quem passa a tanto de um pedestal com relíquia.</summary>
         public const float RelicSeen = 6f;
 
         /// <summary>Segundos de picareta de cada bloco das cavernas profundas (0: o normal).</summary>
@@ -389,7 +389,7 @@ namespace Hearth.Village
             if (!_bannerQuery.IsEmpty)
             {
                 float3 fire = !_fireQuery.IsEmpty ? _fireQuery.GetSingleton<ColonyCampfire>().At : VillageSpots.Campfire(_bannerQuery.GetSingleton<ColonyBanner>().Cell);
-                list.Add(new Source { At = fire + new float3(0f, 0.8f, 0f), Radius = CaveRules.FireRadius, Cell = (int3)math.floor(fire) });
+                list.Add(new Source { At = fire + new float3(0f, 0.8f, 0f), Radius = FireRules.CaveRadius(VillageFires.Level(em)), Cell = (int3)math.floor(fire) });
             }
             if (!_glowRead) ReadGlow(em);
             _glowing.Clear();
@@ -460,7 +460,6 @@ namespace Hearth.Village
         {
             PartKind.Lamp => CaveRules.LampRadius,
             PartKind.LampPost => CaveRules.LampPostRadius,
-            PartKind.VillageHearth => CaveRules.FireRadius,
             PartKind.CrystalLamp => CaveRules.CrystalLampRadius,
             _ => 0f,
         };

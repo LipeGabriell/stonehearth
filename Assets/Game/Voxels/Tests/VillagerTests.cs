@@ -536,6 +536,33 @@ namespace Hearth.Voxels.Tests
             Assert.AreEqual(1f, Defense.Exposure(_em, v, now + 10));
         }
 
+        [Test]
+        public void Wolf_IsHurtMoreByAnEpicSword()
+        {
+            // Ofícios: a qualidade da arma vale também contra as feras (o golpe é dado no job da fauna).
+            int3 at = new int3(24, Floor, 24);
+            RaidWorld(at);
+            Entity guard = Villager(at, Profession.Guard);
+            var who = _em.GetComponentData<Hearth.Village.Villager>(guard);
+            who.IronSword = true;
+            _em.SetComponentData(guard, who);
+            var sim = _world.CreateSystemManaged<WildFaunaSystem>();
+            float Wound()
+            {
+                Entity wolf = _em.CreateEntity(typeof(WildAnimal));
+                _em.SetComponentData(wolf, new WildAnimal { Kind = WildAnimalKind.Wolf, Health = 100, MaxHealth = 100,
+                    Position = VillagerBody.Centre(at) + new float3(1, 0, 0) });
+                sim.Update();
+                float lost = 100f - _em.GetComponentData<WildAnimal>(wolf).Health;
+                _em.DestroyEntity(wolf);
+                return lost;
+            }
+            float plain = Wound();
+            Assert.Greater(plain, 0f);
+            Pieces.Add(_em, guard, new Piece { Item = Item.Sword, Quality = CraftQuality.Epic, Count = 1 });
+            Assert.Greater(Wound(), plain * 1.2f);
+        }
+
         [TestCase(Profession.Shepherd)]
         [TestCase(Profession.Trapper)]
         public void Wolf_ExpertBringsMeatAndTheWolfGuardsStock(Profession trade)
@@ -658,6 +685,109 @@ namespace Hearth.Voxels.Tests
             foreach (ColonyMessage m in _em.GetBuffer<ColonyMessage>(Colony.Ensure(_em)))
                 if (m.Text.ToString().StartsWith("Uivos")) n++;
             return n;
+        }
+
+        /// <summary>X-006: os bichos da toca nascem diante da boca, fora do modelo dela; e de novo
+        /// fora quando o corpo é refeito (como depois de carregar um save, que não guarda os corpos).</summary>
+        [Test]
+        public void Predators_TheDensAnimals_AreBornOutsideItsModel_AlsoAfterALoad()
+        {
+            RaidWorld(new int3(17, Floor, 17));
+            Entity colony = Colony.Ensure(_em);
+            double now = At(1, 10f);
+            SetClock(now);
+            var den = new int3(40, Floor, 24);
+            int id = Lairs.Add(_em, colony, WildAnimalKind.Wolf, den, FaunaRules.PackStart, now);
+            var sim = _world.CreateSystemManaged<WildFaunaSystem>();
+            for (int round = 0; round < 2; round++)
+            {
+                SetClock(now + round * 10.0); // a busca dos corpos roda a cada 4 s do jogo
+                sim.Update();
+                List<Entity> pack = Pack(id);
+                Assert.AreEqual(FaunaRules.PackStart, pack.Count, $"rodada {round}: a matilha ganha corpo na toca carregada");
+                int3 at = Den(id).At;
+                foreach (Entity wolf in pack)
+                {
+                    int3 cell = (int3)math.floor(_em.GetComponentData<WildAnimal>(wolf).Position);
+                    Assert.IsFalse(Lairs.InsideModel(at, cell), $"rodada {round}: o lobo em {cell} nasceu dentro da toca em {at}");
+                }
+                // Os corpos somem (o save não os guarda); a toca os conta e dá corpo de novo.
+                foreach (Entity wolf in pack) _em.DestroyEntity(wolf);
+            }
+        }
+
+        /// <summary>
+        /// X-006 com um save de verdade no disco: a toca volta com a matilha diante da boca, fora do modelo,
+        /// tanto a que já tinha corpo (depois de uma noite de descanso junto da toca) como a que só nasce
+        /// depois de carregar.
+        /// </summary>
+        [Test]
+        public void Predators_TheDensAnimals_AreAtItsMouth_AfterARealSave([Values(false, true)] bool withBodies)
+        {
+            string folder = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "aconchego-toca-" + withBodies);
+            if (System.IO.Directory.Exists(folder)) System.IO.Directory.Delete(folder, true);
+            var banner = new int3(17, Floor, 17);
+            try
+            {
+                RaidWorld(banner);
+                Entity colony = Colony.Ensure(_em);
+                double now = At(1, 23f);
+                SetClock(now);
+                int id = Lairs.Add(_em, colony, WildAnimalKind.Wolf, new int3(38, Floor, 24), FaunaRules.PackStart, now);
+                var sim = _world.CreateSystemManaged<WildFaunaSystem>();
+                if (withBodies)
+                {
+                    bool moved = false;
+                    for (int i = 0; i < 400; i++)
+                    {
+                        now += Dt;
+                        SetClock(now);
+                        sim.Update();
+                        foreach (Entity wolf in Pack(id))
+                        {
+                            WildAnimal a = _em.GetComponentData<WildAnimal>(wolf);
+                            moved |= a.Moving;
+                            Assert.IsFalse(Lairs.InsideModel(Den(id).At, (int3)math.floor(a.Position)), $"quadro {i}: descansando dentro do modelo da toca");
+                        }
+                    }
+                    Assert.IsTrue(moved, "andaram em volta da toca");
+                    Assert.AreEqual(FaunaRules.PackStart, Pack(id).Count);
+                }
+                GameSave.Save(_em, folder);
+
+                _world.Dispose();
+                _world = new Unity.Entities.World("VillagerTests.Toca");
+                _em = _world.EntityManager;
+                _world.CreateSystem<BlockRegistrySystem>();
+                _streaming = _world.CreateSystem<SubchunkStreamingSystem>();
+                _edit = _world.CreateSystem<VoxelEditSystem>();
+                _world.CreateSystemManaged<ConstructionSystem>();
+                _world.CreateSystemManaged<StockSystem>();
+                _world.CreateSystemManaged<VillagerSystem>();
+                _world.CreateSystemManaged<MechanicsSystem>();
+                GameSave.ColonyDto dto = GameSave.BeginLoad(_em, folder);
+                for (int sx = 1; sx <= 2; sx++) VoxelWorldBootstrap.RequestLoad(_em, new int3(sx, -8, 1));
+                for (int i = 0; i < 3; i++) { _streaming.Update(_world.Unmanaged); _edit.Update(_world.Unmanaged); }
+                GameSave.RestoreColony(_em, dto);
+                Colony.SetClock(_em, new ColonyClock { FixedDeltaTime = Dt, TimeScale = 1f });
+                Assert.AreEqual(withBodies ? FaunaRules.PackStart : 0, Pack(id).Count, "os corpos que o save tinha");
+                _world.CreateSystemManaged<WildFaunaSystem>().Update();
+                List<Entity> pack = Pack(id);
+                Assert.AreEqual(FaunaRules.PackStart, pack.Count, "a matilha inteira, nenhum a mais");
+                int3 den = Den(id).At;
+                int2 mouth = Lairs.MouthDirection(den, banner.xz);
+                foreach (Entity wolf in pack)
+                {
+                    int3 cell = (int3)math.floor(_em.GetComponentData<WildAnimal>(wolf).Position);
+                    Assert.IsFalse(Lairs.InsideModel(den, cell), $"o lobo em {cell} está dentro da toca em {den}");
+                    Assert.LessOrEqual(math.cmax(math.abs(cell.xz - den.xz)), Lairs.MouthCells + 3, "junto da toca");
+                    if (!withBodies) Assert.Greater(math.dot(cell.xz - den.xz, mouth), 0, "do lado da boca");
+                }
+            }
+            finally
+            {
+                if (System.IO.Directory.Exists(folder)) System.IO.Directory.Delete(folder, true);
+            }
         }
 
         [Test]
@@ -1496,7 +1626,7 @@ namespace Hearth.Voxels.Tests
             Assert.AreEqual(PlaceError.None, MechanicsApi.TryPlace(_em, PartKind.Loom, new int3(34, Floor, 26), 0, out _));
             Entity potter = Villager(new int3(30, Floor, 22), Profession.Mason);
             Villager firing = _em.GetComponentData<Villager>(potter);
-            firing.Experience = Professions.ExperiencedAt;
+            firing.Experience = TradeLevels.PractitionerAt;
             _em.SetComponentData(potter, firing);
             Entity weaver = Villager(new int3(30, Floor, 26), Profession.Weaver);
             Entity pots = ProductionApi.AddOrder(_em, System.Array.FindIndex(Recipes.All, r => r.Out == Item.Pot), OrderMode.Once, 1);
@@ -1540,7 +1670,7 @@ namespace Hearth.Voxels.Tests
             _em.AddComponentData(hive, new Hive { Stored = 2f });
             Entity keeper = Villager(new int3(32, Floor, 22), Profession.Farmer);
             Villager tending = _em.GetComponentData<Villager>(keeper);
-            tending.Experience = Professions.ExperiencedAt;
+            tending.Experience = TradeLevels.PractitionerAt;
             _em.SetComponentData(keeper, tending);
             for (int i = 0; i < 600 && _em.GetComponentData<Hive>(hive).Stored >= 1f; i++) { FeedAndRest(keeper); Tick(); }
             Tick(60);
@@ -1719,8 +1849,8 @@ namespace Hearth.Voxels.Tests
                 Professions.PathTo(Profession.Cartographer, worker, default), "not by way of the shepherd");
             CollectionAssert.AreEqual(new[] { Profession.Worker, Profession.Guard, Profession.Archer },
                 Professions.PathTo(Profession.Archer, worker, default));
-            Assert.IsFalse(Professions.BetterWeapon(Profession.Archer, Professions.ExpertAt - 1, out _), "the crossbow is for the expert archer");
-            Assert.IsTrue(Professions.BetterWeapon(Profession.Archer, Professions.ExpertAt, out Item crossbow) && crossbow == Item.Crossbow);
+            Assert.IsFalse(Professions.BetterWeapon(Profession.Archer, TradeLevels.ExperiencedAt - 1, out _), "the crossbow is for the expert archer");
+            Assert.IsTrue(Professions.BetterWeapon(Profession.Archer, TradeLevels.ExperiencedAt, out Item crossbow) && crossbow == Item.Crossbow);
             Assert.Greater(Combat.Reach(Profession.Archer, true), Combat.Reach(Profession.Archer, false));
             Assert.Greater(Combat.Attack(Profession.Archer, true), Combat.Attack(Profession.Archer));
             CollectionAssert.AreEqual(new[] { Profession.Worker, Profession.Guard, Profession.Knight },
@@ -1810,7 +1940,7 @@ namespace Hearth.Voxels.Tests
             int pick = System.Array.FindIndex(Recipes.All, r => r.Out == Item.IronPickaxe);
             Assert.AreEqual("precisa de uma bigorna", Recipes.Missing(_em, pick), "without an anvil the recipe says what it lacks");
             int sword = System.Array.FindIndex(Recipes.All, r => r.Out == Item.Sword);
-            Assert.AreEqual("precisa de um ferreiro especialista", Recipes.Missing(_em, sword));
+            Assert.AreEqual("precisa de um ferreiro experiente", Recipes.Missing(_em, sword));
         }
 
         [Test]
@@ -1827,7 +1957,7 @@ namespace Hearth.Voxels.Tests
             Stock(Item.Log, 1);
             int pick = System.Array.FindIndex(Recipes.All, r => r.Out == Item.IronPickaxe);
             Assert.IsTrue(Recipes.All[pick].Forged, "tools are forged");
-            Assert.AreEqual("precisa de um ferreiro experiente", Recipes.Missing(_em, pick));
+            Assert.AreEqual("precisa de um ferreiro praticante", Recipes.Missing(_em, pick));
             s.Experience = 200;
             _em.SetComponentData(smith, s);
             Assert.AreEqual("precisa de uma forja perto da bigorna", Recipes.Missing(_em, pick), "an anvil alone is not enough");
@@ -1992,6 +2122,26 @@ namespace Hearth.Voxels.Tests
 
             CheckSpeed(TaskKind.Mine, pickaxe, Professions.IronToolSpeed);
             CheckSpeed(TaskKind.Chop, pickaxe, 1f);
+            // Ofícios: a picareta de qualidade acelera a mina, e só ela (VALOR DE TESTE).
+            _em.SetComponentData(v, new VillagerTask { Kind = TaskKind.Mine });
+            float common = _villagers.WorkSpeedNow(v);
+            Pieces.Add(_em, v, Pieces.Made(villager, Item.IronPickaxe, CraftQuality.Epic));
+            Assert.AreEqual(common * CraftQualities.ToolEffect(CraftQuality.Epic), _villagers.WorkSpeedNow(v), 0.001f);
+            _em.SetComponentData(v, new VillagerTask { Kind = TaskKind.Chop });
+            Assert.AreEqual(common / Professions.IronToolSpeed, _villagers.WorkSpeedNow(v) , 0.001f, "cortando, a picareta não conta");
+            _em.GetBuffer<Piece>(v).Clear();
+            if (profession == Profession.Worker)
+            {
+                // Especialista e Mestre de quem não fabrica: +1 e +2 degraus do fator de trabalho.
+                Hearth.Village.Villager who = _em.GetComponentData<Hearth.Village.Villager>(v);
+                int xp = who.Experience;
+                float plain = _villagers.WorkSpeedNow(v);
+                who.Experience = TradeLevels.SpecialistAt; _em.SetComponentData(v, who);
+                Assert.AreEqual(plain * 1.1f, _villagers.WorkSpeedNow(v), 0.001f);
+                who.Experience = TradeLevels.MasterAt; _em.SetComponentData(v, who);
+                Assert.AreEqual(plain * 1.2f, _villagers.WorkSpeedNow(v), 0.001f);
+                who.Experience = xp; _em.SetComponentData(v, who);
+            }
 
             _em.SetComponentData(v, before);
             villager = _em.GetComponentData<Villager>(v);
@@ -2506,49 +2656,6 @@ namespace Hearth.Voxels.Tests
             for (int i = 0; i < 30 && _em.GetComponentData<VillagerTask>(another).Kind != TaskKind.Sleep; i++) Tick();
             Assert.AreEqual(TaskKind.Sleep, _em.GetComponentData<VillagerTask>(another).Kind);
             Assert.AreNotEqual(care, _em.GetComponentData<VillagerTask>(another).Entity, "never the infirmary bed");
-        }
-
-        [Test]
-        public void APet_FollowsItsOwner_NeverIntoThem_AndCheersThemAtRest()
-        {
-            Entity owner = Villager(new int3(30, Floor, 24));
-            Entity colony = Colony.Ensure(_em);
-            Hearth.Village.Villager v = _em.GetComponentData<Hearth.Village.Villager>(owner);
-            // Rabbits in this region to take in.
-            int2 region = Regions.Of(new int2(30, 24));
-            Fauna.Set(_em, colony, new FaunaPopulation { Region = region, Rabbits = 3 });
-            Entity pet = Pets.Adopt(_em, owner, out string why);
-            Assert.AreNotEqual(Entity.Null, pet, why);
-            Assert.AreEqual(Entity.Null, Pets.Adopt(_em, owner, out why), "one pet each");
-            Assert.AreEqual(2, Fauna.Get(_em, colony, region).Rabbits, "a rabbit less in the wild");
-            var pets = _world.CreateSystemManaged<PetSystem>();
-            int close = 0;
-            for (int i = 0; i < 400; i++)
-            {
-                FeedAndRest(owner);
-                Tick();
-                pets.Update();
-                float3 a = _em.GetComponentData<Pet>(pet).Position, b = _em.GetComponentData<VillagerBody>(owner).Position;
-                float gap = math.distance(a.xz, b.xz);
-                Assert.Greater(gap, 0.6f, $"tick {i}: never inside its owner");
-                if (gap < 4f) close++;
-            }
-            Assert.Greater(close, 300, "it keeps close by");
-        }
-
-        [Test]
-        public void TheTrapper_LetsCatchesGo_ByDefault_AndBringsPetsWhenAsked()
-        {
-            Assert.AreEqual(CatchPolicy.Release, TrapperRules.Of(_em), "by default nobody is harmed");
-            Entity a = Villager(new int3(30, Floor, 24));
-            Entity b = Villager(new int3(32, Floor, 24));
-            TrapperRules.Set(_em, CatchPolicy.Pet);
-            Assert.AreEqual(CatchPolicy.Pet, TrapperRules.Of(_em));
-            Assert.AreNotEqual(Entity.Null, Pets.GiveCaught(_em, new float3(31, Floor, 25)));
-            Assert.AreNotEqual(Entity.Null, Pets.GiveCaught(_em, new float3(31, Floor, 25)));
-            Assert.AreEqual(Entity.Null, Pets.GiveCaught(_em, new float3(31, Floor, 25)), "everyone has one: no third pet");
-            Assert.AreNotEqual(Entity.Null, Pets.PetOf(_em, _em.GetComponentData<Hearth.Village.Villager>(a).Id));
-            Assert.AreNotEqual(Entity.Null, Pets.PetOf(_em, _em.GetComponentData<Hearth.Village.Villager>(b).Id));
         }
 
         [Test]
@@ -3352,7 +3459,7 @@ namespace Hearth.Voxels.Tests
             Assert.IsFalse(_em.GetComponentData<Hearth.Village.Villager>(v).IronSword, "an experienced archer keeps the bow");
             Assert.AreEqual(1, InStock(Item.Crossbow));
             var archer = _em.GetComponentData<Hearth.Village.Villager>(v);
-            archer.Experience = Professions.ExpertAt;
+            archer.Experience = TradeLevels.ExperiencedAt;
             _em.SetComponentData(v, archer);
             for (int i = 0; i < 600 && !_em.GetComponentData<Hearth.Village.Villager>(v).IronSword; i++) { FeedAndRest(v); Tick(); }
             Assert.IsTrue(_em.GetComponentData<Hearth.Village.Villager>(v).IronSword, "the expert takes the crossbow");

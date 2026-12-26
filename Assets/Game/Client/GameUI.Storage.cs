@@ -158,7 +158,9 @@ namespace Hearth.Client
                     count.style.right = 3;
                     count.style.bottom = 1;
                     tile.Add(count);
-                    tile.tooltip = $"{ItemCatalog.Name(s.Item)} · {s.Count}" + (ItemCatalog.IsFood(s.Item) && s.Spoil > 0.6f ? " · quase estragando" : "");
+                    tile.tooltip = $"{ItemCatalog.Name(s.Item)} · {s.Count}" + (ItemCatalog.IsFood(s.Item) && s.Spoil > 0.6f ? " · quase estragando" : "")
+                        + (ToolNote(s.Item).Length > 0 ? "\n" + Capital(ToolNote(s.Item)) : "")
+                        + PiecesNote(em, Settlements.Of(em, sp.Min), s.Item); // Ofícios: qualidade e autor das peças do lugar
                     if (ItemCatalog.IsFood(s.Item) && s.Spoil > 0.6f) Cozy.Border(tile, Cozy.Terracotta, 2f, 0f);
                 }
                 grid.Add(tile);

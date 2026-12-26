@@ -31,16 +31,20 @@ namespace Hearth.Village
             return null;
         }
 
+        /// <summary>O que uma peça desmontada devolve ao estoque: a própria peça pronta, o vaso, a galhada do troféu.</summary>
+        public static bool Stores(Item item) => ItemCatalog.IsFurniture(item) || item == Item.Vase || item == Item.WhiteAntler;
+
         public static string RemovePart(EntityManager em, Entity part, bool store)
         {
             string reason = PartBusy(em, part, true);
             if (reason != null) return reason;
             var p = em.GetComponentData<MechanicalPart>(part);
+            if (p.Kind == PartKind.VillageHearth) return "A fogueira da vila não se desmonta.";
             if (p.Kind == PartKind.WeaponRack) Militia.Spill(em, part); // H2-6: as armas ficam no chão
             var bill = ObjectCosts.For(p.Kind, p.OpeningStyle);
             if (store)
             {
-                if (!MechanicsSystem.IsBuilt(em, part) || !ItemCatalog.IsFurniture(bill.Cost1) && bill.Cost1 != Item.Vase)
+                if (!MechanicsSystem.IsBuilt(em, part) || !Stores(bill.Cost1))
                     return "Esta peça não cabe no estoque.";
                 using var q = em.CreateEntityQuery(typeof(Stockpile), typeof(StockpileSlot));
                 using var piles = q.ToEntityArray(Allocator.Temp);

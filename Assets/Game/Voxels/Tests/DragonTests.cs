@@ -275,7 +275,7 @@ namespace Hearth.Voxels.Tests
         // ------------------------------------------------------------------ 14 · vencido
 
         /// <summary>Aceite 14: com 25% de vida ele foge (2 escamas, sem crânio); preso sob teto, luta
-        /// até morrer (8 escamas e o crânio, "Vencemos o dragão" e a marca a quem lutou).</summary>
+        /// até morrer (8 escamas e o crânio, "A vila venceu o dragão" e a marca a quem lutou).</summary>
         [Test]
         public void At25PercentItFlees_TrappedItDies_DeadLeavesEightScalesAndTheSkull_FledTwo()
         {
@@ -305,7 +305,7 @@ namespace Hearth.Voxels.Tests
                 Assert.IsTrue(Marks.Has(lair.Em.GetComponentData<Villager>(guard), VillagerMark.DragonSlayer), "Matador de dragão");
                 bool slain = false;
                 foreach (Thought t in lair.Em.GetBuffer<Thought>(guard)) slain |= t.Kind == ThoughtKind.DragonSlain;
-                Assert.IsTrue(slain, "Vencemos o dragão");
+                Assert.IsTrue(slain, "A vila venceu o dragão");
             }
         }
 
@@ -409,7 +409,7 @@ namespace Hearth.Voxels.Tests
             Assert.IsFalse(Altar.Order(em, other, out why), "só um Mago");
         }
 
-        const int Landmarks = 4, Square = 5; // os grupos Marcos e Praça do Colocar
+        const int Square = 4; // o grupo Praça do Colocar
 
         /// <summary>
         /// Do menu ao Mago, sem atalho de teste: o altar pedido junto à lava, montado pelos moradores com a
@@ -423,7 +423,7 @@ namespace Hearth.Voxels.Tests
             lair.Dragon.Enabled = false;
             EntityManager em = lair.Em;
             var at = new int3(26, Floor, 20);
-            CollectionAssert.Contains(PlaceCatalog.Shown(em, Landmarks), PartKind.IgneousAltar, "no grupo Marcos");
+            CollectionAssert.Contains(PlaceCatalog.Shown(em, Square), PartKind.IgneousAltar, "no grupo Praça");
             Assert.IsNull(PlaceCatalog.Blocked(em, PartKind.IgneousAltar));
             PlaceError far = MechanicsApi.TryPlace(em, PartKind.IgneousAltar, at, 0, out _, built: false);
             StringAssert.Contains("2 blocos de lava", PlaceCatalog.Why(far, PartKind.IgneousAltar));
@@ -456,7 +456,7 @@ namespace Hearth.Voxels.Tests
             using var lair = new Lair("Do menu à oferenda");
             EntityManager em = lair.Em;
             var at = new int3(34, Floor, 20);
-            CollectionAssert.Contains(PlaceCatalog.Shown(em, Landmarks), PartKind.OfferingPost);
+            CollectionAssert.Contains(PlaceCatalog.Shown(em, Square), PartKind.OfferingPost);
             Assert.IsNull(PlaceCatalog.Warning(em, PartKind.OfferingPost, at), "dentro do território");
             StringAssert.Contains("fora do território", PlaceCatalog.Warning(em, PartKind.OfferingPost, at + new int3(900, 0, 0)));
             Assert.AreEqual(PlaceError.None, MechanicsApi.TryPlace(em, PartKind.OfferingPost, at, 0, out Entity post, built: false));

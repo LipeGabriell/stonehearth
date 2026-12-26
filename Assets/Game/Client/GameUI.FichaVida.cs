@@ -556,7 +556,7 @@ namespace Hearth.Client
                 foreach (int id in new[] { qa, qb })
                     if (Resolve(em, id, byId, out Kin p))
                     {
-                        VisualElement e = Person(p, "sogro(a)");
+                        VisualElement e = Person(p, "sogro ou sogra");
                         if (gap) { e.style.marginLeft = 40; gap = false; }
                         Spaced(elders, e);
                     }
@@ -571,6 +571,25 @@ namespace Hearth.Client
             couple.Add(Person(me, null, self: true));
             if (hasPartner) Spaced(couple, Person(partner, "par"));
             tree.Add(couple);
+            // EXTRA-10: as alianças que usa.
+            FamilyRings rings = Rings.Of(em, v);
+            if (hasPartner || rings.Kept > 0)
+            {
+                var worn = Cozy.Row(0);
+                worn.name = "sheet-rings";
+                worn.style.flexWrap = Wrap.Wrap;
+                worn.style.justifyContent = Justify.Center;
+                worn.style.marginTop = 6;
+                void Ring(string text)
+                {
+                    VisualElement chip = Cozy.Chip(text, Cozy.ChipKind.Plain, "icons/coins", Cozy.Mel);
+                    chip.style.marginLeft = chip.style.marginRight = 3;
+                    worn.Add(chip);
+                }
+                if (hasPartner) Ring(rings.Wedding > 0 ? $"Usa aliança · ânimo {Cozy.Signed(RingRules.Mood / 100f)}" : "Sem aliança: pede 1 joia de ouro");
+                if (rings.Kept > 0) Ring(rings.Kept == 1 ? "Guarda 1 aliança da família" : $"Guarda {rings.Kept} alianças da família");
+                tree.Add(worn);
+            }
 
             // The children: alive (a child's age in days), then those in the book.
             var children = FamilyRow();
@@ -581,13 +600,13 @@ namespace Hearth.Client
                 if (l.ParentA != villager.Id && l.ParentB != villager.Id) continue;
                 Resolve(em, pair.Key, byId, out Kin c);
                 string caption = em.HasComponent<Child>(pair.Value)
-                    ? $"filho(a) · {Mathf.FloorToInt(em.GetComponentData<Child>(pair.Value).AgeDays)} dias"
-                    : "filho(a)";
+                    ? $"filho ou filha · {Mathf.FloorToInt(em.GetComponentData<Child>(pair.Value).AgeDays)} dias"
+                    : "filho ou filha";
                 Spaced(children, Person(c, caption));
             }
             foreach (RecordEntry r in RecordOf(em))
                 if ((r.ParentA == villager.Id || r.ParentB == villager.Id) && Resolve(em, r.Id, byId, out Kin c))
-                    Spaced(children, Person(c, "filho(a)"));
+                    Spaced(children, Person(c, "filho ou filha"));
             if (children.childCount > 0)
             {
                 tree.Add(FamilyLine(120f));
@@ -654,11 +673,11 @@ namespace Hearth.Client
                 if (em.HasComponent<VillagerLife>(pair.Value))
                 {
                     VillagerLife l = em.GetComponentData<VillagerLife>(pair.Value);
-                    if (pair.Key != me && (l.ParentA == me || l.ParentB == me)) kin.Add((pair.Key, "filho(a)"));
+                    if (pair.Key != me && (l.ParentA == me || l.ParentB == me)) kin.Add((pair.Key, "filho ou filha"));
                 }
             List<RecordEntry> book = RecordOf(em);
             foreach (RecordEntry r in book)
-                if (r.ParentA == me || r.ParentB == me) kin.Add((r.Id, "filho(a)"));
+                if (r.ParentA == me || r.ParentB == me) kin.Add((r.Id, "filho ou filha"));
 
             // The diary: lines about them, and lines about their family that name them.
             using (var q = em.CreateEntityQuery(typeof(ColonyMessage)))
@@ -683,7 +702,7 @@ namespace Hearth.Client
             int today = em.GetComponentData<WorldTime>(Colony.Ensure(em)).Day;
             foreach (var k in kin)
             {
-                if (!byId.TryGetValue(k.Id, out Entity c) || !em.HasComponent<Child>(c) || k.Relation != "filho(a)") continue;
+                if (!byId.TryGetValue(k.Id, out Entity c) || !em.HasComponent<Child>(c) || k.Relation != "filho ou filha") continue;
                 int day = today - Mathf.FloorToInt(em.GetComponentData<Child>(c).AgeDays);
                 string childName = em.GetComponentData<Villager>(c).Name.ToString();
                 if (events.Exists(e => e.Day == day && e.Text.Contains(childName))) continue;

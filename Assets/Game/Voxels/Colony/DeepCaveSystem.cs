@@ -266,7 +266,7 @@ namespace Hearth.Village
                         if (math.distance(p.At, mouth) < 8f)
                         {
                             s.FissureFound = true;
-                            ColonyLog.Post(em, "Uma fenda desce para o fundo.", MessageKind.Work, (int3)math.floor(mouth));
+                            ColonyLog.Post(em, "Acharam uma fenda que desce para o fundo da caverna.", MessageKind.Work, (int3)math.floor(mouth));
                             break;
                         }
                 // Achado: alguém pisou no salão; a ruína, alguém chegou perto dela.
@@ -280,7 +280,7 @@ namespace Hearth.Village
                         if (p.Hall == s.Hall && math.distance(p.At.xz, (float2)h.RuinCorner + DeepRules.RuinSide * 0.5f) < 16f)
                         {
                             s.RuinFound = true;
-                            ColonyLog.Post(em, "Uma ruína selada no fundo do salão.", MessageKind.Work, h.RuinDoor);
+                            ColonyLog.Post(em, "Acharam uma ruína selada no fundo do salão.", MessageKind.Work, h.RuinDoor);
                             break;
                         }
 
@@ -379,7 +379,7 @@ namespace Hearth.Village
                 StockpileOps.Drop(em, Item.Tablet, 1, front);
                 tablet = " e uma tábua escrita";
             }
-            ColonyLog.Post(em, $"A porta da ruína cedeu: algo guarda este lugar. Na arca, uma relíquia{tablet}.", MessageKind.Danger, h.RuinDoor);
+            ColonyLog.Post(em, $"A porta da ruína cedeu, e algo guarda este lugar. A arca tem uma relíquia{tablet}.", MessageKind.Danger, h.RuinDoor);
         }
 
         void SpawnCrawlers(EntityManager em, ref VoxelReader w, in DeepHall h, int hall, int count)
@@ -462,7 +462,7 @@ namespace Hearth.Village
             for (int i = 0; i < found; i++) DeepKnowledge.Deliver(em);
         }
 
-        /// <summary>"Vi uma relíquia": quem passa perto de uma exposta, uma vez por dia.</summary>
+        /// <summary>"Viu uma relíquia": quem passa perto de uma exposta, uma vez por dia.</summary>
         void Relics(EntityManager em, double now)
         {
             using var q = em.CreateEntityQuery(typeof(RelicShown), typeof(MechanicalPart));
@@ -519,7 +519,7 @@ namespace Hearth.Village
                     if (!awake) continue;
                     float reach = p.Job == Profession.Trapper ? Combat.BowReach : Professions.Fights(p.Job) ? Combat.Reach(p.Job) : 0f;
                     if (reach <= 0f || d > reach || !Combat.Sees(ref w, p.At, c.Position)) continue;
-                    float attack = (p.Job == Profession.Trapper ? 1.5f : Combat.Armed(em, p.E, p.Job, p.Iron)) + Alchemy.AttackBonus(em, p.E, living: !sentinel); // H4-2: o óleo não vale na pedra
+                    float attack = (p.Job == Profession.Trapper ? 1.5f : Combat.Armed(em, p.E, p.Job, p.Iron)) * Pieces.GearFactor(em, p.E, weapon: true) + Combat.ArrowBonus(em, p.E) + Alchemy.AttackBonus(em, p.E, living: !sentinel); // H4-2: o óleo não vale na pedra
                     c.Health -= Combat.Hit(attack, sentinel ? CaveRules.SentinelDefense : CaveRules.CrawlerDefense) * dt;
                     if (reach > Combat.MeleeReach + 0.5f) { shot = true; shooter = p.At; }
                 }
@@ -546,7 +546,7 @@ namespace Hearth.Village
                 s.SentinelHealth = 0f;
                 StockpileOps.Drop(em, Item.StoneBrick, CaveRules.SentinelBricks, at);
                 StockpileOps.Drop(em, Item.StoneHeart, 1, at);
-                ColonyLog.Post(em, "A sentinela de pedra desabou. No meio das pedras, um coração de pedra.", MessageKind.Goal, at);
+                ColonyLog.Post(em, "A sentinela de pedra desabou e deixou um coração de pedra.", MessageKind.Goal, at);
             }
             else
             {
@@ -771,7 +771,7 @@ namespace Hearth.Village
             VillagerNeeds n = em.GetComponentData<VillagerNeeds>(v);
             Defense.WarnVictim(em, v, from, who, now);
             Equipment gear = em.HasComponent<Equipment>(v) ? em.GetComponentData<Equipment>(v) : default;
-            float defense = Combat.Defense(villager.Profession, gear) + Alchemy.DefenseBonus(em, v);
+            float defense = Combat.Defense(villager.Profession, gear) * Pieces.GearFactor(em, v, weapon: false) + Alchemy.DefenseBonus(em, v);
             n.Health = math.max(0.1f, n.Health - Combat.WoundRate(attack, defense, villager.Stats.MaxHealth) * weight * Defense.Exposure(em, v, now));
             em.SetComponentData(v, n);
             if (n.Health <= 0.1f) Defense.KnockDown(em, v, now);

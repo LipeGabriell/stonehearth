@@ -83,7 +83,8 @@ Família = família do guia; Prancha = referência (ou "sem prancha: padrão X")
 | GameUI.Strips.cs | Submenu Defesa (alerta, postura, reunir, vigia, patrulhas, milícia, perigo, ataque) | Defesa | defesa-ordens, defesa-milicia, defesa-atacar | só tema (no tecido) | defense-menu.png, hud-B-defesa.png |
 | GameUI.Submenus.cs | Submenu Colocar (categorias, busca, grade, cartão; vazio) | Colocar | colocar-oficinas, colocar-cercas | só tema (painel do HUD, à esquerda) | — |
 | GameUI.Submenus.cs | Submenu Construir (Decoração, Estrutura, Materiais, ProjectBar) | Construir | construir-comodo, construir-janela | só tema (no tecido) | build-menu.png, hud-B-construir.png |
-| GameUI.Patrol.cs | Traçar ronda (sobreposição, faixa, guardas livres, cartão da rota) | Defesa | defesa-grupo | só tema | patrol-menu.png |
+| GameUI.Patrol.cs | Traçar ronda (sobreposição, faixa, guardas livres, cartão da rota; EXTRA-2: milícia convocada na lista, com "Milícia") | Defesa | defesa-grupo | só tema | patrol-menu.png |
+| GameUI.Route.cs | Ficha do caminho (EXTRA-2): mapa do conhecido com os trechos e a rota livre, `Cozy.FichaLateral` com `Cozy.Tabela` dos trechos, rótulos de chão, falta e escada, total e diferença para a rota livre, `Cozy.LinhaCusto` das toras, Construir, Concluir/Guardar/Mudar, Usar o caminho livre; botão "Traçar caminho" no ataque, na ajuda, no reforço e na linha do posto, na expedição, no emissário, no ataque a uma vila, no tributo, na linha da vila vizinha e na ficha de quem viaja | Comércio e logística / Defesa | Caminho-B (adaptada ao guia) | portada | caminho-B.png |
 | GameUI.Citizens.cs | kind "moradores" abas Lista (+ vazio) e Trabalhos | Moradores | moradores-lista, moradores-trabalhos | só tema | game-citizens.png |
 | GameUI.Ficha.cs | kind "ficha": identidade, aba Agora, rodapé, objeto (+ sem aldeão) | Ficha | ficha-agora | só tema | sheet-*.png |
 | GameUI.FichaVida.cs | abas Agora/Vida, aba Vida, faixas de doença/poções/calor/oferenda | Ficha | ficha-vida | só tema | sheet-*.png |
@@ -96,6 +97,7 @@ Família = família do guia; Prancha = referência (ou "sem prancha: padrão X")
 | GameUI.Zones.cs | kind "campo", "selvagem" | Colher e Zonas / Mundo | zonas-campo, defesa-grupo | só tema | wild-*.png |
 | GameUI.Site.cs | kind "escada", "instalar", "obra", "chao" | Construir / Mundo | construir-comodo | só tema | — |
 | GameUI.House.cs | kind "casa" | Construir | construir-comodo | só tema | — |
+| GameUI.Fire.cs | kind "fogueira" (clique na fogueira; EXTRA-10) | Cidade | cidade-geral (blocos) | só tema | fogueira-ficha-1.png, fogueira-ficha-2-obra.png, fogueira-ficha-nivel-N.png |
 | GameUI.Camp.cs | kind "acampamento" (ao lado do campo) | Defesa | defesa-grupo | só tema | acampamento-A.png |
 | GameUI.Volcano.cs | kind "dragao" | Eventos | defesa-grupo | só tema | — |
 | GameUI.RecipeTree.cs | aba Como fazer (materiais, quem faz, onde) | Ofícios | oficios-mestre (wiki de receitas) | só tema | workshop-tree.png |
@@ -111,8 +113,8 @@ Família = família do guia; Prancha = referência (ou "sem prancha: padrão X")
 | GameUI.Banner.cs | Onde fica a vila (escolha do estandarte e etiqueta do local) | Início | vizinhos-mapa | só tema | berco-A.png |
 | GameUI.Dev.cs | Controles de teste (F9) | — | — | só tema | — |
 
-Totais (linhas acima, cada linha pode juntar vários estados do mesmo painel): 66 linhas; **portada 11**,
-**só tema 49**, **pendente 6** (incluindo o código morto do ToggleSubmenu e as etiquetas no mundo).
+Totais (linhas acima, cada linha pode juntar vários estados do mesmo painel): 68 linhas; **portada 12** (a ficha do caminho, EXTRA-2),
+**só tema 50**, **pendente 6** (incluindo o código morto do ToggleSubmenu e as etiquetas no mundo).
 
 ## Lacunas registradas
 
@@ -134,5 +136,5 @@ Diverge (de propósito ou por limite): velocidades do jogo (❚❚ ½ 1× 2× 3�
 também a comida; sob o relógio ficam a previsão, o corte da vista, a pilha de alertas e os itens fixados
 (e o botão "travando" à esquerda dele), que a prancha não tem; fontes Baloo 2 / Nunito no lugar de
 Georgia / Segoe UI; o degradê do tecido em seis faixas (luz em blocos); as bordas diagonais da ponta
-saem suavizadas pelo Painter2D; o FPS (F3) fica em cima ao centro; a ficha do aldeão agora rola dentro da
+saem suavizadas pelo Painter2D; o FPS (F3) fica no canto de baixo à esquerda, com largura limitada, fora do resumo da vila, do relógio, dos alertas e da barra (lacuna X-004, 22/12; antes ficava em cima ao centro, por cima do resumo); a ficha do aldeão agora rola dentro da
 janela (ela cabe entre o HUD e a barra, que fica acessível).

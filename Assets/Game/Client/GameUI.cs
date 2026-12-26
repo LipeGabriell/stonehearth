@@ -179,6 +179,7 @@ namespace Hearth.Client
                     var name = Cozy.Text(save.Village ?? save.Name, 17f, Cozy.WoodDark, bold: true);
                     name.style.marginTop = 8;
                     tile.Add(name);
+                    if (save.Test) tile.Add(Cozy.Chip("mundo de testes", Cozy.ChipKind.Outline)); // a bancada foi usada nele
                     if (save.Day > 0)
                         tile.Add(Cozy.Text($"Dia {save.Day} · {save.People} moradores", 12f, Cozy.InkSoft));
                     if (save.Saved != System.DateTime.MinValue)
@@ -527,6 +528,7 @@ namespace Hearth.Client
                 i => GameSettings.FrameCap = i switch { 1 => 30, 2 => 60, 3 => 120, _ => 0 });
             OnOff("Sincronia vertical", "Sincroniza os quadros com o monitor para evitar cortes na imagem.", GameSettings.VSync, on => GameSettings.VSync = on);
             OnOff("Mostrar FPS", "Atalho: F3", GameSettings.ShowFps, on => GameSettings.ShowFps = on);
+            OnOff("Bancada de testes", "Atalho: F10. Os mundos em que for usada ficam marcados como mundo de testes.", GameSettings.Bench, on => GameSettings.Bench = on);
 
             Section("Ambiente");
             OnOff("Plantas ao vento", null, GameSettings.PlantSway, on => GameSettings.PlantSway = on);
@@ -737,12 +739,13 @@ namespace Hearth.Client
             return row;
         }
 
-        public void ShowLoading(string text)
+        public void ShowLoading(string text, System.Action back = null)
         {
             _menu.Clear();
             _menu.style.display = DisplayStyle.Flex;
             var card = Cozy.Panel(new VisualElement(), 24f);
             card.Add(Cozy.Text(text, 22f, Cozy.WoodDark, bold: true));
+            if (back != null) card.Add(Cozy.Button("Voltar ao menu", back, Cozy.CreamDark, 15f));
             _menu.Add(card);
         }
 
@@ -782,7 +785,7 @@ namespace Hearth.Client
         /// camera will start lit and marked. A click on the map moves there (to open land near
         /// it), and the text says which region it is and what it holds.
         /// </summary>
-        public void ShowWorldPreview(WorldGenMap map, string region, System.Func<int2, string> moveTo, System.Action go, System.Action back)
+        public void ShowWorldPreview(WorldGenMap map, string region, System.Func<int2, string> moveTo, System.Action go, System.Action back, string places = null)
         {
             MenuBackdrop();
             var card = Cozy.Panel(new VisualElement(), 20f);
@@ -826,6 +829,7 @@ namespace Hearth.Client
             Label where = Cozy.Text(region, 15f, Cozy.Creme, bold: true);
             details.Add(where);
             details.Add(Cozy.Grow());
+            if (places != null) details.Add(Cozy.Text(places, 14f, Cozy.Creme)); // o que este mundo tem (as garantias)
             var next = Cozy.Text("Você vai escolher o local da vila no terreno.", 13f, Cozy.InkSoft);
             next.style.marginTop = 12;
             details.Add(next);
@@ -1019,20 +1023,20 @@ namespace Hearth.Client
                 card.Add(guide);
                 string[] lines =
                 {
-                    $"Câmera: {K(GameAction.CameraForward)}{K(GameAction.CameraLeft)}{K(GameAction.CameraBack)}{K(GameAction.CameraRight)} ou setas movem · segure o botão direito e arraste para girar e inclinar · roda aproxima · {K(GameAction.TurnLeft)}/{K(GameAction.TurnRight)} giram.",
+                    $"Câmera: {K(GameAction.CameraForward)}{K(GameAction.CameraLeft)}{K(GameAction.CameraBack)}{K(GameAction.CameraRight)} ou as setas movem, e a roda do mouse aproxima. Para girar e inclinar, segure o botão direito e arraste, ou use {K(GameAction.TurnLeft)} e {K(GameAction.TurnRight)}.",
                     $"Barra de baixo: Cidade ({K(GameAction.City)}), Moradores ({K(GameAction.Citizens)}), Construir ({K(GameAction.Build)}), Colocar ({K(GameAction.Place)}), Colher ({K(GameAction.Chop)}), Zonas ({K(GameAction.Zones)}), Ofícios ({K(GameAction.Trades)}), Vizinhos ({K(GameAction.Neighbours)}), Diário ({K(GameAction.Diary)}). Velocidade: {K(GameAction.Pause)} a {K(GameAction.Speed3)}. As teclas mudam em Pausa › Atalhos.",
                     $"Subterrâneo: {K(GameAction.LayerDown)} e {K(GameAction.LayerUp)} (ou Page Down / Page Up, ou Ctrl + roda) cortam a vista em camadas; Home volta à superfície. Cavernas só aparecem depois que um aldeão passa por lá.",
-                    "Clique num aldeão: o quadro dele aparece embaixo à esquerda. Ficha mostra mente/corpo/espírito, atributos e necessidades; ali se troca o ofício.",
-                    $"Nomes: aparece o do aldeão sob o mouse e o do selecionado; segure Alt para ver todos, ou aperte {K(GameAction.Names)} para deixar todos sempre à vista.",
-                    $"Casas: {K(GameAction.BuildingView)} tira os telhados das casas prontas; de novo, baixa as paredes para mobiliar; de novo, volta ao normal.",
-                    $"Seguir: {K(GameAction.Follow)} (com um aldeão selecionado) ou duplo clique no rosto dele na lista de Moradores; mover a câmera solta.",
-                    "Andares: Page Up a partir da superfície corta a vista acima do chão (Térreo); Shift sobe um andar inteiro.",
+                    "Aldeões: clique num deles para abrir o quadro no canto de baixo, à esquerda. Na Ficha você vê os atributos e as necessidades e troca o ofício.",
+                    $"Nomes: passe o mouse num aldeão para ver o nome dele. Segure Alt para ver todos, ou aperte {K(GameAction.Names)} para deixar todos sempre à vista.",
+                    $"Casas: {K(GameAction.BuildingView)} esconde os telhados das casas prontas. Aperte outra vez para baixar as paredes e mais uma para voltar ao normal.",
+                    $"Seguir: {K(GameAction.Follow)} acompanha o aldeão selecionado, e o duplo clique no rosto dele na lista de Moradores faz o mesmo. Mova a câmera para soltar.",
+                    "Andares: na superfície, Page Up corta a vista acima do térreo. Com Shift, a vista sobe um andar inteiro.",
                     "Ofícios precisam da ferramenta correspondente no estoque: enxada (fazendeiro), serrote (carpinteiro), concha (cozinheiro), martelo (ferreiro). Qualquer morador pode cortar árvores e minerar quando autorizado.",
                     "Estoque: arraste no chão. Os aldeões guardam ali o que colhem e buscam ali o que precisam.",
                     "Cortar / Colher / Escavar: arraste sobre árvores, arbustos ou rocha. Campo: arraste na terra para o fazendeiro plantar trigo.",
                     "Casa: escolha o tamanho e clique no chão. Os aldeões trazem toras, montam andaimes e constroem.",
                     $"Oficinas e móveis: a bancada faz ferramentas e móveis de madeira; o forno faz pão; o moinho faz farinha. {K(GameAction.Rotate)} gira o objeto.",
-                    "Ofícios: escolha a receita, faça N agora, repita ou mantenha N no estoque. Faltou insumo? A vila pede sozinha.",
+                    "Ofícios: escolha a receita e a quantidade, ou mande repetir ou manter um número no estoque. Se faltar material, a vila faz o pedido sozinha.",
                     "Vizinhos: comerciantes visitam a vila; compre, venda e atenda pedidos para ganhar moedas e amizade.",
                     "Esc ou um clique com o botão direito cancelam a ferramenta. A vila é salva sozinha a cada dia.",
                 };
@@ -1231,20 +1235,7 @@ namespace Hearth.Client
         {
             if (scale > 0f) _dangerCard?.RemoveFromHierarchy();
             if (scale > 0f && Em.HasComponent<ColonyDefeat>(Colony.Ensure(Em))) return;
-            // Colony systems use ColonyClock; Unity's animation, physics and ambient effects use
-            // scaled frame time. Keep both clocks in step so Pause really freezes the whole scene.
-            Time.timeScale = Mathf.Max(0f, scale);
-            Entity colony = Colony.Ensure(Em);
-            ColonyClock clock = Em.GetComponentData<ColonyClock>(colony);
-            clock.TimeScale = scale;
-            Em.SetComponentData(colony, clock);
-            using var waterQuery = Em.CreateEntityQuery(typeof(Hearth.Voxels.WaterSettings));
-            if (!waterQuery.IsEmpty)
-            {
-                var water = waterQuery.GetSingleton<Hearth.Voxels.WaterSettings>();
-                water.StepsPerSecond = 8f * Mathf.Max(scale, 0f);
-                waterQuery.SetSingleton(water);
-            }
+            GameSpeed.Set(Em, scale); // simulação, água, lava, animações e efeitos: tudo deriva daqui
         }
 
         // ------------------------------------------------------------------ per frame
@@ -1278,6 +1269,7 @@ namespace Hearth.Client
             UpdateCampSheet();
             UpdateDraftHandles();
             UpdatePatrolMap();
+            UpdateWay(); // EXTRA-2: a ficha do caminho
             UpdateCaptiveBalloons();
             UpdateMeasure(mouse);
             UpdateBulletins();
@@ -1401,10 +1393,18 @@ namespace Hearth.Client
         int _fpsFrames;
         float _fpsTime, _fpsWorst;
 
+        /// <summary>X-004: a largura do texto do F3 (px do painel): cabe no canto de baixo à esquerda,
+        /// entre a borda e a barra de estandartes, e quebra em linhas em vez de crescer para o lado.</summary>
+        const float FpsLargura = 200f;
+        /// <summary>X-004: a distância do texto do F3 às bordas do canto (px do painel).</summary>
+        const float FpsMargem = 6f;
+
         /// <summary>
         /// The frames a second over each half second and the slowest frame in it (a hitch shows
-        /// there even when the average is high), in the lower left corner, on top of everything,
-        /// menus included. F3 or the settings turn it on and off.
+        /// there even when the average is high), on top of everything, menus included. F3 or the
+        /// settings turn it on and off. X-004: no canto de baixo à esquerda, sob a ficha do
+        /// selecionado (que começa em BaseLivre) e ao lado da barra: em cima ficava por cima do
+        /// resumo da vila, e ali não cobre o resumo, o relógio nem os alertas.
         /// </summary>
         void UpdateFps()
         {
@@ -1413,12 +1413,15 @@ namespace Hearth.Client
             if (_fps == null)
             {
                 _fps = new Label();
+                _fps.name = "fps-depuracao";
                 _fps.pickingMode = PickingMode.Ignore;
                 _fps.style.position = Position.Absolute;
-                // Top centre, between the village's summary and the clock (the bar fills the bottom).
-                _fps.style.left = Length.Percent(50);
-                _fps.style.translate = new Translate(Length.Percent(-50), 0);
-                _fps.style.top = 4;
+                _fps.style.left = FpsMargem;
+                _fps.style.bottom = FpsMargem;
+                _fps.style.maxWidth = FpsLargura;
+                _fps.style.maxHeight = BaseLivre - 2f * FpsMargem;
+                _fps.style.overflow = Overflow.Hidden;
+                _fps.style.whiteSpace = WhiteSpace.Normal;
                 _fps.style.fontSize = 13;
                 _fps.style.color = Cozy.Creme;
                 _fps.style.unityFontStyleAndWeight = FontStyle.Bold;

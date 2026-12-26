@@ -237,7 +237,7 @@ namespace Hearth.Village
                     {
                         s.Found = true;
                         Swamps.Set(em, s);
-                        ColonyLog.Post(em, "Um pântano. Do meio dele sai uma mancha escura; na beira, uma palafita.", MessageKind.Goal, Swamp.HutDoor(site));
+                        ColonyLog.Post(em, "Acharam um pântano. Uma mancha escura sai do meio dele, e há uma palafita na beira.", MessageKind.Goal, Swamp.HutDoor(site));
                         break;
                     }
             // As raízes que alguém viu ficam conhecidas.
@@ -738,7 +738,8 @@ namespace Hearth.Village
                 float reach = druid ? Combat.MeleeReach : hunter ? Combat.BowReach : Combat.Reach(p.Job);
                 if (d > reach || !Combat.Sees(ref w, p.At, c.Position)) continue;
                 float attack = hunter ? SwampCreatureRules.HunterAttack : Druids.Attack(em, p.E, p.Job, p.Iron);
-                c.Health -= Combat.Hit(attack + Alchemy.AttackBonus(em, p.E, living: c.Kind != SwampCreatureKind.Drowned), SwampCreatures.Defense(c.Kind)) * dt;
+                attack *= Pieces.GearFactor(em, p.E, weapon: true); // Ofícios: a qualidade da arma
+                c.Health -= Combat.Hit(attack + (hunter ? 0f : Combat.ArrowBonus(em, p.E)) + Alchemy.AttackBonus(em, p.E, living: c.Kind != SwampCreatureKind.Drowned), SwampCreatures.Defense(c.Kind)) * dt;
                 // H4-4: o veneno de lâmina: o alvo vivo perde 1 de vida por segundo (contado enquanto apanha).
                 if (c.Kind != SwampCreatureKind.Drowned && Alchemy.Active(em, p.E, Potion.BladePoison)) c.Health -= SwampRules.BladePoisonPerSecond * dt;
             }
@@ -835,7 +836,7 @@ namespace Hearth.Village
             VillagerNeeds n = em.GetComponentData<VillagerNeeds>(v);
             Defense.WarnVictim(em, v, c.Position, SwampCreatures.Name(c.Kind).ToLowerInvariant(), now);
             Equipment gear = em.HasComponent<Equipment>(v) ? em.GetComponentData<Equipment>(v) : default;
-            float defense = Druids.DefenseOf(em, v, villager.Profession, gear) + Alchemy.DefenseBonus(em, v);
+            float defense = Druids.DefenseOf(em, v, villager.Profession, gear) * Pieces.GearFactor(em, v, weapon: false) + Alchemy.DefenseBonus(em, v);
             n.Health = math.max(0.1f, n.Health - Combat.WoundRate(SwampCreatures.Attack(c.Kind), defense, villager.Stats.MaxHealth) / Druids.HealthFactor(em, v)
                 * SwampCreatureRules.HitEvery * Defense.Exposure(em, v, now));
             em.SetComponentData(v, n);

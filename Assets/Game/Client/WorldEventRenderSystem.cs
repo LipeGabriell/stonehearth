@@ -7,15 +7,13 @@ using UnityEngine;
 namespace Hearth.Client
 {
     /// <summary>
-    /// H4-7, provisório até a arte própria (PENDENCIAS-TELA-E-ARTE): o dragão errante em cubos (o
-    /// mesmo feitio do dragão do vulcão, em azul-cinza), visto em voo a até 400 blocos da câmera; a
+    /// H4-7: o dragão errante (o modelo aprovado do Rubro em azul-cinza, arte H4), visto em voo a até 400 blocos da câmera; a
     /// coluna de fumaça em cubinhos sobre a cratera nos sinais e na erupção; e cubinhos de cinza
     /// caindo perto da câmera sob a cinza. O céu (riscos, escurecer) é de outra frente.
     /// </summary>
     [UpdateInGroup(typeof(PresentationSystemGroup))]
     public partial class WorldEventRenderSystem : SystemBase
     {
-        static readonly Color Scale = new Color(0.32f, 0.38f, 0.5f), ScaleDark = new Color(0.2f, 0.24f, 0.34f), Belly = new Color(0.66f, 0.68f, 0.72f), Wing = new Color(0.28f, 0.32f, 0.44f);
         static readonly Color AshGrey = new Color(0.55f, 0.53f, 0.5f);
 
         protected override void OnCreate() => RequireForUpdate<WorldTime>();
@@ -54,23 +52,10 @@ namespace Hearth.Client
             }
         }
 
-        static void Box(Vector3 at, Quaternion turn, Vector3 size, Color color) => CubeFx.Add(Matrix4x4.TRS(at, turn, size), color, false);
 
-        static void Wanderer(in WandererData d, float t)
-        {
-            Quaternion turn = Quaternion.Euler(0f, d.Heading * Mathf.Rad2Deg, 0f);
-            Vector3 c = d.Position + new float3(0f, 2f, 0f);
-            Vector3 f = turn * Vector3.forward, r = turn * Vector3.right;
-            float flap = d.InAir ? Mathf.Sin(t * 3f) * 25f : 0f;
-            Box(c, turn, new Vector3(3f, 2.2f, 7f), Scale);
-            Box(c + Vector3.down * 0.9f, turn, new Vector3(2.4f, 0.6f, 6f), Belly);
-            Box(c + f * 4.2f + Vector3.up * 1.2f, turn, new Vector3(1.4f, 1.4f, 2.6f), Scale);
-            Box(c + f * 6f + Vector3.up * 1.8f, turn, new Vector3(1.8f, 1.4f, 2f), ScaleDark);
-            for (int k = 1; k <= 4; k++) Box(c - f * (3.2f + k * 1.4f) + Vector3.down * (k * 0.2f), turn, new Vector3(1.4f - k * 0.25f, 1.2f - k * 0.2f, 1.6f), Scale);
-            Box(c + r * 4f + Vector3.up * 1f, turn * Quaternion.Euler(0f, 0f, -flap), new Vector3(6f, 0.3f, 4f), Wing);
-            Box(c - r * 4f + Vector3.up * 1f, turn * Quaternion.Euler(0f, 0f, flap), new Vector3(6f, 0.3f, 4f), Wing);
-            if (d.Raiding) CubeFx.Fire(c + f * 7.5f + Vector3.down * 1.5f, 1.2f, t, 79, 18, 6);
-        }
+        /// <summary>O dragão errante: o mesmo modelo do Rubro (as duas poses, a mesma escala), em azul-cinza.</summary>
+        static void Wanderer(in WandererData d, float t) =>
+            VolcanoRenderSystem.DrawDragon("fauna/wanderer_", d.Position, d.Heading, d.InAir, d.Raiding, t, 79);
 
         /// <summary>Cubinhos de cinza caindo devagar em volta da câmera.</summary>
         static void Ash(Vector3 eye, float t)

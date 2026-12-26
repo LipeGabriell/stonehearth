@@ -276,12 +276,23 @@ namespace Hearth.Village
             Professions.Fights(p) ? Armed(em, v, p, better)
             : Druids.Fights(em, v) ? Druids.Attack(em, v, p, better) : Militia.Attack(em, v);
 
-        /// <summary>O ataque do ofício com a arma que ele tem: a lâmina estelar (H4-7), a espada de aço negro e
-        /// a flecha de obsidiana (H4-6).</summary>
+        /// <summary>O ataque do ofício com a arma que ele tem: a lâmina estelar (H4-7) ou a espada de aço negro
+        /// (H4-6). A conta de toda luta: isto, vezes a qualidade da arma (Pieces.GearFactor), mais o que soma
+        /// (ArrowBonus, óleo, traços).</summary>
         public static float Armed(Profession p, bool better, in Equipment gear) =>
             p == Profession.Guard && gear.StarBlade ? WorldEventRules.StarBladeAttack
             : p == Profession.Guard && gear.BlackSword ? VolcanoRecipes.BlackSwordAttack
-            : Attack(p, better) + (p == Profession.Archer && gear.ObsidianArrow ? VolcanoRecipes.ArrowAttack : 0f);
+            : Attack(p, better);
+
+        /// <summary>A lâmina que o Guarda usa no lugar da espada (default: a do ofício).</summary>
+        public static Item BladeOf(Profession p, in Equipment gear) =>
+            p != Profession.Guard ? default : gear.StarBlade ? Item.StarBlade : gear.BlackSword ? Item.BlackSword : default;
+
+        /// <summary>H4-6: o que a flecha de obsidiana soma ao ataque do Arqueiro.</summary>
+        public static float ArrowBonus(Profession p, in Equipment gear) => p == Profession.Archer && gear.ObsidianArrow ? VolcanoRecipes.ArrowAttack : 0f;
+
+        public static float ArrowBonus(EntityManager em, Entity v) =>
+            em.HasComponent<Equipment>(v) ? ArrowBonus(em.GetComponentData<Villager>(v).Profession, em.GetComponentData<Equipment>(v)) : 0f;
 
         public static float Armed(EntityManager em, Entity v, Profession p, bool better) =>
             Armed(p, better, em.HasComponent<Equipment>(v) ? em.GetComponentData<Equipment>(v) : default);
@@ -346,7 +357,7 @@ namespace Hearth.Village
         public const float BannerPickUpSeconds = 1f, BannerRaiseSeconds = 10f;
         /// <summary>A villager goes for the banner on the ground this near its place (farther: the day's wait brings it back).</summary>
         public const float BannerFetchReach = 48f;
-        /// <summary>Everyone's mood while the banner is out ("Perdemos o estandarte").</summary>
+        /// <summary>Everyone's mood while the banner is out ("A vila perdeu o estandarte").</summary>
         public const sbyte LostBannerMood = -15;
         /// <summary>The camp's alert does not go below this while the banner is out.</summary>
         public const float LostBannerAlert = 50f;
@@ -564,7 +575,7 @@ namespace Hearth.Village
             em.SetComponentData(v, n);
             em.SetComponentData(v, new PathState());
             int hours = (int)math.round(Combat.BleedOutDays * 24f);
-            ColonyLog.Post(em, $"{em.GetComponentData<Villager>(v).Name} caiu ferido(a)! Precisa ser tratado(a) pelo curandeiro (ou com ataduras) em até {hours} horas, ou morre.", MessageKind.Danger, null, v);
+            ColonyLog.Post(em, $"{em.GetComponentData<Villager>(v).Name} caiu com ferimentos graves! Precisa do curandeiro ou de ataduras em até {hours} horas, ou morre.", MessageKind.Danger, null, v);
         }
 
         /// <summary>Can this villager treat a wounded one? The healer always; anyone else with a
@@ -623,13 +634,19 @@ namespace Hearth.Village
             {
                 ExtraLoad.Unload(em, v, at);
                 Carrying c = em.GetComponentData<Carrying>(v);
-                if (c.Count > 0) StockpileOps.Drop(em, c.Item, c.Count, at);
+                if (c.Count > 0)
+                {
+                    StockpileOps.Drop(em, c.Item, c.Count, at);
+                    em.SetComponentData(v, new Carrying());
+                    Pieces.Fell(em, v, c.Item, c.Count, at); // Ofícios: o registro fica onde caiu
+                }
             }
             Belongings.Leave(em, v); // a ferramenta do ofício, as armas e a roupa: no chão, ou com o grupo em viagem
             using (var q = em.CreateEntityQuery(typeof(BedOwner)))
             using (var beds = q.ToEntityArray(Allocator.Temp))
                 foreach (Entity bed in beds)
                     if (em.GetComponentData<BedOwner>(bed).OwnerId == me.Id) em.SetComponentData(bed, new BedOwner());
+            Rings.OnDeath(em, v, at); // EXTRA-10: antes de o casamento se desfazer
             if (em.HasComponent<Family>(v))
             {
                 Entity partner = ColonyLog.Find(em, em.GetComponentData<Family>(v).PartnerId);
@@ -638,7 +655,7 @@ namespace Hearth.Village
             if (Mayors.MayorId(em) == me.Id) Mayors.Appoint(em, 0);
             Lives.OnDeath(em, v, how); // H3-4: the book, family mourning, friends
             if (Governance.OfVillage(em, v)) Governance.OnLoss(em); // H3-3: a promessa Vila segura
-            Militia.OnLost(em, v); // H2-6: a milícia convocada perde o "Defendi a vila"
+            Militia.OnLost(em, v); // H2-6: a milícia convocada perde o "Defendeu a vila"
             using (var q = em.CreateEntityQuery(typeof(GroundItem)))
             using (var items = q.ToEntityArray(Allocator.Temp))
                 foreach (Entity e in items)
@@ -1635,7 +1652,7 @@ namespace Hearth.Village
                     float d = math.distance(f.at, r.Position);
                     if (!_rangedFighter[fi] && d <= Combat.HoldReach && !presses) engaged = true; // held by the guard coming at it
                     if (_aim[fi] != index) continue;
-                    r.Health -= Combat.Hit(Combat.AttackOf(em, f.v, f.p, _better[fi]) + VillagerTraits.OrcAttack(em.GetComponentData<Villager>(f.v)) + Alchemy.AttackBonus(em, f.v, living: true), War.RaiderDefense(em, e, r.Kind)) * dt;
+                    r.Health -= Combat.Hit(Combat.AttackOf(em, f.v, f.p, _better[fi]) * Pieces.GearFactor(em, f.v, weapon: true) + Combat.ArrowBonus(em, f.v) + VillagerTraits.OrcAttack(em.GetComponentData<Villager>(f.v)) + Alchemy.AttackBonus(em, f.v, living: true), War.RaiderDefense(em, e, r.Kind)) * dt;
                     if (!Professions.Fights(f.p) && Militia.Fights(em, f.v)) Militia.Practise(em, f.v, dt, Settlements.HomeOf(em, f.v)); // H2-6: aprende como guarda
                     r.StruckBy = f.v;
                     hurt = true;
@@ -1648,7 +1665,7 @@ namespace Hearth.Village
                     engaged = true; // a fighter on it in melee: it stands and fights
                     VillagerNeeds n = em.GetComponentData<VillagerNeeds>(f.v);
                     Villager fv = em.GetComponentData<Villager>(f.v);
-                    n.Health -= Combat.WoundRate(War.RaiderAttack(em, e, r.Kind), Druids.DefenseOf(em, f.v, f.p, f.gear) + VillagerTraits.DefenseBonus(fv) + Alchemy.DefenseBonus(em, f.v), fv.Stats.MaxHealth) / Druids.HealthFactor(em, f.v) * dt;
+                    n.Health -= Combat.WoundRate(War.RaiderAttack(em, e, r.Kind), Druids.DefenseOf(em, f.v, f.p, f.gear) * Pieces.GearFactor(em, f.v, weapon: false) + VillagerTraits.DefenseBonus(fv) + Alchemy.DefenseBonus(em, f.v), fv.Stats.MaxHealth) / Druids.HealthFactor(em, f.v) * dt;
                     if (n.Health <= 0.1f) { n.Health = 0.1f; em.SetComponentData(f.v, n); Defense.KnockDown(em, f.v, now); }
                     else em.SetComponentData(f.v, n);
                 }
@@ -1676,6 +1693,7 @@ namespace Hearth.Village
                 {
                     // Too hurt to hold on to what it stole: it drops it and runs.
                     StockpileOps.Drop(em, r.Loot, r.LootCount, r.Feet);
+                    Pieces.Recovered(em, r.Loot, r.LootCount, Settlements.Of(em, (float3)r.Feet)); // Ofícios: a peça cai com o saque
                     r.LootCount = 0;
                 }
 
@@ -1760,6 +1778,7 @@ namespace Hearth.Village
                         ColonyLog.Post(em, $"{(em.HasComponent<NeighbourSoldier>(e) ? "Um soldado inimigo" : "Um orc")} fugiu com {r.LootCount} {ItemCatalog.Name(r.Loot).ToLowerInvariant()}.", MessageKind.Danger);
                     if (r.Carrying != Entity.Null && em.Exists(r.Carrying)) TakenToTheCamp(r.Carrying, now);
                     em.DestroyEntity(e);
+                    if (r.LootCount > 0) Pieces.OrcsGone(em); // Ofícios: a peça some com quem fugiu do mapa
                     continue;
                 }
                 em.SetComponentData(e, r);
@@ -1854,7 +1873,7 @@ namespace Hearth.Village
                     return true;
                 }
                 StopHunting(ref r, steps);
-                Defense.Die(em, prey, "morto(a) pelos orcs enquanto estava caído(a) sem ninguém para defender");
+                Defense.Die(em, prey, "os orcs atacaram quando não havia ninguém por perto para defender");
                 return true;
             }
             if (!r.Hunting || prey != r.Prey || now >= r.RepathAt)
@@ -1908,7 +1927,7 @@ namespace Hearth.Village
             r.HasPath = false;
             Lives.OnTaken(em, prey); // H3-4: friends feel it
             Militia.OnLost(em, prey); // H2-6
-            ColonyLog.Post(em, $"Um orc sequestrador está levando {em.GetComponentData<Villager>(prey).Name}! Derrubem-no antes que fuja.", MessageKind.Danger, r.Feet, prey);
+            ColonyLog.Post(em, $"Um orc sequestrador está levando {em.GetComponentData<Villager>(prey).Name}! Derrube o orc antes que fuja.", MessageKind.Danger, r.Feet, prey);
         }
 
         /// <summary>The captor got away some other way than the road home: the captive is held in
@@ -1924,7 +1943,7 @@ namespace Hearth.Village
                 em.SetComponentData(v, b);
             }
             int hours = (int)math.round(Combat.CaptiveDays * 24f);
-            ColonyLog.Post(em, $"{em.GetComponentData<Villager>(v).Name} foi levado(a) para o acampamento orc! Pague o resgate ({Combat.RansomCoins} moedas) ou mande os lutadores em até {hours} horas, ou os orcs o(a) matam.", MessageKind.Danger, null, v);
+            ColonyLog.Post(em, $"{em.GetComponentData<Villager>(v).Name} foi parar na jaula dos orcs! Pague o resgate ({Combat.RansomCoins} moedas) ou mande lutadores. Quem não for salvo em {hours} horas morre.", MessageKind.Danger, null, v);
         }
 
         /// <summary>Captives at the camp: a warning when time is short, death when it runs out. One
@@ -1947,7 +1966,7 @@ namespace Hearth.Village
                 }
                 if (now >= c.KillAt)
                 {
-                    Defense.Die(em, v, "morto(a) pelos orcs no acampamento, sem resgate");
+                    Defense.Die(em, v, "o resgate não chegou a tempo no acampamento orc");
                     continue;
                 }
                 if (!c.Warned && c.KillAt - now < WorldTime.DayLength / 4.0)
@@ -1965,7 +1984,11 @@ namespace Hearth.Village
         {
             EntityManager em = EntityManager;
             int3 at = r.Feet;
-            if (r.LootCount > 0) StockpileOps.Drop(em, r.Loot, r.LootCount, at);
+            if (r.LootCount > 0)
+            {
+                StockpileOps.Drop(em, r.Loot, r.LootCount, at);
+                Pieces.Recovered(em, r.Loot, r.LootCount, Settlements.Of(em, (float3)at)); // Ofícios: a peça cai com o saque
+            }
             Deeds.Add(em, r.StruckBy, DeedKind.Beaten);
             AncientForests.FoeKilled(em, r.Position); // H4-5: orc morto dentro da floresta, +3
             if (r.Carrying != Entity.Null && em.Exists(r.Carrying))
@@ -2265,6 +2288,7 @@ namespace Hearth.Village
                 int took = StockpileOps.Withdraw(slots, item, soldier ? OutpostRules.StackSize : r.Kind == RaiderKind.Chief ? 10 : 6);
                 r.Loot = item;
                 r.LootCount = took; // the stock's total is recounted from the piles
+                Pieces.Stolen(em, Settlements.Of(em, (float3)em.GetComponentData<Stockpile>(pile).Min), item, took); // Ofícios: a peça vai com o saque
             }
             r.State = RaiderState.Flee;
             r.HasPath = false;

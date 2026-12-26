@@ -180,6 +180,7 @@ namespace Hearth.Voxels.Tests
             AssaultWorld(warriors: 0, chief: false, supply: 80f);
             Entity colony = Colony.Ensure(_em);
             OrcCamps.Keep(_em, Item.Bread, 6);
+            Pieces.Add(_em, Pieces.Orcs(_em), Pieces.Made(new Hearth.Village.Villager { Id = 904, Profession = Profession.Cook }, Item.Bread, CraftQuality.Rare));
             Entity guard = Fighter(CampDepot + new int3(-1, 0, 0));
             _em.AddComponentData(guard, new Assaulting { LastHealth = 1f });
             _em.AddComponentData(colony, new CampAssault { Objective = CampObjective.BurnDepot, Phase = AssaultPhase.Fighting });
@@ -187,6 +188,7 @@ namespace Hearth.Voxels.Tests
             Assert.IsTrue(StructureOf(CampStructureKind.Depot).Burnt);
             Assert.AreEqual(30f, _em.GetComponentData<OrcCamp>(colony).Supply, 1e-3f);
             Assert.AreEqual(0, OrcCamps.LootOf(_em, Item.Bread), "what was stolen burnt with it");
+            Assert.AreEqual(0, Pieces.Count(_em, Pieces.Orcs(_em), Item.Bread), "e a peça com ele");
             Assert.AreEqual("o depósito já queimou", CampAssaults.Unworkable(_em, CampObjective.BurnDepot));
         }
 
@@ -197,6 +199,7 @@ namespace Hearth.Voxels.Tests
             AssaultWorld(warriors: 0, chief: false);
             Entity colony = Colony.Ensure(_em);
             OrcCamps.Keep(_em, Item.Log, 5);
+            Pieces.Add(_em, Pieces.Orcs(_em), Pieces.Made(new Hearth.Village.Villager { Id = 904, Profession = Profession.Carpenter }, Item.Log, CraftQuality.Rare));
             int logs = InStock(Item.Log);
             var guards = new List<Entity> { Fighter(new int3(22, Floor, 22)) };
             Assert.IsTrue(CampAssaults.Send(_em, guards, CampObjective.Loot, out string why), why);
@@ -205,6 +208,8 @@ namespace Hearth.Voxels.Tests
             Assert.AreEqual(0, OrcCamps.LootOf(_em, Item.Log), "taken from the depot");
             Assert.AreEqual(50f, _em.GetComponentData<OrcCamp>(colony).Supply, 1e-3f, "ten supply for the pile");
             Assert.AreEqual(logs + 5, InStock(Item.Log), "and into the village's stock");
+            Assert.AreEqual(1, Pieces.Count(_em, colony, Item.Log), "a peça voltou com o saque");
+            Assert.AreEqual(904, Pieces.Of(_em, colony)[0].MakerId);
         }
 
         /// <summary>Acceptance 4: half the group down and it falls back on its own; each fighter on

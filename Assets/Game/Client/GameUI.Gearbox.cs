@@ -100,7 +100,7 @@ namespace Hearth.Client
             if (built)
             {
                 int bonus = Mathf.RoundToInt((Hearth.Village.EngineerRules.ReachFactor(eb.MasterLevel) - 1f) * 100f);
-                string by = eb.MasterLevel switch { 3 => "engenheiro mestre", 2 => "engenheiro especialista", 1 => "engenheiro experiente", _ => "engenheiro iniciante" };
+                string by = "engenheiro " + Hearth.Village.TradeLevels.Name(eb.MasterLevel);
                 Add(Cozy.Txt($"Montada por {by}" + (bonus > 0 ? $" (+{bonus}% alcance)" : "") + (eb.Lens ? " · lente de cristal" : "")
                     + $" · alcance {Hearth.Village.Engineers.Reach(em, engine).ToString("0.#", System.Globalization.CultureInfo.GetCultureInfo("pt-BR"))}", 13f, Cozy.CremeSuave));
             }

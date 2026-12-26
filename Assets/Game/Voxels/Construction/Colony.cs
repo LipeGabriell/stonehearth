@@ -1372,7 +1372,8 @@ namespace Hearth.Voxels.Construction
     }
 
     /// <summary>Game time for colony work (construction, machines). Tests set FixedDeltaTime to run
-    /// deterministic steps; TimeScale speeds the colony up for demos.</summary>
+    /// deterministic steps. TimeScale é a ÚNICA fonte da velocidade do jogo (GameSpeed a escreve): o
+    /// relógio do Unity e o do ECS são derivados dela por GameSpeedSystem e já chegam multiplicados.</summary>
     public struct ColonyClock : IComponentData
     {
         public float FixedDeltaTime;
@@ -1380,7 +1381,10 @@ namespace Hearth.Voxels.Construction
         public float CalendarRate;
         public float EffectiveCalendarRate => CalendarRate > 0f ? CalendarRate : 1f;
 
-        public float DeltaTime(float frameDeltaTime) => (FixedDeltaTime > 0f ? FixedDeltaTime : frameDeltaTime) * TimeScale;
+        /// <summary>O tempo de jogo deste quadro. O do quadro (SystemAPI.Time.DeltaTime) já vem na velocidade
+        /// do jogo: nunca se multiplica por TimeScale outra vez. O passo fixo dos testes, sim, é multiplicado.</summary>
+        public float DeltaTime(float frameDeltaTime) =>
+            FixedDeltaTime > 0f ? FixedDeltaTime * TimeScale : TimeScale > 0f ? frameDeltaTime : 0f;
     }
 
     public static class Colony
@@ -1394,7 +1398,7 @@ namespace Hearth.Voxels.Construction
                 return query.GetSingletonEntity();
             Entity entity = em.CreateEntity(typeof(ColonyStock), typeof(ColonyClock), typeof(Hearth.Village.WorldTime),
                 typeof(Hearth.Village.Treasury), typeof(Hearth.Village.HarvestOrder), typeof(Hearth.Village.ColonyMessage), typeof(Hearth.Village.ColonyUnlocks), typeof(Hearth.Village.BalloonCue),
-                typeof(Hearth.Village.Settlement));
+                typeof(Hearth.Village.Settlement), typeof(Hearth.Village.Piece));
             em.SetName(entity, "Colony");
             em.SetComponentData(entity, new ColonyClock { TimeScale = 1f });
             em.SetComponentData(entity, Hearth.Village.WorldTime.StartOfGame);
@@ -1402,6 +1406,7 @@ namespace Hearth.Voxels.Construction
             {
                 Kind = Hearth.Village.SettlementKind.Village, Radius = Hearth.Village.SettlementRules.VillageRadius,
             });
+            Hearth.Village.Pieces.Orcs(em); // o guardião do saque nasce com a colônia (ver Pieces: nada estrutural nos eventos)
             return entity;
         }
 

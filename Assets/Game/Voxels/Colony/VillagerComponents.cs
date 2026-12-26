@@ -192,7 +192,7 @@ namespace Hearth.Village
         public float ForTask(TaskKind kind) => kind switch
         {
             TaskKind.Chop or TaskKind.Mine or TaskKind.Haul => FromAttribute(Muscle),
-            TaskKind.Build or TaskKind.Scaffold or TaskKind.TakeDown => FromMain(Body),
+            TaskKind.Build or TaskKind.Scaffold or TaskKind.TakeDown or TaskKind.BuildFire => FromMain(Body),
             TaskKind.Till or TaskKind.Plant or TaskKind.Harvest or TaskKind.Forage => FromMain(Body),
             TaskKind.Craft or TaskKind.BuildObject => FromMain(Mind),
             _ => 1f,
@@ -468,6 +468,16 @@ namespace Hearth.Village
         PickSwamp,
         /// <summary>Acender incenso repelente numa lamparina, poste ou fogueira (Entity a peça).</summary>
         BurnIncense,
+        // Lacunas (79 e 80).
+        /// <summary>Lacunas M-003 a M-005: antes de pegar a estrada, buscar na pilha o que a viagem leva
+        /// (Entity o grupo; a busca vem da lista dele, TravelPacks).</summary>
+        PackForJourney,
+        /// <summary>Lacuna M-012: levar um arreio do estoque à carroça parada sem arreio e pôr (Entity a carroça).</summary>
+        HarnessCart,
+        /// <summary>EXTRA-10: a obra da fogueira: levar um material (Index 0 a 2, Item) ou trabalhar no lugar (Index 3). Entity a peça dela.</summary>
+        BuildFire = 81,
+        /// <summary>EXTRA-10: levar uma aliança (uma joia de ouro) ao par (Entity).</summary>
+        GiveRing = 82,
     }
 
     /// <summary>Practice when there is nothing else to do: a little experience, up to
@@ -477,7 +487,7 @@ namespace Hearth.Village
         /// <summary>Game seconds of practice for one point of experience.</summary>
         public const float SecondsPerPoint = 60f;
         /// <summary>Practice stops counting here: being an expert takes real work.</summary>
-        public const int Cap = Professions.ExpertAt - 1;
+        public const int Cap = TradeLevels.TrainingCapXp;
         public const float MentorReach = 8f;
 
         /// <summary>Which practice piece suits a trade: the dummy for the field trades, the bench for crafts.</summary>
@@ -491,7 +501,8 @@ namespace Hearth.Village
     /// <summary>What villagers do with free time, instead of wandering about.</summary>
     public static class Leisure
     {
-        public const int Chat = 0, Campfire = 1, Stretch = 2, GiveFruit = 3, Music = 4;
+        /// <summary>EXTRA-3: PetPlay, brincar com o mascote (Entity o mascote).</summary>
+        public const int Chat = 0, Campfire = 1, Stretch = 2, GiveFruit = 3, Music = 4, PetPlay = 5;
         /// <summary>How near (cells) a villager must be to hear the bard.</summary>
         public const float MusicRadius = 8f;
         /// <summary>How near (cells) another idle villager must be to start a chat.</summary>
@@ -551,10 +562,12 @@ namespace Hearth.Village
         }
     }
 
-    /// <summary>Iron tools the villager carries for shared jobs.</summary>
+    /// <summary>A picareta e o machado que o aldeão leva para os trabalhos de todos: um de cada, o melhor que achou.</summary>
     public struct ToolGrade : IComponentData
     {
         public bool IronPickaxe, IronAxe;
+        /// <summary>As comuns (madeira e pedra), até achar melhor.</summary>
+        public bool Pickaxe, Axe;
         /// <summary>H4-6: as de aço negro (no lugar das de ferro, que voltam ao estoque).</summary>
         public bool BlackPickaxe, BlackAxe;
         /// <summary>Tira o que pede picareta de ferro (cristal, obsidiana…): a de ferro ou a de aço negro.</summary>
@@ -562,6 +575,8 @@ namespace Hearth.Village
 
         public bool Has(Item tool) => tool switch
         {
+            Item.Pickaxe => Pickaxe,
+            Item.Axe => Axe,
             Item.IronPickaxe => IronPickaxe,
             Item.IronAxe => IronAxe,
             Item.BlackPickaxe => BlackPickaxe,
@@ -569,15 +584,29 @@ namespace Hearth.Village
             _ => false,
         };
 
-        /// <summary>Quanto a ferramenta dele acelera a mineração (ou o corte): aço negro, ferro ou nada.</summary>
-        public float Speed(bool mining) => (mining ? BlackPickaxe : BlackAxe) ? VolcanoRecipes.BlackToolSpeed
-            : (mining ? IronPickaxe : IronAxe) ? Professions.IronToolSpeed : 1f;
+        /// <summary>A picareta (ou o machado) dele; default sem nenhuma.</summary>
+        public Item Best(bool mining) => mining
+            ? BlackPickaxe ? Item.BlackPickaxe : IronPickaxe ? Item.IronPickaxe : Pickaxe ? Item.Pickaxe : default
+            : BlackAxe ? Item.BlackAxe : IronAxe ? Item.IronAxe : Axe ? Item.Axe : default;
+
+        /// <summary>Quanto a ferramenta dele acelera a mineração (ou o corte): nenhuma 1, comum 1,15, ferro 1,3, aço negro 1,5.</summary>
+        public float Speed(bool mining) => Professions.ToolSpeed(Best(mining));
+
+        /// <summary>Fica com esta no lugar da que tinha para o mesmo trabalho; devolve a que largou (default: nenhuma).</summary>
+        public Item Take(Item tool)
+        {
+            bool mining = tool is Item.Pickaxe or Item.IronPickaxe or Item.BlackPickaxe;
+            Item old = Best(mining);
+            if (mining) { Pickaxe = tool == Item.Pickaxe; IronPickaxe = tool == Item.IronPickaxe; BlackPickaxe = tool == Item.BlackPickaxe; }
+            else { Axe = tool == Item.Axe; IronAxe = tool == Item.IronAxe; BlackAxe = tool == Item.BlackAxe; }
+            return old == tool ? default : old;
+        }
     }
 
     public static class Retirement
     {
         /// <summary>A specialist in a trade may retire.</summary>
-        public static bool CanRetire(in Villager v) => !v.IsTrader && v.Profession != Profession.Worker && Professions.Level(v.Experience) >= 2;
+        public static bool CanRetire(in Villager v) => !v.IsTrader && v.Profession != Profession.Worker && Professions.Level(v.Experience) >= TradeLevels.SeniorLevel;
 
         /// <summary>Each retired villager of the same trade adds 5% to the work of those still in it, up to 30%.</summary>
         public static float Bonus(int retiredInTrade) => 1f + 0.05f * math.min(6, retiredInTrade);
@@ -1004,8 +1033,6 @@ namespace Hearth.Village
             PartKind.MasonBench => Cost(Item.MasonBench, 1),
             PartKind.TrainingDummy => Cost(Item.TrainingDummy, 1),
             PartKind.ApprenticeBench => Cost(Item.ApprenticeBench, 1),
-            PartKind.VillageHearth => Cost(Item.Stone, 12, Item.Log, 4),
-            PartKind.Shrine => Cost(Item.StoneBrick, 12, Item.Log, 2),
             PartKind.LampPost => Cost(Item.LampPost, 1),
             PartKind.CrystalLamp => Cost(Item.CrystalLamp, 1),
             PartKind.Pedestal => Cost(Item.Pedestal, 1),
@@ -1026,6 +1053,7 @@ namespace Hearth.Village
             PartKind.OfferingPost => Cost(Item.OfferingPost, 1),
             PartKind.IgneousAltar => Cost(Item.IgneousAltar, 1),
             PartKind.DragonSkull => Cost(Item.DragonSkull, 1),
+            PartKind.AntlerTrophy => Cost(Item.WhiteAntler, 1, Item.Log, 1), // EXTRA-10
             PartKind.Beehive => Cost(Item.Log, 1, Item.Grain, 1),
             PartKind.Well => Cost(Item.Stone, WellCost.Stone, Item.Log, WellCost.Logs), // stone first: the mason builds it
             PartKind.Fence => Cost(Item.Log, 1),

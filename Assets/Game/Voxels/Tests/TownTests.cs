@@ -68,7 +68,8 @@ namespace Hearth.Voxels.Tests
             }
         }
 
-        [Test]
+        // Leva uns 150 s (Fauna.RatingOf avalia a região na linha principal): o limite padrão, 180 s, estourava com a máquina cheia.
+        [Test, Timeout(420000)]
         public void WildAnimals_AreCountedByRegion_UpToTheHabitatsCap_AndGrowBackSlowly()
         {
             Assert.Greater(Fauna.Cap(5).x, Fauna.Cap(1).x, "good grazing holds more rabbits than desert");
@@ -94,6 +95,9 @@ namespace Hearth.Voxels.Tests
             Assert.AreEqual(cap.x - 3, Fauna.Get(em, colony, region).Rabbits, "not every day");
             for (int day = 2; day <= 30; day++) Fauna.Day(em, colony, day);
             Assert.AreEqual(cap.x, Fauna.Get(em, colony, region).Rabbits, "back to the cap, never past it");
+            // A nota de uma região já vista sai da memória, e é a mesma.
+            Assert.AreEqual(rating, Fauna.RatingOf(em, region));
+            Assert.AreEqual(rating, Regions.Rate(region, VoxelWorldBootstrap.TerrainContextOf(em), 42).Fauna);
         }
 
         [Test]
@@ -311,6 +315,36 @@ namespace Hearth.Voxels.Tests
             Assert.IsTrue(ImmigrationCheck.Of(em).All, "with 10 food, the village is ready");
         }
 
+        /// <summary>22/12: o teto da vila principal (de teste) é 100, só de quem mora nela: gente de posto e de
+        /// cidade não ocupa vaga. A regra de comida e humor segue contando todos.</summary>
+        [Test]
+        public void OTetoDaVila_EDe100_ENaoContaQuemMoraEmPosto()
+        {
+            using var world = new Unity.Entities.World("TetoDaVila");
+            EntityManager em = world.EntityManager;
+            Colony.Ensure(em);
+            Entity New()
+            {
+                Entity v = em.CreateEntity(typeof(Hearth.Village.Villager), typeof(VillagerNeeds));
+                em.SetComponentData(v, new VillagerNeeds { Mood = 0.8f });
+                return v;
+            }
+            for (int i = 0; i < ImmigrationCheck.MostPeople - 1; i++) New();
+            Entity place = em.CreateEntity(typeof(Settlement));
+            for (int i = 0; i < 30; i++) em.AddComponentData(New(), new Home { Settlement = place });
+            ColonyStock stock = Colony.Stock(em);
+            stock.Add(Item.Bread, 1000);
+            Colony.SetStock(em, stock);
+            ImmigrationCheck c = ImmigrationCheck.Of(em);
+            Assert.AreEqual(100, ImmigrationCheck.MostPeople);
+            Assert.AreEqual(99, c.AtHome);
+            Assert.AreEqual(129, c.People);
+            Assert.AreEqual(258, c.FoodNeeded, "a comida pedida é a de sempre: 2 por pessoa");
+            Assert.IsTrue(c.All, "com 99 na vila ainda chega gente, tendo comida e humor");
+            New();
+            Assert.IsFalse(ImmigrationCheck.Of(em).RoomOk, "com 100, a vila está cheia");
+        }
+
         [Test]
         public void ATreaty_OnlyWithFriends_BetterTerms_AndLapsesWithoutIllWill()
         {
@@ -345,7 +379,7 @@ namespace Hearth.Voxels.Tests
             Assert.IsFalse(after.Treaty, "undone");
             Assert.AreEqual(before, after.Relation, 1e-5f, "without hostility");
             bool told = false;
-            foreach (ColonyMessage m in em.GetBuffer<ColonyMessage>(colony)) told |= m.Text.ToString().Contains("se desfez");
+            foreach (ColonyMessage m in em.GetBuffer<ColonyMessage>(colony)) told |= m.Text.ToString().Contains("acabou depois de uma semana");
             Assert.IsTrue(told, "and said so");
         }
 
@@ -377,16 +411,15 @@ namespace Hearth.Voxels.Tests
             }
             TownRanks.Update(em);
             Assert.AreEqual(1, TownRanks.Of(em).Rank, "the hamlet needs no extra landmark");
-            Assert.AreEqual(1, TownRanks.LandmarkLimit(em), "the next title waits for the shrine");
-            Entity hearth = em.CreateEntity(typeof(Hearth.Voxels.Mechanics.MechanicalPart));
-            em.SetComponentData(hearth, new Hearth.Voxels.Mechanics.MechanicalPart { Kind = Hearth.Voxels.Mechanics.PartKind.VillageHearth });
-            TownRanks.Update(em);
-            Assert.AreEqual(1, TownRanks.Of(em).Rank, "the village hearth built: a hamlet");
+            Assert.AreEqual(1, TownRanks.LandmarkLimit(em), "the next title waits for the fire of stone");
             Assert.AreEqual(TownRanks.Reward[1], em.GetComponentData<Treasury>(colony).Coins, "paid for the new title");
 
-            Assert.AreEqual(1, TownRanks.LandmarkLimit(em), "a hearth is not a shrine");
-            em.SetComponentData(hearth, new Hearth.Voxels.Mechanics.MechanicalPart { Kind = Hearth.Voxels.Mechanics.PartKind.Shrine });
-            Assert.AreEqual(TownRanks.Top, TownRanks.LandmarkLimit(em), "building the shrine removes the limit");
+            for (int level = FireRules.First; level <= FireRules.Top; level++)
+            {
+                VillageFires.SetLevel(em, level);
+                Assert.AreEqual(level, TownRanks.LandmarkLimit(em), "each level of the village's fire frees one title");
+            }
+            VillageFires.SetLevel(em, FireRules.First);
 
             // The herald offers the paths: one is taken, with its lasting bonus; no second pick for one title.
             Assert.AreEqual(1, TownPaths.Of(em).Pending, "the herald waits for a choice");

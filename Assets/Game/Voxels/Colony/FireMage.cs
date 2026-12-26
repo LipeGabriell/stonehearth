@@ -142,11 +142,12 @@ namespace Hearth.Village
             if (who.Profession != Profession.Worker)
             {
                 // A ferramenta do ofício que ele deixa fica para outro.
-                if (Professions.Tool(who.Profession, out Item tool)) StockpileOps.Drop(em, tool, 1, em.GetComponentData<VillagerBody>(v).Feet);
+                Belongings.LeaveTrade(em, v, ref who);
                 TradeExperience kept = em.HasComponent<TradeExperience>(v) ? em.GetComponentData<TradeExperience>(v) : default;
                 TradeExperience.Switch(ref who, ref kept, Profession.Worker);
                 em.SetComponentData(v, who);
                 if (em.HasComponent<TradeExperience>(v)) em.SetComponentData(v, kept); else em.AddComponentData(v, kept);
+                Pieces.Shed(em, v);
             }
             Entity altarPart = MechanicsApi.PartAt(em, altar);
             if (altarPart != Entity.Null && em.HasComponent<AltarUsed>(altarPart)) Trade.TakeFromStock(em, Item.Catalyst, MageRules.AltarCatalyst);
@@ -168,7 +169,7 @@ namespace Hearth.Village
                 n.Health = math.min(n.Health, MageRules.RiteFailHealth);
                 em.SetComponentData(v, n);
                 Carrying c = em.GetComponentData<Carrying>(v);
-                if (ItemCatalog.IsFood(c.Item)) em.SetComponentData(v, new Carrying());
+                if (ItemCatalog.IsFood(c.Item)) { em.SetComponentData(v, new Carrying()); Pieces.Spent(em, v, c.Item); }
                 Alerts.Warn(em, $"O rito de {em.GetComponentData<Villager>(v).Name} falhou: sem traje de salamandra, o calor do altar venceu.", r.Altar, v);
                 return true;
             }
@@ -180,7 +181,7 @@ namespace Hearth.Village
             em.SetComponentData(v, who);
             em.AddComponentData(v, new FireMage { Brasa = MageRules.MaxBrasa });
             Carrying carry = em.GetComponentData<Carrying>(v);
-            if (ItemCatalog.IsFood(carry.Item)) em.SetComponentData(v, new Carrying());
+            if (ItemCatalog.IsFood(carry.Item)) { em.SetComponentData(v, new Carrying()); Pieces.Spent(em, v, carry.Item); }
             Entity altar = MechanicsApi.PartAt(em, r.Altar);
             if (altar != Entity.Null && !em.HasComponent<AltarUsed>(altar)) em.AddComponent<AltarUsed>(altar);
             Alerts.Warn(em, $"{who.Name} é o Mago de Fogo.", r.Altar, v);

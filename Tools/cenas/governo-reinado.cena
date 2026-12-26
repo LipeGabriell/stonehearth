@@ -1,0 +1,16 @@
+# H3-3: a vila como Cidade, o Reinado escolhido, postura fortaleza; a janela da cidade.
+mundo semente=12345
+vila aldeoes=12 comida=150
+hora h=10
+nivel n=3
+governo tipo=reinado
+postura tipo=fortaleza
+caminho tipo=bastiao
+janela cidade
+esperar 2s
+capturar cidade-geral.png
+janela fechar
+camera olhar=vila distancia=40
+esperar 3s
+capturar vila-reinado.png
+despejar estado.txt

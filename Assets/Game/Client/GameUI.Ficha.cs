@@ -281,10 +281,10 @@ namespace Hearth.Client
             if (home != Entity.Null && home != Settlements.Village(em)) Chip(Cozy.Chip(Settlements.Name(em, home), Cozy.ChipKind.Info, "icons/mapa"), "Mora neste posto avançado.");
             else if (em.HasComponent<Away>(v)) Chip(Cozy.Chip("Em expedição", Cozy.ChipKind.Info, "icons/mapa"), "Fora da vila até o retorno do grupo.");
             else if (em.HasComponent<OnJourney>(v)) Chip(Cozy.Chip("Em viagem", Cozy.ChipKind.Info, "icons/mapa"), Capital(Travel.Status(em, v)) + ".");
-            if (Mayors.MayorId(em) == villager.Id) Chip(Cozy.Chip("Prefeito(a)", Cozy.ChipKind.Outline, "icons/crown", Cozy.Mel), "Representa a vila: todos se animam um pouco.");
-            if (villager.Retired) Chip(Cozy.Chip("Aposentado(a)", Cozy.ChipKind.Info), "Só descansa e conversa; anima quem segue no ofício.");
+            if (Mayors.MayorId(em) == villager.Id) Chip(Cozy.Chip("Prefeitura", Cozy.ChipKind.Outline, "icons/crown", Cozy.Mel), "Governa a vila, e isso anima um pouco todo mundo.");
+            if (villager.Retired) Chip(Cozy.Chip("Aposentadoria", Cozy.ChipKind.Info), "Descansa e conversa, e ajuda quem segue no mesmo ofício a trabalhar mais rápido.");
             string title = Deeds.TitleOf(em, v);
-            if (title != null) Chip(Cozy.Chip(title, Cozy.ChipKind.Outline, "icons/estrela", Cozy.Mel), "Conhecido(a) assim na vila.");
+            if (title != null) Chip(Cozy.Chip(title, Cozy.ChipKind.Outline, "icons/estrela", Cozy.Mel), "É o apelido que ganhou na vila.");
             if (em.HasComponent<MealBuff>(v))
             {
                 MealBuff buff = em.GetComponentData<MealBuff>(v);
@@ -304,26 +304,51 @@ namespace Hearth.Client
             VisualElement goTo = em.HasComponent<KnockedOut>(v) ? PriorityButton(v, "Priorizar socorro") : move;
             goTo.style.marginRight = 6;
             chips.Add(goTo);
+            // EXTRA-2: mudar o caminho do grupo da vila já na estrada.
+            if (Travel.InGroup(em, v, out Entity journey, out TravelGroup trip) && trip.Faction == TravelFaction.Village && !trip.Homeward
+                && trip.State != TravelState.Planning && em.GetBuffer<TravelStep>(journey).Length > 0)
+            {
+                int3 tail = em.GetBuffer<TravelStep>(journey)[TravelSystem.TailOf(em, journey)].Cell;
+                chips.Add(WayButton("grupo", trip.Destination.ToString(), tail, trip.To, em.HasComponent<TravelCart>(journey), null, group: journey));
+            }
             if (villager.Profession is Profession.Guard or Profession.Archer && Professions.Tool(villager.Profession, out Item plainWeapon))
             {
                 Professions.BetterWeapon(villager.Profession, int.MaxValue, out Item betterWeapon);
                 Equipment armed = em.HasComponent<Equipment>(v) ? em.GetComponentData<Equipment>(v) : default;
-                bool guards = villager.Profession == Profession.Guard;
-                Item weapon = guards && armed.StarBlade ? Item.StarBlade : guards && armed.BlackSword ? Item.BlackSword : villager.IronSword ? betterWeapon : plainWeapon;
-                chips.Add(Cozy.Txt(ItemCatalog.Name(weapon) + (!guards && armed.ObsidianArrow ? $" · {ItemCatalog.Name(Item.ObsidianArrow).ToLowerInvariant()} (ataque +{VolcanoRecipes.ArrowAttack:0})" : ""), 12f, Cozy.Creme));
+                Item blade = Combat.BladeOf(villager.Profession, armed);
+                Item inHand = blade != default ? blade : villager.IronSword ? betterWeapon : plainWeapon;
+                bool arrow = villager.Profession == Profession.Archer && armed.ObsidianArrow;
+                Label weapon = Cozy.Txt(ItemCatalog.Name(inHand) + (arrow ? $" · {ItemCatalog.Name(Item.ObsidianArrow).ToLowerInvariant()} (ataque +{VolcanoRecipes.ArrowAttack:0})" : ""), 12f, Cozy.Creme);
+                weapon.tooltip = PiecesNote(em, v, inHand).TrimStart('\n'); // Ofícios
+                chips.Add(weapon);
+            }
+            // A picareta e o machado que ele leva, com o ganho de verdade (material vezes qualidade).
+            if (em.HasComponent<ToolGrade>(v))
+            {
+                ToolGrade tools = em.GetComponentData<ToolGrade>(v);
+                foreach (TaskKind work in new[] { TaskKind.Mine, TaskKind.Chop })
+                {
+                    Item tool = tools.Best(work == TaskKind.Mine);
+                    if (tool == default) continue;
+                    string gain = (work == TaskKind.Mine ? "mineração " : "corte ") + Cozy.Change(tools.Speed(work == TaskKind.Mine) * Pieces.ToolFactor(em, v, work));
+                    string note = PiecesNote(em, v, tool).TrimStart('\n');
+                    VisualElement chip = Cozy.Chip($"{ItemCatalog.Name(tool)} · {gain}", Cozy.ChipKind.Info);
+                    chip.name = "tool-" + work;
+                    Chip(chip, note.Length > 0 ? note : $"{ItemCatalog.Name(tool)} de qualidade comum.");
+                }
             }
             who.Add(chips);
             // Experience in the trade, to the next level.
             int xp = villager.Experience;
             int lvl = Professions.Level(xp);
-            int next = lvl == 0 ? Professions.ExperiencedAt : lvl == 1 ? Professions.ExpertAt : 0;
+            int next = TradeLevels.Next(xp);
             var xpRow = Cozy.Row(0);
             xpRow.style.marginBottom = 0;
             VisualElement bar = Cozy.Meter(next > 0 ? xp / (float)next : 1f, Cozy.Broto, 10f);
             bar.style.marginRight = 10;
             xpRow.Add(bar);
             xpRow.Add(Cozy.Txt(next > 0 ? $"{xp}/{next} xp" : $"{xp} xp", 12f, Cozy.CremeSuave));
-            xpRow.tooltip = next > 0 ? $"Faltam {next - xp} XP em {Professions.Name(villager.Profession).ToLowerInvariant()} para chegar a {(lvl == 0 ? "experiente" : "especialista")}."
+            xpRow.tooltip = next > 0 ? $"Faltam {next - xp} XP em {Professions.Name(villager.Profession).ToLowerInvariant()} para chegar a {TradeLevels.Name(lvl + 1)}."
                                      : $"Nível máximo de experiência em {Professions.Name(villager.Profession).ToLowerInvariant()}.";
             who.Add(xpRow);
 
@@ -356,7 +381,7 @@ namespace Hearth.Client
                 VillagerStats.Attribute.Stamina => $"Vida máxima: {stats.MaxHealth} pontos.",
                 VillagerStats.Attribute.Courage => $"Recua quando a vida cai abaixo de {Mathf.RoundToInt((0.25f + (1f - Mathf.Clamp01(value / 100f)) * 0.25f) * 100f)}%.",
                 VillagerStats.Attribute.Willpower => $"Recuperação da vida: {Cozy.Change(stats.MendFactor)}.",
-                _ => "Ajuda na aptidão de cozinheiros, pastores e curandeiros; com força de vontade, conta para escolher prefeito(a).",
+                _ => "Ajuda na aptidão de cozinheiros, pastores e curandeiros. Junto com a força de vontade, conta na escolha do prefeito.",
             };
         }
 
@@ -824,6 +849,15 @@ namespace Hearth.Client
 
         // ------------------------------------------------------------------ footer
 
+        /// <summary>Um botão que não vale agora: apagado, com o motivo no tooltip (null: fica como está).</summary>
+        static void Bloquear(Button b, string motivo)
+        {
+            if (motivo == null) return;
+            b.SetEnabled(false);
+            b.style.opacity = 0.5f;
+            b.tooltip = motivo;
+        }
+
         /// <summary>The name of the house someone's bed stands in, or null (no bed, or a bed outside a house).</summary>
         static string HouseOf(EntityManager em, int villagerId)
         {
@@ -894,37 +928,32 @@ namespace Hearth.Client
                 e.style.marginLeft = 8;
                 Foot(e);
             }
-            // A pet: theirs, or a rabbit from around here to take in.
-            Entity pet = Pets.PetOf(em, villager.Id);
-            if (pet != Entity.Null)
-            {
-                VisualElement chip = Cozy.Chip(em.GetComponentData<Pet>(pet).Name.ToString(), Cozy.ChipKind.Outline, "icons/coelho", Cozy.Creme);
-                chip.tooltip = "Segue o dono; quando descansam juntos, aumenta o ânimo dele.";
-                Action(chip);
-            }
-            else
-            {
-                Button adopt = Cozy.Btn("Adotar um coelho", () =>
-                {
-                    if (Pets.Adopt(Em, self, out string why) == Entity.Null && ToolController.Instance != null)
-                        ToolController.Instance.Message = "Não deu para adotar: " + why + ".";
-                    RenderWindow();
-                }, Cozy.BtnKind.Ghost, "icons/coelho", small: true, iconTint: Cozy.Creme);
-                adopt.tooltip = "Adota um coelho da região. Ele segue o dono e aumenta o ânimo dele quando descansam juntos.";
-                Action(adopt);
-            }
+            PetActions(em, self, villager, Action); // EXTRA-3: o mascote, o estado, adotar com o motivo
             // The mayor: one at a time.
             int mayor = Mayors.MayorId(em);
+            // H3-3: no Reinado, com o governante vivo, nem se nomeia outro nem ele deixa o cargo (o motivo no botão).
             if (mayor == villager.Id)
-                Action(Cozy.Btn("Deixar o cargo", () => { Mayors.Appoint(Em, 0); RenderWindow(); }, Cozy.BtnKind.Ghost, "icons/crown", small: true));
+            {
+                Button resign = Cozy.Btn("Deixar o cargo", () =>
+                {
+                    if (Mayors.AppointProblem(Em, 0) == null) Mayors.Appoint(Em, 0);
+                    RenderWindow();
+                }, Cozy.BtnKind.Ghost, "icons/crown", small: true);
+                resign.name = "deixar-cargo";
+                Bloquear(resign, Mayors.AppointProblem(em, 0));
+                Action(resign);
+            }
             else
             {
-                Button appoint = Cozy.Btn(mayor == 0 ? "Nomear prefeito(a)" : "Trocar o prefeito(a)", () =>
+                Button appoint = Cozy.Btn(mayor == 0 ? "Nomear prefeito" : "Trocar o prefeito", () =>
                 {
-                    if (Em.Exists(self)) Mayors.Appoint(Em, Em.GetComponentData<Villager>(self).Id);
+                    if (Em.Exists(self) && Mayors.AppointProblem(Em, Em.GetComponentData<Villager>(self).Id) == null)
+                        Mayors.Appoint(Em, Em.GetComponentData<Villager>(self).Id);
                     RenderWindow();
                 }, Cozy.BtnKind.Secondary, "icons/crown", small: true);
+                appoint.name = "nomear-prefeito";
                 appoint.tooltip = Mayors.Suggest(em) == v ? "A vila sugere este morador pela soma de compaixão e força de vontade. O prefeito melhora o ânimo da vila e facilita a chegada de novos moradores." : "O prefeito melhora o ânimo da vila e reduz de 55% para 50% o ânimo médio necessário para atrair novos moradores.";
+                Bloquear(appoint, Mayors.AppointProblem(em, villager.Id));
                 Action(appoint);
             }
             // H2-6: a expedição em grupo: o cartógrafo parte com quem estiver marcado para ir.
@@ -937,7 +966,7 @@ namespace Hearth.Client
                     if (!Journeys.Send(Em, self, out string why) && ToolController.Instance != null) ToolController.Instance.Message = "Não deu: " + why + ".";
                     RenderWindow();
                 }, Cozy.BtnKind.Secondary, "icons/mapa", small: true);
-                go.tooltip = "Rumo da região desconhecida mais perto; para escolher, Cidade › Mapa. Leva 1 comida por pessoa por dia (com caçador, metade).";
+                go.tooltip = "Vai para a região desconhecida mais próxima. Para escolher outra, abra Cidade › Mapa. Gasta 1 comida por pessoa ao dia, ou metade com um caçador no grupo.";
                 Action(go);
             }
             else if (villager.Profession != Profession.Cartographer && !em.HasComponent<Child>(v) && !onTrip && !villager.IsTrader)

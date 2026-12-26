@@ -26,8 +26,8 @@ namespace Hearth.Village
     public static class CityRules
     {
         // ------------------------------------------------------------------ a carta
-        /// <summary>Moradores para a carta: o teto do posto.</summary>
-        public const int CharterResidents = OutpostRules.MostResidents;
+        /// <summary>Moradores para a carta (um número próprio: o teto do posto sobe sem mexer nela).</summary>
+        public const int CharterResidents = 6;
         /// <summary>Casas separadas com cama sob teto.</summary>
         public const int CharterHouses = 3;
         /// <summary>Dias de comida no estoque do posto.</summary>
@@ -47,7 +47,8 @@ namespace Hearth.Village
         public const float DeskSeconds = 16f;
 
         // ------------------------------------------------------------------ a cidade
-        public const int MostResidents = 12;
+        /// <summary>Teto de moradores da cidade. VALOR DE TESTE (22/12; era 12): para jogar com cidades grandes.</summary>
+        public const int MostResidents = 40;
 
         // ------------------------------------------------------------------ o prefeito
         /// <summary>O despacho da manhã vai das 8 às 14; o da tarde, das 14 às 20. Fora disso, nada.</summary>

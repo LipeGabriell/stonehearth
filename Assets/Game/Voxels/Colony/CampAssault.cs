@@ -153,8 +153,8 @@ namespace Hearth.Village
         {
             Villager who = em.GetComponentData<Villager>(v);
             if (!Professions.Fights(who.Profession) || who.IsTrader || em.HasComponent<Child>(v)) return "não luta";
-            if (em.HasComponent<KnockedOut>(v)) return "ferido(a)";
-            if (em.HasComponent<Captive>(v)) return "preso(a)";
+            if (em.HasComponent<KnockedOut>(v)) return "precisa de tratamento";
+            if (em.HasComponent<Captive>(v)) return "em cativeiro";
             if (em.HasComponent<Away>(v) || em.HasComponent<OnJourney>(v)) return "fora";
             if (em.HasComponent<Assaulting>(v)) return "no ataque";
             VillagerNeeds n = em.GetComponentData<VillagerNeeds>(v);
@@ -323,6 +323,7 @@ namespace Hearth.Village
                 if (l.Count == 0) loot.RemoveAt(i);
                 else loot[i] = l;
                 em.SetComponentData(v, new Carrying { Item = l.Item, Count = n, UnitCost = ItemCatalog.Value(l.Item) });
+                Pieces.Recovered(em, l.Item, n, Settlements.HomeOf(em, v)); // Ofícios: o saque recuperado volta com a peça
                 OrcCamps.AddSupply(ref camp, -CampRules.SupplyPerPile);
                 em.SetComponentData(colony, camp);
                 return true;
@@ -376,6 +377,8 @@ namespace Hearth.Village
             OrcCamps.AddSupply(ref camp, -CampRules.SupplyBurnt);
             em.SetComponentData(colony, camp);
             if (em.HasBuffer<CampLoot>(colony)) em.GetBuffer<CampLoot>(colony).Clear();
+            Entity orcs = Pieces.Orcs(em); // Ofícios: as peças queimam com o saque
+            foreach (Piece p in Pieces.Of(em, orcs)) Pieces.Trim(em, orcs, p.Item);
             CampStructure s = em.GetComponentData<CampStructure>(depot);
             s.Burnt = true;
             s.Level = 0;
@@ -416,6 +419,7 @@ namespace Hearth.Village
                 using NativeArray<CampLoot> loot = em.GetBuffer<CampLoot>(colony).ToNativeArray(Allocator.Temp);
                 em.GetBuffer<CampLoot>(colony).Clear();
                 foreach (CampLoot l in loot) if (l.Count > 0) StockpileOps.Drop(em, l.Item, l.Count, depotCell);
+                foreach (CampLoot l in loot) if (l.Count > 0) Pieces.Recovered(em, l.Item, l.Count, Settlements.Of(em, (float3)depotCell)); // Ofícios
             }
             if (em.HasBuffer<CampNotice>(colony)) em.GetBuffer<CampNotice>(colony).Clear();
             // The captives come out: with the group if there is one, else home.
@@ -755,7 +759,7 @@ namespace Hearth.Village
             b.Sleeping = false;
             em.SetComponentData(v, b);
             int hours = (int)math.round(Combat.CaptiveDays * 24f);
-            ColonyLog.Post(em, $"{em.GetComponentData<Villager>(v).Name} ficou caído(a) no acampamento e foi para a jaula! Pague o resgate ({Combat.RansomCoins} moedas) ou volte em até {hours} horas.", MessageKind.Danger, null, v);
+            ColonyLog.Post(em, $"{em.GetComponentData<Villager>(v).Name} caiu no acampamento e foi parar na jaula! Pague o resgate ({Combat.RansomCoins} moedas) ou volte em até {hours} horas.", MessageKind.Danger, null, v);
         }
 
         /// <summary>On the way home: each member who is back (off the road) is out of the attack; then it is over.</summary>

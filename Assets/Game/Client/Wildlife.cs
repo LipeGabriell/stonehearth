@@ -12,7 +12,7 @@ namespace Hearth.Client
         public static void ClearHover() => Hovered = Entity.Null;
 
         /// <summary>A wild wolf or bear nobody in the village has in sight. Tamed wolves and prey always show.</summary>
-        public static bool Unseen(EntityManager em, in WildAnimal a) =>
+        public static bool Unseen(EntityManager em, in WildAnimal a) => a.Aboard || // EXTRA-3: o mascote na estrada com o dono
             (a.Kind == WildAnimalKind.Wolf || a.Kind == WildAnimalKind.Bear) && !a.Tamed && !Sight.Sees(em, a.Position);
 
         public static bool Hover(Ray ray, float reach, out Entity animal)
@@ -74,6 +74,29 @@ namespace Hearth.Client
             }
             Matrix4x4 neck = deer * Matrix4x4.TRS(new Vector3(0, 4f, 5f) * V, Quaternion.Euler(-10f + graze * 95f, Mathf.Sin(t * 0.6f + phase) * 12f * (1f - graze), 0), Vector3.one);
             VoxArt.Draw("animals/deer_neck", neck);
+        }
+
+        /// <summary>As canelas do cervo-branco (arte H4 aprovada) e onde cada uma se prende (voxels do modelo).</summary>
+        static readonly (string Path, Vector3 At)[] WhiteDeerLegs =
+        {
+            ("fauna/whitedeer_leg_fl", new Vector3(-3f, 7f, 9f)), ("fauna/whitedeer_leg_fr", new Vector3(4f, 7f, 9f)),
+            ("fauna/whitedeer_leg_bl", new Vector3(-3f, 7f, -8f)), ("fauna/whitedeer_leg_br", new Vector3(4f, 7f, -8f)),
+        };
+
+        /// <summary>O cervo-branco C: o passo do cervo (as canelas em diagonal, o corpo subindo um
+        /// pouco). O pescoço fica parado: a cabeça grande, com a galhada, entraria no chão ao pastar.</summary>
+        public static void DrawWhiteDeer(Matrix4x4 root, bool moving, float phase)
+        {
+            const float V = VoxMesher.VoxelSize;
+            float step = moving ? Mathf.Sin(phase) * 28f : 0f;
+            float bob = moving ? Mathf.Abs(Mathf.Sin(phase)) * 0.05f : 0f; // o casco girado não entra no chão
+            Matrix4x4 deer = root * Matrix4x4.Translate(new Vector3(0, bob, 0));
+            VoxArt.Draw("fauna/whitedeer", deer);
+            for (int i = 0; i < 4; i++)
+            {
+                float swing = i == 0 || i == 3 ? step : -step;
+                VoxArt.Draw(WhiteDeerLegs[i].Path, deer * Matrix4x4.TRS(WhiteDeerLegs[i].At * V, Quaternion.Euler(swing, 0, 0), Vector3.one));
+            }
         }
 
     }

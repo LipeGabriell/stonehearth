@@ -24,7 +24,7 @@
 // Hearth: a palette's slot in the atlas is PALETTE_SLOT_ROWS texel rows (its four shading rows
 // and a copy of the first and last), PALETTE_SLOTS slots (VoxArt.SlotRows, VoxArt.Slots).
 #define PALETTE_SLOT_ROWS 6.0
-#define PALETTE_SLOTS 128.0
+#define PALETTE_SLOTS 512.0
 UNITY_INSTANCING_BUFFER_START(PaletteProps)
     UNITY_DEFINE_INSTANCED_PROP(float, _PaletteRow)
 UNITY_INSTANCING_BUFFER_END(PaletteProps)

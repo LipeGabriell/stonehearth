@@ -48,7 +48,7 @@ namespace Hearth.Client
         int _placeCat = -1;
 
         static string[] PlaceCats => PlaceCatalog.Categories;
-        static readonly string[] PlaceCatIcons = { "items/hammer", "icons/people", "uiicons/cerca", "uiicons/espadas", "icons/church", "uiicons/estrela", "items/chair", "uiicons/folha", "uiicons/engrenagem" };
+        static readonly string[] PlaceCatIcons = { "items/hammer", "icons/people", "uiicons/cerca", "uiicons/espadas", "uiicons/estrela", "items/chair", "uiicons/folha", "uiicons/engrenagem" };
 
         /// <summary>Os grupos vêm de PlaceCatalog (a varredura dos testes confere que nada com custo fica de fora).</summary>
         static PartKind[] PlaceKinds(int category) => PlaceCatalog.Shown(Em, category);
@@ -59,7 +59,7 @@ namespace Hearth.Client
             PartKind.Oven or PartKind.Smelter or PartKind.Kiln => "uiicons/forno",
             PartKind.AlchemyBench => "icons/heart",
             PartKind.Millstone => "icons/farm",
-            PartKind.Forge or PartKind.VillageHearth => "icons/campfire",
+            PartKind.Forge => "icons/campfire",
             PartKind.MasonBench => "uiicons/bloco",
             PartKind.Loom => "itemicons/cloth",
             PartKind.TrainingDummy or PartKind.WeaponRack => "uiicons/espadas",
@@ -68,7 +68,6 @@ namespace Hearth.Client
             PartKind.Trap => "itemicons/snare",
             PartKind.TrophyStand => "itemicons/trophy",
             PartKind.Ballista or PartKind.Catapult => "icons/tower",
-            PartKind.Shrine => "icons/church",
             PartKind.Statue => "uiicons/estrela",
             PartKind.Fountain or PartKind.Well => "uiicons/gota",
             PartKind.Bed => "itemicons/bed",
@@ -82,7 +81,7 @@ namespace Hearth.Client
             PartKind.FlowerPot => "itemicons/pot",
             PartKind.Lamp or PartKind.LampPost or PartKind.CrystalLamp => "uiicons/vela",
             PartKind.Pedestal or PartKind.StandingStone or PartKind.ContainmentMarker or PartKind.Astrolabe => "uiicons/bloco",
-            PartKind.SilverBell => "icons/award",
+            PartKind.SilverBell or PartKind.AntlerTrophy => "icons/award",
             PartKind.Vase => "itemicons/vase",
             PartKind.ClothBanner or PartKind.Tent => "icons/flag",
             // H4-3 e H4-6, provisórios até o ícone próprio.
@@ -118,8 +117,6 @@ namespace Hearth.Client
             PartKind.Ballista => "Atira nos orcs a até 12 blocos. Só o engenheiro monta.",
             PartKind.WeaponRack => $"Guarda até {MilitiaRules.RackSlots} armas de milícia (lanças e fundas).",
             PartKind.Catapult => "Arremessa pedras nos orcs entre 4 e 16 blocos. Só o engenheiro monta.",
-            PartKind.VillageHearth => "Marco central do acampamento; construa-o para fundar um povoado.",
-            PartKind.Shrine => "Marco central do povoado; permite que ele cresça para vila e depois cidade.",
             PartKind.Statue => "Enfeita a praça e custa moedas do tesouro além dos materiais.",
             PartKind.Fountain => "Enfeita a praça e custa moedas do tesouro além dos materiais.",
             PartKind.Bed => "Um morador usa esta cama para dormir; quartos bonitos melhoram o ânimo.",
@@ -137,15 +134,16 @@ namespace Hearth.Client
             PartKind.IgneousAltar => $"A até {MageRules.AltarLavaReach} blocos de lava, um por mundo. O rito de {MageRules.RiteDays:0} dias faz o Mago de Fogo.",
             PartKind.DragonSkull => $"+{DragonRules.SkullRank} no rank da vila.",
             PartKind.Rug or PartKind.FurRug or PartKind.FlowerPot or PartKind.Vase or PartKind.ClothBanner => "Enfeite que deixa o cômodo mais bonito.",
+            PartKind.AntlerTrophy => $"Clique numa parede para pendurar. Beleza {PartCatalog.Beauty(PartKind.AntlerTrophy):0}.",
             PartKind.Lamp => "Ilumina um cômodo depois que escurece.",
             PartKind.LampPost => "Ilumina o lado de fora à noite; quem trabalha perto mantém o ritmo do dia.",
             PartKind.CrystalLamp => $"Luz de {CaveRules.CrystalLampRadius:0} blocos.",
             PartKind.Pedestal => $"Com uma relíquia: +{CaveRules.PedestalRank} no rank da vila.",
             PartKind.SilverBell => "Sino do vigia.",
-            PartKind.MayorDesk => "Uma por cidade, sob teto, fora de casa.",
-            PartKind.StandingStone => $"Com {ForestRules.GroveTrees} árvores vivas a {ForestRules.GroveReach:0} blocos, uma a muda ancestral crescida: o Vigor do Druida se refaz aqui.",
+            PartKind.MayorDesk => "Cada cidade tem uma só. Precisa de teto e não pode ficar dentro de uma casa.",
+            PartKind.StandingStone => $"O Vigor do Druida se refaz aqui quando há {ForestRules.GroveTrees} árvores vivas a até {ForestRules.GroveReach:0} blocos e uma delas é a muda ancestral crescida.",
             PartKind.ContainmentMarker => $"A mancha não avança a menos de {SwampRules.HoldReach:0} blocos dele.",
-            PartKind.Astrolabe => $"A céu aberto. Sinais dos eventos {WorldEventRules.AstrolabeEarlierDays:0} dias antes; previsão de {WorldEventRules.ForecastDaysAstrolabe} dias.",
+            PartKind.Astrolabe => $"Precisa de céu aberto. Mostra os sinais dos eventos {WorldEventRules.AstrolabeEarlierDays:0} dias antes e a previsão do tempo de {WorldEventRules.ForecastDaysAstrolabe} dias.",
             PartKind.WaterWheel => "Gera energia quando água cai sobre a roda; deixe espaço livre para as pás girarem.",
             PartKind.Windmill or PartKind.Windmill2 or PartKind.Windmill3 or PartKind.Windmill4 => $"Gera energia com o vento. As pás ocupam {PartCatalog.SailRadiusOf(kind) * 2 + 1} × {PartCatalog.SailRadiusOf(kind) * 2 + 1} blocos ao girar.",
             PartKind.Shaft or PartKind.VerticalShaft => "Leva energia entre máquinas alinhadas.",
@@ -250,7 +248,7 @@ namespace Hearth.Client
             search.Changed += v => { _placeSearch = v ?? ""; FillPlaceGrid(grid, card); };
             panel.Add(right);
 
-            if (_placeCat == 8 && _placeSearch.Length == 0)
+            if (_placeCat == 7 && _placeSearch.Length == 0)
             {
                 Button chain = Cozy.Button($"Ligar rodas dentadas · corrente: {Colony.Stock(Em).Get(Item.Chain)}", () => UseTool(Tool.Chain), null, 11f);
                 chain.tooltip = $"Clique numa roda dentada e depois na outra. Os eixos precisam ser paralelos, no mesmo plano, a até {Chains.Reach} blocos e sem obstáculo entre eles. Gasta 1 corrente de ferro do estoque.";
@@ -419,7 +417,7 @@ namespace Hearth.Client
             Add("passadico", "Passadiço", "icons/estrada", Tool.Boardwalk, "Clique no começo e no fim: tábuas sobre a lama e as poças"); // H4-4
             Add("escada", "Escada de mão", "icons/escada", Tool.Ladder, "Clique na parede ou no barranco", null, KeyBindings.Label(GameAction.Ladder));
             list.Add(null);
-            Add("blocos", "Blocos", "icons/bloco", Tool.Blocks, "Cliques marcam blocos; Ctrl+Z desfaz; Enter manda");
+            Add("blocos", "Blocos", "icons/bloco", Tool.Blocks, "Clique para marcar os blocos. Ctrl+Z desfaz e Enter manda construir.");
             Add("desmontar", "Desmontar", "icons/lixeira", Tool.RemoveWall, "Clique numa parede feita com Parede: o material volta");
             list.Add(null);
             Add("plantas", "Plantas", "icons/notepad", Tool.Blueprint, "Casas salvas para construir igual");
@@ -509,7 +507,7 @@ namespace Hearth.Client
             }
             if (_decorTab != 0)
             {
-                foreach (var kind in PlaceKinds(_decorTab == 3 ? 0 : _decorTab + 5))
+                foreach (var kind in PlaceKinds(_decorTab == 3 ? 0 : _decorTab + 4))
                 {
                     string label = Capital(PartCatalog.Name(kind));
                     Tile(objects, label.Length > 9 ? label.Substring(0, 8) + "…" : label, PlaceIcon(kind), label,

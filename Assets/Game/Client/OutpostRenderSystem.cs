@@ -18,7 +18,10 @@ namespace Hearth.Client
 
         EntityQuery _posts, _caravans;
 
-        EntityQuery _carts, _barriers;
+        EntityQuery _carts, _barriers, _envoys, _collectors;
+
+        /// <summary>M-028: a carroça de quem busca a parte da divisão fica a tantos blocos atrás dele fora da estrada.</summary>
+        const float CollectorCartBehind = 2.2f;
 
         protected override void OnCreate()
         {
@@ -26,7 +29,9 @@ namespace Hearth.Client
             _caravans = GetEntityQuery(ComponentType.ReadOnly<NeighbourCaravan>(), ComponentType.ReadOnly<TravelGroup>(), ComponentType.ReadOnly<TravelStep>());
             _carts = GetEntityQuery(ComponentType.ReadOnly<Cart>());
             _barriers = GetEntityQuery(ComponentType.ReadOnly<CartBarrier>());
-            RequireAnyForUpdate(_posts, _caravans, _carts, _barriers);
+            _envoys = GetEntityQuery(ComponentType.ReadOnly<EnvoyTrip>(), ComponentType.ReadOnly<TravelGroup>(), ComponentType.ReadOnly<TravelStep>());
+            _collectors = GetEntityQuery(ComponentType.ReadOnly<ShareCollector>(), ComponentType.ReadOnly<Envoy>(), ComponentType.ReadOnly<VillagerBody>());
+            RequireAnyForUpdate(_posts, _caravans, _carts, _barriers, _envoys, _collectors);
             RequireForUpdate<VoxelWorldState>();
             RequireForUpdate<VoxelWorldConfig>();
             RequireForUpdate<WorldTime>();
@@ -51,6 +56,30 @@ namespace Hearth.Client
                 int3 lead = steps[math.clamp((int)t.Progress, 0, steps.Length - 1)];
                 if (!Visible(lead, view, chunkSize, chunks)) continue;
                 DrawCart(At(steps, t.Progress, lead, out Quaternion facing), facing, true, em.GetComponentData<NeighbourCaravan>(g).Stacks > 0);
+            }
+            // M-028: a carroça de quem vem buscar a parte da divisão: na estrada, atrás dele, ou parada junto do estandarte.
+            using var envoys = _envoys.ToEntityArray(Allocator.Temp);
+            foreach (Entity g in envoys)
+            {
+                if (em.GetComponentData<EnvoyTrip>(g).Kind != EnvoyKind.Collect) continue;
+                TravelGroup t = em.GetComponentData<TravelGroup>(g);
+                var steps = em.GetBuffer<TravelStep>(g, true).Reinterpret<int3>();
+                if (steps.Length == 0) continue;
+                int3 lead = steps[math.clamp((int)t.Progress, 0, steps.Length - 1)];
+                if (Visible(lead, view, chunkSize, chunks)) DrawCart(At(steps, t.Progress, lead, out Quaternion facing), facing, true, false);
+            }
+            using var collectors = _collectors.ToEntityArray(Allocator.Temp);
+            foreach (Entity e in collectors)
+            {
+                ShareCollector c = em.GetComponentData<ShareCollector>(e);
+                VillagerBody body = em.GetComponentData<VillagerBody>(e);
+                bool parked = c.StandSet && !em.GetComponentData<Envoy>(e).Leaving;
+                Quaternion facing = parked ? Quaternion.identity : Quaternion.Euler(0f, math.degrees(body.Heading), 0f);
+                int3 cell = parked ? c.Stand : body.Feet;
+                if (!Visible(cell, view, chunkSize, chunks)) continue;
+                // Sempre atrás de onde ele para: a célula dele fica livre para carregar.
+                Vector3 position = (parked ? Centre(c.Stand) : (Vector3)body.Position) - facing * Vector3.forward * CollectorCartBehind;
+                DrawCart(position, facing, true, c.Loaded > 0);
             }
             // As carroças da vila (H2-2): paradas onde estão, ou na estrada com o grupo delas.
             using var carts = _carts.ToEntityArray(Allocator.Temp);
@@ -160,7 +189,7 @@ namespace Hearth.Client
             Entity group = travel.Group;
             bool pulls;
             if (!em.HasComponent<TravelGroup>(group) || !em.HasBuffer<TravelStep>(group)) return false;
-            if (em.HasComponent<NeighbourCaravan>(group))
+            if (em.HasComponent<NeighbourCaravan>(group) || (em.HasComponent<EnvoyTrip>(group) && em.GetComponentData<EnvoyTrip>(group).Kind == EnvoyKind.Collect))
             {
                 pulls = em.HasComponent<NeighbourFolk>(person) && !em.GetComponentData<NeighbourFolk>(person).Guard;
             }

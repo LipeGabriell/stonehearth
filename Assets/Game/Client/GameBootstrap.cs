@@ -28,6 +28,8 @@ namespace Hearth.Client
         public static long? ChooseBannerSeed;
         /// <summary>Tests: the relief of the worlds they start.</summary>
         public static byte AutoStartStyle = TerrainStyles.Natural;
+        /// <summary>Tests: the size of the worlds they start (null: the menu's, Medium).</summary>
+        public static WorldSize? AutoStartSize;
         public static GameBootstrap Instance { get; private set; }
 
         [SerializeField] int loadRadius = 4;
@@ -59,6 +61,7 @@ namespace Hearth.Client
             _rig = _camera.gameObject.AddComponent<CameraRig>();
             _rig.InputEnabled = false;
             _camera.gameObject.AddComponent<ToolController>();
+            GameUI.InstallBench(_rig); // a bancada de depuração: só ganchos, desligada por padrão
             _sun = FindAnyObjectByType<Light>();
             if (_sun == null)
             {
@@ -106,7 +109,7 @@ namespace Hearth.Client
                 _ui.ChosenStyle = style;
                 StartCoroutine(NewGame(seed, settlers));
             }
-            else if (AutoStartSeed.HasValue) StartCoroutine(NewGame(AutoStartSeed.Value, null));
+            else if (AutoStartSeed.HasValue) { if (AutoStartSize.HasValue) _ui.ChosenWorldSize = AutoStartSize.Value; StartCoroutine(NewGame(AutoStartSeed.Value, null)); }
             else if (ChooseBannerSeed.HasValue) StartCoroutine(NewGame(ChooseBannerSeed.Value, null));
             else
             {
@@ -160,6 +163,14 @@ namespace Hearth.Client
                 _ui.ShowLoading($"Gerando o mundo: {WorldMap.Stages[stages.Current]} ({stages.Current + 1} de {WorldMap.Stages.Length})");
                 yield return null;
             }
+            if (made[0].PlanFailures != 0)
+            {
+                // Garantias (22/12): um mundo incompleto nunca chega ao jogador.
+                string lacks = WorldGuarantees.Describe(made[0], TerrainGenerator.SeedOffset(config.Seed));
+                made[0].Dispose();
+                _ui.ShowLoading($"A semente {seed} não fecha um mundo completo ({lacks}). Escolha outra.", ReturnToMenu);
+                yield break;
+            }
             VoxelWorldBootstrap.CreateWorld(em, config, made[0]);
             TerrainContext ctx = VoxelWorldBootstrap.TerrainContextOf(em);
             KeepCameraInWorld(config);
@@ -199,7 +210,7 @@ namespace Hearth.Client
                     map.SetView(view);
                     return DescribeRegion(config, ctx, view);
                 },
-                () => go = true, () => leave = true);
+                () => go = true, () => leave = true, WorldPlan.Summary(ctx.Map.Plan));
             while (!go && !leave)
             {
                 map.Refresh();
@@ -594,7 +605,7 @@ namespace Hearth.Client
             catch (System.Exception e)
             {
                 Debug.LogException(e);
-                _ui.ShowLoading("Não foi possível abrir o save (veja o Console).");
+                _ui.ShowLoading("Não foi possível abrir esta vila. O arquivo pode estar danificado.");
                 yield break;
             }
             VoxelWorldConfig config;
@@ -617,6 +628,10 @@ namespace Hearth.Client
             ColonyLog.Post(em, "Bem-vindo de volta à vila.");
         }
 
+        /// <summary>Entre um salvamento automático e o outro, em segundos REAIS (um dia de jogo a 1×): nem a
+        /// velocidade o apressa, nem a pausa o segura.</summary>
+        const double AutosaveSeconds = WorldTime.DayLength / WorldTime.DefaultCalendarRate;
+
         double _nextAutosave;
 
         void Update()
@@ -625,10 +640,11 @@ namespace Hearth.Client
             if (_planting) ColonyRenderSystem.DrawBanner(Banner, Time.time);
             if (!Playing) return;
             EntityManager em = World.DefaultGameObjectInjectionWorld.EntityManager;
-            double now = em.GetComponentData<WorldTime>(Colony.Ensure(em)).Seconds;
-            if (_nextAutosave == 0) _nextAutosave = now + WorldTime.DayLength;
+            if (em.HasComponent<ColonyDefeat>(Colony.Ensure(em))) return; // a vila caiu: o último salvamento fica
+            double now = Time.unscaledTimeAsDouble;
+            if (_nextAutosave == 0) _nextAutosave = now + AutosaveSeconds;
             if (now < _nextAutosave) return;
-            _nextAutosave = now + WorldTime.DayLength;
+            _nextAutosave = now + AutosaveSeconds;
             Save("Salvo automaticamente.", auto: true);
         }
 
@@ -638,7 +654,6 @@ namespace Hearth.Client
         /// </summary>
         public static void ReturnToMenu()
         {
-            Time.timeScale = 1f;
             Playing = false;
             AutoStartSeed = null;
             ChooseBannerSeed = null;
@@ -682,7 +697,7 @@ namespace Hearth.Client
             catch (System.Exception e)
             {
                 Debug.LogException(e);
-                ColonyLog.Post(em, "Não foi possível salvar (veja o Console).");
+                ColonyLog.Post(em, "Não foi possível salvar a vila. Confira o espaço livre no disco.");
             }
         }
 

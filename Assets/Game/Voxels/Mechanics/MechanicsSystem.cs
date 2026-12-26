@@ -23,6 +23,11 @@ namespace Hearth.Voxels.Mechanics
         NeedsLava,
         /// <summary>H4-7: o astrolábio só a céu aberto (nada sólido acima dele).</summary>
         NeedsSky,
+        // 10: LowCeiling, em outro ramo.
+        /// <summary>EXTRA-10: a peça de parede pede uma parede atrás dela.</summary>
+        NeedsWall = 11,
+        /// <summary>EXTRA-10: alto demais para alguém pendurar do chão.</summary>
+        TooHigh = 12,
     }
 
     /// <summary>
@@ -401,8 +406,16 @@ namespace Hearth.Voxels.Mechanics
             PartKind.IgneousAltar => Hearth.Village.Altar.CanPlace(em, anchor, orientation),
             // H4-7: o astrolábio, a céu aberto.
             PartKind.Astrolabe => Hearth.Village.WorldEvents.CanPlaceAstrolabe(em, anchor, orientation),
-            _ => PlaceError.None,
+            _ => OnWall(em, kind, anchor, orientation),
         };
+
+        /// <summary>EXTRA-10: a peça de parede pede a parede atrás dela.</summary>
+        static PlaceError OnWall(EntityManager em, PartKind kind, int3 anchor, byte orientation)
+        {
+            if (!PartCatalog.OnWall(kind)) return PlaceError.None;
+            VoxelReader world = VoxelReader.Create(em);
+            return Hearth.Village.WallPieces.CanPlace(ref world, kind, anchor, orientation);
+        }
 
         /// <summary>Move an existing object without replacing its entity, so linked stock,
         /// ownership and machine state stay attached to it.</summary>
@@ -424,6 +437,11 @@ namespace Hearth.Voxels.Mechanics
             }
             // H4-6: o altar não se muda para longe da lava.
             if (value.Kind == PartKind.IgneousAltar && !Hearth.Village.Altar.NearLava(em, anchor, orientation)) { next.Dispose(); return PlaceError.NeedsLava; }
+            if (PartCatalog.OnWall(value.Kind))
+            {
+                PlaceError wall = Hearth.Village.WallPieces.CanPlace(ref world, value.Kind, anchor, orientation);
+                if (wall != PlaceError.None) { next.Dispose(); return wall; }
+            }
 
             var previous = new NativeList<int3>(32, Allocator.Temp);
             PartCatalog.Footprint(value.Kind, value.Anchor, value.Orientation, previous);

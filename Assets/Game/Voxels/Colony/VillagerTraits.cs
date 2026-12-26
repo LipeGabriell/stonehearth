@@ -53,7 +53,7 @@ namespace Hearth.Village
 
         public static float WorkFactor(in Villager villager, TaskKind task) => task switch
         {
-            TaskKind.Build or TaskKind.Scaffold or TaskKind.TakeDown =>
+            TaskKind.Build or TaskKind.Scaffold or TaskKind.TakeDown or TaskKind.BuildFire =>
                 ((villager.Merit & VillagerMerit.Builder) != 0 ? 1.12f : 1f) * Title(villager, DeedKind.Built, TitleRules.BuildFactor),
             TaskKind.Craft or TaskKind.BuildObject =>
                 Lineage(villager, FamilyTrait.Workshop)
@@ -127,7 +127,7 @@ namespace Hearth.Village
             VillagerMerit.Builder => "Prática de construção",
             VillagerMerit.Artisan => "Prática artesanal",
             VillagerMerit.Grower => "Prática no campo",
-            VillagerMerit.Trailblazer => "Desbravador(a)",
+            VillagerMerit.Trailblazer => "Prática na estrada",
             VillagerMerit.Rescuer => "Resgatista",
             _ => "",
         };

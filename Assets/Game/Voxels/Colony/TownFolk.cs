@@ -121,7 +121,7 @@ namespace Hearth.Village
                 Entity v = NeighbourCaravans.Spawn(em, town, r.Name.ToString(), at, guard ? Profession.Guard : r.Profession, r.Look, guard, i + 1);
                 Villager villager = em.GetComponentData<Villager>(v);
                 villager.Trait = r.Trait;
-                villager.Experience = r.Level >= 2 ? Professions.ExpertAt : r.Level == 1 ? Professions.ExperiencedAt : 0;
+                villager.Experience = TradeLevels.XpAt(r.Level);
                 em.SetComponentData(v, villager);
                 if (!guard) em.RemoveComponent<NeighbourFolk>(v); // só o guarda é personagem que luta
                 em.AddComponentData(v, new TownFigurant { Town = town, Index = i, Home = home, Centre = middle });

@@ -102,11 +102,14 @@ namespace Hearth.Village
         public int People;
         public float Mood, MoodNeeded;
         public int Food, FoodNeeded;
-        public const int MostPeople = 20;
+        /// <summary>Teto de moradores da vila principal. VALOR DE TESTE (22/12; era 20): para jogar com uma cidade enorme.</summary>
+        public const int MostPeople = 100;
+        /// <summary>Quem mora na vila principal: só eles ocupam vaga (postos e cidades têm os tetos deles).</summary>
+        public int AtHome;
 
         public bool MoodOk => People > 0 && Mood >= MoodNeeded;
         public bool FoodOk => Food >= FoodNeeded;
-        public bool RoomOk => People < MostPeople;
+        public bool RoomOk => AtHome < MostPeople;
         /// <summary>H1-4: nobody comes to a village whose banner is out of its place.</summary>
         public bool BannerOk;
         public bool All => MoodOk && FoodOk && RoomOk && BannerOk;
@@ -116,14 +119,21 @@ namespace Hearth.Village
             var c = new ImmigrationCheck();
             float mood = 0f;
             using (var q = em.CreateEntityQuery(typeof(Villager), typeof(VillagerNeeds)))
+            using (var entities = q.ToEntityArray(Allocator.Temp))
             using (var villagers = q.ToComponentDataArray<Villager>(Allocator.Temp))
             using (var needs = q.ToComponentDataArray<VillagerNeeds>(Allocator.Temp))
+            {
+                Entity village = Settlements.Village(em);
                 for (int i = 0; i < villagers.Length; i++)
                 {
                     if (villagers[i].IsTrader) continue;
                     mood += needs[i].Mood;
                     c.People++;
+                    // A casa, não onde está: quem viaja segue ocupando a vaga dele.
+                    Entity home = em.HasComponent<Home>(entities[i]) ? em.GetComponentData<Home>(entities[i]).Settlement : village;
+                    if (home == village || !em.Exists(home)) c.AtHome++;
                 }
+            }
             c.Mood = c.People > 0 ? mood / c.People : 0f;
             c.MoodNeeded = Mayors.MayorId(em) != 0 ? Mayors.ImmigrationMoodWithMayor : Mayors.ImmigrationMood;
             c.Food = Colony.Stock(em).Food;
@@ -176,7 +186,7 @@ namespace Hearth.Village
             if (!t.Treaty || t.OnRoad || now <= t.TreatyDue) return false;
             t.Treaty = false;
             em.SetComponentData(town, t);
-            ColonyLog.Post(em, $"O tratado com {t.Name} se desfez: uma semana sem pedido atendido. Sem ressentimentos; dá para assinar de novo.", MessageKind.Trade);
+            ColonyLog.Post(em, $"O tratado com {t.Name} acabou depois de uma semana sem pedido atendido. Você pode assinar outro.", MessageKind.Trade);
             return true;
         }
 
@@ -298,7 +308,8 @@ namespace Hearth.Village
             for (int n = 0; n < count; n++)
             {
                 // A fine piece sells for more (the best ones go first).
-                float factor = Qualities.Applies(item) ? Qualities.ValueFactor(FineStock.TakeBest(FineStock.Of(em), item)) : 1f;
+                float factor = Qualities.Applies(item) ? Qualities.ValueFactor(FineStock.TakeBest(FineStock.Of(em), item))
+                    : CraftQualities.AppliesTo(item) ? CraftQualities.Price(Pieces.Use(em, Settlements.Village(em), item)) : 1f; // Ofícios
                 coins += (int)System.MathF.Round(SellPrice(em, t, item) * factor);
             }
             money.Coins += coins;
@@ -418,7 +429,7 @@ namespace Hearth.Village
             else if (d.GiftCount > 0)
             {
                 // H3-2: um presente: sem pagamento; a relação pelo valor que chegou.
-                int given = Carts.Take(em, cart, d.GiftItem, d.GiftCount);
+                int given = Carts.Take(em, cart, d.GiftItem, d.GiftCount, town);
                 Item giftItem = d.GiftItem;
                 d.GiftCount = 0;
                 d.GiftItem = default;
@@ -434,7 +445,7 @@ namespace Hearth.Village
             else
             {
                 int asked = math.max(1, t.RequestCount);
-                int came = Carts.Take(em, cart, t.RequestItem, t.RequestCount);
+                int came = Carts.Take(em, cart, t.RequestItem, t.RequestCount, town);
                 if (came > 0)
                 {
                     Treasury money = em.GetComponentData<Treasury>(colony);
@@ -517,12 +528,15 @@ namespace Hearth.Village
         /// <summary>Take items from the stock, all or nothing.</summary>
         public static bool TakeFromStock(EntityManager em, Item item, int count) => Take(em, item, count) >= count;
 
-        internal static int Count(EntityManager em, Item item)
+        internal static int Count(EntityManager em, Item item) => Count(em, item, Settlements.Village(em));
+
+        /// <summary>Quanto de um item há nas pilhas de um assentamento.</summary>
+        internal static int Count(EntityManager em, Item item, Entity settlement)
         {
             using var query = em.CreateEntityQuery(typeof(Stockpile), typeof(StockpileSlot));
             using var all = query.ToEntityArray(Allocator.Temp);
             int have = 0;
-            foreach (Entity p in Settlements.PilesOf(em, all, Settlements.Village(em))) have += StockpileOps.Count(em.GetBuffer<StockpileSlot>(p), item);
+            foreach (Entity p in Settlements.PilesOf(em, all, settlement)) have += StockpileOps.Count(em.GetBuffer<StockpileSlot>(p), item);
             return have;
         }
 
@@ -630,7 +644,7 @@ namespace Hearth.Village
                     TownResident r = em.GetBuffer<TownResident>(origin)[p.Person];
                     Villager moved = em.GetComponentData<Villager>(v);
                     if (r.Role is ResidentRole.Artisan or ResidentRole.Folk) moved.Profession = r.Profession;
-                    moved.Experience = r.Level >= 2 ? Professions.ExpertAt : r.Level == 1 ? Professions.ExperiencedAt : 0;
+                    moved.Experience = TradeLevels.XpAt(r.Level);
                     em.SetComponentData(v, moved);
                     em.AddComponentData(v, new MovedFrom { Town = origin });
                 }
@@ -852,7 +866,8 @@ namespace Hearth.Village
             using (var q = em.CreateEntityQuery(typeof(Traveller)))
                 if (!q.IsEmpty) return; // one at a time
             if (Banners.Lost(em)) return; // H1-4: no traveller comes while the banner is out
-            float chance = Travellers.ChancePerDay(Travellers.Beauty(em)) + (TownPaths.Has(em, TownPath.Commerce) ? 0.15f : 0f);
+            float chance = Travellers.ChancePerDay(Travellers.Beauty(em)) + (TownPaths.Has(em, TownPath.Commerce) ? 0.15f : 0f)
+                + VillageFires.TravellerChance(em); // EXTRA-10: a Chama da capital
             if (_random.NextFloat() >= chance) return;
             SendTraveller(now);
         }
@@ -940,7 +955,7 @@ namespace Hearth.Village
         void Make(string name, string description, int2 location, Item p1, Item p2, Item w1, Item w2, double firstTrader, bool far)
         {
             EntityManager em = EntityManager;
-            Entity e = em.CreateEntity(typeof(Town),typeof(OutpostRoad));
+            Entity e = em.CreateEntity(typeof(Town),typeof(OutpostRoad),typeof(Piece));
             em.SetName(e, name);
             var t = new Town
             {
@@ -1026,7 +1041,7 @@ namespace Hearth.Village
                 Name = person.Name, Look = person.Look, Trait = person.Trait, Active = true, Until = now + WorldTime.DayLength,
                 FromTown = t.Name, Person = who,
             });
-            ColonyLog.Post(em, $"{person.Name}, {(person.Role == ResidentRole.Merchant ? "o comerciante" : "o " + Residents.RoleName(person))} de {t.Name}, gostou tanto da vila que quer morar aqui!", MessageKind.Villager);
+            ColonyLog.Post(em, $"{person.Name}, {(person.Role == ResidentRole.Merchant ? "o comerciante" : "o " + Residents.RoleName(person))} de {t.Name}, gostou da vila e quer morar aqui.", MessageKind.Villager);
         }
 
         static bool Asks(in TownResident r) =>
@@ -1043,7 +1058,7 @@ namespace Hearth.Village
             }
             if (_nextImmigrant == 0) _nextImmigrant = now + WorldTime.DayLength * 1.5;
             if (now < _nextImmigrant) return;
-            _nextImmigrant = now + WorldTime.DayLength * 1.5;
+            _nextImmigrant = now + WorldTime.DayLength * 1.5 * VillageFires.ImmigrantWait(em); // EXTRA-10
             // A happy, well-fed village attracts people.
             float mood = 0f;
             int count = 0;

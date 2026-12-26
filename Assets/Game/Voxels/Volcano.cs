@@ -176,6 +176,20 @@ namespace Hearth.Voxels
             return false;
         }
 
+        /// <summary>A boca do túnel dá no ar livre: do lado de fora, em algum ponto, o chão da encosta corta o vão dele.</summary>
+        public static bool TunnelOpen(in VolcanoTunnel t, in TerrainContext ctx)
+        {
+            float2 along = math.normalizesafe(t.A.xz - t.B.xz);
+            int floor = (int)math.floor(t.A.y);
+            for (float k = -t.Radius; k <= t.Radius; k += 1f)
+            {
+                int2 p = (int2)math.floor(t.A.xz + along * k);
+                int surface = TerrainGenerator.Column(p.x, p.y, ctx).Surface;
+                if (surface >= floor - CharacterScale.MaxClimb - 1 && surface < floor + CharacterScale.BodyCells) return true;
+            }
+            return false;
+        }
+
         /// <summary>As poças de lava do chão do ninho (um bloco de fundo).</summary>
         public static bool InNestPool(in VolcanoSite s, int3 v, out int pool)
         {
@@ -265,6 +279,54 @@ namespace Hearth.Voxels
     /// <summary>Acha o vulcão da planta e põe os blocos fixos dele (cristais, veios, enxofre) no mapa.</summary>
     public static class VolcanoGen
     {
+        /// <summary>A boca dos túneis: a tanto do raio da base; o ângulo mínimo até outro túnel e o do rio (cosseno).</summary>
+        const float MouthAt = 0.78f, MouthApart = 0.45f, MouthNotch = 0.85f;
+        const int MouthTurns = 72;
+
+        /// <summary>
+        /// Garantias (25/12): com um morro mais alto que o cone na frente, o túnel do ninho nascia enterrado e não havia
+        /// como chegar ao dragão. A boca gira em volta do cone até dar no ar livre; se em lado nenhum dá, sobe até o
+        /// chão que houver.
+        /// </summary>
+        static void OpenNestTunnel(ref VolcanoSite s, in WorldMap map, float2 seedOffset)
+        {
+            WorldMap with = map;
+            with.Volcano = s;
+            var ctx = new TerrainContext { SeedOffset = seedOffset, Map = with };
+            VolcanoTunnel first = s.Tunnels[0];
+            if (VolcanoShape.TunnelOpen(first, ctx)) return;
+            float2 was = math.normalizesafe(first.A.xz - s.Centre);
+            for (int k = 1; k < MouthTurns; k++)
+            {
+                // Dos lados mais perto do sorteado para os mais longe.
+                float turn = (k % 2 == 0 ? -1f : 1f) * ((k + 1) / 2) * (2f * math.PI / MouthTurns);
+                math.sincos(turn, out float sn, out float cs);
+                var dir = new float2(was.x * cs - was.y * sn, was.x * sn + was.y * cs);
+                bool free = math.dot(dir, s.Notch) <= MouthNotch;
+                for (int t = 1; t < s.Tunnels.Length && free; t++)
+                    free = math.dot(dir, math.normalizesafe(s.Tunnels[t].A.xz - s.Centre)) < math.cos(MouthApart);
+                if (!free) continue;
+                VolcanoTunnel turned = NestTunnel(s, dir);
+                if (!VolcanoShape.TunnelOpen(turned, ctx)) continue;
+                s.Tunnels[0] = turned;
+                return;
+            }
+            int2 mouth = (int2)math.floor(first.A.xz);
+            first.A.y = TerrainGenerator.Column(mouth.x, mouth.y, ctx).Surface - 1;
+            s.Tunnels[0] = first;
+        }
+
+        /// <summary>O túnel que leva ao ninho, com a boca para este lado.</summary>
+        static VolcanoTunnel NestTunnel(in VolcanoSite s, float2 dir)
+        {
+            float2 outside = s.Centre + dir * s.BaseRadius * MouthAt, inside = s.Centre + dir * (s.NestRadius - 2f);
+            return new VolcanoTunnel
+            {
+                A = new float3(outside.x, VolcanoShape.ConeSurface(s, outside) - 1, outside.y),
+                B = new float3(inside.x, s.Nest.y, inside.y), Radius = VolcanoRules.TunnelRadius, ToNest = true,
+            };
+        }
+
         public static void Build(ref WorldMap map, float2 seedOffset)
         {
             map.Volcano = default;
@@ -303,14 +365,16 @@ namespace Hearth.Voxels
             {
                 float a = start + t * (2f * math.PI / tunnels);
                 float2 dir = new float2(math.cos(a), math.sin(a));
-                if (math.dot(dir, s.Notch) > 0.85f) { a += 0.6f; dir = new float2(math.cos(a), math.sin(a)); } // longe do rio
-                float2 outside = s.Centre + dir * s.BaseRadius * 0.78f;
+                if (math.dot(dir, s.Notch) > MouthNotch) { a += 0.6f; dir = new float2(math.cos(a), math.sin(a)); } // longe do rio
+                float2 outside = s.Centre + dir * s.BaseRadius * MouthAt;
                 var A = new float3(outside.x, VolcanoShape.ConeSurface(s, outside) - 1, outside.y);
-                float3 B;
-                if (t == 0) { float2 n = s.Centre + dir * (s.NestRadius - 2f); B = new float3(n.x, s.Nest.y, n.y); }
-                else { float2 n = s.Centre + dir * (s.CraterRadius + 6f); B = new float3(n.x, math.max(s.Nest.y + 4, A.y - 10), n.y); }
-                s.Tunnels.Add(new VolcanoTunnel { A = A, B = B, Radius = VolcanoRules.TunnelRadius, ToNest = t == 0 });
+                if (t == 0) { s.Tunnels.Add(NestTunnel(s, dir)); continue; }
+                float2 n = s.Centre + dir * (s.CraterRadius + 6f);
+                var B = new float3(n.x, math.max(s.Nest.y + 4, A.y - 10), n.y);
+                s.Tunnels.Add(new VolcanoTunnel { A = A, B = B, Radius = VolcanoRules.TunnelRadius });
             }
+
+            OpenNestTunnel(ref s, map, seedOffset);
 
             // Os cristais ígneos: na parede do ninho e no fundo dos túneis cegos.
             int crystals = random.NextInt(VolcanoRules.CrystalsMin, VolcanoRules.CrystalsMax + 1);

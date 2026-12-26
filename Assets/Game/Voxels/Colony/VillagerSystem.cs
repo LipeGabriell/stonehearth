@@ -46,8 +46,11 @@ namespace Hearth.Village
         float _dt;
         float _dayFraction;
         double _now;
+        /// <summary>Ofícios: o dia da última conferência das peças notáveis.</summary>
+        int _piecesDay;
         int _mayorId;
-        bool _festival, _cozyPath, _craftPath, _storm, _snowing, _raining, _anyPets, _anyKnockedOut, _raid, _anyAway, _anyCaptive;
+        int _festivalMood;
+        bool _festival, _cozyPath, _craftPath, _storm, _snowing, _raining, _anyKnockedOut, _raid, _anyAway, _anyCaptive;
         DefenseRules _defense;
         ColonySetup.Origin _origin;
         /// <summary>Retired villagers per trade (Profession index), counted each frame.</summary>
@@ -181,13 +184,19 @@ namespace Hearth.Village
             _mayorId = Mayors.MayorId(EntityManager);
             CityFrame(); // H3-1
             GovernFrame(); // H3-3
+            if (_time.Day != _piecesDay)
+            {
+                // Ofícios: na virada do dia, registro de peça sem unidade que o sustente sai.
+                if (_piecesDay > 0) Pieces.Reconcile(em);
+                _piecesDay = _time.Day;
+            }
+            FireFrame(); // EXTRA-10
             _surfaceReveals = 0;
             _storm = WeatherSystem.IsHeavy(EntityManager);
             _snowing = WeatherSystem.KindNow(EntityManager) is WeatherKind.Snow or WeatherKind.Blizzard;
             _raining = WeatherSystem.IsRaining(EntityManager);
             FrostFrame(); // H4-3
             LavaFrame(); // H4-6
-            using (var petQuery = EntityManager.CreateEntityQuery(typeof(Pet))) _anyPets = !petQuery.IsEmpty;
             using (var koQuery = EntityManager.CreateEntityQuery(typeof(KnockedOut))) _anyKnockedOut = !koQuery.IsEmpty;
             using (var awayQuery = EntityManager.CreateEntityQuery(typeof(Away))) _anyAway = !awayQuery.IsEmpty;
             using (var captiveQuery = EntityManager.CreateEntityQuery(typeof(Captive))) _anyCaptive = !captiveQuery.IsEmpty;
@@ -201,6 +210,7 @@ namespace Hearth.Village
             CheerBySquare();
             FindLights();
             _festival = Spending.FestivalOn(EntityManager);
+            _festivalMood = Spending.FestivalMood(EntityManager);
             _cozyPath = TownPaths.Has(EntityManager, TownPath.Cozy);
             _craftPath = TownPaths.Has(EntityManager, TownPath.Craft);
             _rules = WorkRules.Rules(EntityManager);
@@ -236,6 +246,7 @@ namespace Hearth.Village
             }
             Nav.Expansions = 0;
             if (_moveOrders.Count > 0) ApplyMoveOrders();
+            if (_packOrders.Count > 0) ApplyPackOrders(); // lacunas M-003 a M-005
             FindContagious(villagers);
             CheckWatch(villagers);
             if (_recheck)
@@ -270,7 +281,7 @@ namespace Hearth.Village
                     FlushWalks();
                     DropTask(v);
                     // Carried off by the orcs: not here until ransomed or rescued.
-                    SetStatus(v, "preso(a) no acampamento dos orcs");
+                    SetStatus(v, "em cativeiro no acampamento dos orcs");
                     continue;
                 }
                 if (_anyJourney && em.HasComponent<OnJourney>(v) && Journey(v)) continue; // on the road (BASE-2)
@@ -287,7 +298,7 @@ namespace Hearth.Village
                     // Fallen in a fight: lying there wounded until someone treats them.
                     DropTask(v);
                     em.SetComponentData(v, new PathState());
-                    SetStatus(v, "ferido(a) no chão, precisa de tratamento");
+                    SetStatus(v, "no chão, precisa de tratamento");
                     continue;
                 }
                 // H4-5: sem a ferramenta, no rito, em voo de coruja: nada mais neste quadro.
@@ -382,6 +393,7 @@ namespace Hearth.Village
             Alchemy.Tick(em, v, _now, ref _w);
             if (Alchemy.Wakeful(em, v)) tiring = 0f;
             if (body.Sleeping && Alchemy.Active(em, v, Potion.MoonTea)) resting *= ForestRules.MoonTeaRest; // H4-5: o chá da lua
+            if (body.Sleeping) resting *= Pets.SleepFactor(em, v); // EXTRA-3: o mascote deitado ao lado da cama
             needs.Energy = body.Sleeping
                 ? math.min(1f, needs.Energy + VillagerRules.SleepPerDay * resting * day)
                 : math.max(0f, needs.Energy - VillagerRules.EnergyPerDay * tiring * day);
@@ -406,6 +418,7 @@ namespace Hearth.Village
             if (Catch(v, body, day, infirmary)) return; // the fever took them
             UpdateWarmth(v); // H4-3: o Calor, uma vez por hora de jogo
             UpdateHeat(v); // H4-6: lava nos pés, calor do vulcão sem traje
+            UpdateDragonShove(v); // H4-6 Fúria: empurrado pelas asas, larga o que fazia
             UpdateMiasma(v); // H4-4: o Miasma, uma vez por hora; o veneno de aranha
             needs = em.GetComponentData<VillagerNeeds>(v);
             if (!em.HasBuffer<Thought>(v)) return;
@@ -426,7 +439,7 @@ namespace Hearth.Village
             Thoughts.Set(thoughts, ThoughtKind.Cheerful, villager.Trait == Trait.Cheerful);
             Thoughts.Set(thoughts, ThoughtKind.HasAMayor, HasMayor(v)); // H3-1: o prefeito da cidade conta para quem mora nela
             Thoughts.Set(thoughts, ThoughtKind.FounderAtHome, FounderAtHome(v, villager));
-            Thoughts.Set(thoughts, ThoughtKind.Festival, _festival);
+            Thoughts.SetValue(thoughts, ThoughtKind.Festival, _festival ? _festivalMood : 0);
             Thoughts.Set(thoughts, ThoughtKind.CozyVillage, _cozyPath);
             // H4-3: "Com frio" e "Gelando" vêm do Calor (o "frio ao relento" saiu).
             WarmthBand band = em.HasComponent<Warmth>(v) ? Frost.Band(em.GetComponentData<Warmth>(v).Value) : WarmthBand.Fine;
@@ -435,10 +448,9 @@ namespace Hearth.Village
             Thoughts.Set(thoughts, ThoughtKind.Nauseous, Swamps.Nauseous(Swamps.MiasmaOf(em, v))); // H4-4
             Thoughts.Set(thoughts, ThoughtKind.HasACold, em.HasComponent<Illness>(v));
             Thoughts.Set(thoughts, ThoughtKind.HasAFamily, em.HasComponent<Family>(v));
+            Thoughts.Set(thoughts, ThoughtKind.WearsAWeddingRing, Rings.Wears(em, v)); // EXTRA-10
             Thoughts.Set(thoughts, ThoughtKind.LostTheBanner, _bannerOut); // H1-4
-            // Resting (asleep or at leisure) with their pet beside them.
-            if (_anyPets && (body.Sleeping || em.GetComponentData<VillagerTask>(v).Kind == TaskKind.Leisure) && Pets.Near(em, villager.Id, body.Position))
-                Thoughts.Add(em, v, ThoughtKind.PlayedWithPet, _now);
+            // EXTRA-3: "Brincou com o mascote" vem só da brincadeira (DoLeisure), não de estar perto.
             needs.Mood = Thoughts.Mood(thoughts, Marks.BadThoughtWeight(villager)); // a mourner feels the bad less
             em.SetComponentData(v, needs);
             if (em.HasComponent<MoodHistory>(v))
@@ -511,6 +523,8 @@ namespace Hearth.Village
                 * Swamps.WorkFactor(EntityManager, v); // H4-4: enjoado (Miasma 50 a 99), 20% mais lento
             float cold = EntityManager.HasComponent<Illness>(v) && EntityManager.GetComponentData<Illness>(v).Kind == IllnessKind.Cold ? Colds.WorkFactor : 1f;
             float decree = Governance.WorkFactor(EntityManager, v, _now); // H3-3: o cansaço depois do Recrutamento
+            decree *= Pieces.ToolFactor(EntityManager, v, task.Kind) // Ofícios: a ferramenta de qualidade
+                * TradeLevels.WorkFactor(villager.Profession, villager.Experience); // Ofícios (22/12): Especialista e Mestre de quem não fabrica
             return (0.8f + 0.4f * mood) * trait * VillagerTraits.WorkFactor(villager, task.Kind) * villager.Stats.ForTask(task.Kind) * weak * dish * elders * iron * dark * cold * potion * decree;
         }
 
@@ -674,8 +688,7 @@ namespace Hearth.Village
                 if (Lighting.Gives(p.Kind) && MechanicsSystem.IsBuilt(EntityManager, e)) _lights.Add(p.Anchor);
             }
             // The campfire by the banner burns all night.
-            using var bannerQuery = EntityManager.CreateEntityQuery(typeof(ColonyBanner));
-            if (!bannerQuery.IsEmpty) _lights.Add(VillageSpots.Campfire(EntityManager));
+            // (InTheDark looks at it apart: it reaches as far as its level, FireRules.)
         }
 
         /// <summary>Working at night with no light near and no lantern.</summary>
@@ -683,6 +696,8 @@ namespace Hearth.Village
         {
             if (!_time.IsNight || villager.Lantern) return false;
             float3 at = EntityManager.GetComponentData<VillagerBody>(v).Position;
+            float fireReach = FireRules.LightReach(_fire.Level);
+            if (_hasFire && math.distancesq(_fireAt, at) <= fireReach * fireReach) return false;
             foreach (float3 l in _lights)
                 if (math.distancesq(l, at) <= Lighting.Reach * Lighting.Reach) return false;
             return true;
@@ -987,7 +1002,8 @@ namespace Hearth.Village
             {
                 int3 cell = steps[state.Next].Cell;
                 // Replanning can alter the buffer and search cache, so it happens on the main thread.
-                if (state.Next < steps.Length - 1 && NavCore.InObject(ref reader, cell))
+                // Um bloco posto no caminho depois da busca (a parede de uma obra) também: ninguém entra na pedra.
+                if (NavCore.WalledUp(ref reader, cell) || state.Next < steps.Length - 1 && NavCore.InObject(ref reader, cell))
                 {
                     walk.Blocked = true;
                     walk.Destination = steps[steps.Length - 1].Cell;

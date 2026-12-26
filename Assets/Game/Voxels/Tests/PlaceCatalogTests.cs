@@ -37,6 +37,19 @@ namespace Hearth.Voxels.Tests
             Assert.IsEmpty(lost, "peças que nenhum menu coloca: " + string.Join("; ", lost));
         }
 
+        /// <summary>A fogueira da vila não se coloca (sobe por obra), o grupo Marcos saiu com o santuário, e o
+        /// troféu da galhada está nos enfeites.</summary>
+        [Test]
+        public void TheVillageFireIsNotPlaced_TheLandmarksGroupIsGone_AndTheAntlerTrophyIsAnOrnament()
+        {
+            CollectionAssert.DoesNotContain(PlaceCatalog.Categories, "Marcos");
+            Assert.IsFalse(InMenu().Contains(PartKind.VillageHearth));
+            StringAssert.Contains("sobe de nível", PlaceCatalog.NotInMenu[PartKind.VillageHearth]);
+            CollectionAssert.Contains(PlaceCatalog.All(PlaceCatalog.Ornaments), PartKind.AntlerTrophy);
+            CollectionAssert.Contains(PlaceCatalog.All(PlaceCatalog.Furniture), PartKind.Bed);
+            CollectionAssert.Contains(PlaceCatalog.All(PlaceCatalog.Engineering), PartKind.WaterWheel);
+        }
+
         /// <summary>Todo móvel que uma receita faz é o custo de alguma peça do menu.</summary>
         [Test]
         public void EveryPieceARecipeMakes_CanBePlaced()
