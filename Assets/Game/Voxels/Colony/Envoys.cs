@@ -118,6 +118,9 @@ namespace Hearth.Village
             Town t = em.GetComponentData<Town>(town);
             Entity colony = Colony.Ensure(em);
             if (!em.HasComponent<ColonyBanner>(colony)) return;
+            bool collect = d.EnvoyPending == EnvoyKind.None; // M-028: quem busca a parte é o mercador da vila
+            // Sem mercador vivo, a coleta espera o aprendiz assumir (Residents.Daily).
+            if (collect && !TownResident.AnyMerchant(em, town)) return;
             int3 banner = em.GetComponentData<ColonyBanner>(colony).Cell;
             int3 gate = Trade.TownGate(em, t);
             RouteAnswer answer = travel.RouteLater(town, gate, banner, scratch);
@@ -125,7 +128,6 @@ namespace Hearth.Village
             Residents.Ensure(em, town);
             int who = EnvoyIndex(em.GetBuffer<TownResident>(town));
             if (who < 0) who = 0;
-            bool collect = d.EnvoyPending == EnvoyKind.None; // M-028: quem busca a parte é o mercador da vila
             if (collect) who = math.max(0, TownResident.Next(em.GetBuffer<TownResident>(town)));
             TownResident r = em.GetBuffer<TownResident>(town)[who];
             EnvoyKind kind = collect ? EnvoyKind.Collect : d.EnvoyPending;

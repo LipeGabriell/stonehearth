@@ -173,6 +173,15 @@ namespace Hearth.Village
         /// <summary>A lista de uma vila que não tem nenhuma (vila nova, ou criada num teste).</summary>
         public static void Ensure(EntityManager em, Entity town) => Residents.Ensure(em, town);
 
+        /// <summary>A vila tem algum mercador vivo (o morto espera o aprendiz).</summary>
+        public static bool AnyMerchant(EntityManager em, Entity town)
+        {
+            Residents.Ensure(em, town);
+            foreach (TownResident r in em.GetBuffer<TownResident>(town, true))
+                if (r.Role == ResidentRole.Merchant && !r.Gone) return true;
+            return false;
+        }
+
         /// <summary>Quem vem a seguir na carroça: o mercador que veio menos.</summary>
         public static int Next(DynamicBuffer<TownResident> list)
         {

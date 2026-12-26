@@ -54,6 +54,7 @@ namespace Hearth.Village
         {
             EntityManager em = EntityManager;
             if (!_anyJourney || !em.HasComponent<OnJourney>(v) || em.HasComponent<Travelling>(v) || CoolingDown(v, TaskKind.PackForJourney)) return false;
+            if (Colds.HasFever(em, v)) return false; // de cama: o grupo espera, e desiste depois de um tempo
             Entity group = em.GetComponentData<OnJourney>(v).Group;
             if (!TravelPacks.Next(em, group, v, out _, out TravelPack p)) return false;
             Begin(v, new VillagerTask { Kind = TaskKind.PackForJourney, Entity = group, Target = em.GetComponentData<VillagerBody>(v).Feet },
@@ -69,6 +70,13 @@ namespace Hearth.Village
             if (!em.Exists(group) || !TravelPacks.Next(em, group, v, out int index, out TravelPack p)) { Finish(v); return; }
             if (task.Step == 0)
             {
+                if (p.Into == PackInto.Dose && (em.HasComponent<CarriedPotion>(v) || StockOf(HomeOf(v)).Get(p.Item) <= Alchemy.Reserve(em, Potion.Healing)))
+                {
+                    // Já leva uma poção, ou só resta a reserva da vila.
+                    TravelPacks.Drop(em, group, index);
+                    Finish(v);
+                    return;
+                }
                 Carrying hand = Carried(v);
                 int have = hand.Item == p.Item ? hand.Count : 0;
                 int there = StockOf(HomeOf(v)).Get(p.Item);
@@ -84,12 +92,23 @@ namespace Hearth.Village
                         Finish(v);
                         return;
                     }
+                    if (p.Into == PackInto.Dose)
+                    {
+                        TravelPacks.Drop(em, group, index); // a dose é de quem tem: vai sem
+                        Finish(v);
+                        return;
+                    }
                     if (p.Into == PackInto.Lunch)
                     {
-                        Item other = Journeys.PlentifulFood(em, out int most);
-                        if (most > 0 && Available(v, other, 1))
+                        Item other = Journeys.PlentifulFood(em, p.Place, out int most);
+                        // O farnel é de uma comida só: a que ele já pegou volta (TravelPacks.Took), e a outra
+                        // tem de dar para a parte inteira.
+                        Lunch had = em.GetComponentData<Lunch>(v);
+                        int whole = p.Count + (had.Count > 0 && had.Food == p.Item ? had.Count : 0);
+                        if (most >= whole && other != p.Item && Available(v, other, 1))
                         {
                             p.Item = other;
+                            p.Count = whole;
                             TravelPacks.Set(em, group, index, p);
                             Finish(v);
                             return;
@@ -108,7 +127,10 @@ namespace Hearth.Village
             {
                 // Fetch encerra a tarefa quando não acha caminho até a pilha.
                 if (em.GetComponentData<VillagerTask>(v).Kind == TaskKind.None && Available(v, p.Item, 1))
-                    Stuck(v, group, index, p, PackBlock.NoWay);
+                {
+                    if (p.Into == PackInto.Dose) TravelPacks.Drop(em, group, index); // sem ela também se viaja
+                    else Stuck(v, group, index, p, PackBlock.NoWay);
+                }
                 return;
             }
             Carrying got = Carried(v);

@@ -28,6 +28,7 @@ namespace Hearth.Village
                 if (Carried(o).Item == item && Carried(o).Count > 0) continue; // já saiu do estoque
                 n++;
             }
+            if (_anyJourney) n += TravelPacks.Pending(EntityManager, item, HomeOf(v)); // as que uma expedição de partida vai buscar
             return n;
         }
 

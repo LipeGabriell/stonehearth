@@ -689,6 +689,80 @@ namespace Hearth.Voxels.Tests
             }
         }
 
+        /// <summary>
+        /// X-006 com um save de verdade no disco: a toca volta com a matilha diante da boca, fora do modelo,
+        /// tanto a que já tinha corpo (depois de uma noite de descanso junto da toca) como a que só nasce
+        /// depois de carregar.
+        /// </summary>
+        [Test]
+        public void Predators_TheDensAnimals_AreAtItsMouth_AfterARealSave([Values(false, true)] bool withBodies)
+        {
+            string folder = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "aconchego-toca-" + withBodies);
+            if (System.IO.Directory.Exists(folder)) System.IO.Directory.Delete(folder, true);
+            var banner = new int3(17, Floor, 17);
+            try
+            {
+                RaidWorld(banner);
+                Entity colony = Colony.Ensure(_em);
+                double now = At(1, 23f);
+                SetClock(now);
+                int id = Lairs.Add(_em, colony, WildAnimalKind.Wolf, new int3(38, Floor, 24), FaunaRules.PackStart, now);
+                var sim = _world.CreateSystemManaged<WildFaunaSystem>();
+                if (withBodies)
+                {
+                    bool moved = false;
+                    for (int i = 0; i < 400; i++)
+                    {
+                        now += Dt;
+                        SetClock(now);
+                        sim.Update();
+                        foreach (Entity wolf in Pack(id))
+                        {
+                            WildAnimal a = _em.GetComponentData<WildAnimal>(wolf);
+                            moved |= a.Moving;
+                            Assert.IsFalse(Lairs.InsideModel(Den(id).At, (int3)math.floor(a.Position)), $"quadro {i}: descansando dentro do modelo da toca");
+                        }
+                    }
+                    Assert.IsTrue(moved, "andaram em volta da toca");
+                    Assert.AreEqual(FaunaRules.PackStart, Pack(id).Count);
+                }
+                GameSave.Save(_em, folder);
+
+                _world.Dispose();
+                _world = new Unity.Entities.World("VillagerTests.Toca");
+                _em = _world.EntityManager;
+                _world.CreateSystem<BlockRegistrySystem>();
+                _streaming = _world.CreateSystem<SubchunkStreamingSystem>();
+                _edit = _world.CreateSystem<VoxelEditSystem>();
+                _world.CreateSystemManaged<ConstructionSystem>();
+                _world.CreateSystemManaged<StockSystem>();
+                _world.CreateSystemManaged<VillagerSystem>();
+                _world.CreateSystemManaged<MechanicsSystem>();
+                GameSave.ColonyDto dto = GameSave.BeginLoad(_em, folder);
+                for (int sx = 1; sx <= 2; sx++) VoxelWorldBootstrap.RequestLoad(_em, new int3(sx, -8, 1));
+                for (int i = 0; i < 3; i++) { _streaming.Update(_world.Unmanaged); _edit.Update(_world.Unmanaged); }
+                GameSave.RestoreColony(_em, dto);
+                Colony.SetClock(_em, new ColonyClock { FixedDeltaTime = Dt, TimeScale = 1f });
+                Assert.AreEqual(withBodies ? FaunaRules.PackStart : 0, Pack(id).Count, "os corpos que o save tinha");
+                _world.CreateSystemManaged<WildFaunaSystem>().Update();
+                List<Entity> pack = Pack(id);
+                Assert.AreEqual(FaunaRules.PackStart, pack.Count, "a matilha inteira, nenhum a mais");
+                int3 den = Den(id).At;
+                int2 mouth = Lairs.MouthDirection(den, banner.xz);
+                foreach (Entity wolf in pack)
+                {
+                    int3 cell = (int3)math.floor(_em.GetComponentData<WildAnimal>(wolf).Position);
+                    Assert.IsFalse(Lairs.InsideModel(den, cell), $"o lobo em {cell} está dentro da toca em {den}");
+                    Assert.LessOrEqual(math.cmax(math.abs(cell.xz - den.xz)), Lairs.MouthCells + 3, "junto da toca");
+                    if (!withBodies) Assert.Greater(math.dot(cell.xz - den.xz, mouth), 0, "do lado da boca");
+                }
+            }
+            finally
+            {
+                if (System.IO.Directory.Exists(folder)) System.IO.Directory.Delete(folder, true);
+            }
+        }
+
         [Test]
         public void Predators_APackKilledToTheLast_LeavesItsDenEmptyForTenDaysOrMore()
         {

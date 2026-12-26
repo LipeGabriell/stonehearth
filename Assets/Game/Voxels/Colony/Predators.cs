@@ -138,6 +138,8 @@ namespace Hearth.Village
         public const int ModelHeight = 2;
         /// <summary>X-006: a quantas células da toca, para o lado da vila (a boca), os bichos nascem.</summary>
         public const int MouthCells = ModelCells + 2;
+        /// <summary>X-006: em repouso, os bichos ficam a partir desta distância do meio da toca (fora do modelo, também nos cantos).</summary>
+        public const float RestNear = 2.3f;
         /// <summary>X-006: quantos lugares em volta da boca se tentam por bicho antes de desistir neste passo.</summary>
         public const int SpawnTries = 6;
 

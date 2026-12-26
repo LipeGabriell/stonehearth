@@ -190,7 +190,7 @@ namespace Hearth.Voxels.Tests
         public void Dispose() => World.Dispose();
     }
 
-    public class TravelTests
+    public partial class TravelTests
     {
         TravelWorld _w;
         EntityManager Em => _w.Em;

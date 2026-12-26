@@ -318,11 +318,13 @@ namespace Hearth.Village
         public static void PackTent(EntityManager em, Entity group)
         {
             if (!em.Exists(group) || em.HasComponent<TravelTent>(group) || !em.HasBuffer<TravelMember>(group)) return;
-            if (em.GetBuffer<TravelMember>(group).Length == 0 || TravelPacks.Free(em, Item.Tent) <= 0) return;
+            if (em.GetBuffer<TravelMember>(group).Length == 0) return;
             Entity carrier = em.GetBuffer<TravelMember>(group)[0].Member;
-            TravelPacks.Add(em, group, carrier, Item.Tent, 1, PackInto.Tent);
-            int logs = math.min(FrostRules.TravelTentLogs, TravelPacks.Free(em, Item.Log));
-            TravelPacks.Add(em, group, carrier, Item.Log, logs, PackInto.TentLogs);
+            Entity place = TravelPacks.PlaceOf(em, carrier); // do estoque de onde partem; longe de casa, nenhum
+            if (TravelPacks.Free(em, Item.Tent, place) <= 0) return;
+            TravelPacks.Add(em, group, carrier, place, Item.Tent, 1, PackInto.Tent);
+            int logs = math.min(FrostRules.TravelTentLogs, TravelPacks.Free(em, Item.Log, place));
+            TravelPacks.Add(em, group, carrier, place, Item.Log, logs, PackInto.TentLogs);
         }
 
         /// <summary>Chegou: a tenda (e a lenha que sobrou) fica aos pés de quem chegou, para o estoque de lá.</summary>

@@ -17,6 +17,8 @@ namespace Hearth.Village
         Tent,
         /// <summary>As toras da tenda (o fogo dela, H4-3).</summary>
         TentLogs,
+        /// <summary>A dose de cura que cada um da expedição leva consigo (H4-2).</summary>
+        Dose,
     }
 
     /// <summary>Por que uma busca está parada (0: não está).</summary>
@@ -32,6 +34,8 @@ namespace Hearth.Village
     public struct TravelPack : IBufferElementData
     {
         public Entity Member;
+        /// <summary>O assentamento de onde o grupo parte: é do estoque dele que isto sai (e lá que está reservado).</summary>
+        public Entity Place;
         public Item Item;
         public int Count;
         public PackInto Into;
@@ -46,37 +50,78 @@ namespace Hearth.Village
     {
         public int villager, item, count, into, blocked;
         public double blockedSince;
+        /// <summary>Parte de um posto ou de uma cidade (o do centro dado); senão, da vila.</summary>
+        public bool post;
+        public GameSave.V3 centre;
     }
 
     public static class PackRules
     {
-        /// <summary>Uma busca parada (sem o item no estoque, sem caminho até ele) por tanto tempo de jogo
+        /// <summary>Uma busca parada (sem o item no estoque, sem caminho até ele), ou alguém do grupo
+        /// impedido de ir (de cama com febre, com os orcs, caído) por tanto tempo de jogo
         /// faz o grupo desistir de partir, com o motivo no diário: duas horas do jogo.</summary>
         public const double GiveUpSeconds = WorldTime.DayLength / 12.0;
     }
 
     public static class TravelPacks
     {
-        /// <summary>Quanto de um item as listas de todos os grupos ainda vão buscar (o que está reservado).</summary>
-        public static int Pending(EntityManager em, Item item)
+        /// <summary>
+        /// O assentamento de onde alguém parte: o posto ou a cidade em que está, ou a vila se está na
+        /// área do estandarte. Null longe de casa (num acampamento, numa vila vizinha): ali não há
+        /// estoque da vila de onde tirar nada.
+        /// </summary>
+        public static Entity PlaceOf(EntityManager em, Entity member)
+        {
+            float3 at = Travel.PositionOf(em, member);
+            Entity place = Settlements.Of(em, at), village = Settlements.Village(em);
+            if (place != village) return SettlementRules.Lived(em.GetComponentData<Settlement>(place).Kind) ? place : Entity.Null;
+            using var q = em.CreateEntityQuery(ComponentType.ReadOnly<StreamAnchor>());
+            if (q.IsEmpty) return village;
+            int2 column = Settlements.ColumnOf(at, Settlements.ColumnSize(em));
+            bool banner = false;
+            foreach (StreamAnchor a in em.GetBuffer<StreamAnchor>(q.GetSingletonEntity(), true))
+            {
+                if (a.Kind != AnchorKind.Banner) continue;
+                banner = true;
+                if (math.cmax(math.abs(column - a.Column)) <= a.Radius) return village;
+            }
+            return banner ? Entity.Null : village;
+        }
+
+        /// <summary>Quanto de um item as listas dos grupos que partem da vila ainda vão buscar.</summary>
+        public static int Pending(EntityManager em, Item item) => Pending(em, item, Settlements.Village(em));
+
+        /// <summary>Quanto de um item as listas de todos os grupos que partem deste assentamento ainda vão buscar (o que está reservado).</summary>
+        public static int Pending(EntityManager em, Item item, Entity place)
         {
             int n = 0;
             using var q = em.CreateEntityQuery(ComponentType.ReadOnly<TravelPack>());
             using var all = q.ToEntityArray(Unity.Collections.Allocator.Temp);
             foreach (Entity g in all)
                 foreach (TravelPack p in em.GetBuffer<TravelPack>(g, true))
-                    if (p.Item == item) n += p.Count;
+                    if (p.Item == item && p.Place == place) n += p.Count;
             return n;
         }
 
         /// <summary>O que o estoque da vila tem de um item fora do que os grupos já vão buscar.</summary>
-        public static int Free(EntityManager em, Item item) => math.max(0, Trade.Count(em, item) - Pending(em, item));
+        public static int Free(EntityManager em, Item item) => Free(em, item, Settlements.Village(em));
 
-        public static void Add(EntityManager em, Entity group, Entity member, Item item, int count, PackInto into)
+        /// <summary>O que o estoque de um assentamento tem de um item fora do que os grupos que partem dele já vão buscar.</summary>
+        public static int Free(EntityManager em, Item item, Entity place) =>
+            place == Entity.Null ? 0 : math.max(0, Trade.Count(em, item, place) - Pending(em, item, place));
+
+        /// <summary>De onde sai o que este membro ainda vai buscar; Null se não tem o que buscar.</summary>
+        public static Entity PlaceToPack(EntityManager em, Entity member)
+        {
+            if (!em.HasComponent<OnJourney>(member) || em.HasComponent<Travelling>(member)) return Entity.Null;
+            return Next(em, em.GetComponentData<OnJourney>(member).Group, member, out _, out TravelPack p) ? p.Place : Entity.Null;
+        }
+
+        public static void Add(EntityManager em, Entity group, Entity member, Entity place, Item item, int count, PackInto into)
         {
             if (count <= 0 || !em.Exists(group)) return;
             DynamicBuffer<TravelPack> list = em.HasBuffer<TravelPack>(group) ? em.GetBuffer<TravelPack>(group) : em.AddBuffer<TravelPack>(group);
-            list.Add(new TravelPack { Member = member, Item = item, Count = count, Into = into });
+            list.Add(new TravelPack { Member = member, Place = place, Item = item, Count = count, Into = into });
         }
 
         /// <summary>Ainda tem o que buscar antes de partir.</summary>
@@ -126,15 +171,24 @@ namespace Hearth.Village
             {
                 case PackInto.Lunch:
                 {
-                    // O farnel é de uma comida só: o que vem depois conta junto, com o nome da primeira.
+                    // O farnel é de uma comida só: a outra que estava nele (um lanche do trabalho) fica no
+                    // chão, para o estoque, e não vira a comida nova.
                     Lunch had = em.HasComponent<Lunch>(member) ? em.GetComponentData<Lunch>(member) : default;
-                    bool keep = had.Count > 0;
-                    var lunch = new Lunch { Food = keep ? had.Food : p.Item, Count = (byte)math.min(byte.MaxValue, (keep ? had.Count : 0) + count) };
+                    if (had.Count > 0 && had.Food != p.Item)
+                    {
+                        StockpileOps.Drop(em, had.Food, had.Count, em.GetComponentData<VillagerBody>(member).Feet);
+                        had = default;
+                    }
+                    var lunch = new Lunch { Food = p.Item, Count = (byte)math.min(byte.MaxValue, had.Count + count) };
                     if (em.HasComponent<Lunch>(member)) em.SetComponentData(member, lunch);
                     else em.AddComponentData(member, lunch);
                     Empty(em, member, p.Item, count);
                     break;
                 }
+                case PackInto.Dose:
+                    Alchemy.Carry(em, member, Potion.Healing, count);
+                    Empty(em, member, p.Item, count);
+                    break;
                 case PackInto.Tent:
                     if (!em.HasComponent<TravelTent>(group)) em.AddComponentData(group, new TravelTent());
                     Empty(em, member, p.Item, count);
@@ -165,6 +219,33 @@ namespace Hearth.Village
             c.Count = math.max(0, c.Count - count);
             if (c.Count == 0) c = new Carrying();
             em.SetComponentData(member, c);
+        }
+
+        /// <summary>
+        /// O grupo não partiu: o que alguém da expedição já tinha posto no farnel, e a dose de cura, ficam
+        /// aos pés dele, para o estoque. (O que está na mão ele mesmo guarda; a tenda, Frost.UnpackTent.)
+        /// </summary>
+        public static void Unpack(EntityManager em, Entity member)
+        {
+            if (!em.Exists(member) || !em.HasComponent<VillagerBody>(member)) return;
+            int3 feet = em.GetComponentData<VillagerBody>(member).Feet;
+            if (em.HasComponent<Lunch>(member))
+            {
+                Lunch lunch = em.GetComponentData<Lunch>(member);
+                if (lunch.Count > 0) StockpileOps.Drop(em, lunch.Food, lunch.Count, feet);
+                em.SetComponentData(member, new Lunch());
+            }
+            if (em.HasComponent<CarriedPotion>(member) && em.GetComponentData<CarriedPotion>(member).Kind == Potion.Healing) Alchemy.DropCarried(em, member, feet);
+        }
+
+        /// <summary>O que impede alguém de ir com o grupo agora (null: nada; comer e dormir não impedem).</summary>
+        public static string HeldBy(EntityManager em, Entity member)
+        {
+            if (em.HasComponent<Captive>(member)) return "está com os orcs";
+            if (em.HasComponent<KnockedOut>(member)) return "está caído, com ferimentos graves";
+            if (Colds.HasFever(em, member)) return "está de cama, com febre";
+            if (em.HasComponent<Away>(member)) return "está fora";
+            return VillagerSystem.CanDirect(em, member) ? null : "não pode ir agora";
         }
 
         /// <summary>Tira a busca (o que era opcional e acabou, ou quem saiu do grupo).</summary>
@@ -200,11 +281,12 @@ namespace Hearth.Village
         public static string Why(in TravelPack p)
         {
             string what = ItemCatalog.CountName(p.Item, p.Count);
-            string why = p.Blocked == PackBlock.NoWay ? $"sem caminho até o estoque para buscar {what}" : $"faltam {what} no estoque";
+            string why = p.Blocked == PackBlock.NoWay ? $"sem caminho até o estoque para buscar {what}" : $"{(p.Count == 1 ? "falta" : "faltam")} {what} no estoque";
             return p.Into switch
             {
                 PackInto.Hands => why + " para a escada",
                 PackInto.Lunch => why + " para as provisões",
+                PackInto.Dose => why + " para levar",
                 _ => why + " para a tenda",
             };
         }
@@ -221,9 +303,24 @@ namespace Hearth.Village
                 {
                     villager = em.GetComponentData<Villager>(p.Member).Id, item = (int)p.Item, count = p.Count, into = (int)p.Into,
                     blocked = (int)p.Blocked, blockedSince = p.BlockedSince,
+                    post = p.Place != Settlements.Village(em),
+                    centre = new GameSave.V3(em.Exists(p.Place) && em.HasComponent<Settlement>(p.Place) ? em.GetComponentData<Settlement>(p.Place).Centre : default),
                 });
             }
             return list;
+        }
+
+        /// <summary>O posto ou a cidade com este centro (Null: não há mais).</summary>
+        static Entity PostAt(EntityManager em, int3 centre)
+        {
+            using var q = em.CreateEntityQuery(ComponentType.ReadOnly<Settlement>());
+            using var all = q.ToEntityArray(Unity.Collections.Allocator.Temp);
+            foreach (Entity e in all)
+            {
+                Settlement s = em.GetComponentData<Settlement>(e);
+                if (s.Kind != SettlementKind.Village && s.Centre.Equals(centre)) return e;
+            }
+            return Entity.Null;
         }
 
         public static void Restore(EntityManager em, Entity group, List<PackSave> saved)
@@ -237,7 +334,7 @@ namespace Hearth.Village
                 list = em.GetBuffer<TravelPack>(group);
                 list.Add(new TravelPack
                 {
-                    Member = member, Item = (Item)s.item, Count = s.count, Into = (PackInto)s.into,
+                    Member = member, Place = s.post ? PostAt(em, s.centre.I) : Settlements.Village(em), Item = (Item)s.item, Count = s.count, Into = (PackInto)s.into,
                     Blocked = (PackBlock)s.blocked, BlockedSince = s.blockedSince,
                 });
             }
