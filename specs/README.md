@@ -62,6 +62,7 @@ Cada arquivo desta pasta fecha uma mecânica: as decisões já estão tomadas, c
 | — | [EXTRA-9-conquistas.md](EXTRA-9-conquistas.md) | Aprovada em 22/12, a implementar: 88 conquistas |
 | — | [EXTRA-10-fogueira-em-niveis.md](EXTRA-10-fogueira-em-niveis.md) | Aprovada em 25/12 e feita: fogueira da vila em quatro níveis no lugar do santuário (obra física, títulos), joia de ouro como aliança de casamento, galhada branca como troféu de parede, save. Números de teste. Provisórios: os modelos dos níveis 3 e 4 e do troféu |
 | 25 | [BASE-5-combate-por-fichas.md](BASE-5-combate-por-fichas.md) | Escrita em 26/12, a implementar depois da frente dos orcs: monstros, classes, armas e golpes em fichas JSON, uma conta de dano só, retrato das 30 diferenças entre as contas de hoje, migração em 8 fases (18 lotes) com a luta igual e testes que comparam. O grande guardião, os seis espaços, as lendárias e os clãs vêm depois, cada um com a sua especificação |
+| 26 | [BASE-6-conteudo-por-fichas.md](BASE-6-conteudo-por-fichas.md) | Análise de 26/12, a implementar por partes: o mesmo problema do combate medido em 25 áreas. Refazer agora em fichas (formato da BASE-5) pensamentos, peças de colocar, itens e receitas, equipamento em uso e bônus (15 lotes com a base comum, peças e itens antes da EXTRA-5); seis áreas esperam a mecânica delas, três a otimização, onze ficam como estão. Traz 14 erros achados no código |
 
 ## Decisões do Felipe ainda em aberto
 
@@ -159,6 +160,11 @@ Cada especificação segue a opção recomendada; se ele decidir diferente, o ar
 | BASE-5 | O dragão errante continua mais simples que o do vulcão? | Continua. |
 | BASE-5 | Feras, orcs e criaturas brigam entre si? | Por enquanto não. |
 | BASE-5 | A dificuldade deixa os golpes inimigos mais fortes? | Não: continua mudando quantos vêm e com que frequência. |
+| BASE-6 | Refazer pensamentos, peças e itens em fichas antes das próximas mecânicas? | Sim, antes da EXTRA-5; bônus e equipamento na hora marcada na especificação. |
+| BASE-6 | Os bônus de trabalho continuam multiplicando entre si (hoje até 11,5 vezes)? | Igual na reforma; decidir o teto depois, com a conta visível na ficha. |
+| BASE-6 | Com uma roupa só no corpo, qual o aldeão veste? | A que protege do perigo do momento; em ataque, a armadura. A que sai volta ao estoque. |
+| BASE-6 | Peixe cru se come? Escama de dragão resiste à lava? | Sim, só sem outra comida; e sim. |
+| BASE-6 | A partir de quando um save precisa valer nas versões seguintes? | Quando outras pessoas começarem a jogar. |
 | H1-1 | O primeiro ataque continua vindo por volta do dia 2 ou 3 para quem não faz nada? | Sim: o Alerta sobe sozinho um pouco por dia. |
 
 ## Ideias anotadas, ainda sem especificação
