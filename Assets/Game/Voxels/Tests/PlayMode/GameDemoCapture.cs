@@ -1343,6 +1343,106 @@ namespace Hearth.Voxels.Tests
             yield return Capture("hud-B-oficios-vazio.png");
         }
 
+        /// <summary>
+        /// Lacunas X-001, X-002 e X-004: no Reinado, a ficha de outro morador tem "Nomear" apagado e a
+        /// do rei, "Deixar o cargo" apagado, os dois com o motivo; e o texto do F3, ligado, fica fora
+        /// do resumo da vila, do relógio, dos alertas e da barra, em 1600 × 900 e em 1280 × 720.
+        /// </summary>
+        [UnityTest, Timeout(900000)]
+        public IEnumerator Lacunas_ReinadoNaFicha_EFpsForaDoHud()
+        {
+            GameBootstrap.AutoStartSeed = 12345;
+            SceneManager.LoadScene("Game");
+            for (int i = 0; i < 4000 && !GameBootstrap.Playing; i++) yield return null;
+            Assert.IsTrue(GameBootstrap.Playing, "the game started");
+            EntityManager em = World.DefaultGameObjectInjectionWorld.EntityManager;
+            Camera cam = Camera.main;
+            var root = GameUI.Instance.GetComponent<UIDocument>().rootVisualElement;
+            _scene = new RenderTexture(1600, 900, 24, RenderTextureFormat.ARGB32);
+            _ui = new RenderTexture(1600, 900, 0, RenderTextureFormat.ARGB32);
+            cam.targetTexture = _scene;
+            GameUI.Instance.RenderTo(_ui);
+            Entity king, folk;
+            using (var q = em.CreateEntityQuery(typeof(Hearth.Village.Villager)))
+            using (var villagers = q.ToEntityArray(Allocator.Temp))
+            {
+                king = villagers[0];
+                folk = villagers[1];
+            }
+            Mayors.Appoint(em, em.GetComponentData<Hearth.Village.Villager>(king).Id);
+            Entity colony = Colony.Ensure(em);
+            if (em.HasComponent<ColonyRank>(colony)) em.SetComponentData(colony, new ColonyRank { Rank = TownRanks.City });
+            else em.AddComponentData(colony, new ColonyRank { Rank = TownRanks.City });
+            Assert.IsTrue(TownGovernments.Choose(em, TownGovernment.Kingdom), "o Reinado");
+            Colony.SetClock(em, new ColonyClock { TimeScale = 0f });
+
+            GameUI.Instance.OpenSheet(folk);
+            for (int i = 0; i < 10; i++) yield return null;
+            Button appoint = root.Q<Button>("nomear-prefeito");
+            Assert.IsNotNull(appoint, "o botão de nomear na ficha");
+            Assert.IsFalse(appoint.enabledSelf, "X-001: apagado enquanto o rei vive");
+            Assert.AreEqual(Mayors.LifeRulerReason, appoint.tooltip, "X-001: com o motivo");
+            GameUI.Instance.PinTooltip(appoint.tooltip, appoint.worldBound.center);
+            yield return Capture("lacunas-reinado-nomear.png");
+            GameUI.Instance.PinTooltip(null, default);
+
+            GameUI.Instance.CloseWindow();
+            GameUI.Instance.OpenSheet(king);
+            for (int i = 0; i < 10; i++) yield return null;
+            Button resign = root.Q<Button>("deixar-cargo");
+            Assert.IsNotNull(resign, "o botão de deixar o cargo na ficha do rei");
+            Assert.IsFalse(resign.enabledSelf, "X-002: o rei não abdica");
+            Assert.AreEqual(Mayors.LifeRulerReason, resign.tooltip, "X-002: com o motivo");
+            yield return Capture("lacunas-reinado-deixar.png");
+            GameUI.Instance.CloseWindow();
+
+            // X-004: o F3 ligado, com um alerta na pilha.
+            bool showFps = GameSettings.ShowFps;
+            try
+            {
+                GameSettings.ShowFps = true;
+                double now = em.GetComponentData<WorldTime>(colony).Seconds;
+                GameUI.Instance.Alertar("lacuna-fps", "aviso", "Orcs avistados perto do moinho", true, now + 100.0, null);
+                foreach ((int w, int h) in new[] { (1600, 900), (1280, 720) })
+                {
+                    _scene.Release();
+                    _ui.Release();
+                    _scene = new RenderTexture(w, h, 24, RenderTextureFormat.ARGB32);
+                    _ui = new RenderTexture(w, h, 0, RenderTextureFormat.ARGB32);
+                    cam.targetTexture = _scene;
+                    GameUI.Instance.RenderTo(_ui);
+                    VisualElement fps = null;
+                    for (int i = 0; i < 300 && (fps == null || string.IsNullOrEmpty((fps as Label)?.text) || float.IsNaN(fps.layout.height)); i++)
+                    {
+                        fps = root.Q("fps-depuracao");
+                        yield return null;
+                    }
+                    for (int i = 0; i < 10; i++) yield return null;
+                    Assert.IsNotNull(fps, "o texto do F3");
+                    Rect at = fps.worldBound;
+                    Assert.Greater(at.height, 0f, "o F3 aparece");
+                    var covered = new System.Collections.Generic.List<(string, VisualElement)>
+                    {
+                        ("resumo", root.Q("resumo-vila")), ("relógio", root.Q("relogio")), ("alertas", root.Q("alertas")),
+                    };
+                    foreach (string id in new[] { "cidade", "moradores", "construir", "colocar", "colher", "zonas", "oficios", "defesa", "vizinhos", "diario" })
+                        covered.Add(("estandarte " + id, GameUI.Instance.EstandarteDe(id)));
+                    foreach ((string what, VisualElement e) in covered)
+                    {
+                        Assert.IsNotNull(e, what);
+                        Assert.IsFalse(at.Overlaps(e.worldBound), $"{w}×{h}: o F3 ({at}) cobre {what} ({e.worldBound})");
+                    }
+                    Assert.LessOrEqual(at.yMax, root.layout.height + 0.5f, "dentro da tela");
+                    yield return Capture($"lacunas-fps-{w}.png");
+                }
+            }
+            finally
+            {
+                GameSettings.ShowFps = showFps;
+                GameUI.Instance.TirarAlerta("lacuna-fps");
+            }
+        }
+
         /// <summary>The recipe card makes batch yield, inputs and working time visible together.</summary>
         [UnityTest, Timeout(600000)]
         public IEnumerator WorkshopRecipeMenu()

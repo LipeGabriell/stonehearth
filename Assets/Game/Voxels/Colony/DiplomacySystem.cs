@@ -81,6 +81,11 @@ namespace Hearth.Village
                 known.Add(e);
                 TownDiplomacy d = Diplomacy.Of(em, e);
                 if (d.Enemy || d.Destroyed) d.EnvoyPending = EnvoyKind.None;
+                if (d.CollectorPending && (d.Enemy || d.Destroyed || d.Complaint != ComplaintState.Share))
+                {
+                    d.CollectorPending = false; // a divisão acabou antes de ele sair
+                    Diplomacy.Set(em, e, d);
+                }
                 Envoys.Dispatch(em, e, travel, _route);
                 d = Diplomacy.Of(em, e);
                 if (d.Day == time.Day) continue;

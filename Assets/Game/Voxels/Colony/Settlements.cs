@@ -179,10 +179,11 @@ namespace Hearth.Village
         }
 
         /// <summary>The settlement a villager belongs to; Entity.Null while on the road (BASE-2),
-        /// where nobody belongs anywhere until they arrive.</summary>
+        /// where nobody belongs anywhere until they arrive. Whoever still has to fetch things for the
+        /// journey (TravelPacks) belongs to the place they leave from, whose stock those come from.</summary>
         public static Entity HomeOf(EntityManager em, Entity villager)
         {
-            if (em.HasComponent<Travelling>(villager) || em.HasComponent<OnJourney>(villager)) return Entity.Null;
+            if (em.HasComponent<Travelling>(villager) || em.HasComponent<OnJourney>(villager)) return TravelPacks.PlaceToPack(em, villager);
             if (em.HasComponent<Home>(villager))
             {
                 Entity home = em.GetComponentData<Home>(villager).Settlement;

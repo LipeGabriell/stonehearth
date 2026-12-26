@@ -830,6 +830,15 @@ namespace Hearth.Client
 
         // ------------------------------------------------------------------ footer
 
+        /// <summary>Um botão que não vale agora: apagado, com o motivo no tooltip (null: fica como está).</summary>
+        static void Bloquear(Button b, string motivo)
+        {
+            if (motivo == null) return;
+            b.SetEnabled(false);
+            b.style.opacity = 0.5f;
+            b.tooltip = motivo;
+        }
+
         /// <summary>The name of the house someone's bed stands in, or null (no bed, or a bed outside a house).</summary>
         static string HouseOf(EntityManager em, int villagerId)
         {
@@ -903,16 +912,29 @@ namespace Hearth.Client
             PetActions(em, self, villager, Action); // EXTRA-3: o mascote, o estado, adotar com o motivo
             // The mayor: one at a time.
             int mayor = Mayors.MayorId(em);
+            // H3-3: no Reinado, com o governante vivo, nem se nomeia outro nem ele deixa o cargo (o motivo no botão).
             if (mayor == villager.Id)
-                Action(Cozy.Btn("Deixar o cargo", () => { Mayors.Appoint(Em, 0); RenderWindow(); }, Cozy.BtnKind.Ghost, "icons/crown", small: true));
+            {
+                Button resign = Cozy.Btn("Deixar o cargo", () =>
+                {
+                    if (Mayors.AppointProblem(Em, 0) == null) Mayors.Appoint(Em, 0);
+                    RenderWindow();
+                }, Cozy.BtnKind.Ghost, "icons/crown", small: true);
+                resign.name = "deixar-cargo";
+                Bloquear(resign, Mayors.AppointProblem(em, 0));
+                Action(resign);
+            }
             else
             {
                 Button appoint = Cozy.Btn(mayor == 0 ? "Nomear prefeito" : "Trocar o prefeito", () =>
                 {
-                    if (Em.Exists(self)) Mayors.Appoint(Em, Em.GetComponentData<Villager>(self).Id);
+                    if (Em.Exists(self) && Mayors.AppointProblem(Em, Em.GetComponentData<Villager>(self).Id) == null)
+                        Mayors.Appoint(Em, Em.GetComponentData<Villager>(self).Id);
                     RenderWindow();
                 }, Cozy.BtnKind.Secondary, "icons/crown", small: true);
+                appoint.name = "nomear-prefeito";
                 appoint.tooltip = Mayors.Suggest(em) == v ? "A vila sugere este morador pela soma de compaixão e força de vontade. O prefeito melhora o ânimo da vila e facilita a chegada de novos moradores." : "O prefeito melhora o ânimo da vila e reduz de 55% para 50% o ânimo médio necessário para atrair novos moradores.";
+                Bloquear(appoint, Mayors.AppointProblem(em, villager.Id));
                 Action(appoint);
             }
             // H2-6: a expedição em grupo: o cartógrafo parte com quem estiver marcado para ir.

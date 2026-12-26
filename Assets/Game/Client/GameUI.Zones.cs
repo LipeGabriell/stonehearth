@@ -156,7 +156,7 @@ namespace Hearth.Client
             if (!a.Prey)
             {
                 Add(Cozy.Text($"Vida  {Mathf.CeilToInt(a.Health)}/{a.MaxHealth:0}", 14f, Cozy.Creme));
-                Add(Cozy.Meter(a.Health / a.MaxHealth, a.Tamed ? Cozy.Mel : Cozy.Telha, 8f, 180f));
+                Add(Cozy.Meter(a.Health / a.MaxHealth, a.Tamed ? Cozy.Mel : Cozy.Telha, 8f, 410f));
                 if (a.Kind == WildAnimalKind.Wolf && Lairs.Find(Em, Colony.Ensure(Em), a.Lair, out PredatorLair pack))
                     Add(Cozy.Txt(pack.Hungry ? $"Matilha de {pack.Count} · faminta" : $"Matilha de {pack.Count}", 13f, pack.Hungry ? Cozy.Telha : Cozy.Creme));
                 if (a.Tamed)

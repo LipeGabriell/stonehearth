@@ -6,32 +6,32 @@ Fontes: `specs/README.md` (o índice), `specs/PENDENCIAS-TELA-E-ARTE.md`, `MECAN
 
 ## Resumo
 
-**Contagem por categoria** (251 no total):
+**Contagem por categoria** (242 abertas: 251 no levantamento, 10 fechadas em 22/12, na seção "Fechadas" no fim, e F-023 acrescentada):
 
 | Categoria | Linhas |
 |---|---|
-| 1. Mecânica que falta | 65 |
+| 1. Mecânica que falta | 60 |
 | 2. Divergências e leituras assumidas | 37 |
 | 3. Sem teste ou não verificado | 32 |
-| 4. Defeitos conhecidos | 9 |
+| 4. Defeitos conhecidos | 4 |
 | 5. Telas | 36 |
 | 6. Arte e animações | 38 |
 | 7. Som | 3 |
-| 8. Decisões abertas | 22 |
+| 8. Decisões abertas | 23 |
 | 9. Desempenho | 9 |
 
-Por quem resolve: 105 são "código, sem decisão".
+Por quem resolve: 95 das abertas são "código, sem decisão".
 
 **As 10 que mais pesam para quem joga agora (começo e meio do jogo):**
 1. **T-001**: a defesa e o combate inteiros nunca foram vistos no jogo (MECANICAS §6). Dos roteiros manuais das specs, nenhum tem registro de ter sido feito (T-032).
-2. **X-001 e X-002**: no Reinado, "Nomear" na ficha não faz nada e não diz por quê; e "Deixar o cargo" deixa o rei abdicar, furando a regra do herdeiro.
-3. **X-003**: "Pasto acaba em 0,0 dia" na aba Travando.
-4. **X-004**: o texto de depuração (F3) fica por cima do resumo da vila no HUD novo.
+2. ~~**X-001 e X-002**~~ (fechadas): no Reinado, "Nomear" na ficha não faz nada e não diz por quê; e "Deixar o cargo" deixa o rei abdicar, furando a regra do herdeiro.
+3. ~~**X-003**~~ (fechada): "Pasto acaba em 0,0 dia" na aba Travando.
+4. ~~**X-004**~~ (fechada): o texto de depuração (F3) fica por cima do resumo da vila no HUD novo.
 5. **P-001**: o teste `TwelveVillagers_StayWithinTheFrameBudget` passa do limite de quadros lentos (de 4 a 19 quadros, contra o teto de 3).
 6. **A-001 e A-002**: o poço (2 × 2) e o suporte de armas (2,7 blocos de largura) transbordam do bloco que ocupam.
 7. **I-010**: para atacar o acampamento, reforçar ou retomar um posto e mandar ajuda numa emboscada, não se escolhe quem vai: vão todos os lutadores.
 8. **M-010 e I-020**: a carroça não é peça colocada e não tem ficha (condutor, carga, rota).
-9. **M-003, M-004 e M-005**: as toras da escada, a tenda e as provisões da expedição saem do estoque sem ninguém andar até a pilha. Isso fura a regra 4 do README ("Tudo que o jogador faz é físico").
+9. ~~**M-003, M-004 e M-005**~~ (fechadas): as toras da escada, a tenda e as provisões da expedição saem do estoque sem ninguém andar até a pilha. Isso fura a regra 4 do README ("Tudo que o jogador faz é físico").
 10. **F-001**: os orcs escalam paredão de qualquer altura por regra provisória.
 
 ---
@@ -42,16 +42,12 @@ Por quem resolve: 105 são "código, sem decisão".
 |---|---|---|---|---|---|
 | M-001 | BASE-2 | Quem morre em viagem não deixa corpo no chão (não existe corpo no jogo). | M | código, sem decisão | README BASE-2: "o corpo no chão de quem morre em viagem (não há corpo no jogo…)" |
 | M-002 | BASE-2 | "O destino deixa de existir" só é tratado para o acampamento orc. Falta conferir e tratar o posto e a cidade que somem com um grupo a caminho. | P | código, sem decisão | README BASE-2: "'destino deixa de existir' só para o acampamento (posto: H2-1)" |
-| M-003 | BASE-2 | As toras da escada saem do estoque na hora da partida, sem ninguém ir até a pilha. | P | código, sem decisão | README BASE-2: "a busca das toras no estoque é instantânea, sem ir até a pilha"; MECANICAS, Viagem |
-| M-004 | H4-3 | A tenda e as 2 toras do grupo em viagem saem do estoque na hora, sem ninguém ir até a pilha. | P | código, sem decisão | README H4-3, leitura "o grupo leva a tenda do estoque ao partir (instantâneo…)"; MECANICAS, Tenda |
-| M-005 | H2-6 | As provisões da expedição saem do estoque sem ninguém andar até a pilha. | P | código, sem decisão | README H2-6: "as provisões tiradas do estoque sem andar até ele" |
 | M-006 | BASE-2, H2-2 | A carroça não sobe a escada que o grupo constrói no paredão. | M | decisão do Felipe | README BASE-2: "a carroça não sobe escada, H2-2" |
 | M-007 | BASE-3, H2-1, H2-4 | Falta a recusa de ordem direta "é de outro lugar", e a ordem sobre o posto tomado. Hoje não há ordem sobre objeto, só "andar até um ponto". | M | código, sem decisão | README BASE-3, H2-1 e H2-4 |
 | M-008 | BASE-3, H2-1 | O ponto de reunião por assentamento está pela metade. A vila usa o ponto marcado e o posto usa o marco (`Defense.RallyPoint(em, settlement)`, conferido). O jogador não marca ponto num posto nem numa cidade. | P | código, sem decisão | README BASE-3 ("gancho em `Defense.RallyPoint`") e H2-1; `Defense.cs:472` |
 | M-009 | BASE-3 | O crédito de material (`BuildCredit`) é um só para a colônia, não por assentamento (`BuildCredit.Of(em)`, conferido). Também faltam: o rebanho pertencer ao lugar pelo cercado, e o assentamento removido ficar "de ninguém" (hoje volta a ser da vila). | M | código, sem decisão | README BASE-3; `Construction/Colony.cs:409` |
 | M-010 | H2-2 | A carroça não é peça colocada (2 × 1): fica estacionada perto do estandarte. | M | código, sem decisão | README H2-2; PENDENCIAS, Arte provisória, "Peça colocada na vila (2 × 1)" |
 | M-011 | H2-2, H2-6 | Não existem a carroça quebrada nem o conserto pelo Engenheiro. | M | código, sem decisão | README H2-2 e H2-6 |
-| M-012 | H2-2 | O arreio entra na carroça sozinho: ninguém anda até ela para pôr. | P | código, sem decisão | README H2-2: "o arreio aplicado por alguém (hoje entra sozinho)" |
 | M-013 | H2-2 | A marca de "falta rampa/ponte" não vai para o save. | P | código, sem decisão | MECANICAS, Carroça, Save: "A marca de 'falta rampa/ponte' não é salva" |
 | M-014 | H2-1 | A carroça não vai uma última vez à ruína buscar o que sobrou; e falta definir quem a carrega lá. | M | decisão do Felipe | README H2-1 ("quem a carrega lá continua em aberto") |
 | M-015 | H2-4 | Com Alerta de 50 a 74, o acampamento não escolhe entre o bando de estrada (H2-3) e o bando ao posto. A H2-3 já existe; o README ainda diz que não. | M | código, sem decisão | README H2-4: "a escolha entre o bando de estrada (H2-3, não existe ainda…) e o posto" |
@@ -67,7 +63,6 @@ Por quem resolve: 105 são "código, sem decisão".
 | M-025 | H3-2 | A patrulha rival não é grupo em viagem: a volta acontece por regra, na borda da área de interesse. | M | código, sem decisão | README H3-2 |
 | M-026 | H3-2 | A gente do jogador não luta contra o guarda vizinho à vista. A ordem de ataque declara a guerra e marca o alvo (`WarTarget`), mas só há luta com os soldados invasores. | M | código, sem decisão | README H3-2; PENDENCIAS, H3-2 guerra |
 | M-027 | H3-2 | O bando de guerra vizinho só ataca a vila; não ataca postos nem cidades. | M | código, sem decisão | README H3-2 |
-| M-028 | H3-2 | Na divisão de terra, a coleta sai do estoque sem a caravana viajar até lá. | P | código, sem decisão | README H3-2: "a coleta da divisão pela caravana (sai do estoque sem viagem)" |
 | M-029 | H3-2 | Falta o tratamento dos feridos na hospedagem da aliada. Comer e dormir lá, pagando 1 moeda por pessoa, já existem. | P | código, sem decisão | README H3-2 |
 | M-030 | H3-2 | A aliada não avisa quando vê orcs ("avisam quando veem orcs"). | P | código, sem decisão | README H3-2 |
 | M-031 | H3-4 | A escolha de qual marca sai está pronta na API (`Marks.Replace`; conferido: ninguém a chama), mas hoje a quarta marca simplesmente não entra. | P | lote de interface 2 | README H3-4; PENDENCIAS, H3-4 vivência |
@@ -193,12 +188,7 @@ Nas 27 specs desta ponta, os critérios de aceite foram lidos um a um contra os 
 
 | # | Spec | Lacuna | Tamanho | Quem resolve | Fonte |
 |---|---|---|---|---|---|
-| X-001 | H3-3 | No Reinado, "Nomear prefeito(a)" e "Trocar o prefeito(a)" na ficha não fazem nada enquanto o governante vive, e não dizem por quê. `Mayors.Appoint` volta em silêncio e o botão fica aceso. Falta apagar o botão e mostrar o motivo. Conferido. | P | código, sem decisão | coordenador; `GameUI.Ficha.cs:919`; `ColonyComponents.cs:647` |
-| X-002 | H3-3 | No Reinado, "Deixar o cargo" na ficha do rei chama `Mayors.Appoint(em, 0)`, que a trava do Reinado deixa passar. Com o cargo vazio, `LifeRuler` deixa de valer e qualquer um pode ser nomeado: o rei abdica e fura a regra do herdeiro. Achado neste levantamento e conferido no código. | P | código, sem decisão | `GameUI.Ficha.cs:916`; `Government.cs:215` |
-| X-003 | EXTRA-1, H3-5 | A aba Travando mostra "Pasto acaba em 0,0 dia". A linha entra com `pasture >= 0`, e `Bottlenecks.Days` escreve "0,0 dia" quando a grama já acabou (conferido). | P | código, sem decisão | coordenador; `Bottlenecks.cs:481-485` e `:500` |
-| X-004 | Interface | O texto de depuração do F3 (FPS, colunas e âncoras) fica por cima do resumo da vila no HUD novo. O rótulo fica no alto, ao centro, e cresce em várias linhas (`GameUI.cs:1413-1451`). A sobreposição não foi vista em captura. | P | código, sem decisão | coordenador; INTERFACE-controle ("o FPS (F3) fica em cima ao centro") |
 | X-005 | H4-5 | A porta e o portão ancestrais queimam na lava. Ver D-037. | P | código, sem decisão | coordenador |
-| X-006 | H1-5 | Os bichos da toca podem nascer dentro do modelo dela, porque nascem perto do ponto da toca. | P | código, sem decisão | PENDENCIAS, "Arte aprovada pelo Felipe em 19/12" |
 | X-007 | H3-1 | A mesa do prefeito usa o modelo da mesa comum (2 × 2) numa peça 2 × 1 e passa um bloco da ocupação. | P | lote de arte C | PENDENCIAS, Arte provisória, H3-1 |
 | X-008 | Interface | `ToggleSubmenu` (os botões antigos `AddSubButton` e `AddGroup`) é código morto e inalcançável. | P | lote de interface 1 | INTERFACE-controle, inventário |
 | X-009 | H2-6 | A lança tem 4,1 blocos: na estocada, a ponta vai a 4 blocos do corpo. | P | decisão do Felipe | ARTE-controle §5, decisões abertas |
@@ -328,6 +318,7 @@ Não há som livre no pacote, e nenhum som foi feito.
 | F-019 | H3, H4 | Qual versão fica, entre os mockups publicados e ainda sem escolha: Carta-A, Cidade-A/B, Lote-A, Capital-A, Vizinho-A/B, Proposta-A, Guerra-A, Governo-A, Caminhos-A, Espirito-A, Druida-A, Dragao-A e Mago-A? | M | decisão do Felipe | PENDENCIAS, "Mockups do que ainda vai entrar" |
 | F-020 | H4-3 | Fica a regra acrescentada de que o troll não ataca quem leva a oferenda? Ver D-001. Recomendação, com base na spec: tirar, porque a spec só dá passagem depois de o troll comer a oferenda. | P | decisão do Felipe | spec H4-3, linha 139 |
 | F-021 | Terreno | Os Patamares continuam no jogo, ou fica só o relevo Natural, sem o "(teste)" no nome? Ver D-036. | P | decisão do Felipe | memória "Terrain style decision"; MECANICAS |
+| F-023 | H3-3 | No Reinado o governante pode abdicar (deixar o cargo em vida)? Se pode, quem assume: o herdeiro na hora, ou o jogador nomeia com "Tempos incertos"? A spec só trata a morte. Hoje (X-002, 22/12) a ficha não deixa: o botão fica apagado com o motivo. | P | decisão do Felipe | spec H3-3, linha 70; X-002 |
 | F-022 | H3-2 | A inimizade por vila vira facção mais identificador na viagem (grupos de vilas inimigas lutando na estrada), como já foi apontado para os clãs orcs? Ver D-010. | M | decisão do Felipe | README H3-2, "Para a revisão dos clãs orcs" |
 
 ## 9. Desempenho
@@ -352,8 +343,8 @@ O plano está em `specs/OTIMIZACAO-pesquisa.md`, que **não está nesta ponta**:
 
 Só entra o que é "código, sem decisão", em lotes pequenos e independentes, do que pesa no começo do jogo para o fim (o Felipe testa o começo e o meio primeiro). Cada lote fecha com teste de regra e de save, como manda o README.
 
-1. **Textos e botões que enganam** (começo e meio): X-001, X-002, X-003, X-004, X-006.
-2. **Tudo físico: alguém anda até a pilha**: M-003, M-004, M-005, M-012, M-028.
+1. **Textos e botões que enganam** (começo e meio): X-001, X-002, X-003, X-004, X-006. **Fechado em 22/12** (ver "Fechadas").
+2. **Tudo físico: alguém anda até a pilha**: M-003, M-004, M-005, M-012, M-028. **Fechado em 22/12** (ver "Fechadas").
 3. **Defesa vista no jogo**: o roteiro da defesa com captura (T-001), o portão arrombado no posto (T-009), o Veterano do miliciano (M-032), o recuo numa luta real (T-023) e o arqueiro sem linha de visão na escolta (T-017).
 4. **Rebanho e fauna** (começo): M-053, M-054, M-055, M-056, M-057, M-021, T-014, T-022.
 5. **Carroça e estrada** (meio): M-010, M-011, M-013, M-018, M-019, M-020, M-023, T-015, T-016.
@@ -368,3 +359,22 @@ Só entra o que é "código, sem decisão", em lotes pequenos e independentes, d
 14. **Depois de integrar a H4-7 e os ofícios** (fim): M-059, M-060, M-061, M-062, D-029, M-063.
 
 Ficam fora desta ordem tudo que é decisão do Felipe (seção 8), os lotes de interface e de arte, o som e o desempenho (P-001 e P-002 entram na fase de otimização).
+
+---
+
+## Fechadas
+
+Linhas tiradas das seções acima quando fechadas, com o commit e o que passou a acontecer no jogo. A coluna Lacuna é a do levantamento.
+
+| # | Spec | Lacuna | Fechado em | O que mudou |
+|---|---|---|---|---|
+| X-001 | H3-3 | No Reinado, "Nomear prefeito(a)" e "Trocar o prefeito(a)" na ficha não fazem nada enquanto o governante vive, e não dizem por quê. `Mayors.Appoint` volta em silêncio e o botão fica aceso. Falta apagar o botão e mostrar o motivo. Conferido. | `7c8776c4` | No Reinado, com o governante vivo, "Nomear prefeito(a)"/"Trocar o prefeito(a)" na ficha de outro fica apagado com o motivo no tooltip ("No Reinado o cargo é vitalício: passa ao herdeiro quando o governante morre"; `Mayors.AppointProblem`). Testes: `GovernmentTests.AKingdom_TheSheetCannotAppointAnotherNorResign_WhileTheRulerLives_AlsoAfterASave` e `GameDemoCapture.Lacunas_ReinadoNaFicha_EFpsForaDoHud`. |
+| X-002 | H3-3 | No Reinado, "Deixar o cargo" na ficha do rei chama `Mayors.Appoint(em, 0)`, que a trava do Reinado deixa passar. Com o cargo vazio, `LifeRuler` deixa de valer e qualquer um pode ser nomeado: o rei abdica e fura a regra do herdeiro. Achado neste levantamento e conferido no código. | `7c8776c4` | "Deixar o cargo" na ficha do rei fica apagado com o mesmo motivo; o clique também confere a regra. A spec não trata abdicação: virou F-023. Mesmos testes de X-001. |
+| X-003 | EXTRA-1, H3-5 | A aba Travando mostra "Pasto acaba em 0,0 dia". A linha entra com `pasture >= 0`, e `Bottlenecks.Days` escreve "0,0 dia" quando a grama já acabou (conferido). | `1f111ee9` | A linha diz "Pasto acabou" quando não há grama; abaixo de 0,1 dia, "menos de 0,1 dia"; a falta de comida com estoque vazio diz "sem estoque" (`Bottlenecks.PastureTitle`, `Bottlenecks.Days`). Teste: `HerdTests.ThePastureLine_SaysItIsGone_NotZeroDays`. |
+| X-004 | Interface | O texto de depuração do F3 (FPS, colunas e âncoras) fica por cima do resumo da vila no HUD novo. O rótulo fica no alto, ao centro, e cresce em várias linhas (`GameUI.cs:1413-1451`). A sobreposição não foi vista em captura. | `87767cac` | O texto do F3 foi para o canto de baixo à esquerda, com 200 px de largura (quebra em linhas) e abaixo da ficha do selecionado: não cobre o resumo, o relógio, os alertas nem a barra. Teste: `GameDemoCapture.Lacunas_ReinadoNaFicha_EFpsForaDoHud` (1600 × 900 e 1280 × 720). |
+| X-006 | H1-5 | Os bichos da toca podem nascer dentro do modelo dela, porque nascem perto do ponto da toca. | `4a5b77e8` | Os bichos nascem diante da boca da toca (o lado da vila, a 3 células), nunca dentro do modelo (`Lairs.InsideModel`); sem lugar fora, esperam o próximo passo. Teste: `VillagerTests.Predators_TheDensAnimals_AreBornOutsideItsModel_AlsoAfterALoad`. Descansando ou de passagem, contornam o modelo em vez de entrar nele, e um save de verdade os devolve fora dele (25/12): `VillagerTests.Predators_TheDensAnimals_AreAtItsMouth_AfterARealSave`. |
+| M-003 | BASE-2 | As toras da escada saem do estoque na hora da partida, sem ninguém ir até a pilha. | `33f7d274` | Na partida as toras ficam reservadas (`TravelPacks`); cada um de mãos vazias anda até a pilha e pega a sua parte antes da estrada; o grupo só sai quando todos buscaram. Faltou ou sem caminho: motivo no balão e no diário, e o grupo desiste depois de 2 horas do jogo. Vai no save. Testes: `TravelTests.AWallSixHigh_NeedsTwoLogs_TheLadderStays_AndTheWayBackIsFree` e `TravelTests.TheLadderLogs_AreFetchedFromThePile_AlsoAcrossASaveOnTheWayThere`. O estoque que conta é o do lugar de onde partem (vila, posto ou cidade), e alguém impedido (com febre, com os orcs, caído) por 2 horas também desfaz o grupo, com o motivo (25/12): `TravelTests.TheLadderLogs_ComeFromThePlaceTheyLeave`, `TravelTests.AMemberWhoCannotGo_ForTwoHours_TheGroupGivesUp_AndSaysWhy`, `TravelTests.APileWithNoWayToIt_TheGroupGivesUp_AndTheFoodStaysThere`. |
+| M-004 | H4-3 | A tenda e as 2 toras do grupo em viagem saem do estoque na hora, sem ninguém ir até a pilha. | `33f7d274` | O primeiro do grupo anda até a pilha e pega a tenda e as 2 toras dela; só então o grupo tem a tenda. Sem tenda livre, vai sem e ninguém espera. Teste: `TravelTests.TheTent_IsFetchedFromThePileBeforeTheRoad_AlsoAcrossASave_AndWithoutOneTheGroupGoesWithout`. Longe de casa (voltando de um acampamento), o grupo não espera pela tenda da vila (25/12): `TravelTests.AGroupLeavingFarFromHome_DoesNotWaitForTheVillagesTent`. |
+| M-005 | H2-6 | As provisões da expedição saem do estoque sem ninguém andar até a pilha. | `33f7d274` | Cada um anda até a pilha e põe a sua parte das provisões no farnel antes da estrada; acabou aquela comida, troca pela mais farta. Teste: `MilitiaEngineerExpeditionTests.TheProvisions_AreFetchedFromThePile_BeforeTheRoad_AlsoAcrossASave`. A troca vale para a parte inteira, e a comida já pegada volta ao chão, sem virar a outra; se o grupo desiste, o farnel também volta. A dose de cura (H4-2) sai pela mesma busca (25/12): `TravelTests.WhenTheFoodRunsOut_AnotherIsTakenForTheWholeShare_AndNeitherChangesIntoTheOther`, `TravelTests.MissingProvisions_TheGroupGivesUpAfterTwoHours_AndWhatWasFetchedComesBack`, `TravelTests.TheHealingDose_IsFetchedFromThePile_LeavingTheReserve_AlsoAcrossASave`, `TravelTests.AnExpeditionFromAPost_CountsAndTakesOnlyThePostsStock`. |
+| M-012 | H2-2 | O arreio entra na carroça sozinho: ninguém anda até ela para pôr. | `33f7d274` | O arreio não entra sozinho: um carregador o leva do estoque à carroça parada sem arreio e o põe (5 s, provisório: a spec não dá o tempo). Teste: `CartTests.TheHarness_IsCarriedToTheCartBySomeone_AlsoAcrossASave`. |
+| M-028 | H3-2 | Na divisão de terra, a coleta sai do estoque sem a caravana viajar até lá. | `7c30fe3f` | O mercador da vila vizinha viaja com a carroça, para junto do estandarte e vai e volta à pilha com o que leva na mão, até a parte (contada ao chegar) estar na carroça; só então a coleta conta (+0,02). Sem caminho, sem o item, divisão acabada ou caído no caminho: não leva (o que já tinha pegado fica no chão), e a próxima vem em 3 dias. Vai no save. Teste: `DiplomacyTests.TheShare_IsFetchedByTheirCarrier_PileByPile_AlsoAcrossASave`. Morto o mercador, a próxima coleta espera o aprendiz assumir (5 dias), em vez de o morto voltar (25/12): `DiplomacyTests.TheSharesCarrier_KilledHalfway_DropsTheLoad_AndAnotherComesLater`, `DiplomacyTests.TheShareEndingHalfway_TheCarrierLeavesTheLoad_AndGoesHomeWithNothing`. |

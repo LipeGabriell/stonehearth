@@ -88,6 +88,8 @@ namespace Hearth.Village
         public const float ShareEveryDays = 3f;
         public const int ShareOneIn = 4;
         public const float ShareGain = 0.02f;
+        /// <summary>Lacuna M-028: segundos para pegar uma carga na pilha e para pô-la na carroça deles. PROVISÓRIO: a spec não dá o tempo.</summary>
+        public const float ShareLoadSeconds = 1.5f;
 
         // ------------------------------------------------------------------ rixa
         public const float FeudEveryLeast = 20f, FeudEveryMost = 30f, FeudDays = 10f;
@@ -171,6 +173,15 @@ namespace Hearth.Village
         /// <summary>A lista de uma vila que não tem nenhuma (vila nova, ou criada num teste).</summary>
         public static void Ensure(EntityManager em, Entity town) => Residents.Ensure(em, town);
 
+        /// <summary>A vila tem algum mercador vivo (o morto espera o aprendiz).</summary>
+        public static bool AnyMerchant(EntityManager em, Entity town)
+        {
+            Residents.Ensure(em, town);
+            foreach (TownResident r in em.GetBuffer<TownResident>(town, true))
+                if (r.Role == ResidentRole.Merchant && !r.Gone) return true;
+            return false;
+        }
+
         /// <summary>Quem vem a seguir na carroça: o mercador que veio menos.</summary>
         public static int Next(DynamicBuffer<TownResident> list)
         {
@@ -221,7 +232,8 @@ namespace Hearth.Village
         public double IgnoredSince;
         public double UltimatumUntil;
         public double ShareNext;
-        public int ShareStacks;
+        /// <summary>Lacuna M-028: alguém da vila vai sair com a carroça para buscar a parte (sai quando a rota fica pronta).</summary>
+        [MarshalAs(UnmanagedType.U1)] public bool CollectorPending;
 
         // rixa
         public Entity FeudWith;
@@ -668,11 +680,12 @@ namespace Hearth.Village
         {
             if (!em.Exists(f.Town) || !em.HasComponent<Town>(f.Town)) return;
             if (em.HasComponent<AllyGuard>(v)) Change(em, f.Town, -DiplomacyRules.GuardFallenRelation);
-            bool envoy = em.HasComponent<Envoy>(v);
+            // Quem busca a parte da divisão (M-028) é da caravana, não um enviado.
+            bool envoy = em.HasComponent<Envoy>(v) && em.GetComponentData<Envoy>(v).Kind != EnvoyKind.Collect;
             if (!envoy && em.HasComponent<OnJourney>(v))
             {
                 Entity g = em.GetComponentData<OnJourney>(v).Group;
-                envoy = em.Exists(g) && em.HasComponent<EnvoyTrip>(g);
+                envoy = em.Exists(g) && em.HasComponent<EnvoyTrip>(g) && em.GetComponentData<EnvoyTrip>(g).Kind != EnvoyKind.Collect;
             }
             if (!envoy) return;
             float3 at = Travel.PositionOf(em, v);

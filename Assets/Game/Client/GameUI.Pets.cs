@@ -154,7 +154,7 @@ namespace Hearth.Client
             Label life = Cozy.Text($"Vida  {Mathf.CeilToInt(a.Health)}/{a.MaxHealth:0}", 14f, Cozy.Creme);
             life.style.marginTop = 8;
             Add(life);
-            Add(Cozy.Meter(a.Health / Mathf.Max(1f, a.MaxHealth), Cozy.Mel, 8f, 180f));
+            Add(Cozy.Meter(a.Health / Mathf.Max(1f, a.MaxHealth), Cozy.Mel, 8f, 410f));
             Button release = Cozy.Button("Soltar", () => { Pets.Release(Em, target); CloseWindow(); }, Cozy.CreamDark, 14f);
             release.style.marginTop = 10;
             Add(release);

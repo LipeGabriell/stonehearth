@@ -528,12 +528,15 @@ namespace Hearth.Village
         /// <summary>Take items from the stock, all or nothing.</summary>
         public static bool TakeFromStock(EntityManager em, Item item, int count) => Take(em, item, count) >= count;
 
-        internal static int Count(EntityManager em, Item item)
+        internal static int Count(EntityManager em, Item item) => Count(em, item, Settlements.Village(em));
+
+        /// <summary>Quanto de um item há nas pilhas de um assentamento.</summary>
+        internal static int Count(EntityManager em, Item item, Entity settlement)
         {
             using var query = em.CreateEntityQuery(typeof(Stockpile), typeof(StockpileSlot));
             using var all = query.ToEntityArray(Allocator.Temp);
             int have = 0;
-            foreach (Entity p in Settlements.PilesOf(em, all, Settlements.Village(em))) have += StockpileOps.Count(em.GetBuffer<StockpileSlot>(p), item);
+            foreach (Entity p in Settlements.PilesOf(em, all, settlement)) have += StockpileOps.Count(em.GetBuffer<StockpileSlot>(p), item);
             return have;
         }
 
