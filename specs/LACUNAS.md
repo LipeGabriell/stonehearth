@@ -15,10 +15,10 @@ Fontes: `specs/README.md` (o índice), `specs/PENDENCIAS-TELA-E-ARTE.md`, `MECAN
 | 3. Sem teste ou não verificado | 32 |
 | 4. Defeitos conhecidos | 5 |
 | 5. Telas | 36 |
-| 6. Arte e animações | 38 |
+| 6. Arte e animações | 39 |
 | 7. Som | 3 |
 | 8. Decisões abertas | 23 |
-| 9. Desempenho | 9 |
+| 9. Desempenho | 10 |
 
 Por quem resolve: 95 das abertas são "código, sem decisão".
 
@@ -238,6 +238,7 @@ Tudo aqui é provisório e espera mockup ou o lote de interface do guia (`specs/
 | I-034 | Ofícios | Os nomes dos cinco níveis nas telas: só o texto foi trocado. Falta cor ou moldura por qualidade. **(ramo ainda não integrado)** | P | lote de interface 2 | ramo ofícios: PENDENCIAS |
 | I-035 | Pranchas | ~~"Caminho por pontos"~~ (feita em 22/12, EXTRA-2) e "Avisos" foram publicadas e esperam a reação do Felipe. | P | decisão do Felipe | PENDENCIAS, "Escolhidas em 20/12" |
 | I-036 | Ofícios | Regra para toda receita: o ingrediente que falta em vermelho e o parcial como "1/2". O ramo de ofícios fez isso só nos pedidos; falta nas receitas. | P | lote de interface 2 | PENDENCIAS, "Também escolhidas em 20/12"; ramo ofícios |
+| I-037 | H4-6 | O dragão tem um modelo só em terra: pousado, dormindo e caído usam a mesma pose. Faltam modelos próprios para dormir e para caído. | M | arte (Astra) | CENAS-relatorio, defeito 10 |
 
 ## 6. Arte e animações
 
@@ -339,6 +340,7 @@ O plano está em `specs/OTIMIZACAO-pesquisa.md`, que **não está nesta ponta**:
 | P-007 | Geral | A decisão do aldeão faz varreduras (`TryHaul`, `FreeObject`, luzes), e a busca de caminho roda na thread principal (`NavCore.Search` e os planejadores de viagem síncronos). | G | otimização | OTIMIZACAO-pesquisa (ramo), itens 8 e 9 |
 | P-008 | H4-4 | Gerar de novo o pedaço da terra que sara custa cerca de 18 ms (um por quadro). Está medido no grupo desempenho (`SwampPerformanceTests`). | P | otimização | MECANICAS, Pântano |
 | P-009 | H4-7 | O campo de basalto da erupção vai ao chão a 4 pontos por segundo, e a 1 por quadro quando há fila (mediana de 1,3 ms). **(ramo ainda não integrado)** | P | otimização | ramo H4-7: log de commits |
+| P-010 | H2-2 | A rota de uma carroça para muito longe leva uns 15 s para ser planejada (em segundo plano, sem travar o jogo). | M | fase de otimização | CENAS-relatorio, defeito 2 |
 
 ---
 

@@ -176,6 +176,7 @@ namespace Hearth.Village
                     if (was.Bridge == bridge && was.To.Equals(t.To) && math.distance((float3)was.Cell, (float3)nearest) <= CartRules.SameBarrier) { _barrierFresh = false; continue; }
                     em.DestroyEntity(b);
                 }
+            _barrierBridge = bridge;
             string missing = bridge ? "falta ponte" : "falta rampa";
             if (!_barrierFresh) return missing;
             Entity e = em.CreateEntity(typeof(CartBarrier));
@@ -188,16 +189,19 @@ namespace Hearth.Village
             return missing;
         }
 
-        bool _barrierFresh;
+        bool _barrierFresh, _barrierBridge;
+
+        /// <summary>Por que um grupo não achou a rota. A frase é só para ler; a regra olha isto.</summary>
+        enum NoRoute : byte { None, NoWay, NoGround, Bridge, Ramp }
 
         /// <summary>
         /// A carroça sem passagem: uma linha no diário por impedimento, com o lugar e o que fazer (o aviso
         /// na tela, com o botão, é o do HUD: ele lê a CartBarrier). False quando o motivo é outro.
         /// </summary>
-        bool CartStopTold(Entity g, in TravelGroup t, string why, double now)
+        bool CartStopTold(Entity g, in TravelGroup t, string why, NoRoute missing, double now)
         {
-            bool bridge = why.EndsWith("falta ponte");
-            if (!bridge && !why.EndsWith("falta rampa")) return false;
+            bool bridge = missing == NoRoute.Bridge;
+            if (!bridge && missing != NoRoute.Ramp) return false;
             if (!_barrierFresh) return true;
             ColonyLog.PostQuiet(EntityManager, $"A carroça para {t.Destination} não partiu: {why}. " + (bridge
                 ? "Há água funda no caminho: faça uma ponte ali." : "Há um desnível que ela não sobe: faça uma rampa ali."),

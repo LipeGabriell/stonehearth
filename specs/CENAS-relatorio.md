@@ -1,6 +1,6 @@
 # Cenas da bancada: o que foi visto (26/12)
 
-As 18 cenas de `Tools/cenas` rodaram de novo depois dos consertos, na rodada **fim**: 0 linhas recusadas, 0 erros no log do jogo e nenhum "Burst error". As cenas mexidas depois dela rodaram outra vez na rodada **ultima**. As capturas ficam em `Captures/fim/<cena>/` e `Captures/ultima/<cena>/`, na worktree dos consertos (o Git ignora essa pasta).
+As 18 cenas de `Tools/cenas` rodaram de novo depois dos consertos, na rodada **fim**: 0 linhas recusadas, 0 erros no log do jogo e nenhum "Burst error". As cenas mexidas depois dela rodaram outra vez na rodada **ultima**, e a do ninho do dragão na rodada **ninho**. As capturas ficam em `Captures/<rodada>/<cena>/`, na worktree dos consertos (o Git ignora essa pasta).
 
 O relatório de 25/12, com os defeitos como foram achados, está mais abaixo.
 
@@ -11,7 +11,7 @@ Os números são os da lista de 25/12.
 | Defeito | Causa | Agora | Prova |
 |---|---|---|---|
 | 1. Ataque ao acampamento não chega | Os lutadores andavam sozinhos até depois de uma escada que ninguém tinha feito | O grupo entra na estrada antes da primeira escada, desce e luta. Sem saída, o ataque é cancelado uma vez, com o motivo | `ataque-ao-acampamento/assalto-fim.png` (totem no chão); testes `Cenas_TheAttackCrossesAWall...`, `Cenas_SomeoneWithNoWayOut...`, `TheScenesWorld_SixGoDownToTheCamp...` |
-| 2. Carroça parada por falta de rampa | Cada tentativa refazia o aviso, e a busca longa varria a mesma terra dezenas de vezes | Um aviso só, com o botão que leva ao lugar com a ferramenta Rampa. Ele sai quando o caminho abre. A emboscada acontece | `carroca-sem-rampa/`, `emboscada-na-estrada/trecho.png`; testes `TheSameMissingRamp...`, `TheScenesWorld_ACartsFarSearch...` |
+| 2. Carroça parada por falta de rampa (rodada ultima) | Cada tentativa refazia o aviso, e a busca longa varria a mesma terra dezenas de vezes | Um aviso só, com o botão que leva ao lugar com a ferramenta Rampa. Ele sai quando o caminho abre. A emboscada acontece | `carroca-sem-rampa/`, `emboscada-na-estrada/trecho.png`; testes `TheSameMissingRamp...`, `TheScenesWorld_ACartsFarSearch...` |
 | 3. Exceção em `TrailSystem.Count` | Uma sincronização invalida os leitores guardados sem mudar a versão que eles conferiam | O leitor confere uma época própria e se refaz | Testes `Cenas_AReaderOutlives...` e `Cenas_TrailsCountSteps...` |
 | 4 e 9. Orcs e milícia amontoados | Todos iam à mesma célula | Cada um na sua célula: fila no caminho, fileiras na reunião | `posto-atacado/orcs.txt`, `milicia-convocada/milicia-reunida.png`; testes `Cenas_FourOrcs...` e `Cenas_AtTheRallyPoint...` |
 | 5. Nevasca sem neve | Só a neve comum era tratada | Neve forte, céu fechado, vista curta e ícone próprio. Fora do frio, cai neve comum | `montanhas-nevasca/nevasca.png`, `vila-neve-comum.png` |
@@ -19,7 +19,7 @@ Os números são os da lista de 25/12.
 | 7. Nuvens na frente dos cumes | Eram opacas na altura da câmera | Somem entre a câmera e o cume | `vulcao-lava-e-dragao/cratera.png` |
 | 8. Previsão e secura atrasadas | O contador descontava um quadro por atualização do HUD | Conta pelo relógio | `seca-e-doenca/seca-vila.png` (100 na hora) |
 | 10. Grama verde na seca | A cor não lia a secura | Amarela com a secura e volta com a chuva | `seca-e-doenca/antes-da-seca.png`, `seca-vila.png`, `chuva-volta-o-verde.png` |
-| 11. Dragão caído em pose de voo | O estado caído usava o modelo de voo | De pernas no chão, inclinado com a encosta | `vulcao-lava-e-dragao/dragao-caido.png`, `dragao-caido-de-lado.png` |
+| 11. Dragão caído em pose de voo | O estado caído usava o modelo de voo | De pernas no chão, inclinado com a encosta | `vulcao-lava-e-dragao/dragao-caido.png`, `dragao-caido-de-lado.png`, `dragao-dormindo.png` e `dragao-acordado.png` (rodada ninho) |
 | 12. Erupção sem fumaça nem bocas | Cubos pequenos demais, e as bocas ficavam enterradas | Coluna, jato e bocas em cubos, visíveis da vila | `evento-erupcao/`, as cinco capturas |
 | 14 e 15. Janela da cidade errada, título e nome repetido | A janela lia sempre a vila principal | Mostra o assentamento em vista. O título é Vizinhos e os nomes não se repetem na vila | `cidade-e-prefeito/janela-cidade.png`, `vizinhos-enviado/menu-vizinhos.png` |
 | 16. Ficha oferece roubar o dragão | Não conferia se o ninho era conhecido | Só depois de conhecer o ninho. O selo de nível sai inteiro | `seca-e-doenca/ficha-doente.png` |
@@ -31,6 +31,7 @@ O texto do F3 (defeito 13) foi resolvido no lote das lacunas.
 ## O que ainda se nota
 
 - O dragão tem um modelo só em terra: pousado, dormindo e caído usam a mesma pose. Poses próprias são trabalho de arte.
+- Uma viagem de carroça muito longa ainda leva de 15 a 40 s para ser planejada com o computador ocupado. Isso acontece em segundo plano e não trava o jogo.
 - As árvores podem tapar o lugar da rampa quando o botão leva a câmera até lá (`carroca-sem-rampa/lugar-da-rampa.png`).
 - Em `posto-atacado`, os orcs estão em células vizinhas, e vistos de cima os chapéus quase se tocam.
 
