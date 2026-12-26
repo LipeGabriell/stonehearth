@@ -178,9 +178,16 @@ namespace Hearth.Client
             MostrarMinimapa();
         }
 
+        /// <summary>Aberto, e à vista: traçando um caminho o mapa grande dele já está na tela, e o minimapa fica
+        /// recolhido para a ficha dos trechos usar a altura toda.</summary>
+        bool MiniAberto => GameSettings.MiniOpen && _wayLayer == null;
+        bool _miniMostrado;
+
         void MostrarMinimapa()
         {
-            bool aberto = GameSettings.MiniOpen;
+            bool aberto = MiniAberto;
+            _miniMostrado = aberto;
+            _miniBotao.style.display = _wayLayer == null ? DisplayStyle.Flex : DisplayStyle.None;
             _miniVista.style.display = aberto ? DisplayStyle.Flex : DisplayStyle.None;
             _miniBotao.Clear();
             _miniBotao.Add(Sinal(!aberto));
@@ -228,8 +235,9 @@ namespace Hearth.Client
             if (Time.unscaledTime >= _marcasEm || _marcasEm > Time.unscaledTime + MapRules.PinRefresh)
             {
                 _marcasEm = Time.unscaledTime + MapRules.PinRefresh;
-                if (GameSettings.MiniOpen || MapaGrandeAberto) MapPins.Collect(Em, GameSettings.MapLayers, _marcas);
-                if (GameSettings.MiniOpen) PorPinosDoMinimapa();
+                if (_miniMostrado != MiniAberto) MostrarMinimapa();
+                if (MiniAberto || MapaGrandeAberto) MapPins.Collect(Em, GameSettings.MapLayers, _marcas);
+                if (MiniAberto) PorPinosDoMinimapa();
                 if (MapaGrandeAberto) PorPinosDoMapa();
                 RefreshGrupo();
                 LugarDoMinimapa();
@@ -249,7 +257,7 @@ namespace Hearth.Client
                 string lugar = LugarDaCamera(rig);
                 if (_miniNome.text != lugar) _miniNome.text = lugar;
             }
-            if (!GameSettings.MiniOpen) return;
+            if (!MiniAberto) return;
             float2 foco = new float2(rig.Focus.x, rig.Focus.z);
             int2 em = (int2)math.floor(foco / MapRules.MiniRepaint) * MapRules.MiniRepaint;
             float blocos = GameSettings.MiniFar ? MapRules.MiniFar : MapRules.MiniNear;
@@ -331,7 +339,7 @@ namespace Hearth.Client
             float altura = _hud.layout.height, largura = _hud.layout.width;
             if (float.IsNaN(altura) || altura <= 0f) return;
             VisualElement ficha = FichaAberta();
-            bool aberto = GameSettings.MiniOpen;
+            bool aberto = MiniAberto;
             float topo = TopoLivre + 4f;
             if (ficha != null)
             {
