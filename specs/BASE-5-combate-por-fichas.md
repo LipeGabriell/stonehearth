@@ -541,6 +541,45 @@ Números de teste. O atributo Velocidade e os traços somam por cima; ferido, do
 
 **Quando entra:** a base (fase 1) já nasce sabendo responder "onde é perigoso e por onde se sai". Os aldeões passam a usar logo depois da fase 2, com o Rubro nas fichas, porque é a luta que mais marca o chão. É 1 lote.
 
+### 3.16 Papéis na luta: o equipamento e o estado decidem
+
+Pedido do Felipe (26/12): a decisão "tem que levar a conta qual equipamento do aldeão.. alcance, armadura, vida atual dele"; "um poderia ter função de tank e ir pra cima do bixo por ter mais vida, por exemplo, enquanto o curandeiro fica de longe sempre".
+
+O papel sai dos atributos já somados (`FighterStats`: vida, defesa, alcance, dano, passo, cura), e não do nome do ofício. Trocar de arma ou de armadura pode trocar o papel.
+
+| Papel | Quem costuma ser | Onde fica | O que faz |
+| --- | --- | --- | --- |
+| **Linha de frente** | muita vida e defesa: Cavaleiro, Guarda de elmo e escudo, Druida urso | colado no inimigo, entre ele e os outros | chama a atenção, segura o inimigo, vira o bicho para longe do grupo |
+| **Ataque** | bom dano de perto e pouca defesa: Guarda de espada, miliciano de lança, Druida lobo | dos lados e atrás do inimigo | espera a linha de frente chegar, evita a boca e a cauda |
+| **À distância** | alcance de 5 ou mais: Arqueiro, Caçador, funda, Mago | no limite do alcance, em lugar alto se houver, atrás da linha | recua se o inimigo chega; não atira com aliado na frente se a ficha do golpe fere aliado |
+| **Apoio** | Curandeiro, bardo, quem leva atadura | fora do alcance do inimigo e das áreas, com caminho livre até os feridos | nunca vai para cima; busca caído, trata, leva embora |
+
+**A vida atual muda a decisão:**
+
+| Vida | Linha de frente | Ataque e distância | Apoio |
+| --- | --- | --- | --- |
+| acima de 60% | segura | luta | trata |
+| 30% a 60% | segura, mais defensivo; pede troca | recua um passo entre golpes | trata, começando pelo mais ferido |
+| abaixo de 30% | troca com outro da frente, se houver; senão recua | sai da luta e vai até o apoio | sai da luta |
+
+Coragem desloca esses limites, como já faz hoje no recuo. Encurralado ou defendendo alguém caído, ninguém foge.
+
+**Quem o inimigo ataca** passa a considerar uma nota de ameaça: quem está mais perto, quem deu mais dano nos últimos 5 s, e a linha de frente, que soma um bônus. Um monstro esperto (chefe, senhor da guerra, Rubro) pode ter na ficha um critério diferente, como ir atrás do apoio ou do mais ferido; o jogador vê isso no aviso dele.
+
+**Em grupo:** contra um inimigo só, cabem de 1 a 2 na frente, conforme o tamanho dele, e o resto se espalha em volta. Contra vários, cada um da frente segura um. Sem ninguém resistente, o de mais vida assume. Sozinho, cada um luta como der e recua antes.
+
+**Experiência** (tabela de 3.15): o Aprendiz às vezes chega antes da linha de frente ou fica no caminho do arqueiro; de Experiente em diante, respeita o lugar; o Mestre da frente troca com o ferido na hora certa.
+
+**O jogador manda:** a ficha mostra o papel com o motivo ("Linha de frente: 60 de vida, defesa 4,5") e deixa fixar outro. A postura e as ordens diretas valem mais que o papel.
+
+**Inimigos usam o mesmo sistema:** porta-escudo na frente, arqueiro atrás, xamã como apoio.
+
+**Desempenho:** o papel só é refeito quando arma, armadura, estado ou faixa de vida mudam. A posição sai do campo local da seção 6.
+
+**Testes:** Cavaleiro, dois Guardas, dois Arqueiros e um Curandeiro contra um troll: a frente recebe pelo menos 60% dos golpes, os arqueiros ficam a mais de 4 blocos dele e o Curandeiro nunca entra no alcance; tirar a armadura do Cavaleiro passa a frente para outro; o ferido abaixo de 30% sai e volta depois de tratado; o papel fixado pelo jogador é respeitado e vai no save.
+
+**Quando entra:** junto com a esquiva (3.15), depois da fase 2 contra o Rubro, e vale contra orcs a partir da fase 6. São 2 lotes no total com a esquiva.
+
 ---
 
 ## 4. O que não entra
@@ -703,7 +742,7 @@ As esquisitices de 2.4 entram nas cenas de propósito, para o bloco `herdado` se
 | **6. Orcs, vila, máquinas e Mago** | Orcs e soldados como ficha e camadas; balista e catapulta como projétil; lança e muro | Ataque à vila, posto, estrada e acampamento iguais | O dano de `UpdateRaiders`, `HitBystander`, `_aim`, `_engineHit`, `_better`; `War.RaiderAttack` e `RaiderDefense`; `Combat.Attack`, `Defense`, `Raider*`, `Engine*`; `Ballistas` dos dragões; `FireMages.Lance` e `HurtCrossers` | 3 lotes |
 | **7. Faxina e correções** | As diferenças que o Felipe aprovar, um commit por grupo, cada um com a tabela antes e depois | A luta com as correções | O bloco `herdado`, `LegacyCombat`, as cenas de ouro (regravadas uma vez e mantidas como guarda) | 2 lotes |
 
-São **8 fases, 18 lotes**, mais 3 lotes das brigas entre criaturas (3.14) e 1 da esquiva (3.15). Depois delas vêm as mecânicas novas, cada uma com a própria especificação: grande guardião, seis espaços, lendárias e clãs. O grande guardião pode entrar logo depois da Fase 3 se o Felipe quiser vê-lo antes, porque não depende das fases 4 a 7.
+São **8 fases, 18 lotes**, mais 3 lotes das brigas entre criaturas (3.14) e 2 da esquiva e dos papéis na luta (3.15 e 3.16). Depois delas vêm as mecânicas novas, cada uma com a própria especificação: grande guardião, seis espaços, lendárias e clãs. O grande guardião pode entrar logo depois da Fase 3 se o Felipe quiser vê-lo antes, porque não depende das fases 4 a 7.
 
 **Junto com a frente dos orcs.** O ramo muda o cerco, a rota e o lugar do acampamento. Do combate, só mexe em volta da conta. O `Raider.Siege` e o `Siege.cs` dele não são tocados aqui. A Fase 6 só começa com aquele ramo integrado.
 
