@@ -1,0 +1,85 @@
+using Hearth.Voxels.Geo;
+using Unity.Mathematics;
+using UnityEngine;
+
+namespace Hearth.Voxels.Tests
+{
+    /// <summary>A prancha de um mundo da geração nova, com os mesmos cinco painéis de WorldBoard: relevo sombreado, água,
+    /// temperatura, umidade e biomas com os lugares.</summary>
+    public static class GeoBoard
+    {
+        public const int Panels = 5, Gap = 8;
+
+        /// <summary>Os pixels, de baixo para cima, com `side` pixels por painel.</summary>
+        public static Color32[] Paint(GeoWorld w, int side)
+        {
+            int width = Panels * side + (Panels - 1) * Gap;
+            var picture = new Color32[width * side];
+            for (int i = 0; i < picture.Length; i++) picture[i] = new Color32(24, 22, 20, 255);
+            float per = w.Size / (float)side;
+            int Id(int x, int z) => math.clamp(x, 0, w.Size - 1) + math.clamp(z, 0, w.Size - 1) * w.Size;
+            for (int z = 0; z < side; z++)
+            for (int x = 0; x < side; x++)
+            {
+                float2 g = (new float2(x, z) + 0.5f) * per - 0.5f;
+                int i = Id((int)math.round(g.x), (int)math.round(g.y));
+                float h = Smooth(w, g);
+                float e = 0.75f;
+                float slope = (Smooth(w, g + new float2(e, -e)) - Smooth(w, g + new float2(-e, e))) / (2f * e * w.Cell);
+                float light = math.clamp(1f - slope * 1.15f, 0.35f, 1.45f);
+                bool sea = w.Height[i] < 0f, wet = !sea && w.Water[i] > w.Height[i];
+                float3 water = sea ? math.lerp(new float3(.24f, .45f, .66f), new float3(.12f, .24f, .44f), math.saturate(-w.Height[i] / 26f))
+                    : w.River[i] > 0f ? new float3(.16f, .4f, .8f) : new float3(.22f, .52f, .85f);
+                bool any = sea || wet;
+                Put(0, any ? water : Relief(h) * light);
+                Put(1, any ? water : math.lerp(new float3(.94f), Relief(h), .22f) * (0.8f + 0.2f * light));
+                Put(2, any ? water * .85f : Ramp(w.Temperature[i], new float3(.2f, .35f, .85f), new float3(.92f, .92f, .85f), new float3(.85f, .25f, .12f)) * light);
+                Put(3, any ? water * .85f : Ramp(w.Humidity[i], new float3(.78f, .6f, .3f), new float3(.85f, .87f, .75f), new float3(.05f, .45f, .4f)) * light);
+                Put(4, any ? water : Land(w, i, h) * light);
+
+                void Put(int panel, float3 c)
+                {
+                    c = math.saturate(c) * 255f;
+                    picture[panel * (side + Gap) + x + z * width] = new Color32((byte)c.x, (byte)c.y, (byte)c.z, 255);
+                }
+            }
+            return picture;
+        }
+
+        static float Smooth(GeoWorld w, float2 g)
+        {
+            var c = (int2)math.floor(g);
+            float2 f = g - c;
+            float H(int x, int z) => math.max(0f, w.Height[math.clamp(x, 0, w.Size - 1) + math.clamp(z, 0, w.Size - 1) * w.Size]);
+            return math.lerp(math.lerp(H(c.x, c.y), H(c.x + 1, c.y), f.x), math.lerp(H(c.x, c.y + 1), H(c.x + 1, c.y + 1), f.x), f.y);
+        }
+
+        static float3 Relief(float h)
+        {
+            float3 low = new float3(.36f, .56f, .31f), hill = new float3(.72f, .74f, .45f), range = new float3(.58f, .43f, .3f), top = new float3(.9f, .89f, .88f);
+            return h < 26f ? math.lerp(low, hill, h / 26f) : h < 62f ? math.lerp(hill, range, (h - 26f) / 36f) : math.lerp(range, top, math.saturate((h - 62f) / 50f));
+        }
+
+        static float3 Ramp(float v, float3 low, float3 middle, float3 high) =>
+            v < 0.5f ? math.lerp(low, middle, math.saturate(v * 2f)) : math.lerp(middle, high, math.saturate(v * 2f - 1f));
+
+        static float3 Land(GeoWorld w, int i, float h)
+        {
+            var biome = (GeoBiome)w.Biome[i];
+            float3 c = biome == GeoBiome.Desert ? new float3(.9f, .78f, .45f) : biome == GeoBiome.Cold ? new float3(.62f, .8f, .85f)
+                : math.lerp(new float3(.55f, .7f, .33f), new float3(.3f, .56f, .27f), math.saturate((w.Humidity[i] - .3f) / .4f));
+            if (h > 66f) c = math.lerp(c, new float3(.55f), .6f);
+            if (h > 78f && biome == GeoBiome.Cold) c = new float3(.97f, .98f, 1f);
+            return (GeoPlace)w.Place[i] switch
+            {
+                GeoPlace.Crater => new float3(.92f, .3f, .06f),
+                GeoPlace.Volcano => new float3(.24f, .21f, .23f),
+                GeoPlace.Ash => math.lerp(c, new float3(.42f, .4f, .4f), .85f),
+                GeoPlace.Swamp => new float3(.38f, .33f, .19f),
+                GeoPlace.Forest => new float3(.1f, .36f, .19f),
+                GeoPlace.Massif => h > 78f ? new float3(.97f, .98f, 1f) : math.lerp(c, new float3(.72f, .78f, .9f), .55f),
+                _ => c,
+            };
+        }
+    }
+}
