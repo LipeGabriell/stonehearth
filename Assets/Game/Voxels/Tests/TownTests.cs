@@ -95,6 +95,9 @@ namespace Hearth.Voxels.Tests
             Assert.AreEqual(cap.x - 3, Fauna.Get(em, colony, region).Rabbits, "not every day");
             for (int day = 2; day <= 30; day++) Fauna.Day(em, colony, day);
             Assert.AreEqual(cap.x, Fauna.Get(em, colony, region).Rabbits, "back to the cap, never past it");
+            // A nota de uma região já vista sai da memória, e é a mesma.
+            Assert.AreEqual(rating, Fauna.RatingOf(em, region));
+            Assert.AreEqual(rating, Regions.Rate(region, VoxelWorldBootstrap.TerrainContextOf(em), 42).Fauna);
         }
 
         [Test]
