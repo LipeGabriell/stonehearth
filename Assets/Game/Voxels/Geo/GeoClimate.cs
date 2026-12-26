@@ -143,7 +143,7 @@ namespace Hearth.Voxels.Geo
             bool cone = place == GeoPlace.Volcano || place == GeoPlace.Crater || place == GeoPlace.Ash;
 
             // Pedra: onde a encosta é forte, e uns poucos afloramentos em qualquer chão.
-            float stone = math.saturate((slope - 0.85f) / 0.4f) + math.saturate((Plan.Noise(p, 34f, 2, 71f) - 0.62f) / 0.1f) * math.saturate(0.4f + slope * 4f);
+            float stone = math.saturate((slope - 0.85f) / 0.4f) + math.saturate((Plan.Noise(p, 34f, 2, 71f) - 0.68f) / 0.1f) * math.saturate(0.2f + slope * 3f);
             if (cone || place == GeoPlace.Swamp) stone = 0f;
             Rock[i] = (byte)(255f * math.saturate(stone));
 

@@ -73,13 +73,15 @@ namespace Hearth.Voxels.Tests
             rig.HoldHeight = true;
             EntityManager em = World.DefaultGameObjectInjectionWorld.EntityManager;
             TerrainContext ctx = VoxelWorldBootstrap.TerrainContextOf(em);
+            bool first = true;
             foreach (Spot s in Spots(ctx))
             {
                 int2 c = (int2)math.floor(s.At);
                 TerrainColumn ground = TerrainGenerator.Column(c.x, c.y, ctx);
                 rig.JumpTo(new Vector3(s.At.x, math.max(ground.Surface, ground.HasWater ? ground.WaterTop : ground.Surface) + 1f, s.At.y));
                 rig.SetView(s.Yaw, s.Pitch, s.Distance);
-                yield return new WaitForSecondsRealtime(14f);
+                yield return new WaitForSecondsRealtime(first ? 45f : 14f); // a primeira ainda carrega o mundo em volta
+                first = false;
                 DevControls.SetHour(10f);
                 yield return Capture($"{seed}-{s.Name}-{(style == TerrainStyles.Geo ? "nova" : "hoje")}.png");
             }
@@ -124,13 +126,24 @@ namespace Hearth.Voxels.Tests
                 return n >= 7 && m >= 7;
             }
 
+            // Para o meio de uma região.
+            float2 Toward(int x, int z, Func<TerrainColumn, bool> inside)
+            {
+                float2 sum = 0f;
+                int n = 0;
+                for (int dz = -60; dz <= 60; dz += 3)
+                for (int dx = -60; dx <= 60; dx += 3)
+                    if (inside(At(x + dx, z + dz))) { sum += new float2(dx, dz); n++; }
+                return n == 0 ? new float2(1f, 0f) : math.normalizesafe(sum / n, new float2(1f, 0f));
+            }
+
             int top = 0;
             for (int i = 0; i < g.Length; i++) if (g[i].Volcano == 0 && g[i].Surface > g[top].Surface) top = i;
             float2 peak = new float2(top % count.x, top / count.x) * Step, from = math.normalizesafe(home - peak);
             spots.Add(new Spot { Name = "3-serra", At = peak + from * 90f, Yaw = math.degrees(math.atan2(-from.x, -from.y)), Pitch = 16f, Distance = 150f });
-            bool Sea(TerrainColumn c) => c.HasWater && c.WaterTop <= WorldMap.SeaWaterTop && c.Surface < WorldMap.SeaLevel;
+            bool Sea(TerrainColumn c) => c.HasWater && c.WaterTop <= WorldMap.SeaWaterTop && c.Surface < WorldMap.SeaLevel - 5;
             bool Dry(TerrainColumn c) => !c.HasWater;
-            Nearest("4-costa", (x, z) => Edge(x, z, Sea, Dry), 26f, 110f, Along);
+            Nearest("4-costa", (x, z) => Edge(x, z, c => c.HasWater && c.WaterTop <= WorldMap.SeaWaterTop, Dry) && (Sea(At(x + 12, z)) || Sea(At(x - 12, z)) || Sea(At(x, z + 12)) || Sea(At(x, z - 12))), 26f, 110f, Along);
             Nearest("5-cachoeira", (x, z) =>
             {
                 TerrainColumn c = At(x, z);
@@ -138,22 +151,48 @@ namespace Hearth.Voxels.Tests
                 for (int k = 0; k < 4; k++)
                 {
                     TerrainColumn o = At(x + (k == 0 ? 1 : k == 1 ? -1 : 0), z + (k == 2 ? 1 : k == 3 ? -1 : 0));
-                    if (o.HasWater && c.WaterTop - o.WaterTop >= 5) return true;
+                    if (o.HasWater && c.WaterTop - o.WaterTop >= 4) return true;
                 }
                 return false;
             }, 24f, 60f, Uphill);
+            // No mundo novo os blocos estão à mão: a queda mais alta, com um pouco de peso para a mais perto.
+            if (ctx.Map.Blocks.Made)
+            {
+                Geo.GeoBlocks b = ctx.Map.Blocks;
+                float score = 0f;
+                float2 at = default, to = default;
+                for (int z = 40; z < b.Side - 40; z++)
+                for (int x = 40; x < b.Side - 40; x++)
+                {
+                    int i = x + z * b.Side;
+                    if (b.Water[i] <= b.Ground[i]) continue;
+                    for (int k = 0; k < 4; k++)
+                    {
+                        int2 way = k == 0 ? new int2(1, 0) : k == 1 ? new int2(-1, 0) : k == 2 ? new int2(0, 1) : new int2(0, -1);
+                        int j = i + way.x + way.y * b.Side;
+                        if (b.Water[j] <= b.Ground[j]) continue;
+                        float value = (b.Water[i] - b.Water[j]) - math.distance(new float2(x, z), home) / 150f;
+                        if (b.Water[i] - b.Water[j] < 4 || value + 100f <= score) continue;
+                        score = value + 100f;
+                        at = new float2(x, z);
+                        to = -(float2)way; // olhando rio acima, de frente para a queda
+                    }
+                }
+                spots.RemoveAll(s => s.Name == "5-cachoeira");
+                if (score > 0f) spots.Add(new Spot { Name = "5-cachoeira", At = at, Yaw = math.degrees(math.atan2(to.x, to.y)) + 20f, Pitch = 28f, Distance = 55f });
+            }
             Nearest("6-rio-e-vau", (x, z) =>
             {
                 TerrainColumn c = At(x, z);
                 if (!c.HasWater || Sea(c) || !At(x + 1, z).HasWater && !At(x, z + 1).HasWater) return false;
                 return !ctx.Map.Blocks.Made || (ctx.Map.Blocks.Cover[ctx.Map.Blocks.Index(new int2(x, z) * Step)] & Geo.GeoBlocks.Ford) != 0;
             }, 30f, 60f, Along);
-            Nearest("7-borda-frio", (x, z) => Edge(x, z, c => c.Biome == Biome.Cold && !c.HasWater, c => c.Biome == Biome.Temperate && !c.HasWater), 28f, 120f, Uphill);
-            Nearest("8-borda-deserto", (x, z) => Edge(x, z, c => c.Biome == Biome.Desert && !c.HasWater, c => c.Biome == Biome.Temperate && !c.HasWater), 28f, 120f, Uphill);
+            Nearest("7-borda-frio", (x, z) => Edge(x, z, c => c.Biome == Biome.Cold && !c.HasWater, c => c.Biome == Biome.Temperate && !c.HasWater), 28f, 120f, (x, z) => Toward(x, z, c => c.Biome == Biome.Cold));
+            Nearest("8-borda-deserto", (x, z) => Edge(x, z, c => c.Biome == Biome.Desert && !c.HasWater, c => c.Biome == Biome.Temperate && !c.HasWater), 28f, 120f, (x, z) => Toward(x, z, c => c.Biome == Biome.Desert));
             Nearest("9-deserto", (x, z) => Edge(x, z, c => c.Biome == Biome.Desert && !c.HasWater, c => c.Biome == Biome.Desert) && At(x + 14, z).Biome == Biome.Desert && At(x - 14, z).Biome == Biome.Desert && At(x, z + 14).Biome == Biome.Desert && At(x, z - 14).Biome == Biome.Desert, 22f, 90f, Along);
-            Nearest("10-borda-pantano", (x, z) => Edge(x, z, c => c.Swamp != 0, c => c.Swamp == 0 && !c.HasWater), 30f, 100f, Uphill);
-            Nearest("11-borda-floresta", (x, z) => Edge(x, z, c => c.Mossy, c => !c.Mossy && !c.HasWater), 30f, 110f, Uphill);
-            Nearest("12-vulcao", (x, z) => Edge(x, z, c => c.Volcano == VolcanoShape.Ring, c => c.Volcano == 0 && !c.HasWater), 18f, 170f, Uphill);
+            Nearest("10-borda-pantano", (x, z) => Edge(x, z, c => c.Swamp != 0, c => c.Swamp == 0 && !c.HasWater), 30f, 100f, (x, z) => Toward(x, z, c => c.Swamp != 0));
+            Nearest("11-borda-floresta", (x, z) => Edge(x, z, c => c.Mossy, c => !c.Mossy && !c.HasWater), 30f, 110f, (x, z) => Toward(x, z, c => c.Mossy));
+            Nearest("12-vulcao", (x, z) => Edge(x, z, c => c.Volcano == VolcanoShape.Ring, c => c.Volcano == 0 && !c.HasWater), 16f, 190f, (x, z) => Toward(x, z, c => c.Volcano >= VolcanoShape.Cone));
             return spots;
         }
 

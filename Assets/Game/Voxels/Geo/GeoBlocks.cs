@@ -117,7 +117,7 @@ namespace Hearth.Voxels.Geo
             if (h <= 0f) return 0;
             int k = Find(h), lo = Band(k), hi = Band(k + 1);
             float f = (h - lo) / (hi - lo);
-            if (hi - lo > 6) return f < 0.93f ? lo : hi;
+            if (hi - lo > 3) return f < 0.93f ? lo : hi;
             return f < RiverFrom ? lo : lo + (int)math.floor((f - RiverFrom) / (1f - RiverFrom) * (hi - lo));
         }
     }
@@ -297,6 +297,8 @@ namespace Hearth.Voxels.Geo
 
         /// <summary>De altura acima do mar para a altura do mundo.</summary>
         const int Sea = WorldMap.SeaLevel;
+        /// <summary>De que altura para cima a serra tem lascas, e até quantos blocos.</summary>
+        const float CragFrom = 12f, CragMost = 11f;
 
         int Id(int2 c) { c = math.clamp(c, 0, Size - 1); return c.x + c.y * Size; }
 
@@ -326,7 +328,9 @@ namespace Hearth.Voxels.Geo
             int cell = Id((int2)(p / Cell));
             // Biomas e lugares se misturam numa faixa: a célula lida é sorteada em volta, por manchinhas de poucos blocos.
             uint speck = math.hash(new int3(column / 2, (int)Plan.Seed));
-            float2 stray = Plan.Warp(p, 22f, 7f, 2, 83f) + new float2((speck & 255u) / 255f - 0.5f, ((speck >> 8) & 255u) / 255f - 0.5f) * 9f;
+            float2 stray = Plan.Warp(p, 26f, 10f, 3, 83f);
+            int bare = Id((int2)((p + stray) / Cell)); // a pedra tem contorno limpo
+            stray += new float2((speck & 255u) / 255f - 0.5f, ((speck >> 8) & 255u) / 255f - 0.5f) * 4f;
             int mixed = Id((int2)((p + stray) / Cell));
             var place = (GeoPlace)PlaceAt[mixed];
             var biome = (GeoBiome)BiomeAt[mixed];
@@ -336,6 +340,8 @@ namespace Hearth.Voxels.Geo
             ushort flags = 0;
             float salt = Salt[cell];
             sbyte edge = Edge[i];
+            // Lascas e contrafortes na serra: sem eles um pico liso vira uma pilha de discos.
+            if (h > CragFrom && edge > 3) h += Plan.Noise(q, 30f, 3, 93f) * math.min(CragMost, (h - CragFrom) * 0.35f) * math.saturate((edge - 3) / 8f) * math.saturate(slope * 2.5f);
             bool cone = (GeoPlace)PlaceAt[cell] == GeoPlace.Volcano || (GeoPlace)PlaceAt[cell] == GeoPlace.Crater;
 
             if (h < 0f)
@@ -401,10 +407,10 @@ namespace Hearth.Voxels.Geo
                     // Praia: chão baixo e manso junto do mar. Onde a terra chega alta é falésia, sem areia.
                     if (salt < 15f + 9f * Plan.Noise(p, 40f, 2, 89f) && ground <= Sea + 2 && slope < 0.25f) flags |= GeoBlocks.Beach;
                     // Pedra: afloramento na encosta e pedregulhos no campo.
-                    if (!cone && Rock[mixed] > 110)
+                    if (!cone && Rock[bare] > 110)
                     {
                         flags |= GeoBlocks.Rock;
-                        if (slope < 0.35f && Plan.Noise(p, 7f, 1, 90f) > 0.05f) { ground += Plan.Noise(p, 9f, 1, 91f) > 0.25f ? 2 : 1; flags |= GeoBlocks.Stone; }
+                        if (slope < 0.35f && !sand && Plan.Noise(p, 9f, 1, 90f) > 0.3f) { ground += Plan.Noise(p, 9f, 1, 91f) > 0.25f ? 2 : 1; flags |= GeoBlocks.Stone; }
                     }
                 }
             }
