@@ -144,6 +144,21 @@ namespace Hearth.Voxels.Tests
             UnityEngine.Object.DestroyImmediate(picture);
         }
 
+        /// <summary>Medida: a memória que o mapa pronto ocupa e o tempo de fazê-lo, no relevo de hoje e na geração nova.</summary>
+        [Test, Timeout(LongTest)]
+        public void AWorld_TimeAndMemory([Values(WorldSize.Small, WorldSize.Medium, WorldSize.Large)] WorldSize size)
+        {
+            foreach (byte style in new[] { TerrainStyles.Highlands, TerrainStyles.Geo })
+            {
+                var side = new int2(WorldSizes.Side(size));
+                long before = UnityEngine.Profiling.Profiler.GetTotalAllocatedMemoryLong();
+                var map = WorldMap.Create(12, side, Allocator.Persistent, TerrainGenerator.CurrentVersion, style);
+                long after = UnityEngine.Profiling.Profiler.GetTotalAllocatedMemoryLong();
+                Debug.Log($"[Geo] {size}, {(style == TerrainStyles.Geo ? "geração nova" : "hoje")}: {(after - before) / (1024f * 1024f):F1} MB; {WorldMapTimes.Last}");
+                map.Dispose();
+            }
+        }
+
         /// <summary>Seis sementes por prancha: em cada linha, o relevo, os biomas e o berço já em blocos.</summary>
         [Test, Timeout(LongTest)]
         public void Board_SixWorlds([Values(WorldSize.Small, WorldSize.Medium, WorldSize.Large)] WorldSize size)

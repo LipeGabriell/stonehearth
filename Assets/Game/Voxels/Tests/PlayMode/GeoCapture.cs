@@ -62,6 +62,7 @@ namespace Hearth.Voxels.Tests
             for (int i = 0; i < 12000 && !GameBootstrap.Playing; i++) yield return null;
             Assert.IsTrue(GameBootstrap.Playing, "o jogo começou");
             Debug.Log($"[GeoCapture] mundo {seed} relevo {style}: {WorldMapTimes.Last}; {Geo.GeoDraft.Times}");
+            Debug.Log($"[GeoCapture] memória {seed} {(style == TerrainStyles.Geo ? "nova" : "hoje")}: {UnityEngine.Profiling.Profiler.GetTotalAllocatedMemoryLong() / (1024 * 1024)} MB");
             GameSettings.ViewDistance = 3;
             GameSettings.Clouds = false;
             Camera cam = Camera.main;
@@ -83,6 +84,11 @@ namespace Hearth.Voxels.Tests
                 yield return new WaitForSecondsRealtime(first ? 50f : 28f); // a primeira ainda carrega o mundo em volta
                 first = false;
                 DevControls.SetHour(10f);
+                // O quadro médio e o pior de 3 s, com a vista já carregada.
+                float slow = 0f, start = Time.realtimeSinceStartup;
+                int frames = 0;
+                while (Time.realtimeSinceStartup - start < 3f) { yield return null; frames++; slow = math.max(slow, Time.unscaledDeltaTime); }
+                Debug.Log($"[GeoCapture] quadro {seed} {(style == TerrainStyles.Geo ? "nova" : "hoje")} {s.Name}: {(Time.realtimeSinceStartup - start) * 1000f / frames:F1} ms em média, {slow * 1000f:F1} o pior");
                 yield return Capture($"{seed}-{s.Name}-{(style == TerrainStyles.Geo ? "nova" : "hoje")}.png");
             }
         }
