@@ -874,6 +874,7 @@ namespace Hearth.Client
             _hud.style.display = DisplayStyle.Flex;
             ToolController.Instance?.SetTool(Tool.Select);
             ResetBulletins();
+            LimparMapa(); // EXTRA-4
         }
 
         // ------------------------------------------------------------------ HUD

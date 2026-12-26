@@ -126,6 +126,27 @@ namespace Hearth.Client
             return c;
         }
 
+        /// <summary>Uma partida nova (ou carregada): nada do mapa da anterior fica (as entidades dela não valem aqui).</summary>
+        void LimparMapa()
+        {
+            FecharGrupo();
+            _seguirGrupo = null;
+            _seguindoGrupo = _marcaSobre = Entity.Null;
+            _mapaEscolha = null;
+            _mapaCentro = new float2(float.NaN);
+            _mapaZoom = 0;
+            _marcas.Clear();
+            _marcasEm = _miniLugarEm = 0f;
+            _miniEm = new int2(int.MinValue);
+            _miniVersao = _mapaVersao = -1;
+        }
+
+        void OnDestroy()
+        {
+            _miniImagem?.Soltar();
+            _mapaImagem?.Soltar();
+        }
+
         // ------------------------------------------------------------------ ações
 
         /// <summary>Recolhe (só o cabeçalho) ou abre; a escolha fica nas opções.</summary>
