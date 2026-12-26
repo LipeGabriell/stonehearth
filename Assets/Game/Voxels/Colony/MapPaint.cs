@@ -416,46 +416,60 @@ namespace Hearth.Village
         public float BlocksPerPoint;
         public int Width, Height;
         public Color32 Covered, CoveredOther, Outside;
-        [WriteOnly] public NativeArray<Color32> Picture;
+        public NativeArray<Color32> Picture;
 
         public void Execute()
         {
             float cells = BlocksPerPoint / MapRules.PaintCell;
             int span = math.max(1, (int)math.round(cells));
+            int rowBefore = int.MinValue;
             for (int y = 0; y < Height; y++)
-            for (int x = 0; x < Width; x++)
             {
-                float2 at = (Origin + new float2(x, y) * BlocksPerPoint) / MapRules.PaintCell;
-                int2 first = (int2)math.floor(at + 1e-3f);
-                float3 sum = 0f;
-                int seen = 0;
-                for (int dz = 0; dz < span; dz++)
-                for (int dx = 0; dx < span; dx++)
+                int row = (int)math.floor((Origin.y + y * BlocksPerPoint) / MapRules.PaintCell + 1e-3f);
+                // De perto, uma célula ocupa vários pontos: a linha igual à de baixo é copiada, e a célula repetida, também.
+                if (row == rowBefore)
                 {
-                    int2 c = first + new int2(dx, dz);
-                    if (math.any(c < 0) || math.any(c >= Size)) continue;
-                    ushort paint = Cells[c.x + c.y * Size.x];
-                    if (paint == 0) continue;
-                    int block = paint & 255;
-                    float height = (paint >> 8) * 2 - 256;
-                    float light = block == BlockIds.Water ? 0.92f : 0.74f + 0.4f * math.saturate((height - WorldMap.SeaLevel) / 90f);
-                    sum += (block < Colours.Length ? Colours[block] : new float3(0.5f)) * light;
-                    seen++;
+                    NativeArray<Color32>.Copy(Picture, (y - 1) * Width, Picture, y * Width, Width);
+                    continue;
                 }
-                Color32 colour;
-                if (seen > 0)
+                rowBefore = row;
+                int columnBefore = int.MinValue;
+                Color32 last = default;
+                for (int x = 0; x < Width; x++)
                 {
-                    float3 c = math.saturate(sum / seen) * 255f;
-                    colour = new Color32((byte)c.x, (byte)c.y, (byte)c.z, 255);
+                    int column = (int)math.floor((Origin.x + x * BlocksPerPoint) / MapRules.PaintCell + 1e-3f);
+                    if (column != columnBefore) { columnBefore = column; last = Colour(new int2(column, row), span); }
+                    Picture[x + y * Width] = last;
                 }
-                else if (math.any(first < 0) || math.any(first >= Size)) colour = Outside;
-                else
-                {
-                    int2 region = first * MapRules.PaintCell / Regions.Size;
-                    colour = ((region.x + region.y) & 1) == 0 ? Covered : CoveredOther;
-                }
-                Picture[x + y * Width] = colour;
             }
+        }
+
+        /// <summary>A cor de um quadrado de células: a média das vistas; nenhuma vista, a de coberto.</summary>
+        Color32 Colour(int2 first, int span)
+        {
+            float3 sum = 0f;
+            int seen = 0;
+            for (int dz = 0; dz < span; dz++)
+            for (int dx = 0; dx < span; dx++)
+            {
+                int2 c = first + new int2(dx, dz);
+                if (math.any(c < 0) || math.any(c >= Size)) continue;
+                ushort paint = Cells[c.x + c.y * Size.x];
+                if (paint == 0) continue;
+                int block = paint & 255;
+                float height = (paint >> 8) * 2 - 256;
+                float light = block == BlockIds.Water ? 0.92f : 0.74f + 0.4f * math.saturate((height - WorldMap.SeaLevel) / 90f);
+                sum += (block < Colours.Length ? Colours[block] : new float3(0.5f)) * light;
+                seen++;
+            }
+            if (seen > 0)
+            {
+                float3 c = math.saturate(sum / seen) * 255f;
+                return new Color32((byte)c.x, (byte)c.y, (byte)c.z, 255);
+            }
+            if (math.any(first < 0) || math.any(first >= Size)) return Outside;
+            int2 region = first * MapRules.PaintCell / Regions.Size;
+            return ((region.x + region.y) & 1) == 0 ? Covered : CoveredOther;
         }
     }
 }

@@ -31,6 +31,9 @@ namespace Hearth.Client
         MapaImagem _mapaImagem;
         readonly List<Pino> _mapaPinos = new List<Pino>();
         readonly List<Rect> _mapaOcupado = new List<Rect>();
+        /// <summary>Do ponto exato ao pino que não coube junto dele.</summary>
+        readonly List<(Vector2 De, Vector2 Ate, Color Cor)> _mapaFios = new List<(Vector2, Vector2, Color)>();
+        static readonly float[] s_distancias = { 7f, 34f, 62f, 90f };
         /// <summary>0: a grade de regiões; depois, as escalas que valem.</summary>
         int _mapaZoom, _mapaVersao = -1;
         float2 _mapaCentro = new float2(float.NaN);
@@ -119,7 +122,20 @@ namespace Hearth.Client
             _mapaAreas = Camada(_mapa);
             _mapaAreas.generateVisualContent += ctx => DesenharAreas(ctx.painter2D);
             _mapaTraco = Camada(_mapa);
-            _mapaTraco.generateVisualContent += ctx => DesenharRotas(ctx, MapaPonto, 3f, todas: true);
+            _mapaTraco.generateVisualContent += ctx =>
+            {
+                DesenharRotas(ctx, MapaPonto, 3f, todas: true);
+                Painter2D p = ctx.painter2D;
+                foreach ((Vector2 de, Vector2 ate, Color cor) in _mapaFios)
+                {
+                    p.strokeColor = cor;
+                    p.lineWidth = 2f;
+                    p.BeginPath();
+                    p.MoveTo(de);
+                    p.LineTo(ate);
+                    p.Stroke();
+                }
+            };
             _mapa.RegisterCallback<WheelEvent>(e =>
             {
                 MapaZoom(e.delta.y < 0f ? 1 : -1, MapaMundo(e.localMousePosition));
@@ -310,7 +326,8 @@ namespace Hearth.Client
 
         /// <summary>
         /// Os pinos do mapa grande, a cada releitura: cada um com o texto ao lado do seu ponto (à direita, à
-        /// esquerda, acima ou abaixo, onde não cubra outro); sem lugar, só o ícone, com o texto na dica.
+        /// esquerda, acima ou abaixo, onde não cubra outro; sem lugar perto, mais longe, com um fio até o ponto);
+        /// sem lugar nenhum, só o ícone, com o texto na dica.
         /// </summary>
         void PorPinosDoMapa()
         {
@@ -319,6 +336,7 @@ namespace Hearth.Client
             Escolher(_mapaCentro, _pinosEscolhidos);
             for (int i = 0; i < _marcas.Count; i++) if (_marcas[i].Kind == PinKind.Known) _pinosEscolhidos.Add(i);
             _mapaOcupado.Clear();
+            _mapaFios.Clear();
             int n = 0;
             // Primeiro o que não pode perder o nome: a vila e os grupos dela.
             foreach (bool antes in new[] { true, false })
@@ -341,7 +359,7 @@ namespace Hearth.Client
 
         void PorNoMapa(Pino pino, Vector2 p)
         {
-            const float Icone = 18f, Margem = 4f, Longe = 7f;
+            const float Icone = 18f, Margem = 4f;
             string texto = pino.Rotulo ?? "";
             float so = Icone + 2f * Margem + 4f, largura = so;
             if (texto.Length > 0)
@@ -351,28 +369,37 @@ namespace Hearth.Client
                 largura += Margem + (medida > 1f ? medida : texto.Length * 6.8f) + 3f;
             }
             float alto = MapaPino;
-            Rect Caixa(float x, float y, float w) => new Rect(x, y, w, alto);
-            var lugares = new[]
+            bool Livre(Rect r)
             {
-                Caixa(p.x + Longe, p.y - alto * 0.5f, largura), Caixa(p.x - Longe - largura, p.y - alto * 0.5f, largura),
-                Caixa(p.x - largura * 0.5f, p.y - Longe - alto, largura), Caixa(p.x - largura * 0.5f, p.y + Longe, largura),
-                Caixa(p.x + Longe, p.y - Longe - alto, largura), Caixa(p.x + Longe, p.y + Longe, largura),
-                Caixa(p.x - Longe - largura, p.y - Longe - alto, largura), Caixa(p.x - Longe - largura, p.y + Longe, largura),
-            };
-            Rect lugar = default;
-            bool achou = false;
-            foreach (Rect r in lugares)
-            {
-                if (r.xMin < 0f || r.yMin < 0f || r.xMax > MapaLargura || r.yMax > MapaAltura) continue;
-                bool livre = true;
-                foreach (Rect o in _mapaOcupado) if (o.Overlaps(r)) { livre = false; break; }
-                if (!livre) continue;
-                lugar = r;
-                achou = true;
-                break;
+                if (r.xMin < 0f || r.yMin < 0f || r.xMax > MapaLargura || r.yMax > MapaAltura) return false;
+                foreach (Rect o in _mapaOcupado) if (o.Overlaps(r)) return false;
+                return true;
             }
-            bool nome = achou && texto.Length > 0;
-            if (!achou) lugar = Caixa(Mathf.Clamp(p.x - so * 0.5f, 0f, MapaLargura - so), Mathf.Clamp(p.y - alto * 0.5f, 0f, MapaAltura - alto), so);
+            // Em volta do ponto, cada vez mais longe: à direita, à esquerda, acima, abaixo e nos cantos.
+            bool Achar(float w, out Rect r, out bool longe)
+            {
+                longe = false;
+                foreach (float d in s_distancias)
+                {
+                    longe = d > s_distancias[0];
+                    for (int i = 0; i < 8; i++)
+                    {
+                        float x = i is 2 or 3 ? p.x - w * 0.5f : i is 0 or 4 or 5 ? p.x + d : p.x - d - w;
+                        float y = i is 0 or 1 ? p.y - alto * 0.5f : i is 2 or 4 or 6 ? p.y - d - alto : p.y + d;
+                        r = new Rect(x, y, w, alto);
+                        if (Livre(r)) return true;
+                    }
+                }
+                r = default;
+                return false;
+            }
+            bool nome = Achar(largura, out Rect lugar, out bool fio) && texto.Length > 0;
+            if (!nome && !Achar(so, out lugar, out fio))
+            {
+                lugar = new Rect(Mathf.Clamp(p.x - so * 0.5f, 0f, MapaLargura - so), Mathf.Clamp(p.y - alto * 0.5f, 0f, MapaAltura - alto), so, alto);
+                fio = false;
+            }
+            if (fio) _mapaFios.Add((p, new Vector2(Mathf.Clamp(p.x, lugar.xMin, lugar.xMax), Mathf.Clamp(p.y, lugar.yMin, lugar.yMax)), CorDaMarca(pino.Marca)));
             if (nome && pino.Texto.parent == null) pino.Raiz.Add(pino.Texto);
             else if (!nome && pino.Texto.parent != null) pino.Texto.RemoveFromHierarchy();
             pino.Raiz.style.width = lugar.width;
@@ -459,7 +486,7 @@ namespace Hearth.Client
             lado.Add(cartao);
             if (m.Kind is PinKind.Group or PinKind.Cart)
             {
-                ConteudoDoGrupo(cartao, m.Target);
+                ConteudoDoGrupo(cartao, m.Target, RenderWindow);
                 RodapeDoGrupo(cartao, m.Target, RenderWindow);
                 return;
             }

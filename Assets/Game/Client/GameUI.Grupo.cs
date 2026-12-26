@@ -114,10 +114,11 @@ namespace Hearth.Client
             icone.Add(DesenhoDaMarca(marca, 36f));
             Vector2 rolagem = _grupoCorpo.scrollOffset;
             _grupoCorpo.Clear();
-            ConteudoDoGrupo(_grupoCorpo, _grupo);
+            System.Action refazer = () => { _grupoPreso = false; RefreshGrupo(); };
+            ConteudoDoGrupo(_grupoCorpo, _grupo, refazer);
             _grupoCorpo.scrollOffset = rolagem;
             _grupoPe.Clear();
-            RodapeDoGrupo(_grupoPe, _grupo, () => { _grupoPreso = false; RefreshGrupo(); });
+            RodapeDoGrupo(_grupoPe, _grupo, refazer);
         }
 
         static double Agora => Em.GetComponentData<WorldTime>(Colony.Ensure(Em)).Seconds;
@@ -131,13 +132,13 @@ namespace Hearth.Client
             {
                 PinTask.Cart => "Carroça", PinTask.Expedition => "Expedição", PinTask.Works => "Frente de obra", PinTask.Assault => "Grupo de ataque",
                 PinTask.Help => "Ajuda", PinTask.Rescue => "Socorro", PinTask.Embassy => "Emissário", PinTask.Tribute => "Tributo", PinTask.Move => "Mudança",
-                _ => "Grupo de volta",
+                PinTask.Home => "Grupo de volta", _ => "Grupo",
             };
         }
 
         // ------------------------------------------------------------------ o que ela mostra
 
-        void ConteudoDoGrupo(VisualElement corpo, Entity alvo)
+        void ConteudoDoGrupo(VisualElement corpo, Entity alvo, System.Action refazer)
         {
             if (Em.HasComponent<Cart>(alvo)) { ConteudoDaCarroca(corpo, alvo); return; }
             EntityManager em = Em;
@@ -160,6 +161,9 @@ namespace Hearth.Client
             }
             if (Ambushes.RouteKnown(em, em.GetBuffer<TravelStep>(alvo))) Etiqueta(Cozy.Chip("trecho conhecido", Cozy.ChipKind.Bad));
             corpo.Add(estado);
+            // Chamando de volta, as escolhas vêm antes de tudo (o pé só confirma): com o minimapa em cima, a ficha é baixa.
+            bool chamando = _chamando == alvo && Recalls.Blocked(em, alvo) == RecallBlock.None;
+            if (chamando) EscolhasDaVolta(corpo, alvo, refazer);
 
             // De onde, quanto andou, para onde.
             var caminho = Cozy.Row(0);
@@ -173,7 +177,7 @@ namespace Hearth.Client
             caminho.Add(ate);
             corpo.Add(caminho);
 
-            if (t.State == TravelState.Meeting) LadosDaLuta(corpo, alvo);
+            if (t.State == TravelState.Meeting && !chamando) LadosDaLuta(corpo, alvo);
 
             // Quem vai.
             Entity condutor = em.HasComponent<TravelCart>(alvo) ? em.GetComponentData<TravelCart>(alvo).Driver : Entity.Null;
@@ -337,7 +341,7 @@ namespace Hearth.Client
                 return;
             }
             RecallBlock bloqueio = Recalls.Blocked(em, alvo);
-            if (_chamando == alvo && bloqueio == RecallBlock.None) { EscolhasDaVolta(pe, alvo, refazer); return; }
+            if (_chamando == alvo && bloqueio == RecallBlock.None) { ConfirmarVolta(pe, alvo, refazer); return; }
 
             bool depois = Recalls.AfterFight(em, alvo);
             if (bloqueio == RecallBlock.None && !depois)
@@ -379,8 +383,8 @@ namespace Hearth.Client
             VisualElement e = Cozy.Cartao(8f, marcada);
             e.style.flexDirection = FlexDirection.Row;
             e.style.alignItems = Align.Center;
-            e.style.marginBottom = 5;
-            e.style.minHeight = 40;
+            e.style.marginBottom = 4;
+            e.style.minHeight = 36;
             var ponto = new VisualElement { pickingMode = PickingMode.Ignore };
             ponto.style.width = ponto.style.height = 12;
             ponto.style.flexShrink = 0;
@@ -434,7 +438,7 @@ namespace Hearth.Client
                 if (f.Piles > 0) perdas.Add(f.Piles == 1 ? "1 pilha fica" : $"{f.Piles} pilhas ficam");
                 VisualElement ja = Opcao("Agora", perdas.Count > 0 ? string.Join(" · ", perdas) : "ninguém fica", _voltaJa, () => { _voltaJa = true; refazer(); }, ruim: perdas.Count > 0);
                 ja.name = "volta-ja";
-                ja.style.marginBottom = 10;
+                ja.style.marginBottom = 8;
                 pe.Add(ja);
             }
             VisualElement mesma = Opcao("Mesma rota", Routes.Hours(_volta.Same), !_voltaRapida, () => { _voltaRapida = false; refazer(); });
@@ -455,6 +459,11 @@ namespace Hearth.Client
                 rapida.name = "volta-rapida";
                 pe.Add(rapida);
             }
+            pe[pe.childCount - 1].style.marginBottom = 12;
+        }
+
+        void ConfirmarVolta(VisualElement pe, Entity grupo, System.Action refazer)
+        {
             var botoes = Cozy.Row(0);
             botoes.style.marginTop = 6;
             botoes.style.marginBottom = 0;

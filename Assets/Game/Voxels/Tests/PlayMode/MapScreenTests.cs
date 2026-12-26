@@ -289,8 +289,9 @@ namespace Hearth.Voxels.Tests
             GameUI.MapaQuadros = 0;
             Vector3 at = Rig.Focus;
             System.Array.Clear(GameUI.MapaPartes, 0, 4);
+            MapaImagem.JobMs = 0;
             for (int i = 0; i < 300; i++) { Rig.JumpTo(at + new Vector3(i * 0.5f, 0, 0)); yield return null; }
-            Debug.Log($"[Medida] EXTRA-4: minimapa e pinos por quadro: {still:0.000} ms parado, {GameUI.MapaMs / GameUI.MapaQuadros:0.000} ms com a câmera andando (somas em {GameUI.MapaQuadros} quadros: pinos {GameUI.MapaPartes[0]:0.0}, lugar {GameUI.MapaPartes[1]:0.0}, imagem {GameUI.MapaPartes[2]:0.0} em {GameUI.MapaPartes[3]:0} vezes)");
+            Debug.Log($"[Medida] EXTRA-4: minimapa e pinos por quadro: {still:0.000} ms parado, {GameUI.MapaMs / GameUI.MapaQuadros:0.000} ms com a câmera andando (somas em {GameUI.MapaQuadros} quadros: pinos {GameUI.MapaPartes[0]:0.0}, lugar {GameUI.MapaPartes[1]:0.0}, imagem {GameUI.MapaPartes[2]:0.0} em {GameUI.MapaPartes[3]:0} vezes, das quais o job {MapaImagem.JobMs:0.0})");
             Assert.Less(still, 0.2, "ms a frame, on average");
         }
 

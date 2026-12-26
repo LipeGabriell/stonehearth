@@ -158,7 +158,10 @@ namespace Hearth.Village
             foreach (TravelMember m in em.GetBuffer<TravelMember>(g, true)) if (em.Exists(m.Member) && em.HasComponent<PostRelief>(m.Member)) return PinTask.Help;
             foreach (TravelMember m in em.GetBuffer<TravelMember>(g, true)) if (em.Exists(m.Member) && Outposts.Moving(em, m.Member)) return PinTask.Move;
             if (byGame) return PinTask.Cart; // quem foi buscar a carroça parada
-            return PinTask.Assault; // lutadores mandados a um ponto (cortar o caminho do clã, atacar o acampamento dele)
+            // Lutadores mandados a um ponto (cortar o caminho do clã, atacar o acampamento dele); os outros são quem
+            // largou a carroça numa luta e volta a pé.
+            foreach (TravelMember m in em.GetBuffer<TravelMember>(g, true)) if (em.Exists(m.Member) && Combat.Fighter(em, m.Member)) return PinTask.Assault;
+            return PinTask.None;
         }
 
         public static PinState StateOf(EntityManager em, Entity g, in TravelGroup t, double now, out PinStop stop)

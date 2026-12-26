@@ -371,6 +371,7 @@ namespace Hearth.Client
             if (_espacoNoAlto == abrir || _colunaDoRelogio == null) return;
             _espacoNoAlto = abrir;
             for (int i = 1; i < _colunaDoRelogio.childCount; i++) _colunaDoRelogio[i].style.marginRight = abrir ? MiniLargura - 4f : 0f;
+            _layerLabel.style.width = abrir ? 84 : 112; // cabe à direita do aviso de perigo, que fica no meio
         }
 
         /// <summary>A ficha lateral à vista (o grupo, o caminho, o evento), ou null.</summary>
@@ -571,7 +572,7 @@ namespace Hearth.Client
         };
 
         static VisualElement DesenhoDaMarca(in MapPin m, float tamanho) =>
-            m.Kind == PinKind.Cart || (m.Kind == PinKind.Group && m.Task == PinTask.Cart) ? Cozy.Icon("itemicons/wheelbarrow", Color.white, tamanho) : Cozy.IconeOu(IconeDaMarca(m), Cozy.Mel, tamanho);
+            m.Kind == PinKind.Cart || (m.Kind == PinKind.Group && m.Task == PinTask.Cart) ? Cozy.Icon("icons/pouch", Cozy.Mel, tamanho) : Cozy.IconeOu(IconeDaMarca(m), Cozy.Mel, tamanho);
 
         static string Quantos(int n, string um, string muitos) => n == 1 ? $"1 {um}" : $"{n} {muitos}";
 
