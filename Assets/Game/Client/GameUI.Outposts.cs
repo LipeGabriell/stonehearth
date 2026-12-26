@@ -26,18 +26,6 @@ namespace Hearth.Client
 
         // ------------------------------------------------------------------ the town window's entry
 
-        /// <summary>In the town window: the outposts at a glance and the way to their window.</summary>
-        VisualElement OutpostPanel()
-        {
-            EntityManager em = Em;
-            var panel = Cozy.Section("Postos avançados", "icons/flag", extra: $"{Outposts.StandingCount(em)}/{TownPaths.MostOutposts(em)}");
-            var row = Cozy.Row(6);
-            row.Add(Cozy.Btn("Postos", () => OpenWindow("postos"), Cozy.BtnKind.Secondary, "icons/flag", small: true));
-            panel.Add(row);
-            CapitalLine(panel); // H3-1
-            return panel;
-        }
-
         // ------------------------------------------------------------------ Postos (B)
 
         /// <summary>Why no post can be founded now (null: one can).</summary>

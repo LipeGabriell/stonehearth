@@ -920,6 +920,9 @@ namespace Hearth.Client
                 if (resume <= 0f) resume = 1f;
                 SetSpeed(0f);
                 ShowDangerCard(message, resume);
+                message.Quiet = true; // o alerta sob o relógio já o mostra: não vira também cartão à esquerda
+                log = Em.GetBuffer<ColonyMessage>(colony);
+                log[i] = message;
                 // The stack under the clock keeps it (one entry per message): a click opens it again,
                 // without pausing; the pause and the card's choices are the same as before.
                 ColonyMessage kept = message;

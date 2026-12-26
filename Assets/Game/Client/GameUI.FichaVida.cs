@@ -814,15 +814,15 @@ namespace Hearth.Client
 
         static string TitleIcon(DeedKind kind) => kind switch
         {
-            DeedKind.Felled => "icons/lumber",
-            DeedKind.Mined => "icons/ore",
-            DeedKind.Built => "icons/bloco",
-            DeedKind.Crafted => "icons/hammer",
-            DeedKind.Harvested => "icons/harvest",
-            DeedKind.Foraged => "icons/berries",
-            DeedKind.Fished => "icons/gota",
-            DeedKind.Beaten => "icons/espadas",
-            DeedKind.Treated => "icons/heart",
+            DeedKind.Felled => "marcas/lenhador",
+            DeedKind.Mined => "marcas/toupeira",
+            DeedKind.Built => "marcas/construtor",
+            DeedKind.Crafted => "marcas/artesao",
+            DeedKind.Harvested => "marcas/maoverde",
+            DeedKind.Foraged => "marcas/catador",
+            DeedKind.Fished => "marcas/pescador",
+            DeedKind.Beaten => "marcas/orcs",
+            DeedKind.Treated => "marcas/anjo",
             _ => "icons/award",
         };
 
@@ -838,16 +838,16 @@ namespace Hearth.Client
 
         static string LifeMarkIcon(VillagerMark mark) => mark switch
         {
-            VillagerMark.Veteran => "icons/espadas",
-            VillagerMark.Scar => "icons/sword",
-            VillagerMark.Freed => "icons/porta_saida",
-            VillagerMark.Mourner => "icons/vela",
-            VillagerMark.Cured => "icons/heart",
-            VillagerMark.HungerHardened => "icons/apple",
-            VillagerMark.Master => "icons/estrela",
-            VillagerMark.Travelled => "icons/mapa",
-            VillagerMark.Parent => "icons/people",
-            VillagerMark.Founder => "icons/flag",
+            VillagerMark.Veteran => "marcas/veterano",
+            VillagerMark.Scar => "marcas/cicatriz",
+            VillagerMark.Freed => "marcas/liberto",
+            VillagerMark.Mourner => "marcas/enlutado",
+            VillagerMark.Cured => "marcas/curado",
+            VillagerMark.HungerHardened => "marcas/fome",
+            VillagerMark.Master => "marcas/mestre",
+            VillagerMark.Travelled => "marcas/viajado",
+            VillagerMark.Parent => "marcas/familia",
+            VillagerMark.Founder => "marcas/fundador",
             _ => "icons/award",
         };
     }

@@ -570,6 +570,9 @@ namespace Hearth.Village
             _ => "Aliança possível",
         };
 
+        /// <summary>A faixa numa palavra, para listas.</summary>
+        public static string BandShort(TownBand b) => b is TownBand.Treaty or TownBand.Alliance ? BandName(TownBand.Friends) : BandName(b);
+
         /// <summary>O que a faixa abre, curto.</summary>
         public static string BandOpens(TownBand b) => b switch
         {

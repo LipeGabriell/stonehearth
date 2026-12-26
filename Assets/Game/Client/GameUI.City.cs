@@ -10,11 +10,10 @@ using UnityEngine.UIElements;
 namespace Hearth.Client
 {
     /// <summary>
-    /// H3-1, PROVISÓRIO até o Felipe escolher os mockups (Carta-A, Cidade-A/B, Lote-A, Capital-A):
-    /// embaixo da ficha do posto na janela Postos, os requisitos da carta com o que falta e
-    /// "Conceder carta" com a escolha do prefeito; numa cidade, o prefeito, a diretriz, o produto,
-    /// ligada ou o motivo, o cofre, os lotes e as últimas decisões. Linhas e botões do jeito das
-    /// outras janelas, sem desenho próprio.
+    /// H3-1, a carta e a cidade (prancha prefeito), na aba Geral da Cidade com o lugar escolhido e embaixo
+    /// da ficha do posto na janela Postos: num posto, os requisitos da carta com o que falta e "Conceder
+    /// carta"; numa cidade, quem tem a prefeitura, a diretriz, o produto, ligada ou o motivo, o cofre, os
+    /// lotes e as últimas decisões.
     /// </summary>
     public partial class GameUI
     {
@@ -52,39 +51,29 @@ namespace Hearth.Client
         void CharterSheet(Entity post)
         {
             EntityManager em = Em;
-            var section = Cozy.Section("Carta de cidade", "icons/award");
-            section.style.marginTop = 14;
-            var list = Cozy.Inset();
-            int i = 0;
+            VisualElement card = Cozy.Quadro("Carta de cidade", Cozy.Familia.Cidade);
+            card.name = "carta";
+            card.style.marginTop = _windowKind == "postos" ? 14 : 0;
             foreach (Cities.Requirement r in Cities.Requirements(em, post))
-            {
-                var row = Cozy.ListRow(i++ == 0, 30);
-                row.Add(Cozy.Icon(r.Ok ? "icons/check" : "icons/x", r.Ok ? Cozy.Sage : Cozy.Terracotta, 14f));
-                row.Add(Cozy.Space(8));
-                row.Add(Cozy.Txt(r.Label, 13f, r.Ok ? Cozy.Creme : Cozy.Terracotta));
-                row.Add(Cozy.Grow());
-                row.Add(Cozy.Txt(r.Have, 12f, r.Ok ? Cozy.CremeSuave : Cozy.Terracotta));
-                list.Add(row);
-            }
-            section.Add(list);
+                card.Add(Cozy.Entrada(Cozy.Caixa(r.Ok, null), r.Label, null, Cozy.Txt(r.Have, 16f, r.Ok ? Cozy.Ganho : Cozy.Falta), espaco: 3f));
             string blocked = Cities.CharterBlocked(em, post);
-            Button grant = Cozy.Btn("Conceder carta", () => { _cityPickMayor = !_cityPickMayor; RenderWindow(); },
-                _cityPickMayor ? Cozy.BtnKind.Primary : Cozy.BtnKind.Secondary, "icons/award");
-            grant.style.alignSelf = Align.FlexStart;
-            grant.style.marginTop = 8;
-            grant.SetEnabled(blocked == null);
-            if (blocked != null) { grant.style.opacity = 0.5f; grant.tooltip = blocked; }
-            else grant.tooltip = $"Até {CityRules.MostResidents} moradores · imigrantes · o prefeito administra";
-            section.Add(grant);
-            if (blocked == null && _cityPickMayor) section.Add(MayorPicker(post, grant: true));
-            Add(section);
+            Button grant = Cozy.BotaoGuia("Conceder carta", () => { _cityPickMayor = !_cityPickMayor; RenderWindow(); },
+                Cozy.BotaoTipo.Escolhido, altura: 38f, ligado: blocked == null);
+            grant.name = "conceder-carta";
+            grant.style.alignSelf = Align.FlexEnd;
+            grant.style.marginTop = 10;
+            grant.tooltip = blocked ?? $"Até {CityRules.MostResidents} moradores, com gente nova chegando; quem tem a prefeitura administra.";
+            card.Add(grant);
+            if (blocked == null && _cityPickMayor) card.Add(MayorPicker(post, grant: true));
+            Add(card);
         }
 
-        /// <summary>Os adultos que podem ser prefeito, com a Mente (3 decisões com Mente 5 ou mais).</summary>
+        /// <summary>Os adultos que podem ter a prefeitura, com a Mente (3 decisões com Mente 5 ou mais).</summary>
         VisualElement MayorPicker(Entity post, bool grant)
         {
             EntityManager em = Em;
-            var pick = Cozy.Inset();
+            var pick = Cozy.Column();
+            pick.name = "prefeitos";
             pick.style.marginTop = 6;
             var people = new List<Entity>();
             foreach (Entity v in Cities.Adults(em, post)) if (Cities.MayorBlocked(em, post, v) == null) people.Add(v);
@@ -92,30 +81,25 @@ namespace Hearth.Client
             foreach (Entity v in people)
             {
                 Villager villager = em.GetComponentData<Villager>(v);
-                var row = Cozy.ListRow(pick.childCount == 0, 40);
-                row.Add(Portraits.Element(villager.VisualLook, villager.Profession, 24f));
-                row.Add(Cozy.Space(10));
-                row.Add(Cozy.Txt(villager.Name.ToString(), 13f));
-                row.Add(Cozy.Grow());
                 int decisions = villager.Stats.Mind >= CityRules.SharpMind ? CityRules.SharpDecisions : CityRules.Decisions;
-                row.Add(Cozy.Chip($"Mente {villager.Stats.Mind} · {decisions} decisões", villager.Stats.Mind >= CityRules.SharpMind ? Cozy.ChipKind.Good : Cozy.ChipKind.Plain));
-                row.Add(Cozy.Space(8));
                 Entity who = v;
-                row.Add(Cozy.Btn("Prefeito", () =>
+                Button choose = Cozy.BotaoGuia("Escolher", () =>
                 {
                     string why;
                     bool ok = grant ? Cities.Grant(Em, post, who, out why) : Cities.SetMayor(Em, post, who, out why);
                     _outpostNotice = ok ? null : why;
                     _cityPickMayor = false;
                     RenderWindow();
-                }, Cozy.BtnKind.Primary, small: true));
-                pick.Add(row);
+                }, altura: 34f, tamanho: 15f);
+                choose.name = "prefeito-" + villager.Id;
+                pick.Add(Cozy.Entrada(Portraits.Element(villager.VisualLook, villager.Profession, 38f), Lives.FullName(em, v), $"Mente {villager.Stats.Mind} · {decisions} decisões por dia", choose,
+                    villager.Stats.Mind >= CityRules.SharpMind ? Cozy.Ganho : (Color?)null, 4f));
             }
-            if (people.Count == 0) pick.Add(Cozy.Txt("Nenhum adulto mora lá.", 12f, Cozy.CremeSuave));
+            if (people.Count == 0) pick.Add(Cozy.Txt("Nenhum adulto mora lá.", 16f, Cozy.CremeSuave));
             return pick;
         }
 
-        // ------------------------------------------------------------------ a ficha da cidade
+        // ------------------------------------------------------------------ a ficha da cidade (prancha prefeito)
 
         void CitySheet(Entity post, in Outpost p)
         {
@@ -123,176 +107,156 @@ namespace Hearth.Client
             City c = Cities.Get(em, post);
             double now = em.GetComponentData<WorldTime>(Colony.Ensure(em)).Seconds;
             bool linked = Cities.Linked(em, post, now, out string unlinked);
-            var section = Cozy.Section("Cidade", "icons/church", extra: linked ? $"+{Cities.Share(em, post)} pontos à capital" : null);
-            section.style.marginTop = 14;
+            var columns = Cozy.Row(0);
+            columns.name = "cidade-ficha";
+            columns.style.marginBottom = 0;
+            columns.style.marginTop = _windowKind == "postos" ? 14 : 0;
+            columns.style.alignItems = Align.FlexStart;
+            VisualElement left = Cozy.Column(), right = Cozy.Column();
+            Share(left, right: 12f);
+            Share(right);
+            columns.Add(left);
+            columns.Add(right);
 
-            var state = Cozy.Row(8);
-            state.Add(linked ? Cozy.Chip("ligada", Cozy.ChipKind.Good) : Cozy.Chip("desligada: " + unlinked, Cozy.ChipKind.Alarm));
-            state.Add(Cozy.Chip($"cofre {c.Coffer}" + (c.TaxInCart > 0 ? $" · {c.TaxInCart} na carroça" : ""), Cozy.ChipKind.Honey, "icons/coins"));
-            string dispatch = Cities.DispatchProblem(em, post);
-            if (dispatch != null) state.Add(Cozy.Chip(dispatch, Cozy.ChipKind.Alarm));
-            string lotProblem = Cities.LotProblem(em, post);
-            if (lotProblem != null) state.Add(Cozy.Chip(lotProblem, Cozy.ChipKind.Bad));
-            section.Add(state);
-
-            // O prefeito, com a Mente e o botão de trocar.
-            var mayorRow = Cozy.Row(8);
-            mayorRow.style.marginTop = 8;
-            mayorRow.Add(Cozy.Txt("Prefeito", 13f, Cozy.CremeSuave));
+            // A prefeitura, o estado da cidade.
+            VisualElement hall = Cozy.Cartao(13f);
             Entity mayor = Cities.Mayor(em, post);
+            Button swap = Cozy.BotaoGuia("Trocar", () => { _cityPickMayor = !_cityPickMayor; RenderWindow(); }, _cityPickMayor ? Cozy.BotaoTipo.Escolhido : Cozy.BotaoTipo.Normal, altura: 36f);
+            swap.name = "trocar-prefeito";
             if (mayor != Entity.Null)
             {
                 Villager who = em.GetComponentData<Villager>(mayor);
-                mayorRow.Add(Portraits.Element(who.VisualLook, who.Profession, 24f));
-                mayorRow.Add(Cozy.Txt(who.Name.ToString(), 14f));
-                int decisions = Cities.MostDecisions(em, post, mayor);
-                mayorRow.Add(Cozy.Chip($"Mente {who.Stats.Mind} · {decisions} decisões", Cozy.ChipKind.Plain));
+                hall.Add(Cozy.Entrada(Portraits.Element(who.VisualLook, who.Profession, 42f), Lives.FullName(em, mayor), $"Prefeitura · Mente {who.Stats.Mind} · {Cities.MostDecisions(em, post, mayor)} decisões por dia", swap));
             }
-            else mayorRow.Add(Cozy.Chip("ninguém", Cozy.ChipKind.Alarm));
-            mayorRow.Add(Cozy.Grow());
-            mayorRow.Add(Cozy.Btn("Trocar", () => { _cityPickMayor = !_cityPickMayor; RenderWindow(); }, _cityPickMayor ? Cozy.BtnKind.Primary : Cozy.BtnKind.Secondary, small: true));
-            section.Add(mayorRow);
-            if (_cityPickMayor) section.Add(MayorPicker(post, grant: false));
+            else hall.Add(Cozy.Entrada(Cozy.Icon("icons/crown", Cozy.Mel, 34f), "Sem prefeito", "Ninguém decide pela cidade", swap, Cozy.Falta));
+            if (_cityPickMayor) hall.Add(MayorPicker(post, grant: false));
+            VisualElement state = Cozy.Placa(8f);
+            state.style.marginTop = 9;
+            state.Add(Cozy.Txt(linked ? $"Ligada · +{Cities.Share(em, post)} pontos à capital" : "Desligada: " + unlinked, 16f, linked ? Cozy.Ganho : Cozy.Falta, wrap: true));
+            state.Add(Cozy.Txt($"{c.Coffer} moedas no cofre" + (c.TaxInCart > 0 ? $", {c.TaxInCart} na carroça" : ""), 15f, Cozy.Creme));
+            string dispatch = Cities.DispatchProblem(em, post);
+            if (dispatch != null) state.Add(Cozy.Txt(Capital(dispatch), 15f, Cozy.Falta, wrap: true));
+            hall.Add(state);
+            hall.style.marginBottom = 11;
+            left.Add(hall);
 
-            // A diretriz, com o que cada uma faz.
-            var directives = Cozy.Row(6);
-            directives.style.marginTop = 8;
-            directives.Add(Cozy.Txt("Diretriz", 13f, Cozy.CremeSuave));
+            // A diretriz, com o que cada uma faz, e o produto da cidade.
+            VisualElement order = Cozy.Cartao(13f);
+            var directives = Cozy.Row(0);
+            directives.name = "diretrizes";
+            directives.style.marginBottom = 7;
             foreach (CityDirective d in new[] { CityDirective.Grow, CityDirective.Produce, CityDirective.Defend, CityDirective.Keep })
             {
                 CityDirective chosen = d;
-                Button b = Cozy.Btn(DirectiveName(d), () => { Cities.SetDirective(Em, post, chosen); RenderWindow(); },
-                    c.Directive == d ? Cozy.BtnKind.Primary : Cozy.BtnKind.Secondary, small: true);
+                VisualElement b = Cozy.Aba(DirectiveName(d), null, c.Directive == d, () => { Cities.SetDirective(Em, post, chosen); RenderWindow(); });
+                b.name = "diretriz-" + d;
+                b.style.flexBasis = 0;
+                b.style.height = 38;
                 b.tooltip = DirectiveGives(d);
+                if (d == CityDirective.Keep) b.style.marginRight = 0;
                 directives.Add(b);
             }
-            section.Add(directives);
-            section.Add(Cozy.Txt(DirectiveGives(c.Directive), 12f, Cozy.CremeSuave, wrap: true));
+            order.Add(directives);
+            order.Add(Cozy.Txt(DirectiveGives(c.Directive), 15f, Cozy.CremeSuave, wrap: true));
+            bool made = c.Product >= 0 && c.Product < Recipes.All.Length;
+            Button product = Cozy.BotaoGuia(made ? Recipes.All[c.Product].Name : "Nenhum", () => { _cityPickProduct = !_cityPickProduct; RenderWindow(); }, depois: _cityPickProduct ? Cozy.Sinal.Cima : Cozy.Sinal.Baixo, altura: 34f, tamanho: 15f);
+            product.name = "produto-cidade";
+            order.Add(Cozy.Entrada(made ? Cozy.ItemIcon(Recipes.All[c.Product].Out, 32f) : Cozy.Icone("hammer", 32f), "Produto da cidade", null, product));
+            if (_cityPickProduct) order.Add(ProductPicker(post, p.Place));
+            left.Add(order);
 
-            // O produto da cidade (uma receita das oficinas dela).
-            var product = Cozy.Row(8);
-            product.style.marginTop = 8;
-            product.Add(Cozy.Txt("Produto", 13f, Cozy.CremeSuave));
-            product.Add(Cozy.Txt(c.Product >= 0 && c.Product < Recipes.All.Length ? Recipes.All[c.Product].Name : "nenhum", 13f));
-            product.Add(Cozy.Grow());
-            product.Add(Cozy.Btn("Mudar", () => { _cityPickProduct = !_cityPickProduct; RenderWindow(); }, _cityPickProduct ? Cozy.BtnKind.Primary : Cozy.BtnKind.Secondary, small: true));
-            section.Add(product);
-            if (_cityPickProduct) section.Add(ProductPicker(post, p.Place));
+            // As últimas decisões.
+            VisualElement deeds = Cozy.Quadro("Decisões da prefeitura", Cozy.Familia.Cidade);
+            deeds.name = "decisoes";
+            deeds.style.marginBottom = 11;
+            DynamicBuffer<CityDecision> decided = em.GetBuffer<CityDecision>(post, true);
+            int today = em.GetComponentData<WorldTime>(Colony.Ensure(em)).Day;
+            for (int k = decided.Length - 1; k >= 0; k--)
+            {
+                CityDecision d = decided[k];
+                string day = d.Day == today ? "Hoje" : d.Day == today - 1 ? "Ontem" : "Dia " + d.Day;
+                VisualElement line = Cozy.Entrada(null, d.Text.ToString(), null, Cozy.Txt(day, 15f, Cozy.CremeSuave), espaco: 2f);
+                line.Query<Label>().ForEach(l => l.style.whiteSpace = WhiteSpace.Normal);
+                deeds.Add(line);
+            }
+            if (decided.Length == 0) deeds.Add(Cozy.Txt("Nenhuma ainda.", 16f, Cozy.CremeSuave));
+            right.Add(deeds);
 
             // Os lotes: livres, em obra, sem planta; marcar e tirar.
             List<Entity> lots = Cities.Lots(em, p.Place);
             int free = 0;
             foreach (Entity lot in lots) if (Cities.Free(em, lot, now)) free++;
-            var lotHead = Cozy.Row(8);
-            lotHead.style.marginTop = 8;
-            lotHead.Add(Cozy.Txt("Lotes", 13f, Cozy.CremeSuave));
-            lotHead.Add(Cozy.Chip($"{free} livres de {lots.Count}", free > 0 ? Cozy.ChipKind.Good : Cozy.ChipKind.Plain));
-            lotHead.Add(Cozy.Grow());
-            lotHead.Add(Cozy.Btn("Marcar lote", () => { _cityPickBlueprint = !_cityPickBlueprint; RenderWindow(); }, _cityPickBlueprint ? Cozy.BtnKind.Primary : Cozy.BtnKind.Secondary, "icons/notepad", small: true));
-            section.Add(lotHead);
-            if (_cityPickBlueprint) section.Add(BlueprintPicker());
-            if (lots.Count > 0)
+            VisualElement plots = Cozy.Quadro("Lotes", Cozy.Familia.Cidade, $"{free} livres de {lots.Count}");
+            plots.name = "lotes";
+            string lotProblem = Cities.LotProblem(em, post);
+            if (lotProblem != null) plots.Add(Cozy.Txt(Capital(lotProblem), 15f, Cozy.Falta, wrap: true));
+            foreach (Entity lot in lots)
             {
-                var list = Cozy.Inset();
-                foreach (Entity lot in lots)
-                {
-                    CityLot l = em.GetComponentData<CityLot>(lot);
-                    var row = Cozy.ListRow(list.childCount == 0, 32);
-                    row.Add(Cozy.Txt(l.Blueprint.ToString(), 13f));
-                    row.Add(Cozy.Grow());
-                    string word = l.Missing ? "sem planta" : em.GetBuffer<CityLotSite>(lot).Length > 0 ? "em obra"
-                        : l.NoReplanUntil > now ? $"espera {math.ceil((float)((l.NoReplanUntil - now) / WorldTime.DayLength)):0} d" : "livre";
-                    row.Add(Cozy.Chip(word, l.Missing ? Cozy.ChipKind.Bad : Cozy.ChipKind.Plain));
-                    row.Add(Cozy.Space(6));
-                    int3 at = l.At;
-                    row.Add(Cozy.Btn("Ver", () => ShowOutpostLocation(at), Cozy.BtnKind.Ghost, small: true));
-                    Entity gone = lot;
-                    row.Add(Cozy.Btn("Tirar", () => { Cities.RemoveLot(Em, gone); RenderWindow(); }, Cozy.BtnKind.Ghost, small: true));
-                    list.Add(row);
-                }
-                section.Add(list);
+                CityLot l = em.GetComponentData<CityLot>(lot);
+                string word = l.Missing ? "Sem planta" : em.GetBuffer<CityLotSite>(lot).Length > 0 ? "Em obra"
+                    : l.NoReplanUntil > now ? $"Espera {math.ceil((float)((l.NoReplanUntil - now) / WorldTime.DayLength)):0} dias" : "Livre";
+                int3 at = l.At;
+                Entity gone = lot;
+                var buttons = Cozy.Row(0);
+                buttons.style.marginBottom = 0;
+                buttons.Add(Cozy.BotaoGuia("Ver", () => ShowOutpostLocation(at), altura: 32f, tamanho: 14f));
+                buttons.Add(Cozy.Space(6));
+                buttons.Add(Cozy.BotaoGuia("Tirar", () => { Cities.RemoveLot(Em, gone); RenderWindow(); }, altura: 32f, tamanho: 14f));
+                plots.Add(Cozy.Entrada(Cozy.Icone("house", 30f), l.Blueprint.ToString(), word, buttons, l.Missing ? Cozy.Falta : (Color?)null, 3f));
             }
-
-            // As últimas decisões do prefeito.
-            DynamicBuffer<CityDecision> decided = em.GetBuffer<CityDecision>(post, true);
-            if (decided.Length > 0)
-            {
-                section.Add(Cozy.SectionHead("Decisões", "icons/notepad"));
-                var list = Cozy.Inset();
-                for (int k = decided.Length - 1; k >= 0; k--)
-                {
-                    CityDecision d = decided[k];
-                    var row = Cozy.ListRow(list.childCount == 0, 26);
-                    int hour = (int)d.Hour, minute = (int)((d.Hour - hour) * 60f);
-                    row.Add(Cozy.Txt($"dia {d.Day} · {hour:00}:{minute:00}", 12f, Cozy.CremeSuave));
-                    row.Add(Cozy.Space(10));
-                    row.Add(Cozy.Txt(d.Text.ToString(), 13f));
-                    list.Add(row);
-                }
-                section.Add(list);
-            }
-            Add(section);
+            Button mark = Cozy.BotaoGuia("Marcar lote", () => { _cityPickBlueprint = !_cityPickBlueprint; RenderWindow(); }, Cozy.BotaoTipo.Escolhido, altura: 36f);
+            mark.name = "marcar-lote";
+            mark.style.alignSelf = Align.FlexEnd;
+            mark.style.marginTop = 8;
+            plots.Add(mark);
+            if (_cityPickBlueprint) plots.Add(BlueprintPicker());
+            right.Add(plots);
+            Add(columns);
         }
 
         /// <summary>As receitas das oficinas prontas da cidade.</summary>
         VisualElement ProductPicker(Entity post, Entity place)
         {
             EntityManager em = Em;
-            var pick = Cozy.Inset();
+            var pick = Cozy.Column();
             pick.style.marginTop = 6;
             var map = new SettlementMap();
             map.Refresh(em);
             List<Hearth.Voxels.Mechanics.PartKind> stations = Cities.Stations(em, place, map);
             var row = Cozy.Row(6);
             row.style.flexWrap = Wrap.Wrap;
-            row.Add(Cozy.Btn("nenhum", () => { Cities.SetProduct(Em, post, -1); _cityPickProduct = false; RenderWindow(); }, Cozy.BtnKind.Ghost, small: true));
+            row.Add(Cozy.BotaoGuia("Nenhum", () => { Cities.SetProduct(Em, post, -1); _cityPickProduct = false; RenderWindow(); }, altura: 32f, tamanho: 14f));
             for (int i = 0; i < Recipes.All.Length; i++)
             {
                 if (!stations.Contains(Recipes.All[i].Station)) continue;
                 int recipe = i;
-                row.Add(Cozy.Btn(Recipes.All[i].Name, () => { Cities.SetProduct(Em, post, recipe); _cityPickProduct = false; RenderWindow(); }, Cozy.BtnKind.Secondary, small: true));
+                row.Add(Cozy.BotaoGuia(Recipes.All[i].Name, () => { Cities.SetProduct(Em, post, recipe); _cityPickProduct = false; RenderWindow(); }, altura: 32f, tamanho: 14f));
             }
             pick.Add(row);
-            if (stations.Count == 0) pick.Add(Cozy.Txt("Nenhuma oficina pronta na cidade.", 12f, Cozy.CremeSuave));
+            if (stations.Count == 0) pick.Add(Cozy.Txt("Nenhuma oficina pronta na cidade.", 15f, Cozy.CremeSuave));
             return pick;
         }
 
         /// <summary>As plantas salvas: a escolhida vai para o cursor da zona Lote.</summary>
         VisualElement BlueprintPicker()
         {
-            var pick = Cozy.Inset();
+            var pick = Cozy.Column();
             pick.style.marginTop = 6;
             var row = Cozy.Row(6);
             row.style.flexWrap = Wrap.Wrap;
             foreach ((string _, Blueprint bp) in Blueprints.List())
             {
                 Blueprint chosen = bp;
-                row.Add(Cozy.Btn(bp.name, () =>
+                row.Add(Cozy.BotaoGuia(bp.name, () =>
                 {
                     _cityPickBlueprint = false;
                     ToolController.Instance?.BeginLot(chosen);
                     CloseWindow();
-                }, Cozy.BtnKind.Secondary, "icons/notepad", small: true));
+                }, altura: 32f, tamanho: 14f));
             }
             pick.Add(row);
-            if (row.childCount == 0) pick.Add(Cozy.Txt("Nenhuma planta salva.", 12f, Cozy.CremeSuave));
+            if (row.childCount == 0) pick.Add(Cozy.Txt("Nenhuma planta salva.", 15f, Cozy.CremeSuave));
             return pick;
-        }
-
-        /// <summary>No painel da vila: "Capital" e os pontos que vêm de cada cidade ligada.</summary>
-        void CapitalLine(VisualElement panel)
-        {
-            EntityManager em = Em;
-            if (!Cities.IsCapital(em)) return;
-            var row = Cozy.Row(6);
-            row.style.marginTop = 6;
-            row.Add(Cozy.Chip("Capital", Cozy.ChipKind.Honey, "icons/church"));
-            foreach (Entity post in Cities.All(em))
-            {
-                int share = Cities.Share(em, post);
-                if (share > 0) row.Add(Cozy.Chip($"{Outposts.Name(em, post)} +{share}", Cozy.ChipKind.Good));
-            }
-            panel.Add(row);
         }
     }
 }
