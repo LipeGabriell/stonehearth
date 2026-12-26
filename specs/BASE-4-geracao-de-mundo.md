@@ -229,3 +229,18 @@ Tempo do mapa (média de 40 sementes, em ms, com a máquina dividida com outras 
 | Dos quais uma conta das garantias | 106 | 147 | 205 | 204 | 342 | 428 |
 
 O conserto, quando é preciso, custa as 8 tentativas e mais uma: 6 a 9 s no Pequeno, 12 a 26 s no Médio e 23 a 39 s no Grande.
+
+## Adendo: geração nova, 26/12
+
+Pedido do Felipe: os biomas têm de fazer sentido entre si ("não tem como ter vulcão do lado do gelo, nem gelo do lado do deserto") e o mundo todo tem de fazer sentido geograficamente. Sem limite curto de tempo: alvo de cerca de 1 minuto no Grande, 2 no máximo. Pesquisa em `GERACAO-pesquisa.md`. Código em `Assets/Game/Voxels/Geo/`, ainda separado do jogo.
+
+Cada lugar é uma causa posta antes da erosão, nunca um carimbo depois. A ordem:
+
+1. **Plano** (`GeoPlan`): o lado do mar (às vezes dois), o eixo frio-quente atravessado na costa com o berço no meio, o vento que vem do mar, e as cadeias: a fria (o maciço é o ponto mais alto dela), a serra de dentro, a serra quente atravessada no vento (o deserto fica atrás) e, em metade dos mundos, uma serra solta.
+2. **Erosão** (`GeoErosion`): em células de 16, 8 e 4 blocos, cada passo enche as bacias, acha o caminho da água, soma a vazão pesada pela chuva, corta enquanto a terra sobe, deposita na baixada e deixa a encosta escorrer. O cone do vulcão, de rocha dura, entra perto do fim.
+3. **Chuva**: uma varredura no sentido do vento, refeita três vezes enquanto o relevo muda.
+4. **Água** (`GeoWater`): bacias de lago no caminho dos rios, vales alargados pela vazão, rios que sempre nascem em serra ou lago e sempre acabam no mar, com o nível só descendo.
+5. **Clima e biomas** (`GeoClimate`): temperatura do plano menos a altitude; umidade da chuva, da beira d'água e da costa.
+6. **Lugares**: pântano, floresta ancestral e maciço crescem a partir do melhor ponto perto do que o plano marcou, pelo chão que combina com cada um, até a área de antes, respeitando as distâncias de `WorldSense.Rules`.
+
+Fases: F1 só mapa (feita, à espera do Felipe); F2 patamares e altura por bloco; F3 lugares, recursos, vilas, cavernas e garantias; F4 rascunhos, notas e correção. A geração antiga sai quando a F3 passar.
