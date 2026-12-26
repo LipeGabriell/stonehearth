@@ -328,7 +328,7 @@ Ofícios, lote 1 (22/12): nenhum valor novo nos enums acima. Enum novo `CraftQua
 ### Zonas
 - **Estoque** (até 12×12), **Campo** (até 14×14, culturas), **Pasto** e **Galinheiro** (lado 2–16, cercados; o cercado fechado também vira pasto de gado, lado 4+), **Estrada** (até 40×40, anda-se mais rápido), **Piso**, **Ervas** (até 48×48).
 - Zonas se excluem, se juntam com vizinhas do mesmo nível e seguem o chão; trocar a cultura perde o que crescia.
-- Estoque: 20 itens por célula, prioridade 1–5 (carregadores movem de baixa para alta), filtro por categoria ou item (as nove categorias são as mesmas do estoque da Cidade: `ItemKinds`, uma lista só), sai o mais antigo primeiro. Baú 16/slot, caixa 12/slot, cofre guarda moedas. Pilhas desenhadas em pirâmide, monte ou camadas cruzadas.
+- Estoque: 20 itens por célula, prioridade 1–5 (carregadores movem de baixa para alta), filtro por categoria ou item (as nove categorias são as mesmas do estoque da Cidade: `ItemKinds`, uma lista só), sai o mais antigo primeiro. Baú 16/slot, caixa 12/slot, cofre guarda moedas. Pilhas desenhadas em pirâmide, monte ou camadas cruzadas. O que cai no chão, dentro ou fora da área do estoque, é guardado por um carregador.
 
 ### Engenharia (`Mechanics/`)
 - Rede abstrata de portas que se encaram: eixos (8 orientações), eixo vertical, caixas de engrenagem (lados configuráveis, lado fechado não encaixa em nada), manivela (2), roda d'água (capacidade 12, rendimento 0,7), moinhos de vento (5×5→10, 7×7→18, 9×9→28, 13×13→45).
