@@ -87,7 +87,7 @@ namespace Hearth.Client
         {
             if (_tuckWatched || _window == null || _bulletins == null || _unitFrame == null) return;
             _tuckWatched = true;
-            foreach (VisualElement e in new[] { _window, _bulletins, _unitFrame, _alertas })
+            foreach (VisualElement e in new[] { _window, _bulletins, _unitFrame, _alertas, _mini })
                 e?.RegisterCallback<GeometryChangedEvent>(_ => TuckBehindWindow());
         }
 
@@ -105,6 +105,7 @@ namespace Hearth.Client
             int hidden = 0;
             Tuck(_bulletins, window);
             Tuck(_unitFrame, window);
+            Tuck(_mini, window); // EXTRA-4: recolhido ao cabeçalho, ainda fica acima da barra nas telas estreitas
             VisualElement column = _alertas?.parent; // a previsão, o corte da vista, os alertas, os itens fixados
             if (column != null)
                 for (int i = 1; i < column.childCount; i++) Tuck(column[i], window); // o relógio (0) fica acima de toda janela

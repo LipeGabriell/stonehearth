@@ -1,6 +1,6 @@
 # EXTRA-4 · Minimapa, grupos no mapa e chamar de volta
 
-Três peças de interface que o Felipe pediu em 22/12, ao ver a lista do que o jogo não tem: um minimapa fixo na tela; o marcador de cada grupo em viagem e de cada carroça, no mapa e no minimapa; e o botão de chamar de volta um grupo que já saiu. O jogo já sabe onde cada grupo está e já sabe dar meia-volta; de regra nova só entram as duas escolhas de volta: sair da luta e voltar pela rota mais rápida. **Aprovada em 22/12; nada disto está implementado.**
+Três peças de interface que o Felipe pediu em 22/12, ao ver a lista do que o jogo não tem: um minimapa fixo na tela; o marcador de cada grupo em viagem e de cada carroça, no mapa e no minimapa; e o botão de chamar de volta um grupo que já saiu. O jogo já sabe onde cada grupo está e já sabe dar meia-volta; de regra nova só entram as duas escolhas de volta: sair da luta e voltar pela rota mais rápida. **Aprovada em 22/12 e implementada em 26/12** (o que ficou de fora está na linha dela no README).
 
 Muda duas linhas da tabela de decisões do README: H3-5 "Há minimapa fixo no HUD? Não" passa a sim, e a lacuna de BASE-2 "falta o marcador do grupo no mapa e o botão de chamar de volta" fecha aqui.
 

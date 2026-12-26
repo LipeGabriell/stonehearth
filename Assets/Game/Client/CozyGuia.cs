@@ -427,6 +427,7 @@ namespace Hearth.Client
             ficha.style.width = LarguraFichaLateral;
             ficha.style.maxWidth = Length.Percent(45);
             ficha.style.paddingLeft = ficha.style.paddingRight = ficha.style.paddingTop = ficha.style.paddingBottom = 3;
+            ficha.style.overflow = Overflow.Hidden; // a barra de rolagem não passa da moldura
             ficha.pickingMode = PickingMode.Position;
             ficha.Add(Cabecalho(titulo, out rotulo, out _, out _, fechar, chaveIcone));
             corpo = new ScrollView(ScrollViewMode.Vertical);

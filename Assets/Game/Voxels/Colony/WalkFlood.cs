@@ -82,6 +82,7 @@ namespace Hearth.Village
             foreach (Flood f in _floods.Values) f.Handle.Complete();
             _preview?.Handle.Complete();
             _previewFree?.Handle.Complete();
+            _wayHome?.Handle.Complete(); // EXTRA-4: a volta mais rápida
         }
 
         readonly Dictionary<Entity, Flood> _floods = new Dictionary<Entity, Flood>();

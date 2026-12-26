@@ -421,7 +421,7 @@ namespace Hearth.Client
             health.Add(trade);
             band.Add(health);
 
-            Button follow = Cozy.BotaoGuia("Seguir", () => { CloseWindow(); if (_followed != self) ToggleFollow(self); Focus(self); }, altura: 38f);
+            Button follow = Cozy.BotaoGuia("Seguir", () => { CloseWindow(); Focus(self); if (_followed != self) ToggleFollow(self); }, altura: 38f);
             follow.name = "ficha-seguir";
             follow.tooltip = $"A câmera acompanha a pessoa. Atalho: {KeyBindings.Label(GameAction.Follow)}.";
             follow.style.marginRight = 9;
@@ -967,6 +967,22 @@ namespace Hearth.Client
             {
                 int3 tail = em.GetBuffer<TravelStep>(journey)[TravelSystem.TailOf(em, journey)].Cell;
                 Action(WayButton("grupo", trip.Destination.ToString(), tail, trip.To, em.HasComponent<TravelCart>(journey), null, group: journey));
+            }
+            // EXTRA-4: a ficha do grupo com quem viaja, e chamar de volta (com o que se perde na dica).
+            if (journey != Entity.Null && trip.Faction == TravelFaction.Village)
+            {
+                void Trip(string name, string label, bool call, string tip, bool can)
+                {
+                    Button b = Cozy.BotaoGuia(label, () => { CloseWindow(); AbrirGrupo(journey, chamar: call); }, altura: 36f, ligado: can, tamanho: 15f);
+                    b.name = name;
+                    b.tooltip = tip;
+                    Action(b);
+                }
+                Trip("ver-grupo", "Ver grupo", false, null, true);
+                RecallBlock block = Recalls.Blocked(em, journey);
+                if (block is RecallBlock.None or RecallBlock.Returning or RecallBlock.NobodyStanding)
+                    Trip("ficha-chamar", "Chamar de volta", true,
+                        Capital(block == RecallBlock.None ? Recalls.LossText(Recalls.Loss(em, journey, out float relation), relation) : Recalls.Why(block)), block == RecallBlock.None);
             }
             PetActions(em, self, villager, Action); // EXTRA-3: o mascote, o estado, adotar com o motivo
             if (child) return;

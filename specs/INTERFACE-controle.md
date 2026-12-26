@@ -73,7 +73,9 @@ Família = família do guia; Prancha = referência (ou "sem prancha: padrão X")
 | GameUI.WorkshopQueue.cs | Fila de todas as oficinas (do painel Travando), com uma aba por oficina | Ofícios | oficios-fila (abas) | portada | oficios-parados-1600.png |
 | GameUI.Workshop.cs | PotionUse: efeito, uso e reserva no pedido de poção | Mundo/oficinas | oficios-mestre (Alquimia B: os cartões por poção ficam para o lote de Mundo) | só tema | oficios-alchemist-healingpotion-1600.png |
 | GameUI.Diario.cs | Diário: Dia a dia (um quadro por dia, filtros) e Livro da vila (o que ficou marcado, os que se foram, os números) | Diário | diario-dias, diario-livro | portada | cidade-diario-*.png, cidade-livro-*.png |
-| GameUI.Hud.cs | kind "cidade" aba Mapa (+ sem cartógrafo) | Vizinhos | vizinhos-mapa | só tema | — |
+| GameUI.Mapa.cs | kind "cidade" aba Mapa (EXTRA-4): grade de regiões e pintura aproximada, camadas, pinos com nome, cartão do pino ao lado, expedição (+ sem cartógrafo) | Vizinhos | vizinhos-mapa, Mapa-Grupos-A | portada | mapa-grande-*.png |
+| GameUI.Minimapa.cs | Minimapa (EXTRA-4): cabeçalho com o lugar, recolher, duas escalas, trapézio da câmera, pinos | HUD | sem prancha: moldura do HUD e pinos de Mapa-Grupos-A | portada | mapa-mini-*.png |
+| GameUI.Grupo.cs | Ficha do grupo em viagem e da carroça parada (EXTRA-4): estado, caminho, gente, carga, lados da luta, Seguir, Chamar de volta com as escolhas | Comércio e logística | Atacar-Fora-A, Carroca-A, defesa-grupo | portada | mapa-ficha-*.png, mapa-volta-*.png |
 | GameUI.Hud.cs | PolicyRow (regras de comer/dormir) na parte Tesouro e regras | Cidade | sem prancha: filtros | portada | cidade-tesouro-1600.png |
 | GameUI.Hud.cs | ToggleSubmenu: botões antigos (AddSubButton/AddGroup), inalcançável | — | — | pendente (código morto: apagar num lote) | — |
 | GameUI.Town.cs | aba Geral: o lugar escolhido, a faixa da vila e as partes Resumo, Rumo, Tesouro e regras, Governo e Postos | Cidade | cidade-geral | portada | cidade-geral-*.png, cidade-geral-escolha-1600.png, cidade-tesouro-1600.png, cidade-postos-*.png |
@@ -125,8 +127,8 @@ Família = família do guia; Prancha = referência (ou "sem prancha: padrão X")
 | GameUI.Banner.cs | Onde fica a vila (escolha do estandarte e etiqueta do local) | Início | vizinhos-mapa | só tema | berco-A.png |
 | GameUI.Dev.cs | Controles de teste (F9) | — | — | só tema | — |
 
-Totais (linhas acima, cada linha pode juntar vários estados do mesmo painel): 80 linhas; **portada 33** (Ofícios no lote 2; Cidade, Vizinhos e Diário no lote 3; Moradores no lote 4; Ficha no lote 5; a ficha do caminho, EXTRA-2),
-**só tema 43**, **pendente 4** (incluindo o código morto do ToggleSubmenu e as etiquetas no mundo).
+Totais (linhas acima, cada linha pode juntar vários estados do mesmo painel): 82 linhas; **portada 36** (Ofícios no lote 2; Cidade, Vizinhos e Diário no lote 3; Moradores no lote 4; Ficha no lote 5; a ficha do caminho, EXTRA-2; o mapa, o minimapa e a ficha do grupo, EXTRA-4),
+**só tema 42**, **pendente 4** (incluindo o código morto do ToggleSubmenu e as etiquetas no mundo).
 
 ## Lacunas registradas
 

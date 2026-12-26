@@ -397,6 +397,16 @@ namespace Hearth.Village
             Set(em, post, c);
         }
 
+        /// <summary>EXTRA-4: a carroça que levava o imposto foi chamada de volta: ele volta para o cofre da cidade.</summary>
+        public static void TaxBack(EntityManager em, Entity post)
+        {
+            if (!IsCity(em, post)) return;
+            City c = Get(em, post);
+            c.Coffer += c.TaxInCart;
+            c.TaxInCart = 0;
+            Set(em, post, c);
+        }
+
         /// <summary>Os orcs saquearam a carroça da linha (H2-3): o imposto que ela levava some.</summary>
         public static void LoseTax(EntityManager em, Entity post)
         {

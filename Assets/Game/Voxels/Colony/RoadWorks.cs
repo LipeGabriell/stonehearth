@@ -35,6 +35,8 @@ namespace Hearth.Village
         public bool NoWay;
         /// <summary>O que faltou, quando ficou incompleta.</summary>
         public FixedString64Bytes Missing;
+        /// <summary>EXTRA-4: a frente foi chamada de volta: outra só sai a partir desta hora.</summary>
+        public double WaitUntil;
     }
 
     /// <summary>Os blocos de uma obra, na ordem em que são feitos (corte de cima para baixo, depois aterro e tabuleiro).</summary>
@@ -186,6 +188,34 @@ namespace Hearth.Village
             return true;
         }
 
+        /// <summary>
+        /// EXTRA-4: a frente de obra foi chamada de volta. As obras dela ficam marcadas (a que já estava sendo
+        /// feita, incompleta, com o que falta), e outra frente só sai depois de MapRules.SendAgainAfter.
+        /// </summary>
+        internal static void CalledBack(EntityManager em, Entity group, bool working, double now)
+        {
+            if (!em.HasBuffer<CrewJob>(group)) return;
+            var jobs = new List<Entity>();
+            foreach (CrewJob j in em.GetBuffer<CrewJob>(group, true)) if (em.Exists(j.Work) && em.HasComponent<RoadWork>(j.Work)) jobs.Add(j.Work);
+            foreach (Entity work in jobs)
+            {
+                RoadWork w = em.GetComponentData<RoadWork>(work);
+                if (w.Done) continue;
+                w.Crew = Entity.Null;
+                w.WaitUntil = now + MapRules.SendAgainAfter;
+                int left = 0, all = 0;
+                foreach (RoadWorkCell c in em.GetBuffer<RoadWorkCell>(work, true)) { all++; if (!c.Done) left++; }
+                if (working && left < all)
+                {
+                    w.Incomplete = true;
+                    w.Missing = Travel.Label64(left == 1 ? "falta 1 bloco" : $"faltam {left} blocos");
+                }
+                em.SetComponentData(work, w);
+                StreamAnchors.Remove(em, work, AnchorKind.Works);
+            }
+            em.GetBuffer<CrewJob>(group).Clear();
+        }
+
         // ------------------------------------------------------------------ save
 
         [Serializable]
@@ -195,6 +225,7 @@ namespace Hearth.Village
             public GameSave.V3 a, b, stand;
             public bool done, incomplete, noWay;
             public string missing;
+            public double waitUntil;
             public List<GameSave.V3> cells = new List<GameSave.V3>();
             public List<int> blocks = new List<int>();
             public List<bool> made = new List<bool>();
@@ -210,7 +241,7 @@ namespace Hearth.Village
                 {
                     id = w.Id, kind = (int)w.Kind, spoil = w.Spoil, credit = w.Credit, creditItem = (int)w.CreditItem,
                     a = new GameSave.V3(w.A), b = new GameSave.V3(w.B), stand = new GameSave.V3(w.Stand),
-                    done = w.Done, incomplete = w.Incomplete, noWay = w.NoWay, missing = w.Missing.ToString(),
+                    done = w.Done, incomplete = w.Incomplete, noWay = w.NoWay, missing = w.Missing.ToString(), waitUntil = w.WaitUntil,
                 };
                 foreach (RoadWorkCell c in em.GetBuffer<RoadWorkCell>(e, true))
                 {
@@ -235,7 +266,7 @@ namespace Hearth.Village
                 var w = new RoadWork
                 {
                     Id = dto.id, Kind = (RoadWorkKind)dto.kind, A = dto.a.I, B = dto.b.I, Stand = dto.stand.I, Spoil = dto.spoil,
-                    Credit = dto.credit, CreditItem = (Item)dto.creditItem, Done = dto.done, Incomplete = dto.incomplete, NoWay = dto.noWay,
+                    Credit = dto.credit, CreditItem = (Item)dto.creditItem, Done = dto.done, Incomplete = dto.incomplete, NoWay = dto.noWay, WaitUntil = dto.waitUntil,
                 };
                 w.Missing.CopyFromTruncated(dto.missing ?? "");
                 em.SetComponentData(e, w);
