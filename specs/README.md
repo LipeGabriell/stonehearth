@@ -60,6 +60,7 @@ Cada arquivo desta pasta fecha uma mecânica: as decisões já estão tomadas, c
 | — | [EXTRA-5-sede-e-fome-que-mata.md](EXTRA-5-sede-e-fome-que-mata.md) | Aprovada em 22/12, a implementar: sede e fome que mata, em duas intensidades. Muda a decisão de H2-5 sobre a sede. Quarta na ordem sugerida |
 | — | [EXTRA-6-envelhecer-e-morrer.md](EXTRA-6-envelhecer-e-morrer.md) | Aprovada em 22/12, a implementar: idade, velhice, morte natural e cemitério, em duas intensidades. Muda a decisão de H3-4 sobre a velhice. Quinta na ordem sugerida |
 | — | [EXTRA-9-conquistas.md](EXTRA-9-conquistas.md) | Aprovada em 22/12, a implementar: 88 conquistas |
+| — | [EXTRA-10-fogueira-em-niveis.md](EXTRA-10-fogueira-em-niveis.md) | Aprovada em 25/12 e feita: fogueira da vila em quatro níveis no lugar do santuário (obra física, títulos), joia de ouro como aliança de casamento, galhada branca como troféu de parede, save. Números de teste. Provisórios: os modelos dos níveis 3 e 4 e do troféu |
 
 ## Decisões do Felipe ainda em aberto
 

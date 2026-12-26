@@ -202,6 +202,15 @@ namespace Hearth.Client
             Message = "Clique no destino. R gira. Esc cancela.";
         }
 
+        /// <summary>EXTRA-10: a peça de parede vira as costas para a face sob o cursor.</summary>
+        void TurnToWall(PartKind kind)
+        {
+            if (PartCatalog.OnWall(kind) && _hasHover && _hover.Normal.y == 0) Orientation = Hearth.Village.WallPieces.Facing(_hover.Normal);
+        }
+
+        static string WallRefusal(PlaceError error) =>
+            error == PlaceError.TooHigh ? "Fica alto demais para alguém pendurar." : "Precisa de uma parede de 2 × 2 blocos atrás.";
+
         public void SetTool(Tool tool)
         {
             if (Current == Tool.MovePart && tool != Tool.MovePart) _movingPart = Entity.Null;
@@ -371,13 +380,14 @@ namespace Hearth.Client
                 {
                     if (_movingPart == Entity.Null)
                     {
-                        _movingPart = PartUnder(ray, kind => kind != PartKind.Door && kind != PartKind.Window);
+                        _movingPart = PartUnder(ray, kind => kind != PartKind.Door && kind != PartKind.Window && kind != PartKind.VillageHearth);
                         if (_movingPart != Entity.Null) BeginMove(_movingPart);
                         Message = _movingPart != Entity.Null ? "Objeto escolhido. Clique no novo local." : "Clique num objeto construído para movê-lo.";
                     }
                     else
                     {
                         int3 destination = _hover.Voxel + _hover.Normal;
+                        TurnToWall(Em.GetComponentData<MechanicalPart>(_movingPart).Kind);
                         string busy = Hearth.Village.StockpileOps.PartBusy(Em, _movingPart, false);
                         if (busy != null) { Message = busy; return; }
                         PlaceError moved = MechanicsApi.TryMove(Em, _movingPart, destination, Orientation);
@@ -386,6 +396,7 @@ namespace Hearth.Client
                             PlaceError.Blocked => "O novo local está bloqueado.",
                             PlaceError.Occupied => "O novo local já está ocupado.",
                             PlaceError.NotLoaded => "O novo local ainda não foi carregado.",
+                            PlaceError.NeedsWall or PlaceError.TooHigh => WallRefusal(moved),
                             PlaceError.LinkedPart => "Desconecte a corrente antes de mover esta peça.",
                             _ => "Não foi possível mover o objeto."
                         };
@@ -432,15 +443,17 @@ namespace Hearth.Client
                 if (!_hasHover || overUi) return;
                 int3 spot = _hover.Voxel + new int3(0, 1, 0);
                 bool ok = GameBootstrap.CanPlant(Em, spot, out string why);
+                if (ok && Hearth.Village.VillageFires.Part(Em) != Entity.Null && Hearth.Village.VillageFires.SpotProblem(Em, spot) is string taken)
+                {
+                    ok = false;
+                    why = Capital(taken) + ".";
+                }
                 ZoneMarks.Box(spot - new int3(1, 0, 1), spot + new int3(1, 0, 1), ok ? new Color32(240, 150, 60, 255) : new Color32(200, 70, 60, 255));
                 if (m.leftButton.wasPressedThisFrame)
                 {
+                    if (ok) ok = Hearth.Village.VillageFires.Move(Em, spot, out why);
                     if (ok)
                     {
-                        Entity colony = Colony.Ensure(Em);
-                        var fire = new Hearth.Village.ColonyCampfire { At = new float3(spot.x + 0.5f, spot.y, spot.z + 0.5f) };
-                        if (Em.HasComponent<Hearth.Village.ColonyCampfire>(colony)) Em.SetComponentData(colony, fire);
-                        else Em.AddComponentData(colony, fire);
                         Message = "A fogueira agora fica aqui.";
                         SetTool(Tool.Select);
                     }
@@ -770,7 +783,8 @@ namespace Hearth.Client
                     // tried against where its floor will be; PageDown cuts the view to the floor below.)
                     int3 spot = feet;
                     if (PartCatalog.CoinCost(PlaceKind) == 0 && FloorPlanUnder(ray, out int3 upper)) spot = upper;
-                    Entity planned = PartCatalog.CoinCost(PlaceKind) == 0 ? RoomPlanAt(spot) : Entity.Null;
+                    // (Uma peça de parede espera a parede de pé.)
+                    Entity planned = PartCatalog.CoinCost(PlaceKind) == 0 && !PartCatalog.OnWall(PlaceKind) ? RoomPlanAt(spot) : Entity.Null;
                     if (planned != Entity.Null)
                     {
                         bool fits = SiteFixture.Fits(Em, planned, PlaceKind, spot, Orientation);
@@ -807,6 +821,7 @@ namespace Hearth.Client
                         }
                         break;
                     }
+                    TurnToWall(PlaceKind);
                     PlaceError can = MechanicsApi.CanPlace(Em, PlaceKind, feet, Orientation);
                     ObjectArtRenderSystem.DrawPreview(PlaceKind, feet, Orientation, can == PlaceError.None, StyleInHand);
                     if (can != PlaceError.None) ShowPlacementBounds(feet, false);
@@ -825,6 +840,7 @@ namespace Hearth.Client
                             PlaceError error = MechanicsApi.TryPlace(Em, PlaceKind, feet, Orientation, out _, built: false, style: StyleInHand);
                             placed = error == PlaceError.None;
                             Message = placed ? $"No projeto: {PartCatalog.Name(PlaceKind)}. Os aldeões trazem o material."
+                                : error is PlaceError.NeedsWall or PlaceError.TooHigh ? WallRefusal(error)
                                 : error == PlaceError.OnePerPlace ? "Já há uma mesa do prefeito neste lugar." : "Não cabe aqui (" + error + ").";
                         }
                         Sounds.Ui(placed ? "place" : "error", 0.45f);
@@ -1088,10 +1104,11 @@ namespace Hearth.Client
                     GameUI.Instance.OpenCamp();
                     return;
                 }
-                // The banner or the campfire: the village's window (moving them).
-                if (VillageSpotUnder(_camera.ScreenPointToRay(screen), out _, out _))
+                // The banner: the village's window (its name, moving it). The fire: its own sheet (EXTRA-10).
+                if (VillageSpotUnder(_camera.ScreenPointToRay(screen), out _, out _, out bool fire))
                 {
-                    GameUI.Instance.OpenVillage();
+                    if (fire) GameUI.Instance.OpenFire();
+                    else GameUI.Instance.OpenVillage();
                     return;
                 }
                 // Something lying on the ground: its window (putting it away).
@@ -1136,6 +1153,7 @@ namespace Hearth.Client
                     var kind = Em.GetComponentData<MechanicalPart>(part).Kind;
                     var ui = GameUI.Instance;
                     if (!MechanicsSystem.IsBuilt(Em, part)) ui.OpenInstallation(part);
+                    else if (kind == PartKind.VillageHearth) ui.OpenFire();
                     else if (Recipes.IsStation(kind)) ui.OpenWorkshop(part);
                     else if (kind is PartKind.Chest or PartKind.Crate or PartKind.Strongbox) ui.OpenStorage(part);
                     else if (kind == PartKind.Bed) ui.OpenBed(part);
@@ -1337,7 +1355,7 @@ namespace Hearth.Client
                 if (HoverItem != Entity.Null) return;
             }
             // The banner or the campfire: a white box round it.
-            if (VillageSpotUnder(ray, out Vector3 spotMin, out Vector3 spotMax))
+            if (VillageSpotUnder(ray, out Vector3 spotMin, out Vector3 spotMax, out _))
             {
                 WireBox(spotMin, spotMax);
                 return;
@@ -1840,9 +1858,10 @@ namespace Hearth.Client
         }
 
         /// <summary>The banner or the campfire close to the ray (before the ground it hits): its box.</summary>
-        bool VillageSpotUnder(Ray ray, out Vector3 min, out Vector3 max)
+        bool VillageSpotUnder(Ray ray, out Vector3 min, out Vector3 max, out bool isFire)
         {
             min = max = default;
+            isFire = false;
             using var q = Em.CreateEntityQuery(typeof(ColonyBanner));
             if (q.IsEmpty) return false;
             int3 b = q.GetSingleton<ColonyBanner>().Cell;
@@ -1851,7 +1870,9 @@ namespace Hearth.Client
             var bannerBox = new Bounds();
             bannerBox.SetMinMax(new Vector3(b.x, b.y, b.z), new Vector3(b.x + 1, b.y + 4, b.z + 1));
             var fireBox = new Bounds();
-            fireBox.SetMinMax(new Vector3(fire.x - 1f, fire.y, fire.z - 1f), new Vector3(fire.x + 1f, fire.y + 1.2f, fire.z + 1f));
+            bool stone = Hearth.Village.VillageFires.Level(Em) >= Hearth.Village.FireRules.Stone;
+            float half = stone ? 1.4f : 1f;
+            fireBox.SetMinMax(new Vector3(fire.x - half, fire.y, fire.z - half), new Vector3(fire.x + half, fire.y + (stone ? 1.8f : 1.2f), fire.z + half));
             float best = float.MaxValue;
             foreach (Bounds box in new[] { bannerBox, fireBox })
                 if (box.IntersectRay(ray, out float d) && d <= reach && d < best)
@@ -1859,6 +1880,7 @@ namespace Hearth.Client
                     best = d;
                     min = box.min;
                     max = box.max;
+                    isFire = box == fireBox;
                 }
             return best < float.MaxValue;
         }

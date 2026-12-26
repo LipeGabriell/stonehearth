@@ -183,6 +183,7 @@ namespace Hearth.Village
             if (carried.Count == 0 && TryTakeCandle(v)) return;
             if (carried.Count == 0 && TrySightBeforeDeep(v)) return;
             if (TryShowRelic(v, carried)) return;
+            if (carried.Count == 0 && TryGiveRing(v)) return; // EXTRA-10: a aliança do par
             if (carried.Count > 0)
             {
                 bool material = carried.Item == Item.Log || carried.Item == Item.Stone;
@@ -193,7 +194,7 @@ namespace Hearth.Village
             if (TrySwampWork(v, villager, mayChop, mayHaul)) return; // H4-4: cortar a corrupção, resina, incenso, plantas
             if (mayTrade && villager.Profession == Profession.Trapper && TryHunt(v)) return;
             // H3-3 · Mutirão: todo adulto que não luta ajuda nas obras; as oficinas param.
-            if (_workParty && !fighter && (TryBuildObject(v) || TryBuild(v))) return;
+            if (_workParty && !fighter && (TryFireWork(v) || TryBuildObject(v) || TryBuild(v))) return;
             if (mayTrade && !_workParty && TryCraft(v)) return;
             if (mayChop && TryChop(v)) return;
             if (mayMine && TryMine(v)) return;
@@ -209,7 +210,7 @@ namespace Hearth.Village
                 case Profession.Healer: if (mayTrade && (TryTreatPen(v) || TryGatherHerbs(v))) return; break;
                 case Profession.Bard: if (mayTrade && TryPlayMusic(v)) return; break;
             }
-            if (mayBuild && (TryBuildObject(v) || TryBuild(v))) return;
+            if (mayBuild && (TryFireWork(v) || TryBuildObject(v) || TryBuild(v))) return;
             if (TryForage(v)) return;
             if (mayHaul && villager.Profession == Profession.Worker && TryTakeCart(v)) return;
             if (mayHaul && TryStockRack(v)) return; // H2-6: lanças e fundas aos suportes
@@ -1787,6 +1788,8 @@ namespace Hearth.Village
                 case TaskKind.TapWillow: DoTapWillow(v, task); break;
                 case TaskKind.PickSwamp: DoPickSwamp(v, task); break;
                 case TaskKind.BurnIncense: DoBurnIncense(v, task); break;
+                case TaskKind.BuildFire: DoFireWork(v, task); break; // EXTRA-10
+                case TaskKind.GiveRing: DoGiveRing(v, task); break;
                 case TaskKind.TreatPatient: DoTreatPatient(v, task); break;
                 case TaskKind.TreatPen: DoTreatPen(v, task); break;
                 case TaskKind.BringFood: DoBringFood(v, task); break;
@@ -1924,8 +1927,7 @@ namespace Hearth.Village
                 if (_time.IsNight && !bq.IsEmpty && HomeOf(v) == _colony)
                 {
                     float3 fire = VillageSpots.Campfire(em);
-                    int2 around = (int2)math.floor(fire.xz) + _random.NextInt2(-2, 3);
-                    if (math.all(around == (int2)math.floor(fire.xz))) around.x += 2; // not in the fire
+                    int2 around = AroundFire((int2)math.floor(fire.xz));
                     if (Nav.TryStandNear(ref _w, around, (int)fire.y, 2, out int3 spot) && StartWalk(v, spot))
                     {
                         Begin(v, new VillagerTask { Kind = TaskKind.Leisure, Index = Leisure.Campfire, Timer = _random.NextFloat(20f, 40f), Target = (int3)math.floor(fire) }, "perto da fogueira");
@@ -1975,7 +1977,7 @@ namespace Hearth.Village
                 if (!bq.IsEmpty && HomeOf(v) == _colony)
                 {
                     float3 fire = VillageSpots.Campfire(em);
-                    int2 around = (int2)math.floor(fire.xz) + new int2(2, 0);
+                    int2 around = (int2)math.floor(fire.xz) + new int2(_fire.Level >= FireRules.Stone ? FireRules.Half + 2 : 2, 0);
                     if (Nav.TryStandNear(ref _w, around, (int)fire.y, 2, out int3 spot) && StartWalk(v, spot))
                     {
                         Begin(v, new VillagerTask { Kind = TaskKind.Leisure, Index = Leisure.Music, Timer = MusicSeconds, Target = (int3)math.floor(fire) }, "tocando alaúde");
@@ -5083,6 +5085,7 @@ namespace Hearth.Village
                     }
                 }
             }
+            AddFireNeeds(need); // EXTRA-10
             if (need.Count == 0) return;
             // A finished piece on its way to the warehouse or the installation already exists.
             using (var workers = _villagers.ToEntityArray(Allocator.Temp))

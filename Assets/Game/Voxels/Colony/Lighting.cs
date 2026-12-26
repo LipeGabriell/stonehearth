@@ -10,7 +10,8 @@ namespace Hearth.Village
         /// <summary>Work speed in the dark.</summary>
         public const float DarkFactor = 0.6f;
 
+        /// <summary>As peças que iluminam. A fogueira da vila é uma só, com o alcance do nível dela (FireRules).</summary>
         public static bool Gives(PartKind kind) =>
-            kind == PartKind.Lamp || kind == PartKind.LampPost || kind == PartKind.VillageHearth || kind == PartKind.CrystalLamp;
+            kind == PartKind.Lamp || kind == PartKind.LampPost || kind == PartKind.CrystalLamp;
     }
 }

@@ -49,6 +49,7 @@ Mockups do que ainda vai entrar, publicados em 20/12 (esperando reação): Cidad
 
 | De onde | Tela | O que existe hoje |
 | --- | --- | --- |
+| EXTRA-10 fogueira | Ficha da fogueira | No jogo, pelo guia (`GameUI.Fire.cs`): os quatro níveis em fila, o que o de hoje dá, o próximo com a conta contra o estoque e o título que libera, a obra em curso, Mover e Melhorar. Sem mockup próprio |
 | H1-5 predadores | Ícone de toca no mapa e legenda | Letra "L" ou "U" na região de uma toca achada |
 | H2-5 seca | Dia em que a seca começa, à vista na previsão (a faixa de aviso da prancha Tempo C espera confirmação) | O número da Secura sob o relógio; o dia só na dica |
 | H4-3 frio | Barra de Calor na ficha (ao lado de fome e sono, com a roupa e o que protege) | Faixa provisória na ficha (`SheetWarmth`): "Calor N · Com frio · trabalho −10%", "frio N · sente N" e a roupa com o que tira; só aparece com frio |
@@ -289,6 +290,11 @@ Deixaram de ser provisórios: a lavoura (terra A do lote 7, seca quando pede ág
 | H4-7 migração | Carroça orc de suprimento; orcs em coluna | Os orcs de sempre (em viagem não aparecem; no ataque de passagem, os modelos de orc); as carroças são número; o segundo acampamento não tem estruturas (o totem é um ponto: guardas em volta dele, os orcs de sempre) |
 | H4-7 meteoros | Risco no céu em cubinhos, clarão, cratera, bloco de ferro-do-céu (escuro, com pontos claros), estilhaço | Cratera cavada em blocos; ferro-do-céu é um bloco liso azul-escuro (`BlockRegistry`, sem os pontos claros); estilhaço e lâmina com ícones recoloridos; sem risco nem clarão (estrelas cadentes dos sinais: pendência do céu) |
 | H4-7 peças e itens | Astrolábio; lâmina estelar | Astrolábio: o baú de pedra (`ObjectArtRenderSystem`); a lâmina não aparece no Guarda (só o ataque muda) |
+
+| EXTRA-10 fogueira | Lareira da praça (nível 3) e Chama da capital (nível 4) | Modelos nossos, para o Felipe ver: `furniture/fire_square` (mureta de tijolo e quatro pilares com bronze) e `furniture/fire_capital` (bacia de bronze e ouro num pedestal, um cristal em cada canto). O nível 2 é a fogueira A aprovada; o nível 1, a de sempre |
+| EXTRA-10 fogueira | A obra crescendo | O nível seguinte transparente por cima do atual, como toda peça a montar |
+| EXTRA-10 galhada | Troféu da galhada branca na parede; ícone próprio | Modelo nosso, para o Felipe ver: `furniture/antlertrophy` (escudo de tábuas e a galhada); ícone de prêmio |
+| EXTRA-10 aliança | A aliança na mão do aldeão, ícone próprio e o gesto da entrega | Nada no modelo; ícone de moedas na ficha; o gesto da conversa |
 
 ## Para olhar com calma
 

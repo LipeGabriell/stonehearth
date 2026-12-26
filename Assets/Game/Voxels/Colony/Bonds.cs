@@ -288,7 +288,7 @@ namespace Hearth.Village
             return adult.Id != 0 && (child.ParentA == adult.Id || child.ParentB == adult.Id);
         }
 
-        static bool Working(TaskKind k) => k is TaskKind.Craft or TaskKind.Build or TaskKind.Scaffold or TaskKind.TakeDown or TaskKind.BuildObject;
+        static bool Working(TaskKind k) => k is TaskKind.Craft or TaskKind.Build or TaskKind.Scaffold or TaskKind.TakeDown or TaskKind.BuildObject or TaskKind.BuildFire;
 
         /// <summary>Working at the same workshop or site, or at the same leisure: two a tie; else one.</summary>
         static int Gain(in Person a, in Person b)

@@ -126,7 +126,7 @@ namespace Hearth.Client
             move.SetEnabled(moveBlocked == null);
             if (moveBlocked != null) move.tooltip = Capital(moveBlocked) + ".";
             row.Add(move);
-            row.Add(Cozy.Button("Mover fogueira", () => { CloseWindow(); ToolController.Instance?.SetTool(Tool.MoveCampfire); }, Cozy.Honey, 13f));
+            row.Add(Cozy.Button("Ver fogueira", OpenFire, Cozy.CreamDark, 13f));
             Add(row);
         }
 
@@ -501,10 +501,9 @@ namespace Hearth.Client
                     AddGroup("Criação", new[] { PartKind.Fence, PartKind.Gate, PartKind.Beehive, PartKind.Well });
                     // No wooden watchtower to place any more: towers are built of blocks, with a lookout post on top.
                     AddGroup("Defesa", new[] { PartKind.Trap, PartKind.TrophyStand });
-                    AddGroup("Marcos", new[] { PartKind.VillageHearth, PartKind.Shrine });
                     AddGroup("Praça", new[] { PartKind.Statue, PartKind.Fountain });
                     AddGroup("Móveis", new[] { PartKind.Bed, PartKind.Table, PartKind.Chair, PartKind.Chest, PartKind.Crate, PartKind.Strongbox, PartKind.MarketStall });
-                    AddGroup("Enfeites", new[] { PartKind.Rug, PartKind.FlowerPot, PartKind.Lamp, PartKind.LampPost, PartKind.Vase, PartKind.ClothBanner, PartKind.CrystalLamp, PartKind.Pedestal, PartKind.SilverBell, PartKind.StandingStone, PartKind.ContainmentMarker, PartKind.Astrolabe });
+                    AddGroup("Enfeites", new[] { PartKind.Rug, PartKind.FlowerPot, PartKind.Lamp, PartKind.LampPost, PartKind.Vase, PartKind.ClothBanner, PartKind.AntlerTrophy, PartKind.CrystalLamp, PartKind.Pedestal, PartKind.SilverBell, PartKind.StandingStone, PartKind.ContainmentMarker, PartKind.Astrolabe });
                     AddGroup("Engenharia", new[] { PartKind.WaterWheel, PartKind.Windmill, PartKind.Windmill2, PartKind.Windmill3, PartKind.Windmill4, PartKind.Shaft, PartKind.VerticalShaft, PartKind.Gearbox, PartKind.HandCrank, PartKind.ChainSprocket });
                     {
                         // Laying a chain between two sprockets already placed.
@@ -720,7 +719,7 @@ namespace Hearth.Client
             if (tab != "") _windowTab = tab;
             else if (changed) _windowTab = kind switch { "cidade" => "Geral", "oficina" => "Receitas", "moradores" => "Lista", _ => "" };
             _window.style.display = DisplayStyle.Flex;
-            _window.style.width = kind switch { "postos" => 1400, "fundar" => 900, "moradores" => 1200, "oficina" => 880, "ficha" => 1120, "caixa" => 420, "barraca" => 420, "cama" => 460, "maquina" => 460, "armazem" => 520, "cercado" => 820, "animal" => 420, "vila" => 420, "arvore" => 400, "obra" => 460, "casa" => 460, "escada" => 360, "instalar" => 430, "chao" => 360, "moita" => 380, "rocha" => 400, "campo" => 460, "selvagem" => 460, "acampamento" => 440, "dragao" => 520, _ => 900 };
+            _window.style.width = kind switch { "postos" => 1400, "fundar" => 900, "moradores" => 1200, "oficina" => 880, "ficha" => 1120, "caixa" => 420, "barraca" => 420, "cama" => 460, "maquina" => 460, "armazem" => 520, "cercado" => 820, "animal" => 420, "vila" => 420, "arvore" => 400, "obra" => 460, "casa" => 460, "escada" => 360, "instalar" => 430, "chao" => 360, "moita" => 380, "rocha" => 400, "campo" => 460, "selvagem" => 460, "acampamento" => 440, "fogueira" => 460, "dragao" => 520, _ => 900 };
             // The sheet shows everything at once (no scrolling): it takes the screen's height.
             // The founding window sits on the left: the marker's spot shows beside it in the world.
             _window.style.left = kind == "obra" ? new Length(12) : kind == "fundar" ? new Length(40) : Length.Percent(50);
@@ -777,6 +776,7 @@ namespace Hearth.Client
                 "acampamento" => "icones/sword",
                 "postos" or "fundar" => "icones/tower",
                 "vila" => "icones/flag",
+                "fogueira" => "icons/campfire",
                 "casa" => "icones/house",
                 "armazem" => "icons/pouch",
                 "cama" => "items/bed",
@@ -822,6 +822,7 @@ namespace Hearth.Client
                 case "vila":
                     VillageWindow();
                     break;
+                case "fogueira": FireWindow(); break; // EXTRA-10
                 case "arvore":
                     TreeWindow();
                     break;

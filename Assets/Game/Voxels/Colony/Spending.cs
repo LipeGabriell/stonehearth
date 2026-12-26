@@ -35,6 +35,9 @@ namespace Hearth.Village
     {
         public const int FestivalCoins = 80, FestivalFood = 12;
 
+        /// <summary>O ânimo da festa da colheita, com o da Lareira da praça (EXTRA-10).</summary>
+        public static int FestivalMood(EntityManager em) => Thoughts.Value(ThoughtKind.Festival) + VillageFires.FestivalMood(em);
+
         /// <summary>What a festival costs now (half on the path of Aconchego).</summary>
         public static int FestivalPrice(EntityManager em) => TownPaths.Has(em, TownPath.Cozy) ? FestivalCoins / 2 : FestivalCoins;
         public const int MasterCoins = 120;
@@ -119,8 +122,12 @@ namespace Hearth.Village
         /// <summary>What a rare order costs: three times the item's worth.</summary>
         public static int RareOrderPrice(Item item) => ItemCatalog.Value(item) * 3;
 
-        /// <summary>Something a friendly town does not make: the first of these it can get.</summary>
-        public static readonly Item[] Rare = { Item.GoldOre, Item.IronBar, Item.Chest, Item.ApplePie };
+        /// <summary>How many rare things a friendly town offers at once.</summary>
+        public const int RareOffers = 2;
+
+        /// <summary>Something a friendly town does not make: the first of these it can get. O cristal
+        /// (EXTRA-10) abre a Chama da capital num mundo sem caverna profunda por perto.</summary>
+        public static readonly Item[] Rare = { Item.GoldOre, Item.Crystal, Item.IronBar, Item.Chest, Item.ApplePie };
 
         /// <summary>Pay a friendly town for a rare item, delivered in a couple of days.</summary>
         public static bool OrderRare(EntityManager em, Entity town, Item item, out string why)

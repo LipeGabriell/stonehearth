@@ -83,7 +83,7 @@ namespace Hearth.Client
             if (!Hearth.Village.SiegeEngines.Is(Em.GetComponentData<MechanicalPart>(part).Kind))
                 actions.Add(Cozy.Button("Mover", () => { CloseWindow(); ToolController.Instance.BeginMove(part); }, Cozy.CreamDark, 12));
             var item = ObjectCosts.For(Em.GetComponentData<MechanicalPart>(part).Kind).Cost1;
-            if (ready && (ItemCatalog.IsFurniture(item) || item == Item.Vase))
+            if (ready && StockpileOps.Stores(item))
                 actions.Add(Cozy.Button("Guardar", () => Remove(true), Cozy.Honey, 12));
             actions.Add(Cozy.Button(ready ? "Excluir" : "Cancelar instalação", () =>
             {

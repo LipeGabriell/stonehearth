@@ -110,7 +110,7 @@ namespace Hearth.Client
                 VisualElement bar = Cozy.Bar(Cozy.Honey, 220f);
                 Cozy.Fill(bar, TownRanks.Progress(rank.Rank, score.Total));
                 bar.style.marginTop = 4;
-                string landmark = TownRanks.NeedsLandmark(rank.Rank + 1) ? $" e {PartCatalog.Name(TownRanks.Landmark(rank.Rank + 1)).ToLowerInvariant()}" : "";
+                string landmark = TownRanks.NeedsLandmark(rank.Rank + 1) ? $" e {TownRanks.Landmark(rank.Rank + 1)}" : "";
                 who.Add(bar);
                 who.Add(Cozy.Txt($"{TownRanks.Names[rank.Rank + 1]} aos {TownRanks.From[rank.Rank + 1]} pontos{landmark}", 12f, Cozy.CremeSuave, wrap: true));
                 if (rank.Rank + 1 == TownRanks.RegionalCenter && TownRanks.RegionalRequirement(em) is string regional)
@@ -250,7 +250,7 @@ namespace Hearth.Client
                     if (!Spending.HoldFestival(Em, out string why) && ToolController.Instance != null) ToolController.Instance.Message = "Não deu para fazer a festa: " + why + ".";
                     RenderWindow();
                 }, festival ? Cozy.Honey : Cozy.CreamDark, 11f);
-                party.tooltip = "Um dia de festa: todos ficam bem mais animados.";
+                party.tooltip = $"Um dia de festa: ânimo +{Spending.FestivalMood(em)} para todos.";
                 party.SetEnabled(!festival);
                 partyLine.Add(party);
                 spend.Add(partyLine);
@@ -476,7 +476,7 @@ namespace Hearth.Client
                 node.Add(Cozy.Txt((reached ? "✓ " : "") + TownRanks.Names[i], 13f, reached ? Cozy.Broto : next ? Cozy.Mel : Cozy.Creme));
                 if (i > 0)
                 {
-                    string want = $"{TownRanks.From[i]} pontos" + (TownRanks.NeedsLandmark(i) ? $" · {PartCatalog.Name(TownRanks.Landmark(i)).ToLowerInvariant()}" : "") + $" · +{TownRanks.Reward[i]} moedas"
+                    string want = $"{TownRanks.From[i]} pontos" + (TownRanks.NeedsLandmark(i) ? $" · {TownRanks.Landmark(i)}" : "") + $" · +{TownRanks.Reward[i]} moedas"
                         + (i == TownStances.FromRank ? " · postura da vila" : "")
                         + (i == TownRanks.RegionalCenter ? $" · {TownRanks.RegionalSatellites} cidades ligadas · governo regional" : "");
                     Label w = Cozy.Txt(want, 10f, Cozy.CremeSuave);
@@ -726,17 +726,20 @@ namespace Hearth.Client
             }
             if (t.Relation >= Spending.RareOrderFriendship)
             {
-                Item rare = Item.GoldOre;
-                foreach (Item r in Spending.Rare) if (r != t.Produces1 && r != t.Produces2) { rare = r; break; }
-                Item wanted = rare;
-                Button order = Cozy.Button($"Encomendar {ItemCatalog.Name(rare).ToLowerInvariant()} · {Spending.RareOrderPrice(rare)} moedas", () =>
+                int offered = 0;
+                foreach (Item r in Spending.Rare)
                 {
-                    if (!Spending.OrderRare(Em, town, wanted, out string why) && ToolController.Instance != null) ToolController.Instance.Message = "Não deu para encomendar: " + why + ".";
-                    RenderWindow();
-                }, Cozy.CreamDark, 11f);
-                order.tooltip = $"Chega em {Spending.RareOrderDays:0} dias.";
-                order.style.marginTop = 4;
-                deals.Add(order);
+                    if (r == t.Produces1 || r == t.Produces2 || offered++ >= Spending.RareOffers) continue;
+                    Item wanted = r;
+                    Button order = Cozy.Button($"Encomendar {ItemCatalog.Name(wanted).ToLowerInvariant()} · {Spending.RareOrderPrice(wanted)} moedas", () =>
+                    {
+                        if (!Spending.OrderRare(Em, town, wanted, out string why) && ToolController.Instance != null) ToolController.Instance.Message = "Não deu para encomendar: " + why + ".";
+                        RenderWindow();
+                    }, Cozy.CreamDark, 11f);
+                    order.tooltip = $"Chega em {Spending.RareOrderDays:0} dias.";
+                    order.style.marginTop = 4;
+                    deals.Add(order);
+                }
             }
             if (deals.childCount > 1) into.Add(deals);
 

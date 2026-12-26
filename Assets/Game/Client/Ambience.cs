@@ -10,8 +10,8 @@ using UnityEngine;
 namespace Hearth.Client
 {
     /// <summary>
-    /// Small touches that make the village feel lived in: a campfire by the banner whose light
-    /// flickers and matters at night, fireflies drifting around the view after dusk, and smoke
+    /// Small touches that make the village feel lived in: the village's fire, drawn by its level
+    /// (EXTRA-10), whose light flickers and matters at night, fireflies drifting around the view after dusk, and smoke
     /// curling from the roofs of finished houses.
     /// </summary>
     public class Ambience : MonoBehaviour
@@ -60,22 +60,48 @@ namespace Hearth.Client
             float night = Night(hour);
             float t = Time.time;
 
-            DrawCampfire((Vector3)(float3)Hearth.Village.VillageSpots.Campfire(em), night, t);
+            DrawCampfire(em, (Vector3)(float3)Hearth.Village.VillageSpots.Campfire(em), night, t);
             LightLamps(em, night, t);
             if (night > 0.05f) DrawFireflies(night, t);
             DrawSmoke(em, t);
             CubeFx.Flush();
         }
 
-        void DrawCampfire(Vector3 foot, float night, float t)
+        /// <summary>O modelo de cada nível da fogueira (o primeiro é o de sempre).</summary>
+        public static string FireModel(int level) => level switch
         {
+            FireRules.Stone => "furniture/fire_stone",
+            FireRules.Square => "furniture/fire_square",
+            >= FireRules.Capital => "furniture/fire_capital",
+            _ => "props/campfire",
+        };
+
+        /// <summary>De onde sobe o fogo em cada nível (altura acima do chão) e o tamanho dele.</summary>
+        static (float Height, float Size) Flame(int level) => level switch
+        {
+            FireRules.Stone => (0.45f, 1.35f),
+            FireRules.Square => (0.6f, 1.55f),
+            >= FireRules.Capital => (1.5f, 1.55f),
+            _ => (0.12f, 1.2f),
+        };
+
+        void DrawCampfire(EntityManager em, Vector3 foot, float night, float t)
+        {
+            VillageFire state = VillageFires.Of(em);
+            var (height, size) = Flame(state.Level);
+            _fireLight.range = FireRules.GlowRange(state.Level);
             float flicker = 0.85f + 0.15f * Mathf.Sin(t * 11f) * Mathf.Sin(t * 7.3f + 1f);
             if (VoxArt.Ready)
             {
                 // Stones and logs, and a fire of glowing cubes with embers rising off it.
-                VoxArt.Draw("props/campfire", Matrix4x4.Translate(foot + new Vector3(0, 0.05f, 0)));
-                CubeFx.Fire(foot + new Vector3(0, 0.12f, 0), 1.2f, t, 17);
-                _fireLight.transform.position = foot + new Vector3(0, 1.2f, 0);
+                Matrix4x4 at = Matrix4x4.Translate(foot + new Vector3(0, 0.05f, 0));
+                Highlight.Capturing = ToolController.HoverPart != Entity.Null && ToolController.HoverPart == VillageFires.Part(em);
+                VoxArt.Draw(FireModel(state.Level), at);
+                Highlight.Capturing = false;
+                // A obra pedida: o nível seguinte aparece transparente por cima, como toda peça a montar.
+                if (state.Building) VoxArt.DrawGhost(VoxArt.Mesh(FireModel(state.Level + 1)), at);
+                CubeFx.Fire(foot + new Vector3(0, height, 0), size, t, 17);
+                _fireLight.transform.position = foot + new Vector3(0, height + 1.1f, 0);
                 _fireLight.enabled = night > 0.02f;
                 _fireLight.intensity = Mathf.Lerp(0f, 4.5f, night) * flicker;
                 return;

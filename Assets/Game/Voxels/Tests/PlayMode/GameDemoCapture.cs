@@ -499,6 +499,72 @@ namespace Hearth.Voxels.Tests
             yield return Capture("acampamento-A.png");
         }
 
+        /// <summary>EXTRA-10: a ficha da fogueira (parada, pronta para pedir, em obra e no fim) e os quatro
+        /// níveis no mundo, de dia e à noite, com gente em volta; e o troféu da galhada numa parede.</summary>
+        [UnityTest, Timeout(900000)]
+        public IEnumerator FireSheetAndLevels()
+        {
+            GameBootstrap.AutoStartSeed = 12345;
+            SceneManager.LoadScene("Game");
+            for (int i = 0; i < 4000 && !GameBootstrap.Playing; i++) yield return null;
+            Assert.IsTrue(GameBootstrap.Playing, "the game started");
+            EntityManager em = World.DefaultGameObjectInjectionWorld.EntityManager;
+            int3 banner = UnityEngine.Object.FindAnyObjectByType<GameBootstrap>().Banner;
+            _scene = new RenderTexture(1600, 900, 24, RenderTextureFormat.ARGB32);
+            _ui = new RenderTexture(1600, 900, 0, RenderTextureFormat.ARGB32);
+            Camera.main.targetTexture = _scene;
+            GameUI.Instance.RenderTo(_ui);
+            DevControls.SetHour(10f);
+            // Um chão plano ao lado do estandarte, com uma parede ao fundo.
+            int3 fire = banner + new int3(9, 0, 8);
+            for (int x = -6; x <= 6; x++)
+            for (int z = -6; z <= 6; z++)
+            {
+                VoxelWorldBootstrap.RequestEdit(em, fire + new int3(x, -1, z), BlockIds.Grass);
+                VoxelWorldBootstrap.RequestEdit(em, fire + new int3(x, -2, z), BlockIds.Dirt);
+                for (int y = 0; y <= 8; y++) VoxelWorldBootstrap.RequestEdit(em, fire + new int3(x, y, z), BlockIds.Air);
+            }
+            for (int x = -4; x <= 4; x++)
+            for (int y = 0; y <= 4; y++)
+                VoxelWorldBootstrap.RequestEdit(em, fire + new int3(x, y, 6), BlockIds.Planks);
+            for (int i = 0; i < 120; i++) yield return null;
+            Assert.IsTrue(VillageFires.Move(em, fire, out string why), why);
+            Assert.AreEqual(PlaceError.None, MechanicsApi.TryPlace(em, PartKind.AntlerTrophy, fire + new int3(1, 1, 5), WallPieces.Facing(new int3(0, 0, -1)), out _));
+            CameraRig rig = Camera.main.GetComponent<CameraRig>();
+            rig.JumpTo(new Vector3(fire.x + 0.5f, fire.y, fire.z + 1.5f));
+            rig.SetView(25f, 40f, 17f);
+            GameUI.Instance.OpenFire();
+            yield return Capture("fogueira-ficha-1.png");
+            Assert.IsTrue(VillageFires.Begin(em, out why), why);
+            VillageFire work = VillageFires.Of(em);
+            work.Have1 = 7;
+            VillageFires.Set(em, work);
+            GameUI.Instance.OpenFire();
+            yield return Capture("fogueira-ficha-2-obra.png");
+            GameUI.Instance.CloseWindow();
+            for (int i = 0; i < 20; i++) yield return null;
+            yield return Capture("fogueira-obra-no-mundo.png");
+            for (int level = FireRules.First; level <= FireRules.Top; level++)
+            {
+                VillageFires.SetLevel(em, level);
+                DevControls.SetHour(11f);
+                for (int i = 0; i < 40; i++) yield return null;
+                yield return Capture($"fogueira-nivel-{level}-dia.png");
+                DevControls.SetHour(22f);
+                for (int i = 0; i < 200; i++) yield return null;
+                yield return Capture($"fogueira-nivel-{level}-noite.png");
+                DevControls.SetHour(11f);
+                GameUI.Instance.OpenFire();
+                for (int i = 0; i < 20; i++) yield return null;
+                yield return Capture($"fogueira-ficha-nivel-{level}.png");
+                GameUI.Instance.CloseWindow();
+            }
+            rig.JumpTo(new Vector3(fire.x + 1f, fire.y + 1f, fire.z + 5f));
+            rig.SetView(20f, 25f, 9f);
+            for (int i = 0; i < 20; i++) yield return null;
+            yield return Capture("galhada-na-parede.png");
+        }
+
         /// <summary>BASE-4, Berço A (specs/mockups/Berco-A.png): the village's lands outlined, the
         /// rest darker, a spot chosen near their edge.</summary>
         [UnityTest, Timeout(600000)]

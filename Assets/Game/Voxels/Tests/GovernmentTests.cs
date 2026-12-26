@@ -359,8 +359,7 @@ namespace Hearth.Voxels.Tests
             Entity colony = Colony.Ensure(em);
             em.SetComponentData(colony, new Treasury { Coins = 1000 });
             // A vila chega à Cidade: três títulos, três escolhas.
-            Entity shrine = em.CreateEntity(typeof(MechanicalPart));
-            em.SetComponentData(shrine, new MechanicalPart { Kind = PartKind.Shrine });
+            VillageFires.SetLevel(em, FireRules.Top); // EXTRA-10: a fogueira libera os títulos
             int houses = TownRanks.From[TownRanks.City] / TownScore.PerHouse + 1;
             for (int i = 0; i < houses; i++)
             {
