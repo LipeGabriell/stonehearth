@@ -13,7 +13,7 @@ Fontes: `specs/README.md` (o índice), `specs/PENDENCIAS-TELA-E-ARTE.md`, `MECAN
 | 1. Mecânica que falta | 60 |
 | 2. Divergências e leituras assumidas | 37 |
 | 3. Sem teste ou não verificado | 32 |
-| 4. Defeitos conhecidos | 4 |
+| 4. Defeitos conhecidos | 5 |
 | 5. Telas | 36 |
 | 6. Arte e animações | 38 |
 | 7. Som | 3 |
@@ -192,6 +192,7 @@ Nas 27 specs desta ponta, os critérios de aceite foram lidos um a um contra os 
 | X-007 | H3-1 | A mesa do prefeito usa o modelo da mesa comum (2 × 2) numa peça 2 × 1 e passa um bloco da ocupação. | P | lote de arte C | PENDENCIAS, Arte provisória, H3-1 |
 | X-008 | Interface | `ToggleSubmenu` (os botões antigos `AddSubButton` e `AddGroup`) é código morto e inalcançável. | P | lote de interface 1 | INTERFACE-controle, inventário |
 | X-009 | H2-6 | A lança tem 4,1 blocos: na estocada, a ponta vai a 4 blocos do corpo. | P | decisão do Felipe | ARTE-controle §5, decisões abertas |
+| X-010 | H4-6 | O Guarda com espada de ferro que pega a de aço negro devolve a de ferro ao estoque e volta a contar como tendo a de madeira. Ao deixar o ofício, devolve uma espada de madeira que já tinha devolvido: sobra uma. `VillagerJobs.TakeBlackSword` e `ReturnProfessionTool`. | P | lote de equipamentos (seis espaços) | relatório do lote Acesso, 26/12 |
 
 O item do coordenador "soldados de vila vizinha desenhados como orcs" não está aqui. Pela fala do Felipe, não é defeito para corrigir com um visual genérico: virou A-038, com D-010 e D-011.
 
