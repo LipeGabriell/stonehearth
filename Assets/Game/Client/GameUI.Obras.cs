@@ -560,7 +560,7 @@ namespace Hearth.Client
                 Put("projeto-descartar", "Descartar", () => { ConstructionApi.DiscardDrafts(Em); OpenSubmenu("construir"); }, "Remove todos os projetos em espera");
                 Put("projeto-construir", drafts == 1 ? "Construir" : $"Construir ({drafts})", () => { ConstructionApi.BuildDrafts(Em); OpenSubmenu("construir"); }, "Os moradores levam os materiais até a obra", Cozy.BotaoTipo.Confirmar);
             }
-            Put("projeto-modo", ToolController.PlanMode ? "Com projeto" : "Direto", () => { ToolController.PlanMode = !ToolController.PlanMode; OpenSubmenu("construir"); },
+            Put("projeto-modo", ToolController.PlanMode ? "Projeto" : "Direto", () => { ToolController.PlanMode = !ToolController.PlanMode; OpenSubmenu("construir"); },
                 ToolController.PlanMode ? "O desenho espera a sua ordem, com a conta do material." : "Os moradores começam assim que você marca.");
             Put("andar-abaixo", "", () => { Rig?.StepLayer(-1, true); OpenSubmenu("construir"); }, "Um andar abaixo (Shift+PageDown): para ver e mobiliar o de baixo", sign: Cozy.Sinal.Baixo);
             Label level = Cozy.Txt(Rig != null ? Rig.LayerName() : "", 14f, Cozy.CremeSuave);

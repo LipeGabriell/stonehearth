@@ -2,11 +2,13 @@
 
 ## Primeira casa, peça por peça
 
-1. Aperte **B** e deixe **Projeto** ativo. Escolha **Piso** e arraste um retângulo de pelo menos 5 × 5 blocos.
+1. Aperte **B** e deixe **Projeto** ativo. Em **Paredes e blocos**, escolha **Piso** e arraste um retângulo de pelo menos 5 × 5 blocos.
 2. Em **Parede**, clique nas quatro quinas e volte à primeira. O botão direito encerra o traçado.
-3. Marque **Porta** no meio de uma parede. Para uma janela, deixe espaço entre a abertura e a quina.
-4. Com **Telhado**, clique no alto de uma parede para cobrir o retângulo ou arraste entre quinas para ajustar a área.
+3. Em **Aberturas**, marque **Porta** no meio de uma parede. Para uma janela, deixe espaço entre a abertura e a quina.
+4. Em **Cômodos**, com **Telhado**, clique no alto de uma parede para cobrir o retângulo ou arraste entre quinas para ajustar a área.
 5. Confira os materiais e clique em **Construir**. Os moradores precisam de material no estoque, acesso ao local e permissão de construir. Clique na planta para ver o andamento ou um bloqueio.
+
+Para uma casa inteira de uma vez, use **Cômodo** ou **Sobrado** e arraste no chão. Junto do mouse aparecem o custo e, quando não dá, o motivo.
 
 O modo **Direto** libera o trabalho ao confirmar cada parte. Para revisar uma casa inteira antes de gastar material, prefira **Projeto**.
 
