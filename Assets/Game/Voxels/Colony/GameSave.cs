@@ -1000,7 +1000,7 @@ namespace Hearth.Village
                             Animal an = em.GetComponentData<Animal>(a);
                             an.Position = an.Target = new float3(d.x, d.y, d.z);
                             an.Wool = d.wool; an.Friendship = d.friendship; an.Health = d.health; an.KeeperId = d.keeper;
-                            an.Use = (OxUse)d.use; an.Name = (byte)d.name; an.Breed = (byte)d.breed; an.Milk = d.milk; an.Fed = d.fed;
+                            an.Use = (OxUse)d.use; an.Name = (byte)d.name; an.Breed = (byte)d.breed; an.Milk = d.milk; an.Fed = d.fed; an.Coat = (byte)d.coat;
                             // An ox at the plough at saving: home with the plough beside it (Yoke is not kept).
                             an.Plough = d.plough;
                             em.SetComponentData(a, an);
@@ -1775,7 +1775,7 @@ namespace Hearth.Village
         /// <summary>A pen animal (EXTRA-1: sex, age, name, an ox's use and wounds, milk waiting).</summary>
         [Serializable] public class AnimalDto
         {
-            public float x, y, z, wool, friendship, health; public int keeper, born, use, name, grow, breed;
+            public float x, y, z, wool, friendship, health; public int keeper, born, use, name, grow, breed, coat;
             public bool female, milk, fed, plough;
         }
 
@@ -1799,7 +1799,7 @@ namespace Hearth.Village
                         pd.herd.Add(new AnimalDto
                         {
                             x = a.Position.x, y = a.Position.y, z = a.Position.z, wool = a.Wool, friendship = a.Friendship, health = a.Health,
-                            keeper = a.KeeperId, born = a.Born, use = (int)a.Use, name = a.Name, grow = a.Grow, breed = a.Breed,
+                            keeper = a.KeeperId, born = a.Born, use = (int)a.Use, name = a.Name, grow = a.Grow, breed = a.Breed, coat = a.Coat,
                             female = a.Female, milk = a.Milk, fed = a.Fed, plough = a.Plough,
                         });
                 list.Add(pd);

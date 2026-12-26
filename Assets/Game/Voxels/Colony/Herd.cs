@@ -49,6 +49,10 @@ namespace Hearth.Village
             _ => 8,
         };
 
+        /// <summary>As pelagens do gado (22/12): malhada, castanha e serra, nesta ordem. Cada fundador sorteia a sua, e
+        /// o bezerro herda a do pai ou a da mãe, metade de chance para cada um. Os outros bichos têm só a 0.</summary>
+        public const int CattleCoats = 3;
+
         /// <summary>The shortest side of a pen of a kind (cattle need 4).</summary>
         public static int SmallestSide(AnimalKind kind) => kind == AnimalKind.Cattle ? 4 : Pens.SmallestSide;
 

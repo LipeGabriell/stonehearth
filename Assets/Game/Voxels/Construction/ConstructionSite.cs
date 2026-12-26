@@ -642,6 +642,48 @@ namespace Hearth.Voxels.Construction
             return check;
         }
 
+        public static PlanCheck PreviewTwoStoreys(EntityManager em, in RoomSpec spec, PlanCost cost, NativeList<int3> problems)
+        {
+            VoxelReader world = VoxelReader.Create(em);
+            var plan = new NativeList<PlannedVoxel>(1024, Allocator.Temp);
+            BuildPlanner.TwoStoreys(spec, ref world, plan);
+            PlanCheck check = Preview(em, plan, cost, problems);
+            plan.Dispose();
+            return check;
+        }
+
+        // As prévias das outras ferramentas: o mesmo plano que a ordem faria, só contado e conferido (o custo e o
+        // motivo aparecem no cursor antes do clique).
+
+        static PlanCheck PreviewOf(EntityManager em, PlanCost cost, System.Func<NativeList<PlannedVoxel>, PlanCheck> fill)
+        {
+            var plan = new NativeList<PlannedVoxel>(128, Allocator.Temp);
+            PlanCheck check = fill(plan);
+            if (check.Ok) check = Preview(em, plan, cost, default);
+            else cost.Clear();
+            plan.Dispose();
+            return check;
+        }
+
+        public static PlanCheck PreviewFloor(EntityManager em, int3 min, int3 max, ushort block, PlanCost cost) =>
+            PreviewOf(em, cost, plan => FloorPlan(em, min, max, block, plan));
+
+        public static PlanCheck PreviewWall(EntityManager em, int3 a, int3 b, int height, ushort block, PlanCost cost) =>
+            PreviewOf(em, cost, plan => { BuildPlanner.WallLine(a, b, height, block, plan); return default; });
+
+        public static PlanCheck PreviewRoof(EntityManager em, RoomSpec spec, PlanCost cost) =>
+            PreviewOf(em, cost, plan => { BuildPlanner.Roof(spec, plan); return default; });
+
+        public static PlanCheck PreviewStairs(EntityManager em, int3 bottom, int3 forward, int rise, ushort block, PlanCost cost) =>
+            PreviewOf(em, cost, plan => { StairsPlan(em, bottom, forward, rise, block, plan); return default; });
+
+        public static PlanCheck PreviewBlocks(EntityManager em, System.Collections.Generic.IReadOnlyList<int3> cells, ushort block, PlanCost cost) =>
+            PreviewOf(em, cost, plan =>
+            {
+                foreach (int3 c in cells) plan.Add(new PlannedVoxel { Voxel = c, Block = block, Stage = BuildStage.Walls });
+                return default;
+            });
+
         /// <summary>A house of two storeys, with stairs inside (one site; the upper floor waits for the walls below).</summary>
         public static PlanCheck SubmitTwoStoreys(EntityManager em, in RoomSpec spec, out Entity site, int builders = DefaultBuilders)
         {
@@ -883,30 +925,11 @@ namespace Hearth.Voxels.Construction
         /// bricks: Stonehearth's floor tool), following small rises.</summary>
         public static PlanCheck SubmitFloor(EntityManager em, int3 min, int3 max, ushort block, out Entity site)
         {
-            VoxelReader world = VoxelReader.Create(em);
             var plan = new NativeList<PlannedVoxel>(64, Allocator.Temp);
-            for (int z = min.z; z <= max.z; z++)
-            for (int x = min.x; x <= max.x; x++)
-            {
-                if (block != BlockIds.Road)
-                {
-                    PlanCheck column = GroundColumn(plan, ref world, new int3(x, min.y, z), block, BlockIds.Stone, CharacterScale.BodyCells);
-                    if (!column.Ok) { plan.Dispose(); site = Entity.Null; return column; }
-                    continue;
-                }
-                // The ground's top near the clicked height (roads follow small rises).
-                for (int y = max.y + 3; y >= min.y - 3; y--)
-                {
-                    var v = new int3(x, y, z);
-                    if (!world.IsStructural(v) || world.IsStructural(v + new int3(0, 1, 0))) continue;
-                    ushort top = world.Block(v);
-                    if (top != block && top != BlockIds.Bedrock && top != BlockIds.Farmland)
-                        plan.Add(new PlannedVoxel { Voxel = v, Block = block, Stage = BuildStage.Foundation });
-                    break;
-                }
-            }
-            PlanCheck check = Submit(em, plan, out site);
-            if (check.Ok && block != BlockIds.Road)
+            PlanCheck check = FloorPlan(em, min, max, block, plan);
+            if (!check.Ok) { plan.Dispose(); site = Entity.Null; return check; }
+            check = Submit(em, plan, out site);
+            if (check.Ok && block != BlockIds.Road) // piso
             {
                 var tasks = em.GetBuffer<BuildTask>(site);
                 for (int i = 0; i < tasks.Length; i++)
@@ -921,12 +944,46 @@ namespace Hearth.Voxels.Construction
             return check;
         }
 
+        static PlanCheck FloorPlan(EntityManager em, int3 min, int3 max, ushort block, NativeList<PlannedVoxel> plan)
+        {
+            VoxelReader world = VoxelReader.Create(em);
+            for (int z = min.z; z <= max.z; z++)
+            for (int x = min.x; x <= max.x; x++)
+            {
+                if (block != BlockIds.Road)
+                {
+                    PlanCheck column = GroundColumn(plan, ref world, new int3(x, min.y, z), block, BlockIds.Stone, CharacterScale.BodyCells);
+                    if (!column.Ok) return column;
+                    continue;
+                }
+                // The ground's top near the clicked height (roads follow small rises).
+                for (int y = max.y + 3; y >= min.y - 3; y--)
+                {
+                    var v = new int3(x, y, z);
+                    if (!world.IsStructural(v) || world.IsStructural(v + new int3(0, 1, 0))) continue;
+                    ushort top = world.Block(v);
+                    if (top != block && top != BlockIds.Bedrock && top != BlockIds.Farmland)
+                        plan.Add(new PlannedVoxel { Voxel = v, Block = block, Stage = BuildStage.Foundation });
+                    break;
+                }
+            }
+            return default;
+        }
+
         /// <summary>A flight of stairs (Stonehearth's stairs tool): from the cell one stands in, one
         /// step up for each step forward, each step solid down to the ground so it stands on its own.</summary>
         public static PlanCheck SubmitStairs(EntityManager em, int3 bottom, int3 forward, int rise, ushort block, out Entity site)
         {
-            VoxelReader world = VoxelReader.Create(em);
             var plan = new NativeList<PlannedVoxel>(rise * 4, Allocator.Temp);
+            StairsPlan(em, bottom, forward, rise, block, plan);
+            PlanCheck check = Submit(em, plan, out site);
+            plan.Dispose();
+            return check;
+        }
+
+        static void StairsPlan(EntityManager em, int3 bottom, int3 forward, int rise, ushort block, NativeList<PlannedVoxel> plan)
+        {
+            VoxelReader world = VoxelReader.Create(em);
             for (int i = 0; i < rise; i++)
             {
                 int3 step = bottom + forward * i + new int3(0, i, 0);
@@ -943,9 +1000,6 @@ namespace Hearth.Voxels.Construction
                     if (world.IsStructural(above)) plan.Add(new PlannedVoxel { Voxel = above, Block = BlockIds.Air, Stage = BuildStage.Foundation });
                 }
             }
-            PlanCheck check = Submit(em, plan, out site);
-            plan.Dispose();
-            return check;
         }
 
         /// <summary>A ladder up a wall: a column of ladder voxels in front of it, from the floor to the wall's top.</summary>

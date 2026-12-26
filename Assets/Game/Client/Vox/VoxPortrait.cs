@@ -101,11 +101,39 @@ namespace Hearth.Client
             return s_cache[model] = RasterParts(parts, VoxArt.BasePalette, bounds.center, span * 1.08f, 213f);
         }
 
-        static Texture2D RasterParts(List<Part> parts, Texture2D paletteTexture, Vector3 centre, float span, float yaw)
+        /// <summary>A miniatura de uma peça, de uma planta ou de uma máquina, dos próprios modelos dela (os que faltam
+        /// ficam de fora; null sem nenhum), vista de cima e de lado como na prancha do guia.</summary>
+        public static Texture2D Model(params string[] models)
+        {
+            string key = "peca:" + string.Join("+", models);
+            if (s_cache.TryGetValue(key, out var image) && image != null) return image;
+            if (!VoxArt.EnsureData()) return null;
+            var parts = new List<Part>();
+            foreach (string model in models)
+            {
+                Mesh mesh = model != null && VoxArt.Has(model) ? VoxArt.Mesh(model) : null;
+                if (mesh != null && mesh.isReadable) parts.Add(new Part { Mesh = mesh, Matrix = Matrix4x4.identity });
+            }
+            if (parts.Count == 0) return null;
+            Bounds bounds = parts[0].Mesh.bounds;
+            foreach (Part p in parts) bounds.Encapsulate(p.Mesh.bounds);
+            const float yaw = 213f, pitch = 26f;
+            // O quadro que cabe a caixa inteira vista dali.
+            Quaternion view = Quaternion.Inverse(Quaternion.Euler(pitch, yaw, 0f));
+            float half = 0.01f;
+            for (int c = 0; c < 8; c++)
+            {
+                Vector3 corner = view * Vector3.Scale(bounds.extents, new Vector3((c & 1) == 0 ? 1 : -1, (c & 2) == 0 ? 1 : -1, (c & 4) == 0 ? 1 : -1));
+                half = Mathf.Max(half, Mathf.Max(Mathf.Abs(corner.x), Mathf.Abs(corner.y)));
+            }
+            return s_cache[key] = RasterParts(parts, VoxArt.BasePalette, bounds.center, half * 2.08f, yaw, pitch);
+        }
+
+        static Texture2D RasterParts(List<Part> parts, Texture2D paletteTexture, Vector3 centre, float span, float yaw, float pitch = 8f)
         {
             Color32[] palette = paletteTexture.GetPixels32();
             int rows = VoxMesher.AoLevels;
-            Quaternion view = Quaternion.Inverse(Quaternion.Euler(8f, yaw, 0f));
+            Quaternion view = Quaternion.Inverse(Quaternion.Euler(pitch, yaw, 0f));
             Vector3 light = new Vector3(-0.45f, 0.7f, -0.55f).normalized;
             float scale = Size / span;
 

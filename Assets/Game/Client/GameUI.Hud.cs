@@ -314,6 +314,7 @@ namespace Hearth.Client
                 _windowKind = "";
             }
             _submenuKind = kind;
+            VestirMenu(kind); // GameUI.Colher.cs
             _submenu.Clear();
             _submenu.style.display = DisplayStyle.Flex;
             _dock.Clear();
@@ -515,6 +516,7 @@ namespace Hearth.Client
         void CloseSubmenu()
         {
             _submenu.style.display = DisplayStyle.None;
+            DespirMenu();
             if (_dock != null) { _dock.Clear(); _dock.style.display = DisplayStyle.None; }
             if (_bulletins != null) _bulletins.style.left = 10;
             _submenuKind = "";

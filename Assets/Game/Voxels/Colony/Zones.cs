@@ -118,12 +118,27 @@ namespace Hearth.Village
             return e;
         }
 
+        /// <summary>Por que um cercado deste bicho não cabe nesta área.</summary>
+        public enum PenError : byte { None, TooSmall, Taken }
+
+        /// <summary>O que o cursor diz antes de soltar: o lado mínimo do bicho, e chão plano e livre na área toda.</summary>
+        public static PenError PenProblem(EntityManager em, int3 min, int2 size, AnimalKind kind)
+        {
+            if (math.any(size < HerdRules.SmallestSide(kind))) return PenError.TooSmall;
+            foreach (bool free in Free(em, min, size, overObjects: true)) if (!free) return PenError.Taken;
+            return PenError.None;
+        }
+
+        /// <summary>Dentro de uma cerca fechada, a zona é o cercado inteiro: o chão que ela fecha em volta desta célula
+        /// (altura dos pés). False sem cerca fechada, ou se já há um cercado ali.</summary>
+        public static bool FencedGround(EntityManager em, int3 cell, out int3 min, out int2 size) =>
+            Enclosures.Find(em, cell, out min, out size) == Enclosures.Result.Closed && Enclosures.PenAt(em, cell) == Entity.Null;
+
         /// <summary>A pen on a rectangle (feet level), which must be free all over since its animals
         /// walk anywhere in it; Null when it is not.</summary>
         public static Entity CreatePen(EntityManager em, int3 min, int2 size, AnimalKind kind)
         {
-            if (math.any(size < HerdRules.SmallestSide(kind))) return Entity.Null;
-            foreach (bool free in Free(em, min, size, overObjects: true)) if (!free) return Entity.Null;
+            if (PenProblem(em, min, size, kind) != PenError.None) return Entity.Null;
             return Pens.Found(em, min, size, kind);
         }
 
