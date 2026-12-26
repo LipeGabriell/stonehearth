@@ -10,7 +10,7 @@ camera olhar=ultimo distancia=26 giro=30 inclinacao=48
 esperar 3s
 # O relógio do jogo anda 2 s por segundo real em 1x: um aviso de 2 s fica 1 s na tela.
 golpe id=boneco.circulo quem=boneco
-esperar 0.4s
+esperar 0.1s
 capturar aviso-circulo.png ui=nao
 esperar 3s
 golpe id=boneco.cone quem=boneco em=ultimo de=leste dist=6
@@ -53,7 +53,7 @@ esperar 1s
 capturar em-chamas.png ui=nao
 esperar 4s
 # As saídas: quatro aldeões dentro de um círculo marcado.
-aldeoes n=4 em=ultimo de=oeste dist=2
+aldeoes n=4 em=ultimo de=sul dist=4
 perigo mostrar sim
 golpe id=boneco.circulo quem=javali-rei
 esperar 0.3s
