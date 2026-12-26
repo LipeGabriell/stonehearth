@@ -24,6 +24,12 @@ namespace Hearth.Voxels.Geo
             using (NativeArray<byte> seen = Walk(map.Blocks, w.Plan.Cradle))
             {
                 places = GeoLayout.Lay(w, map.Blocks, seen);
+                // O pântano e a floresta ancestral acabam no contorno que o jogo conhece: nem lama nem musgo fora dele.
+                PlaceShape swamp = default, forest = default;
+                foreach (PlanPlace q in places)
+                    if (q.Kind == PlaceKind.Swamp) swamp = q.Shape;
+                    else if (q.Kind == PlaceKind.AncientForest) forest = q.Shape;
+                new TrimJob { Plan = w.Plan, Side = map.Blocks.Side, Swamp = swamp, Forest = forest, Cover = map.Blocks.Cover }.Schedule(map.Blocks.Cover.Length, 4096).Complete();
                 var targets = new List<GeoTarget>();
                 foreach (PlanPlace q in places)
                 {
@@ -148,6 +154,27 @@ namespace Hearth.Voxels.Geo
                 return true;
             }
             return false;
+        }
+    }
+
+    /// <summary>Tira de cada coluna o pântano ou a floresta que passa do contorno do lugar (com a borda irregular).</summary>
+    [BurstCompile]
+    struct TrimJob : IJobParallelFor
+    {
+        public GeoPlan Plan;
+        public int Side;
+        public PlaceShape Swamp, Forest;
+        public NativeArray<ushort> Cover;
+
+        const float Beyond = 6f, Ragged = 7f;
+
+        public void Execute(int i)
+        {
+            GeoPlace place = GeoBlocks.PlaceOf(Cover[i]);
+            if (place != GeoPlace.Swamp && place != GeoPlace.Forest) return;
+            float2 p = new float2(i % Side, i / Side) + 0.5f;
+            float edge = (place == GeoPlace.Swamp ? Swamp : Forest).Edge(p);
+            if (edge > Beyond + Ragged * Plan.Noise(p, 26f, 2, 131f)) Cover[i] = (ushort)(Cover[i] & ~(7 << GeoBlocks.PlaceAt));
         }
     }
 

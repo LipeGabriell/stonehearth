@@ -242,7 +242,7 @@ namespace Hearth.Voxels.Tests
             foreach (PlanPlace q in map.Plan)
                 if (q.IsTown && town++ < 2) From($"{18 + town}-vila-{town}", q.Centre, math.normalizesafe(q.Centre - home), 32f, 110f);
             foreach (Cavern cave in map.Caverns)
-                if (cave.SkyRadius > 0f) { From("21-claraboia", cave.Skylight, new float2(1f, 1f), 45f, 45f); break; }
+                if (cave.SkyRadius > 0f) { From("21-claraboia", cave.Skylight, new float2(1f, 1f), 80f, 70f); break; }
             if (map.Blocks.Made)
             {
                 // A estrada a meio caminho da primeira vila.
