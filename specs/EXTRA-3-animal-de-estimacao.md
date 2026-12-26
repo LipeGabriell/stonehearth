@@ -12,7 +12,7 @@ Origem: comentário do Felipe ("inclusive rever a mecânica de pet… bem tosco"
 4. **Morto o dono:** passa ao parceiro, senão ao filho mais velho sem mascote, senão espera 3 dias e volta ao mato.
 5. **Bichos:** só os que têm arte hoje ficam ligados (coelho, lebre-das-neves e o lobo do Caçador); os outros ficam na tabela, desligados, esperando a arte do Astra (raposa, gato-do-mato).
 6. **A política "Mascote" do Caçador sai** (o laço solta ou dá carne). Regra nova: **o lobo como mascote é só do Caçador, até 3 lobos.** É a linha "lobo" da tabela (quem adota = Caçador de nível 2, 3 por dono), adotado pelo caminho de domar que já existe (`TaskKind.Tame`, 1 carne na mão, o lobo manso enquanto a carne está perto). O lobo de guarda do pasto (EXTRA-1 D) continua igual: são dois papéis do mesmo bicho domado (`WildAnimal.Pet` 0 = guarda, 3 = mascote do Caçador).
-7. **O lobo do Caçador vai junto na caça** ("depois vemos os números"): os lobos-mascote do Caçador o acompanham quando ele sai a caçar (a pé, sem salto), ficam junto dele e voltam com ele; fora da caça são mascotes como os outros. Cada lobo junto dele (a até 8 blocos, até 3) dá **+2 blocos de alcance do arco e −10% no tempo de mira** (VALORES DE TESTE). Na presa que revida (lobo selvagem) ele luta pela regra do lobo domado (`GuardWolves.Fight`) e pode se ferir e morrer. Come carne a cada dia, levada pelo Caçador, ou da presa que o Caçador abateu (cada lobo que não comeu tira 1 carne dela).
+7. **O lobo do Caçador vai junto na caça** ("depois vemos os números"): os lobos-mascote do Caçador o acompanham quando ele sai a caçar (a pé, sem salto), ficam junto dele e voltam com ele; fora da caça são mascotes como os outros. Cada lobo junto dele (a até 8 blocos, até 3) dá **+2 blocos de alcance do arco e −10% no tempo de mira** (VALORES DE TESTE; a ficha do lobo e a do Caçador mostram o bônus). Na presa que revida (lobo selvagem) ele luta pela regra do lobo domado (`GuardWolves.Fight`) e pode se ferir e morrer. Come carne a cada dia, levada pelo Caçador, ou da presa que o Caçador abateu (cada lobo que não comeu tira 1 carne dela).
 
 ## O que existe hoje (lido no código em 22/12)
 
@@ -50,7 +50,7 @@ Ficaram de fora em 22/12: **(b) Animal útil** (cão e gato com uma função cad
 
 1. O `Pet` de hoje sai. O mascote passa a ser um `WildAnimal` domado (`Tamed`, `KeeperId` = o dono) com `Pet` = a espécie da tabela e `PetName` (o nome). Anda pelo mesmo movimento da fauna (`WildMovementJob`), com caminho (`PatrolStep`, achado por `Nav.FindPath` quando o dono está a mais de 3 blocos) e degrau de 2, e não salta nunca.
 2. Cada adulto tem no máximo o "por dono" da espécie (1; o lobo do Caçador, 3; quem tem lobo não tem coelho). Criança não adota, mas brinca com o dos pais (regra 9).
-3. O mascote é do **assentamento do dono** (BASE-3) e fica nele. Quando o dono vai a outro assentamento por ordem (a viagem sem missão, `TravelErrand.None`: mudar para um posto, voltar à vila), o mascote que estava junto dele (a até 4 blocos) quando ele entrou na estrada **vai junto**: sai do mundo com ele (`WildAnimal.Aboard`) e volta ao mundo atrás dele quando ele sai da estrada, como o próprio aldeão (sem mexer no `Travel*`, que é de outro ramo). Em missão (expedição, ataque, carroça, emissário, socorro), ele **fica em casa**, junto da cama do dono (sem cama, onde estava).
+3. O mascote é do **assentamento do dono** (BASE-3) e fica nele. Quando o dono vai a outro assentamento por ordem (mandado a um posto, chamado de volta ou fundador), o mascote anda até onde o dono pegou a estrada e **vai junto**: sai do mundo com ele (`WildAnimal.Aboard`) e volta ao mundo atrás dele quando ele sai da estrada, como o próprio aldeão. Em missão (expedição, ataque, reforço ou retomada de posto, carroça, emissário, socorro), ele **fica em casa**, junto da cama do dono (sem cama, onde estava). Mascote a mais de 96 blocos do dono e sem caminho a pé até ele por 30 s vai sozinho pela estrada e chega no tempo de andar a distância (`RoadUntil`). Na estrada ele não passa fome.
 
 ### Adotar (pergunta 2, opção a)
 
@@ -74,7 +74,7 @@ Ficaram de fora em 22/12: **(b) Animal útil** (cão e gato com uma função cad
 
 ### O dono que falta (pergunta 4, opção a)
 
-15. Morto ou levado o dono, o mascote passa ao **parceiro**. Sem parceiro, vai ao **filho** mais velho que ainda não tem mascote. Sem nenhum dos dois, fica 3 dias junto da cama vazia e depois vai embora (regra 13, sem pensamento).
+15. Morto ou levado o dono, o mascote passa ao **parceiro**. Sem parceiro, vai ao **filho** mais velho que ainda não tem mascote. Sem nenhum dos dois, fica 3 dias junto da cama vazia e depois vai embora (regra 13, sem pensamento). Dono morto na estrada, com o mascote fora do mundo: o herdeiro que está na mesma viagem o leva; o que está longe o recebe quando ele chega, no tempo de andar até lá; sem herdeiro, ele volta ao mato onde o dono caiu e conta naquela região.
 16. Dono levado pelos orcs e resgatado em 3 dias: o mascote espera e volta para ele.
 17. **Soltar:** botão na ficha do mascote. O mascote volta a ser selvagem ali e anda para longe da vila, sem pensamento (o dono não o leva até a borda: simplificação).
 
@@ -102,7 +102,8 @@ Ficaram de fora em 22/12: **(b) Animal útil** (cão e gato com uma função cad
 | `FleeReach` | 12 blocos | Ameaça que faz fugir |
 | `GiveUpSeconds` | 30 s | O adotante que não alcança o bicho desiste |
 | `AdoptSight` | 40 blocos | Até onde se procura o bicho a adotar |
-| `BoardReach` | 4 blocos | Junto do dono ao entrar na estrada: vai na viagem |
+| `BoardReach` | 4 blocos | Junto de onde o dono pegou a estrada: vai na viagem |
+| `RoadBeyond`, `ApartSeconds`, `RoadDetour` | 96 blocos, 30 s, ×1,3 | Longe do dono e sem caminho a pé: vai sozinho pela estrada |
 | `FarFollow`, `RunFactor`, `FleeFactor` | 4 blocos, ×1,5, ×1,6 | Longe do dono corre; fugindo, mais |
 | `Defense` | 0,5 | Defesa do mascote (a do lobo) |
 | `HealPerDay` | 15% | Ferida que sara por dia |

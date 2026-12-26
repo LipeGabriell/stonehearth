@@ -38,17 +38,17 @@ namespace Hearth.Village
                 if (!inHand && !Pets.FoodIn(s, StockOf(HomeOf(v)), out food))
                 {
                     Pets.CancelAdopt(em, e);
-                    ColonyLog.Post(em, $"Adoção cancelada: {(s.Food == PetFood.Meat ? "sem carne" : "sem comida vegetal")}.", MessageKind.Villager, cell, v);
+                    ColonyLog.Post(em, $"{em.GetComponentData<Villager>(v).Name} desistiu de adotar {s.OneOf}. {Pets.NoFood(s)}", MessageKind.Villager, cell, v);
                     continue;
                 }
                 if (Unreachable(cell))
                 {
                     Pets.CancelAdopt(em, e);
-                    ColonyLog.Post(em, "Adoção cancelada: sem caminho até o bicho.", MessageKind.Villager, cell, v);
+                    ColonyLog.Post(em, $"{em.GetComponentData<Villager>(v).Name} desistiu de adotar {s.OneOf} porque não há caminho até lá.", MessageKind.Villager, cell, v);
                     continue;
                 }
                 _objectUse[e] = v;
-                Begin(v, new VillagerTask { Kind = TaskKind.Tame, Block = AdoptTask, Entity = e, Target = cell, Item = food }, $"indo adotar ({s.Name})");
+                Begin(v, new VillagerTask { Kind = TaskKind.Tame, Block = AdoptTask, Entity = e, Target = cell, Item = food }, $"indo adotar {s.OneOf}");
                 return true;
             }
             return false;
@@ -81,14 +81,14 @@ namespace Hearth.Village
                 if (_now - task.Extra.x > PetRules.GiveUpSeconds || ++task.Index > 8)
                 {
                     Pets.CancelAdopt(em, task.Entity);
-                    Fail(v, cell, "o bicho ficou longe");
+                    Fail(v, cell, "o bicho foi para longe demais");
                     return;
                 }
                 if (Nav.Expansions > PathBudget) return;
                 if (!StartWalk(v, cell))
                 {
                     Pets.CancelAdopt(em, task.Entity);
-                    Fail(v, cell, "sem caminho até o bicho");
+                    Fail(v, cell, "não há caminho até o bicho");
                     return;
                 }
                 task.Target = cell;
@@ -109,12 +109,12 @@ namespace Hearth.Village
             if (attempt >= s.AdoptTries)
             {
                 Pets.Refused(em, task.Entity, em.GetComponentData<VillagerBody>(v).Position);
-                ColonyLog.Post(em, $"{s.Name} fugiu de {who.Name} depois de {s.AdoptTries} tentativas.", MessageKind.Villager, cell, v);
+                ColonyLog.Post(em, $"{who.Name} tentou {s.AdoptTries} vezes, mas {s.The} fugiu.", MessageKind.Villager, cell, v);
                 Finish(v);
                 return;
             }
             task.Timer = s.AdoptSeconds;
-            Begin(v, task, $"tentando adotar ({attempt + 1}/{s.AdoptTries})");
+            Begin(v, task, $"tentando adotar {s.OneOf}, tentativa {attempt + 1} de {s.AdoptTries}");
         }
 
         /// <summary>O mascote com fome: o dono leva a comida dele do estoque (com o dono fora, o

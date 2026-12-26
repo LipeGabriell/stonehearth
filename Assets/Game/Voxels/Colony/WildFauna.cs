@@ -87,6 +87,11 @@ namespace Hearth.Village
         public byte AdoptTry;
         /// <summary>Na estrada com o dono (BASE-2): fora do mundo até ele sair dela.</summary>
         public bool Aboard;
+        /// <summary>Na estrada sem o dono (ficou para trás, ou o dono morreu lá): quando chega ao lado do
+        /// dono, no tempo de andar até ele; 0, vai com o dono.</summary>
+        public double RoadUntil;
+        /// <summary>Onde viu o dono pela última vez (é até ali que anda para pegar a estrada com ele).</summary>
+        public float3 Trail;
         /// <summary>A presa: carne que os lobos do caçador comeram dela (sai do que cai no chão).</summary>
         public byte Eaten;
         /// <summary>Não salvos: o passo que a conta do mascote pediu; o dono; a presa ou o refúgio para onde vai.</summary>
@@ -94,6 +99,8 @@ namespace Hearth.Village
         [System.NonSerialized] public Entity Owner;
         [System.NonSerialized] public bool Charging, OwnerHere;
         [System.NonSerialized] public float3 ChargeAt;
+        /// <summary>Desde quando está longe do dono sem caminho a pé até ele (0: não está).</summary>
+        [System.NonSerialized] public double ApartSince;
     }
 
     /// <summary>What its den asks of a wolf or bear this frame (see PredatorLair).</summary>

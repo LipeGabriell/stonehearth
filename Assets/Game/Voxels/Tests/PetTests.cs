@@ -239,15 +239,15 @@ namespace Hearth.Voxels.Tests
             Hall();
             Entity owner = Person(new int3(24, Floor, 24));
             Tick();
-            Assert.AreEqual("sem comida vegetal", Pets.AdoptBlocked(_em, owner, PetSpeciesId.Rabbit, out _));
+            Assert.AreEqual("Não há comida vegetal no estoque.", Pets.AdoptBlocked(_em, owner, PetSpeciesId.Rabbit, out _));
             Stock(Item.Carrot, 1);
             Tick();
-            Assert.AreEqual("sem coelho à vista", Pets.AdoptBlocked(_em, owner, PetSpeciesId.Rabbit, out _));
-            Assert.AreEqual("só o caçador", Pets.AdoptBlocked(_em, owner, PetSpeciesId.Wolf, out _));
+            Assert.AreEqual("Não há um coelho por perto.", Pets.AdoptBlocked(_em, owner, PetSpeciesId.Rabbit, out _));
+            Assert.AreEqual("Só um Caçador pode adotar um lobo.", Pets.AdoptBlocked(_em, owner, PetSpeciesId.Wolf, out _));
             PetFor(owner, WildAnimalKind.Rabbit, Cell(26, 24));
             Wild(WildAnimalKind.Rabbit, Cell(30, 24));
-            Assert.AreEqual("já tem mascote", Pets.AdoptBlocked(_em, owner, PetSpeciesId.Rabbit, out _));
-            Assert.AreEqual("sem arte ainda", Pets.AdoptBlocked(_em, owner, PetSpeciesId.Fox, out _));
+            Assert.AreEqual("Teste já tem um mascote.", Pets.AdoptBlocked(_em, owner, PetSpeciesId.Rabbit, out _));
+            Assert.AreEqual("Esta espécie ainda não pode ser adotada.", Pets.AdoptBlocked(_em, owner, PetSpeciesId.Fox, out _));
         }
 
         // ------------------------------------------------------------------ o corpo (aceite 3)
@@ -298,10 +298,12 @@ namespace Hearth.Voxels.Tests
 
         /// <summary>Aceite 4 (e a metade de 5: estar perto não dá pensamento).</summary>
         [Test]
-        public void AtNight_ThePetLiesByTheBed_AndItsOwnerSleepsATenthFaster()
+        public void AtNight_ThePetLiesByTheBed_AndItsOwnerSleepsATenthFaster([Values(false, true)] bool inBed)
         {
             Hall(hour: 23f);
             Entity owner = Person(new int3(24, Floor, 22));
+            Entity bed = Entity.Null;
+            if (inBed) Assert.AreEqual(PlaceError.None, MechanicsApi.TryPlace(_em, PartKind.Bed, new int3(26, Floor, 20), 0, out bed, built: true));
             Entity pet = PetFor(owner, WildAnimalKind.Rabbit, Cell(30, 22));
             VillagerNeeds n = _em.GetComponentData<VillagerNeeds>(owner);
             n.Energy = 0.05f;
@@ -317,6 +319,7 @@ namespace Hearth.Voxels.Tests
                 settle = asleep && beside && A(pet).PetState == (byte)PetState.Sleep ? settle + 1 : 0;
             }
             Assert.AreEqual(40, settle, "asleep, with its pet lying by the bed");
+            Assert.AreEqual(bed, _em.GetComponentData<VillagerTask>(owner).Entity, inBed ? "in the bed" : "on the floor");
             float Gain(int ticks, bool checkBeside)
             {
                 float gain = 0f;
@@ -536,6 +539,14 @@ namespace Hearth.Voxels.Tests
             return g;
         }
 
+        /// <summary>A mark that this villager is moving to a post (as Outposts.Send leaves).</summary>
+        static Entity MovingMark(EntityManager em, Entity v, bool toPost = true)
+        {
+            Entity post = em.CreateEntity(typeof(OutpostTraveller));
+            em.GetBuffer<OutpostTraveller>(post).Add(new OutpostTraveller { Villager = v, ToPost = toPost });
+            return post;
+        }
+
         /// <summary>Aceite 9.</summary>
         [Test]
         public void MovingToAPost_ThePetGoesAlongOnTheRoad_OnAnExpedition_ItStaysHome()
@@ -546,6 +557,7 @@ namespace Hearth.Voxels.Tests
             for (int i = 0; i < 8; i++) FaunaTick();
             // To a post (an errand-less move): on the road with them.
             Entity move = Group(TravelErrand.None);
+            Entity mark = MovingMark(_em, owner);
             _em.AddComponentData(owner, new OnJourney { Group = move });
             _em.AddComponentData(owner, new Travelling { Group = move });
             for (int i = 0; i < 8; i++) FaunaTick();
@@ -560,6 +572,7 @@ namespace Hearth.Voxels.Tests
             _em.SetComponentData(owner, b);
             _em.RemoveComponent<Travelling>(owner);
             _em.RemoveComponent<OnJourney>(owner);
+            _em.DestroyEntity(mark);
             for (int i = 0; i < 8; i++) FaunaTick();
             Assert.IsFalse(A(pet).Aboard);
             float gap = math.distance(A(pet).Position.xz, b.Position.xz);
@@ -596,8 +609,8 @@ namespace Hearth.Voxels.Tests
             Stock(Item.Meat, 3);
             Entity wolf = Wild(WildAnimalKind.Wolf, Cell(46, 30), FaunaRules.WolfHealth);
             Tick(2);
-            Assert.AreEqual("caçador de nível 2", Pets.AdoptBlocked(_em, trapper, PetSpeciesId.Wolf, out _));
-            Assert.AreEqual("só o caçador", Pets.AdoptBlocked(_em, shepherd, PetSpeciesId.Wolf, out _));
+            Assert.AreEqual("O Caçador precisa ser especialista.", Pets.AdoptBlocked(_em, trapper, PetSpeciesId.Wolf, out _));
+            Assert.AreEqual("Só um Caçador pode adotar um lobo.", Pets.AdoptBlocked(_em, shepherd, PetSpeciesId.Wolf, out _));
             who.Experience = 600;
             _em.SetComponentData(trapper, who);
             Assert.IsTrue(Pets.RequestAdopt(_em, trapper, PetSpeciesId.Wolf, out string why), why);
@@ -617,7 +630,7 @@ namespace Hearth.Voxels.Tests
             PetFor(trapper, WildAnimalKind.Wolf, Cell(22, 26));
             Wild(WildAnimalKind.Wolf, Cell(44, 30), FaunaRules.WolfHealth);
             Assert.AreEqual(3, Pets.Count(_em, who.Id, PetSpeciesId.Wolf));
-            Assert.AreEqual("já tem 3", Pets.AdoptBlocked(_em, trapper, PetSpeciesId.Wolf, out _), "three at most");
+            Assert.AreEqual("Teste já tem 3 mascotes, o máximo.", Pets.AdoptBlocked(_em, trapper, PetSpeciesId.Wolf, out _), "three at most");
             // And a guard wolf stays a guard wolf.
             Entity guard = Wild(WildAnimalKind.Wolf, Cell(40, 20), FaunaRules.WolfHealth);
             WildAnimal g = A(guard);
@@ -744,6 +757,126 @@ namespace Hearth.Voxels.Tests
             Assert.IsTrue(HasThought(trapper, ThoughtKind.LostAnAnimal, out _));
         }
 
+        // ------------------------------------------------------------------ feridas, comida e quem mais cuida
+
+        void Beside(Entity pet, System.Action hurt, string by)
+        {
+            float full = A(pet).MaxHealth;
+            hurt();
+            for (int i = 0; i < 6; i++) if (_em.Exists(pet)) FaunaTick();
+            Assert.IsTrue(!_em.Exists(pet) || A(pet).Health < full, $"hurt by {by}");
+        }
+
+        [Test]
+        public void AnOrcBesideThePet_HurtsIt_AndItMayDie()
+        {
+            Hall();
+            Entity owner = Person(new int3(24, Floor, 24));
+            Entity pet = PetFor(owner, WildAnimalKind.Rabbit, Cell(25, 25));
+            Entity orc = _em.CreateEntity(typeof(Raider));
+            void Follow()
+            {
+                if (_em.Exists(pet)) _em.SetComponentData(orc, new Raider { Health = 20f, MaxHealth = 20f, State = RaiderState.Approach, Position = A(pet).Position + new float3(0.8f, 0f, 0f) });
+            }
+            Beside(pet, Follow, "an orc");
+            for (int i = 0; i < 80 && _em.Exists(pet); i++) { Follow(); FaunaTick(); }
+            Assert.IsFalse(_em.Exists(pet), "and it died");
+            Assert.IsTrue(HasThought(owner, ThoughtKind.LostAnAnimal, out _));
+        }
+
+        [Test]
+        public void TheDragon_AsleepDoesNothingToThePet_OnTheGroundItBites()
+        {
+            Hall();
+            Entity owner = Person(new int3(24, Floor, 24));
+            Entity pet = PetFor(owner, WildAnimalKind.Rabbit, Cell(25, 25));
+            Entity colony = Colony.Ensure(_em);
+            var d = new DragonData { Set = true, State = DragonState.Sleeping, Health = DragonRules.Health, Position = Cell(27, 25) };
+            _em.AddComponentData(colony, d);
+            for (int i = 0; i < 12; i++) FaunaTick();
+            Assert.AreEqual(A(pet).MaxHealth, A(pet).Health, "asleep: nothing");
+            Assert.AreNotEqual((byte)PetState.Flee, A(pet).PetState, "and nothing to flee from");
+            Beside(pet, () => { d.State = DragonState.Grounded; d.Position = A(pet).Position + new float3(1f, 0f, 0f); _em.SetComponentData(colony, d); }, "the dragon");
+        }
+
+        [Test]
+        public void LavaBurnsThePet()
+        {
+            Hall();
+            Entity owner = Person(new int3(24, Floor, 24));
+            Entity pet = PetFor(owner, WildAnimalKind.Rabbit, Cell(25, 25));
+            SystemHandle lava = _world.CreateSystem<LavaSimulationSystem>();
+            lava.Update(_world.Unmanaged);
+            Beside(pet, () =>
+            {
+                int3 feet = (int3)math.floor(A(pet).Position + new float3(0f, 0.01f, 0f));
+                Lava.Request(_em, feet, LavaRules.Max);
+                lava.Update(_world.Unmanaged);
+                Assert.IsTrue(Lava.TryState(_em, out LavaState s) && s.Cells.ContainsKey(feet), "lava where it stands");
+            }, "the lava");
+        }
+
+        [Test]
+        public void TheWolvesEatOfTheKill_AndTheMeatAddsUp()
+        {
+            Hall();
+            Entity trapper = Person(new int3(18, Floor, 24), Profession.Trapper);
+            var wolves = new Entity[3];
+            for (int k = 0; k < 3; k++)
+            {
+                wolves[k] = PetFor(trapper, WildAnimalKind.Wolf, Cell(17, 22 + k * 2));
+                WildAnimal w = A(wolves[k]);
+                w.FedDay = Today - 1;
+                _em.SetComponentData(wolves[k], w);
+            }
+            Entity deer = Wild(WildAnimalKind.Deer, Cell(40, 24));
+            WildAnimal prey = A(deer);
+            prey.Unafraid = true;
+            _em.SetComponentData(deer, prey);
+            Assert.AreEqual(2, prey.Meat);
+            Fauna.Set(_em, Colony.Ensure(_em), new FaunaPopulation { Region = prey.HomeRegion, Deer = 4, DeerFemales = 2 });
+            Tick(2);
+            Assert.IsTrue(Hunting.Mark(_em, deer, true));
+            for (int i = 0; i < 600 && _em.Exists(deer); i++) { FeedAndRest(trapper); Tick(); }
+            Assert.IsFalse(_em.Exists(deer), "hunted");
+            int fed = 0;
+            foreach (Entity w in wolves) if (!Pets.Hungry(A(w), Today)) fed++;
+            Assert.AreEqual(2, fed, "a meat each, while there is any");
+            int left = InStock(Item.Meat);
+            using (var q = _em.CreateEntityQuery(typeof(GroundItem)))
+            using (var all = q.ToComponentDataArray<GroundItem>(Allocator.Temp))
+                foreach (GroundItem g in all) if (g.Item == Item.Meat) left += g.Count;
+            Carrying c = _em.GetComponentData<Carrying>(trapper);
+            if (c.Item == Item.Meat) left += c.Count;
+            Assert.AreEqual(0, left, "two meats, two eaten, none on the ground");
+        }
+
+        [Test]
+        public void AChild_PlaysWithTheParentsPet()
+        {
+            Hall();
+            Entity owner = Person(new int3(24, Floor, 24));
+            Entity child = Person(new int3(30, Floor, 26));
+            _em.AddComponentData(child, new Child());
+            VillagerLife life = Lives.Life(_em, child);
+            life.ParentA = IdOf(owner);
+            Lives.SetLife(_em, child, life);
+            Entity pet = PetFor(owner, WildAnimalKind.Rabbit, Cell(28, 26));
+            Thoughts.Add(_em, owner, ThoughtKind.PlayedWithPet, 1e6); // the owner has had their turn
+            for (int i = 0; i < 1600 && !HasThought(child, ThoughtKind.PlayedWithPet, out _); i++) { FeedAndRest(owner); FeedAndRest(child); Tick(); }
+            Assert.IsTrue(HasThought(child, ThoughtKind.PlayedWithPet, out Thought t), "the child played with it");
+            Assert.AreEqual(6, t.Value);
+            Assert.AreEqual(IdOf(owner), A(pet).KeeperId, "and it is still its owner's");
+        }
+
+        [Test]
+        public void TheHuntBonus_IsWrittenAsASentence()
+        {
+            Assert.AreEqual("3 lobos na caça: +6 blocos de alcance do arco e −30% no tempo de mira.", Pets.HuntLine(PetRules.Of(PetSpeciesId.Wolf), 3));
+            Assert.AreEqual("Um lobo na caça: +2 blocos de alcance do arco e −10% no tempo de mira.", Pets.HuntLine(PetRules.Of(PetSpeciesId.Wolf), 1));
+            Assert.IsNull(Pets.HuntLine(PetRules.Of(PetSpeciesId.Rabbit), 1));
+        }
+
         // ------------------------------------------------------------------ nomes (aceite 11)
 
         /// <summary>Aceite 11.</summary>
@@ -853,6 +986,219 @@ namespace Hearth.Voxels.Tests
             {
                 if (Directory.Exists(folder)) Directory.Delete(folder, true);
             }
+        }
+    }
+
+    /// <summary>EXTRA-3, a viagem de verdade: Travel.Send na estrada de 300 blocos, com pontos, ida e
+    /// volta; a missão; o dono que morre na estrada; o save no meio dela.</summary>
+    public class PetTravelTests
+    {
+        const float Step = 2.6f * PetRules.FleeFactor * TravelWorld.Dt + 0.05f;
+
+        static WildFaunaSystem Fauna(TravelWorld w)
+        {
+            Entity colony = Colony.Ensure(w.Em);
+            if (!w.Em.HasBuffer<PredatorLair>(colony)) w.Em.AddBuffer<PredatorLair>(colony); // no dens: only the road is tested
+            return w.World.CreateSystemManaged<WildFaunaSystem>();
+        }
+
+        static Entity PetFor(TravelWorld w, Entity owner)
+        {
+            float3 at = w.Em.GetComponentData<VillagerBody>(owner).Position + new float3(1f, 0f, 1f);
+            Entity e = w.Em.CreateEntity(typeof(WildAnimal));
+            w.Em.SetComponentData(e, new WildAnimal { Kind = WildAnimalKind.Rabbit, Health = 8f, MaxHealth = 8f, Position = at, WanderTarget = at, Den = at, HomeRegion = Regions.Of((int2)math.floor(at.xz)) });
+            Pets.Bond(w.Em, e, owner, w.Em.GetComponentData<WorldTime>(Colony.Ensure(w.Em)).Day);
+            return e;
+        }
+
+        static Entity Moving(EntityManager em, Entity v, bool toPost)
+        {
+            Entity post = em.CreateEntity(typeof(OutpostTraveller));
+            em.GetBuffer<OutpostTraveller>(post).Add(new OutpostTraveller { Villager = v, ToPost = toPost });
+            return post;
+        }
+
+        static int Id(EntityManager em, Entity v) => em.GetComponentData<Hearth.Village.Villager>(v).Id;
+
+        static Entity Start(TravelWorld w, int back = 0)
+        {
+            VoxelReader reader = VoxelReader.Create(w.Em);
+            Assert.IsTrue(Nav.TryStandNear(ref reader, w.Banner.xz + new int2(-2, -back), w.Banner.y, 6, out int3 feet));
+            return w.Villager(feet);
+        }
+
+        /// <summary>Walks a trip to its end; the pet may only move a step a frame while in the world.</summary>
+        static void Trip(TravelWorld w, WildFaunaSystem sim, Entity owner, Entity pet, int3 to, List<int3> points)
+        {
+            EntityManager em = w.Em;
+            Entity group = Entity.Null;
+            string why = null;
+            Assert.IsTrue(Routes.With(em, points, () => Travel.Send(em, new List<Entity> { owner }, to, TravelFaction.Village, "o posto", TravelErrand.None, out group, out why)), why);
+            Assert.AreNotEqual(Entity.Null, group);
+            bool aboard = false;
+            WildAnimal was = em.GetComponentData<WildAnimal>(pet);
+            int here = 0;
+            for (int i = 0; i < 6000 && here < 60; i++)
+            {
+                w.Rested(owner);
+                w.Tick();
+                sim.Update();
+                WildAnimal now = em.GetComponentData<WildAnimal>(pet);
+                if (!was.Aboard && !now.Aboard) Assert.LessOrEqual(math.distance(was.Position.xz, now.Position.xz), Step, $"tick {i}: a step at most");
+                aboard |= now.Aboard;
+                was = now;
+                if (!em.HasComponent<OnJourney>(owner)) here++;
+            }
+            Assert.IsTrue(aboard, "on the road with its owner");
+            Assert.IsFalse(em.HasComponent<OnJourney>(owner), "arrived");
+            Assert.IsFalse(was.Aboard, "back in the world");
+            float3 at = em.GetComponentData<VillagerBody>(owner).Position;
+            Assert.Less(math.distance(at.xz, was.Position.xz), 10f, "and by its owner");
+            Assert.Less(math.distance(at.xz, (float2)to.xz), 80f, "at the other end");
+        }
+
+        [Test]
+        public void ARealTripByPoints_ThereAndBack_ThePetGoesAlong_WithoutAJump()
+        {
+            using var r = new RouteWorld("Mascote · ida e volta");
+            r.W.Village();
+            WildFaunaSystem sim = Fauna(r.W);
+            Entity anchor = r.Em.CreateEntity();
+            Assert.IsTrue(StreamAnchors.Put(r.Em, anchor, AnchorKind.Outpost, r.W.Column(r.W.Far)));
+            r.W.Tick(160);
+            Entity owner = Start(r.W);
+            Entity pet = PetFor(r.W, owner);
+            var points = new List<int3> { r.Detour(170), r.Detour(270) };
+            Entity mark = Moving(r.Em, owner, true);
+            Trip(r.W, sim, owner, pet, r.W.FarFeet, points);
+            r.Em.DestroyEntity(mark);
+            Moving(r.Em, owner, false);
+            points.Reverse();
+            Trip(r.W, sim, owner, pet, r.W.Banner, points);
+            Assert.IsTrue(Pets.IsPet(r.Em.GetComponentData<WildAnimal>(pet)));
+        }
+
+        /// <summary>Until the pet is on the road with its owner, some blocks out.</summary>
+        static Entity OnTheRoad(TravelWorld w, WildFaunaSystem sim, Entity owner, Entity pet)
+        {
+            EntityManager em = w.Em;
+            Moving(em, owner, true);
+            Assert.IsTrue(Travel.Send(em, new List<Entity> { owner }, w.FarFeet, TravelFaction.Village, "o posto", TravelErrand.None, out Entity group, out string why), why);
+            for (int i = 0; i < 3000 && !em.GetComponentData<WildAnimal>(pet).Aboard; i++) { w.Rested(owner); w.Tick(); sim.Update(); }
+            Assert.IsTrue(em.GetComponentData<WildAnimal>(pet).Aboard, "on the road");
+            for (int i = 0; i < 60; i++) { w.Rested(owner); w.Tick(); sim.Update(); }
+            return group;
+        }
+
+        [Test]
+        public void TheOwnerDiesOnTheRoad_ThePetIsNotLost_ItWalksHomeToThePartner()
+        {
+            using var w = new TravelWorld("Mascote · herdeiro");
+            w.Village();
+            WildFaunaSystem sim = Fauna(w);
+            Entity owner = Start(w), partner = Start(w, 4);
+            w.Em.AddComponentData(owner, new Family { PartnerId = Id(w.Em, partner) });
+            w.Em.AddComponentData(partner, new Family { PartnerId = Id(w.Em, owner) });
+            Entity pet = PetFor(w, owner);
+            OnTheRoad(w, sim, owner, pet);
+            Defense.Die(w.Em, owner, "teste");
+            WildAnimal a = w.Em.GetComponentData<WildAnimal>(pet);
+            Assert.AreEqual(Id(w.Em, partner), a.KeeperId, "the partner's now");
+            Assert.IsTrue(a.Aboard, "still on the road: it does not jump home");
+            Assert.Greater(a.RoadUntil, w.Now + 5.0, "it takes the walk home");
+            for (int i = 0; i < 1600 && w.Em.GetComponentData<WildAnimal>(pet).Aboard; i++) { w.Rested(partner); w.Tick(); sim.Update(); }
+            a = w.Em.GetComponentData<WildAnimal>(pet);
+            Assert.IsFalse(a.Aboard, "home");
+            Assert.Less(math.distance(a.Position.xz, w.Em.GetComponentData<VillagerBody>(partner).Position.xz), 6f, "by the partner");
+        }
+
+        [Test]
+        public void TheOwnerDiesOnTheRoad_WithNobody_ThePetIsLetGoWhereTheyFell()
+        {
+            using var w = new TravelWorld("Mascote · solto na estrada");
+            w.Village();
+            WildFaunaSystem sim = Fauna(w);
+            Entity owner = Start(w);
+            Entity pet = PetFor(w, owner);
+            OnTheRoad(w, sim, owner, pet);
+            float3 fell = w.Em.GetComponentData<VillagerBody>(owner).Position;
+            int2 region = Regions.Of((int2)math.floor(fell.xz));
+            Entity colony = Colony.Ensure(w.Em);
+            int before = Hearth.Village.Fauna.Get(w.Em, colony, region).Rabbits;
+            Defense.Die(w.Em, owner, "teste");
+            Assert.IsTrue(w.Em.Exists(pet), "not lost");
+            WildAnimal a = w.Em.GetComponentData<WildAnimal>(pet);
+            Assert.IsFalse(a.Tamed || a.Aboard || a.Pet != 0, "a wild rabbit again");
+            Assert.Less(math.distance(a.Position.xz, fell.xz), 0.01f, "where its owner fell");
+            Assert.AreEqual(region, a.HomeRegion);
+            Assert.AreEqual(before + 1, Hearth.Village.Fauna.Get(w.Em, colony, region).Rabbits, "counted there");
+        }
+
+        [Test]
+        public void SavedInTheMiddleOfTheTrip_ThePetArrivesWithItsOwner()
+        {
+            GameSave.ColonyDto dto;
+            int id;
+            using (var w = new TravelWorld("Mascote · save na estrada"))
+            {
+                w.Village();
+                WildFaunaSystem sim = Fauna(w);
+                Entity owner = Start(w);
+                Entity pet = PetFor(w, owner);
+                OnTheRoad(w, sim, owner, pet);
+                id = Id(w.Em, owner);
+                dto = UnityEngine.JsonUtility.FromJson<GameSave.ColonyDto>(UnityEngine.JsonUtility.ToJson(GameSave.Capture(w.Em)));
+            }
+            using var back = new TravelWorld("Mascote · carregado");
+            GameSave.RestoreColony(back.Em, dto);
+            Colony.SetClock(back.Em, new ColonyClock { FixedDeltaTime = TravelWorld.Dt, TimeScale = 1f });
+            WildFaunaSystem again = Fauna(back);
+            Entity v = ColonyLog.Find(back.Em, id);
+            Entity mine = Pets.PetOf(back.Em, id);
+            Assert.AreNotEqual(Entity.Null, mine, "the pet came back");
+            Assert.IsTrue(back.Em.GetComponentData<WildAnimal>(mine).Aboard, "on the road");
+            for (int i = 0; i < 4000 && (back.Em.HasComponent<OnJourney>(v) || back.Em.GetComponentData<WildAnimal>(mine).Aboard); i++) { back.Rested(v); back.Tick(); again.Update(); }
+            for (int i = 0; i < 40; i++) { back.Rested(v); back.Tick(); again.Update(); }
+            WildAnimal a = back.Em.GetComponentData<WildAnimal>(mine);
+            Assert.IsFalse(a.Aboard, "arrived");
+            Assert.Less(math.distance(a.Position.xz, back.Em.GetComponentData<VillagerBody>(v).Position.xz), 10f, "with its owner");
+        }
+
+        [Test]
+        public void OnAMission_ThePetStays_ThePartnerFeedsIt_AndItFollowsTheOwnerWhenTheyAreBack()
+        {
+            using var w = new TravelWorld("Mascote · missão");
+            w.Village();
+            WildFaunaSystem sim = Fauna(w);
+            Entity owner = Start(w), partner = Start(w, 4);
+            w.Em.AddComponentData(owner, new Family { PartnerId = Id(w.Em, partner) });
+            w.Em.AddComponentData(partner, new Family { PartnerId = Id(w.Em, owner) });
+            Entity pile = StockpileOps.Create(w.Em, w.Banner + new int3(-3, 0, 2), new int2(2, 2));
+            StockpileOps.Deposit(w.Em.GetBuffer<StockpileSlot>(pile), Item.Berries, 3);
+            Entity pet = PetFor(w, owner);
+            Assert.IsTrue(Travel.Send(w.Em, new List<Entity> { owner }, w.Along(200), TravelFaction.Village, "a expedição", TravelErrand.Expedition, out _, out string why), why);
+            for (int i = 0; i < 3000 && !w.Em.HasComponent<Travelling>(owner); i++) { w.Rested(owner); w.Rested(partner); w.Tick(); sim.Update(); }
+            Assert.IsTrue(w.Em.HasComponent<Travelling>(owner));
+            WildAnimal a = w.Em.GetComponentData<WildAnimal>(pet);
+            a.FedDay -= 2;
+            w.Em.SetComponentData(pet, a);
+            int fedOn = a.FedDay;
+            bool brought = false, fedAway = false;
+            for (int i = 0; i < 4000 && w.Em.HasComponent<OnJourney>(owner); i++)
+            {
+                w.Rested(owner);
+                w.Rested(partner);
+                w.Tick();
+                sim.Update();
+                a = w.Em.GetComponentData<WildAnimal>(pet);
+                Assert.IsFalse(a.Aboard, $"tick {i}: it stays home");
+                VillagerTask t = w.Em.GetComponentData<VillagerTask>(partner);
+                brought |= t.Kind == TaskKind.TendWolf && t.Entity == pet;
+                fedAway |= a.FedDay > fedOn && w.Em.HasComponent<OnJourney>(owner);
+            }
+            Assert.IsTrue(brought && fedAway, "the partner fed it while the owner was out");
+            for (int i = 0; i < 200; i++) { w.Rested(owner); w.Rested(partner); w.Tick(); sim.Update(); }
+            Assert.Less(math.distance(w.Em.GetComponentData<WildAnimal>(pet).Position.xz, w.Em.GetComponentData<VillagerBody>(owner).Position.xz), 12f, "back with its owner");
         }
     }
 

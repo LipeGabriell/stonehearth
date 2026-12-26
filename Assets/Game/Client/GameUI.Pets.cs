@@ -3,6 +3,7 @@ using Hearth.Village;
 using Hearth.Voxels;
 using Hearth.Voxels.Construction;
 using Unity.Entities;
+using Unity.Mathematics;
 using UnityEngine;
 using UnityEngine.UIElements;
 
@@ -17,6 +18,9 @@ namespace Hearth.Client
     {
         static readonly List<Entity> s_petList = new List<Entity>();
 
+        /// <summary>O que a espécie dá ao dono.</summary>
+        static string Gives(PetSpecies s) => $"Brincar com ele dá +{s.PlayMood} de ânimo. Com ele ao lado da cama, o sono rende {s.SleepBonus * 100f:0}% a mais.";
+
         /// <summary>Ficha do aldeão: um chip por mascote e o Adotar.</summary>
         void PetActions(EntityManager em, Entity self, Hearth.Village.Villager villager, System.Action<VisualElement> action)
         {
@@ -27,9 +31,10 @@ namespace Hearth.Client
                 WildAnimal a = em.GetComponentData<WildAnimal>(pet);
                 PetSpecies s = Pets.SpeciesOf(a);
                 Entity target = pet;
-                VisualElement chip = Cozy.Chip($"{Pets.NameOf(a)} · {Pets.StateWord(em, a, today)}", Pets.Hungry(a, today) ? Cozy.ChipKind.Outline : Cozy.ChipKind.Plain,
-                    "icons/coelho", Pets.Hungry(a, today) ? Cozy.Telha : Cozy.Creme);
-                chip.tooltip = $"{s?.Name}: brincar +{s?.PlayMood} · sono +{(s?.SleepBonus ?? 0f) * 100f:0}% · luto −{s?.MourningCutDays:0} dia";
+                bool hungry = Pets.Hungry(a, today);
+                VisualElement chip = Cozy.Chip(Pets.NameOf(a), hungry ? Cozy.ChipKind.Alarm : Cozy.ChipKind.Outline, "icons/coelho", Cozy.Creme);
+                string hunt = Pets.HuntLine(s, Pets.Count(em, villager.Id, s.Id));
+                chip.tooltip = $"{Pets.StateWord(em, a, today)}.\n{Gives(s)}{(hunt != null ? "\n" + hunt : "")}";
                 chip.RegisterCallback<ClickEvent>(_ => OpenWildAnimal(target));
                 action(chip);
             }
@@ -54,18 +59,29 @@ namespace Hearth.Client
                 if (s.Adopter == PetAdopter.Trapper && villager.Profession != Profession.Trapper) continue;
                 string why = Pets.AdoptBlocked(em, self, s.Id, out _);
                 // Só a espécie à vista; e, sem nenhuma, o motivo de uma (a primeira) para não sumir o botão.
-                if (why != null && why.EndsWith("à vista") && s.Id != PetSpeciesId.Rabbit) continue;
+                if (s.Id != PetSpeciesId.Rabbit && !InSight(em, self, s)) continue;
                 PetSpeciesId chosen = s.Id;
-                Button adopt = Cozy.Btn($"Adotar {s.Name}", () =>
+                Button adopt = Cozy.Btn($"Adotar {s.OneOf}", () =>
                 {
                     if (!Pets.RequestAdopt(Em, self, chosen, out string blocked) && ToolController.Instance != null)
-                        ToolController.Instance.Message = "Não deu para adotar: " + blocked + ".";
+                        ToolController.Instance.Message = blocked;
                     RenderWindow();
                 }, Cozy.BtnKind.Ghost, "icons/coelho", small: true, iconTint: Cozy.Creme);
                 adopt.SetEnabled(why == null);
-                adopt.tooltip = why ?? Pets.FoodName(s);
+                adopt.tooltip = why ?? $"Gasta {Pets.FoodName(s)} do estoque.";
                 action(adopt);
             }
+        }
+
+        /// <summary>Há um bicho desta espécie perto dele, para o botão aparecer?</summary>
+        static bool InSight(EntityManager em, Entity self, PetSpecies s)
+        {
+            float3 at = em.GetComponentData<VillagerBody>(self).Position;
+            using var q = em.CreateEntityQuery(typeof(WildAnimal));
+            using var all = q.ToComponentDataArray<WildAnimal>(Unity.Collections.Allocator.Temp);
+            foreach (WildAnimal a in all)
+                if (!a.Tamed && a.Health > 0f && PetRules.For(a) == s && math.distance(a.Position, at) <= PetRules.AdoptSight) return true;
+            return false;
         }
 
         /// <summary>A ficha do bicho quando ele é mascote.</summary>
@@ -87,13 +103,19 @@ namespace Hearth.Client
             {
                 int days = Pets.DaysToEat(a, today);
                 string food = s.Food == PetFood.Meat ? "carne" : "comida vegetal";
-                if (!hungry) Add(Cozy.Txt($"Come em {days} {(days == 1 ? "dia" : "dias")} · {food}", 13f, Cozy.Creme));
+                if (!hungry) Add(Cozy.Txt($"Come {food} e precisa comer de novo {(days == 1 ? "amanhã" : $"em {days} dias")}.", 13f, Cozy.Creme, wrap: true));
                 else
                 {
                     bool stock = Pets.FoodIn(s, Settlements.Stock(em, owner != Entity.Null && em.Exists(owner) ? Lives.HomeEntity(em, owner) : Colony.Ensure(em)), out _);
                     int left = s.EatEveryDays + PetRules.LeaveAfterDays - (today - a.FedDay);
-                    Add(Cozy.Txt(stock ? $"Com fome · vai embora em {left} {(left == 1 ? "dia" : "dias")}" : $"Com fome · sem {food} no estoque", 13f, Cozy.Telha));
+                    Add(Cozy.Txt(stock ? $"Vai embora em {left} {(left == 1 ? "dia" : "dias")} se não comer {food}." : $"{Pets.NoFood(s)} Vai embora em {left} {(left == 1 ? "dia" : "dias")}.", 13f, Cozy.Telha, wrap: true));
                 }
+            }
+            if (s != null)
+            {
+                Add(Cozy.Txt(Gives(s), 13f, Cozy.Creme, wrap: true));
+                string hunt = Pets.HuntLine(s, a.KeeperId != 0 ? Pets.Count(em, a.KeeperId, s.Id) : 1);
+                if (hunt != null) Add(Cozy.Txt(hunt, 13f, Cozy.Creme, wrap: true));
             }
             Add(Cozy.Text($"Vida  {Mathf.CeilToInt(a.Health)}/{a.MaxHealth:0}", 14f, Cozy.Creme));
             Add(Cozy.Meter(a.Health / Mathf.Max(1f, a.MaxHealth), Cozy.Mel, 8f, 180f));
@@ -108,14 +130,14 @@ namespace Hearth.Client
             PetSpecies s = PetRules.For(a);
             if (s == null || a.Tamed || a.Taming || a.Marked) return;
             string why = Pets.AdopterFor(Em, target, out Entity adopter);
-            Button adopt = Cozy.Button(adopter != Entity.Null ? $"Adotar · {Em.GetComponentData<Hearth.Village.Villager>(adopter).Name}" : "Adotar", () =>
+            Button adopt = Cozy.Button(adopter != Entity.Null ? $"Adotar com {Em.GetComponentData<Hearth.Village.Villager>(adopter).Name}" : "Adotar", () =>
             {
                 if (!Pets.RequestAdoptOf(Em, target, out string blocked) && ToolController.Instance != null)
-                    ToolController.Instance.Message = "Não deu para adotar: " + blocked + ".";
+                    ToolController.Instance.Message = blocked;
                 RenderWindow();
             }, Cozy.Honey, 14f);
             adopt.SetEnabled(why == null);
-            adopt.tooltip = why ?? Pets.FoodName(s);
+            adopt.tooltip = why ?? $"Gasta {Pets.FoodName(s)} do estoque.";
             adopt.style.marginTop = 6;
             Add(adopt);
         }

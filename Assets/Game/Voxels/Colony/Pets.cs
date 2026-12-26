@@ -28,6 +28,9 @@ namespace Hearth.Village
         public PetSpeciesId Id;
         /// <summary>O nome do bicho na ficha ("coelho").</summary>
         public string Name;
+        /// <summary>Com o artigo ("um coelho"), para as frases; <see cref="The"/> dá "o coelho".</summary>
+        public string OneOf;
+        public string The => (OneOf.StartsWith("uma ") ? "a " : "o ") + Name;
         /// <summary>Ligada: tem modelo hoje. Desligada: a linha espera a arte (e o bicho selvagem) do Astra.</summary>
         public bool On;
         /// <summary>De que bicho selvagem vem: o tipo e a variante (<see cref="FaunaVariant"/>); AnyVariant aceita todas.</summary>
@@ -63,7 +66,7 @@ namespace Hearth.Village
         {
             new PetSpecies
             {
-                Id = PetSpeciesId.Rabbit, Name = "coelho", On = true, From = WildAnimalKind.Rabbit, Variant = FaunaVariant.Normal,
+                Id = PetSpeciesId.Rabbit, Name = "coelho", OneOf = "um coelho", On = true, From = WildAnimalKind.Rabbit, Variant = FaunaVariant.Normal,
                 Food = PetFood.Vegetal, EatEveryDays = 2, Speed = 2.6f, Gap = 1.5f,
                 PlayMood = PetRules.PlayMood, SleepBonus = 0.10f, MourningCutDays = 1f,
                 AdoptSeconds = 10f, AdoptChance = 0.5f, AdoptTries = 3, Adopter = PetAdopter.AnyAdult, PerOwner = 1,
@@ -72,7 +75,7 @@ namespace Hearth.Village
             new PetSpecies
             {
                 // H4-3: a lebre-das-neves do maciço (o modelo do coelho, como no mato).
-                Id = PetSpeciesId.SnowHare, Name = "lebre-das-neves", On = true, From = WildAnimalKind.Rabbit, Variant = FaunaVariant.Snow,
+                Id = PetSpeciesId.SnowHare, Name = "lebre-das-neves", OneOf = "uma lebre-das-neves", On = true, From = WildAnimalKind.Rabbit, Variant = FaunaVariant.Snow,
                 Food = PetFood.Vegetal, EatEveryDays = 2, Speed = 2.8f, Gap = 1.5f,
                 PlayMood = PetRules.PlayMood, SleepBonus = 0.10f, MourningCutDays = 1f,
                 AdoptSeconds = 10f, AdoptChance = 0.4f, AdoptTries = 3, Adopter = PetAdopter.AnyAdult, PerOwner = 1,
@@ -81,7 +84,7 @@ namespace Hearth.Village
             new PetSpecies
             {
                 // O lobo do Caçador: domado pelo caminho de domar (TaskKind.Tame, 1 carne), até 3 por caçador.
-                Id = PetSpeciesId.Wolf, Name = "lobo", On = true, From = WildAnimalKind.Wolf, AnyVariant = true,
+                Id = PetSpeciesId.Wolf, Name = "lobo", OneOf = "um lobo", On = true, From = WildAnimalKind.Wolf, AnyVariant = true,
                 Food = PetFood.Meat, EatEveryDays = 1, Speed = 3f, Gap = 2f,
                 PlayMood = PetRules.PlayMood, SleepBonus = 0.10f, MourningCutDays = 1f,
                 AdoptSeconds = 6f, AdoptChance = 1f, AdoptTries = 1, Adopter = PetAdopter.Trapper, AdopterLevel = 2, PerOwner = 3,
@@ -90,7 +93,7 @@ namespace Hearth.Village
             new PetSpecies
             {
                 // Desligada: espera o modelo da raposa e a raposa selvagem (WildAnimalKind novo) do Astra.
-                Id = PetSpeciesId.Fox, Name = "raposa", On = false, From = WildAnimalKind.Rabbit, Variant = 255,
+                Id = PetSpeciesId.Fox, Name = "raposa", OneOf = "uma raposa", On = false, From = WildAnimalKind.Rabbit, Variant = 255,
                 Food = PetFood.Meat, EatEveryDays = 2, Speed = 3f, Gap = 1.5f,
                 PlayMood = PetRules.PlayMood, SleepBonus = 0.10f, MourningCutDays = 1f,
                 AdoptSeconds = 10f, AdoptChance = 0.35f, AdoptTries = 3, Adopter = PetAdopter.AnyAdult, PerOwner = 1,
@@ -99,7 +102,7 @@ namespace Hearth.Village
             new PetSpecies
             {
                 // Desligada: espera o modelo do gato-do-mato e o bicho selvagem do Astra.
-                Id = PetSpeciesId.WildCat, Name = "gato-do-mato", On = false, From = WildAnimalKind.Rabbit, Variant = 255,
+                Id = PetSpeciesId.WildCat, Name = "gato-do-mato", OneOf = "um gato-do-mato", On = false, From = WildAnimalKind.Rabbit, Variant = 255,
                 Food = PetFood.Meat, EatEveryDays = 2, Speed = 2.8f, Gap = 1.5f,
                 PlayMood = PetRules.PlayMood, SleepBonus = 0.10f, MourningCutDays = 1f,
                 AdoptSeconds = 10f, AdoptChance = 0.3f, AdoptTries = 3, Adopter = PetAdopter.AnyAdult, PerOwner = 1,
@@ -122,6 +125,9 @@ namespace Hearth.Village
         public const float AdoptSight = 40f;
         /// <summary>Junto do dono a tanto quando ele entra na estrada (BASE-2): vai na viagem com ele.</summary>
         public const float BoardReach = 4f;
+        /// <summary>Longe assim do dono, sem caminho a pé, por ApartSeconds: vai sozinho pela estrada, no
+        /// tempo de andar até lá (a distância em linha reta vezes RoadDetour).</summary>
+        public const float RoadBeyond = 96f, ApartSeconds = 30f, RoadDetour = 1.3f;
         /// <summary>Longe do dono (blocos), corre: o passo vezes RunFactor; fugindo, FleeFactor.</summary>
         public const float FarFollow = 4f, RunFactor = 1.5f, FleeFactor = 1.6f;
         /// <summary>A defesa do mascote contra os golpes (a do lobo).</summary>
@@ -286,6 +292,12 @@ namespace Hearth.Village
         public static bool Eats(PetSpecies s, Item item) =>
             s.Food == PetFood.Meat ? item == Item.Meat : System.Array.IndexOf(PetRules.Vegetal, item) >= 0;
 
+        public static string NoFood(PetSpecies s) => s.Food == PetFood.Meat ? "Não há carne no estoque." : "Não há comida vegetal no estoque.";
+
+        /// <summary>O bônus na caça de tantos lobos junto do Caçador, em uma frase (null: a espécie não vai à caça).</summary>
+        public static string HuntLine(PetSpecies s, int wolves) => s == null || !s.JoinsHunt || wolves <= 0 ? null
+            : $"{(wolves == 1 ? "Um lobo" : PetRules.HuntWolves(wolves) + " lobos")} na caça: +{PetRules.HuntReach(wolves):0} blocos de alcance do arco e −{PetRules.HuntWolves(wolves) * PetRules.HuntAimCutPerWolf * 100f:0}% no tempo de mira.";
+
         public static string FoodName(PetSpecies s) => s.Food == PetFood.Meat ? "1 carne" : "1 comida vegetal";
 
         // ------------------------------------------------------------------ adotar
@@ -299,29 +311,29 @@ namespace Hearth.Village
         {
             animal = Entity.Null;
             PetSpecies s = PetRules.Of(species);
-            if (s == null || !s.On) return "sem arte ainda";
-            if (!em.HasComponent<Villager>(v)) return "sem dono";
+            if (s == null || !s.On) return "Esta espécie ainda não pode ser adotada.";
+            if (!em.HasComponent<Villager>(v)) return "Não há quem adote.";
             Villager who = em.GetComponentData<Villager>(v);
-            if (em.HasComponent<Child>(v)) return "criança não adota";
-            if (who.IsTrader) return "não mora aqui";
+            if (em.HasComponent<Child>(v)) return "Só adultos podem adotar.";
+            if (who.IsTrader) return "Só quem mora na vila pode adotar.";
             if (s.Adopter == PetAdopter.Trapper)
             {
-                if (who.Profession != Profession.Trapper) return "só o caçador";
-                if (Professions.Level(who.Experience) < s.AdopterLevel) return $"caçador de nível {s.AdopterLevel}";
+                if (who.Profession != Profession.Trapper) return $"Só um Caçador pode adotar {s.OneOf}.";
+                if (Professions.Level(who.Experience) < s.AdopterLevel) return "O Caçador precisa ser especialista.";
             }
             int have = Count(em, who.Id, species);
-            if (have >= s.PerOwner) return s.PerOwner == 1 ? "já tem mascote" : $"já tem {s.PerOwner}";
-            if (s.PerOwner == 1 && Count(em, who.Id) > 0) return "já tem mascote";
+            if (have >= s.PerOwner) return s.PerOwner == 1 ? $"{who.Name} já tem um mascote." : $"{who.Name} já tem {s.PerOwner} mascotes, o máximo.";
+            if (Count(em, who.Id) > have) return $"{who.Name} já tem um mascote de outra espécie.";
             using var q = em.CreateEntityQuery(typeof(WildAnimal));
             using var all = q.ToEntityArray(Allocator.Temp);
             foreach (Entity e in all)
             {
                 WildAnimal w = em.GetComponentData<WildAnimal>(e);
-                if (w.AdoptBy == who.Id && w.Taming && !w.Tamed) return "já está adotando";
+                if (w.AdoptBy == who.Id && w.Taming && !w.Tamed) return $"{who.Name} já está tentando adotar outro bicho.";
             }
             if (!FoodIn(s, Settlements.Stock(em, Lives.HomeEntity(em, v)), out _))
-                return s.Food == PetFood.Meat ? "sem carne" : "sem comida vegetal";
-            if (em.HasComponent<Away>(v) || em.HasComponent<Travelling>(v) || em.HasComponent<Captive>(v)) return "fora da vila";
+                return NoFood(s);
+            if (em.HasComponent<Away>(v) || em.HasComponent<Travelling>(v) || em.HasComponent<Captive>(v)) return $"{who.Name} está fora do assentamento.";
             float3 at = em.GetComponentData<VillagerBody>(v).Position;
             float best = PetRules.AdoptSight * PetRules.AdoptSight;
             foreach (Entity e in all)
@@ -332,7 +344,7 @@ namespace Hearth.Village
                 float d = math.distancesq(a.Position, at);
                 if (d < best) { best = d; animal = e; }
             }
-            return animal == Entity.Null ? $"sem {s.Name} à vista" : null;
+            return animal == Entity.Null ? $"Não há {s.OneOf} por perto." : null;
         }
 
         /// <summary>A ordem de adotar: o bicho mais perto fica esperando quem vai até ele com a comida
@@ -355,10 +367,10 @@ namespace Hearth.Village
         public static string AdopterFor(EntityManager em, Entity animal, out Entity adopter)
         {
             adopter = Entity.Null;
-            if (!em.HasComponent<WildAnimal>(animal)) return "sem bicho";
+            if (!em.HasComponent<WildAnimal>(animal)) return "O bicho não está mais aqui.";
             WildAnimal a = em.GetComponentData<WildAnimal>(animal);
             PetSpecies s = PetRules.For(a);
-            if (s == null) return "não é bicho de mascote";
+            if (s == null) return "Este bicho não vira mascote.";
             string first = null;
             float best = float.MaxValue;
             using var q = em.CreateEntityQuery(typeof(Villager), typeof(VillagerBody));
@@ -371,7 +383,7 @@ namespace Hearth.Village
                     + (Count(em, em.GetComponentData<Villager>(v).Id) > 0 ? 1e6f : 0f);
                 if (d < best) { best = d; adopter = v; }
             }
-            return adopter != Entity.Null ? null : first ?? "ninguém pode adotar";
+            return adopter != Entity.Null ? null : first ?? "Ninguém pode adotar agora.";
         }
 
         /// <summary>Adotar a partir da ficha do bicho selvagem.</summary>
@@ -429,7 +441,7 @@ namespace Hearth.Village
             a.Owner = owner;
             em.SetComponentData(animal, a);
             if (!em.HasComponent<PetBond>(owner)) em.AddComponentData(owner, new PetBond());
-            ColonyLog.Post(em, $"{who.Name} adotou {NameOf(a)} ({s.Name}).", MessageKind.Villager, null, owner);
+            ColonyLog.Post(em, $"{who.Name} adotou {s.OneOf} e deu o nome de {NameOf(a)}.", MessageKind.Villager, null, owner);
         }
 
         /// <summary>Um nome da lista que nenhum mascote vivo usa (da posição sorteada em diante); todos
@@ -514,10 +526,11 @@ namespace Hearth.Village
             Entity keeper = owner != 0 ? ColonyLog.Find(em, owner) : Entity.Null;
             if (thought && keeper != Entity.Null && em.Exists(keeper))
                 Thoughts.Add(em, keeper, ThoughtKind.LostAnAnimal, Now(em));
-            ColonyLog.Post(em, $"{name} ({s?.Name ?? "mascote"}) foi embora: {why}.", MessageKind.Danger, (int3)math.floor(a.Position));
+            ColonyLog.Post(em, $"{name} {why}.", MessageKind.Danger, (int3)math.floor(a.Position));
+            a.HomeRegion = Regions.Of((int2)math.floor(a.Position.xz));
             if (a.Prey && !a.OfTheForest)
             {
-                // De volta à contagem da região.
+                // De volta à contagem da região onde está.
                 Entity colony = Colony.Ensure(em);
                 FaunaPopulation p = Fauna.Get(em, colony, a.HomeRegion);
                 p.Rabbits = (byte)math.min(255, p.Rabbits + 1);
@@ -535,6 +548,7 @@ namespace Hearth.Village
             a.KeeperId = 0;
             a.KeeperlessDays = 0;
             a.Aboard = false;
+            a.RoadUntil = 0;
             a.Guarding = false;
             a.Lair = 0;
             a.State = WildAnimalState.Roam;
@@ -552,7 +566,7 @@ namespace Hearth.Village
             if (!em.HasComponent<WildAnimal>(pet)) return;
             WildAnimal a = em.GetComponentData<WildAnimal>(pet);
             if (!IsPet(a)) return;
-            Leave(em, pet, ref a, "foi solto", thought: false);
+            Leave(em, pet, ref a, "voltou para o mato", thought: false);
             em.SetComponentData(pet, a);
         }
 
@@ -566,7 +580,7 @@ namespace Hearth.Village
         {
             PetSpecies s = SpeciesOf(a);
             Entity keeper = a.KeeperId != 0 ? ColonyLog.Find(em, a.KeeperId) : Entity.Null;
-            string whose = keeper != Entity.Null && em.Exists(keeper) ? $" ({s?.Name ?? "mascote"} de {em.GetComponentData<Villager>(keeper).Name})" : "";
+            string whose = keeper != Entity.Null && em.Exists(keeper) ? $", {s?.The ?? "o mascote"} de {em.GetComponentData<Villager>(keeper).Name}," : "";
             ColonyLog.Post(em, $"{NameOf(a)}{whose} morreu{(how != null ? " " + how : "")}.", MessageKind.Danger, at);
             if (keeper != Entity.Null && em.Exists(keeper))
             {
@@ -628,15 +642,45 @@ namespace Hearth.Village
             PetSpecies s = SpeciesOf(a);
             if (s == null) return;
             Entity heir = Heir(em, owner, ownerId, s);
-            if (heir != Entity.Null)
+            // Na estrada (ou num encontro longe de casa): o lugar dele é onde o dono caiu.
+            // Já vindo sozinho pela estrada, segue vindo, agora para o herdeiro.
+            bool alone = a.Aboard && a.RoadUntil > Now(em);
+            if (alone && heir != Entity.Null)
             {
                 a.KeeperId = em.GetComponentData<Villager>(heir).Id;
                 a.KeeperlessDays = 0;
                 a.Owner = heir;
-                a.PetState = (byte)PetState.Follow;
                 em.SetComponentData(e, a);
                 if (!em.HasComponent<PetBond>(heir)) em.AddComponentData(heir, new PetBond());
                 ColonyLog.Post(em, $"{NameOf(a)} agora é de {em.GetComponentData<Villager>(heir).Name}.", MessageKind.Villager, null, heir);
+                return;
+            }
+            bool onRoad = a.Aboard;
+            if (onRoad && !alone && em.Exists(owner) && em.HasComponent<VillagerBody>(owner)) a.Position = em.GetComponentData<VillagerBody>(owner).Position;
+            bool stillOut = alone || em.Exists(owner) && em.HasComponent<Travelling>(owner);
+            a.Aboard = false;
+            a.RoadUntil = 0;
+            if (heir != Entity.Null)
+            {
+                // O herdeiro na mesma viagem o leva; o que está longe o recebe quando ele chega, a pé.
+                bool together = stillOut && em.HasComponent<OnJourney>(owner) && em.HasComponent<OnJourney>(heir)
+                    && em.GetComponentData<OnJourney>(owner).Group == em.GetComponentData<OnJourney>(heir).Group && em.HasComponent<Travelling>(heir);
+                if (together) a.Aboard = true;
+                else if (onRoad && stillOut) SetOut(ref a, s, em.GetComponentData<VillagerBody>(heir).Position, Now(em));
+                a.KeeperId = em.GetComponentData<Villager>(heir).Id;
+                a.KeeperlessDays = 0;
+                a.Owner = heir;
+                a.PetState = (byte)(a.Aboard ? PetState.Aboard : PetState.Follow);
+                em.SetComponentData(e, a);
+                if (!em.HasComponent<PetBond>(heir)) em.AddComponentData(heir, new PetBond());
+                ColonyLog.Post(em, $"{NameOf(a)} agora é de {em.GetComponentData<Villager>(heir).Name}.", MessageKind.Villager, null, heir);
+                return;
+            }
+            if (onRoad && stillOut)
+            {
+                // Sem cama vazia onde esperar: volta ao mato ali, na conta daquela região.
+                Leave(em, e, ref a, "ficou na estrada e voltou para o mato", thought: false);
+                em.SetComponentData(e, a);
                 return;
             }
             a.KeeperId = 0;
@@ -644,6 +688,30 @@ namespace Hearth.Village
             a.Owner = Entity.Null;
             a.PetState = (byte)PetState.Home;
             em.SetComponentData(e, a);
+        }
+
+        /// <summary>Pela estrada, sozinho, até um lugar longe: fora do mundo pelo tempo de andar até lá.</summary>
+        static void SetOut(ref WildAnimal a, PetSpecies s, float3 to, double now)
+        {
+            a.Aboard = true;
+            a.PetState = (byte)PetState.Aboard;
+            a.RoadUntil = now + math.distance(a.Position.xz, to.xz) * PetRules.RoadDetour / s.Speed;
+            a.ApartSince = 0;
+        }
+
+        /// <summary>O dono está mudando de assentamento (mandado a um posto, chamado de volta, fundador)?
+        /// Só então o mascote vai junto; reforço, retomada, buscar carroça e o resto são missão.</summary>
+        static bool Moving(EntityManager em, Entity owner)
+        {
+            using (var q = em.CreateEntityQuery(typeof(OutpostTraveller)))
+            using (var posts = q.ToEntityArray(Allocator.Temp))
+                foreach (Entity p in posts)
+                    foreach (OutpostTraveller t in em.GetBuffer<OutpostTraveller>(p, true)) if (t.Villager == owner) return true;
+            using (var q = em.CreateEntityQuery(typeof(OutpostFounder)))
+            using (var posts = q.ToEntityArray(Allocator.Temp))
+                foreach (Entity p in posts)
+                    foreach (OutpostFounder f in em.GetBuffer<OutpostFounder>(p, true)) if (f.Villager == owner) return true;
+            return false;
         }
 
         // ------------------------------------------------------------------ o dia
@@ -660,10 +728,12 @@ namespace Hearth.Village
                 if (!IsPet(a)) continue;
                 PetSpecies s = SpeciesOf(a);
                 if (s == null) continue;
+                // Na estrada come do que o dono leva (ou do que acha): a fome conta de novo na chegada.
+                if (a.Aboard && Hungry(a, day)) a.FedDay = day;
                 a.DaysUnfed = (byte)math.min(255, HungryDays(a, day));
                 if (day - a.FedDay >= s.EatEveryDays + PetRules.LeaveAfterDays)
                 {
-                    Leave(em, e, ref a, "três dias com fome", thought: true);
+                    Leave(em, e, ref a, $"foi embora depois de {PetRules.LeaveAfterDays} dias com fome", thought: true);
                     em.SetComponentData(e, a);
                     continue;
                 }
@@ -684,7 +754,7 @@ namespace Hearth.Village
                             if (a.KeeperId != 0) continue;
                             a.KeeperlessDays = PetRules.LeaveAfterDays;
                         }
-                        Leave(em, e, ref a, "ficou sem dono", thought: false);
+                        Leave(em, e, ref a, "foi embora porque não tinha mais dono", thought: false);
                         em.SetComponentData(e, a);
                         continue;
                     }
@@ -749,7 +819,7 @@ namespace Hearth.Village
                     bonds = new Dictionary<Entity, PetBond>();
                     lava = Lava.TryState(em, out lavaState) && lavaState.Cells.Count > 0;
                     s_foes.Clear();
-                    using (var rq = em.CreateEntityQuery(typeof(Raider)))
+                    using (var rq = em.CreateEntityQuery(ComponentType.ReadOnly<Raider>(), ComponentType.Exclude<Travelling>()))
                     using (var raiders = rq.ToComponentDataArray<Raider>(Allocator.Temp))
                         foreach (Raider r in raiders)
                             if (r.Health > 0f && r.State != RaiderState.Gone)
@@ -762,7 +832,9 @@ namespace Hearth.Village
                     }
                     Entity colony = Colony.Ensure(em);
                     DragonData dragon = em.HasComponent<DragonData>(colony) ? em.GetComponentData<DragonData>(colony) : default;
-                    if (dragon.Alive) s_foes.Add(new Foe { At = dragon.Position, Attack = DragonRules.Attack, Reach = DragonRules.BiteReach });
+                    // Dormindo no ninho não morde nem assusta; em voo só assusta; no chão, morde.
+                    bool ground = dragon.State == DragonState.Grounded || dragon.State == DragonState.Awake;
+                    if (dragon.Alive && dragon.State != DragonState.Sleeping) s_foes.Add(new Foe { At = dragon.Position, Attack = DragonRules.Attack, Reach = ground ? DragonRules.BiteReach : 0f });
                 }
                 Think(em, entities[i], ref a, s, now, ref world, byId, beds, bonds, lava, lavaState);
                 animals[i] = a;
@@ -803,8 +875,8 @@ namespace Hearth.Village
             {
                 case PetState.Follow:
                 case PetState.Hunt:
+                    if (a.Charging) { goal = a.ChargeAt; speed *= PetRules.RunFactor; break; }
                     if (!ownerHere) { hold = true; break; }
-                    if (a.PetState == (byte)PetState.Hunt && a.Charging) { goal = a.ChargeAt; speed *= PetRules.RunFactor; break; }
                     float d = math.distance(a.Position.xz, ownerAt.xz);
                     if (d <= s.Gap + 0.3f) { hold = true; break; }
                     goal = ownerAt - Forward(body.Heading) * s.Gap;
@@ -864,19 +936,26 @@ namespace Hearth.Village
             // Na estrada com o dono (BASE-2): volta ao mundo atrás dele quando ele volta.
             if (a.Aboard)
             {
-                if (!ownerAlive) { a.Aboard = false; a.PetState = (byte)PetState.Home; return; }
-                if (em.HasComponent<Travelling>(owner)) return;
+                if (!ownerAlive) { a.Aboard = false; a.RoadUntil = 0; a.PetState = (byte)PetState.Home; return; }
+                if (a.RoadUntil > now) return;
+                // Chegou sozinho com o dono fora em missão: em casa, ao lado da cama.
+                bool away = !a.OwnerHere;
+                if (em.HasComponent<Travelling>(owner) && (a.RoadUntil <= 0 || Moving(em, owner))) return;
                 VillagerBody b = em.GetComponentData<VillagerBody>(owner);
-                int3 feet = b.Feet;
-                int2 behind = (int2)math.floor(b.Position.xz - Forward(b.Heading).xz * s.Gap);
-                if (!Nav.TryStandNear(ref world, behind, feet.y, Nav.MaxClimb, out int3 spot)) spot = feet;
+                float3 place = away ? a.Den : b.Position - Forward(b.Heading) * s.Gap;
+                int3 feet = away ? (int3)math.floor(a.Den + new float3(0f, 0.01f, 0f)) : b.Feet;
+                if (!world.IsLoaded(feet)) return; // o chão ainda não carregou: na próxima conta
+                if (!Nav.TryStandNear(ref world, (int2)math.floor(place.xz), feet.y, Nav.MaxClimb, out int3 spot)) spot = feet;
                 a.Position = VillagerBody.Centre(spot);
                 a.WanderTarget = a.Position;
                 a.Aboard = false;
-                a.PetState = (byte)PetState.Follow;
+                a.RoadUntil = 0;
+                a.Trail = a.Position;
+                a.PetState = (byte)(away ? PetState.Home : PetState.Follow);
                 if (em.HasBuffer<PatrolStep>(e)) em.GetBuffer<PatrolStep>(e).Clear();
                 return;
             }
+            if (a.OwnerHere) a.Trail = em.GetComponentData<VillagerBody>(owner).Position;
             // The spot beside the owner's bed: where it lies at night and waits when they are away
             // (no bed: where it was when they went).
             byte was = a.PetState;
@@ -935,14 +1014,24 @@ namespace Hearth.Village
             }
             else if (em.HasComponent<Travelling>(owner))
             {
-                // Na estrada: vai junto se o dono só muda de lugar (BASE-2 sem missão) e ele estava junto
-                // dele; em missão (expedição, ataque, carroça, emissário) fica em casa.
-                VillagerBody ob = em.GetComponentData<VillagerBody>(owner);
-                bool move = Travel.InGroup(em, owner, out _, out TravelGroup g) && g.Errand == TravelErrand.None;
-                if (move && a.PetState != (byte)PetState.Home && math.distance(a.Position.xz, ob.Position.xz) <= PetRules.BoardReach)
+                // Na estrada: vai junto se o dono muda de assentamento, a partir de onde ele a pegou (anda até
+                // lá primeiro); em missão (expedição, ataque, reforço, carroça, emissário) fica em casa.
+                if (Moving(em, owner) && math.any(a.Trail != 0f))
                 {
-                    a.Aboard = true;
-                    a.PetState = (byte)PetState.Aboard;
+                    if (math.distance(a.Position.xz, a.Trail.xz) <= PetRules.BoardReach)
+                    {
+                        a.Aboard = true;
+                        a.RoadUntil = 0;
+                        a.ApartSince = 0;
+                        a.PetState = (byte)PetState.Aboard;
+                        return;
+                    }
+                    a.PetState = (byte)PetState.Follow;
+                    a.Charging = true;
+                    a.ChargeAt = a.Trail;
+                    Plan(em, e, ref a, (int3)math.floor(a.Trail + new float3(0f, 0.01f, 0f)), ref world);
+                    if (Apart(em, e, ref a, a.Trail, 0f, now)) SetOut(ref a, s, em.GetComponentData<VillagerBody>(owner).Position, now);
+                    else Bond(bonds, owner, s, a, em);
                     return;
                 }
                 a.PetState = (byte)PetState.Home;
@@ -984,7 +1073,20 @@ namespace Hearth.Village
                     Plan(em, e, ref a, (int3)math.floor(a.Den + new float3(0f, 0.01f, 0f)), ref world);
                     break;
             }
+            // Longe demais e sem caminho a pé (o dono mudou, ou ele ficou para trás): vai pela estrada.
+            bool goesTo = a.PetState == (byte)PetState.Follow || a.PetState == (byte)PetState.Sleep || a.PetState == (byte)PetState.Home;
+            float3 place2 = a.PetState == (byte)PetState.Home ? a.Den : ownerAlive ? em.GetComponentData<VillagerBody>(owner).Position : a.Den;
+            if (goesTo && ownerAlive && Apart(em, e, ref a, place2, PetRules.RoadBeyond, now)) { SetOut(ref a, s, place2, now); return; }
             Bond(bonds, owner, s, a, em);
+        }
+
+        /// <summary>Está há ApartSeconds a mais de <paramref name="beyond"/> do lugar, sem caminho até ele?</summary>
+        static bool Apart(EntityManager em, Entity e, ref WildAnimal a, float3 place, float beyond, double now)
+        {
+            bool walking = em.HasBuffer<PatrolStep>(e) && em.GetBuffer<PatrolStep>(e, true).Length > 0;
+            if (walking || math.distance(a.Position.xz, place.xz) <= beyond) { a.ApartSince = 0; return false; }
+            if (a.ApartSince <= 0) a.ApartSince = now;
+            return now - a.ApartSince >= PetRules.ApartSeconds;
         }
 
         /// <summary>A route on foot to a goal more than a few blocks away (again when the goal moved
@@ -1043,7 +1145,7 @@ namespace Hearth.Village
             if (!em.Exists(pet) || !em.HasComponent<WildAnimal>(pet)) return;
             WildAnimal a = em.GetComponentData<WildAnimal>(pet);
             if (!IsPet(a)) return;
-            Died(em, a, (int3)math.floor(a.Position), "levado por um lobo");
+            Died(em, a, (int3)math.floor(a.Position), "nas garras de um lobo");
             em.DestroyEntity(pet);
         }
 
@@ -1082,18 +1184,18 @@ namespace Hearth.Village
         /// <summary>O estado em uma palavra (a ficha).</summary>
         public static string StateWord(EntityManager em, in WildAnimal a, int today)
         {
-            if (Hungry(a, today)) return "com fome";
-            if (a.KeeperId == 0) return $"sem dono · {a.KeeperlessDays} de {PetRules.LeaveAfterDays} dias";
+            if (a.KeeperId == 0) return $"Está sem dono há {a.KeeperlessDays} {(a.KeeperlessDays == 1 ? "dia" : "dias")}";
+            if (Hungry(a, today)) return "Está com fome";
             return (PetState)a.PetState switch
             {
-                PetState.Wait => "espera",
-                PetState.Sleep => "dorme",
-                PetState.Play => "brinca",
-                PetState.Flee => "fugindo",
-                PetState.Home => a.KeeperlessDays > 0 ? $"dono fora · {a.KeeperlessDays} dias" : "em casa, dono fora",
-                PetState.Hunt => "na caça",
-                PetState.Aboard => "em viagem",
-                _ => "segue",
+                PetState.Wait => "Espera o dono",
+                PetState.Sleep => "Dorme ao lado do dono",
+                PetState.Play => "Está brincando",
+                PetState.Flee => "Foge do perigo",
+                PetState.Home => "Espera o dono voltar",
+                PetState.Hunt => "Está na caça com o dono",
+                PetState.Aboard => a.RoadUntil > 0 ? "Está na estrada, a caminho do dono" : "Está em viagem com o dono",
+                _ => "Segue o dono",
             };
         }
     }

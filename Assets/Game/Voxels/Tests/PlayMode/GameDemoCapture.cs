@@ -610,6 +610,78 @@ namespace Hearth.Voxels.Tests
             yield return Capture("game-hunt.png");
         }
 
+        /// <summary>O mascote na tela: a ficha dele, "Adotar" na do bicho selvagem e o Caçador com três lobos.</summary>
+        [UnityTest, Timeout(1200000)]
+        public IEnumerator PetSheets()
+        {
+            GameBootstrap.AutoStartSeed = 12345;
+            SceneManager.LoadScene("Game");
+            for (int i = 0; i < 4000 && !GameBootstrap.Playing; i++) yield return null;
+            Assert.IsTrue(GameBootstrap.Playing);
+            var em = World.DefaultGameObjectInjectionWorld.EntityManager;
+            int3 banner = UnityEngine.Object.FindAnyObjectByType<GameBootstrap>().Banner;
+            Camera cam = Camera.main;
+            _scene = new RenderTexture(1600, 900, 24, RenderTextureFormat.ARGB32);
+            _ui = new RenderTexture(1600, 900, 0, RenderTextureFormat.ARGB32);
+            cam.targetTexture = _scene;
+            GameUI.Instance.RenderTo(_ui);
+            for (int i = 0; i < 60; i++) yield return null;
+            Estudio.PararVila(em);
+            DevControls.SetHour(10f);
+            DevControls.SetWeather(WeatherKind.Clear);
+            VoxelReader reader = VoxelReader.Create(em);
+            int3 Feet(int x, int z)
+            {
+                Assert.IsTrue(Nav.TryStandNear(ref reader, banner.xz + new int2(x, z), banner.y, 8, out int3 at));
+                return at;
+            }
+            int today = em.GetComponentData<WorldTime>(Colony.Ensure(em)).Day;
+            Entity Animal(WildAnimalKind kind, int3 feet, float health)
+            {
+                float3 at = VillagerBody.Centre(feet);
+                Entity e = em.CreateEntity(typeof(WildAnimal));
+                em.SetComponentData(e, new WildAnimal { Kind = kind, Position = at, WanderTarget = at, Den = at, Health = health, MaxHealth = health,
+                    NextDecision = double.MaxValue, HomeRegion = Regions.Of(feet.xz), Heading = math.PI });
+                return e;
+            }
+            Entity owner = ColonySetup.SpawnVillager(em, "Lia", Feet(6, -6), Profession.Farmer, 7);
+            Entity rabbit = Animal(WildAnimalKind.Rabbit, Feet(8, -6), 8f);
+            Pets.Bond(em, rabbit, owner, today);
+            GameUI.Instance.OpenWildAnimal(rabbit);
+            yield return Capture("pet-sheet.png");
+            WildAnimal hungry = em.GetComponentData<WildAnimal>(rabbit);
+            hungry.FedDay = today - 3;
+            em.SetComponentData(rabbit, hungry);
+            GameUI.Instance.OpenWildAnimal(rabbit);
+            yield return Capture("pet-sheet-hungry.png");
+            Entity wild = Animal(WildAnimalKind.Rabbit, Feet(10, -4), 8f);
+            GameUI.Instance.OpenWildAnimal(wild);
+            yield return Capture("pet-adopt.png");
+
+            Entity trapper = ColonySetup.SpawnVillager(em, "Breno", Feet(6, 6), Profession.Trapper, 11);
+            Hearth.Village.Villager who = em.GetComponentData<Hearth.Village.Villager>(trapper);
+            who.Experience = 600;
+            em.SetComponentData(trapper, who);
+            Entity first = Entity.Null;
+            for (int k = 0; k < 3; k++)
+            {
+                Entity wolf = Animal(WildAnimalKind.Wolf, Feet(3 + 3 * k, 9), FaunaRules.WolfHealth);
+                Pets.Bond(em, wolf, trapper, today);
+                if (k == 0) first = wolf;
+            }
+            GameUI.Instance.OpenWildAnimal(first);
+            yield return Capture("pet-wolf-sheet.png");
+            GameUI.Instance.OpenSheet(trapper);
+            for (int i = 0; i < 10; i++) yield return null;
+            yield return Capture("pet-trapper-sheet.png");
+            GameUI.Instance.SendMessage("CloseWindow");
+            var rig = cam.GetComponent<CameraRig>();
+            rig.JumpTo(em.GetComponentData<VillagerBody>(trapper).Position);
+            rig.SetView(180f, 32f, 16f);
+            for (int i = 0; i < 40; i++) yield return null;
+            yield return Capture("pet-trapper-wolves.png");
+        }
+
         /// <summary>The sheet's two tabs ("Agora" and "Vida") with a life behind them: a surname,
         /// a title, two marks, a partner and a child, a mother in the book of the dead and a
         /// father alive, two friends, and a fever on its second day.</summary>

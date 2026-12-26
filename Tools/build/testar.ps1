@@ -1,7 +1,7 @@
 # Testes de regressao em copia isolada. Pode rodar com o projeto aberto no editor.
 [CmdletBinding()]
 param(
-    [ValidateSet('construcao','interface','hud','desempenho','h2','arte','nevoa','mundo','medidas','vulcao','rota','eventos','mascote','tudo')]
+    [ValidateSet('construcao','interface','hud','desempenho','h2','arte','nevoa','mundo','medidas','vulcao','rota','eventos','mascote','mascote-telas','tudo')]
     [string]$Grupo = 'construcao',
     # So no h2: 1, 2 ou 3 roda um terco (uns 26 minutos cada, em vez de 80); as tres juntas sao o h2 inteiro.
     [ValidateRange(0,3)][int]$Parte = 0,
@@ -48,9 +48,11 @@ $Cases = switch ($Grupo) {
         'DragonFuryTests'
         'DragonFuryPerformanceTests'
     }
+    'mascote-telas' { 'GameDemoCapture.PetSheets' }
     # EXTRA-3: a rodada curta do mascote (e o que ele toca: o lobo de guarda, a caça).
     'mascote' {
         'PetTests'
+        'PetTravelTests'
         'PetPerformanceTests'
         'HerdTests'
         'VillagerTests.Wolf'
@@ -164,8 +166,9 @@ $Cases = switch ($Grupo) {
         'GovernmentTests'
         # H4-4: pântano corrompido (lama, passadiço, resina, mancha, marcos, Miasma, podridão, criaturas, bruxa, receitas, save).
         'SwampTests'
-        # EXTRA-3: o mascote (adotar, seguir, dormir, brincar, comer, perigo, herança, viagem, o lobo do Caçador, save).
+        # EXTRA-3: o mascote (adotar, seguir, dormir, brincar, comer, perigo, herança, viagem, o lobo do Caçador, save) e a viagem de verdade.
         'PetTests'
+        'PetTravelTests'
         # EXTRA-2: rota por pontos (trechos, ponto inalcançável, linha guardada, volta, corte, mudar na estrada, save).
         'RouteTests'
         # H4-7: eventos mundiais (erupção, surto e semente, dragão errante, migração, meteoros, astrolábio, save em cada fase).
@@ -184,6 +187,7 @@ $Cases = switch ($Grupo) {
         'GameDemoCapture.VillagerSheet'
         'GameDemoCapture.VillagerSheetTabs'
         'GameDemoCapture.WildAnimalSheet'
+        'GameDemoCapture.PetSheets'
         'GameDemoCapture.PenWindow'
         'GameDemoCapture.OutpostWindows'
         'GameDemoCapture.WeatherCorner'
@@ -250,7 +254,7 @@ foreach ($Folder in 'Assets','Packages','ProjectSettings') {
     robocopy (Join-Path $Repo $Folder) (Join-Path $Copy $Folder) /E /XJ /NFL /NDL /NJH /NJS /NP /XD _Recovery | Out-Null
     if ($LASTEXITCODE -ge 8) { throw "Erro ao copiar $Folder" }
 }
-$Mode = if ($Grupo -in 'interface','hud','arte','nevoa') { 'PlayMode' } else { 'EditMode' }
+$Mode = if ($Grupo -in 'interface','hud','arte','nevoa','mascote-telas') { 'PlayMode' } else { 'EditMode' }
 $Video = if ($Mode -eq 'PlayMode') { '-force-d3d11' } else { '-nographics' }
 $Result = Join-Path $Copy 'resultado.xml'
 $Log = Join-Path $Copy 'unity.log'
