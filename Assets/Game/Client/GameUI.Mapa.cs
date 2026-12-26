@@ -19,9 +19,7 @@ namespace Hearth.Client
     /// </summary>
     public partial class GameUI
     {
-        const int MapaLargura = 700, MapaAltura = 400;
-        /// <summary>A largura da janela da Cidade na aba Mapa: o mapa, a ficha ao lado e as margens.</summary>
-        const int MapaJanela = 1120;
+        const int MapaLargura = 740, MapaAltura = 400;
         const float MapaPino = 24f, MapaLado = 330f;
         /// <summary>As escalas pintadas, em blocos por ponto da tela, da mais afastada à mais perto (na última, cada
         /// célula de 4 blocos tem 2 pontos). Só valem as mais perto que a grade de regiões deste mundo.</summary>
@@ -150,22 +148,19 @@ namespace Hearth.Client
             var linha = Cozy.Row(0);
             linha.name = "mapa-camadas";
             linha.style.marginBottom = 8;
-            foreach ((MapLayers camada, string nome, string icone) in new[]
+            foreach ((MapLayers camada, string nome) in new[]
             {
-                (MapLayers.Territory, "Território", "icons/flag"), (MapLayers.Neighbours, "Vizinhos", "icons/church"),
-                (MapLayers.Threats, "Ameaças", "icons/aviso"), (MapLayers.People, "Gente", "icons/people"),
+                (MapLayers.Territory, "Território"), (MapLayers.Neighbours, "Vizinhos"), (MapLayers.Threats, "Ameaças"), (MapLayers.People, "Gente"),
             })
             {
                 MapLayers esta = camada;
-                bool ligada = (GameSettings.MapLayers & esta) != 0;
-                Button b = Cozy.Btn(nome, () =>
+                VisualElement b = Cozy.Filtro(nome, (GameSettings.MapLayers & esta) != 0, () =>
                 {
                     GameSettings.MapLayers ^= esta;
                     _marcasEm = 0f;
                     RenderWindow();
-                }, ligada ? Cozy.BtnKind.Primary : Cozy.BtnKind.Secondary, icone, small: true);
+                }, familia: Cozy.Familia.Cidade, altura: 32f);
                 b.name = "camada-" + nome;
-                b.style.marginRight = 6;
                 linha.Add(b);
             }
             linha.Add(Cozy.Grow());

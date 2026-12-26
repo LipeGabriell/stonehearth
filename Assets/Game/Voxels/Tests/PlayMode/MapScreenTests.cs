@@ -208,6 +208,13 @@ namespace Hearth.Voxels.Tests
             e.SendEvent(submit);
         }
 
+        static void ClickOn(VisualElement e)
+        {
+            using ClickEvent click = ClickEvent.GetPooled();
+            click.target = e;
+            e.SendEvent(click);
+        }
+
         /// <summary>O minimapa inteiro na tela, sem cobrir nenhum estandarte nem a ficha.</summary>
         static void InPlace(string where)
         {
@@ -276,8 +283,12 @@ namespace Hearth.Voxels.Tests
             Ui.ClicarMinimapa(new Vector2(100f, 100f), 2);
             yield return Frames(8);
             Assert.IsNotNull(Root.Q("mapa-grande"), "two clicks: the big map");
+            Assert.IsFalse(Shown(Root.Q("minimapa-vista")), "a window open: the minimap folds");
+            Assert.IsTrue(GameSettings.MiniOpen, "without changing the choice");
             yield return Capture("mapa-grande-duplo-clique.png");
             Ui.CloseWindow();
+            yield return Frames(4);
+            Assert.IsTrue(Shown(Root.Q("minimapa-vista")), "closed: it opens again");
 
             // O custo por quadro, com a câmera parada e andando.
             yield return Frames(30);
@@ -325,6 +336,16 @@ namespace Hearth.Voxels.Tests
             Assert.Less(Ui.Minimapa.worldBound.yMax, Root.Q("grupo-ficha").worldBound.yMin + 1f, "above it");
             Assert.LessOrEqual(Root.Q("grupo-ficha").worldBound.yMax, Root.worldBound.yMax - GameUI.BaseLivre + 1f, "the sheet over the bar");
             yield return Capture("mapa-ficha-carroca.png");
+
+            // Na ficha de quem viaja: ver o grupo e chamar de volta.
+            Ui.OpenSheet(Em.GetComponentData<TravelCart>(g).Driver);
+            yield return new WaitForSecondsRealtime(0.8f);
+            Assert.IsNotNull(Root.Q("ver-grupo"), "the traveller's sheet leads to the group");
+            Assert.IsTrue(Root.Q("ficha-chamar").enabledSelf, "and calls it back");
+            yield return Capture("mapa-ficha-de-quem-viaja.png");
+            Click(Root.Q<Button>("ver-grupo"));
+            yield return new WaitForSecondsRealtime(0.8f);
+            Assert.IsTrue(Shown(Root.Q("grupo-ficha")), "back at the group's sheet");
 
             // Seguir: a câmera vai com ele até o jogador a mover.
             Click(Root.Q<Button>("grupo-seguir"));
@@ -404,11 +425,11 @@ namespace Hearth.Voxels.Tests
             yield return new WaitForSecondsRealtime(0.8f);
             Assert.IsNotNull(Root.Q("mapa-ficha"), "the pin's sheet beside the map");
             yield return Capture("mapa-grande-ficha.png");
-            Click(Root.Q<Button>("camada-Gente"));
+            ClickOn(Root.Q("camada-Gente"));
             yield return new WaitForSecondsRealtime(0.8f);
             foreach (MapPin p in Ui.Marcas) Assert.AreNotEqual(PinKind.Group, p.Kind, "the layer is off");
             Assert.AreEqual(MapLayers.All & ~MapLayers.People, GameSettings.MapLayers, "kept with the settings");
-            Click(Root.Q<Button>("camada-Gente"));
+            ClickOn(Root.Q("camada-Gente"));
             Ui.CloseWindow();
 
             Ui.AbrirGrupo(left);

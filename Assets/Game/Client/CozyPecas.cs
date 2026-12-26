@@ -178,7 +178,7 @@ namespace Hearth.Client
             linha.style.borderBottomColor = Linha;
             icone.style.marginRight = 11;
             icone.style.flexShrink = 0;
-            linha.Add(icone);
+            if (icone.childCount > 0 || icone.style.width.keyword == StyleKeyword.Undefined && icone.style.width.value.value > 0f) linha.Add(icone);
             var meio = Column();
             meio.style.flexGrow = 1;
             meio.style.flexShrink = 1;
@@ -316,6 +316,189 @@ namespace Hearth.Client
             lista.contentContainer.style.paddingLeft = lista.contentContainer.style.paddingRight = 6;
             lista.contentContainer.style.paddingTop = lista.contentContainer.style.paddingBottom = 6;
             return lista;
+        }
+
+        // ------------------------------------------------------------------ peças da família Cidade (lote 3)
+
+        /// <summary>A faixa de cabeçalho de uma família: o fundo, o fio claro de cima e o escuro de baixo.</summary>
+        public static (Color Fundo, Color Claro, Color Escuro) Faixa(Familia f) => f switch
+        {
+            Familia.Cidade or Familia.Moradores => (Hex(0x23605B), Hex(0x499487), Hex(0x153D39)),
+            Familia.Vizinhos or Familia.Diario => (Hex(0x425083), Hex(0x95A3E0), Hex(0x2B3763)),
+            _ => (Color.Lerp(Tecido(f), Color.black, 0.15f), Orla(f), Color.Lerp(Tecido(f), Color.black, 0.5f)),
+        };
+
+        /// <summary>O título claro sobre a faixa de uma família.</summary>
+        public static readonly Color FaixaTitulo = Hex(0xFFF1C9);
+        public static readonly Color FaixaNota = Hex(0xF7DEAE);
+        /// <summary>A placa de madeira dentro de um cartão (.slab).</summary>
+        public static readonly Color PlacaFundo = Hex(0x432F24);
+        /// <summary>A linha ímpar de uma lista e o cabeçalho dela.</summary>
+        public static readonly Color ZebraFundo = Hex(0x402F25);
+        public static readonly Color ListaCabecalho = Hex(0x281F19);
+
+        /// <summary>Um quadro das pranchas (.card com .ribbon): o cartão escuro com o título numa faixa da
+        /// cor da família e uma nota à direita. O que se acrescenta a ele vem embaixo da faixa.</summary>
+        public static VisualElement Quadro(string titulo, Familia familia, string nota = null)
+        {
+            VisualElement card = Cartao(0f);
+            card.style.paddingLeft = card.style.paddingRight = 15;
+            card.style.paddingTop = 2;
+            card.style.paddingBottom = 11;
+            (Color fundo, Color claro, Color escuro) = Faixa(familia);
+            var faixa = Row(0);
+            faixa.name = "faixa";
+            faixa.style.marginLeft = faixa.style.marginRight = -13;
+            faixa.style.marginBottom = 7;
+            faixa.style.minHeight = 39;
+            faixa.style.flexShrink = 0;
+            faixa.style.paddingLeft = faixa.style.paddingRight = 13;
+            faixa.style.backgroundColor = fundo;
+            faixa.style.borderTopWidth = 3;
+            faixa.style.borderTopColor = claro;
+            faixa.style.borderBottomWidth = 4;
+            faixa.style.borderBottomColor = escuro;
+            Label t = Curto(Heading(titulo, 20f, FaixaTitulo));
+            t.style.flexGrow = 1;
+            faixa.Add(t);
+            if (!string.IsNullOrEmpty(nota))
+            {
+                Label n = Txt(nota, 15f, FaixaNota);
+                n.name = "faixa-nota";
+                n.style.marginLeft = 10;
+                n.style.flexShrink = 0;
+                faixa.Add(n);
+            }
+            card.Add(faixa);
+            return card;
+        }
+
+        /// <summary>Uma placa de madeira dentro de um cartão (.slab).</summary>
+        public static VisualElement Placa(float padding = 11f)
+        {
+            var e = Column();
+            e.style.backgroundColor = PlacaFundo;
+            e.style.paddingLeft = e.style.paddingRight = padding + 2f;
+            e.style.paddingTop = e.style.paddingBottom = padding;
+            e.style.borderBottomWidth = 2;
+            e.style.borderBottomColor = Hex(0x291B15);
+            e.style.flexShrink = 0;
+            return e;
+        }
+
+        /// <summary>Um filtro ou uma aba pequena (.controls button): o nome, a contagem, e o escolhido na
+        /// cor da família (em mel, sem família).</summary>
+        public static VisualElement Filtro(string nome, bool escolhido, System.Action clique, int contagem = -1, Familia? familia = null, float altura = 36f, float tamanho = 15f)
+        {
+            var e = Row(0);
+            e.style.marginBottom = 0;
+            e.style.marginRight = 6;
+            e.style.height = altura;
+            e.style.flexShrink = 0;
+            e.style.paddingLeft = e.style.paddingRight = 10;
+            bool mel = escolhido && !familia.HasValue;
+            Color fundo = mel ? Selecao : escolhido ? Faixa(familia.Value).Fundo : MadeiraClara;
+            Color tinta = mel ? SelecaoTinta : Creme;
+            e.style.backgroundColor = fundo;
+            Border(e, BotaoContorno, 3f);
+            BrilhoInterno(e, mel ? SelecaoBrilho : escolhido ? Faixa(familia.Value).Claro : BotaoBrilho);
+            Label l = Txt(nome, tamanho, tinta);
+            l.pickingMode = PickingMode.Ignore;
+            e.Add(l);
+            if (contagem >= 0)
+            {
+                Label c = Txt("· " + contagem, tamanho, tinta);
+                c.style.marginLeft = 5;
+                c.pickingMode = PickingMode.Ignore;
+                e.Add(c);
+            }
+            Color sobre = Color.Lerp(fundo, Color.white, 0.12f);
+            e.RegisterCallback<PointerEnterEvent>(_ => e.style.backgroundColor = sobre);
+            e.RegisterCallback<PointerLeaveEvent>(_ => e.style.backgroundColor = fundo);
+            if (clique != null) e.RegisterCallback<ClickEvent>(_ => { Sounds.Ui("click", 0.3f); clique(); });
+            e.pickingMode = PickingMode.Position;
+            return e;
+        }
+
+        /// <summary>Uma barra lisa das pranchas (.meter): o trilho escuro e quanto está cheio.</summary>
+        public static VisualElement Medida(float valor, Color cor, float altura = 10f)
+        {
+            var trilho = new VisualElement { pickingMode = PickingMode.Ignore };
+            trilho.style.height = altura;
+            trilho.style.flexShrink = 0;
+            trilho.style.backgroundColor = Hex(0x241917);
+            var cheio = new VisualElement { name = "fill", pickingMode = PickingMode.Ignore };
+            cheio.style.height = Length.Percent(100);
+            cheio.style.width = Length.Percent(Mathf.Clamp01(valor) * 100f);
+            cheio.style.backgroundColor = cor;
+            trilho.Add(cheio);
+            return trilho;
+        }
+
+        /// <summary>O amarelo das barras de progresso das pranchas.</summary>
+        public static readonly Color MedidaMel = Hex(0xEAB857);
+
+        /// <summary>Um número grande com o ícone e o que ele é (.statRow).</summary>
+        public static VisualElement Numero(VisualElement icone, string valor, string rotulo, Color? cor = null)
+        {
+            var e = Row(0);
+            e.style.marginBottom = 0;
+            e.style.flexGrow = 1;
+            e.style.flexBasis = 0;
+            e.style.justifyContent = Justify.Center;
+            icone.style.marginRight = 11;
+            e.Add(icone);
+            var texto = Column();
+            texto.Add(Txt(valor, 20f, cor ?? Creme));
+            texto.Add(Txt(rotulo, 15f, CremeSuave));
+            e.Add(texto);
+            return e;
+        }
+
+        /// <summary>Uma linha curta de um quadro (.entry): ícone de 32 px, nome, nota e o que vai à direita.</summary>
+        public static VisualElement Entrada(VisualElement icone, string nome, string nota, VisualElement direita, Color? corNota = null, float espaco = 5f)
+        {
+            VisualElement linha = LinhaGuia(icone ?? new VisualElement(), nome, nota, corNota ?? CremeSuave, direita, espaco);
+            linha.style.minHeight = 38;
+            // Num quadro, o nome e a nota quebram em vez de sair cortados.
+            foreach (VisualElement parte in linha.Children())
+                if (parte != icone && parte != direita)
+                    foreach (VisualElement l in parte.Children())
+                    {
+                        l.style.whiteSpace = WhiteSpace.Normal;
+                        l.style.overflow = Overflow.Visible;
+                        l.style.flexShrink = 0;
+                    }
+            return linha;
+        }
+
+        /// <summary>Uma caixa de escolha (.boxcheck): marcada em verde, vazia, ou em parte (null). Sem
+        /// clique, quem a contém é que escolhe.</summary>
+        public static VisualElement Caixa(bool? marcada, System.Action clique, float lado = 28f)
+        {
+            var e = new VisualElement { name = "caixa", pickingMode = clique != null ? PickingMode.Position : PickingMode.Ignore };
+            e.style.width = e.style.height = lado;
+            e.style.flexShrink = 0;
+            e.style.alignItems = Align.Center;
+            e.style.justifyContent = Justify.Center;
+            Color fundo = marcada == true ? Hex(0x8EB956) : marcada == null ? Hex(0xA2763F) : Hex(0x261F1A);
+            e.style.backgroundColor = fundo;
+            Border(e, Hex(0x1B1512), 2f);
+            if (marcada == true) e.Add(Simbolo(Sinal.Certo, Hex(0x273218), 16f));
+            else if (marcada == null)
+            {
+                var traco = new VisualElement { pickingMode = PickingMode.Ignore };
+                traco.style.width = 10;
+                traco.style.height = 3;
+                traco.style.backgroundColor = Hex(0xFFECAC);
+                e.Add(traco);
+            }
+            if (clique == null) return e;
+            Color sobre = Color.Lerp(fundo, Color.white, 0.15f);
+            e.RegisterCallback<PointerEnterEvent>(_ => e.style.backgroundColor = sobre);
+            e.RegisterCallback<PointerLeaveEvent>(_ => e.style.backgroundColor = fundo);
+            e.RegisterCallback<ClickEvent>(_ => { Sounds.Ui("select", 0.3f); clique(); });
+            return e;
         }
     }
 }

@@ -1,7 +1,7 @@
 # Testes de regressao em copia isolada. Pode rodar com o projeto aberto no editor.
 [CmdletBinding()]
 param(
-    [ValidateSet('construcao','interface','hud','desempenho','h2','arte','nevoa','mundo','medidas','vulcao','rota','eventos','fogueira','fogueira-telas','mascote','mascote-telas','bancada','combate','cena','defeitos','mapa','mapa-telas','oficios-telas','tudo')]
+    [ValidateSet('construcao','interface','hud','desempenho','h2','arte','nevoa','mundo','medidas','vulcao','rota','eventos','fogueira','fogueira-telas','mascote','mascote-telas','bancada','combate','cena','defeitos','mapa','mapa-telas','oficios-telas','cidade-telas','moradores-telas','ficha-telas','tudo')]
     [string]$Grupo = 'construcao',
     # Grupo cena: nome em Tools/cenas (sem .cena), caminho de um .cena, lista separada por virgula, ou 'todas'.
     [string]$Cena = 'todas',
@@ -93,6 +93,10 @@ $Cases = switch ($Grupo) {
     }
     # Interface lote 2: a familia Oficios (pranchas oficios-*), as telas e os pedidos feitos por elas.
     'oficios-telas' { 'OficiosTelas'; 'GameDemoCapture.WorkshopRecipeMenu'; 'GameDemoCapture.TradesMenu' }
+    # Interface lotes 3 a 5: a Cidade (com Vizinhos e Diario), os Moradores e a ficha do aldeao.
+    'cidade-telas' { 'CidadeTelas'; 'GameDemoCapture.StuckPanel'; 'GameDemoCapture.NeighborsMap'; 'ErrosDeConteudoTelas' }
+    'moradores-telas' { 'MoradoresTelas'; 'GameDemoCapture.CemMoradores' }
+    'ficha-telas' { 'FichaTelas'; 'GameDemoCapture.VillagerSheet'; 'GameDemoCapture.VillagerSheetTabs'; 'GameDemoCapture.PetSheets'; 'GameDemoCapture.Lacunas_' }
     'mascote-telas' { 'GameDemoCapture.PetSheets' }
     # EXTRA-3: a rodada curta do mascote (e o que ele toca: o lobo de guarda, a caça).
     'mascote' {
@@ -273,6 +277,10 @@ $Cases = switch ($Grupo) {
         # Interface lote 2: a familia Oficios.
         'OficiosTelas'
         'GameDemoCapture.WorkshopRecipeMenu'
+        # Interface lotes 3 a 5.
+        'CidadeTelas'
+        'MoradoresTelas'
+        'FichaTelas'
         # 0,5×, 1×, 2×, 3× e a pausa, no jogo de verdade.
         'VelocidadeTests'
         # EXTRA-2: a ficha do caminho (prancha Caminho-B).
@@ -386,7 +394,7 @@ foreach ($Folder in 'Assets','Packages','ProjectSettings') {
     robocopy (Join-Path $Repo $Folder) (Join-Path $Projeto $Folder) /MIR /XJ /MT:8 /NFL /NDL /NJH /NJS /NP /XD _Recovery | Out-Null
     if ($LASTEXITCODE -ge 8) { $Vaga.Tranca.Dispose(); throw "Erro ao copiar $Folder" }
 }
-$Mode = if ($Grupo -in 'interface','hud','arte','nevoa','fogueira-telas','mascote-telas','mapa-telas','oficios-telas','cena') { 'PlayMode' } else { 'EditMode' }
+$Mode = if ($Grupo -in 'interface','hud','arte','nevoa','fogueira-telas','mascote-telas','mapa-telas','oficios-telas','cidade-telas','moradores-telas','ficha-telas','cena') { 'PlayMode' } else { 'EditMode' }
 $PriorScene = $env:HEARTH_SCENE
 if ($Grupo -eq 'cena') {
     # Os roteiros vao junto na copia (ela so leva Assets, Packages e ProjectSettings).

@@ -178,16 +178,18 @@ namespace Hearth.Client
             MostrarMinimapa();
         }
 
-        /// <summary>Aberto, e à vista: traçando um caminho o mapa grande dele já está na tela, e o minimapa fica
-        /// recolhido para a ficha dos trechos usar a altura toda.</summary>
-        bool MiniAberto => GameSettings.MiniOpen && _wayLayer == null;
-        bool _miniMostrado;
+        /// <summary>Com uma janela aberta, ou traçando um caminho (o mapa grande dele já está na tela), o minimapa fica
+        /// recolhido, como os cartões que a janela cobriria; fechada, volta como estava.</summary>
+        bool MiniRecolhidoSozinho => WindowOpen || _wayLayer != null;
+        bool MiniAberto => GameSettings.MiniOpen && !MiniRecolhidoSozinho;
+        bool _miniMostrado, _miniSozinho;
 
         void MostrarMinimapa()
         {
             bool aberto = MiniAberto;
             _miniMostrado = aberto;
-            _miniBotao.style.display = _wayLayer == null ? DisplayStyle.Flex : DisplayStyle.None;
+            _miniSozinho = MiniRecolhidoSozinho;
+            _miniBotao.style.display = MiniRecolhidoSozinho ? DisplayStyle.None : DisplayStyle.Flex;
             _miniVista.style.display = aberto ? DisplayStyle.Flex : DisplayStyle.None;
             _miniBotao.Clear();
             _miniBotao.Add(Sinal(!aberto));
@@ -232,10 +234,10 @@ namespace Hearth.Client
         void UpdateMapa()
         {
             long comeco = System.Diagnostics.Stopwatch.GetTimestamp();
+            if (_miniMostrado != MiniAberto || _miniSozinho != MiniRecolhidoSozinho) MostrarMinimapa();
             if (Time.unscaledTime >= _marcasEm || _marcasEm > Time.unscaledTime + MapRules.PinRefresh)
             {
                 _marcasEm = Time.unscaledTime + MapRules.PinRefresh;
-                if (_miniMostrado != MiniAberto) MostrarMinimapa();
                 if (MiniAberto || MapaGrandeAberto) MapPins.Collect(Em, GameSettings.MapLayers, _marcas);
                 if (MiniAberto) PorPinosDoMinimapa();
                 if (MapaGrandeAberto) PorPinosDoMapa();

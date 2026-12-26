@@ -334,14 +334,14 @@ namespace Hearth.Village
             Decree.WorkParty => "todo adulto que não luta ajuda nas obras",
             Decree.Rationing => $"refeição gasta {GovernmentRules.RationingSaving * 100f:0}% menos comida",
             Decree.Recruitment => $"milícia sem Vigília longa · ataque +{GovernmentRules.RecruitAttack:0.0}",
-            Decree.Feast => $"humor +{GovernmentRules.FeastMood}",
+            Decree.Feast => $"ânimo +{GovernmentRules.FeastMood}",
             _ => "",
         };
 
         public static string DecreeCosts(Decree d) => d switch
         {
-            Decree.WorkParty => $"humor {GovernmentRules.WorkPartyMood} · oficinas param",
-            Decree.Rationing => $"humor {GovernmentRules.RationingMood}",
+            Decree.WorkParty => $"ânimo {GovernmentRules.WorkPartyMood} · oficinas param",
+            Decree.Rationing => $"ânimo {GovernmentRules.RationingMood}",
             Decree.Recruitment => $"depois, {GovernmentRules.RecruitTiredDays:0} dia de trabalho {(1f - GovernmentRules.RecruitTiredWork) * 100f:0}% mais lento para os convocados",
             Decree.Feast => $"{GovernmentRules.FeastCoins} moedas e {GovernmentRules.FeastFood} de comida",
             _ => "",
