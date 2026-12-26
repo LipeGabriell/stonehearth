@@ -73,18 +73,16 @@ Mockups do que ainda vai entrar, publicados em 20/12 (esperando reação): Cidad
 | H4-6 gargalos | "Lava a N blocos de [construção]" | Linha na aba Travando (obras e peças de madeira a até 6; grave a 1), sem ícone próprio |
 | H2-5 doença | Filtro "doentes" na lista de moradores | Nada |
 | H2-5 rebanho | Priorizar o tratamento de um cercado | Nada |
-| BASE-2 viagem | Marcador do grupo em viagem no mapa | Nada; na ficha, chip "Em viagem" |
-| BASE-2 viagem | Botão de chamar o grupo de volta | Nada (a função existe) |
 | BASE-4 mundo | Barra de progresso ao criar o mundo | Texto da etapa ("relevo (2 de 4)") |
 | BASE-4 mundo | Planta do mundo no painel de desenvolvedor | Nada |
 | BASE-3 assentamentos | Nome do lugar junto da barra de estoque | A barra já lê o estoque do lugar que a câmera olha; o rótulo da vila mostra "Posto" |
 | BASE-3 assentamentos | Filtro por lugar na lista de moradores | Nada |
 | BASE-3 assentamentos | Avisos e diário dizendo o lugar | Nada |
+| EXTRA-4 mapa | Os oito ícones de tarefa do pino (carroça, expedição, frente de obra, ataque, ajuda, socorro, emissário, tributo) e o de mudança, 36 × 36; o pino da carroça parada e o da quebrada | Ícones do atlas que já existem: a carroça do item, bússola, martelo, espadas, espada, coração, bloco de notas, presente e casa; a carroça parada, a do item com a borda terracota |
 | H1-3 ataque | Na ficha do acampamento: Atacar com a escolha de quem vai (lista dos que lutam, com vida, arma e o motivo de quem não pode) e do objetivo; com o grupo fora, a lista do grupo com vida, o objetivo com barra de progresso, trocar objetivo e Recuar (o mockup A da ficha não traz essas partes) | Na faixa de Defesa: um botão "Atacar: objetivo" por objetivo (vão todos os lutadores em condição), a lista dos lutadores com o motivo de quem não pode; com o grupo fora, uma linha com a fase, o objetivo e o trabalho em %, os nomes com vida, "Trocar: objetivo" e Recuar |
-| H1-3 ataque | Marcador do grupo atacando no mapa | Nada (como a viagem de BASE-2) |
 | H1-4 estandarte | Barra do medidor de tomada no alto da tela, com o estandarte como ícone, enquanto passa de 0 | Uma linha na faixa de Defesa ("Estandarte sendo tomado: N%"); avisos no diário (com pausa no começo, sem pausa em 50% e 80%) |
 | H1-4 estandarte | Sem estandarte: contador de dias no mesmo lugar | A mesma linha da faixa de Defesa ("Estandarte no acampamento orc: faltam N dias"); uma linha por dia no diário, com pausa com 3 e 1 |
-| H1-4 estandarte | Marcador no mapa e no mundo de onde está o estandarte | No mundo, o próprio estandarte onde está; botão "Ver estandarte" na faixa de Defesa leva a câmera; nada no mapa |
+| H1-4 estandarte | Marcador no mundo de onde está o estandarte | No mundo, o próprio estandarte onde está; botão "Ver estandarte" na faixa de Defesa leva a câmera; no mapa e no minimapa, o pino dele (EXTRA-4) |
 | H1-4 estandarte | Tela de fim com o botão de carregar save | A tela de fim de hoje ("A vila caiu", "Voltar ao menu"); carrega-se pelo menu |
 | H3-4 família | Agrupar por família na lista de moradores | Só o sobrenome no nome |
 | H3-4 vivência | Escolher qual marca sai, ao ganhar a quarta (com pausa) | A quarta não entra e o diário avisa; `Marks.Replace` pronto |

@@ -45,7 +45,7 @@ namespace Hearth.Village
     public enum MapLayers : byte { None = 0, Territory = 1, Neighbours = 2, Threats = 4, People = 8, All = 15 }
 
     /// <summary>O que um pino marca.</summary>
-    public enum PinKind : byte { Banner, Outpost, City, Taken, Ruin, Town, Camp, ClanCamp, WolfDen, BearDen, Forest, Known, Group, Cart, Other }
+    public enum PinKind : byte { Banner, Outpost, City, Taken, Ruin, Town, Camp, ClanCamp, WolfDen, BearDen, Forest, Known, Group, Cart, Other, BannerOut }
 
     /// <summary>A tarefa de um grupo em viagem, para o ícone do pino.</summary>
     public enum PinTask : byte { None, Cart, Expedition, Works, Assault, Help, Rescue, Embassy, Tribute, Move, Home, Raid, Patrol, Visitor, Clan }

@@ -61,7 +61,9 @@ Família = família do guia; Prancha = referência (ou "sem prancha: padrão X")
 | GameUI.Hud.cs | kind "oficina" abas Receitas / Como fazer / Pedidos (+ vazios) | Ofícios | oficios-auto, oficios-escolha, oficios-mestre, oficios-fila | só tema (conteúdo com a frente de níveis/qualidade/pedidos) | workshop-*.png |
 | GameUI.Hud.cs | AddPotionRule (alquimia no cartão de receita) | Mundo/oficinas | oficios-mestre (Alquimia B) | só tema | — |
 | GameUI.Hud.cs | kind "cidade" aba Diário (+ vazio) | Diário | diario-dias, diario-livro | só tema | game-night.png |
-| GameUI.Hud.cs | kind "cidade" aba Mapa (+ sem cartógrafo) | Vizinhos | vizinhos-mapa | só tema | — |
+| GameUI.Mapa.cs | kind "cidade" aba Mapa (EXTRA-4): grade de regiões e pintura aproximada, camadas, pinos com nome, cartão do pino ao lado, expedição (+ sem cartógrafo) | Vizinhos | vizinhos-mapa, Mapa-Grupos-A | portada | mapa-grande-*.png |
+| GameUI.Minimapa.cs | Minimapa (EXTRA-4): cabeçalho com o lugar, recolher, duas escalas, trapézio da câmera, pinos | HUD | sem prancha: moldura do HUD e pinos de Mapa-Grupos-A | portada | mapa-mini-*.png |
+| GameUI.Grupo.cs | Ficha do grupo em viagem e da carroça parada (EXTRA-4): estado, caminho, gente, carga, lados da luta, Seguir, Chamar de volta com as escolhas | Comércio e logística | Atacar-Fora-A, Carroca-A, defesa-grupo | portada | mapa-ficha-*.png, mapa-volta-*.png |
 | GameUI.Hud.cs | PolicyRow (regras de comer/dormir) | Cidade | sem prancha: tabela | só tema | — |
 | GameUI.Hud.cs | ToggleSubmenu: botões antigos (AddSubButton/AddGroup), inalcançável | — | — | pendente (código morto: apagar num lote) | — |
 | GameUI.Town.cs | aba Geral (faixa da vila, rumo, postura, pontuação, requisitos, escolhas, obras, tesouro, regras) | Cidade | cidade-geral | só tema | game-town.png |
@@ -114,8 +116,8 @@ Família = família do guia; Prancha = referência (ou "sem prancha: padrão X")
 | GameUI.Banner.cs | Onde fica a vila (escolha do estandarte e etiqueta do local) | Início | vizinhos-mapa | só tema | berco-A.png |
 | GameUI.Dev.cs | Controles de teste (F9) | — | — | só tema | — |
 
-Totais (linhas acima, cada linha pode juntar vários estados do mesmo painel): 68 linhas; **portada 12** (a ficha do caminho, EXTRA-2),
-**só tema 50**, **pendente 6** (incluindo o código morto do ToggleSubmenu e as etiquetas no mundo).
+Totais (linhas acima, cada linha pode juntar vários estados do mesmo painel): 70 linhas; **portada 15** (a ficha do caminho, EXTRA-2; o mapa, o minimapa e a ficha do grupo, EXTRA-4),
+**só tema 49**, **pendente 6** (incluindo o código morto do ToggleSubmenu e as etiquetas no mundo).
 
 ## Lacunas registradas
 

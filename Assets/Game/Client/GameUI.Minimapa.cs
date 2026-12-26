@@ -468,7 +468,7 @@ namespace Hearth.Client
             pino.Texto.text = rotulo;
         }
 
-        static bool DosOrcs(in MapPin m) => m.Kind is PinKind.Camp or PinKind.ClanCamp or PinKind.Taken or PinKind.WolfDen or PinKind.BearDen or PinKind.Known
+        static bool DosOrcs(in MapPin m) => m.Kind is PinKind.Camp or PinKind.ClanCamp or PinKind.Taken or PinKind.WolfDen or PinKind.BearDen or PinKind.Known or PinKind.BannerOut
             || (m.Kind == PinKind.Other && m.Faction == TravelFaction.Orcs);
 
         /// <summary>A borda: mel para o que é da vila, terracota para o que parou, luta ou ameaça, creme para quem
@@ -493,7 +493,7 @@ namespace Hearth.Client
         /// <summary>O ícone da tarefa ou do lugar. PROVISÓRIO: os do atlas que já existem, até os oito da spec.</summary>
         static string IconeDaMarca(in MapPin m) => m.Kind switch
         {
-            PinKind.Banner => "icones/flag", PinKind.Outpost => "icones/tower", PinKind.City => "icones/house", PinKind.Taken => "icones/tower",
+            PinKind.Banner or PinKind.BannerOut => "icones/flag", PinKind.Outpost => "icones/tower", PinKind.City => "icones/house", PinKind.Taken => "icones/tower",
             PinKind.Ruin => "icones/stone", PinKind.Town => "icones/church", PinKind.Camp or PinKind.ClanCamp => "icones/campfire",
             PinKind.WolfDen or PinKind.BearDen => "icones/aviso", PinKind.Forest => "icones/arvore", PinKind.Known => "icones/aviso",
             _ => IconeDaTarefa(m.Task),

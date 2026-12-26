@@ -74,6 +74,10 @@ namespace Hearth.Village
                 }
             if (em.HasComponent<ColonyBanner>(colony))
                 into.Add(new MapPin { Kind = PinKind.Banner, Target = colony, At = VillagerBody.Centre(em.GetComponentData<ColonyBanner>(colony).Cell), Name = Settlements.Name(em, colony) });
+            // H1-4: o estandarte fora do lugar, onde está (a vila sabe: "Ver estandarte" já leva até ele).
+            BannerState banner = Banners.Of(em);
+            if (banner.Place != BannerPlace.Home)
+                into.Add(new MapPin { Kind = PinKind.BannerOut, At = banner.Place is BannerPlace.Ground or BannerPlace.Camp ? VillagerBody.Centre(banner.Cell) : banner.At, Name = "Estandarte" });
         }
 
         static void Neighbours(EntityManager em, List<MapPin> into)
