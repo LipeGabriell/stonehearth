@@ -429,7 +429,7 @@ namespace Hearth.Client
             if (luta)
             {
                 Recalls.Fight f = Recalls.FightOf(em, grupo);
-                VisualElement fica = Opcao("Quando a luta acabar", $"{LadoDaLuta("nós", f.Standing, f.Hurt, f.Down)} · {LadoDaLuta("orcs", f.Foes, f.FoesHurt, 0)}", !_voltaJa, () => { _voltaJa = false; refazer(); });
+                VisualElement fica = Opcao("Depois da luta", $"{LadoDaLuta("nós", f.Standing, f.Hurt, f.Down)} · {LadoDaLuta("orcs", f.Foes, f.FoesHurt, 0)}", !_voltaJa, () => { _voltaJa = false; refazer(); });
                 fica.name = "volta-depois";
                 pe.Add(fica);
                 var perdas = new List<string>();

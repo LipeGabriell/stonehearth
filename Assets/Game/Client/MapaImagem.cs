@@ -11,7 +11,6 @@ namespace Hearth.Client
     {
         static readonly Color32 Coberto = Cozy.Hex(0x2B221C), CobertoOutro = Cozy.Hex(0x302620), Fora = Cozy.Hex(0x1B1410);
 
-        public static double JobMs;
         public readonly Texture2D Textura;
         readonly int _largura, _altura;
 
@@ -25,9 +24,7 @@ namespace Hearth.Client
         /// <summary>O recorte pintado, do canto de baixo à esquerda (em blocos), a tantos blocos por ponto.</summary>
         public bool Pintar(MapPaintSystem pintura, float2 origem, float blocosPorPonto)
         {
-            long antes = System.Diagnostics.Stopwatch.GetTimestamp();
             if (pintura == null || !pintura.Draw(Textura.GetRawTextureData<Color32>(), _largura, _altura, origem, blocosPorPonto, Coberto, CobertoOutro, Fora)) return false;
-            JobMs += (System.Diagnostics.Stopwatch.GetTimestamp() - antes) * 1000.0 / System.Diagnostics.Stopwatch.Frequency;
             Textura.Apply(false);
             return true;
         }

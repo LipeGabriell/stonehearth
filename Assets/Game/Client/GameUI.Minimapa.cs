@@ -46,8 +46,6 @@ namespace Hearth.Client
         /// <summary>Medidas: milissegundos somados do mapa (minimapa, pinos, ficha do grupo), e quantos quadros.</summary>
         public static double MapaMs;
         public static int MapaQuadros;
-        public static readonly double[] MapaPartes = new double[4];
-        static double Ms(long desde) => (System.Diagnostics.Stopwatch.GetTimestamp() - desde) * 1000.0 / System.Diagnostics.Stopwatch.Frequency;
 
         /// <summary>Testes e capturas: o painel, e o que ele mostra agora.</summary>
         public VisualElement Minimapa => _mini;
@@ -235,7 +233,6 @@ namespace Hearth.Client
                 if (MapaGrandeAberto) PorPinosDoMapa();
                 RefreshGrupo();
                 LugarDoMinimapa();
-                MapaPartes[0] += Ms(comeco);
             }
             UpdateMinimapa();
             MapaMs += (System.Diagnostics.Stopwatch.GetTimestamp() - comeco) * 1000.0 / System.Diagnostics.Stopwatch.Frequency;
@@ -249,9 +246,7 @@ namespace Hearth.Client
             if (Time.unscaledTime >= _miniLugarEm || _miniLugarEm > Time.unscaledTime + 1f)
             {
                 _miniLugarEm = Time.unscaledTime + 0.5f;
-                long t0 = System.Diagnostics.Stopwatch.GetTimestamp();
                 string lugar = LugarDaCamera(rig);
-                MapaPartes[1] += Ms(t0);
                 if (_miniNome.text != lugar) _miniNome.text = lugar;
             }
             if (!GameSettings.MiniOpen) return;
@@ -274,10 +269,7 @@ namespace Hearth.Client
                 _miniEm = em;
                 _miniBlocos = blocos;
                 _miniOrigem = (float2)em - (MiniLado * 0.5f + folga) * blocos;
-                long t1 = System.Diagnostics.Stopwatch.GetTimestamp();
                 if (_miniImagem.Pintar(pintura, _miniOrigem, blocos)) _miniVersao = pintura.Version;
-                MapaPartes[2] += Ms(t1);
-                MapaPartes[3]++;
                 _miniPinturaEm = Time.unscaledTime + MapRules.PictureRefresh;
                 if (mudou) PorPinosDoMinimapa();
             }
