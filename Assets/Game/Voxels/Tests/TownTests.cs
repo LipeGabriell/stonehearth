@@ -68,7 +68,8 @@ namespace Hearth.Voxels.Tests
             }
         }
 
-        [Test]
+        // Leva uns 150 s (Fauna.RatingOf avalia a região na linha principal): o limite padrão, 180 s, estourava com a máquina cheia.
+        [Test, Timeout(420000)]
         public void WildAnimals_AreCountedByRegion_UpToTheHabitatsCap_AndGrowBackSlowly()
         {
             Assert.Greater(Fauna.Cap(5).x, Fauna.Cap(1).x, "good grazing holds more rabbits than desert");

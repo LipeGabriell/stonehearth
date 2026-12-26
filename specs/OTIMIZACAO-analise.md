@@ -424,3 +424,11 @@ Mesma semente, mesmo trajeto, três rodadas, máquina livre, VSync desligado, pr
 Leitura complementar: Factorio, sobre manter fora da atualização o que está parado (https://factorio.com/blog/post/fff-421). Unity, sobre o custo das cascatas (https://docs.unity3d.com/Manual/shadow-cascades-performance.html).
 
 Do repositório: `AUDITORIA_DOTS.md`, `MECANICAS.md`, `specs/README.md`, `specs/BASE-areas-distantes.md`, `PROGRESSO.md` e os testes `StressTests`, `StreamLoadTests`, `CityLoadTests`, `MeshBenchmarkTests`, `VillagerMovementTests`, `LivesTests`, `SwampPerformanceTests` e `CityPerformanceTests`.
+
+---
+
+## 9. Anotações de 25/12, para medir na fase de otimização
+
+- **`Fauna.RatingOf`** (nota de uma região de caça): avaliar 64 regiões em sequência leva uns 150 s no teste `WildAnimals_AreCountedByRegion…`, na linha principal e sem Burst. No jogo cada região nova paga essa conta uma vez. Candidato a job com Burst ou a guardar a nota junto do mapa.
+- **100 aldeões** (`StressTests.AHundredVillagers`, máquina cheia): 32,55 ms de processador por quadro, com 3 833 buscas de caminho que falham em 900 quadros. Buscas sem saída seguem como o primeiro alvo.
+- **Reestruturação liberada pelo Felipe (25/12):** a otimização fica por último e pode refazer partes inteiras quando compensar, com a gameplay igual.
