@@ -227,9 +227,14 @@ namespace Hearth.Village
                 VoxelWorldConfig config = _config.GetSingleton<VoxelWorldConfig>();
                 VoxelWorldState world = _state.GetSingleton<VoxelWorldState>();
                 using var changed = new NativeArray<int>(1, Allocator.TempJob);
+                // Todo recipiente de um job tem de existir: uma tabela vazia, e os lugares são calculados na hora
+                // (são poucas amostras, e as colunas de uma vez podem ser de cantos distantes).
+                using var sites = new NativeArray<FeatureSite>(0, Allocator.TempJob);
+                TerrainContext context = TerrainContext.For(config.Seed, _config.GetSingleton<WorldMapData>().Map);
+                context.Sites = new FeatureSiteGrid { Sites = sites };
                 new PaintColumnsJob
                 {
-                    Config = config, Context = TerrainContext.For(config.Seed, _config.GetSingleton<WorldMapData>().Map),
+                    Config = config, Context = context,
                     Loaded = world.LoadedSubchunks, Edits = world.Deltas, Cells = _voxels, Water = _water,
                     Blocks = _blocks.GetSingleton<BlockRegistry>().Value, Columns = columns.AsArray(), Map = _cells, Width = _size.x, Changed = changed,
                 }.Run();

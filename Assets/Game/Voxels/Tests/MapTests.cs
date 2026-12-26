@@ -447,7 +447,7 @@ namespace Hearth.Voxels.Tests
                 string why = null;
                 Assert.IsTrue(Routes.With(r.Em, points, () => Hearth.Village.Travel.Send(r.Em, new List<Entity> { v }, r.W.FarFeet, TravelFaction.Village, "lá", TravelErrand.None, out g, out why)), why);
                 for (int i = 0; i < 4000 && Routes.Passed(r.Em, g) < 2; i++) { r.W.Rested(v); r.W.Tick(); }
-                for (int i = 0; i < 160; i++) { r.W.Rested(v); r.W.Tick(); }
+                for (int i = 0; i < 80; i++) { r.W.Rested(v); r.W.Tick(); } // já de volta à estrada, antes do fim
                 var way = new TravelSystem.WayHome();
                 r.W.Travel.AskWayHome(g);
                 Assert.AreEqual(RouteAnswer.Found, r.W.Travel.WayHomeResult(g, way));
