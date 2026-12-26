@@ -64,8 +64,11 @@ namespace Hearth.Village
             }
         }
 
-        /// <summary>Espera tudo o que esta viagem tem em segundo plano (o mundo vai embora).</summary>
-        internal void FinishPlans()
+        /// <summary>O mundo vai embora (ou a viagem para): espera as rotas, que leem o mapa dele.</summary>
+        protected override void OnStopRunning() => FinishPlans();
+
+        /// <summary>Espera tudo o que esta viagem tem em segundo plano.</summary>
+        void FinishPlans()
         {
             foreach (Pending p in _pending.Values) p.Handle.Complete();
             foreach (Pending p in _orphans) p.Handle.Complete();

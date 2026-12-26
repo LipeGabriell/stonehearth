@@ -50,7 +50,7 @@ namespace Hearth.Fighting
         public bool IgnoresGuarding, NoScar, NoStoneskin, NoForm;
         // Quando gente bate nele.
         public InheritedCount Militia, Druid;
-        public bool NoStarBlade, NoRetired, HunterWithoutOil, CountsAsOrc;
+        public bool NoRetired, HunterWithoutOil, CountsAsOrc;
         // Entre ele e os bichos.
         public float DefenseUsed, AttackOnAnimals, DefenseFromAnimals;
 
