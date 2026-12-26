@@ -27,6 +27,7 @@ namespace Hearth.Client
             // Os quatro níveis em fila: os alcançados acesos, o próximo com borda.
             var steps = Cozy.Row(0);
             steps.style.marginBottom = 10;
+            steps.style.alignItems = Align.Stretch;
             for (int i = FireRules.First; i <= FireRules.Top; i++)
             {
                 bool reached = i <= fire.Level, next = i == fire.Level + 1;
@@ -56,7 +57,10 @@ namespace Hearth.Client
                 section.style.marginTop = 12;
                 section.Add(Cozy.Txt(VillageFires.Gives(level) + ".", 12f, Cozy.CremeSuave, wrap: true));
                 bool regional = level == TownRanks.RegionalCenter;
-                section.Add(Cozy.Txt($"Libera o título de {VillageFires.Frees(level)}" + (regional ? $", junto com {TownRanks.RegionalSatellites} cidades ligadas." : "."), 13f, Cozy.Mel, wrap: true));
+                Label frees = Cozy.Txt($"Libera o título de {VillageFires.Frees(level)}" + (regional ? $", junto com {TownRanks.RegionalSatellites} cidades ligadas." : "."), 13f, Cozy.Mel, wrap: true);
+                frees.style.marginTop = 6;
+                frees.style.marginBottom = 4;
+                section.Add(frees);
                 ColonyStock stock = Colony.Stock(em);
                 var waiting = new List<string>();
                 for (int i = 0; i < FireRules.Materials; i++)
@@ -83,8 +87,10 @@ namespace Hearth.Client
                     Cozy.Fill(bar, FireProgress(fire, bill));
                     bar.style.marginTop = 8;
                     section.Add(bar);
-                    section.Add(Cozy.Txt(ready ? "Tudo entregue. Falta alguém trabalhar no lugar."
-                        : waiting.Count > 0 ? "A obra espera " + string.Join(", ", waiting) + "." : "Os aldeões estão trazendo o material.", 12f, waiting.Count > 0 ? Cozy.Telha : Cozy.CremeSuave, wrap: true));
+                    Label state = Cozy.Txt(ready ? "Tudo entregue. Falta alguém trabalhar no lugar."
+                        : waiting.Count > 0 ? "A obra espera " + string.Join(", ", waiting) + "." : "Os aldeões estão trazendo o material.", 12f, waiting.Count > 0 ? Cozy.Telha : Cozy.CremeSuave, wrap: true);
+                    state.style.marginTop = 6;
+                    section.Add(state);
                 }
                 Add(section);
             }

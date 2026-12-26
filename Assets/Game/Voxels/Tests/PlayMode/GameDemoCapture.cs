@@ -559,6 +559,7 @@ namespace Hearth.Voxels.Tests
                 yield return Capture($"fogueira-ficha-nivel-{level}.png");
                 GameUI.Instance.CloseWindow();
             }
+            VillageFires.SetLevel(em, FireRules.First);
             rig.JumpTo(new Vector3(fire.x + 1f, fire.y + 1f, fire.z + 5f));
             rig.SetView(20f, 25f, 9f);
             for (int i = 0; i < 20; i++) yield return null;
