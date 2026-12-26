@@ -61,6 +61,7 @@ Cada arquivo desta pasta fecha uma mecânica: as decisões já estão tomadas, c
 | — | [EXTRA-6-envelhecer-e-morrer.md](EXTRA-6-envelhecer-e-morrer.md) | Aprovada em 22/12, a implementar: idade, velhice, morte natural e cemitério, em duas intensidades. Muda a decisão de H3-4 sobre a velhice. Quinta na ordem sugerida |
 | — | [EXTRA-9-conquistas.md](EXTRA-9-conquistas.md) | Aprovada em 22/12, a implementar: 88 conquistas |
 | — | [EXTRA-10-fogueira-em-niveis.md](EXTRA-10-fogueira-em-niveis.md) | Aprovada em 25/12 e feita: fogueira da vila em quatro níveis no lugar do santuário (obra física, títulos), joia de ouro como aliança de casamento, galhada branca como troféu de parede, save. Números de teste. Provisórios: os modelos dos níveis 3 e 4 e do troféu |
+| 25 | [BASE-5-combate-por-fichas.md](BASE-5-combate-por-fichas.md) | Escrita em 26/12, a implementar depois da frente dos orcs: monstros, classes, armas e golpes em fichas JSON, uma conta de dano só, retrato das 30 diferenças entre as contas de hoje, migração em 8 fases (18 lotes) com a luta igual e testes que comparam. O grande guardião, os seis espaços, as lendárias e os clãs vêm depois, cada um com a sua especificação |
 
 ## Decisões do Felipe ainda em aberto
 
@@ -153,6 +154,11 @@ Cada especificação segue a opção recomendada; se ele decidir diferente, o ar
 | EXTRA-1 | Lobo de guarda come e morre? | Sim: 1 carne por dia, e pode morrer lutando. |
 | BASE-2 | Como o grupo a pé atravessa paredão? | Decidido em 18/12: constrói escada de verdade com a madeira que leva (1 tora por 4 blocos), e a escada fica. |
 | BASE-4 | O vale que liga o pântano ao mar fica? | Decidido em 18/12: fica. |
+| BASE-5 | Corrigir as diferenças entre as contas de dano (armadura que não vale contra lobo, milícia que não fere o dragão e outras)? | Sim, na última fase, com a tabela de antes e depois. |
+| BASE-5 | Guarda e orc trocam golpes marcados em vez de perder vida aos poucos? | Sim, com o mesmo dano médio, depois da migração. |
+| BASE-5 | O dragão errante continua mais simples que o do vulcão? | Continua. |
+| BASE-5 | Feras, orcs e criaturas brigam entre si? | Por enquanto não. |
+| BASE-5 | A dificuldade deixa os golpes inimigos mais fortes? | Não: continua mudando quantos vêm e com que frequência. |
 | H1-1 | O primeiro ataque continua vindo por volta do dia 2 ou 3 para quem não faz nada? | Sim: o Alerta sobe sozinho um pouco por dia. |
 
 ## Ideias anotadas, ainda sem especificação
