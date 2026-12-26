@@ -131,7 +131,7 @@ namespace Hearth.Village
         void Fetch(double now)
         {
             EntityManager em = EntityManager;
-            _fetchWait ??= new Dictionary<Entity, (double Until, int Strikes)>();
+
             foreach (Entity cart in Carts.All(em))
             {
                 Cart c = em.GetComponentData<Cart>(cart);
@@ -156,9 +156,9 @@ namespace Hearth.Village
                     // Foi e não chegou: a espera dobra a cada vez, e acaba quando o terreno muda ali.
                     _fetchers.Remove(cart);
                     int strikes = (_fetchWait.TryGetValue(cart, out var was) ? was.Strikes : 0) + 1;
-                    _fetchWait[cart] = (now + math.min(FetchAgain * (1 << math.min(strikes - 1, 6)), WorldTime.DayLength), strikes);
+                    _fetchWait[cart] = (now, now + math.min(FetchAgain * (1 << math.min(strikes - 1, 6)), WorldTime.DayLength), strikes);
                 }
-                if (_fetchWait.TryGetValue(cart, out var wait) && now < wait.Until && !Changed(c.Cell, c.Cell)) continue;
+                if (_fetchWait.TryGetValue(cart, out var wait) && now < wait.Until && (now - wait.Failed < FetchAgain || !Changed(c.Cell, c.Cell))) continue;
                 Entity best = Entity.Null;
                 float d = float.MaxValue;
                 using (var q = em.CreateEntityQuery(ComponentType.ReadOnly<Villager>(), ComponentType.ReadOnly<VillagerBody>()))
@@ -183,12 +183,13 @@ namespace Hearth.Village
 
         /// <summary>Segundos até mandar de novo quem não conseguiu chegar à carroça parada (dobra a cada falha).</summary>
         public const double FetchAgain = 60.0;
-        Dictionary<Entity, (double Until, int Strikes)> _fetchWait;
+        readonly Dictionary<Entity, (double Failed, double Until, int Strikes)> _fetchWait = new Dictionary<Entity, (double, double, int)>();
 
         // ------------------------------------------------------------------ o caminho até a obra
 
-        /// <summary>A última resposta sobre o caminho até cada obra: de onde, se há e quando foi vista.</summary>
-        readonly Dictionary<Entity, (int3 From, bool Found, double At)> _ways = new Dictionary<Entity, (int3, bool, double)>();
+        /// <summary>A última resposta sobre o caminho até cada obra: de onde, se há, quando foi vista e se o terreno
+        /// mudou desde então.</summary>
+        readonly Dictionary<Entity, (int3 From, bool Found, double At, bool Stale)> _ways = new Dictionary<Entity, (int3, bool, double, bool)>();
         /// <summary>As colunas mexidas desde a última olhada (uma vez por segundo).</summary>
         readonly HashSet<int2> _edited = new HashSet<int2>();
         /// <summary>Uma mudança no terreno a até tantos blocos do trecho entre a carroça e a obra vale outra olhada.</summary>
@@ -206,9 +207,14 @@ namespace Hearth.Village
             if (_edited.Count == 0 || _ways.Count == 0) return;
             var stale = new List<Entity>();
             foreach (var pair in _ways)
-                if (!EntityManager.Exists(pair.Key) || Changed(pair.Value.From, EntityManager.GetComponentData<RoadWork>(pair.Key).Stand)) stale.Add(pair.Key);
-            foreach (Entity e in stale) _ways.Remove(e);
-            if (stale.Count > 0) _nextCrew = math.min(_nextCrew, 0); // olhada já nesta vez
+                if (!pair.Value.Stale && (!EntityManager.Exists(pair.Key) || Changed(pair.Value.From, EntityManager.GetComponentData<RoadWork>(pair.Key).Stand))) stale.Add(pair.Key);
+            foreach (Entity e in stale)
+            {
+                if (!EntityManager.Exists(e)) { _ways.Remove(e); continue; }
+                var way = _ways[e];
+                way.Stale = true;
+                _ways[e] = way;
+            }
         }
 
         bool Changed(int3 a, int3 b)
@@ -220,20 +226,21 @@ namespace Hearth.Village
 
         /// <summary>
         /// Há caminho de carroça até a obra? Perguntado antes de tirar qualquer coisa do estoque, em
-        /// segundo plano, e guardado até o terreno mudar (a que não tem caminho é olhada de novo uma vez
-        /// por dia: um rio que seca não mexe em bloco nenhum).
+        /// segundo plano, e guardado até o terreno mudar (e, com obras mexendo no chão o tempo todo, no
+        /// máximo uma busca por CrewRetry). A que não tem caminho é olhada de novo uma vez por dia: um rio
+        /// que seca não mexe em bloco nenhum.
         /// </summary>
         RouteAnswer WayTo(Entity work, int3 from, double now)
         {
             if (_ways.TryGetValue(work, out var known) && math.distance((float3)known.From, (float3)from) <= WaySamePlace
-                && (known.Found || now - known.At < WorldTime.DayLength))
+                && (known.Found || now - known.At < WorldTime.DayLength) && (!known.Stale || now - known.At < CartRules.CrewRetry))
                 return known.Found ? RouteAnswer.Found : RouteAnswer.None;
             TravelSystem travel = World.GetExistingSystemManaged<TravelSystem>();
             if (travel == null) return RouteAnswer.Waiting;
             Travel.EnsureEdits(EntityManager);
             RouteAnswer answer = travel.CartWay(work, from, EntityManager.GetComponentData<RoadWork>(work).Stand, _wayRoute);
             if (answer == RouteAnswer.Waiting) return answer;
-            _ways[work] = (from, answer == RouteAnswer.Found, now);
+            _ways[work] = (from, answer == RouteAnswer.Found, now, false);
             RoadWork w = EntityManager.GetComponentData<RoadWork>(work);
             bool blocked = answer != RouteAnswer.Found;
             if (blocked && !w.NoWay)
