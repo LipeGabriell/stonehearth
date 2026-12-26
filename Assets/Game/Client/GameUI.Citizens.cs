@@ -72,23 +72,23 @@ namespace Hearth.Client
         }
 
         /// <summary>A search box: a magnifier, the typed text, a grey hint while empty.</summary>
-        static TypeBox SearchBox(string value, string hint, float width, System.Action<string> changed)
+        static TypeBox SearchBox(string value, string hint, float width, System.Action<string> changed, float height = 34f)
         {
             TypeBox box = Cozy.Field(value ?? "", 30, changed);
             box.style.width = width;
-            box.style.height = 34;
+            box.style.height = height;
             box.style.paddingLeft = 32;
             box.style.flexShrink = 0;
             VisualElement lens = Cozy.Icon("icons/lupa", Color.white, 16f);
             lens.style.position = Position.Absolute;
             lens.style.left = 9;
-            lens.style.top = 7;
+            lens.style.top = (height - 20f) * 0.5f;
             box.Add(lens);
             Label placeholder = Cozy.Txt(hint, 13f, Cozy.CremeSuave);
             placeholder.pickingMode = PickingMode.Ignore;
             placeholder.style.position = Position.Absolute;
             placeholder.style.left = 32;
-            placeholder.style.top = 7;
+            placeholder.style.top = (height - 20f) * 0.5f;
             placeholder.style.display = string.IsNullOrEmpty(value) ? DisplayStyle.Flex : DisplayStyle.None;
             box.Add(placeholder);
             box.RegisterCallback<FocusInEvent>(_ => placeholder.style.display = DisplayStyle.None);

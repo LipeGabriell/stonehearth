@@ -480,6 +480,21 @@ namespace Hearth.Client
                     dragger.style.borderLeftWidth = dragger.style.borderRightWidth = dragger.style.borderTopWidth = dragger.style.borderBottomWidth = 0;
                     dragger.style.borderTopLeftRadius = dragger.style.borderTopRightRadius = dragger.style.borderBottomLeftRadius = dragger.style.borderBottomRightRadius = 0;
                 }
+                if (s != view.verticalScroller) continue;
+                // O trilho por dentro tinha a largura do Unity e passava da barra, por cima da moldura ao lado.
+                s.style.minWidth = 0;
+                s.slider.style.width = 8;
+                s.slider.style.minWidth = 0;
+                s.slider.Query<VisualElement>(className: "unity-base-field__input").ForEach(e => { e.style.width = 8; e.style.minWidth = 0; });
+                s.slider.Query<VisualElement>(className: "unity-base-slider__drag-container").ForEach(e => { e.style.width = 8; e.style.minWidth = 0; });
+                foreach (VisualElement part in new[] { tracker, dragger })
+                {
+                    if (part == null) continue;
+                    part.style.width = 8;
+                    part.style.minWidth = 0;
+                    part.style.left = 0;
+                    part.style.marginLeft = part.style.marginRight = 0;
+                }
             }
         }
 

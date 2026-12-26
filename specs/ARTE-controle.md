@@ -221,7 +221,7 @@ Tamanho em voxels (1 bloco = 10): largura em x × profundidade em z × altura em
 | E2 | Suporte com 1 a 4 armas | 1 | `lote1-milicia.png` | `ObjectArtRenderSystem` (lanças em pé por arma guardada) | **integrado** (Lote A, 22/12) |
 | E3 | Pasto rapado (relva) | 1 | 04 A/B/C da v2 | bloco ou cobertura do cercado | depende de outra frente (zonas de pasto) |
 | E4 | Trilha pisada | 1 | 08 A/B (naturais) | bloco de caminho | a integrar |
-| E5 | Trilha por construção | 1 | 08 C | caminho pavimentado | em aberto (pavimentação manual a confirmar) |
+| E5 | Trilha por construção | 1 | 08 C | caminho pavimentado | a integrar: C só por construção do jogador, permanente; A pelo passo e B pelas carroças nascem sozinhas (decisão de 20/12, `DECISOES-ARTE.md`) |
 | E6 | Ponte (tabuleiro e estaca) | 1 | construção livre por blocos, sem laterais obrigatórias | blocos de ponte | em aberto |
 | E7 | Orc com o cesto do saque (item e quantidade à vista) | 2 | 01A | orc carregando | a integrar |
 | E8 | Batedor orc sem armadura | 2 | A/B/C da revisão (`orcs-saque-batedor.png`) | batedor | a integrar |
@@ -253,7 +253,7 @@ Tamanho em voxels (1 bloco = 10): largura em x × profundidade em z × altura em
 | E34 | Mó lateral do moinho | 10 | `lote10-mo-lateral.gif` (`preview_mo_lateral.py`): mó aberta, só a manivela lateral | machines/millstone | a integrar |
 | E35 | Tecido do tear pela produção | 10 | `lote10-tecidos.png` (o verde-petróleo é só exemplo) | furniture/loom | a integrar |
 | E36 | Animações de uso das dez oficinas | 10 | `lote10-uso-1.gif` a `-5.gif` (`preview_oficinas_uso.py`) | `VillagerModel` + peças | a integrar |
-| E37 | Tecidos, colchas e estofados personalizados | 11 | ideia aprovada, cores ilustrativas | móveis | em aberto (falta a regra) |
+| E37 | Tecidos, colchas e estofados personalizados | 11 | ideia aprovada, cores ilustrativas | móveis | a integrar: cor escolhida ao fabricar, gasta tinta das flores (26/12, `DECISOES-ARTE.md`) |
 | E38 | Caixotes e cofres da 2ª rodada; lampião A de `lote11-v2-luz.png` | 11 | — | — | rejeitado (o lampião A só como referência) |
 | E39 | Porta de 5 × 4 | 12 | — | — | rejeitado |
 | E40 | Chafariz: cascata em taças (C) e jatos em arco (A) com o pássaro de bronze (B) no centro | 13 | 5 × 5 e 7 × 7 (`lote13-agua-v2-*.gif`, `lote13-centros.png`) | furniture/fountain (7 × 7 hoje) | a integrar (o 5 × 5 pede ocupação nova: decisão) |

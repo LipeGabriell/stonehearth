@@ -2909,9 +2909,15 @@ namespace Hearth.Voxels.Tests
             Entity archer = Villager(new int3(31, Floor, 24), Profession.Archer);
             Entity orc = raids.Spawn(new int3(36, Floor, 24), RaiderKind.Raider);
             float full = _em.GetComponentData<Raider>(orc).Health;
-            for (int i = 0; i < 300; i++) { FeedAndRest(archer); Tick(); raids.Update(); }
-            Assert.IsTrue(_em.Exists(orc));
-            Assert.AreEqual(full, _em.GetComponentData<Raider>(orc).Health, "five blocks away, well within the bow's reach, but behind the wall");
+            // Behind the wall for as long as it stands on the ground there: in half a minute it is up its ladder, over
+            // the top (the siege of 22/12), and then the archer does see it.
+            int behind = 0;
+            for (; behind < 300 && _em.Exists(orc) && _em.GetComponentData<Raider>(orc).Position.y < Floor + 1; behind++)
+            {
+                Assert.AreEqual(full, _em.GetComponentData<Raider>(orc).Health, "five blocks away, well within the bow's reach, but behind the wall");
+                FeedAndRest(archer); Tick(); raids.Update();
+            }
+            Assert.Greater(behind, 100, "long enough for many arrows");
             // A gap in the wall in front of them: now the arrows land.
             for (int y = Floor; y <= Floor + 3; y++)
                 VoxelWorldBootstrap.RequestEdit(_em, new int3(33, y, 24), BlockIds.Air);
