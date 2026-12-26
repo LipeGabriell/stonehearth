@@ -52,7 +52,7 @@ namespace Hearth.Voxels.Tests
 
         struct Spot { public string Name; public float2 At; public float Yaw, Pitch, Distance; }
 
-        [UnityTest, Timeout(2400000)]
+        [UnityTest, Timeout(3600000)]
         public IEnumerator Views([Values(6L, 20L, 3L)] long seed, [Values(TerrainStyles.Geo, TerrainStyles.Highlands)] byte style)
         {
             GameBootstrap.AutoStartSeed = seed;
@@ -80,7 +80,7 @@ namespace Hearth.Voxels.Tests
                 TerrainColumn ground = TerrainGenerator.Column(c.x, c.y, ctx);
                 rig.JumpTo(new Vector3(s.At.x, math.max(ground.Surface, ground.HasWater ? ground.WaterTop : ground.Surface) + 1f, s.At.y));
                 rig.SetView(s.Yaw, s.Pitch, s.Distance);
-                yield return new WaitForSecondsRealtime(first ? 45f : 14f); // a primeira ainda carrega o mundo em volta
+                yield return new WaitForSecondsRealtime(first ? 50f : 28f); // a primeira ainda carrega o mundo em volta
                 first = false;
                 DevControls.SetHour(10f);
                 yield return Capture($"{seed}-{s.Name}-{(style == TerrainStyles.Geo ? "nova" : "hoje")}.png");
