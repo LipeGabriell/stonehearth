@@ -974,6 +974,11 @@ namespace Hearth.Voxels.Tests
             yield return Capture("moradores-100-topo.png");
             body.verticalScroller.value = body.verticalScroller.highValue;
             for (int i = 0; i < 5; i++) yield return null;
+            // Refeita duas vezes seguidas, a janela fica onde estava.
+            var render = typeof(GameUI).GetMethod("RenderWindow", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance);
+            render.Invoke(GameUI.Instance, null);
+            render.Invoke(GameUI.Instance, null);
+            for (int i = 0; i < 5; i++) yield return null;
             // A janela pode ter sido refeita na captura: as linhas de agora.
             rows = root.Query<Button>().Where(b => b.tooltip == "Localizar na vila").ToList();
             Rect view = body.contentViewport.worldBound, last = rows[rows.Count - 1].worldBound;
