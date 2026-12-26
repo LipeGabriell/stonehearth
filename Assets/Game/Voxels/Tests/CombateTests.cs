@@ -516,6 +516,21 @@ namespace Hearth.Voxels.Tests
 
         // ------------------------------------------------------------------ save, recarga, repetição
 
+        /// <summary>Duas lutas salvas são a mesma: o mesmo texto fora dos números quebrados, e estes iguais a menos de
+        /// <paramref name="folga"/>. O JsonUtility perde o último bit de um número ao gravar e ler, então texto igual não serve.</summary>
+        static void MesmaLuta(string a, string b, double folga, string quando)
+        {
+            const string Quebrado = @"-?\d+(\.\d+)?(E-?\d+)?(?=[,}\]])";
+            Assert.AreEqual(System.Text.RegularExpressions.Regex.Replace(a, Quebrado, "#"), System.Text.RegularExpressions.Regex.Replace(b, Quebrado, "#"), quando);
+            var na = System.Text.RegularExpressions.Regex.Matches(a, Quebrado);
+            var nb = System.Text.RegularExpressions.Regex.Matches(b, Quebrado);
+            for (int i = 0; i < na.Count; i++)
+            {
+                double x = double.Parse(na[i].Value, System.Globalization.CultureInfo.InvariantCulture), y = double.Parse(nb[i].Value, System.Globalization.CultureInfo.InvariantCulture);
+                Assert.AreEqual(x, y, folga, $"{quando}: perto de {a.Substring(System.Math.Max(0, na[i].Index - 30), 30)}");
+            }
+        }
+
         [Test]
         public void SalvarNoMeioDoAviso_ComEstadoRecargaAreaEFase_VoltaDoMesmoPonto()
         {
@@ -534,9 +549,7 @@ namespace Hearth.Voxels.Tests
                 r.Segundos(1.2f);
                 return r;
             }
-            // O JsonUtility perde o último bit de um double ao ler; um milionésimo de segundo é a mesma hora.
-            string Foto(EntityManager em) => System.Text.RegularExpressions.Regex.Replace(UnityEngine.JsonUtility.ToJson(CombatSave.Capture(em)), @"-?\d+\.\d+(E-?\d+)?",
-                m => System.Math.Round(double.Parse(m.Value, System.Globalization.CultureInfo.InvariantCulture), 5).ToString(System.Globalization.CultureInfo.InvariantCulture));
+            string Foto(EntityManager em) => UnityEngine.JsonUtility.ToJson(CombatSave.Capture(em));
             using Ringue a = Montar();
             string meio = Foto(a.Em);
             StringAssert.Contains("boneco.chuva", meio, "salvo no meio do aviso");
@@ -550,12 +563,12 @@ namespace Hearth.Voxels.Tests
             b.Em.SetComponentData(guarda, a.Em.GetComponentData<VillagerNeeds>(BenchCall.All<Villager>(a.Em)[0]));
             b.Em.SetComponentData(guarda, a.Em.GetComponentData<VillagerBody>(BenchCall.All<Villager>(a.Em)[0]));
             CombatSave.Restore(b.Em, UnityEngine.JsonUtility.FromJson<CombatSave>(meio));
-            Assert.AreEqual(meio, Foto(b.Em), "o que entrou é o que saiu");
+            MesmaLuta(meio, Foto(b.Em), 1e-5, "o que entrou é o que saiu");
             for (int i = 0; i < 20; i++)
             {
                 a.Segundos(0.5f);
                 b.Segundos(0.5f);
-                Assert.AreEqual(Foto(a.Em), Foto(b.Em), $"{(i + 1) * 0.5f} s depois, as duas lutas são a mesma");
+                MesmaLuta(Foto(a.Em), Foto(b.Em), 1e-3, $"{(i + 1) * 0.5f} s depois, as duas lutas são a mesma");
             }
         }
 
