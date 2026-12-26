@@ -117,6 +117,51 @@ namespace Hearth.Voxels.Geo
         }
     }
 
+    /// <summary>O que cobre o chão: a mata (densidade 0 a 255), em bosques com clareiras, mais fechada no úmido e na beira
+    /// d'água; e os afloramentos de pedra, na encosta e soltos no campo.</summary>
+    [BurstCompile]
+    struct CoverJob : IJobParallelFor
+    {
+        public GeoPlan Plan;
+        public int Size;
+        public float Cell;
+        [ReadOnly] public NativeArray<float> Height, Water, Humidity, Temperature;
+        [ReadOnly] public NativeArray<byte> Biome, Place;
+        [WriteOnly] public NativeArray<byte> Woods, Rock;
+
+        float H(int x, int z) => math.max(0f, Height[math.clamp(x, 0, Size - 1) + math.clamp(z, 0, Size - 1) * Size]);
+
+        public void Execute(int i)
+        {
+            Woods[i] = 0;
+            Rock[i] = 0;
+            if (Biome[i] == (byte)GeoBiome.Sea || Water[i] > Height[i]) return;
+            int x = i % Size, z = i / Size;
+            float2 p = (new float2(x, z) + 0.5f) * Cell;
+            float slope = math.length(new float2(H(x + 1, z) - H(x - 1, z), H(x, z + 1) - H(x, z - 1))) / (2f * Cell);
+            var place = (GeoPlace)Place[i];
+            bool cone = place == GeoPlace.Volcano || place == GeoPlace.Crater || place == GeoPlace.Ash;
+
+            // Pedra: onde a encosta é forte, e uns poucos afloramentos em qualquer chão.
+            float stone = math.saturate((slope - 0.55f) / 0.35f) + math.saturate((Plan.Noise(p, 34f, 2, 71f) - 0.62f) / 0.1f) * math.saturate(0.4f + slope * 4f);
+            if (cone || place == GeoPlace.Swamp) stone = 0f;
+            Rock[i] = (byte)(255f * math.saturate(stone));
+
+            float wet = math.saturate((Humidity[i] - 0.28f) / 0.35f);
+            // Bosques: manchas grandes; e clareiras dentro delas. No berço mais campo que mata, em bosques soltos.
+            float home = math.distance(p, Plan.Cradle) / Plan.CradleRadius;
+            float need = math.lerp(0.55f, -0.35f, wet);
+            if (home < 1.3f) need = math.lerp(0.08f, need, math.smoothstep(0.9f, 1.3f, home));
+            float grove = Plan.Noise(p, 130f, 2, 72f) + 0.35f * Plan.Noise(p, 48f, 2, 73f);
+            float woods = math.saturate((grove - need) / 0.35f) * (1f - math.smoothstep(0.42f, 0.6f, Plan.Noise(p, 62f, 1, 74f)));
+            if (Biome[i] == (byte)GeoBiome.Desert) woods *= 0.08f;
+            if (Biome[i] == (byte)GeoBiome.Cold) woods *= 0.7f * (1f - math.smoothstep(52f, 66f, Height[i]));
+            if (place == GeoPlace.Forest) woods = math.max(woods, 0.8f);
+            if (cone) woods = 0f;
+            Woods[i] = (byte)(255f * woods * (1f - math.saturate(stone)) * (1f - math.smoothstep(66f, 78f, Height[i])));
+        }
+    }
+
     /// <summary>
     /// Onde cada lugar ficou. O plano diz a região; o ponto é o de maior nota perto dela, no mundo já erodido, e a forma
     /// cresce dali pelo chão que combina com o lugar (o pântano pela baixada do rio, o maciço pela crista, a floresta
@@ -199,6 +244,9 @@ namespace Hearth.Voxels.Geo
         {
             float h = Height[i], t = Temperature[i];
             if (h < 0f || (Place[i] != 0 && Place[i] != (byte)kind)) return float.PositiveInfinity;
+            // O berço é do jogador: nenhum lugar especial entra nele.
+            float2 at = (new float2(i % Size, i / Size) + 0.5f) * Cell;
+            if (math.distance(at, Plan.Cradle) < Plan.CradleRadius * (1.08f + 0.1f * Plan.Noise(at, 90f, 2, 75f))) return float.PositiveInfinity;
             switch (kind)
             {
                 case GeoPlace.Massif:

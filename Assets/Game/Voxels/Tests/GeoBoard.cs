@@ -43,6 +43,47 @@ namespace Hearth.Voxels.Tests
                     picture[panel * (side + Gap) + x + z * width] = new Color32((byte)c.x, (byte)c.y, (byte)c.z, 255);
                 }
             }
+            // Os rios, pela linha do meio deles: num painel menor que o mapa os finos se perderiam.
+            for (int i = 0; i < w.Line.Length; i++)
+            {
+                if (w.Line[i] == 0 || w.Water[i] <= w.Height[i]) continue;
+                int2 at = (int2)((new float2(i % w.Size, i / w.Size) + 0.5f) / per);
+                if (math.any(at < 0) || math.any(at >= side)) continue;
+                for (int panel = 0; panel < Panels; panel++) picture[panel * (side + Gap) + at.x + at.y * width] = new Color32(41, 102, 204, 255);
+            }
+            return picture;
+        }
+
+        /// <summary>O berço de perto: `side` pixels para um quadrado de tantos blocos em volta do meio dele, com relevo, água,
+        /// mata, pedra e a borda do berço.</summary>
+        public static Color32[] Home(GeoWorld w, int side, float blocks)
+        {
+            var picture = new Color32[side * side];
+            float per = blocks / side;
+            float2 from = w.Plan.Cradle - blocks * 0.5f;
+            for (int z = 0; z < side; z++)
+            for (int x = 0; x < side; x++)
+            {
+                float2 p = from + (new float2(x, z) + 0.5f) * per, g = p / w.Cell - 0.5f;
+                int2 c = math.clamp((int2)math.round(g), 0, w.Size - 1);
+                int i = c.x + c.y * w.Size;
+                float h = Smooth(w, g), slope = (Smooth(w, g + new float2(.6f, -.6f)) - Smooth(w, g - new float2(.6f, -.6f))) / (1.2f * w.Cell);
+                float light = math.clamp(1f - slope * 1.3f, 0.35f, 1.5f);
+                float3 k = w.Biome[i] == (byte)GeoBiome.Sea ? new float3(.2f, .4f, .62f) : w.Water[i] > w.Height[i] ? new float3(.2f, .48f, .86f) : Land(w, i, h) * light;
+                if (w.Biome[i] != (byte)GeoBiome.Sea && w.Water[i] <= w.Height[i])
+                {
+                    // As curvas de nível dos patamares.
+                    float level = h / 6f;
+                    if (math.abs(level - math.round(level)) < 0.035f) k *= 0.86f;
+                    if (w.Rock[i] > 128) k = new float3(.62f, .6f, .57f) * light;
+                    uint dot = math.hash(new int2((int)(p.x / 7f), (int)(p.y / 7f)));
+                    float2 at = (math.floor(p / 7f) + 0.3f + new float2(dot & 7u, (dot >> 3) & 7u) * 0.055f) * 7f;
+                    if (((dot >> 8) & 255u) < w.Woods[i] * 0.8f && math.distance(p, at) < 2.7f) k = new float3(.12f, .33f, .13f) * light;
+                }
+                if (math.abs(math.distance(p, w.Plan.Cradle) - w.Plan.CradleRadius) < per * 0.6f) k = math.lerp(k, new float3(1f, .95f, .3f), .6f);
+                k = math.saturate(k) * 255f;
+                picture[x + z * side] = new Color32((byte)k.x, (byte)k.y, (byte)k.z, 255);
+            }
             return picture;
         }
 

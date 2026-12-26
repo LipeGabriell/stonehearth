@@ -17,113 +17,290 @@ namespace Hearth.Voxels.Geo
         public float2 At(float t) => math.lerp(math.lerp(A, B, t), math.lerp(B, C, t), t);
     }
 
+    /// <summary>Uma peça do contorno do mundo: o mar depois de uma linha, uma enseada aberta na terra ou uma terra no mar.</summary>
+    public struct GeoShore
+    {
+        public const byte Line = 0, Water = 1, Isle = 2;
+        public byte Kind;
+        /// <summary>Linha: para que lado fica o mar. Enseada e ilha: o eixo maior.</summary>
+        public float2 Way;
+        /// <summary>Linha: a distância do meio do mundo. Enseada e ilha: o centro.</summary>
+        public float2 At;
+        /// <summary>Enseada e ilha: os dois raios.</summary>
+        public float2 Radii;
+    }
+
+    /// <summary>O tipo de mundo, sorteado pela semente: cada um tem outra costa, outras cadeias e outros rios.</summary>
+    public enum GeoType : byte { Coast, Peninsula, Island, Gulf, Valley, Plateau, Archipelago, Divide, Count }
+
     /// <summary>
     /// O plano de um mundo (geração nova): as causas, postas antes da erosão. A costa, o eixo de temperatura (uma
-    /// ponta fria, a outra quente, o berço no meio), o vento (vem do mar), as cadeias que a terra ergue e os pontos
-    /// em volta dos quais cada lugar vai procurar o melhor chão. Nada aqui é carimbo: o relevo, os rios, a chuva e os
-    /// biomas saem disto pela simulação. Sem nada gerenciado (lido em Burst).
+    /// ponta fria, a outra quente, o berço no meio), o vento, as cadeias que a terra ergue e os pontos em volta dos
+    /// quais cada lugar vai procurar o melhor chão. Nada aqui é carimbo: o relevo, os rios, a chuva e os biomas saem
+    /// disto pela simulação. Sem nada gerenciado (lido em Burst).
     /// </summary>
     public struct GeoPlan
     {
         public uint Seed;
+        public GeoType Type;
         /// <summary>O lado do mundo, em blocos.</summary>
         public float Side;
-        /// <summary>Para dentro da terra (o contrário do mar), para o lado quente e para onde o vento sopra.</summary>
-        public float2 Inland, Hot, Wind;
-        /// <summary>A linha da costa: distância do meio do mundo até ela, para o lado do mar.</summary>
-        public float Shore;
-        /// <summary>Alguns mundos têm mar num segundo lado: para onde ele fica (zero: não há) e a que distância do meio.</summary>
-        public float2 SecondSea;
-        public float SecondShore;
+        /// <summary>Para o lado quente, para o lado atravessado a ele e para onde o vento sopra.</summary>
+        public float2 Hot, Cross, Wind;
+        /// <summary>As peças do contorno, na ordem: linhas e enseadas tiram terra, ilhas põem.</summary>
+        public FixedList512Bytes<GeoShore> Shores;
+        /// <summary>Um mundo mais frio ou mais quente que o comum.</summary>
+        public float Warmth;
+        /// <summary>Quanto a costa é recortada (1: o comum).</summary>
+        public float Ragged;
+        /// <summary>O planalto: a terra deste lado de uma linha fica mais alta (Rise 0: não há), e os lagos a mais.</summary>
+        public float2 TableWay;
+        public float TableFrom, TableRise;
+        public int MoreLakes;
         public float2 Cradle, Massif, Volcano, Desert, Swamp, Forest;
+        /// <summary>O marco do berço: um morro de rocha que se vê de longe.</summary>
+        public float2 Landmark;
+        /// <summary>As passagens entre as colinas em volta do berço (ângulos), de duas a quatro.</summary>
+        public FixedList32Bytes<float> Gates;
         public FixedList512Bytes<GeoRange> Ranges;
         public float2 NoiseOffset;
 
         public float Half => Side * 0.5f;
+        /// <summary>O raio do berço.</summary>
+        public float CradleRadius => 200f + Side * 0.05f;
 
-        /// <summary>Um ponto pelas coordenadas do plano: u do frio (-1) ao quente (1), v do mar (-1) para dentro (1).</summary>
-        public float2 Point(float u, float v) => Half + (Hot * u + Inland * v) * Half;
+        /// <summary>Um ponto pelas coordenadas do plano: u do frio (-1) ao quente (1), w de través (-1 a 1).</summary>
+        public float2 Point(float u, float w) => Half + (Hot * u + Cross * w) * Half;
 
-        public static GeoPlan Draw(ulong seed, float side)
+        void Range(float2 a, float2 b, float2 c, float width, float lift, float peak, float ends) => Ranges.Add(new GeoRange
         {
-            var random = Random.CreateFromIndex(math.hash(new uint3((uint)seed, (uint)(seed >> 32), 0x47454Fu)));
-            var p = new GeoPlan { Seed = math.hash(new uint2((uint)seed, (uint)(seed >> 32) + 77u)), Side = side };
-            p.NoiseOffset = random.NextFloat2(new float2(-400f), new float2(400f));
+            A = Point(a.x, a.y), B = Point(b.x, b.y), C = Point(c.x, c.y), Width = width * Half, Lift = lift, Peak = peak, Ends = ends,
+        });
 
-            // O mar: um dos quatro lados, a costa um pouco enviesada.
-            float sea = random.NextInt(0, 4) * 0.5f * math.PI + random.NextFloat(-0.32f, 0.32f);
-            p.Inland = -Way(sea);
-            // O quente corta a costa de lado: assim há serra fria, lado seco, baixada junto do mar e terra alta para dentro.
-            float turn = (random.NextBool() ? 1f : -1f) * (0.5f * math.PI + random.NextFloat(-0.35f, 0.35f));
-            p.Hot = -Way(sea + turn);
-            p.Wind = Way(sea + math.PI + random.NextFloat(-0.5f, 0.5f));
-            p.Shore = p.Half * random.NextFloat(0.6f, 0.72f);
+        /// <summary>O mar para este lado, a tanto do meio (em meios lados).</summary>
+        void Sea(float2 way, float from) => Shores.Add(new GeoShore { Kind = GeoShore.Line, Way = way, At = new float2(from * Half, 0f) });
 
-            float J(ref Random r, float middle, float spread) => middle + r.NextFloat(-spread, spread);
-            p.Cradle = p.Point(J(ref random, 0f, 0.07f), J(ref random, 0.02f, 0.08f));
+        void Blob(byte kind, float2 at, float2 radii, float2 way) => Shores.Add(new GeoShore { Kind = kind, At = at, Radii = radii * Half, Way = way });
 
-            // A cadeia fria: do lado do mar até a borda de dentro, com o maciço no ponto mais alto.
-            float coldU = J(ref random, -0.64f, 0.06f), bow = random.NextFloat(-0.16f, 0.16f);
-            var cold = new GeoRange
+        /// <summary>Um sorteio em volta de um valor.</summary>
+        static float J(ref Random r, float middle, float spread) => middle + r.NextFloat(-spread, spread);
+        static float2 J(ref Random r, float x, float y, float spread) => new float2(J(ref r, x, spread), J(ref r, y, spread));
+
+        /// <summary>O deserto, e a serra que lhe tira a chuva: atravessada no vento, antes dele.</summary>
+        void Dry(ref Random r, float2 at)
+        {
+            Desert = Point(at.x, at.y);
+            float2 across = new float2(-Wind.y, Wind.x), front = Desert - Wind * Half * r.NextFloat(0.4f, 0.48f);
+            float reach = Half * r.NextFloat(0.32f, 0.42f);
+            if (math.dot(across, Hot) < 0f) across = -across;
+            Ranges.Add(new GeoRange
             {
-                A = p.Point(coldU + random.NextFloat(-0.3f, 0.12f), J(ref random, -0.42f, 0.16f)),
-                B = p.Point(coldU + bow, J(ref random, 0.2f, 0.14f)),
-                C = p.Point(coldU + random.NextFloat(-0.25f, 0.28f), J(ref random, 0.98f, 0.12f)),
-                Width = p.Half * random.NextFloat(0.2f, 0.26f), Lift = 1f, Peak = random.NextFloat(0.42f, 0.64f), Ends = 0.32f,
-            };
-            p.Massif = cold.At(cold.Peak);
-            p.Ranges.Add(cold);
-            // A serra de dentro: fecha o fundo do mundo e dá água aos rios do meio.
-            float backU = random.NextFloat(-0.5f, -0.2f), endU = random.NextFloat(0.2f, 0.95f), backV = J(ref random, 0.86f, 0.08f), tilt = random.NextFloat(-0.16f, 0.16f);
-            p.Ranges.Add(new GeoRange
-            {
-                A = p.Point(backU, backV + tilt), B = p.Point((backU + endU) * 0.5f, backV - random.NextFloat(-0.05f, 0.25f)), C = p.Point(endU, backV - tilt),
-                Width = p.Half * random.NextFloat(0.14f, 0.2f), Lift = random.NextFloat(0.34f, 0.66f), Peak = random.NextFloat(0.2f, 0.8f), Ends = 0.4f,
+                A = front - across * reach * 0.75f, B = front + Wind * Half * r.NextFloat(-0.12f, 0.08f), C = front + across * reach,
+                Width = Half * r.NextFloat(0.1f, 0.15f), Lift = r.NextFloat(0.48f, 0.68f), Peak = r.NextFloat(0.4f, 0.8f), Ends = 0.4f,
             });
-            // A serra quente, atravessada no vento: o deserto fica atrás dela, na sombra de chuva.
-            float dryU = J(ref random, 0.66f, 0.05f), dryV = J(ref random, 0.36f, 0.1f);
-            p.Desert = p.Point(dryU, dryV);
-            float2 across = new float2(-p.Wind.y, p.Wind.x), front = p.Desert - p.Wind * p.Half * random.NextFloat(0.4f, 0.48f);
-            float reach = p.Half * random.NextFloat(0.34f, 0.42f);
-            if (math.dot(across, p.Hot) < 0f) across = -across;
-            p.Ranges.Add(new GeoRange
+        }
+
+        /// <summary>O tipo de mundo de uma semente: sementes seguidas nunca repetem o tipo.</summary>
+        public static GeoType TypeOf(ulong seed)
+        {
+            // Cada bloco de oito sementes é uma ordem sorteada dos oito tipos.
+            const int All = (int)GeoType.Count;
+            var random = Random.CreateFromIndex(math.hash(new uint2((uint)(seed / All), (uint)((seed / All) >> 32) + 0x71B0u)));
+            uint order = 0x76543210u;
+            for (int i = All - 1; i > 0; i--)
             {
-                A = front - across * reach * 0.75f, B = front + p.Wind * p.Half * random.NextFloat(-0.1f, 0.06f), C = front + across * reach,
-                Width = p.Half * random.NextFloat(0.11f, 0.15f), Lift = random.NextFloat(0.5f, 0.68f), Peak = random.NextFloat(0.45f, 0.8f), Ends = 0.4f,
-            });
-            // Em metade dos mundos, mais uma serra curta solta, que parte a planície em dois vales.
-            if (random.NextBool())
+                int j = random.NextInt(0, i + 1);
+                uint x = ((order >> (i * 4)) ^ (order >> (j * 4))) & 0xFu;
+                order ^= (x << (i * 4)) | (x << (j * 4));
+            }
+            return (GeoType)((order >> ((int)(seed % All) * 4)) & 0xFu);
+        }
+
+        public static GeoPlan Draw(ulong seed, float side) => Draw(seed, side, TypeOf(seed));
+
+        public static GeoPlan Draw(ulong seed, float side, GeoType type)
+        {
+            var r = Random.CreateFromIndex(math.hash(new uint3((uint)seed, (uint)(seed >> 32), 0x47454Fu)));
+            var p = new GeoPlan { Seed = math.hash(new uint2((uint)seed, (uint)(seed >> 32) + 77u)), Side = side, Type = type, Ragged = 1.15f, Warmth = r.NextFloat(-0.06f, 0.06f) };
+            p.NoiseOffset = r.NextFloat2(new float2(-400f), new float2(400f));
+
+            // O eixo do calor é um dos quatro lados, com um desvio; o través, para um lado ou o outro.
+            float hot = r.NextInt(0, 4) * 0.5f * math.PI + r.NextFloat(-0.3f, 0.3f);
+            p.Hot = Way(hot);
+            p.Cross = Way(hot + (r.NextBool() ? 0.5f : -0.5f) * math.PI);
+            float2 Blow(ref Random q, float2 to) => Way(math.atan2(to.y, to.x) + q.NextFloat(-0.4f, 0.4f));
+
+            switch (type)
             {
-                float2 middle = p.Point(random.NextFloat(-0.3f, 0.3f), random.NextFloat(0.42f, 0.66f));
-                float2 half = Way(random.NextFloat(0f, math.PI)) * p.Half * random.NextFloat(0.12f, 0.24f);
+                case GeoType.Peninsula:
+                    // A ponta quente avança no mar; a base fria é fechada por uma cadeia atravessada.
+                {
+                    // Mais estreita para a ponta: os dois lados são inclinados (num mundo pequeno, um pouco mais larga).
+                    float wide = side <= 1536f ? 0.08f : 0f;
+                    p.Sea(Tilt(p.Hot, r.NextFloat(-0.35f, 0.35f)), r.NextFloat(0.76f, 0.86f));
+                    p.Sea(Tilt(p.Cross, r.NextFloat(0.1f, 0.3f) * Turn(p.Cross, p.Hot)), r.NextFloat(0.6f, 0.72f) + wide);
+                    p.Sea(Tilt(-p.Cross, r.NextFloat(0.1f, 0.3f) * Turn(-p.Cross, p.Hot)), r.NextFloat(0.6f, 0.72f) + wide);
+                    p.Wind = Blow(ref r, p.Cross);
+                    p.Range(J(ref r, -0.66f, -0.72f, 0.116f), J(ref r, -0.6f, 0f, 0.203f), J(ref r, -0.7f, 0.72f, 0.116f), r.NextFloat(0.18f, 0.24f), 1f, r.NextFloat(0.3f, 0.7f), 0.4f);
+                    p.Range(J(ref r, -0.4f, 0.4f, 0.087f), J(ref r, 0f, 0.52f, 0.116f), J(ref r, 0.34f, 0.36f, 0.116f), r.NextFloat(0.1f, 0.14f), r.NextFloat(0.34f, 0.5f), r.NextFloat(0.2f, 0.7f), 0.4f);
+                    p.Cradle = p.Point(J(ref r, -0.02f, 0.05f), J(ref r, -0.12f, 0.08f));
+                    p.Dry(ref r, J(ref r, 0.56f, 0.2f, 0.05f));
+                    p.Volcano = p.Point(J(ref r, 0.4f, 0.05f), J(ref r, -0.5f, 0.05f));
+                    p.Swamp = p.Point(J(ref r, 0.02f, 0.08f), J(ref r, -0.56f, 0.06f));
+                    p.Forest = p.Point(J(ref r, -0.24f, 0.05f), J(ref r, 0.24f, 0.1f));
+                    break;
+                }
+                case GeoType.Island:
+                    // Mar em toda a volta; os rios descem do meio para todos os lados.
+                    p.Blob(GeoShore.Isle, p.Point(0f, 0f), new float2(r.NextFloat(0.88f, 1f), r.NextFloat(0.7f, 0.9f)), Way(hot + r.NextFloat(-0.8f, 0.8f)));
+                    p.Ragged = 1.25f;
+                    p.Wind = Blow(ref r, p.Cross * (r.NextBool() ? 1f : -1f));
+                    p.Range(J(ref r, -0.5f, -0.5f, 0.116f), J(ref r, -0.58f, 0.05f, 0.116f), J(ref r, -0.4f, 0.55f, 0.116f), r.NextFloat(0.18f, 0.23f), 1f, r.NextFloat(0.35f, 0.65f), 0.35f);
+                    p.Range(J(ref r, -0.25f, 0.5f, 0.087f), J(ref r, 0.02f, 0.44f, 0.145f), J(ref r, 0.3f, 0.52f, 0.116f), r.NextFloat(0.1f, 0.16f), r.NextFloat(0.3f, 0.5f), r.NextFloat(0.2f, 0.8f), 0.4f);
+                    p.Cradle = p.Point(J(ref r, 0.02f, 0.05f), J(ref r, -0.1f, 0.08f));
+                    p.Dry(ref r, new float2(J(ref r, 0.56f, 0.04f), math.dot(p.Wind, p.Cross) > 0f ? J(ref r, 0.2f, 0.06f) : J(ref r, -0.2f, 0.06f)));
+                    p.Volcano = p.Point(J(ref r, 0.36f, 0.05f), math.dot(p.Wind, p.Cross) > 0f ? J(ref r, -0.46f, 0.05f) : J(ref r, 0.4f, 0.05f));
+                    p.Swamp = p.Point(J(ref r, -0.02f, 0.1f), J(ref r, -0.56f, 0.05f));
+                    p.Forest = p.Point(J(ref r, -0.2f, 0.06f), J(ref r, 0.26f, 0.08f));
+                    break;
+                case GeoType.Gulf:
+                    // O mar entra fundo na terra; o berço fica no fundo do golfo, entre os dois braços.
+                    p.Sea(-p.Cross, r.NextFloat(0.84f, 0.92f));
+                    p.Blob(GeoShore.Water, p.Point(J(ref r, 0f, 0.08f), -0.72f), new float2(r.NextFloat(0.62f, 0.78f), r.NextFloat(0.26f, 0.36f)), Way(math.atan2(p.Cross.y, p.Cross.x) + r.NextFloat(-0.35f, 0.35f)));
+                    p.Wind = Blow(ref r, p.Cross);
+                    p.Range(J(ref r, -0.72f, -0.7f, 0.087f), J(ref r, -0.62f, 0.1f, 0.174f), J(ref r, -0.66f, 0.9f, 0.145f), r.NextFloat(0.18f, 0.24f), 1f, r.NextFloat(0.35f, 0.75f), 0.4f);
+                    p.Range(J(ref r, -0.3f, 0.84f, 0.087f), J(ref r, 0.1f, 0.7f, 0.145f), J(ref r, 0.5f, 0.92f, 0.116f), r.NextFloat(0.14f, 0.2f), r.NextFloat(0.4f, 0.62f), r.NextFloat(0.2f, 0.8f), 0.4f);
+                    p.Cradle = p.Point(J(ref r, 0f, 0.05f), J(ref r, 0.26f, 0.05f));
+                    p.Dry(ref r, J(ref r, 0.7f, 0.42f, 0.05f));
+                    p.Volcano = p.Point(J(ref r, 0.62f, 0.04f), J(ref r, -0.46f, 0.06f));
+                    p.Swamp = p.Point(J(ref r, -0.12f, 0.08f), J(ref r, 0f, 0.05f));
+                    p.Forest = p.Point(J(ref r, -0.26f, 0.05f), J(ref r, 0.56f, 0.06f));
+                    break;
+                case GeoType.Valley:
+                    // Duas serras compridas lado a lado, um rio grande no meio, a boca do vale no mar.
+                    p.Sea(-p.Cross, r.NextFloat(0.74f, 0.84f));
+                    p.Wind = Blow(ref r, p.Hot * 0.85f + p.Cross * 0.5f);
+                    p.Range(J(ref r, -0.62f, -0.6f, 0.116f), J(ref r, -0.5f, 0.2f, 0.174f), J(ref r, -0.6f, 1f, 0.145f), r.NextFloat(0.18f, 0.22f), 1f, r.NextFloat(0.35f, 0.75f), 0.5f);
+                    p.Range(J(ref r, 0.44f, -0.2f, 0.072f), J(ref r, 0.34f, 0.35f, 0.145f), J(ref r, 0.44f, 1f, 0.116f), r.NextFloat(0.12f, 0.16f), r.NextFloat(0.55f, 0.72f), r.NextFloat(0.3f, 0.7f), 0.55f);
+                    p.Desert = p.Point(J(ref r, 0.76f, 0.03f), J(ref r, 0.4f, 0.12f));
+                    p.Cradle = p.Point(J(ref r, -0.05f, 0.04f), J(ref r, 0.02f, 0.12f));
+                    p.Volcano = p.Point(J(ref r, 0.52f, 0.05f), J(ref r, -0.46f, 0.05f));
+                    p.Swamp = p.Point(J(ref r, -0.04f, 0.08f), J(ref r, -0.54f, 0.05f));
+                    p.Forest = p.Point(J(ref r, -0.18f, 0.05f), J(ref r, 0.66f, 0.1f));
+                    break;
+                case GeoType.Plateau:
+                    // A serra corta o mundo pelo meio; atrás dela, um planalto de lagos.
+                    p.Sea(-p.Cross, r.NextFloat(0.74f, 0.86f));
+                    p.Wind = Blow(ref r, p.Cross);
+                    p.Range(J(ref r, -0.86f, 0.3f, 0.116f), J(ref r, -0.3f, 0.34f, 0.174f), J(ref r, 0.5f, 0.26f, 0.145f), r.NextFloat(0.16f, 0.21f), 1f, r.NextFloat(0.12f, 0.24f), 0.42f);
+                    p.TableWay = Tilt(p.Cross, r.NextFloat(-0.5f, 0.5f)); p.TableFrom = 0.34f * p.Half; p.TableRise = r.NextFloat(0.07f, 0.11f); p.MoreLakes = 5;
+                    p.Desert = p.Point(J(ref r, 0.68f, 0.04f), J(ref r, 0.62f, 0.06f));
+                    p.Cradle = p.Point(J(ref r, 0f, 0.06f), J(ref r, -0.22f, 0.05f));
+                    p.Volcano = p.Point(J(ref r, 0.56f, 0.05f), J(ref r, -0.3f, 0.06f));
+                    p.Swamp = p.Point(J(ref r, -0.18f, 0.1f), J(ref r, -0.56f, 0.05f));
+                    p.Forest = p.Point(J(ref r, -0.1f, 0.12f), J(ref r, 0.66f, 0.06f));
+                    break;
+                case GeoType.Archipelago:
+                {
+                    // Costa rasgada e um mar de ilhas na frente dela.
+                    float shore = r.NextFloat(0.34f, 0.44f);
+                    p.Sea(-p.Cross, shore);
+                    p.Ragged = 1.7f;
+                    p.Wind = Blow(ref r, p.Cross);
+                    int isles = r.NextInt(8, 12);
+                    for (int i = 0; i < isles; i++)
+                        p.Blob(GeoShore.Isle, p.Point(-0.9f + 1.8f * (i + r.NextFloat(0.2f, 0.8f)) / isles, -r.NextFloat(shore + 0.12f, 0.9f)),
+                            new float2(r.NextFloat(0.08f, 0.19f), r.NextFloat(0.05f, 0.1f)), Way(r.NextFloat(0f, math.PI)));
+                    p.Range(J(ref r, -0.66f, -0.2f, 0.116f), J(ref r, -0.66f, 0.4f, 0.174f), J(ref r, -0.5f, 1f, 0.203f), r.NextFloat(0.18f, 0.24f), 1f, r.NextFloat(0.4f, 0.7f), 0.36f);
+                    p.Range(J(ref r, -0.3f, 0.94f, 0.072f), J(ref r, 0.1f, 0.84f, 0.116f), J(ref r, 0.8f, 0.92f, 0.087f), r.NextFloat(0.13f, 0.18f), r.NextFloat(0.4f, 0.6f), r.NextFloat(0.2f, 0.8f), 0.4f);
+                    p.Cradle = p.Point(J(ref r, 0f, 0.06f), J(ref r, 0.24f, 0.05f));
+                    p.Dry(ref r, J(ref r, 0.68f, 0.56f, 0.05f));
+                    p.Volcano = p.Point(J(ref r, 0.44f, 0.04f), J(ref r, -0.06f, 0.05f));
+                    p.Swamp = p.Point(J(ref r, -0.1f, 0.14f), J(ref r, -0.14f, 0.05f));
+                    p.Forest = p.Point(J(ref r, -0.24f, 0.06f), J(ref r, 0.66f, 0.06f));
+                    break;
+                }
+                case GeoType.Divide:
+                    // Mar na frente e atrás: a cadeia corre pelo meio e os rios descem para os dois lados.
+                    p.Sea(Tilt(-p.Cross, r.NextFloat(-0.3f, 0.3f)), r.NextFloat(0.76f, 0.86f));
+                    p.Sea(Tilt(p.Cross, r.NextFloat(-0.3f, 0.3f)), r.NextFloat(0.7f, 0.82f));
+                    p.Ragged = 1.3f;
+                    p.Wind = Blow(ref r, p.Cross);
+                    p.Range(J(ref r, -0.9f, 0.16f, 0.145f), J(ref r, -0.2f, 0.36f, 0.174f), J(ref r, 0.42f, 0.2f, 0.174f), r.NextFloat(0.17f, 0.22f), 1f, r.NextFloat(0.18f, 0.34f), 0.4f);
+                    p.Cradle = p.Point(J(ref r, 0.02f, 0.06f), J(ref r, -0.26f, 0.05f));
+                    p.Dry(ref r, J(ref r, 0.7f, 0.2f, 0.06f));
+                    p.Volcano = r.NextBool() ? p.Point(J(ref r, 0.5f, 0.04f), J(ref r, -0.5f, 0.04f)) : p.Point(J(ref r, 0.42f, 0.04f), J(ref r, 0.5f, 0.04f));
+                    p.Swamp = p.Point(J(ref r, -0.12f, 0.12f), J(ref r, -0.62f, 0.05f));
+                    p.Forest = p.Point(J(ref r, -0.12f, 0.08f), r.NextBool() ? J(ref r, 0.56f, 0.04f) : J(ref r, 0.02f, 0.05f));
+                    break;
+                default:
+                    // Uma costa só: a cadeia fria do mar até o fundo, a serra de dentro, a planície aberta.
+                    p.Sea(Way(math.atan2(-p.Cross.y, -p.Cross.x) + r.NextFloat(-0.25f, 0.25f)), r.NextFloat(0.6f, 0.74f));
+                    p.Wind = Blow(ref r, p.Cross);
+                    p.Range(J(ref r, -0.7f, -0.42f, 0.232f), J(ref r, -0.64f, 0.2f, 0.232f), J(ref r, -0.6f, 0.98f, 0.29f), r.NextFloat(0.2f, 0.26f), 1f, r.NextFloat(0.4f, 0.65f), 0.32f);
+                    p.Range(J(ref r, -0.35f, 0.86f, 0.174f), J(ref r, 0.12f, 0.76f, 0.203f), J(ref r, 0.6f, 0.86f, 0.232f), r.NextFloat(0.14f, 0.2f), r.NextFloat(0.34f, 0.66f), r.NextFloat(0.2f, 0.8f), 0.4f);
+                    p.Cradle = p.Point(J(ref r, 0f, 0.07f), J(ref r, 0.04f, 0.08f));
+                    p.Dry(ref r, J(ref r, 0.66f, 0.36f, 0.07f));
+                    p.Volcano = r.NextFloat() < 0.6f ? p.Point(J(ref r, 0.5f, 0.05f), J(ref r, -0.42f, 0.04f)) : p.Point(J(ref r, 0.4f, 0.05f), J(ref r, 0.72f, 0.05f));
+                    p.Swamp = p.Point(J(ref r, -0.05f, 0.16f), J(ref r, -0.46f, 0.05f));
+                    p.Forest = p.Point(J(ref r, -0.16f, 0.1f), J(ref r, 0.58f, 0.06f));
+                    break;
+            }
+            p.Massif = p.Ranges[0].At(p.Ranges[0].Peak);
+
+            // Uma serra curta solta em parte dos mundos, longe do berço.
+            if (r.NextFloat() < 0.6f)
+            {
+                float2 middle = p.Cradle + Way(r.NextFloat(0f, 2f * math.PI)) * (p.CradleRadius * 1.5f + p.Half * 0.12f);
+                float2 half = Way(r.NextFloat(0f, math.PI)) * p.Half * r.NextFloat(0.1f, 0.2f);
                 p.Ranges.Add(new GeoRange
                 {
-                    A = middle - half, B = middle + new float2(-half.y, half.x) * random.NextFloat(-0.5f, 0.5f), C = middle + half,
-                    Width = p.Half * random.NextFloat(0.08f, 0.13f), Lift = random.NextFloat(0.24f, 0.42f), Peak = random.NextFloat(0.3f, 0.7f), Ends = 0.5f,
+                    A = middle - half, B = middle + new float2(-half.y, half.x) * r.NextFloat(-0.5f, 0.5f), C = middle + half,
+                    Width = p.Half * r.NextFloat(0.07f, 0.11f), Lift = r.NextFloat(0.22f, 0.36f), Peak = r.NextFloat(0.3f, 0.7f), Ends = 0.5f,
                 });
             }
-            // Em um terço, mar também no fundo do lado frio ou do quente: o mundo é a ponta de uma península.
-            if (random.NextFloat() < 0.34f)
-            {
-                p.SecondSea = random.NextBool() ? p.Hot : -p.Hot;
-                p.SecondShore = p.Half * random.NextFloat(0.86f, 0.94f);
-            }
-            // O vulcão: no lado quente, longe da cadeia fria; na ponta da serra quente perto do mar, ou sozinho no fundo.
-            p.Volcano = random.NextFloat() < 0.6f ? p.Point(J(ref random, 0.5f, 0.05f), J(ref random, -0.42f, 0.04f)) : p.Point(J(ref random, 0.4f, 0.05f), J(ref random, 0.72f, 0.05f));
-            // O pântano na baixada da foz; a floresta ancestral no vale úmido do lado frio, a barlavento da serra de dentro.
-            p.Swamp = p.Point(J(ref random, -0.05f, 0.16f), J(ref random, -0.46f, 0.05f));
-            p.Forest = p.Point(J(ref random, -0.16f, 0.1f), J(ref random, 0.58f, 0.06f));
-            // Longe do Frio: a base e a cinza, mais a faixa temperada, ficam onde o nível do mar já é ameno.
-            for (int i = 0; i < 40; i++)
-            {
-                float2 toCold = p.Volcano - p.Hot * (GeoRules.ConeRadius * 1.6f + p.Half * 0.14f);
-                if (math.min(p.Temperature(toCold), math.min(p.Temperature(toCold + p.Inland * 120f), p.Temperature(toCold - p.Inland * 120f))) > 0.42f) break;
-                p.Volcano += p.Hot * 10f;
-            }
-            // O cone inteiro em terra.
-            for (int i = 0; i < 40 && p.Land(p.Volcano) < GeoRules.ConeRadius * 1.5f; i++) p.Volcano += math.normalizesafe(p.Cradle - p.Volcano + p.Inland * p.Half * 0.5f) * 12f;
+
+            // O berço: colinas em volta com duas a quatro passagens, e um marco de rocha numa das bordas.
+            int gates = r.NextInt(2, 5);
+            float turn = r.NextFloat(0f, 2f * math.PI);
+            for (int i = 0; i < gates; i++) p.Gates.Add(turn + (i + r.NextFloat(-0.22f, 0.22f)) * 2f * math.PI / gates);
+            p.Landmark = p.Cradle + Way(p.Gates[0] + math.PI / gates + r.NextFloat(-0.2f, 0.2f)) * p.CradleRadius * r.NextFloat(0.5f, 0.68f);
+
+            p.Volcano = p.Seat(p.Volcano);
             return p;
         }
+
+        /// <summary>O lugar do vulcão: o ponto mais perto do marcado em que o cone inteiro fica em terra, fora do berço, e com a
+        /// faixa temperada inteira entre a cinza e o Frio.</summary>
+        float2 Seat(float2 marked)
+        {
+            float2 best = marked;
+            float least = float.MaxValue;
+            float cone = GeoRules.ConeRadius;
+            for (int ring = 0; ring < 26; ring++)
+            for (int k = 0; k < 20; k++)
+            {
+                float2 at = marked + Way(k * math.PI / 10f + ring) * ring * Half * 0.024f;
+                float cost = math.distance(at, marked) / Half;
+                cost += 6f * math.max(0f, 1f - math.cmin(math.min(at, Side - at)) / (cone * 1.25f));
+                cost += 6f * math.max(0f, 1f - math.distance(at, Cradle) / (CradleRadius + cone * 1.75f));
+                for (int e = 0; e < 8 && cost < least; e++)
+                {
+                    float2 way = Way(e * math.PI * 0.25f);
+                    cost += 1.5f * math.max(0f, 1f - Land(at + way * cone) / (cone * 0.35f));
+                    cost += 8f * math.max(0f, 0.42f - Temperature(at + way * (cone * 1.6f + Half * 0.13f)));
+                }
+                if (cost >= least) continue;
+                least = cost;
+                best = at;
+            }
+            return best;
+        }
+
+        static float2 Tilt(float2 way, float angle) => Way(math.atan2(way.y, way.x) + angle);
+
+        /// <summary>Para que lado girar de uma direção até outra (1 ou -1).</summary>
+        static float Turn(float2 from, float2 to) => from.x * to.y - from.y * to.x >= 0f ? 1f : -1f;
 
         static float2 Way(float angle) => new float2(math.cos(angle), math.sin(angle));
 
@@ -150,17 +327,31 @@ namespace Hearth.Voxels.Geo
         /// <summary>Blocos da costa para dentro da terra (negativo: no mar), com baías, pontas e enseadas.</summary>
         public float Land(float2 p)
         {
-            float d = math.dot(p - Half, Inland) + Shore;
-            if (SecondShore > 0f) d = math.min(d, SecondShore - math.dot(p - Half, SecondSea));
-            d += Noise(p, Side * 0.42f, 1, 1f) * Side * 0.09f + Noise(p, Side * 0.15f, 3, 2f) * Side * 0.05f;
-            return d;
+            float2 q = p + Warp(p, Side * 0.3f, Side * 0.045f, 2, 1f) * Ragged;
+            float d = Side;
+            bool isle = true;
+            for (int i = 0; i < Shores.Length; i++)
+            {
+                GeoShore s = Shores[i];
+                if (s.Kind == GeoShore.Line) { d = math.min(d, s.At.x - math.dot(q - Half, s.Way)); isle = false; continue; }
+                float2 to = q - s.At;
+                float2 at = new float2(math.dot(to, s.Way), math.dot(to, new float2(-s.Way.y, s.Way.x))) / s.Radii;
+                float from = (math.length(at) - 1f) * math.cmin(s.Radii); // fora da elipse: positivo
+                if (s.Kind == GeoShore.Water) { d = math.min(d, from); isle = false; }
+                else d = isle ? -from : math.max(d, -from);
+                isle = false;
+            }
+            return d + (Noise(p, Side * 0.42f, 1, 17f) * Side * 0.035f + Noise(p, Side * 0.15f, 3, 2f) * Side * 0.045f) * Ragged;
         }
 
         /// <summary>A temperatura ao nível do mar, de 0 (gelo) a 1 (calor seco): do lado frio ao quente, com a frente ondulada.</summary>
         public float Temperature(float2 p)
         {
             float u = math.dot(p - Cradle, Hot) / Half;
-            return math.saturate(0.48f + u * 0.52f + Noise(p, Side * 0.36f, 3, 3f) * 0.13f);
+            // O berço é ameno inteiro; a frente fria e a seca dão a volta nele, sem degrau.
+            float home = 1f - math.smoothstep(1.05f, 1.6f, math.distance(p, Cradle) / CradleRadius + Noise(p, 130f, 2, 27f) * 0.12f);
+            float t = math.saturate(0.48f + Warmth + u * 0.52f + Noise(p, Side * 0.36f, 3, 3f) * 0.15f + Noise(p, Side * 0.09f, 2, 18f) * 0.045f);
+            return math.lerp(t, math.clamp(t, 0.44f, 0.55f), home);
         }
 
         /// <summary>Terra quente e com pouca chuva (0 a 1): a água some antes de virar rio.</summary>
@@ -198,18 +389,49 @@ namespace Hearth.Voxels.Geo
             }
             float patch = Noise(p, Side * 0.09f, 2, 6f);
             lift *= 1f + 0.28f * math.clamp(patch * 3f, -1f, 1f);
-            // Colinas soltas na planície, e o berço mais manso.
-            float knolls = math.smoothstep(0.25f, 0.75f, Noise(p, Side * 0.13f, 2, 7f));
-            float calm = math.smoothstep(Side * 0.1f, Side * 0.26f, math.distance(p, Cradle));
-            lift += 0.10f * knolls * calm;
+            // O planalto, com a borda recortada.
+            if (TableRise > 0f)
+                lift += TableRise * math.smoothstep(-0.03f, 0.05f, (math.dot(q - Half, TableWay) - TableFrom) / Side) * (1f - 0.5f * math.saturate(lift * 2f));
+            float home = math.distance(p, Cradle) / CradleRadius;
+            // Colinas soltas na planície.
+            lift += 0.10f * math.smoothstep(0.25f, 0.75f, Noise(p, Side * 0.13f, 2, 7f)) * math.smoothstep(1f, 1.6f, home);
+            if (home < 2f) lift = math.lerp(lift, Home(p, lift, home), 1f - math.smoothstep(1.5f, 2f, home));
             // A borda de terra do mundo é divisor de águas.
             float rim = math.cmin(math.min(p, Side - p)) + Noise(p, Side * 0.11f, 2, 10f) * Side * 0.05f;
             lift += 0.07f * (1f - math.smoothstep(-Side * 0.02f, Side * 0.1f, rim));
             return math.saturate(lift + GeoRules.PlainLift);
         }
 
+        /// <summary>
+        /// O berço e as colinas dele: por dentro, morros baixos com chão plano entre eles; em volta, uma cinta de
+        /// colinas irregular com duas a quatro passagens; e o marco de rocha.
+        /// </summary>
+        float Home(float2 p, float lift, float home)
+        {
+            float2 to = p - Cradle;
+            float angle = math.atan2(to.y, to.x);
+            // Nada de serra dentro do berço.
+            lift = math.lerp(math.min(lift, 0.05f), lift, math.smoothstep(0.8f, 1.25f, home));
+            float knolls = math.smoothstep(0.3f, 0.62f, Noise(p, 95f, 2, 7.5f));
+            lift += 0.085f * knolls * math.smoothstep(0.12f, 0.35f, home);
+            // A cinta: a distância dela varia, a altura também, e nas passagens some.
+            float at = 1.08f + 0.3f * Noise(Cradle + Way(angle) * 260f, 230f, 2, 19f) + 0.16f * Noise(p, 130f, 2, 20f);
+            float belt = math.exp(-(home - at) * (home - at) / 0.034f) * (0.62f + 0.95f * Noise(p, 150f, 2, 23f));
+            for (int i = 0; i < Gates.Length; i++)
+            {
+                float gap = math.abs(math.fmod(angle - Gates[i] + 5f * math.PI, 2f * math.PI) - math.PI);
+                belt *= math.smoothstep(0.1f, 0.24f, gap);
+            }
+            lift = math.max(lift, 0.27f * math.max(0f, belt) + 0.5f * lift);
+            // O marco.
+            float2 rock = p + Warp(p, 46f, 15f, 3, 24f) - Landmark;
+            float2 lean = Way(Gates[0] * 2.3f);
+            float crag = math.length(new float2(math.dot(rock, lean) * 0.7f, math.dot(rock, new float2(-lean.y, lean.x)) * 1.25f));
+            return math.max(lift, 0.5f * (1f - math.smoothstep(12f, 58f, crag)));
+        }
+
         /// <summary>A dureza da rocha (1: comum; mais: resiste): bancos largos, e o cone do vulcão.</summary>
-        public float Hardness(float2 p) => math.exp2(math.clamp(Noise(p + Warp(p, Side * 0.1f, Side * 0.03f, 1, 8f), Side * 0.12f, 2, 9f) * 1.6f, -1f, 1f) * 0.8f);
+        public float Hardness(float2 p) => (1f + 1.4f * (1f - math.smoothstep(20f, 60f, math.distance(p, Landmark)))) * math.exp2(math.clamp(Noise(p + Warp(p, Side * 0.1f, Side * 0.03f, 1, 8f), Side * 0.12f, 2, 9f) * 1.6f, -1f, 1f) * 0.8f);
     }
 
     /// <summary>Os números da geração nova.</summary>

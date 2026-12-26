@@ -25,6 +25,8 @@ namespace Hearth.Voxels.Geo
         public NativeArray<byte> Biome, Place;
         /// <summary>1 na linha do meio de um rio, 2 na nascente.</summary>
         public NativeArray<byte> Line;
+        /// <summary>A mata (densidade) e a pedra à mostra, de 0 a 255.</summary>
+        public NativeArray<byte> Woods, Rock;
         /// <summary>Quanto cada etapa levou (ms).</summary>
         public string Times = "";
 
@@ -33,16 +35,17 @@ namespace Hearth.Voxels.Geo
         public void Dispose()
         {
             Height.Dispose(); Water.Dispose(); Flow.Dispose(); River.Dispose(); Down.Dispose(); Temperature.Dispose();
-            Rain.Dispose(); Humidity.Dispose(); Biome.Dispose(); Place.Dispose(); Line.Dispose();
+            Rain.Dispose(); Humidity.Dispose(); Biome.Dispose(); Place.Dispose(); Line.Dispose(); Woods.Dispose(); Rock.Dispose();
         }
 
-        public static GeoWorld Make(ulong seed, int side, Allocator allocator)
+        public static GeoWorld Make(ulong seed, int side, Allocator allocator) => Make(GeoPlan.Draw(seed, side), side, allocator);
+
+        public static GeoWorld Make(GeoPlan plan, int side, Allocator allocator)
         {
             var clock = System.Diagnostics.Stopwatch.StartNew();
             string times = "";
             void Mark(string what) { times += $"{what} {clock.ElapsedMilliseconds}; "; clock.Restart(); }
 
-            GeoPlan plan = GeoPlan.Draw(seed, side);
             int fine = side / GeoRules.Cell;
             GeoGrid grid = default;
             for (int level = 0; level < 3; level++)
@@ -86,6 +89,8 @@ namespace Hearth.Voxels.Geo
             world.Biome = new NativeArray<byte>(n, allocator);
             world.Place = new NativeArray<byte>(n, allocator);
             world.Line = new NativeArray<byte>(n, allocator);
+            world.Woods = new NativeArray<byte>(n, allocator);
+            world.Rock = new NativeArray<byte>(n, allocator);
 
             // O teto do mundo: o que passa dele é comprimido (sempre crescente: a água continua descendo pelo mesmo caminho).
             new CeilingJob { Height = grid.Height }.Schedule().Complete();
@@ -95,15 +100,18 @@ namespace Hearth.Voxels.Geo
             new SeaJob { Size = fine, Height = grid.Height }.Schedule().Complete();
             // A água final: bacias de lago, os vales alargados, os rios.
             float channel = GeoRules.RiverFrom(side);
-            new BasinJob { Plan = plan, Size = fine, Cell = grid.Cell, Channel = channel, Rain = grid.Rain, Height = grid.Height, Flow = grid.Flow, Down = grid.Down }.Schedule(grid.Water(plan.Seed)).Complete();
+            var basin = new NativeArray<byte>(n, Allocator.TempJob);
+            new BasinJob { Plan = plan, Size = fine, Cell = grid.Cell, Channel = channel, Rain = grid.Rain, Basin = basin, Height = grid.Height, Flow = grid.Flow, Down = grid.Down }.Schedule(grid.Water(plan.Seed)).Complete();
+            new MeanderJob { Plan = plan, Size = fine, Cell = grid.Cell, Channel = channel, Height = grid.Height, Filled = grid.Filled, Flow = grid.Flow, Down = grid.Down }.Schedule(grid.Water(plan.Seed)).Complete();
             JobHandle water = grid.Water(plan.Seed);
-            water = new ValleyJob { Size = fine, Cell = grid.Cell, Channel = channel, Height = grid.Height, Filled = grid.Filled, Flow = grid.Flow, Down = grid.Down }.Schedule(water);
+            water = new ValleyJob { Plan = plan, Size = fine, Cell = grid.Cell, Channel = channel, Height = grid.Height, Filled = grid.Filled, Flow = grid.Flow, Down = grid.Down }.Schedule(water);
             grid.Water(plan.Seed, water).Complete();
             new RiverJob
             {
-                Size = fine, Cell = grid.Cell, Channel = channel, Line = world.Line, Plan = plan, Rain = grid.Rain, Ground = grid.Height, Filled = grid.Filled, Flow = grid.Flow, Down = grid.Down, Order = grid.Order,
+                Size = fine, Cell = grid.Cell, Channel = channel, Line = world.Line, Plan = plan, Rain = grid.Rain, Basin = basin, Ground = grid.Height, Filled = grid.Filled, Flow = grid.Flow, Down = grid.Down, Order = grid.Order,
                 Height = world.Height, Water = world.Water, River = world.River,
             }.Schedule().Complete();
+            basin.Dispose();
             world.Flow.CopyFrom(grid.Flow);
             world.Down.CopyFrom(grid.Down);
             Mark("água");
@@ -122,6 +130,11 @@ namespace Hearth.Voxels.Geo
                 Plan = plan, Size = fine, Cell = grid.Cell, Height = world.Height, Water = world.Water, River = world.River, Flow = world.Flow,
                 Temperature = world.Temperature, Humidity = world.Humidity, Biome = world.Biome, Place = world.Place,
             }.Schedule().Complete();
+            new CoverJob
+            {
+                Plan = plan, Size = fine, Cell = grid.Cell, Height = world.Height, Water = world.Water, Humidity = world.Humidity, Temperature = world.Temperature,
+                Biome = world.Biome, Place = world.Place, Woods = world.Woods, Rock = world.Rock,
+            }.Schedule(n, 256).Complete();
             Mark("lugares");
             grid.Dispose();
             world.Times = times;
