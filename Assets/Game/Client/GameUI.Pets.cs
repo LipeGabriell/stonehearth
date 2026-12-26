@@ -26,15 +26,26 @@ namespace Hearth.Client
         {
             int today = em.GetComponentData<WorldTime>(Colony.Ensure(em)).Day;
             Pets.Of(em, villager.Id, s_petList);
-            foreach (Entity pet in s_petList)
+            // Um chip só: com vários (os lobos do Caçador), a ficha de um leva às dos outros.
+            PetSpecies own = null;
+            if (s_petList.Count > 0)
             {
-                WildAnimal a = em.GetComponentData<WildAnimal>(pet);
-                PetSpecies s = Pets.SpeciesOf(a);
-                Entity target = pet;
-                bool hungry = Pets.Hungry(a, today);
-                VisualElement chip = Cozy.Chip(Pets.NameOf(a), hungry ? Cozy.ChipKind.Alarm : Cozy.ChipKind.Outline, "icons/coelho", Cozy.Creme);
-                string hunt = Pets.HuntLine(s, Pets.Count(em, villager.Id, s.Id));
-                chip.tooltip = $"{Pets.StateWord(em, a, today)}.\n{Gives(s)}{(hunt != null ? "\n" + hunt : "")}";
+                Entity target = s_petList[0];
+                bool hungry = false;
+                var lines = new List<string>();
+                foreach (Entity pet in s_petList)
+                {
+                    WildAnimal a = em.GetComponentData<WildAnimal>(pet);
+                    own = Pets.SpeciesOf(a);
+                    if (Pets.Hungry(a, today)) { hungry = true; target = pet; }
+                    lines.Add($"{Pets.NameOf(a)}: {Pets.StateWord(em, a, today)}.");
+                }
+                lines.Add(Gives(own));
+                string hunt = Pets.HuntLine(own, s_petList.Count);
+                if (hunt != null) lines.Add(hunt);
+                string label = s_petList.Count == 1 ? Pets.NameOf(em.GetComponentData<WildAnimal>(target)) : $"{s_petList.Count} mascotes";
+                VisualElement chip = Cozy.Chip(label, hungry ? Cozy.ChipKind.Alarm : Cozy.ChipKind.Outline, "icons/coelho", Cozy.Creme);
+                chip.tooltip = string.Join("\n", lines);
                 chip.RegisterCallback<ClickEvent>(_ => OpenWildAnimal(target));
                 action(chip);
             }
@@ -57,6 +68,8 @@ namespace Hearth.Client
             {
                 if (!s.On) continue;
                 if (s.Adopter == PetAdopter.Trapper && villager.Profession != Profession.Trapper) continue;
+                // Quem já tem mascote só vê o botão se ainda cabe outro da mesma espécie.
+                if (own != null && (own != s || s_petList.Count >= s.PerOwner)) continue;
                 string why = Pets.AdoptBlocked(em, self, s.Id, out _);
                 // Só a espécie à vista; e, sem nenhuma, o motivo de uma (a primeira) para não sumir o botão.
                 if (s.Id != PetSpeciesId.Rabbit && !InSight(em, self, s)) continue;
@@ -84,6 +97,13 @@ namespace Hearth.Client
             return false;
         }
 
+        static Label PetLine(string text, Color color)
+        {
+            Label line = Cozy.Txt(text, 13f, color, wrap: true);
+            line.style.marginTop = 6;
+            return line;
+        }
+
         /// <summary>A ficha do bicho quando ele é mascote.</summary>
         void PetWindow(Entity target, WildAnimal a)
         {
@@ -96,28 +116,44 @@ namespace Hearth.Client
             if (owner != Entity.Null && em.Exists(owner))
             {
                 Entity who = owner;
-                Button ownerButton = Cozy.Btn(em.GetComponentData<Hearth.Village.Villager>(owner).Name.ToString(), () => OpenSheet(who), Cozy.BtnKind.Ghost, small: true);
+                Button ownerButton = Cozy.Btn($"Mascote de {em.GetComponentData<Hearth.Village.Villager>(owner).Name}", () => OpenSheet(who), Cozy.BtnKind.Ghost, small: true);
                 Add(ownerButton);
             }
             if (s != null)
             {
                 int days = Pets.DaysToEat(a, today);
                 string food = s.Food == PetFood.Meat ? "carne" : "comida vegetal";
-                if (!hungry) Add(Cozy.Txt($"Come {food} e precisa comer de novo {(days == 1 ? "amanhã" : $"em {days} dias")}.", 13f, Cozy.Creme, wrap: true));
+                if (!hungry) Add(PetLine($"Come {food} e precisa comer de novo {(days == 1 ? "amanhã" : $"em {days} dias")}.", Cozy.Creme));
                 else
                 {
                     bool stock = Pets.FoodIn(s, Settlements.Stock(em, owner != Entity.Null && em.Exists(owner) ? Lives.HomeEntity(em, owner) : Colony.Ensure(em)), out _);
                     int left = s.EatEveryDays + PetRules.LeaveAfterDays - (today - a.FedDay);
-                    Add(Cozy.Txt(stock ? $"Vai embora em {left} {(left == 1 ? "dia" : "dias")} se não comer {food}." : $"{Pets.NoFood(s)} Vai embora em {left} {(left == 1 ? "dia" : "dias")}.", 13f, Cozy.Telha, wrap: true));
+                    Add(PetLine(stock ? $"Vai embora em {left} {(left == 1 ? "dia" : "dias")} se não comer {food}." : $"{Pets.NoFood(s)} Vai embora em {left} {(left == 1 ? "dia" : "dias")}.", Cozy.Telha));
                 }
             }
             if (s != null)
             {
-                Add(Cozy.Txt(Gives(s), 13f, Cozy.Creme, wrap: true));
+                Add(PetLine(Gives(s), Cozy.Creme));
                 string hunt = Pets.HuntLine(s, a.KeeperId != 0 ? Pets.Count(em, a.KeeperId, s.Id) : 1);
-                if (hunt != null) Add(Cozy.Txt(hunt, 13f, Cozy.Creme, wrap: true));
+                if (hunt != null) Add(PetLine(hunt, Cozy.Creme));
             }
-            Add(Cozy.Text($"Vida  {Mathf.CeilToInt(a.Health)}/{a.MaxHealth:0}", 14f, Cozy.Creme));
+            // Os outros mascotes do mesmo dono.
+            Pets.Of(em, a.KeeperId, s_petList);
+            if (s_petList.Count > 1)
+            {
+                VisualElement others = Cozy.Row(6);
+                others.style.marginTop = 8;
+                foreach (Entity other in s_petList)
+                {
+                    if (other == target) continue;
+                    Entity next = other;
+                    others.Add(Cozy.Btn(Pets.NameOf(em.GetComponentData<WildAnimal>(other)), () => OpenWildAnimal(next), Cozy.BtnKind.Ghost, small: true));
+                }
+                Add(others);
+            }
+            Label life = Cozy.Text($"Vida  {Mathf.CeilToInt(a.Health)}/{a.MaxHealth:0}", 14f, Cozy.Creme);
+            life.style.marginTop = 8;
+            Add(life);
             Add(Cozy.Meter(a.Health / Mathf.Max(1f, a.MaxHealth), Cozy.Mel, 8f, 180f));
             Button release = Cozy.Button("Soltar", () => { Pets.Release(Em, target); CloseWindow(); }, Cozy.CreamDark, 14f);
             release.style.marginTop = 10;
@@ -130,16 +166,16 @@ namespace Hearth.Client
             PetSpecies s = PetRules.For(a);
             if (s == null || a.Tamed || a.Taming || a.Marked) return;
             string why = Pets.AdopterFor(Em, target, out Entity adopter);
-            Button adopt = Cozy.Button(adopter != Entity.Null ? $"Adotar com {Em.GetComponentData<Hearth.Village.Villager>(adopter).Name}" : "Adotar", () =>
+            Button adopt = Cozy.Button(adopter != Entity.Null ? $"Mandar {Em.GetComponentData<Hearth.Village.Villager>(adopter).Name} adotar" : "Adotar", () =>
             {
                 if (!Pets.RequestAdoptOf(Em, target, out string blocked) && ToolController.Instance != null)
                     ToolController.Instance.Message = blocked;
                 RenderWindow();
             }, Cozy.Honey, 14f);
             adopt.SetEnabled(why == null);
-            adopt.tooltip = why ?? $"Gasta {Pets.FoodName(s)} do estoque.";
             adopt.style.marginTop = 6;
             Add(adopt);
+            Add(PetLine(why ?? $"Gasta {Pets.FoodName(s)} do estoque.", Cozy.CremeSuave));
         }
     }
 }
