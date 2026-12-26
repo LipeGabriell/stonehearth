@@ -19,7 +19,7 @@ Ele aprovou as seis recomendações ("Pode seguir").
 | 5 | O que o Salão dos Sete dá, com as sete peças expostas juntas? | Humor +6 para todos, 300 pontos no nível da vila, viajantes duas vezes mais frequentes e lutadores que aprendem 25% mais rápido. Nada que feche a vila aos ataques. | Sim. |
 | 6 | Os nomes dos senhores podem ser estes? Ira: Gorrak. Inveja: Ishka. Soberba: Hadrak. Gula: Brumgar. Luxúria: Selith. Avareza: Tarkun. Preguiça: Dromo. | Sim. São nomes inventados, iguais em todo mundo. | Sim. |
 
-**Também em 26/12, dele:** o acampamento de frente fica mais longe da vila. Passa de uns 74 blocos do estandarte para uns 110, nunca menos de 95, com os prazos e as patrulhas acertados para a caminhada maior. Entra com o lote 1.
+**Também em 26/12, dele:** o acampamento de frente fica mais longe da vila. Passa de uns 74 blocos do estandarte para uns 170, nunca menos de 150 (número dele), com os prazos e as patrulhas acertados para a caminhada maior. Entra com o lote 1.
 
 ---
 
@@ -40,7 +40,7 @@ Hoje existe um acampamento orc sem dono. Ele passa a ser de um **clã**, e o cl�
 | --- | --- |
 | **Clã** | Um dos sete povos. Tem lar, acampamentos, líderes e relação com os outros clãs. |
 | **Lar** | O acampamento principal do clã, no bioma dele. Só o lar vira cidadela. |
-| **Acampamento de frente** | O único acampamento a menos de 150 blocos do estandarte. É o de H1-1. |
+| **Acampamento de frente** | O único acampamento a menos de 230 blocos do estandarte. É o de H1-1. |
 | **Patente** | Batedor, guerreiro, veterano, elite, capitão, chefe de guerra, senhor da guerra. Dá porte, vida e experiência. |
 | **Classe** | Dá arma e comportamento. Um arqueiro pode ser guerreiro ou veterano. |
 | **Líder** | O orc de maior patente do acampamento, de capitão para cima. |
@@ -122,7 +122,7 @@ A lista do que supõe um clã só já está em `MECANICAS.md` ("O que ainda sup�
 
 - Cada clã nasce com o lar no tamanho **estabelecido**, 10 guerreiros e suprimento 75.
 - O clã cujo lar tem a caminhada mais curta até o estandarte recebe também o **acampamento de frente**, no lugar que `FindSite` escolhe hoje, pequeno, com 4 guerreiros, suprimento 60 e alerta 40.
-- Existe **um acampamento de frente por vez**. Nenhum outro acampamento nasce a menos de 150 blocos do estandarte.
+- Existe **um acampamento de frente por vez**. Nenhum outro acampamento nasce a menos de 230 blocos do estandarte.
 - Ir cedo ao lar de um clã é possível. Lá há veteranos desde o primeiro dia.
 
 ### 4.4 O que o jogador sabe
