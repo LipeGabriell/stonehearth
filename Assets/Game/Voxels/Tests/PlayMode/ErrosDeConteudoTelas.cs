@@ -200,7 +200,7 @@ namespace Hearth.Voxels.Tests
             em.SetComponentData(Colony.Ensure(em), time);
             for (int i = 0; i < 30; i++) yield return null;
             bool lit = false;
-            foreach (Light l in Object.FindObjectsByType<Light>(FindObjectsInactive.Exclude))
+            foreach (Light l in Resources.FindObjectsOfTypeAll<Light>()) // as luzes do jogo são DontSave: a busca comum não as vê
                 lit |= l.type == LightType.Point && l.enabled && l.intensity > 0.3f && Vector3.Distance(l.transform.position, new Vector3(spot.x + 0.5f, spot.y + 1.2f, spot.z + 0.5f)) < 1.5f;
             if (!lit) wrong.Add("E8: o lampião de cristal não acende luz na tela");
             yield return Capture("lampiao-de-cristal.png");
