@@ -294,7 +294,8 @@ namespace Hearth.Village
             using (var q = em.CreateEntityQuery(ComponentType.ReadOnly<Raider>()))
             using (var all = q.ToEntityArray(Allocator.Temp))
                 foreach (Entity e in all)
-                    if (OrcCamps.Same(em, em.GetComponentData<Raider>(e).CampId, campId) && !em.HasComponent<NeighbourSoldier>(e))
+                    if (OrcCamps.Same(em, em.GetComponentData<Raider>(e).CampId, campId) && !em.HasComponent<NeighbourSoldier>(e)
+                        && !(em.HasComponent<EventOrc>(e) && Migration.OfClan(em.GetComponentData<EventOrc>(e).Kind))) // o clã em viagem não é dele
                     if (everyone || em.HasComponent<OrcPatrol>(e) || em.HasComponent<OrcScout>(e) || em.HasComponent<RoadBand>(e)) orcs.Add(e);
             var one = new List<Entity>(1);
             foreach (Entity e in orcs)

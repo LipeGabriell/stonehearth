@@ -90,7 +90,7 @@ namespace Hearth.Village
         public static int IdOf(EntityManager em, int id) => id != 0 ? id : FrontCamp(em).CampId;
 
         /// <summary>São do mesmo acampamento (zero é o de frente)?</summary>
-        public static bool Same(EntityManager em, int a, int b) => a == b || IdOf(em, a) == IdOf(em, b);
+        public static bool Same(EntityManager em, int a, int b) => a == b || ((a == 0 || b == 0) && IdOf(em, a) == IdOf(em, b));
 
         /// <summary>O acampamento erguido em cuja roda está uma célula.</summary>
         public static bool At(EntityManager em, int2 at, float beyond, out Entity entity, out OrcCamp camp)
@@ -197,7 +197,7 @@ namespace Hearth.Village
             foreach (Entity e in all)
             {
                 Raider r = em.GetComponentData<Raider>(e);
-                if (!Same(em, r.CampId, fallen.CampId) || em.HasComponent<EventOrc>(e) || em.HasComponent<TownRaider>(e)) continue;
+                if (!Same(em, r.CampId, fallen.CampId) || em.HasComponent<EventOrc>(e) || em.HasComponent<TownRaider>(e) || em.HasComponent<NeighbourSoldier>(e)) continue;
                 if (em.HasComponent<OrcPatrol>(e)) em.RemoveComponent<OrcPatrol>(e);
                 if (em.HasComponent<OrcScout>(e)) em.RemoveComponent<OrcScout>(e);
                 if (em.HasComponent<OrcGarrison>(e)) em.RemoveComponent<OrcGarrison>(e);

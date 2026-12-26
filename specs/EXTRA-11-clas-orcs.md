@@ -970,6 +970,8 @@ A EXTRA-9 deixou estas para cá. Nenhuma vale no Pacífico.
 
 Cada lote é um commit testado e jogável. Os lotes 1 a 6 usam o combate de hoje. Do 7 em diante, dependem da **fase 6 da BASE-5** (orcs em ficha).
 
+**Estado em 26/12:** lotes 1 e 2 feitos (`Clans.cs`, `OrcCampRegistry.cs`, `OrcCampFar.cs`, `OrcCampSave.cs`). Diferenças para a 5.3: o aviso de ataque, o bando ao posto e os trechos de estrada conhecidos ficaram na colônia, com o `CampId` de quem é, porque nas fases 1 e 2 sai um bando por vez no mundo. Até o lote 3, o de frente é da Presa Rubra em todo mundo.
+
 | Lote | O que entra | Depende de | O que se joga | Aceite |
 | ---: | --- | --- | --- | --- |
 | 1 | O acampamento vira entidade com `CampId` e clã. Regras iguais às de hoje | | Igual, com o nome e a cor do clã na faixa de Defesa | 1 |
