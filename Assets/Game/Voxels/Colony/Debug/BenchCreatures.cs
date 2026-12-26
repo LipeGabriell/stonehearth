@@ -64,7 +64,7 @@ namespace Hearth.Village
 
         public static void Register()
         {
-            DebugBench.Register(F, "criar", "tipo=lobo [n=1] [em=aqui] [vida=]", "Cria criaturas: " + string.Join(", ", Kinds.Keys) + ". (dragão: comando dragao)", Create);
+            DebugBench.Register(F, "criar", "tipo=lobo [n=1] [em=aqui] [vida=] | ficha=javali-rei [n=1] [camadas=] [em=aqui]", "Cria um lutador das fichas de combate (ficha=), ou criaturas: " + string.Join(", ", Kinds.Keys) + ". (dragão: comando dragao)", Create);
             DebugBench.Register(F, "orcs atacar", "[n=6] [em=vila] [de=norte] [dist=45]", "N orcs (misto: saqueador, escalador, sequestrador, chefe) chegando à vila pelo lado dado.", c => VillageAttack(c));
             DebugBench.Register(F, "orcs acampamento", "[em=aqui]", "Funda o acampamento orc no ponto (se ainda não há um). Precisa do chão carregado para erguer.", Camp);
             DebugBench.Register(F, "orcs patrulha", "", "A patrulha do acampamento sai agora.", Patrol);
@@ -86,6 +86,7 @@ namespace Hearth.Village
 
         static string Create(BenchCall c)
         {
+            if (c.Has("ficha")) return Hearth.Fighting.CombatBench.Create(c); // BASE-5
             string name = c.Word("tipo", "lobo");
             Kind k = c.Pick("tipo", name, Kinds);
             int n = math.clamp(c.Int("n", 1), 1, 60);

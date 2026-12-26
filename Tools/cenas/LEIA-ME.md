@@ -59,7 +59,7 @@ Para deslocar a posição, use `de=norte|sul|leste|oeste|nordeste... dist=40`. C
 
 ## Comandos
 
-Há 72 comandos em 7 famílias. A ajuda completa sai de `ajuda`.
+Há 83 comandos em 8 famílias. A ajuda completa sai de `ajuda`.
 
 **tempo** (9):
 
@@ -146,6 +146,23 @@ Há 72 comandos em 7 famílias. A ajuda completa sai de `ajuda`.
 - `enviar expedicao [quem=] [de=norte]`: precisa de um cartógrafo.
 - `enviar caravana [vila=1]`
 - `enviar assalto [objetivo=cativos|saque|deposito|totem|estandarte] [quem=lutadores] [n=6]`
+
+**combate** (11), para as fichas de combate (`Assets/StreamingAssets/Fichas/combate/`, BASE-5):
+
+- `fichas [filtro=]`: lista as carregadas.
+- `fichas conferir`: erros e avisos com arquivo, linha e id, sem trocar nada.
+- `fichas recarregar`: confere e troca com o jogo aberto. Com erro, ficam as que estavam.
+- `ficha id=javali-rei`: a ficha final, com a herança resolvida e a linha de onde veio cada valor.
+- `criar ficha=javali-rei [n=1] [camadas=patente.veterano-de-teste] [em=]`: qualquer lutador de ficha (é o mesmo `criar` das criaturas).
+- `golpe id=javali-rei.investida [quem=perto] [em=]`: ele usa o golpe agora, com o aviso. Qualquer lutador de ficha pode usar qualquer golpe.
+- `golpes livres [sim|nao]`: sem recarga nem distância.
+- `fase id=ferido [quem=]`
+- `estado id=veneno-de-aranha [em=perto] [seg=]`: em um lutador de ficha ou num aldeão (`estado` sozinho continua sendo o resumo da vila).
+- `duelo a=guarda b=javali-de-musgo [na=10] [nb=14] [n=20]`: luta sem desenho, num mundo à parte. Vale ficha, ou guarda, arqueiro e cavaleiro no lado `a`.
+- `conta de=javali-rei em=1 [golpe=]`: a conta aberta, passo por passo.
+- `perigo`: as áreas marcadas agora e a saída de quem está dentro. `perigo mostrar sim` as desenha em cubos verdes.
+
+O boneco de treino (`criar ficha=boneco`) não anda nem ataca, e traz um golpe de cada forma: `boneco.soco`, `boneco.flecha`, `boneco.pedra`, `boneco.cone`, `boneco.circulo`, `boneco.chuva` e `boneco.linha`.
 
 **leitura** (6), nenhum marca o mundo:
 

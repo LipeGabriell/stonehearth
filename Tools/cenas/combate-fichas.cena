@@ -1,0 +1,68 @@
+# BASE-5: cada forma de aviso das fichas de combate, com o boneco de treino e o javali-rei. Só a bancada cria os dois.
+mundo semente=12345
+vila aldeoes=4 comida=60
+hora h=11
+clima tipo=limpo
+carregar em=vila de=leste dist=34 raio=3
+esperar carregar
+criar ficha=boneco em=vila de=leste dist=30 livre=sim lado=13
+camera olhar=ultimo distancia=26 giro=30 inclinacao=48
+esperar 3s
+golpe id=boneco.circulo quem=boneco
+esperar 1s
+capturar aviso-circulo.png ui=nao
+esperar 3s
+golpe id=boneco.cone quem=boneco em=ultimo de=leste dist=6
+esperar 1s
+capturar aviso-cone.png ui=nao
+esperar 1.3s
+capturar acerto-cone.png ui=nao
+esperar 2s
+golpe id=boneco.linha quem=boneco em=ultimo de=norte dist=5
+esperar 1s
+capturar aviso-linha.png ui=nao
+esperar 2.5s
+capturar area-no-chao.png ui=nao
+esperar 1s
+golpe id=boneco.chuva quem=boneco em=ultimo de=oeste dist=6
+esperar 1.5s
+capturar aviso-varios-circulos.png ui=nao
+esperar 3s
+golpe id=boneco.pedra quem=boneco em=ultimo de=leste dist=9
+esperar 1s
+capturar aviso-pedra.png ui=nao
+esperar 0.9s
+capturar pedra-no-ar.png ui=nao
+esperar 3s
+golpe id=boneco.flecha quem=boneco em=ultimo de=leste dist=9
+esperar 0.15s
+capturar flecha.png ui=nao
+# As saídas: quatro aldeões dentro de um círculo marcado.
+aldeoes n=4 em=ultimo de=leste dist=3
+perigo mostrar sim
+criar ficha=javali-de-musgo em=ultimo de=norte dist=4
+golpe id=boneco.circulo quem=javali-de-musgo em=ultimo
+esperar 0.8s
+perigo
+capturar saidas.png ui=nao
+perigo mostrar nao
+esperar 4s
+# O javali-rei contra os guardas.
+aldeoes n=6 oficio=guarda nivel=2 em=ultimo de=sul dist=3
+criar ficha=javali-rei em=ultimo de=leste dist=9
+camera olhar=ultimo distancia=20 giro=20 inclinacao=42
+golpe id=javali-rei.investida quem=javali-rei em=ultimo de=oeste dist=8
+esperar 1s
+capturar aviso-investida.png ui=nao
+esperar 1.2s
+capturar investida.png ui=nao
+esperar 2s
+estado id=queimadura em=javali-rei seg=6
+esperar 1s
+capturar em-chamas.png ui=nao
+fase id=ferido quem=javali-rei
+esperar 2.5s
+capturar chamado.png
+conta de=javali-rei em=1
+duelo a=guarda na=10 b=javali-de-musgo nb=14 n=2
+despejar estado.txt

@@ -16,7 +16,7 @@ namespace Hearth.Village
 
         public static void Register()
         {
-            DebugBench.Register(F, "estado", "", "Resumo: dia, hora, clima, aldeões, orcs, eventos, dragão.", c => Summary(c), changes: false);
+            DebugBench.Register(F, "estado", "| id=veneno-de-aranha [em=perto] [seg=]", "Resumo: dia, hora, clima, aldeões, orcs, eventos, dragão. Com id=, põe um estado de luta em alguém: em= perto (o lutador de ficha mais perto), uma ficha ou o nome de um aldeão.", c => c.Has("id") ? Hearth.Fighting.CombatBench.State(c) : Summary(c), changes: false);
             DebugBench.Register(F, "estoque", "", "O que a vila tem (itens com quantidade).", c => Stock(c), changes: false);
             DebugBench.Register(F, "aldeao", "[quem=todos]", "Cada aldeão: ofício, XP, necessidades, doença, onde está, o que faz.", c => People(c), changes: false);
             DebugBench.Register(F, "criaturas", "[em=vila] [raio=80]", "As criaturas num raio, por tipo, com vida e posição.", c => Creatures(c), changes: false);

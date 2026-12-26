@@ -111,6 +111,7 @@ namespace Hearth.Village
             BenchTime.Register();
             BenchVillage.Register();
             BenchCreatures.Register();
+            Hearth.Fighting.CombatBench.Register();
             BenchWorldCommands.Register();
             BenchSystems.Register();
             BenchRead.Register();
