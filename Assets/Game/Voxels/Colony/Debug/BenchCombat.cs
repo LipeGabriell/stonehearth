@@ -236,7 +236,8 @@ namespace Hearth.Fighting
             return $"{na} {a} contra {nb} {b}, {n} lutas: {a} venceu {r.WinsA}, {b} venceu {r.WinsB}{(r.Draws > 0 ? $", {r.Draws} sem fim em 5 minutos" : "")}. Em média {N(r.Seconds)} s, e quem venceu ficou com {r.LifeLeft * 100f:0}% da vida ({clock.Elapsed.TotalSeconds:0.0} s para calcular).";
         }
 
-        /// <summary>Luta sem desenho nem terreno, com o mesmo CombatSystem do jogo, num mundo à parte.</summary>
+        /// <summary>Luta sem desenho nem terreno, com o mesmo CombatSystem do jogo, num mundo à parte. O relógio anda
+        /// como no jogo em 1× (dois segundos do dia por segundo), porque avisos, recargas e estados contam por ele.</summary>
         public static DuelResult Fight(string a, int na, string b, int nb, int times, float dt = 1f / 30f)
         {
             var result = new DuelResult();
@@ -245,7 +246,7 @@ namespace Hearth.Fighting
                 using var world = new World("Duelo");
                 EntityManager em = world.EntityManager;
                 Entity colony = Colony.Ensure(em);
-                Colony.SetClock(em, new ColonyClock { FixedDeltaTime = dt, TimeScale = 1f });
+                Colony.SetClock(em, new ColonyClock { FixedDeltaTime = dt, TimeScale = 1f, CalendarRate = WorldTime.DefaultCalendarRate });
                 CombatSystem combat = world.CreateSystemManaged<CombatSystem>();
                 Entity w = CombatFighters.World(em);
                 // O sorteio de cada luta sai do número de quem luta: outra luta, outros números.
@@ -259,7 +260,7 @@ namespace Hearth.Fighting
                 for (; time < 300.0; time += dt)
                 {
                     combat.Update();
-                    em.SetComponentData(colony, new WorldTime { Seconds = 1000.0 + time + dt });
+                    em.SetComponentData(colony, new WorldTime { Seconds = 1000.0 + (time + dt) * WorldTime.DefaultCalendarRate });
                     leftA = Life(em, sideA);
                     leftB = Life(em, sideB);
                     if (leftA <= 0f || leftB <= 0f) break;
@@ -400,7 +401,7 @@ namespace Hearth.Fighting
             CombatSystem combat = c.Em.World.GetExistingSystemManaged<CombatSystem>();
             if (combat == null) throw new BenchError("Este mundo não tem o sistema de combate das fichas.");
             if (combat.Dangers.Length == 0) return "Nenhuma área marcada agora.";
-            var sb = new StringBuilder($"{combat.Dangers.Length} área(s) marcada(s):");
+            var sb = new StringBuilder($"Áreas marcadas: {combat.Dangers.Length}");
             foreach (DangerArea a in combat.Dangers)
                 sb.Append($"\n  {CombatSheets.Name(CombatSheets.Strike, a.Strike)} de {a.Owner} ({Sheets.IdOf(CombatSheets.Side, a.Side)}), em {math.round(a.Area.At)}, cai em {N((float)(a.Lands - c.Now))} s");
             var who = new List<Entity>();

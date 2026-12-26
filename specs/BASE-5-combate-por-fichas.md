@@ -231,7 +231,7 @@ Fichas/combate/
 
 ### 3.3 A ficha por dentro
 
-Obrigatórios: `id`, `nome`, `lado`, `vida`, `defesa` e `golpes` (a lista pode ser vazia). O resto tem padrão escrito no `LEIA-ME.md`. Distâncias em blocos, tempos em segundos de jogo.
+Obrigatórios: `id`, `nome`, `lado`, `vida`, `defesa` e `golpes` (a lista pode ser vazia). O resto tem padrão escrito no `LEIA-ME.md`. Distâncias em blocos, tempos em segundos do relógio do jogo (`WorldTime`). Em 1× esse relógio anda dois segundos por segundo real: um aviso de 2 s dura 1 s na tela, como já é com o aviso do dragão. O passo e o golpe contínuo contam pelo quadro, também como hoje.
 
 O Rubro, com o mergulho completo (os outros golpes abreviados):
 

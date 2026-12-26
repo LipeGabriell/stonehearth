@@ -116,7 +116,12 @@ namespace Hearth.Client
             {
                 StateBlob s = CombatSheets.Blob.Value.States[states[i].State];
                 var top = (Vector3)b.Position + Vector3.up * (1.9f * size);
-                if (s.Element == Element.Fire) CubeFx.Fire((Vector3)b.Position + Vector3.up * 0.8f * size, 0.45f * size, t, seed, 8, 3);
+                if (s.Element == Element.Fire)
+                {
+                    // Três chamas ao longo do lombo: uma só, no meio, ficava dentro do corpo.
+                    var along = new Vector3(Mathf.Sin(b.Heading), 0f, Mathf.Cos(b.Heading)) * (b.Radius * 0.9f);
+                    for (int k = -1; k <= 1; k++) CubeFx.Fire((Vector3)b.Position + along * k + Vector3.up * 0.95f * size, 0.6f * size, t, seed + k, 9, 3);
+                }
                 else if (s.Element == Element.Poison) Burst("veneno", b.Position + new float3(0f, 1.2f * size, 0f), t, seed, 0.6f, 0.3f);
                 else if (s.Stops)
                     for (int k = 0; k < 4; k++) { float a = t * 4f + k * Mathf.PI / 2f; CubeFx.Add(top + new Vector3(Mathf.Cos(a) * 0.5f, 0.1f * (k & 1), Mathf.Sin(a) * 0.5f), 0.14f, CubeFx.LegendSteps[k % CubeFx.LegendSteps.Length], true); }
@@ -181,8 +186,8 @@ namespace Hearth.Client
                     int3 c = cells[i].Cell;
                     if (math.distance((float3)c, eye) > DrawReach || ViewSlice.HidesThingAt(c.y)) continue;
                     var foot = new Vector3(c.x + 0.5f, c.y, c.z + 0.5f);
-                    if (particle == "fogo" && flames < Flames && (c.x + c.z) % 2 == 0) { CubeFx.Fire(foot, 0.6f, t, c.x * 31 + c.z * 7, 10, 4); flames++; }
-                    else if (particle == "fogo") CubeFx.Add(foot + Vector3.up * 0.06f, 0.5f, CubeFx.EmberSteps[(c.x + c.z) & 3], true);
+                    if (particle == "fogo" && flames < Flames) { CubeFx.Fire(foot, 0.7f, t, c.x * 31 + c.z * 7, 10, 4); flames++; }
+                    else if (particle == "fogo") CubeFx.Add(foot + Vector3.up * 0.06f, 0.3f, CubeFx.EmberSteps[(c.x + c.z) & 3], true);
                     else Burst(particle, foot, t, c.x * 31 + c.z * 7, 0.8f, 0.4f);
                 }
             }
