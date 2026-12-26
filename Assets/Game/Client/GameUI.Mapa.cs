@@ -19,7 +19,9 @@ namespace Hearth.Client
     /// </summary>
     public partial class GameUI
     {
-        const int MapaLargura = 660, MapaAltura = 460;
+        const int MapaLargura = 700, MapaAltura = 400;
+        /// <summary>A largura da janela da Cidade na aba Mapa: o mapa, a ficha ao lado e as margens.</summary>
+        const int MapaJanela = 1120;
         const float MapaPino = 24f, MapaLado = 330f;
         /// <summary>As escalas pintadas, em blocos por ponto da tela, da mais afastada à mais perto (na última, cada
         /// célula de 4 blocos tem 2 pontos). Só valem as mais perto que a grade de regiões deste mundo.</summary>
@@ -86,7 +88,7 @@ namespace Hearth.Client
             Cozy.StyleScroll(lado);
             lado.style.width = MapaLado;
             lado.style.marginLeft = 14;
-            lado.style.maxHeight = MapaAltura + 50;
+            lado.style.maxHeight = MapaAltura + 46;
             if (_mapaEscolha.HasValue && MarcaAtual(_mapaEscolha.Value, out MapPin atual)) CartaoDaMarca(lado, atual);
             else
             {
@@ -155,11 +157,15 @@ namespace Hearth.Client
             n.tooltip = "Norte para cima";
             n.style.marginRight = 10;
             linha.Add(n);
-            Button menos = Cozy.Btn("", () => MapaZoom(-1, _mapaCentro), Cozy.BtnKind.Secondary, "icons/menos", small: true);
-            Button mais = Cozy.Btn("", () => MapaZoom(1, _mapaCentro), Cozy.BtnKind.Secondary, "icons/mais", small: true);
+            Button menos = Cozy.Btn("", () => MapaZoom(-1, _mapaCentro), Cozy.BtnKind.Secondary, small: true);
+            Button mais = Cozy.Btn("", () => MapaZoom(1, _mapaCentro), Cozy.BtnKind.Secondary, small: true);
+            menos.Add(Sinal(false));
+            mais.Add(Sinal(true));
             BlocosNoZoom(_mapaZoom, TamanhoDoMundo(), out int graus);
             menos.SetEnabled(_mapaZoom > 0);
             mais.SetEnabled(_mapaZoom < graus);
+            if (_mapaZoom <= 0) menos.style.opacity = 0.5f;
+            if (_mapaZoom >= graus) mais.style.opacity = 0.5f;
             menos.tooltip = "Afastar";
             mais.tooltip = "Aproximar";
             mais.name = "mapa-aproximar";

@@ -46,6 +46,8 @@ namespace Hearth.Client
         /// <summary>Medidas: milissegundos somados do mapa (minimapa, pinos, ficha do grupo), e quantos quadros.</summary>
         public static double MapaMs;
         public static int MapaQuadros;
+        public static readonly double[] MapaPartes = new double[4];
+        static double Ms(long desde) => (System.Diagnostics.Stopwatch.GetTimestamp() - desde) * 1000.0 / System.Diagnostics.Stopwatch.Frequency;
 
         /// <summary>Testes e capturas: o painel, e o que ele mostra agora.</summary>
         public VisualElement Minimapa => _mini;
@@ -84,7 +86,7 @@ namespace Hearth.Client
             _miniNome.style.textOverflow = TextOverflow.Ellipsis;
             _miniNome.style.whiteSpace = WhiteSpace.NoWrap;
             cabecalho.Add(_miniNome);
-            _miniBotao = Cozy.Btn("", RecolherMinimapa, Cozy.BtnKind.Ghost, "icons/menos", small: true);
+            _miniBotao = Cozy.Btn("", RecolherMinimapa, Cozy.BtnKind.Ghost, small: true);
             _miniBotao.name = "minimapa-recolher";
             _miniBotao.style.width = _miniBotao.style.height = 24;
             cabecalho.Add(_miniBotao);
@@ -115,6 +117,27 @@ namespace Hearth.Client
             _mini.Add(_miniVista);
             _hud.Add(_mini);
             MostrarMinimapa();
+        }
+
+        /// <summary>O sinal de menos ou de mais, desenhado (os ícones do atlas são o vermelho de tirar e o verde de pôr).</summary>
+        static VisualElement Sinal(bool mais)
+        {
+            var sinal = new VisualElement { pickingMode = PickingMode.Ignore };
+            sinal.style.width = sinal.style.height = 12;
+            void Barra(float x, float y, float w, float h)
+            {
+                var b = new VisualElement { pickingMode = PickingMode.Ignore };
+                b.style.position = Position.Absolute;
+                b.style.left = x;
+                b.style.top = y;
+                b.style.width = w;
+                b.style.height = h;
+                b.style.backgroundColor = Cozy.Creme;
+                sinal.Add(b);
+            }
+            Barra(0f, 4f, 12f, 4f);
+            if (mais) Barra(4f, 0f, 4f, 12f);
+            return sinal;
         }
 
         static VisualElement Camada(VisualElement em)
@@ -162,7 +185,7 @@ namespace Hearth.Client
             bool aberto = GameSettings.MiniOpen;
             _miniVista.style.display = aberto ? DisplayStyle.Flex : DisplayStyle.None;
             _miniBotao.Clear();
-            _miniBotao.Add(Cozy.Icon(aberto ? "icons/menos" : "icons/mais", Cozy.Creme, 16f));
+            _miniBotao.Add(Sinal(!aberto));
             _miniEm = new int2(int.MinValue);
             _marcasEm = 0f;
         }
@@ -212,6 +235,7 @@ namespace Hearth.Client
                 if (MapaGrandeAberto) PorPinosDoMapa();
                 RefreshGrupo();
                 LugarDoMinimapa();
+                MapaPartes[0] += Ms(comeco);
             }
             UpdateMinimapa();
             MapaMs += (System.Diagnostics.Stopwatch.GetTimestamp() - comeco) * 1000.0 / System.Diagnostics.Stopwatch.Frequency;
@@ -225,7 +249,9 @@ namespace Hearth.Client
             if (Time.unscaledTime >= _miniLugarEm || _miniLugarEm > Time.unscaledTime + 1f)
             {
                 _miniLugarEm = Time.unscaledTime + 0.5f;
+                long t0 = System.Diagnostics.Stopwatch.GetTimestamp();
                 string lugar = LugarDaCamera(rig);
+                MapaPartes[1] += Ms(t0);
                 if (_miniNome.text != lugar) _miniNome.text = lugar;
             }
             if (!GameSettings.MiniOpen) return;
@@ -248,7 +274,10 @@ namespace Hearth.Client
                 _miniEm = em;
                 _miniBlocos = blocos;
                 _miniOrigem = (float2)em - (MiniLado * 0.5f + folga) * blocos;
+                long t1 = System.Diagnostics.Stopwatch.GetTimestamp();
                 if (_miniImagem.Pintar(pintura, _miniOrigem, blocos)) _miniVersao = pintura.Version;
+                MapaPartes[2] += Ms(t1);
+                MapaPartes[3]++;
                 _miniPinturaEm = Time.unscaledTime + MapRules.PictureRefresh;
                 if (mudou) PorPinosDoMinimapa();
             }
@@ -317,6 +346,7 @@ namespace Hearth.Client
                 float comeco = aberto ? topo + MiniAltura + 6f : topo;
                 if (ficha.style.top.value.value != comeco) ficha.style.top = comeco;
             }
+            AbrirEspacoNoAlto(ficha != null && aberto);
             if (ficha != null && aberto)
             {
                 _mini.style.top = topo;
@@ -329,6 +359,18 @@ namespace Hearth.Client
             _mini.style.top = StyleKeyword.Auto;
             _mini.style.bottom = cabe ? 4 : BaseLivre;
             _mini.style.right = cabe ? 3 : 12;
+        }
+
+        VisualElement _colunaDoRelogio;
+        bool _espacoNoAlto;
+
+        /// <summary>Com o minimapa no alto, a previsão, o corte da vista, os alertas e os itens fixados (sob o relógio)
+        /// passam para a esquerda dele, em vez de ficarem por baixo.</summary>
+        void AbrirEspacoNoAlto(bool abrir)
+        {
+            if (_espacoNoAlto == abrir || _colunaDoRelogio == null) return;
+            _espacoNoAlto = abrir;
+            for (int i = 1; i < _colunaDoRelogio.childCount; i++) _colunaDoRelogio[i].style.marginRight = abrir ? MiniLargura - 4f : 0f;
         }
 
         /// <summary>A ficha lateral à vista (o grupo, o caminho, o evento), ou null.</summary>
@@ -529,7 +571,7 @@ namespace Hearth.Client
         };
 
         static VisualElement DesenhoDaMarca(in MapPin m, float tamanho) =>
-            m.Task == PinTask.Cart && m.Kind is PinKind.Group or PinKind.Cart ? Cozy.ItemIcon(Item.Cart, tamanho) : Cozy.IconeOu(IconeDaMarca(m), Cozy.Mel, tamanho);
+            m.Kind == PinKind.Cart || (m.Kind == PinKind.Group && m.Task == PinTask.Cart) ? Cozy.Icon("itemicons/wheelbarrow", Color.white, tamanho) : Cozy.IconeOu(IconeDaMarca(m), Cozy.Mel, tamanho);
 
         static string Quantos(int n, string um, string muitos) => n == 1 ? $"1 {um}" : $"{n} {muitos}";
 

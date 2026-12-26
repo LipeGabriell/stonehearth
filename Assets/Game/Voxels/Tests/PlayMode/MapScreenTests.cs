@@ -123,6 +123,15 @@ namespace Hearth.Voxels.Tests
             return false;
         }
 
+        /// <summary>Mais gente na vila, junto do estandarte.</summary>
+        static void MorePeople(int count)
+        {
+            VoxelReader reader = VoxelReader.Create(Em);
+            for (int i = 0; i < count; i++)
+                if (Nav.TryStandNear(ref reader, Banner.xz + new int2(3 + i, 3), Banner.y, 6, out int3 at))
+                    ColonySetup.SpawnVillager(Em, "Viajante " + (i + 1), at, Profession.Worker, (uint)(50 + i));
+        }
+
         static void Progress(Entity g, float share)
         {
             TravelGroup t = Em.GetComponentData<TravelGroup>(g);
@@ -279,8 +288,9 @@ namespace Hearth.Voxels.Tests
             GameUI.MapaMs = 0;
             GameUI.MapaQuadros = 0;
             Vector3 at = Rig.Focus;
+            System.Array.Clear(GameUI.MapaPartes, 0, 4);
             for (int i = 0; i < 300; i++) { Rig.JumpTo(at + new Vector3(i * 0.5f, 0, 0)); yield return null; }
-            Debug.Log($"[Medida] EXTRA-4: minimapa e pinos por quadro: {still:0.000} ms parado, {GameUI.MapaMs / GameUI.MapaQuadros:0.000} ms com a câmera andando");
+            Debug.Log($"[Medida] EXTRA-4: minimapa e pinos por quadro: {still:0.000} ms parado, {GameUI.MapaMs / GameUI.MapaQuadros:0.000} ms com a câmera andando (somas em {GameUI.MapaQuadros} quadros: pinos {GameUI.MapaPartes[0]:0.0}, lugar {GameUI.MapaPartes[1]:0.0}, imagem {GameUI.MapaPartes[2]:0.0} em {GameUI.MapaPartes[3]:0} vezes)");
             Assert.Less(still, 0.2, "ms a frame, on average");
         }
 
@@ -330,7 +340,8 @@ namespace Hearth.Voxels.Tests
 
             // Os outros: um a pé em cada estado, em pontos da mesma rota.
             TravelSystem travel = Em.World.GetExistingSystemManaged<TravelSystem>();
-            List<Entity> people = People();
+            MorePeople(5);
+            List<Entity> people = People().FindAll(v => !Em.HasComponent<OnJourney>(v));
             var road = new List<int3>();
             foreach (TravelStep s in Em.GetBuffer<TravelStep>(g)) road.Add(s.Cell);
             var states = new (float Share, string Word, Func<TravelGroup, TravelGroup> Change)[]
@@ -341,14 +352,14 @@ namespace Hearth.Voxels.Tests
                 (0.95f, "comendo", t => { t.MealUntil = 1e9; t.State = TravelState.Stopped; return t; }),
             };
             var groups = new List<Entity>();
-            for (int i = 0; i < states.Length && i + 2 < people.Count; i++)
+            for (int i = 0; i < states.Length && i < people.Count; i++)
             {
-                Assert.IsTrue(Hearth.Village.Travel.Send(Em, new List<Entity> { people[i + 2] }, road[road.Count - 1], TravelFaction.Village, "a ponta",
+                Assert.IsTrue(Hearth.Village.Travel.Send(Em, new List<Entity> { people[i] }, road[road.Count - 1], TravelFaction.Village, "a ponta",
                     i == 1 ? TravelErrand.Expedition : i == 2 ? TravelErrand.Help : TravelErrand.None, out Entity one, out string why), why);
                 groups.Add(one);
             }
             foreach (Entity one in groups) yield return OnTheRoad(one);
-            Assert.Greater(groups.Count, 1, "people enough for the states");
+            Assert.AreEqual(states.Length, groups.Count, "people enough for the states");
             for (int i = 0; i < groups.Count; i++)
             {
                 Progress(groups[i], states[i].Share);
@@ -412,7 +423,8 @@ namespace Hearth.Voxels.Tests
         {
             yield return Begin();
             var made = new Entity[2];
-            yield return CartOut(0.4f, made, people: 4);
+            MorePeople(3);
+            yield return CartOut(0.6f, made, people: 4);
             Entity g = made[0];
             TravelSystem travel = Em.World.GetExistingSystemManaged<TravelSystem>();
             travel.PlanAtOnce = false;
@@ -435,7 +447,7 @@ namespace Hearth.Voxels.Tests
             RaidSystem raids = Em.World.GetExistingSystemManaged<RaidSystem>();
             var road = new List<int3>();
             foreach (TravelStep s in Em.GetBuffer<TravelStep>(g)) road.Add(s.Cell);
-            int near = math.min(road.Count - 1, (int)Em.GetComponentData<TravelGroup>(g).Progress + 14);
+            int near = math.min(road.Count - 1, (int)Em.GetComponentData<TravelGroup>(g).Progress + 24);
             var orcs = new List<Entity> { raids.Spawn(road[near], RaiderKind.Raider), raids.Spawn(road[math.min(near + 1, road.Count - 1)], RaiderKind.Raider) };
             foreach (Entity o in orcs)
             {
@@ -452,7 +464,8 @@ namespace Hearth.Voxels.Tests
                 if (i % 60 == 0) Rest();
                 yield return null;
             }
-            Assert.AreEqual(TravelState.Meeting, Em.GetComponentData<TravelGroup>(g).State, "in a fight");
+            string Where(Entity e) => !Em.Exists(e) ? "acabou" : $"{Em.GetComponentData<TravelGroup>(e).State}, {Em.GetComponentData<TravelGroup>(e).Progress:0} de {Em.GetBuffer<TravelStep>(e).Length}, {Em.GetBuffer<TravelMember>(e)[0].Stage}, em {MapPins.CellOf(Em, e, Em.GetComponentData<TravelGroup>(e))}";
+            Assert.AreEqual(TravelState.Meeting, Em.GetComponentData<TravelGroup>(g).State, $"in a fight (nós: {Where(g)}; orcs: {Where(band)})");
             yield return Frames(30);
             GameSpeed.Set(Em, 0f);
             Entity driver = Em.GetComponentData<TravelCart>(g).Driver;

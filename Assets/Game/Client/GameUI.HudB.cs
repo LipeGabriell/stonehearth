@@ -308,6 +308,7 @@ namespace Hearth.Client
             _dryness.pickingMode = PickingMode.Ignore;
             _forecast.Add(_dryness);
             column.Add(_forecast);
+            _colunaDoRelogio = column;
 
             // O corte da vista (o subterrâneo), que ficava no canto de baixo.
             var layers = Cozy.PainelHud(Cozy.Row(0), 8f, 3f);
