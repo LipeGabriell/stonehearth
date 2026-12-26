@@ -611,9 +611,21 @@ namespace Hearth.Voxels.Tests
             foreach (ColonyMessage m in em.GetBuffer<ColonyMessage>(colony)) UnityEngine.Debug.Log("[Cenas] " + m.Text);
             Assert.IsFalse(stopped, "never short of wood nor cut");
             Assert.IsFalse(em.Exists(g), "they arrived");
-            w.Tick(200);
-            foreach (Entity v in party)
-                Assert.Less(math.distance(em.GetComponentData<VillagerBody>(v).Position, VillagerBody.Centre(camp)), 8f, "down at the camp");
+            // Saídos da estrada, andam o que falta até o ponto (e depois, livres, voltam para casa pela mesma escada).
+            var nearest = new float[party.Count];
+            for (int i = 0; i < nearest.Length; i++)
+            {
+                VillagerBody b = em.GetComponentData<VillagerBody>(party[i]);
+                nearest[i] = math.distance(b.Position, VillagerBody.Centre(camp));
+                Assert.LessOrEqual(b.Feet.y, camp.y + 3, $"{i} off the road below the cliff, at {b.Feet}");
+            }
+            for (int t = 0; t < 200; t++)
+            {
+                w.Tick();
+                for (int i = 0; i < nearest.Length; i++)
+                    nearest[i] = math.min(nearest[i], math.distance(em.GetComponentData<VillagerBody>(party[i]).Position, VillagerBody.Centre(camp)));
+            }
+            for (int i = 0; i < nearest.Length; i++) Assert.Less(nearest[i], 8f, $"{i} got to the camp");
         }
 
         // ------------------------------------------------------------------ ladders (BASE-2, paredões)
