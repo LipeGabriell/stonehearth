@@ -506,6 +506,41 @@ Regras para o mundo continuar em pé:
 
 Entra em três lotes, logo depois das fases 5 (feras e presas), 4 (regiões) e 6 (orcs). O primeiro é a caçada do lobo ao cervo.
 
+### 3.15 Ataques em área e a esquiva
+
+Pedido do Felipe (26/12): "ter ataques em área no jogo (seja os bixos 'lendários', seja de máquinas, seja de classes) do qual os aldeões tenham que esquivar durante a luta", e que a reação "fique melhor conforme eles sejam mais experientes, mostrando que guerreiros mais antigos ficam mais fortes e recompensando também".
+
+Hoje as áreas são marcadas no chão (Fúria), mas ninguém sai delas sozinho.
+
+**Esquivar é movimento, não sorte.** Não há chance de errar o golpe (seção 4). Quem saiu da área a tempo não é atingido; quem não saiu, é. O que melhora com a experiência é perceber antes, escolher melhor e correr mais.
+
+| Nível no ofício de luta | Percebe em | Arrancada | Para onde vai | Volta a lutar em |
+| --- | --- | --- | --- | --- |
+| Aprendiz | 1,5 s | passo normal | reto para longe do centro, mesmo que seja pior | 1,5 s |
+| Praticante | 1,2 s | +10% | a borda mais perto | 1,2 s |
+| Experiente | 0,9 s | +20% | a borda mais perto que não caia em outra área | 0,8 s |
+| Especialista | 0,6 s | +30% | a borda que o deixa ao alcance do inimigo | 0,4 s |
+| Mestre | 0,4 s | +40% | igual, e avisa: aliados a até 6 blocos percebem 0,3 s antes | na hora |
+
+Números de teste. O atributo Velocidade e os traços somam por cima; ferido, doente ou exausto reage mais tarde. Civil reage como Aprendiz e corre para longe da luta. Sem sorteio: a mesma cena dá o mesmo resultado.
+
+- **Custo:** quem esquiva para de bater. O veterano perde menos tempo, e é aí que ele rende mais.
+- **Ordem do jogador vale mais:** quem recebeu ordem de ficar não sai, e a ficha dele avisa.
+- **Sem saída** (parede, multidão, beira): quem tem escudo se protege e leva metade; os outros se abaixam e levam o golpe.
+- **Não empilhar:** a saída é reservada, para dez pessoas não correrem para a mesma célula.
+- **Inimigos também esquivam:** orc comum mal reage; veterano, chefe e senhor reagem como a patente. Bicho grande não esquiva.
+- **Fogo amigo:** área do próprio lado não fere aliado, salvo a que a ficha disser (o muro de chamas do Mago já fere os dois lados).
+
+**De quem vêm as áreas:** criaturas grandes (Rubro, grande guardião, troll, elementais), máquinas (a pedra da catapulta marca onde vai cair, dos dois lados) e classes (Mago hoje; Cavaleiro com investida e Druida com raízes são ideias para quando os equipamentos entrarem). Área forte sempre tem aviso, de pelo menos 1,5 s.
+
+**Como o veterano aparece no jogo:** a ficha mostra "Reflexo" com o tempo e quanto falta para melhorar; escapar de um golpe forte por pouco dá experiência; quem sobrevive a uma luta com chefe ganha marca. O boneco de treino leva só até Praticante, como hoje: reflexo de verdade se aprende lutando.
+
+**Desempenho:** a pergunta "estou numa área marcada, e por onde saio?" usa a mesma grade do índice (3.13) e só roda para quem está a até 12 blocos de um aviso ativo.
+
+**Testes:** com a mesma marca de 2,5 blocos e aviso de 2 s, o Mestre sai sempre, o Experiente quase sempre e o Aprendiz só se estiver perto da borda; vinte pessoas saem sem se empilhar; ninguém sai de uma área para dentro de outra a partir de Experiente; ordem de ficar é respeitada; salvar no meio do aviso e carregar dá o mesmo resultado.
+
+**Quando entra:** a base (fase 1) já nasce sabendo responder "onde é perigoso e por onde se sai". Os aldeões passam a usar logo depois da fase 2, com o Rubro nas fichas, porque é a luta que mais marca o chão. É 1 lote.
+
 ---
 
 ## 4. O que não entra
@@ -659,7 +694,7 @@ As esquisitices de 2.4 entram nas cenas de propósito, para o bloco `herdado` se
 | **6. Orcs, vila, máquinas e Mago** | Orcs e soldados como ficha e camadas; balista e catapulta como projétil; lança e muro | Ataque à vila, posto, estrada e acampamento iguais | O dano de `UpdateRaiders`, `HitBystander`, `_aim`, `_engineHit`, `_better`; `War.RaiderAttack` e `RaiderDefense`; `Combat.Attack`, `Defense`, `Raider*`, `Engine*`; `Ballistas` dos dragões; `FireMages.Lance` e `HurtCrossers` | 3 lotes |
 | **7. Faxina e correções** | As diferenças que o Felipe aprovar, um commit por grupo, cada um com a tabela antes e depois | A luta com as correções | O bloco `herdado`, `LegacyCombat`, as cenas de ouro (regravadas uma vez e mantidas como guarda) | 2 lotes |
 
-São **8 fases, 18 lotes**, mais 3 lotes das brigas entre criaturas (3.14). Depois delas vêm as mecânicas novas, cada uma com a própria especificação: grande guardião, seis espaços, lendárias e clãs. O grande guardião pode entrar logo depois da Fase 3 se o Felipe quiser vê-lo antes, porque não depende das fases 4 a 7.
+São **8 fases, 18 lotes**, mais 3 lotes das brigas entre criaturas (3.14) e 1 da esquiva (3.15). Depois delas vêm as mecânicas novas, cada uma com a própria especificação: grande guardião, seis espaços, lendárias e clãs. O grande guardião pode entrar logo depois da Fase 3 se o Felipe quiser vê-lo antes, porque não depende das fases 4 a 7.
 
 **Junto com a frente dos orcs.** O ramo muda o cerco, a rota e o lugar do acampamento. Do combate, só mexe em volta da conta. O `Raider.Siege` e o `Siege.cs` dele não são tocados aqui. A Fase 6 só começa com aquele ramo integrado.
 
