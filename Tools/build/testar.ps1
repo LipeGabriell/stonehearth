@@ -84,6 +84,8 @@ $Cases = switch ($Grupo) {
         'WorldGuaranteesTests'
         # 26/12: vizinhancas proibidas, agua e as pranchas.
         'WorldSenseTests'
+        # A geracao nova: rios, vizinhancas, berco, platos, quedas, blocos e semelhanca entre mundos.
+        'GeoWorldTests'
         # H4-1: a camada profunda gerada.
         'DeepCaveGenerationTests'
         # H4-5: a floresta ancestral gerada.
