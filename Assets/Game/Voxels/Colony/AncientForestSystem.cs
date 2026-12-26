@@ -641,7 +641,7 @@ namespace Hearth.Village
                 float reach = druid ? Combat.MeleeReach : Combat.Reach(p.Job);
                 if (d > reach || !Combat.Sees(ref w, p.At, c.Position)) continue;
                 if (!c.Awake && !c.Pact) continue;
-                c.Health -= Combat.Hit(Druids.Attack(em, p.E, p.Job, p.Iron) + Alchemy.AttackBonus(em, p.E, living: true), ForestRules.GuardianDefense) * dt;
+                c.Health -= Combat.Hit(Druids.Attack(em, p.E, p.Job, p.Iron) * Pieces.GearFactor(em, p.E, weapon: true) + Alchemy.AttackBonus(em, p.E, living: true), ForestRules.GuardianDefense) * dt;
                 if (!c.Pact) { c.HurtBy = p.E; c.LastHurt = now; }
             }
         }
@@ -778,7 +778,7 @@ namespace Hearth.Village
             VillagerNeeds n = em.GetComponentData<VillagerNeeds>(v);
             Defense.WarnVictim(em, v, from, "um guardião da floresta", now);
             Equipment gear = em.HasComponent<Equipment>(v) ? em.GetComponentData<Equipment>(v) : default;
-            float defense = Druids.DefenseOf(em, v, villager.Profession, gear) + Alchemy.DefenseBonus(em, v);
+            float defense = Druids.DefenseOf(em, v, villager.Profession, gear) * Pieces.GearFactor(em, v, weapon: false) + Alchemy.DefenseBonus(em, v);
             n.Health = math.max(0.1f, n.Health - Combat.WoundRate(ForestRules.GuardianAttack, defense, villager.Stats.MaxHealth) / Druids.HealthFactor(em, v)
                 * ForestRules.GuardianHitWeight * Defense.Exposure(em, v, now));
             em.SetComponentData(v, n);

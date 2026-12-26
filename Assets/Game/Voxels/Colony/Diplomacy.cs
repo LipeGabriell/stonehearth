@@ -384,7 +384,7 @@ namespace Hearth.Village
         public static int CaravanStacks(EntityManager em, Entity town, Item item) =>
             CartRules.CaravanStacks * (PriceFactor(em, town, item) < 1f ? DiplomacyRules.ArtisanFriendStacks : 1);
 
-        /// <summary>A faixa de qualidade do que o artesão faz, pelo nível dele (0 aprendiz… 2 ou mais especialista).</summary>
+        /// <summary>A faixa de qualidade do que o artesão faz, pelo nível dele (0 aprendiz… 2 ou mais: a melhor faixa dos móveis).</summary>
         public static int QualityLevel(in TownResident r) => math.min(r.Level, 2);
 
         /// <summary>Comprou-se do artesão nesta visita do mercador: +0,03 de amizade, uma vez por visita.</summary>

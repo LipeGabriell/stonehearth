@@ -434,9 +434,9 @@ namespace Hearth.Voxels.Tests
         public void AnEngineer_BuildsItIn40s_AMasterIn28s_WithReach13_8()
         {
             double plain = AssemblyTime(0, out float plainReach);
-            double master = AssemblyTime(EngineerRules.MasterAt, out float masterReach);
+            double master = AssemblyTime(TradeLevels.SpecialistAt, out float masterReach);
             Debug.Log($"[Engenheiro] iniciante {plain:0.00} s (alcance {plainReach:0.00}), mestre {master:0.00} s (alcance {masterReach:0.00})");
-            Assert.AreEqual(3, EngineerRules.Rank(EngineerRules.MasterAt));
+            Assert.AreEqual(3, EngineerRules.Rank(TradeLevels.SpecialistAt));
             Assert.AreEqual(EngineerRules.BallistaSeconds, plain, 0.6, "40 s");
             Assert.AreEqual(28.0, master, 0.6, "28 s");
             Assert.AreEqual(12f, plainReach, 1e-3f);

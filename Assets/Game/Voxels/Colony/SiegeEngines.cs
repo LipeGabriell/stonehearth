@@ -137,7 +137,7 @@ namespace Hearth.Village
         {
             Villager who = em.GetComponentData<Villager>(loader);
             float muscle = math.clamp(1f + (who.Stats.Muscle - 35) / 100f, 0.75f, 1.35f);
-            float practice = 1f + 0.15f * Professions.Level(Handling(em, loader));
+            float practice = 1f + 0.15f * TradeLevels.Handling(Handling(em, loader));
             return BaseReload(kind) / (muscle * practice);
         }
 
@@ -147,7 +147,7 @@ namespace Hearth.Village
             Villager who = em.GetComponentData<Villager>(shooter);
             int archery = who.Profession == Profession.Archer ? who.Experience
                 : em.HasComponent<TradeExperience>(shooter) ? em.GetComponentData<TradeExperience>(shooter).Get(Profession.Archer) : 0;
-            return Professions.Level(archery) + 0.5f * Professions.Level(Handling(em, shooter));
+            return TradeLevels.Archery(archery) + 0.5f * TradeLevels.Handling(Handling(em, shooter));
         }
 
         /// <summary>Is this crew member on their feet at the engine?</summary>

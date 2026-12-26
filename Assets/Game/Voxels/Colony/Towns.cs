@@ -308,7 +308,8 @@ namespace Hearth.Village
             for (int n = 0; n < count; n++)
             {
                 // A fine piece sells for more (the best ones go first).
-                float factor = Qualities.Applies(item) ? Qualities.ValueFactor(FineStock.TakeBest(FineStock.Of(em), item)) : 1f;
+                float factor = Qualities.Applies(item) ? Qualities.ValueFactor(FineStock.TakeBest(FineStock.Of(em), item))
+                    : CraftQualities.AppliesTo(item) ? CraftQualities.Price(Pieces.Use(em, Settlements.Village(em), item)) : 1f; // Ofícios
                 coins += (int)System.MathF.Round(SellPrice(em, t, item) * factor);
             }
             money.Coins += coins;
@@ -428,7 +429,7 @@ namespace Hearth.Village
             else if (d.GiftCount > 0)
             {
                 // H3-2: um presente: sem pagamento; a relação pelo valor que chegou.
-                int given = Carts.Take(em, cart, d.GiftItem, d.GiftCount);
+                int given = Carts.Take(em, cart, d.GiftItem, d.GiftCount, town);
                 Item giftItem = d.GiftItem;
                 d.GiftCount = 0;
                 d.GiftItem = default;
@@ -444,7 +445,7 @@ namespace Hearth.Village
             else
             {
                 int asked = math.max(1, t.RequestCount);
-                int came = Carts.Take(em, cart, t.RequestItem, t.RequestCount);
+                int came = Carts.Take(em, cart, t.RequestItem, t.RequestCount, town);
                 if (came > 0)
                 {
                     Treasury money = em.GetComponentData<Treasury>(colony);
@@ -640,7 +641,7 @@ namespace Hearth.Village
                     TownResident r = em.GetBuffer<TownResident>(origin)[p.Person];
                     Villager moved = em.GetComponentData<Villager>(v);
                     if (r.Role is ResidentRole.Artisan or ResidentRole.Folk) moved.Profession = r.Profession;
-                    moved.Experience = r.Level >= 2 ? Professions.ExpertAt : r.Level == 1 ? Professions.ExperiencedAt : 0;
+                    moved.Experience = TradeLevels.XpAt(r.Level);
                     em.SetComponentData(v, moved);
                     em.AddComponentData(v, new MovedFrom { Town = origin });
                 }
@@ -950,7 +951,7 @@ namespace Hearth.Village
         void Make(string name, string description, int2 location, Item p1, Item p2, Item w1, Item w2, double firstTrader, bool far)
         {
             EntityManager em = EntityManager;
-            Entity e = em.CreateEntity(typeof(Town),typeof(OutpostRoad));
+            Entity e = em.CreateEntity(typeof(Town),typeof(OutpostRoad),typeof(Piece));
             em.SetName(e, name);
             var t = new Town
             {

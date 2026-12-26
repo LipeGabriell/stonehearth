@@ -157,6 +157,8 @@ $Cases = switch ($Grupo) {
         'SwampTests'
         # EXTRA-2: rota por pontos (trechos, ponto inalcançável, linha guardada, volta, corte, mudar na estrada, save).
         'RouteTests'
+        # Lote 1 de Ofícios: cinco níveis, qualidade, autoria, pedido Automático ou de um artesão.
+        'OficiosTests'
         # H4-7: eventos mundiais (erupção, surto e semente, dragão errante, migração, meteoros, astrolábio, save em cada fase).
         'WorldEventTests'
     }

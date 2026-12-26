@@ -186,7 +186,7 @@ namespace Hearth.Client
                     }, Cozy.Honey, 14f);
                     tame.SetEnabled(a.Taming || ready);
                     Add(tame);
-                    Add(Cozy.Txt(ready ? "Requer 1 carne." : "Requer caçador ou pastor especialista.", 13f, Cozy.CremeSuave, wrap: true));
+                    Add(Cozy.Txt(ready ? "Requer 1 carne." : "Requer caçador ou pastor experiente.", 13f, Cozy.CremeSuave, wrap: true));
                 }
                 if (a.Kind != WildAnimalKind.Wolf || a.Tamed || a.Taming) return;
             }

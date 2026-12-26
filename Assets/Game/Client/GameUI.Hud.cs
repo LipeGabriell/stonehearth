@@ -491,7 +491,7 @@ namespace Hearth.Client
                     AddSubButton("Cortar árvores", "icons/lumber", false, KeyBindings.Label(GameAction.Chop), () => UseTool(Tool.Chop), "Marque árvores para os moradores autorizados a cortar; as toras vão para o estoque.");
                     AddSubButton("Colher frutinhas", "icons/berries", false, "", () => UseTool(Tool.Forage), "Marque arbustos com frutinhas. Os moradores colhem os frutos e levam ao estoque.");
                     AddSubButton("Escavar", "icons/ore", false, KeyBindings.Label(GameAction.Mine), () => UseTool(Tool.Mine), "Marque uma área para os moradores autorizados a minerar escavarem até 3 camadas.");
-                    AddSubButton("Plantar árvore", "icons/sapling", false, "", () => UseTool(Tool.PlantTree), "Clique no chão para marcar o local. Precisa de 1 muda no estoque e de um agricultor experiente para plantar.");
+                    AddSubButton("Plantar árvore", "icons/sapling", false, "", () => UseTool(Tool.PlantTree), "Clique no chão para marcar o local. Precisa de 1 muda no estoque e de um agricultor praticante para plantar.");
                     break;
                 default: // colocar
                     AddGroup("Oficinas", DeepKnowledge.AlchemyUnlocked(Em)
@@ -1098,8 +1098,7 @@ namespace Hearth.Client
         Profession? _craftFilter;
         /// <summary>Is the workshop window open on this trade's recipes?</summary>
         public bool CraftListed(Profession job) => WindowOpen && _windowKind == "oficina" && _craftFilter == job;
-        bool InWorkshop(RecipeDef r) => (!_craftFilter.HasValue || r.Profession == _craftFilter.Value)
-            && (!_stationFilter.HasValue || r.Station == _stationFilter.Value);
+        bool InWorkshop(RecipeDef r) => Recipes.InWorkshop(r, _craftFilter, _stationFilter);
         Entity _workshopPart;
         PartKind? _stationFilter;
 
@@ -1438,6 +1437,7 @@ namespace Hearth.Client
                     + (workers.Length > 0 ? $" · {workers}" : ""), 12f, o.Blocked.Length > 0 && !o.Finished ? Cozy.Telha : Cozy.CremeSuave, wrap: true));
                 row.Add(text);
                 Entity order = e;
+                OrderCraftLine(text, row, e, o); // Ofícios: insumos, artesão e chances
                 if (!o.Finished)
                 {
                     row.Add(Cozy.Button("▲", () => { ProductionApi.Move(Em, order, -1); RenderWindow(); }, Cozy.CreamDark, 11f));

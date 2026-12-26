@@ -477,7 +477,7 @@ namespace Hearth.Village
         /// <summary>Game seconds of practice for one point of experience.</summary>
         public const float SecondsPerPoint = 60f;
         /// <summary>Practice stops counting here: being an expert takes real work.</summary>
-        public const int Cap = Professions.ExpertAt - 1;
+        public const int Cap = TradeLevels.TrainingCapXp;
         public const float MentorReach = 8f;
 
         /// <summary>Which practice piece suits a trade: the dummy for the field trades, the bench for crafts.</summary>
@@ -567,7 +567,7 @@ namespace Hearth.Village
     public static class Retirement
     {
         /// <summary>A specialist in a trade may retire.</summary>
-        public static bool CanRetire(in Villager v) => !v.IsTrader && v.Profession != Profession.Worker && Professions.Level(v.Experience) >= 2;
+        public static bool CanRetire(in Villager v) => !v.IsTrader && v.Profession != Profession.Worker && Professions.Level(v.Experience) >= TradeLevels.SeniorLevel;
 
         /// <summary>Each retired villager of the same trade adds 5% to the work of those still in it, up to 30%.</summary>
         public static float Bonus(int retiredInTrade) => 1f + 0.05f * math.min(6, retiredInTrade);

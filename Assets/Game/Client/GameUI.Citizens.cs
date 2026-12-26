@@ -296,7 +296,7 @@ namespace Hearth.Client
                 int xp = villager.Experience;
                 float toNext = xp >= 600 ? 1f : xp >= 200 ? (xp - 200) / 400f : xp / 200f;
                 VisualElement bar = Cozy.Meter(toNext, Cozy.Mel, 4f, 90f);
-                bar.tooltip = xp >= 600 ? $"{xp} de experiência: especialista" : $"{xp} de experiência; {(xp >= 200 ? 600 : 200) - xp} para {(xp >= 200 ? "especialista" : "experiente")}";
+                bar.tooltip = TradeLevels.Next(xp) == 0 ? $"{xp} de experiência: {Professions.LevelName(xp)}" : $"{xp} de experiência; {TradeLevels.Next(xp) - xp} para {TradeLevels.Name(Professions.Level(xp) + 1)}";
                 tradeText.Add(bar);
             }
             trade.Add(tradeText);

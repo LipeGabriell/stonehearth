@@ -310,7 +310,11 @@ namespace Hearth.Village
                 StockpileOps.Drop(em, Item.Fertilizer, 1, em.GetComponentData<VillagerBody>(v).Feet);
                 ColonyLog.Post(em, $"Adubo recusado: {why}.", MessageKind.Work, task.Target, v);
             }
-            else StockpileOps.Drop(em, Item.Flask, 1, em.GetComponentData<VillagerBody>(v).Feet);
+            else
+            {
+                StockpileOps.Drop(em, Item.Flask, 1, em.GetComponentData<VillagerBody>(v).Feet);
+                Pieces.Spent(em, v, Item.Fertilizer); // Ofícios
+            }
             GainExperience(v);
             Finish(v);
         }

@@ -475,7 +475,7 @@ namespace Hearth.Voxels.Tests
         Entity Town(int3 at)
         {
             _towns ??= _w.World.CreateSystemManaged<TownSystem>();
-            Entity town = Em.CreateEntity(typeof(Town), typeof(OutpostRoad), typeof(TownResident));
+            Entity town = Em.CreateEntity(typeof(Town), typeof(OutpostRoad), typeof(TownResident), typeof(Piece));
             Em.SetComponentData(town, new Town { Name = "Vau Claro", Known = true, Location = at.xz, NextTrader = 1e9, NextDay = 1e9,
                 RequestItem = Item.Bread, RequestCount = 4, RequestUntil = 1e9, RequestReward = 20, VillageLots = -1 }); // sem casas novas no caminho
             return town;
@@ -530,6 +530,68 @@ namespace Hearth.Voxels.Tests
             Em.SetComponentData(town, t);
             Tick();
             Assert.IsTrue(Em.GetComponentData<Town>(town).Visitor.Active, "a caravan comes by the road");
+        }
+
+        /// <summary>Ofícios: uma lança rara feita pela Lia vai de carroça de verdade até a vizinha e chega
+        /// lá com a autoria; e o saque no caminho leva a peça para os orcs.</summary>
+        [Test]
+        public void ARarePiece_GoesByCartToTheNeighbour_AndArrivesWithItsMaker_OrGoesWithTheLoot()
+        {
+            _w.Village();
+            Entity town = Town(NaturalAlong(160, 290));
+            Entity pile = StockpileOps.Create(Em, _w.Banner + new int3(-3, 0, 2), new int2(2, 2));
+            // A vizinha pede lanças: só esta pilha as tem, então a peça rara vai junto (as comuns saem primeiro).
+            Town ask = Em.GetComponentData<Town>(town);
+            ask.RequestItem = Item.MilitiaSpear;
+            Em.SetComponentData(town, ask);
+            StockpileOps.Deposit(Em.GetBuffer<StockpileSlot>(pile), Item.MilitiaSpear, 4);
+            Entity village = Settlements.Village(Em);
+            var cook = new Hearth.Village.Villager { Id = 901, Profession = Profession.Carpenter, Experience = TradeLevels.MasterAt };
+            cook.Name = "Lia";
+            Pieces.Add(Em, village, Pieces.Made(cook, Item.MilitiaSpear, CraftQuality.Rare));
+            Entity cart = Hearth.Village.Carts.Make(Em, Hearth.Village.Carts.ParkingSpot(Em));
+            Entity driver = _w.Villager(_w.Banner + new int3(2, 0, 0), Profession.Worker, 75);
+            Tick(4);
+            Assert.IsTrue(Trade.FulfilRequest(Em, town, out string why), why);
+            Assert.AreEqual(1, Pieces.Count(Em, cart, Item.MilitiaSpear), "a lança rara foi na carroça (o estoque ficou sem lança)");
+            Assert.AreEqual(0, Pieces.Count(Em, village, Item.MilitiaSpear));
+            // O farnel de verdade: com fome na estrada, o condutor come o pão épico que leva, e a qualidade vale.
+            for (int i = 0; i < 400 && !Em.HasComponent<Travelling>(driver); i++) { _w.Rested(driver); Tick(); }
+            Assert.IsTrue(Em.HasComponent<Travelling>(driver), "na estrada");
+            Em.SetComponentData(driver, new Lunch { Food = Item.Bread, Count = 1 });
+            Pieces.Add(Em, driver, Pieces.Made(cook, Item.Bread, CraftQuality.Epic));
+            VillagerNeeds hungry = Em.GetComponentData<VillagerNeeds>(driver);
+            hungry.Food = 0.05f;
+            hungry.Energy = 1f;
+            Em.SetComponentData(driver, hungry);
+            for (int i = 0; i < 400 && Em.GetComponentData<Lunch>(driver).Count > 0; i++) Tick();
+            Assert.AreEqual(0, Em.GetComponentData<Lunch>(driver).Count, "comeu na estrada");
+            Assert.AreEqual(math.min(1f, 0.05f + ItemCatalog.FoodValue(Item.Bread) * CraftQualities.Effect(CraftQuality.Epic)),
+                Em.GetComponentData<VillagerNeeds>(driver).Food, 0.03f, "o pão épico sustenta mais");
+            Assert.AreEqual(0, Pieces.Count(Em, driver, Item.Bread));
+            for (int i = 0; i < 6000 && Em.GetComponentData<Town>(town).OnRoad; i++) { _w.Rested(driver); Tick(); }
+            Assert.IsFalse(Em.GetComponentData<Town>(town).OnRoad, "entregue e de volta");
+            Assert.AreEqual(1, Pieces.Count(Em, town, Item.MilitiaSpear), "a peça chegou à vizinha");
+            Piece there = Pieces.Of(Em, town)[0];
+            Assert.AreEqual(CraftQuality.Rare, there.Quality);
+            Assert.AreEqual("Lia", there.MakerName.ToString(), "com a autoria");
+            Assert.AreEqual(0, Pieces.Count(Em, cart, Item.MilitiaSpear));
+            Assert.AreEqual(0, Pieces.Reconcile(Em), "nada para a conferência do dia");
+
+            // O saque no caminho (o que o bando de estrada faz ao pegar a pilha da carroça): a peça vai com o orc.
+            StockpileOps.Deposit(Em.GetBuffer<StockpileSlot>(pile), Item.MilitiaSpear, 2);
+            Tick(2);
+            Pieces.Add(Em, village, Pieces.Made(cook, Item.MilitiaSpear, CraftQuality.Epic));
+            Assert.IsTrue(Trade.TakeFromStock(Em, Item.MilitiaSpear, 2));
+            Hearth.Village.Carts.Put(Em, cart, Item.MilitiaSpear, 2);
+            Assert.AreEqual(1, Pieces.Count(Em, cart, Item.MilitiaSpear));
+            Assert.IsTrue(Ambushes.TakePile(Em, cart, out Item taken, out int count));
+            Assert.AreEqual(Item.MilitiaSpear, taken);
+            Entity orc = Em.CreateEntity(typeof(Raider), typeof(RaiderStep));
+            Em.SetComponentData(orc, new Raider { Kind = RaiderKind.Raider, Health = 24f, MaxHealth = 24f, Loot = taken, LootCount = count });
+            Assert.AreEqual(0, Pieces.Count(Em, cart, Item.MilitiaSpear), "saiu da carroça");
+            Assert.AreEqual(1, Pieces.Count(Em, Pieces.Orcs(Em), Item.MilitiaSpear), "foi com o saque");
+            Assert.AreEqual(0, Pieces.Reconcile(Em));
         }
 
         /// <summary>Aceite 10: a carroça cujo condutor caiu no caminho fica parada com a carga, e assim volta do save.</summary>

@@ -93,7 +93,7 @@ namespace Hearth.Village
         public const float CalmSeconds = 60f, PowerReach = 6f, CastSeconds = 2f;
         public const float HealLandRadius = 6f, HealLandDays = 5f;
         /// <summary>Fora das formas, cura como um curandeiro de nível 2 (experiência).</summary>
-        public const int HealerLevelXp = Professions.ExpertAt;
+        public const int HealerLevelXp = TradeLevels.ExperiencedAt;
         public const float AutoGrowAbove = 80f;
         /// <summary>O bosque do druida: a pedra de pé com tantas árvores vivas a tantos blocos, uma delas a muda ancestral crescida.</summary>
         public const int GroveTrees = 6;

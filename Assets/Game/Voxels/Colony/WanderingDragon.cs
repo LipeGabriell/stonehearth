@@ -496,7 +496,7 @@ namespace Hearth.Village
                 float dist = math.distance(at, d.Position);
                 if (dist < nearestD) { nearestD = dist; nearest = v; }
                 if (!Combat.Fighter(em, v) || dist > Combat.Reach(who.Profession, who.IronSword) + 2f) continue;
-                float attack = Combat.AttackOf(em, v, who.Profession, who.IronSword) + Alchemy.AttackBonus(em, v, living: true);
+                float attack = Combat.AttackOf(em, v, who.Profession, who.IronSword) * Pieces.GearFactor(em, v, weapon: true) + Alchemy.AttackBonus(em, v, living: true);
                 Hurt(em, ref d, Combat.Hit(attack, DragonRules.Defense) * dt, at, now);
                 if (d.Gone) return;
             }
@@ -505,7 +505,7 @@ namespace Hearth.Village
             Villager hit = em.GetComponentData<Villager>(nearest);
             VillagerNeeds n = em.GetComponentData<VillagerNeeds>(nearest);
             Equipment gear = em.HasComponent<Equipment>(nearest) ? em.GetComponentData<Equipment>(nearest) : default;
-            n.Health -= Combat.WoundRate(DragonRules.Attack, Combat.Defense(hit.Profession, gear), hit.Stats.MaxHealth) * 1.5f;
+            n.Health -= Combat.WoundRate(DragonRules.Attack, Combat.Defense(hit.Profession, gear) * Pieces.GearFactor(em, nearest, weapon: false), hit.Stats.MaxHealth) * 1.5f;
             if (n.Health <= 0.1f) { n.Health = 0.1f; em.SetComponentData(nearest, n); Defense.KnockDown(em, nearest, now); }
             else em.SetComponentData(nearest, n);
         }

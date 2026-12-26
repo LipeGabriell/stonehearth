@@ -165,7 +165,7 @@ namespace Hearth.Village
 
         public static Entity SpawnVillager(EntityManager em, string name, int3 feet, Profession profession, uint look, bool trader = false)
         {
-            Entity v = em.CreateEntity(typeof(Villager), typeof(VillagerNeeds), typeof(VillagerBody), typeof(VillagerTask),
+            Entity v = em.CreateEntity(typeof(Villager), typeof(Piece), typeof(VillagerNeeds), typeof(VillagerBody), typeof(VillagerTask),
                 typeof(Carrying), typeof(ExtraLoad), typeof(PathStep), typeof(PathState), typeof(QueuedCraft), typeof(VillagerStatus),
                 typeof(CraftBag), typeof(ProfessionRequest), typeof(Thought), typeof(HaulGear), typeof(VillagerPolicy), typeof(Lunch), typeof(MealMemory), typeof(MealBuff), typeof(Tastes), typeof(MoodHistory), typeof(TradeExperience), typeof(ToolGrade),
                 typeof(VillagerDeed), typeof(VillagerTitles), // deeds are counted mid-task: no adding later

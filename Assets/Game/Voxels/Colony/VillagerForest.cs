@@ -347,12 +347,17 @@ namespace Hearth.Village
                 if (AncientForestSystem.BeginRite(em, v, order.Count, _now, out string why))
                 {
                     SetCarried(v, c.Item, 0);
+                    Pieces.Spent(em, v, c.Item); // Ofícios
                     Finish(v);
                     return;
                 }
                 answer = $"O espírito não começou o rito: {why}.";
             }
-            if (order.Ask == SpiritAsk.Offering && answer != null && answer.Contains("Aceita a oferenda")) SetCarried(v, c.Item, 0);
+            if (order.Ask == SpiritAsk.Offering && answer != null && answer.Contains("Aceita a oferenda"))
+            {
+                SetCarried(v, c.Item, 0);
+                Pieces.Spent(em, v, c.Item); // Ofícios
+            }
             if (gift != default)
             {
                 Carrying now = Carried(v);

@@ -536,6 +536,33 @@ namespace Hearth.Voxels.Tests
             Assert.AreEqual(1f, Defense.Exposure(_em, v, now + 10));
         }
 
+        [Test]
+        public void Wolf_IsHurtMoreByAnEpicSword()
+        {
+            // Ofícios: a qualidade da arma vale também contra as feras (o golpe é dado no job da fauna).
+            int3 at = new int3(24, Floor, 24);
+            RaidWorld(at);
+            Entity guard = Villager(at, Profession.Guard);
+            var who = _em.GetComponentData<Hearth.Village.Villager>(guard);
+            who.IronSword = true;
+            _em.SetComponentData(guard, who);
+            var sim = _world.CreateSystemManaged<WildFaunaSystem>();
+            float Wound()
+            {
+                Entity wolf = _em.CreateEntity(typeof(WildAnimal));
+                _em.SetComponentData(wolf, new WildAnimal { Kind = WildAnimalKind.Wolf, Health = 100, MaxHealth = 100,
+                    Position = VillagerBody.Centre(at) + new float3(1, 0, 0) });
+                sim.Update();
+                float lost = 100f - _em.GetComponentData<WildAnimal>(wolf).Health;
+                _em.DestroyEntity(wolf);
+                return lost;
+            }
+            float plain = Wound();
+            Assert.Greater(plain, 0f);
+            Pieces.Add(_em, guard, new Piece { Item = Item.Sword, Quality = CraftQuality.Epic, Count = 1 });
+            Assert.Greater(Wound(), plain * 1.2f);
+        }
+
         [TestCase(Profession.Shepherd)]
         [TestCase(Profession.Trapper)]
         public void Wolf_ExpertBringsMeatAndTheWolfGuardsStock(Profession trade)
@@ -1496,7 +1523,7 @@ namespace Hearth.Voxels.Tests
             Assert.AreEqual(PlaceError.None, MechanicsApi.TryPlace(_em, PartKind.Loom, new int3(34, Floor, 26), 0, out _));
             Entity potter = Villager(new int3(30, Floor, 22), Profession.Mason);
             Villager firing = _em.GetComponentData<Villager>(potter);
-            firing.Experience = Professions.ExperiencedAt;
+            firing.Experience = TradeLevels.PractitionerAt;
             _em.SetComponentData(potter, firing);
             Entity weaver = Villager(new int3(30, Floor, 26), Profession.Weaver);
             Entity pots = ProductionApi.AddOrder(_em, System.Array.FindIndex(Recipes.All, r => r.Out == Item.Pot), OrderMode.Once, 1);
@@ -1540,7 +1567,7 @@ namespace Hearth.Voxels.Tests
             _em.AddComponentData(hive, new Hive { Stored = 2f });
             Entity keeper = Villager(new int3(32, Floor, 22), Profession.Farmer);
             Villager tending = _em.GetComponentData<Villager>(keeper);
-            tending.Experience = Professions.ExperiencedAt;
+            tending.Experience = TradeLevels.PractitionerAt;
             _em.SetComponentData(keeper, tending);
             for (int i = 0; i < 600 && _em.GetComponentData<Hive>(hive).Stored >= 1f; i++) { FeedAndRest(keeper); Tick(); }
             Tick(60);
@@ -1719,8 +1746,8 @@ namespace Hearth.Voxels.Tests
                 Professions.PathTo(Profession.Cartographer, worker, default), "not by way of the shepherd");
             CollectionAssert.AreEqual(new[] { Profession.Worker, Profession.Guard, Profession.Archer },
                 Professions.PathTo(Profession.Archer, worker, default));
-            Assert.IsFalse(Professions.BetterWeapon(Profession.Archer, Professions.ExpertAt - 1, out _), "the crossbow is for the expert archer");
-            Assert.IsTrue(Professions.BetterWeapon(Profession.Archer, Professions.ExpertAt, out Item crossbow) && crossbow == Item.Crossbow);
+            Assert.IsFalse(Professions.BetterWeapon(Profession.Archer, TradeLevels.ExperiencedAt - 1, out _), "the crossbow is for the expert archer");
+            Assert.IsTrue(Professions.BetterWeapon(Profession.Archer, TradeLevels.ExperiencedAt, out Item crossbow) && crossbow == Item.Crossbow);
             Assert.Greater(Combat.Reach(Profession.Archer, true), Combat.Reach(Profession.Archer, false));
             Assert.Greater(Combat.Attack(Profession.Archer, true), Combat.Attack(Profession.Archer));
             CollectionAssert.AreEqual(new[] { Profession.Worker, Profession.Guard, Profession.Knight },
@@ -1810,7 +1837,7 @@ namespace Hearth.Voxels.Tests
             int pick = System.Array.FindIndex(Recipes.All, r => r.Out == Item.IronPickaxe);
             Assert.AreEqual("precisa de uma bigorna", Recipes.Missing(_em, pick), "without an anvil the recipe says what it lacks");
             int sword = System.Array.FindIndex(Recipes.All, r => r.Out == Item.Sword);
-            Assert.AreEqual("precisa de um ferreiro especialista", Recipes.Missing(_em, sword));
+            Assert.AreEqual("precisa de um ferreiro experiente", Recipes.Missing(_em, sword));
         }
 
         [Test]
@@ -1827,7 +1854,7 @@ namespace Hearth.Voxels.Tests
             Stock(Item.Log, 1);
             int pick = System.Array.FindIndex(Recipes.All, r => r.Out == Item.IronPickaxe);
             Assert.IsTrue(Recipes.All[pick].Forged, "tools are forged");
-            Assert.AreEqual("precisa de um ferreiro experiente", Recipes.Missing(_em, pick));
+            Assert.AreEqual("precisa de um ferreiro praticante", Recipes.Missing(_em, pick));
             s.Experience = 200;
             _em.SetComponentData(smith, s);
             Assert.AreEqual("precisa de uma forja perto da bigorna", Recipes.Missing(_em, pick), "an anvil alone is not enough");
@@ -1992,6 +2019,26 @@ namespace Hearth.Voxels.Tests
 
             CheckSpeed(TaskKind.Mine, pickaxe, Professions.IronToolSpeed);
             CheckSpeed(TaskKind.Chop, pickaxe, 1f);
+            // Ofícios: a picareta de qualidade acelera a mina, e só ela (VALOR DE TESTE).
+            _em.SetComponentData(v, new VillagerTask { Kind = TaskKind.Mine });
+            float common = _villagers.WorkSpeedNow(v);
+            Pieces.Add(_em, v, Pieces.Made(villager, Item.IronPickaxe, CraftQuality.Epic));
+            Assert.AreEqual(common * CraftQualities.ToolEffect(CraftQuality.Epic), _villagers.WorkSpeedNow(v), 0.001f);
+            _em.SetComponentData(v, new VillagerTask { Kind = TaskKind.Chop });
+            Assert.AreEqual(common / Professions.IronToolSpeed, _villagers.WorkSpeedNow(v) , 0.001f, "cortando, a picareta não conta");
+            _em.GetBuffer<Piece>(v).Clear();
+            if (profession == Profession.Worker)
+            {
+                // Especialista e Mestre de quem não fabrica: +1 e +2 degraus do fator de trabalho.
+                Hearth.Village.Villager who = _em.GetComponentData<Hearth.Village.Villager>(v);
+                int xp = who.Experience;
+                float plain = _villagers.WorkSpeedNow(v);
+                who.Experience = TradeLevels.SpecialistAt; _em.SetComponentData(v, who);
+                Assert.AreEqual(plain * 1.1f, _villagers.WorkSpeedNow(v), 0.001f);
+                who.Experience = TradeLevels.MasterAt; _em.SetComponentData(v, who);
+                Assert.AreEqual(plain * 1.2f, _villagers.WorkSpeedNow(v), 0.001f);
+                who.Experience = xp; _em.SetComponentData(v, who);
+            }
 
             _em.SetComponentData(v, before);
             villager = _em.GetComponentData<Villager>(v);
@@ -3352,7 +3399,7 @@ namespace Hearth.Voxels.Tests
             Assert.IsFalse(_em.GetComponentData<Hearth.Village.Villager>(v).IronSword, "an experienced archer keeps the bow");
             Assert.AreEqual(1, InStock(Item.Crossbow));
             var archer = _em.GetComponentData<Hearth.Village.Villager>(v);
-            archer.Experience = Professions.ExpertAt;
+            archer.Experience = TradeLevels.ExperiencedAt;
             _em.SetComponentData(v, archer);
             for (int i = 0; i < 600 && !_em.GetComponentData<Hearth.Village.Villager>(v).IronSword; i++) { FeedAndRest(v); Tick(); }
             Assert.IsTrue(_em.GetComponentData<Hearth.Village.Villager>(v).IronSword, "the expert takes the crossbow");
