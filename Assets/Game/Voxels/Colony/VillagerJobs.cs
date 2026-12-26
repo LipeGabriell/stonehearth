@@ -1349,6 +1349,7 @@ namespace Hearth.Village
                 }
                 if (task.Kind is TaskKind.Defend or TaskKind.MoveOrder or TaskKind.HelpUp or TaskKind.Craft
                     or TaskKind.TakeProfession or TaskKind.Eat or TaskKind.TendStall) continue;
+                if (task.Kind == TaskKind.Equip && FarFromEnemies(person)) continue; // termina de vestir a armadura
                 if (task.Kind == TaskKind.Haul) Release(task.Entity,person);
                 if (task.Kind == TaskKind.BuildObject) UnreserveObject(task.Entity,person);
                 if (task.Kind == TaskKind.Sleep)

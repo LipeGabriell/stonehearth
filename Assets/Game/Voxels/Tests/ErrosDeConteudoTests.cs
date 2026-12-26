@@ -229,7 +229,8 @@ namespace Hearth.Voxels.Tests
             Entity v = hall.Villager(new int3(20, Floor, 24), Profession.Guard);
             em.AddComponentData(v, new Equipment { Helmet = true, Scales = true });
             hall.Stock(Item.FurCoat, 1);
-            void Live(double hours, int level) { for (double end = hall.Now + hours * Hour; hall.Now < end;) { hall.Rest(v); hall.Cold(v, level); hall.Tick(); } }
+            Entity hauler = hall.Villager(new int3(24, Floor, 24), look: 9); // quem leva ao estoque a roupa tirada
+            void Live(double hours, int level) { for (double end = hall.Now + hours * Hour; hall.Now < end;) { hall.Rest(v); hall.Rest(hauler); hall.Cold(v, level); hall.Tick(); } }
             Live(3, 1);
             Assert.IsTrue(hall.Gear(v).Coat, "o frio dura: o casaco");
             Assert.AreEqual(1, Worn(hall.Gear(v)));

@@ -248,6 +248,7 @@ namespace Hearth.Village
             if (_moveOrders.Count > 0) ApplyMoveOrders();
             FindContagious(villagers);
             CheckWatch(villagers);
+            KeepNoAccessReasons();
             if (_recheck)
             {
                 _recheck = false;

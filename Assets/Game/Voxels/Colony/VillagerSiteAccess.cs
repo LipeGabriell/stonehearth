@@ -36,6 +36,28 @@ namespace Hearth.Village
             return EditsNear(_accessSpots, voxel);
         }
 
+        double _nextAccessLook;
+
+        /// <summary>O motivo na ficha da obra vale por 3 segundos: enquanto a marca durar, é renovado uma vez por
+        /// segundo, haja ou não alguém procurando serviço (e fica até alguém olhar de novo). A marca de um chão
+        /// que mudou sai.</summary>
+        void KeepNoAccessReasons()
+        {
+            if (_noAccess.Count == 0 || (_now < _nextAccessLook && _now >= _nextAccessLook - 2.0) || _construction == null) return;
+            _nextAccessLook = _now + 1.0;
+            List<(Entity, int)> gone = null;
+            foreach (var pair in _noAccess)
+            {
+                Entity site = pair.Key.Site;
+                if (!EntityManager.Exists(site) || !EntityManager.HasComponent<ConstructionSite>(site)) { (gone ??= new List<(Entity, int)>()).Add(pair.Key); continue; }
+
+                if (EditsAround(pair.Value.Voxel) != pair.Value.Edits) { (gone ??= new List<(Entity, int)>()).Add(pair.Key); continue; }
+                ConstructionSite s = EntityManager.GetComponentData<ConstructionSite>(site);
+                if (s.Status != SiteStatus.Complete && !s.Paused && !s.Draft) _construction.ReportBlocked(site, BlockReason.Unreachable, pair.Value.Voxel);
+            }
+            if (gone != null) foreach (var key in gone) _noAccess.Remove(key);
+        }
+
         /// <summary>Alguém desta ilha já viu que não se chega a esta obra, e nada mudou desde então.</summary>
         bool KnownOutOfReach(Entity v, Entity site)
         {
@@ -50,8 +72,6 @@ namespace Hearth.Village
             if (island < 0 || !_noAccess.TryGetValue((site, island), out NoAccess no)) return false;
             if (_now >= no.Until) return false;
             if (EditsAround(no.Voxel) != no.Edits) { _noAccess.Remove((site, island)); return false; }
-            // O motivo na ficha vale por 3 segundos: renovado enquanto a marca durar.
-            if (EntityManager.GetComponentData<ConstructionSite>(site).ReasonAge > 1f) _construction.ReportBlocked(site, BlockReason.Unreachable, no.Voxel);
             return true;
         }
 

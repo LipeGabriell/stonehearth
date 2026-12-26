@@ -90,7 +90,7 @@ namespace Hearth.Voxels.Tests
             _ui = new RenderTexture(1600, 900, 0, RenderTextureFormat.ARGB32);
             cam.targetTexture = _scene;
             GameUI.Instance.RenderTo(_ui);
-            GameUI.Instance.SendMessage("SetSpeed", 0f);
+            typeof(GameUI).GetMethod("SetSpeed", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance).Invoke(GameUI.Instance, new object[] { 0f });
             for (int i = 0; i < 20; i++) yield return null;
             VisualElement root = GameUI.Instance.GetComponent<UIDocument>().rootVisualElement;
             int3 banner = Object.FindAnyObjectByType<GameBootstrap>().Banner;

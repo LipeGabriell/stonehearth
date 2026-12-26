@@ -175,9 +175,11 @@ namespace Hearth.Village
         }
 
         /// <summary>Num ataque, a armadura ganha: quem ainda está longe do inimigo a veste antes de lutar.</summary>
-        bool TryArmour(Entity v)
+        bool TryArmour(Entity v) => Carried(v).Count == 0 && BodyClothingFor(v, out _) && FarFromEnemies(v) && TryDress(v);
+
+        /// <summary>Nenhum orc nem bicho inimigo a menos de <see cref="DressAwayFromEnemies"/>.</summary>
+        bool FarFromEnemies(Entity v)
         {
-            if (Carried(v).Count > 0 || !BodyClothingFor(v, out _)) return false;
             EntityManager em = EntityManager;
             float3 at = em.GetComponentData<VillagerBody>(v).Position;
             float near = DressAwayFromEnemies * DressAwayFromEnemies;
@@ -186,7 +188,7 @@ namespace Hearth.Village
                 foreach (Raider r in raiders) if (math.distancesq(r.Position, at) < near) return false;
             foreach (Entity local in _localEnemies)
                 if (EnemyPosition(local, out float3 enemy) && math.distancesq(enemy, at) < near) return false;
-            return TryDress(v);
+            return true;
         }
     }
 }
