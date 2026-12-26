@@ -618,10 +618,12 @@ namespace Hearth.Client
             var now = Cozy.Row(0);
             now.style.alignItems = Align.FlexStart;
             now.style.marginBottom = 0;
-            VisualElement tile = Cozy.Tile(96f, 74f, null, chosen: true); // o ícone, o ofício e o nível, inteiros
+            VisualElement tile = Cozy.Tile(116f, 0f, null, chosen: true); // a altura é a do ícone, do ofício e do nível, inteiros
+            tile.name = "ficha-oficio";
             tile.Add(Cozy.ProfessionIcon(villager.Profession, 28f));
             tile[tile.childCount - 1].style.marginRight = 0;
-            Label job = Cozy.Txt(Professions.Name(villager.Profession), 12f);
+            Label job = Cozy.Txt(Professions.Name(villager.Profession), 12f, wrap: true);
+            job.style.unityTextAlign = TextAnchor.MiddleCenter;
             job.style.marginTop = 2;
             tile.Add(job);
             tile.Add(Cozy.Txt(Capital(Professions.LevelName(villager.Experience)), 11f, Cozy.CremeSuave));
