@@ -33,12 +33,13 @@ namespace Hearth.Voxels.Tests
                 Dt = dt;
                 World = new World(name);
                 Colony.Ensure(Em);
-                Colony.SetClock(Em, new ColonyClock { FixedDeltaTime = dt, TimeScale = 1f });
+                // Como no jogo em 1x: o relógio anda dois segundos por segundo na tela, e a ficha não vê isso.
+                Colony.SetClock(Em, new ColonyClock { FixedDeltaTime = dt, TimeScale = 1f, CalendarRate = WorldTime.DefaultCalendarRate });
                 Em.SetComponentData(Colony.Ensure(Em), new WorldTime { Seconds = 1000 });
                 Combat = World.CreateSystemManaged<CombatSystem>();
             }
 
-            public double Now => Em.GetComponentData<WorldTime>(Colony.Ensure(Em)).Seconds;
+            public double Now => CombatClock.Now(Em);
 
             public void Passo(int vezes = 1)
             {
@@ -46,7 +47,7 @@ namespace Hearth.Voxels.Tests
                 {
                     Combat.Update();
                     WorldTime t = Em.GetComponentData<WorldTime>(Colony.Ensure(Em));
-                    t.Seconds += Dt;
+                    t.Seconds += Dt * WorldTime.DefaultCalendarRate;
                     Em.SetComponentData(Colony.Ensure(Em), t);
                 }
             }
@@ -107,6 +108,33 @@ namespace Hearth.Voxels.Tests
             Assert.IsFalse(Tem(r.Em, rei, "atordoado"), "sem parede, não se atordoa");
         }
 
+        /// <summary>Um segundo de ficha é um segundo na tela em 1x: na velocidade 2 passa na metade, em pausa não passa,
+        /// e o ritmo do calendário não muda nada.</summary>
+        [Test]
+        public void OAvisoDaFicha_ContaNaTela_ERespeitaPausaEVelocidade([Values(1f, 2f)] float calendario)
+        {
+            int Quadros(float velocidade)
+            {
+                using var r = new Ringue();
+                Colony.SetClock(r.Em, new ColonyClock { FixedDeltaTime = r.Dt, TimeScale = velocidade, CalendarRate = calendario });
+                Entity rei = r.Criar("javali-rei", 0f, 0f), boneco = r.Criar("boneco", 7f, 0f);
+                float cheia = Vida(r.Em, boneco);
+                for (int i = 1; i < 400; i++)
+                {
+                    r.Combat.Update();
+                    WorldTime t = r.Em.GetComponentData<WorldTime>(Colony.Ensure(r.Em));
+                    t.Seconds += r.Dt * velocidade * calendario;
+                    r.Em.SetComponentData(Colony.Ensure(r.Em), t);
+                    if (Golpe(r.Em, rei).Advancing) return i;
+                }
+                Assert.AreEqual(cheia, Vida(r.Em, boneco), "parado, nada acontece");
+                return -1;
+            }
+            Assert.AreEqual(45, Quadros(1f), 2, "1,5 s de aviso a 30 quadros por segundo");
+            Assert.AreEqual(23, Quadros(2f), 2, "na velocidade 2, a metade");
+            Assert.AreEqual(-1, Quadros(0f), "em pausa, nunca");
+        }
+
         [Test]
         public void OJavaliRei_BateNaParede_EFicaAtordoado3Segundos()
         {
@@ -143,10 +171,10 @@ namespace Hearth.Voxels.Tests
             r.Passo(5);
             Ferir(rei, 81f);
             r.Segundos(3f);
-            Assert.AreEqual(0, Todos(em, "javali-de-musgo").Count, "com 81 de 160, ainda não");
+            Assert.AreEqual(0, Todos(em, "javali-de-treino").Count, "com 81 de 160, ainda não");
             Ferir(rei, 80f);
             r.Segundos(2.5f);
-            List<Entity> chamados = Todos(em, "javali-de-musgo");
+            List<Entity> chamados = Todos(em, "javali-de-treino");
             Assert.AreEqual(2, chamados.Count, "chamou dois");
             Assert.AreEqual(em.GetComponentData<Fighter>(rei).Id, em.GetComponentData<Fighter>(chamados[0]).Owner);
             foreach (Entity c in chamados) Assert.LessOrEqual(math.distance(Onde(em, c), Onde(em, rei)), 8f, "perto dele");
@@ -156,7 +184,7 @@ namespace Hearth.Voxels.Tests
             r.Segundos(1f);
             Ferir(rei, 40f);
             r.Segundos(4f);
-            Assert.AreEqual(0, Todos(em, "javali-de-musgo").Count, "uma vez só, mesmo curado e ferido de novo");
+            Assert.AreEqual(0, Todos(em, "javali-de-treino").Count, "uma vez só, mesmo curado e ferido de novo");
             int carne = NoChao(em, Item.Meat), peles = NoChao(em, Item.ThickPelt);
             Assert.AreEqual((6, 0), (carne, peles), "a carne dos dois chamados");
             Ferir(rei, 0f);
@@ -172,7 +200,7 @@ namespace Hearth.Voxels.Tests
         {
             using var r = new Ringue();
             EntityManager em = r.Em;
-            Entity fera = r.Criar("javali-de-musgo", 0f, 0f), sai = r.Criar("boneco", 5f, 0f), entra = r.Criar("boneco", 9f, 0f);
+            Entity fera = r.Criar("javali-de-treino", 0f, 0f), sai = r.Criar("boneco", 5f, 0f), entra = r.Criar("boneco", 9f, 0f);
             float cheia = Vida(em, sai);
             void Ir(Entity e, float x) { CombatBody b = em.GetComponentData<CombatBody>(e); b.Position = new float3(x, 0f, 0f); em.SetComponentData(e, b); }
             CombatFighters.Order(em, fera, Id("boneco.circulo"));
@@ -257,7 +285,7 @@ namespace Hearth.Voxels.Tests
         {
             using var r = new Ringue();
             EntityManager em = r.Em;
-            Entity rei = r.Criar("javali-rei", 0f, 0.5f), amigo = r.Criar("javali-de-musgo", 30f, 30f);
+            Entity rei = r.Criar("javali-rei", 0f, 0.5f), amigo = r.Criar("javali-de-treino", 30f, 30f);
             CombatFighters.Order(em, rei, Id("boneco.linha"), new float3(8f, 0f, 0.5f));
             r.Segundos(2.2f);
             List<Entity> zonas = BenchCall.All<GroundZone>(em);
@@ -286,7 +314,7 @@ namespace Hearth.Voxels.Tests
             for (int z = 18; z <= 30; z++) for (int y = 0; y < 5; y++) a.Bloco(new int3(28, F + y, z), BlockIds.Stone);
             for (int x = 40; x <= 44; x++) for (int z = 20; z <= 24; z++) a.Bloco(new int3(x, F + 4, z), BlockIds.StoneBrick);
             a.Terreno();
-            Entity fera = Criar(em, "javali-de-musgo", new float3(24.5f, F, 24.5f)), atras = Criar(em, "boneco", new float3(31.5f, F, 24.5f)), debaixo = Criar(em, "boneco", new float3(42.5f, F, 22.5f));
+            Entity fera = Criar(em, "javali-de-treino", new float3(24.5f, F, 24.5f)), atras = Criar(em, "boneco", new float3(31.5f, F, 24.5f)), debaixo = Criar(em, "boneco", new float3(42.5f, F, 22.5f));
             CombatBody b = em.GetComponentData<CombatBody>(fera);
             b.Home = new float3(500f, F, 0f);
             em.SetComponentData(fera, b);
@@ -414,7 +442,7 @@ namespace Hearth.Voxels.Tests
         {
             using var r = new Ringue();
             EntityManager em = r.Em;
-            Entity fera = r.Criar("javali-de-musgo", 0f, 0f), um = r.Criar("boneco", 1.5f, 0f), dois = r.Criar("boneco", 0f, 8f);
+            Entity fera = r.Criar("javali-de-treino", 0f, 0f), um = r.Criar("boneco", 1.5f, 0f), dois = r.Criar("boneco", 0f, 8f);
             CombatIntent Quer() => em.GetComponentData<CombatIntent>(fera);
             int IdDe(Entity e) => em.GetComponentData<Fighter>(e).Id;
             r.Passo();
@@ -450,7 +478,7 @@ namespace Hearth.Voxels.Tests
             const int F = ArenaDeCombate.Floor;
             Entity boneco = Criar(em, "boneco", new float3(31.5f, F, 24.5f), 0f, "patente.veterano-de-teste");
             var feras = new List<Entity>();
-            for (int i = 0; i < 10; i++) feras.Add(Criar(em, "javali-de-musgo", new float3(24.5f + i % 5, F, 19.5f + i / 5)));
+            for (int i = 0; i < 10; i++) feras.Add(Criar(em, "javali-de-treino", new float3(24.5f + i % 5, F, 19.5f + i / 5)));
             foreach (Entity e in feras) { CombatBody b = em.GetComponentData<CombatBody>(e); b.Home = new float3(31.5f, F, 24.5f); em.SetComponentData(e, b); }
             for (int i = 0; i < 180; i++) { a.Passo(); em.SetComponentData(boneco, new Vitals { Health = 560f, MaxHealth = 560f }); }
             var celulas = new HashSet<int3>();
@@ -475,7 +503,7 @@ namespace Hearth.Voxels.Tests
             b.Home = new float3(500f, 0f, 0f);
             em.SetComponentData(rei, b);
             Entity dentro = r.Gente("Dentro", 3, 0, Person.Of(L.Trade.Worker), 41), fora = r.Gente("Fora", 12, 0, Person.Of(L.Trade.Worker), 42);
-            Entity amigo = r.Criar("javali-de-musgo", 2.5f, 2.5f);
+            Entity amigo = r.Criar("javali-de-treino", 2.5f, 2.5f);
             CombatFighters.Order(em, rei, Id("boneco.circulo")); // raio 6 em volta dele
             r.Passo(2);
             var respostas = new List<DangerAnswer>();
@@ -683,7 +711,7 @@ namespace Hearth.Voxels.Tests
             }
             for (int i = 0; i < feras; i++)
             {
-                Entity e = r.Criar(i % 7 == 0 ? "javali-rei" : "javali-de-musgo", i % 20, 6f + 2f * (i / 20));
+                Entity e = r.Criar(i % 7 == 0 ? "javali-rei" : "javali-de-treino", i % 20, 6f + 2f * (i / 20));
                 CombatBody b = r.Em.GetComponentData<CombatBody>(e);
                 b.Home = new float3(i % 20, 0f, 0f);
                 r.Em.SetComponentData(e, b);
@@ -738,7 +766,7 @@ namespace Hearth.Voxels.Tests
                 total[i] = r.Combat.LastMs;
                 dela[i] = r.Combat.LastMainMs;
                 WorldTime t = em.GetComponentData<WorldTime>(Colony.Ensure(em));
-                t.Seconds += r.Dt;
+                t.Seconds += r.Dt * WorldTime.DefaultCalendarRate;
                 em.SetComponentData(Colony.Ensure(em), t);
             }
             string Conta(double[] ms) { System.Array.Sort(ms); double soma = 0; foreach (double m in ms) soma += m; return $"média {soma / ms.Length:0.000} ms, mediana {ms[ms.Length / 2]:0.000}, p99 {ms[ms.Length * 99 / 100]:0.000}"; }

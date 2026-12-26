@@ -125,12 +125,14 @@ namespace Hearth.Fighting
                 if (_set != null) CombatFighters.Remap(em, _set);
                 _set = CombatSheets.Set;
             }
-            float dt = em.HasComponent<ColonyClock>(colony) ? em.GetComponentData<ColonyClock>(colony).DeltaTime(SystemAPI.Time.DeltaTime) : SystemAPI.Time.DeltaTime;
+            ColonyClock clock = em.HasComponent<ColonyClock>(colony) ? em.GetComponentData<ColonyClock>(colony) : new ColonyClock { TimeScale = 1f };
+            float dt = clock.DeltaTime(SystemAPI.Time.DeltaTime);
             if (dt <= 0f) return;
-            double now = em.GetComponentData<WorldTime>(colony).Seconds;
+            // Tudo o que é ficha conta em segundos de tela; o que é do aldeão (Defender-se, o aviso, a queda), no relógio do jogo.
+            double clockNow = em.GetComponentData<WorldTime>(colony).Seconds, now = clockNow / CombatClock.Rate(clock);
 
             ReadZonesAndShots(em, now);
-            GatherPersons(em, now);
+            GatherPersons(em, now, clockNow);
             int persons = _contacts.Length;
             int most = persons + _fighters.CalculateEntityCountWithoutFiltering();
             if (_contacts.Capacity < most) _contacts.Capacity = most * 2;
@@ -163,7 +165,7 @@ namespace Hearth.Fighting
             long back = System.Diagnostics.Stopwatch.GetTimestamp();
             using (s_main.Auto())
             {
-                WritePersons(em, now);
+                WritePersons(em, clockNow);
                 Notes(em, now);
                 Landed(em, now);
                 Deaths(em, now);
@@ -225,7 +227,7 @@ namespace Hearth.Fighting
         }
 
         /// <summary>Os aldeões perto da luta entram no índice; o que levam é relido de meio em meio segundo.</summary>
-        void GatherPersons(EntityManager em, double now)
+        void GatherPersons(EntityManager em, double now, double clock)
         {
             _contacts.Clear();
             ushort village = CombatSheets.IndexOf(CombatSheets.Side, "vila");
@@ -255,7 +257,7 @@ namespace Hearth.Fighting
                     _cards[all[i]] = card;
                 }
                 CombatNumbers n = card.Numbers;
-                n.Exposure = at[i].GuardUntil > now ? 0.5f : 1f;
+                n.Exposure = at[i].GuardUntil > clock ? 0.5f : 1f;
                 _contacts.Add(new CombatContact
                 {
                     Id = who.Id, Entity = all[i], Position = at[i].Position, Heading = at[i].Heading, Radius = 0f, Health = em.GetComponentData<VillagerNeeds>(all[i]).Health, Reach = card.Reach, Ranged = card.Ranged,
@@ -454,7 +456,7 @@ namespace Hearth.Fighting
                     Side = fighter ? em.GetComponentData<Fighter>(e).Side : (byte)CombatSheets.IndexOf(CombatSheets.Side, "vila"),
                 };
             }
-            double now = em.GetComponentData<WorldTime>(Colony.Ensure(em)).Seconds;
+            double now = CombatClock.Now(em);
             new AskJob { Db = CombatSheets.Blob, Danger = _danger, Terrain = terrain, Flat = flat, Who = asked, Answers = said, Taken = _taken, Now = now }.Schedule(Dependency).Complete();
             var back = new DangerAnswer[order.Length];
             for (int i = 0; i < order.Length; i++) back[order[i]] = said[i];

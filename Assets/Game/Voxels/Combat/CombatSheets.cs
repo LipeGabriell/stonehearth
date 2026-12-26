@@ -129,6 +129,7 @@ namespace Hearth.Fighting
             .Object("quando", "Quando pode ser escolhido.", s_when)
             .Object("aviso", "Sem ele, acerta na hora.", s_warn)
             .Number("recarga", "Segundos até poder de novo, contados do acerto.")
+            .Number("recuo", "Segundos que o bicho recua depois de acertar.", max: 10)
             .Whole("prioridade", "Entre os prontos, o maior vai primeiro; empate é sorteado.", max: 100)
             .Bool("continuo", "Fere pelo tempo enquanto o alvo está ao alcance, sem marcar cada acerto.")
             .Variant("forma", "Onde pega.", s_forms, required: true)
@@ -139,7 +140,8 @@ namespace Hearth.Fighting
 
         static readonly SheetShape s_body = new SheetShape("corpo", "O tamanho e o passo.")
             .Number("raio", "Quem bate nele alcança tanto a mais.", 0.4, aboveMin: true, max: 8)
-            .Number("passo", "Blocos por segundo.", 2.4, max: 30);
+            .Number("passo", "Blocos por segundo, atrás de alguém.", 2.4, max: 30)
+            .Number("calmo", "Blocos por segundo, só passeando (bichos).", 1.6, max: 30);
 
         static readonly SheetShape s_ground = new SheetShape("territorio", "Para o cérebro de território.")
             .Number("raio", "Ataca quem chega a tanto do lugar dele.", 12)
@@ -438,7 +440,7 @@ namespace Hearth.Fighting
                 var b = new FighterBlob
                 {
                     Side = (byte)Ref(Side, v.Str("lado")), Nature = (Nature)Array.IndexOf(s_natures, v.Str("natureza")), Brain = CombatBrains.Of(v.Str("cerebro")),
-                    Health = v.Num("vida"), Attack = v.Num("ataque"), Defense = v.Num("defesa"), Radius = body.Num("raio"), Pace = body.Num("passo"), Resist = 1f,
+                    Health = v.Num("vida"), Attack = v.Num("ataque"), Defense = v.Num("defesa"), Radius = body.Num("raio"), Pace = body.Num("passo"), Calm = body.Num("calmo"), Resist = 1f,
                     TerritoryRadius = ground.Num("raio"), ChaseTo = ground.Num("persegue_ate"), Scale = v.Num("porte"), Strikes = StrikeList(v),
                     Inherited = InheritedOf(v),
                 };
@@ -520,7 +522,7 @@ namespace Hearth.Fighting
             string type = form.Node.Get("tipo").Text;
             var b = new StrikeBlob
             {
-                From = v.Sub("quando").Num("alvo_de"), To = ReachOf(v), Warn = v.Has("aviso") ? v.Sub("aviso").Num("segundos") : 0f, Cooldown = v.Num("recarga"),
+                From = v.Sub("quando").Num("alvo_de"), To = ReachOf(v), Warn = v.Has("aviso") ? v.Sub("aviso").Num("segundos") : 0f, Cooldown = v.Num("recarga"), Back = v.Num("recuo"),
                 Priority = (byte)v.Int("prioridade"), Continuous = v.Flag("continuo"), Shape = (ShapeKind)Array.FindIndex(s_forms, s => s.Name == type), Count = 1, Height = 3f,
                 HitsEveryone = hits.Str("quem") == "todos", WallProtects = hits.Flag("parede_protege"), ShelterProtects = hits.Flag("abrigo_protege"), BumpState = SheetIds.None,
             };

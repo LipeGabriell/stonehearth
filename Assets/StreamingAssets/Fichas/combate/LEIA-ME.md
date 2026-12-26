@@ -4,7 +4,7 @@ Este arquivo é gerado a partir dos desenhos das fichas. Não edite: mude o dese
 
 Um lutador junta golpes; um golpe junta uma forma, efeitos e regras de uso. A especificação é specs/BASE-5-combate-por-fichas.md. O que está em `combate/bancada/` só existe para a bancada de depuração.
 
-Vale para toda ficha: JSON sem comentário, campo que não está aqui é erro, distâncias em blocos e tempos em segundos de jogo. O id não muda depois de publicado. No console da bancada (F10), `fichas conferir` mostra os erros e `fichas recarregar` põe as mudanças no jogo aberto.
+Vale para toda ficha: JSON sem comentário, campo que não está aqui é erro, distâncias em blocos e tempos em segundos na tela com o jogo em 1x (a pausa e a velocidade valem sozinhas). O id não muda depois de publicado. No console da bancada (F10), `fichas conferir` mostra os erros e `fichas recarregar` põe as mudanças no jogo aberto.
 
 ## Lutador
 
@@ -41,7 +41,8 @@ O tamanho e o passo.
 | Campo | Valor | Padrão | O que faz |
 | --- | --- | --- | --- |
 | `raio` | número | `0.4` | Quem bate nele alcança tanto a mais. |
-| `passo` | número | `2.4` | Blocos por segundo. |
+| `passo` | número | `2.4` | Blocos por segundo, atrás de alguém. |
+| `calmo` | número | `1.6` | Blocos por segundo, só passeando (bichos). |
 
 ### territorio
 
@@ -124,6 +125,7 @@ Escrito dentro de outra ficha.
 | `quando` | objeto |  | Quando pode ser escolhido. |
 | `aviso` | objeto |  | Sem ele, acerta na hora. |
 | `recarga` | número | `0` | Segundos até poder de novo, contados do acerto. |
+| `recuo` | número | `0` | Segundos que o bicho recua depois de acertar. |
 | `prioridade` | número inteiro | `0` | Entre os prontos, o maior vai primeiro; empate é sorteado. |
 | `continuo` | `true` ou `false` | `false` | Fere pelo tempo enquanto o alvo está ao alcance, sem marcar cada acerto. |
 | `forma` | objeto com `tipo` | obrigatório | Onde pega. |

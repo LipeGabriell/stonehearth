@@ -63,6 +63,8 @@ namespace Hearth.Fighting
         public Nature Nature;
         public BrainKind Brain;
         public float Health, Attack, Defense, Radius, Pace;
+        /// <summary>O passo de quem só passeia (bichos).</summary>
+        public float Calm;
         /// <summary>O multiplicador do dano por elemento (fisico, fogo, gelo, veneno).</summary>
         public float4 Resist;
         public float TerritoryRadius, ChaseTo;
@@ -85,6 +87,8 @@ namespace Hearth.Fighting
         /// <summary>O aviso, em segundos (0: na hora).</summary>
         public float Warn;
         public float Cooldown;
+        /// <summary>Quanto recua depois de acertar, em segundos (a mordida do lobo).</summary>
+        public float Back;
         public byte Priority;
         /// <summary>Sem marcar o acerto: fere pelo tempo do passo, enquanto dura.</summary>
         public bool Continuous;

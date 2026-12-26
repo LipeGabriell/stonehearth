@@ -62,13 +62,13 @@ namespace Hearth.Village
         /// <summary>Young a day for each covered female. Not in the spec: chosen so a half-full
         /// region of grassland grows back about as fast as it did before sexes (one every other day).</summary>
         public const float RabbitBirthsPerFemale = 0.15f, DeerBirthsPerFemale = 0.15f;
-        /// <summary>A bear goes for whoever comes this near; a sow with her cub in spring, this near.</summary>
-        public const float BearReach = 5f, SowWithCubReach = 20f;
+        /// <summary>A sow with her cub in spring goes for whoever comes this near (a bear's own reach is in its sheet).</summary>
+        public const float SowWithCubReach = 20f;
 
         // ------------------------------------------------------------ EXTRA-1 D · the guard wolf
 
-        /// <summary>A wolf's and a bear's measure in a fight (a guard wolf's is a wolf's).</summary>
-        public const float WolfHealth = 10f, WolfAttack = 1.5f, WolfDefense = 0.5f, BearAttack = 2.5f, BearDefense = 0.5f;
+        /// <summary>A guard wolf's measure in a fight (a wild wolf's is in its sheet, Fichas/combate/lutadores/feras.json).</summary>
+        public const float WolfHealth = 10f, WolfAttack = 1.5f, WolfDefense = 0.5f;
         /// <summary>A named guard wolf hits this much harder.</summary>
         public const float GuardNamedAttack = 0.5f;
         /// <summary>It fights wild wolves, bears and orcs this near its post, and whoever attacks its

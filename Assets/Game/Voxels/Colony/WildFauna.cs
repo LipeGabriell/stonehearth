@@ -1,3 +1,4 @@
+using Hearth.Fighting;
 using Hearth.Voxels;
 using Hearth.Voxels.Construction;
 using Unity.Collections;
@@ -256,6 +257,18 @@ namespace Hearth.Village
         public bool Oil;
         /// <summary>Ofícios: o fator da qualidade da melhor arma que ele leva.</summary>
         public float Weapon;
+
+        /// <summary>Quem bate, nos números da conta única. O ofício decide: o miliciano e o Druida ficam de fora daqui (D3, D5).</summary>
+        public CombatNumbers Numbers()
+        {
+            CombatNumbers n = CombatNumbers.Plain(1f, Job == Profession.Trapper ? SwampCreatureRules.HunterAttack : Attack, 0f);
+            n.Traits = CombatTraits.Person | (Job == Profession.Trapper ? CombatTraits.Hunter : 0);
+            n.WeaponFactor = Weapon;
+            n.Ammo = Arrow;
+            n.Oil = Oil ? AlchemyRules.OilAttack : 0f;
+            return n;
+        }
+
         public static int2 Cell(float3 at) => (int2)math.floor(at.xz / 12f);
     }
 
@@ -303,6 +316,10 @@ namespace Hearth.Village
         [ReadOnly] public NativeParallelMultiHashMap<int2, FaunaContact> Flock;
         [ReadOnly] public NativeArray<Entity> Ids;
         [ReadOnly] public NativeArray<PredatorOrder> Orders;
+        /// <summary>As fichas dos bichos (Beasts.IndexOf).</summary>
+        [ReadOnly] public NativeArray<BeastCard> Cards;
+        /// <summary>Segundos do relógio do jogo por segundo de ficha: os prazos do bicho são guardados no relógio do jogo.</summary>
+        public float Rate;
         /// <summary>H4-4: o incenso aceso (lobos não chegam a menos de 10 blocos dele).</summary>
         [ReadOnly] public NativeArray<float3> Incense;
         public float3 PackCenter;
@@ -317,6 +334,7 @@ namespace Hearth.Village
         {
             WildAnimal a = Animals[index];
             PredatorOrder order = Orders[index];
+            BeastCard card = Cards[Beasts.IndexOf(a.Kind, a.Variant)];
             FaunaContactResult result = default;
             Events[index] = result;
             if (a.Health <= 0f || a.Aboard) return; // EXTRA-3: o mascote na estrada com o dono
@@ -327,9 +345,9 @@ namespace Hearth.Village
             a.Moving = false;
             FaunaContact nearest = default;
             // A bear goes for whoever comes near; a sow with her cub, from further (EXTRA-1 E).
-            float aggro = a.Kind == WildAnimalKind.Bear ? (a.Variant == FaunaVariant.Giant ? MassifFaunaRules.GiantReach : a.Cub ? FaunaRules.SowWithCubReach : FaunaRules.BearReach) : 12f;
+            float aggro = a.Prey ? 12f : a.Cub && a.Variant != FaunaVariant.Giant ? FaunaRules.SowWithCubReach : card.Notice;
             // H4-5: o javali-de-musgo ataca quem chega a 4 blocos, ou quem já o feriu (de qualquer distância a que o veja).
-            if (a.Kind == WildAnimalKind.MossBoar) aggro = a.Health < a.MaxHealth ? 12f : ForestRules.BoarReach;
+            if (a.Kind == WildAnimalKind.MossBoar && a.Health < a.MaxHealth) aggro = 12f;
             bool calmed = Now < a.CalmUntil;
             float best = math.max(144f, aggro * aggro);
             int span = aggro > 12f ? 2 : 1;
@@ -352,9 +370,7 @@ namespace Hearth.Village
                     if (d < 64 && (fighter || p == Profession.Shepherd || p == Profession.Trapper)) protectedFlock = true;
                     float reach = p == Profession.Trapper ? Combat.BowReach : fighter ? Combat.Reach(p) : 0f;
                     if (reach > 0 && d <= reach * reach)
-                        a.Health -= Combat.Hit(p == Profession.Trapper ? 1.5f * person.Weapon
-                                : person.Attack * person.Weapon + person.Arrow + (person.Oil ? AlchemyRules.OilAttack : 0f),
-                            a.Kind == WildAnimalKind.MossBoar ? ForestRules.BoarDefense : 0.5f) * Dt;
+                        a.Health -= CombatMath.Resolve(person.Numbers(), card.Numbers, new Blow { Weight = Dt }).Points;
                 } while (Grid.TryGetNextValue(out person, ref iterator));
             }
             if (a.Health <= 0f) { Animals[index] = a; return; }
@@ -375,7 +391,7 @@ namespace Hearth.Village
                 }
             }
             bool huntingStock = victim.Id != Entity.Null;
-            bool close = best <= Combat.MeleeReach * Combat.MeleeReach;
+            bool close = best <= card.Reach * card.Reach;
             if (!close || !huntingStock) a.AtPen = 0f;
             if (a.Tamed || calming)
             {
@@ -418,8 +434,8 @@ namespace Hearth.Village
                     if (close && Now >= a.NextBite)
                     {
                         result.Hurt = nearest.Id;
-                        a.NextBite = Now + 2.4;
-                        a.BackOffUntil = Now + 0.65;
+                        a.NextBite = Now + card.Every * Rate;
+                        a.BackOffUntil = Now + card.Back * Rate;
                     }
                     if (Now < a.BackOffUntil) a.WanderTarget = a.Position + away * 2.5f;
                     else if (Now < a.NextBite) a.WanderTarget = nearest.At + away * 2.6f;
@@ -487,7 +503,7 @@ namespace Hearth.Village
             }
 
             // EXTRA-3: o mascote anda no passo que a conta dele pediu (o da espécie).
-            float speed = a.SteerSpeed > 0f ? a.SteerSpeed : a.State == WildAnimalState.Flee ? 4.2f : a.State == WildAnimalState.Hunt ? 3.4f : 1.6f;
+            float speed = a.SteerSpeed > 0f ? a.SteerSpeed : a.State == WildAnimalState.Roam ? card.Calm : card.Pace;
             float3 delta = a.WanderTarget - a.Position;
             delta.y = 0f;
             float distance = math.length(delta);
@@ -832,8 +848,7 @@ namespace Hearth.Village
 
         public static Entity Spawn(EntityManager em, int2 region, WildAnimalKind kind, float3 at, float heading, byte variant = FaunaVariant.Normal)
         {
-            float hp = kind == WildAnimalKind.WhiteDeer ? ForestRules.WhiteDeerHealth : kind == WildAnimalKind.MossBoar ? ForestRules.BoarHealth // H4-5
-                : MassifFaunaRules.Health(kind, variant); // H4-3
+            float hp = Beasts.Health(kind, variant);
             Entity e = em.CreateEntity(typeof(WildAnimal));
             em.SetName(e, kind.ToString());
             em.SetComponentData(e, new WildAnimal
@@ -951,6 +966,8 @@ namespace Hearth.Village
             em.CompleteDependencyBeforeRW<PatrolStep>();
             Pets.Steer(entities, animals, GetComponentLookup<VillagerBody>(true), GetBufferLookup<PatrolStep>());
             GuardWolves.Steer(em, animals);
+            NativeArray<BeastCard> cards = Beasts.Table;
+            float rate = CombatClock.Rate(em);
             using var events = new NativeArray<FaunaContactResult>(animals.Length, Allocator.TempJob);
             var view = VoxelReader.Create(em).ForJobs(GetBufferLookup<VoxelCell>(true));
             JobHandle indexed = new IndexVillagersJob { Grid = grid.AsParallelWriter(), Effects = GetComponentLookup<PotionEffect>(true), Gear = GetComponentLookup<Equipment>(true), Worn = GetBufferLookup<Piece>(true) }.ScheduleParallel(Dependency);
@@ -968,7 +985,7 @@ namespace Hearth.Village
             new WildMovementJob
             {
                 Ids = entities, Orders = orders, Grid = grid, Animals = animals, Flock = flock, Wolves = wolves, PackCenter = center / math.max(1, wolves), Events = events,
-                Terrain = view, Dt = dt, Now = now, Seed = _random.NextUInt(), Incense = incense,
+                Terrain = view, Cards = cards, Rate = rate, Dt = dt, Now = now, Seed = _random.NextUInt(), Incense = incense,
             }.Schedule(animals.Length, 4, JobHandle.CombineDependencies(indexed, livestock)).Complete();
             // The guard wolves' fights, and the oxen that butt the wolves at them (EXTRA-1 C and D).
             GuardWolves.Fight(em, animals, dt);
@@ -1028,15 +1045,18 @@ namespace Hearth.Village
                 bool boar = a.Kind == WildAnimalKind.MossBoar;
                 bool bear = a.Kind == WildAnimalKind.Bear || boar;
                 Defense.WarnVictim(em, v, a.Position, boar ? "um javali-de-musgo" : a.Variant == FaunaVariant.Giant ? "o urso-gigante" : bear ? "um urso" : "um lobo", now);
-                float exposure = bear ? dt : 1.8f;
+                BeastCard card = cards[Beasts.IndexOf(a.Kind, a.Variant)];
+                Blow blow = card.Blow(dt);
                 if (!Professions.Fights(who.Profession) && who.Profession != Profession.Trapper && Defense.FacesThreat(em, v))
                 {
-                    a.Health -= 0.65f * exposure;
+                    a.Health -= 0.65f * blow.Weight;
                     em.SetComponentData(e, a);
                 }
-                n.Health = math.max(0.1f, n.Health - Combat.WoundRate(boar ? ForestRules.BoarAttack : MassifFaunaRules.Attack(a.Kind, a.Variant), 1f, who.Stats.MaxHealth) / Druids.HealthFactor(em, v) * exposure * Defense.Exposure(em, v, now));
+                CombatNumbers him = CombatVillagers.NumbersOf(em, v);
+                him.Exposure = Defense.Exposure(em, v, now);
+                n.Health = CombatMath.PersonAfter(n.Health, CombatMath.Resolve(card.Numbers, him, blow).Share, 0.1f, false, out bool falls);
                 em.SetComponentData(v, n);
-                if (n.Health <= 0.1f) Defense.KnockDown(em, v, now);
+                if (falls) Defense.KnockDown(em, v, now);
             }
             if (carried != null) foreach (Entity pet in carried) Pets.CarriedOff(em, pet);
         }

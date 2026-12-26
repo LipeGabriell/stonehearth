@@ -86,7 +86,7 @@ namespace Hearth.Voxels.Tests
             "criar ficha=javali-rei em=vila de=leste dist=12", "criar ficha=boneco n=3 em=vila de=leste dist=16 camadas=patente.veterano-de-teste", "criar ficha=nao-existe",
             "golpe id=boneco.circulo quem=boneco", "perigo", "perigo mostrar sim", "perigo mostrar nao", "golpe id=javali-rei.investida quem=javali-rei em=vila", "golpe id=nada", "golpes livres sim", "golpes livres nao",
             "fase id=ferido quem=javali-rei", "fase id=nada quem=javali-rei", "estado id=veneno-de-aranha em=javali-rei seg=5", "estado id=queimadura em=1", "estado id=nada",
-            "duelo a=guarda b=javali-de-musgo n=3", "duelo a=javali-rei b=guarda nb=10 n=1", "duelo a=javali-de-musgo na=10 b=javali-rei nb=2 n=1", "conta de=javali-rei em=1", "conta de=1 em=javali-rei", "conta de=boneco em=javali-rei golpe=boneco.cone", "conta de=nada",
+            "duelo a=guarda b=javali-de-treino n=3", "duelo a=javali-rei b=guarda nb=10 n=1", "duelo a=javali-de-treino na=10 b=javali-rei nb=2 n=1", "conta de=javali-rei em=1", "conta de=1 em=javali-rei", "conta de=boneco em=javali-rei golpe=boneco.cone", "conta de=nada",
             "estado", "estoque", "aldeao quem=todos", "criaturas raio=200", "eventos", "despejar arquivo=bancada-teste.txt", "ajuda", "ajuda criar",
             "comando-que-nao-existe", "criar tipo=unicornio", "dar item=nada", "hora h=abc", "camera olhar=marte",
         };

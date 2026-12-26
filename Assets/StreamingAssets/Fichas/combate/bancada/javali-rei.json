@@ -24,6 +24,6 @@
     { "id": "javali-rei.chamado", "nome": "Chamado",
       "aviso": { "segundos": 1 }, "recarga": 30,
       "forma": { "tipo": "eu" },
-      "efeitos": [ { "tipo": "invocar", "ficha": "javali-de-musgo", "n": 2, "raio": 6, "teto": 2 } ] }
+      "efeitos": [ { "tipo": "invocar", "ficha": "javali-de-treino", "n": 2, "raio": 6, "teto": 2 } ] }
   ]
 }

@@ -159,7 +159,7 @@ Há 84 comandos em 8 famílias. A ajuda completa sai de `ajuda`.
 - `golpes livres [sim|nao]`: sem recarga nem distância.
 - `fase id=ferido [quem=]`
 - `estado id=veneno-de-aranha [em=perto] [seg=]`: em um lutador de ficha ou num aldeão (`estado` sozinho continua sendo o resumo da vila).
-- `duelo a=guarda b=javali-de-musgo [na=10] [nb=14] [n=20]`: luta sem desenho, num mundo à parte. Vale ficha, ou guarda, arqueiro e cavaleiro num dos lados.
+- `duelo a=guarda b=javali-de-treino [na=10] [nb=14] [n=20]`: luta sem desenho, num mundo à parte. Vale ficha, ou guarda, arqueiro e cavaleiro num dos lados.
 - `conta de=javali-rei em=1 [golpe=]`: a conta aberta, passo por passo.
 - `perigo`: as áreas marcadas agora e a saída de quem está dentro. `perigo mostrar sim` as desenha em cubos verdes.
 

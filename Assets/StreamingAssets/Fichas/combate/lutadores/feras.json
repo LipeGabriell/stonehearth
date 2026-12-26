@@ -1,0 +1,32 @@
+[
+  { "id": "lobo", "nome": "Lobo", "lado": "feras", "natureza": "vivo", "cerebro": "territorio",
+    "vida": 10, "ataque": 1.5, "defesa": 0.5,
+    "corpo": { "raio": 0.5, "calmo": 1.6, "passo": 3.4 },
+    "territorio": { "raio": 12, "persegue_ate": 45 },
+    "golpes": ["lobo.mordida"],
+    "herdado": { "defesa_do_alvo": 1, "milicia": "de-fora", "druida": "de-fora", "cacador_sem_oleo": true },
+    "definicoes": [
+      { "id": "lobo.mordida", "nome": "Mordida", "recarga": 1.2, "recuo": 0.325,
+        "forma": { "tipo": "corpo-a-corpo", "alcance": 1.7 },
+        "efeitos": [ { "tipo": "dano", "peso": 1.8 } ] } ] },
+  { "id": "lobo-das-neves", "base": "lobo", "nome": "Lobo-das-neves", "vida": 13, "ataque": 1.95,
+    "herdado": { "defesa_do_alvo": 1, "milicia": "de-fora", "druida": "de-fora", "cacador_sem_oleo": true, "ataque_contra_animais": 1.5 } },
+  { "id": "urso", "nome": "Urso", "lado": "feras", "natureza": "vivo", "cerebro": "territorio",
+    "vida": 24, "ataque": 2.5, "defesa": 0.5,
+    "corpo": { "raio": 0.8, "calmo": 1.6, "passo": 3.4 },
+    "territorio": { "raio": 5, "persegue_ate": 30 },
+    "golpes": ["urso.patada"],
+    "herdado": { "defesa_do_alvo": 1, "milicia": "de-fora", "druida": "de-fora", "cacador_sem_oleo": true },
+    "definicoes": [
+      { "id": "urso.patada", "nome": "Patada", "continuo": true,
+        "forma": { "tipo": "corpo-a-corpo", "alcance": 1.7 },
+        "efeitos": [ { "tipo": "dano" } ] } ] },
+  { "id": "urso-gigante", "base": "urso", "nome": "Urso-gigante", "vida": 120, "ataque": 5, "defesa": 1.5,
+    "territorio": { "raio": 12, "persegue_ate": 40 },
+    "herdado": { "defesa_do_alvo": 1, "milicia": "de-fora", "druida": "de-fora", "cacador_sem_oleo": true, "defesa_usada": 0.5, "ataque_contra_animais": 2.5 } },
+  { "id": "javali-de-musgo", "base": "urso", "nome": "Javali-de-musgo", "vida": 28, "ataque": 3, "defesa": 1,
+    "corpo": { "raio": 0.4, "calmo": 1.6, "passo": 3.4 },
+    "territorio": { "raio": 4, "persegue_ate": 24 },
+    "modelo": "javali-de-musgo",
+    "herdado": { "defesa_do_alvo": 1, "milicia": "de-fora", "druida": "de-fora", "cacador_sem_oleo": true } }
+]

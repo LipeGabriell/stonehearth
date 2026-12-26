@@ -22,28 +22,13 @@ namespace Hearth.Village
     /// <summary>Os números das criaturas do maciço gelado (H4-3, Parte C).</summary>
     public static class MassifFaunaRules
     {
-        public const float GoatHealth = 14f, SnowWolfFactor = 1.3f;
         /// <summary>A cabra sobe degraus de tantos blocos (aldeão e lobo, de 2).</summary>
         public const int GoatClimb = 3;
-        public const float GiantHealth = 120f, GiantAttack = 5f, GiantDefense = 1.5f;
-        /// <summary>O urso-gigante ataca quem chega a 12 blocos da toca; persegue até 40 e volta.</summary>
-        public const float GiantReach = 12f, GiantChase = 40f;
+        /// <summary>O urso-gigante persegue até 40 da toca e volta (vida, golpe e alcance estão na ficha dele).</summary>
+        public const float GiantChase = 40f;
         public const float GiantReturnDays = 20f;
         public const int GiantMeat = 6;
         public const int SnowPack = 3;
-
-        public static float Health(WildAnimalKind kind, byte variant) => kind switch
-        {
-            WildAnimalKind.Bear => variant == FaunaVariant.Giant ? GiantHealth : 24f,
-            WildAnimalKind.Wolf => FaunaRules.WolfHealth * (variant == FaunaVariant.Snow ? SnowWolfFactor : 1f),
-            WildAnimalKind.Deer => variant == FaunaVariant.Goat ? GoatHealth : 8f,
-            _ => 8f,
-        };
-
-        /// <summary>O golpe de um bicho num aldeão.</summary>
-        public static float Attack(WildAnimalKind kind, byte variant) => kind == WildAnimalKind.Bear
-            ? (variant == FaunaVariant.Giant ? GiantAttack : FaunaRules.BearAttack)
-            : FaunaRules.WolfAttack * (variant == FaunaVariant.Snow ? SnowWolfFactor : 1f);
     }
 
     /// <summary>Os números do troll e do elemental de gelo (H4-3, Parte C).</summary>
