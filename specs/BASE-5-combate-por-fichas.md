@@ -582,6 +582,28 @@ Coragem desloca esses limites, como já faz hoje no recuo. Encurralado ou defend
 
 O Aprendiz quase não chama e demora a responder; o Mestre chama na hora certa. No máximo dois balões por vez no mesmo grupo, para não poluir. O jogador pode desligar os balões, não os chamados. Orcs usam os mesmos, com o tambor no lugar do grito quando há tamborileiro.
 
+**Grupo experiente luta visivelmente melhor.** Pedido do Felipe: "quero que realmente um grupo de lutadores experientes sejam visivelmente mais coordenados e eficientes". É critério de aceite, não consequência esperada. A diferença vem do comportamento, e não de um bônus escondido de dano.
+
+| O que se vê | Grupo novato | Grupo veterano |
+| --- | --- | --- |
+| Chegada | cada um no seu tempo, em fila | juntam-se antes, a frente chega 1 a 2 s na frente |
+| Posição | amontoados, no caminho dos arqueiros | cercam o inimigo, com espaço entre eles e a linha de tiro livre |
+| Alvo | cada um no mais perto | concentram no mesmo e trocam juntos quando ele cai |
+| Área marcada | uns saem tarde, outros se atrapalham | abrem o círculo e fecham de novo assim que ela passa |
+| Ferido | sai sozinho e deixa um buraco | troca com cobertura, sem o inimigo virar |
+| Depois de um golpe forte | alguns largam a luta | voltam à posição em 1 s |
+
+**Entrosamento:** quem luta junto se conhece. Cada luta terminada lado a lado soma para o par, até um teto; some devagar com meses sem lutar juntos. Ele melhora só a coordenação (tempo de resposta aos chamados, troca, foco no mesmo alvo), nunca o dano. O valor do grupo é a média dos pares, junto com o nível de cada um. Amigos e parentes começam com um pouco. A tela de Defesa mostra o do grupo: "Entrosamento: bom. Bento e Lia já venceram 7 lutas juntos."
+
+**Aceite, com o MESMO equipamento e os mesmos atributos, só mudando nível e entrosamento** (20 sementes, grupo de 6 contra troll, contra Rubro no chão e contra bando de 8 orcs):
+
+1. Os veteranos vencem em até 75% do tempo dos novatos e com no máximo metade da vida perdida.
+2. Sofrem menos da metade dos golpes em área.
+3. Ficam pelo menos 80% do tempo na posição do papel; os novatos, menos de 55%.
+4. Quem assiste a duas capturas em vídeo sem legenda sabe dizer qual é o grupo veterano. O Felipe é quem julga.
+
+Os números são de teste. Um grupo misto fica no meio, e um Mestre entre Aprendizes melhora a linha 1 em pelo menos 10%.
+
 **O jogador manda:** a ficha mostra o papel com o motivo ("Linha de frente: 60 de vida, defesa 4,5") e deixa fixar outro. A postura e as ordens diretas valem mais que o papel.
 
 **Inimigos usam o mesmo sistema:** porta-escudo na frente, arqueiro atrás, xamã como apoio.
