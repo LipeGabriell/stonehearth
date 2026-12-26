@@ -570,6 +570,18 @@ Coragem desloca esses limites, como já faz hoje no recuo. Encurralado ou defend
 
 **Experiência** (tabela de 3.15): o Aprendiz às vezes chega antes da linha de frente ou fica no caminho do arqueiro; de Experiente em diante, respeita o lugar; o Mestre da frente troca com o ferido na hora certa.
 
+**Eles se chamam, e dá para ver.** O Felipe gostou de "eles se comunicarem e trocarem de posições dependendo da situação". Cada chamado é um balão curto com ícone, no estilo dos que já existem, e vale de verdade: só reage quem está a até 8 blocos e não está caído.
+
+| Chamado | Quem dá | O que acontece |
+| --- | --- | --- |
+| "Troca!" | a frente com menos de 60% da vida | o mais resistente disponível chega primeiro, e só então o ferido sai |
+| "Cuidado!" | quem percebeu a área primeiro, a partir de Especialista | os outros percebem antes (3.15) |
+| "Aqui!" | quem está sendo atacado sem ajuda | o atacante mais perto muda de alvo |
+| "Ferido!" | quem está ao lado de um caído | o apoio vai até lá, e um da frente cobre o caminho |
+| "Recuar!" | o de maior nível, quando mais da metade está ferida | todos voltam juntos, com a frente por último |
+
+O Aprendiz quase não chama e demora a responder; o Mestre chama na hora certa. No máximo dois balões por vez no mesmo grupo, para não poluir. O jogador pode desligar os balões, não os chamados. Orcs usam os mesmos, com o tambor no lugar do grito quando há tamborileiro.
+
 **O jogador manda:** a ficha mostra o papel com o motivo ("Linha de frente: 60 de vida, defesa 4,5") e deixa fixar outro. A postura e as ordens diretas valem mais que o papel.
 
 **Inimigos usam o mesmo sistema:** porta-escudo na frente, arqueiro atrás, xamã como apoio.
