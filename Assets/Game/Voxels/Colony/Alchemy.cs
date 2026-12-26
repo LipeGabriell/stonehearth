@@ -46,7 +46,7 @@ namespace Hearth.Village
     /// <summary>Os números da alquimia (H4-2).</summary>
     public static class AlchemyRules
     {
-        public const int Count = 14;
+        public static readonly int Count = System.Enum.GetValues(typeof(Potion)).Length;
         /// <summary>H4-4: o antídoto que quem entra na mancha leva é bebido com o Miasma a tanto.</summary>
         public const float AntidoteAtMiasma = 80f;
         /// <summary>H4-4: veneno de lâmina e tônico de sangue duram 1 dia; o tônico devolve 2% da vida por minuto de jogo.</summary>
@@ -110,12 +110,13 @@ namespace Hearth.Village
         public Potion Kind;
     }
 
-    /// <summary>As regras e reservas de cada poção, na colônia.</summary>
-    public struct AlchemySettings : IComponentData
+    /// <summary>A regra de uso e a reserva de uma poção, na colônia: uma linha por <see cref="Potion"/>, no número
+    /// dela. A lista tem o tamanho do enum, sem limite.</summary>
+    [InternalBufferCapacity(0)]
+    public struct PotionSetting : IBufferElementData
     {
-        public FixedList32Bytes<byte> Rules;
-        public FixedList64Bytes<int> Reserves;
-        public bool Set;
+        public byte Rule;
+        public int Reserve;
     }
 
     public static class Alchemy
@@ -225,33 +226,35 @@ namespace Hearth.Village
             _ => "guardar",
         };
 
-        static AlchemySettings Settings(EntityManager em)
+        /// <summary>O que vale para uma poção: o que foi escolhido, ou a primeira regra dela e reserva nenhuma.</summary>
+        static PotionSetting Setting(EntityManager em, Potion p)
         {
             Entity colony = Colony.Ensure(em);
-            AlchemySettings s = em.HasComponent<AlchemySettings>(colony) ? em.GetComponentData<AlchemySettings>(colony) : default;
-            if (!s.Set)
+            if (em.HasBuffer<PotionSetting>(colony))
             {
-                s = new AlchemySettings { Set = true };
-                foreach (Potion p in All) { s.Rules.Add((byte)Options(p)[0]); s.Reserves.Add(0); }
+                DynamicBuffer<PotionSetting> all = em.GetBuffer<PotionSetting>(colony, true);
+                if ((int)p < all.Length) return all[(int)p];
             }
-            return s;
+            return new PotionSetting { Rule = (byte)Options(p)[0] };
         }
 
-        static void Save(EntityManager em, in AlchemySettings s)
+        static void Set(EntityManager em, Potion p, PotionSetting setting)
         {
             Entity colony = Colony.Ensure(em);
-            if (em.HasComponent<AlchemySettings>(colony)) em.SetComponentData(colony, s);
-            else em.AddComponentData(colony, s);
+            if (!em.HasBuffer<PotionSetting>(colony)) em.AddBuffer<PotionSetting>(colony);
+            DynamicBuffer<PotionSetting> all = em.GetBuffer<PotionSetting>(colony);
+            while (all.Length <= (int)p) all.Add(new PotionSetting { Rule = (byte)Options((Potion)all.Length)[0] });
+            all[(int)p] = setting;
         }
 
-        public static PotionRule Rule(EntityManager em, Potion p) => (PotionRule)Settings(em).Rules[(int)p];
+        public static PotionRule Rule(EntityManager em, Potion p) => (PotionRule)Setting(em, p).Rule;
 
         public static void SetRule(EntityManager em, Potion p, PotionRule rule)
         {
             if (System.Array.IndexOf(Options(p), rule) < 0) return;
-            AlchemySettings s = Settings(em);
-            s.Rules[(int)p] = (byte)rule;
-            Save(em, s);
+            PotionSetting s = Setting(em, p);
+            s.Rule = (byte)rule;
+            Set(em, p, s);
         }
 
         /// <summary>A próxima regra da poção, em roda (o botão do painel).</summary>
@@ -263,13 +266,13 @@ namespace Hearth.Village
         }
 
         /// <summary>"Guardar N": nenhuma regra automática gasta abaixo disto.</summary>
-        public static int Reserve(EntityManager em, Potion p) => Settings(em).Reserves[(int)p];
+        public static int Reserve(EntityManager em, Potion p) => Setting(em, p).Reserve;
 
         public static void SetReserve(EntityManager em, Potion p, int n)
         {
-            AlchemySettings s = Settings(em);
-            s.Reserves[(int)p] = math.max(0, n);
-            Save(em, s);
+            PotionSetting s = Setting(em, p);
+            s.Reserve = math.max(0, n);
+            Set(em, p, s);
         }
 
         // ------------------------------------------------------------------ bancada
@@ -536,18 +539,16 @@ namespace Hearth.Village
         {
             var save = new AlchemySave();
             Entity colony = Colony.Ensure(em);
-            if (!em.HasComponent<AlchemySettings>(colony)) return save;
-            AlchemySettings s = em.GetComponentData<AlchemySettings>(colony);
-            save.set = s.Set;
-            foreach (byte r in s.Rules) save.rules.Add(r);
-            foreach (int n in s.Reserves) save.reserves.Add(n);
+            if (!em.HasBuffer<PotionSetting>(colony)) return save;
+            save.set = true;
+            foreach (PotionSetting s in em.GetBuffer<PotionSetting>(colony, true)) { save.rules.Add(s.Rule); save.reserves.Add(s.Reserve); }
             return save;
         }
 
         public static void Restore(EntityManager em, AlchemySave save)
         {
             Entity colony = Colony.Ensure(em);
-            if (em.HasComponent<AlchemySettings>(colony)) em.RemoveComponent<AlchemySettings>(colony);
+            if (em.HasBuffer<PotionSetting>(colony)) em.RemoveComponent<PotionSetting>(colony);
             if (save == null || !save.set) return;
             foreach (Potion p in Alchemy.All)
             {

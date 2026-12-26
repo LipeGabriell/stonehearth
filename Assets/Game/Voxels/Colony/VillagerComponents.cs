@@ -70,7 +70,7 @@ namespace Hearth.Village
 
         public static string Effect(int i) => i switch
         {
-            0 => "acelera a fabricação de itens e influencia a aptidão de carpinteiros, cozinheiros e oleiros",
+            0 => "acelera a fabricação de itens e influencia a aptidão de carpinteiros, cozinheiros e tecelões",
             1 => "acelera a construção e o trabalho no campo; também influencia a aptidão de vários ofícios físicos",
             _ => "influencia a aptidão de pescadores, pastores e curandeiros",
         };
@@ -619,6 +619,8 @@ namespace Hearth.Village
         /// <summary>How much a repeat in the last five meals lowers a food's appeal: enough that
         /// with bread, apples and berries in stock three meals in a row are three different foods.</summary>
         public const float RepeatPenalty = 0.36f;
+        /// <summary>Carne e peixe crus ficam abaixo de qualquer outra comida: só na falta de tudo.</summary>
+        public const float RawPenalty = 10f;
 
         /// <summary>How much a villager fancies a food now: its filling value, less for each time it
         /// was eaten in the last five meals.</summary>
@@ -631,7 +633,7 @@ namespace Hearth.Village
             int repeats = 0;
             for (int i = 0; i < memory.Length; i++) if (memory[i].Food == food) repeats++;
             float taste = tastes.LovesFood == food && food != default ? 0.2f : tastes.DislikesFood == food && food != default ? -0.4f : 0f;
-            return ItemCatalog.FoodValue(food) - RepeatPenalty * repeats + taste;
+            return ItemCatalog.FoodValue(food) - RepeatPenalty * repeats + taste - (ItemCatalog.IsRaw(food) ? RawPenalty : 0f);
         }
 
         public static void Remember(DynamicBuffer<MealMemory> memory, Item food)

@@ -66,13 +66,13 @@ namespace Hearth.Village
             if (!ReadyToScout(em, cartographer, out why)) return false;
             bool equipped = em.HasComponent<Equipment>(cartographer);
             Equipment clothes = equipped ? em.GetComponentData<Equipment>(cartographer) : default;
-            if (clothes.Vest) return true;
+            if (BodyClothing.Has(clothes, Item.Vest)) return true;
             if (!Trade.TakeFromStock(em, Item.Vest, 1))
             { why = "Falta um colete acolchoado no estoque."; return false; }
-            clothes.Vest = true;
+            BodyClothing.Wear(em, cartographer, Item.Vest, ref clothes); // a roupa que ele vestia volta ao estoque
             if (equipped) em.SetComponentData(cartographer, clothes);
             else em.AddComponentData(cartographer, clothes);
-            Pieces.Equip(em, cartographer, Item.Vest); // Ofícios
+            BodyClothing.Follow(em, cartographer, Item.Vest); // Ofícios
             return true;
         }
 

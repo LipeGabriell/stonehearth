@@ -1049,6 +1049,7 @@ namespace Hearth.Village
                     if (t.Faction == TravelFaction.Village)
                         ColonyLog.Post(em, $"{(cart ? "A carroça" : "O grupo")} para {t.Destination} não partiu: {why}.", MessageKind.Danger, cart ? CartBarrierCell(g, t.From) : t.From);
                     else UnityEngine.Debug.LogWarning($"[Travel] a group ({t.Faction}) for {t.Destination} did not set off: {why}");
+                    if (cart) Carts.NoWay(em, em.GetComponentData<TravelCart>(g).Cart, why);
                     Dissolve(g);
                     return why;
                 }
@@ -1335,6 +1336,8 @@ namespace Hearth.Village
             {
                 DynamicBuffer<TravelRoadEdit> edits = em.GetBuffer<TravelRoadEdit>(stateEntity);
                 foreach (TravelRoadEdit edit in edits) _changed.Add(edit.Cell.xz);
+                if (Edited.Count > MostEdited) Edited.Clear();
+                foreach (TravelRoadEdit edit in edits) Edited.Add(edit.Cell.xz);
                 edits.Clear();
             }
             // H2-3: os de fora mortos na estrada somem agora.

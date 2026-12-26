@@ -34,6 +34,7 @@ namespace Hearth.Village
         {
             group = Entity.Null;
             why = null;
+
             if (members == null || members.Count == 0) { why = "sem condutor"; return false; }
             foreach (Entity m in members)
                 if (!EntityManager.Exists(m) || EntityManager.HasComponent<OnJourney>(m)) { why = "já está em viagem"; return false; }
@@ -42,6 +43,19 @@ namespace Hearth.Village
             if (!PlanAtOnce) WorstFrameMs = math.max(WorstFrameMs, clock.Elapsed.TotalMilliseconds);
             return sent;
         }
+
+        /// <summary>Há caminho de carroça de um ponto até perto de outro? Em segundo plano, como RouteLater, e sem mandar ninguém.</summary>
+        internal RouteAnswer CartWay(Entity asker, int3 from, int3 to, List<int3> route)
+        {
+            if (!_queries.ContainsKey(asker) && !Ground(to, out to)) { route.Clear(); return RouteAnswer.None; }
+            return RouteLater(asker, from, to, route, cart: true);
+        }
+
+        /// <summary>As colunas mexidas desde a última olhada das carroças (CartSystem as lê e limpa): é o que faz uma
+        /// obra sem acesso ser olhada de novo.</summary>
+        internal readonly HashSet<int2> Edited = new HashSet<int2>();
+        /// <summary>Mais que isto, ninguém está olhando: some tudo (o que guardou uma falha olha de novo por dia).</summary>
+        const int MostEdited = 65536;
 
         /// <summary>O bloco num ponto (carregado, editado ou gerado).</summary>
         public ushort BlockAt(int3 at)

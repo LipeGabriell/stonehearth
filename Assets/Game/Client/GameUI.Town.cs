@@ -353,25 +353,11 @@ namespace Hearth.Client
 
         // ------------------------------------------------------------------ estoque
 
-        static readonly string[] StockCats = { "Tudo", "Comida", "Materiais", "Ferramentas", "Móveis", "Outros" };
+        /// <summary>0: tudo; depois, os tipos de ItemKinds na ordem (os mesmos da janela do armazém).</summary>
         int _stockCat;
         string _stockSearch = "";
 
-        static readonly HashSet<Item> MaterialItems = new HashSet<Item>
-        {
-            Item.Log, Item.Stone, Item.DarkStone, Item.Sandstone, Item.StoneBrick, Item.Grain, Item.Flour, Item.Flax, Item.Wool, Item.Wax, Item.Dye,
-            Item.Herbs, Item.Sapling, Item.Coal, Item.CopperOre, Item.IronOre, Item.GoldOre, Item.TinOre, Item.SilverOre, Item.IronBar, Item.CopperBar, Item.BronzeBar,
-        };
-
-        static readonly HashSet<Item> ToolItems = new HashSet<Item>
-        {
-            Item.Axe, Item.Pickaxe, Item.Hoe, Item.Saw, Item.Ladle, Item.IronPickaxe, Item.IronAxe, Item.WoodenSword, Item.Sword, Item.Hammer, Item.Chisel,
-            Item.FishingRod, Item.Crook, Item.Snare, Item.Bow, Item.Shield, Item.Helmet, Item.Vest, Item.Wheelbarrow,
-        };
-
-        static int StockCategory(Item item) =>
-            ItemCatalog.IsFood(item) ? 1 : MaterialItems.Contains(item) || ItemCatalog.Name(item).Contains("Barro") || ItemCatalog.Name(item).Contains("Tijolo") ? 2
-            : ToolItems.Contains(item) ? 3 : ItemCatalog.IsFurniture(item) || item == Item.Lantern || item == Item.Candle ? 4 : 5;
+        static bool InStockCat(Item item, int cat) => cat == 0 || (int)ItemKinds.Of(item) == cat - 1;
 
         /// <summary>The inventory, as Stonehearth's: the categories down the left, a search box, the
         /// items as slots with their count; a pin puts one by the clock.</summary>
@@ -379,11 +365,11 @@ namespace Hearth.Client
         {
             ColonyStock stock = Em.GetComponentData<ColonyStock>(Colony.Ensure(Em));
             var (row, left, right) = Columns(0.32f);
-            for (int c = 0; c < StockCats.Length; c++)
+            for (int c = 0; c <= ItemKinds.All.Length; c++)
             {
                 int cat = c;
                 int n = 0;
-                for (int i = 0; i < ColonyStock.ItemCount; i++) if (stock.Get((Item)i) > 0 && (c == 0 || StockCategory((Item)i) == c)) n++;
+                for (int i = 0; i < ColonyStock.ItemCount; i++) if (stock.Get((Item)i) > 0 && InStockCat((Item)i, c)) n++;
                 bool on = c == _stockCat;
                 var tab = Cozy.Row(0);
                 tab.style.height = 30;
@@ -393,7 +379,7 @@ namespace Hearth.Client
                 tab.style.backgroundColor = on ? Cozy.Moldura : Color.clear;
                 tab.style.borderLeftWidth = 2;
                 tab.style.borderLeftColor = on ? Cozy.Mel : Color.clear;
-                Label name = Cozy.Txt(StockCats[c], 12f, on ? Cozy.Mel : Cozy.CremeSuave);
+                Label name = Cozy.Txt(c == 0 ? "Tudo" : ItemKinds.Name(ItemKinds.All[c - 1]), 12f, on ? Cozy.Mel : Cozy.CremeSuave);
                 name.style.flexGrow = 1;
                 name.pickingMode = PickingMode.Ignore;
                 tab.Add(name);
@@ -424,7 +410,7 @@ namespace Hearth.Client
                     int n = stock.Get(item);
                     bool pinned = _pins.Contains(item);
                     if (n <= 0 && !pinned) continue;
-                    if (_stockSearch.Length > 0 ? ItemCatalog.Name(item).IndexOf(_stockSearch, System.StringComparison.OrdinalIgnoreCase) < 0 : _stockCat != 0 && StockCategory(item) != _stockCat) continue;
+                    if (_stockSearch.Length > 0 ? ItemCatalog.Name(item).IndexOf(_stockSearch, System.StringComparison.OrdinalIgnoreCase) < 0 : !InStockCat(item, _stockCat)) continue;
                     shown++;
                     Item toPin = item;
                     VisualElement slot = Cozy.Tile(64f, 70f, () => TogglePin(toPin), chosen: pinned, fill: Cozy.Fundo);
@@ -763,11 +749,12 @@ namespace Hearth.Client
                     cell.Add(Cozy.Txt($"{ItemCatalog.Name(it)} ({stock.Get(it)})", 10f, Cozy.Creme));
                     int maker = Residents.ArtisanOf(em, town, it); // H3-2: quem fez
                     if (maker >= 0) cell.Add(Cozy.Txt($"{em.GetBuffer<TownResident>(town)[maker].Name} · {Residents.RoleName(em.GetBuffer<TownResident>(town)[maker])}", 9f, Cozy.CremeSuave));
-                    int quantity = 1;
+                    string chosen = $"quantidade:{town.Index}:{town.Version}:{it}";
+                    int quantity = Kept(chosen, 1);
                     int buyPrice = Trade.BuyPrice(em, town, t, it); // H3-2: com o desconto do artesão amigo
                     int sellPrice = Trade.SellPrice(em, t, it);
                     int coins = em.GetComponentData<Treasury>(Colony.Ensure(em)).Coins;
-                    var count = new TypeBox("1", 3);
+                    var count = new TypeBox(quantity.ToString(), 3);
                     count.name = "trade-amount-" + it;
                     count.tooltip = "Quantidade";
                     count.style.width = 56;
@@ -783,6 +770,7 @@ namespace Hearth.Client
                     count.Changed += text =>
                     {
                         if (int.TryParse(text, out int value)) quantity = Mathf.Clamp(value, 1, 99);
+                        Keep(chosen, quantity);
                         Quote();
                     };
                     count.RegisterCallback<FocusOutEvent>(_ => count.value = quantity.ToString());

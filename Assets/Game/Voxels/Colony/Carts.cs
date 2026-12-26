@@ -104,6 +104,21 @@ namespace Hearth.Village
         [MarshalAs(UnmanagedType.U1)] public bool Harness;
         /// <summary>Por que não partiu (mostrado na ficha/lista; vazio quando partiu).</summary>
         public FixedString64Bytes Why;
+        /// <summary>O mesmo motivo, para as regras: Why é só a frase.</summary>
+        public CartHold Hold;
+    }
+
+    /// <summary>Por que uma carroça não partiu. Valores salvos.</summary>
+    public enum CartHold : byte
+    {
+        None = 0,
+        /// <summary>Ninguém que possa conduzir perto dela: alguém vai buscá-la.</summary>
+        NoDriverNear = 1,
+        /// <summary>Há quem conduza, mas ocupado no que não se larga.</summary>
+        NoDriverFree = 2,
+        /// <summary>A viagem procurou a rota e não achou, e já disse isso no diário.</summary>
+        NoWay = 3,
+        Other = 4,
     }
 
     /// <summary>A carga de uma carroça, item por item (as entregas e a frente de obra; o posto usa a sua).</summary>
@@ -327,9 +342,13 @@ namespace Hearth.Village
         /// Quem conduz: o fixado, se pode; senão o trabalhador livre mais perto da carroça entre os
         /// que estão no mesmo lugar que ela (o mesmo assentamento). Null, e o motivo, sem ninguém.
         /// </summary>
-        public static Entity PickDriver(EntityManager em, Entity cart, IReadOnlyList<Entity> taken, out string why)
+        public static Entity PickDriver(EntityManager em, Entity cart, IReadOnlyList<Entity> taken, out string why) =>
+            PickDriver(em, cart, taken, out why, out _);
+
+        public static Entity PickDriver(EntityManager em, Entity cart, IReadOnlyList<Entity> taken, out string why, out CartHold hold)
         {
             why = null;
+            hold = CartHold.None;
             Cart c = em.GetComponentData<Cart>(cart);
             if (c.Driver != Entity.Null && CanDrive(em, c.Driver) && (taken == null || !Contains(taken, c.Driver))) return c.Driver;
             var map = new SettlementMap();
@@ -351,7 +370,11 @@ namespace Hearth.Village
                     d = here;
                     best = v;
                 }
-            if (best == Entity.Null) why = busyOnly ? "sem condutor livre" : "sem condutor perto da carroça";
+            if (best == Entity.Null)
+            {
+                hold = busyOnly ? CartHold.NoDriverFree : CartHold.NoDriverNear;
+                why = busyOnly ? "sem condutor livre" : "sem condutor perto da carroça";
+            }
             return best;
         }
 
@@ -388,10 +411,11 @@ namespace Hearth.Village
                     if (CanDrive(em, o) && !members.Contains(o)) members.Add(o);
             if (members.Count == 0 || (c.Driver != Entity.Null && !members.Contains(c.Driver)))
             {
-                driver = PickDriver(em, cart, members, out why);
+                driver = PickDriver(em, cart, members, out why, out CartHold hold);
                 if (driver == Entity.Null && members.Count == 0)
                 {
                     c.Why = Travel.Label64(why);
+                    c.Hold = hold;
                     em.SetComponentData(cart, c);
                     return false;
                 }
@@ -405,18 +429,33 @@ namespace Hearth.Village
                     members.Add(x);
             TravelSystem travel = em.World.GetExistingSystemManaged<TravelSystem>();
             if (travel == null) { why = "sem caminho"; return false; }
+            c = em.GetComponentData<Cart>(cart);
+            c.Hold = CartHold.None;
+            em.SetComponentData(cart, c);
             if (!travel.SendCart(members, cart, owner, to, destination, errand, out group, out why))
             {
                 c = em.GetComponentData<Cart>(cart);
                 c.Why = Travel.Label64(why);
+                if (c.Hold == CartHold.None) c.Hold = CartHold.Other; // sem rota, a viagem já marcou (NoWay)
                 em.SetComponentData(cart, c);
                 return false;
             }
             c = em.GetComponentData<Cart>(cart);
             c.Why = default;
+            c.Hold = CartHold.None;
             em.SetComponentData(cart, c);
             Yoke(em, cart, members[0]);
             return true;
+        }
+
+        /// <summary>A viagem procurou a rota desta carroça e não achou (e já disse no diário).</summary>
+        internal static void NoWay(EntityManager em, Entity cart, string why)
+        {
+            if (!em.Exists(cart) || !em.HasComponent<Cart>(cart)) return;
+            Cart c = em.GetComponentData<Cart>(cart);
+            c.Why = Travel.Label64(why);
+            c.Hold = CartHold.NoWay;
+            em.SetComponentData(cart, c);
         }
 
         /// <summary>O boi de uso "carroça" (EXTRA-1) é atrelado pelo condutor: o da carroça, ou um livre no cercado.</summary>
@@ -533,6 +572,7 @@ namespace Hearth.Village
             public float oxHungry;
             public int oxDay;
             public string why;
+            public int hold;
             /// <summary>Quem a ocupa: 1 vila vizinha (entrega), 2 posto, pelo nome (o posto a toma de novo ao carregar).</summary>
             public int ownerKind;
             public string ownerName;
@@ -547,7 +587,7 @@ namespace Hearth.Village
                 Cart c = em.GetComponentData<Cart>(e);
                 var dto = new CartSave
                 {
-                    id = c.Id, cell = new GameSave.V3(c.Cell), harness = c.Harness, oxHungry = c.OxHungry, oxDay = c.OxDay, why = c.Why.ToString(),
+                    id = c.Id, cell = new GameSave.V3(c.Cell), harness = c.Harness, oxHungry = c.OxHungry, oxDay = c.OxDay, why = c.Why.ToString(), hold = (int)c.Hold,
                     driver = c.Driver != Entity.Null && em.Exists(c.Driver) && em.HasComponent<Villager>(c.Driver) ? em.GetComponentData<Villager>(c.Driver).Id : 0,
                 };
                 TravelSystem.OwnerOf(em, c.Owner, out dto.ownerKind, out dto.ownerName);
@@ -576,7 +616,7 @@ namespace Hearth.Village
                     Id = dto.id, Cell = dto.cell.I, Harness = dto.harness, OxHungry = dto.oxHungry, OxDay = dto.oxDay,
                     Driver = ColonyLog.Find(em, dto.driver),
                     Ox = dto.hasOx ? NearestOx(em, dto.oxAt) : Entity.Null,
-                    Why = Travel.Label64(dto.why),
+                    Why = Travel.Label64(dto.why), Hold = (CartHold)dto.hold,
                     Owner = TravelSystem.FindOwner(em, dto.ownerKind, dto.ownerName),
                 };
                 em.SetComponentData(e, c);

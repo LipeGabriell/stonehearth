@@ -1285,8 +1285,11 @@ namespace Hearth.Voxels.Construction
             _ => 0f,
         };
 
-        /// <summary>Everything that can be eaten, best first.</summary>
-        public static readonly Item[] Foods = { Item.Stew, Item.ApplePie, Item.Bread, Item.RoastFish, Item.Honey, Item.Pumpkin, Item.Apple, Item.Orange, Item.Carrot, Item.Corn, Item.Meat, Item.Berries, Item.Turnip, Item.Egg, Item.Mushroom, Item.BlindFish, Item.Cheese, Item.Milk };
+        /// <summary>Everything that can be eaten, best first (os crus por último).</summary>
+        public static readonly Item[] Foods = { Item.Stew, Item.ApplePie, Item.Bread, Item.RoastFish, Item.Honey, Item.Pumpkin, Item.Apple, Item.Orange, Item.Carrot, Item.Corn, Item.Berries, Item.Turnip, Item.Egg, Item.Mushroom, Item.BlindFish, Item.Cheese, Item.Milk, Item.Meat, Item.Fish };
+
+        /// <summary>Carne e peixe crus: só se comem quando não há outra comida (o cozinheiro faz melhor uso deles).</summary>
+        public static bool IsRaw(Item item) => item == Item.Meat || item == Item.Fish;
 
         /// <summary>A cooked dish: eating one gives a small lift until bedtime (MealBuff) and a good thought.</summary>
         public static bool IsDish(Item item) => item == Item.Stew || item == Item.ApplePie;

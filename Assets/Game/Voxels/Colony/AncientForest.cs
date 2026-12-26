@@ -639,9 +639,14 @@ namespace Hearth.Village
         /// soma 5 (uma por dia); a receita vem com 40 e com 60; a muda com 60; o pacto com 40; o Druida
         /// com 80. Devolve a resposta (para o diário) e o que o aldeão recebe na mão.
         /// </summary>
-        public static string Answer(EntityManager em, Entity v, in SpiritOrder order, double now, out Item gift)
+        public static string Answer(EntityManager em, Entity v, in SpiritOrder order, double now, out Item gift) =>
+            Answer(em, v, order, now, out gift, out _);
+
+        /// <param name="accepted">A oferenda foi aceita: quem a trouxe a entrega. A frase é só para ler.</param>
+        public static string Answer(EntityManager em, Entity v, in SpiritOrder order, double now, out Item gift, out bool accepted)
         {
             gift = default;
+            accepted = false;
             ForestState s = Of(em);
             int day = (int)(now / WorldTime.DayLength) + 1;
             bool first = !s.Known;
@@ -660,6 +665,7 @@ namespace Hearth.Village
                     if (s.PactBranches) { s.BranchesDue = now + ForestRules.SapEveryDays * WorldTime.DayLength; s.BranchMisses = 0; }
                     Set(em, s);
                     Change(em, ForestRules.Offering, null);
+                    accepted = true;
                     return intro + $" Aceita a oferenda ({ItemCatalog.CountName(order.Offer, order.Count)}): +{ForestRules.Offering}.";
                 case SpiritAsk.Recipe:
                     if (s.Favor < ForestRules.RecipeFrom) return intro + $" Ainda não ensina (pede Favor {ForestRules.RecipeFrom}).";

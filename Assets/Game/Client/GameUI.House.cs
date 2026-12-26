@@ -90,8 +90,11 @@ namespace Hearth.Client
             if (_renamingHouse)
             {
                 var row = Cozy.Row(6);
-                var field = new TypeBox(em.HasComponent<HouseName>(house) ? em.GetComponentData<HouseName>(house).Value.ToString() : "", 40);
+                string typed = $"nome:{house.Index}:{house.Version}";
+                var field = new TypeBox(Kept(typed, em.HasComponent<HouseName>(house) ? em.GetComponentData<HouseName>(house).Value.ToString() : ""), 40);
+                field.name = "house-name";
                 field.style.width = 240;
+                field.Changed += text => Keep(typed, text);
                 row.Add(field);
                 row.Add(Cozy.Btn("Salvar nome", () =>
                 {
@@ -100,6 +103,7 @@ namespace Hearth.Client
                     if (Em.HasComponent<HouseName>(house)) Em.SetComponentData(house, new HouseName { Value = name });
                     else Em.AddComponentData(house, new HouseName { Value = name });
                     _renamingHouse = false;
+                    _kept.Remove(typed);
                     RenderWindow();
                 }, Cozy.BtnKind.Primary, small: true));
                 Add(row);

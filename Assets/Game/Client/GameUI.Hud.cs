@@ -52,14 +52,15 @@ namespace Hearth.Client
             public float Until;
         }
         readonly List<Bulletin> _bulletinCards = new List<Bulletin>();
-        int _lastMessageCount = -1;
+        /// <summary>Quantas linhas do diário já viraram cartão (ColonyLog.Posted; -1: ainda não se sabe).</summary>
+        int _lastPosted = -1;
 
         /// <summary>Start counting bulletins from now (a new or loaded game).</summary>
         void ResetBulletins()
         {
             foreach (Bulletin b in _bulletinCards) b.Card.RemoveFromHierarchy();
             _bulletinCards.Clear();
-            _lastMessageCount = Em.GetBuffer<ColonyMessage>(Colony.Ensure(Em)).Length;
+            _lastPosted = ColonyLog.Posted;
         }
 
         // ------------------------------------------------------------------ building
@@ -493,25 +494,6 @@ namespace Hearth.Client
                     AddSubButton("Escavar", "icons/ore", false, KeyBindings.Label(GameAction.Mine), () => UseTool(Tool.Mine), "Marque uma área para os moradores autorizados a minerar escavarem até 3 camadas.");
                     AddSubButton("Plantar árvore", "icons/sapling", false, "", () => UseTool(Tool.PlantTree), "Clique no chão para marcar o local. Precisa de 1 muda no estoque e de um agricultor praticante para plantar.");
                     break;
-                default: // colocar
-                    AddGroup("Oficinas", DeepKnowledge.AlchemyUnlocked(Em)
-                        ? new[] { PartKind.Workbench, PartKind.Oven, PartKind.Millstone, PartKind.Smelter, PartKind.Forge, PartKind.Anvil, PartKind.MasonBench, PartKind.Loom, PartKind.Kiln, PartKind.AlchemyBench }
-                        : new[] { PartKind.Workbench, PartKind.Oven, PartKind.Millstone, PartKind.Smelter, PartKind.Forge, PartKind.Anvil, PartKind.MasonBench, PartKind.Loom, PartKind.Kiln });
-                    AddGroup("Treino", new[] { PartKind.TrainingDummy, PartKind.ApprenticeBench });
-                    AddGroup("Criação", new[] { PartKind.Fence, PartKind.Gate, PartKind.Beehive, PartKind.Well });
-                    // No wooden watchtower to place any more: towers are built of blocks, with a lookout post on top.
-                    AddGroup("Defesa", new[] { PartKind.Trap, PartKind.TrophyStand });
-                    AddGroup("Praça", new[] { PartKind.Statue, PartKind.Fountain });
-                    AddGroup("Móveis", new[] { PartKind.Bed, PartKind.Table, PartKind.Chair, PartKind.Chest, PartKind.Crate, PartKind.Strongbox, PartKind.MarketStall });
-                    AddGroup("Enfeites", new[] { PartKind.Rug, PartKind.FlowerPot, PartKind.Lamp, PartKind.LampPost, PartKind.Vase, PartKind.ClothBanner, PartKind.AntlerTrophy, PartKind.CrystalLamp, PartKind.Pedestal, PartKind.SilverBell, PartKind.StandingStone, PartKind.ContainmentMarker, PartKind.Astrolabe });
-                    AddGroup("Engenharia", new[] { PartKind.WaterWheel, PartKind.Windmill, PartKind.Windmill2, PartKind.Windmill3, PartKind.Windmill4, PartKind.Shaft, PartKind.VerticalShaft, PartKind.Gearbox, PartKind.HandCrank, PartKind.ChainSprocket });
-                    {
-                        // Laying a chain between two sprockets already placed.
-                        Button chain = Cozy.Button("Ligar com corrente", () => UseTool(Tool.Chain), null, 12f);
-                        chain.tooltip = $"Clique numa roda dentada e depois em outra: eixos paralelos, alinhadas, até {Chains.Reach} blocos e nada no caminho. Gasta uma corrente de ferro do estoque.";
-                        _subRow.Add(chain);
-                    }
-                    break;
             }
         }
 
@@ -533,32 +515,6 @@ namespace Hearth.Client
             rule.Add(Cozy.Button("+", () => { Alchemy.SetReserve(Em, potion, reserve + 1); RenderWindow(); }));
             card.Add(rule);
             card.Add(Gap(12));
-        }
-
-        void AddGroup(string title, PartKind[] kinds)
-        {
-            var group = Cozy.Column();
-            group.style.marginLeft = group.style.marginRight = 6;
-            group.Add(Cozy.Text(title, 11f, Cozy.InkSoft, bold: true));
-            var row = Cozy.Row(0);
-            row.style.flexWrap = Wrap.Wrap;
-            foreach (PartKind k in kinds)
-            {
-                PartKind part = k;
-                ObjectBuild cost = ObjectCosts.For(part);
-                string price = $"{cost.Need1} {ItemCatalog.Name(cost.Cost1).ToLowerInvariant()}" + (cost.Need2 > 0 ? $" + {cost.Need2} {ItemCatalog.Name(cost.Cost2).ToLowerInvariant()}" : "")
-                               + (PartCatalog.CoinCost(part) > 0 ? $" + {PartCatalog.CoinCost(part)} moedas" : "");
-                Button b = Cozy.Button(Capital(PartCatalog.Name(part)), () =>
-                {
-                    ToolController.Instance.PlaceKind = part;
-                    ToolController.Instance.Orientation = 0;
-                    UseTool(Tool.Place);
-                }, null, 12f);
-                b.tooltip = $"Custa {price}. R gira.";
-                row.Add(b);
-            }
-            group.Add(row);
-            _subRow.Add(group);
         }
 
         void AddSubButton(string label, string icon, bool item, string key, System.Action action, string tip = null)
@@ -682,6 +638,7 @@ namespace Hearth.Client
             _windowOverlay.style.left = _windowOverlay.style.right = _windowOverlay.style.top = _windowOverlay.style.bottom = 0;
             _window.Add(_windowOverlay);
             _hud.Add(_window);
+            WatchWindowHeld();
         }
 
         VisualElement _windowIcon, _windowFoot, _windowOverlay, _windowExtra;
@@ -730,6 +687,7 @@ namespace Hearth.Client
             _window.style.maxHeight = Length.Percent(100f * (900f - TopoLivre - BaseLivre) / 900f);
             if (changed) Sounds.Ui("open", 0.35f);
             if (changed) _stuckFresh = false;
+            if (changed) _kept.Clear();
             RenderWindow();
         }
 
@@ -767,6 +725,8 @@ namespace Hearth.Client
             // para o topo). Outra janela ou outra aba começa do topo.
             string here = _windowKind + "|" + _windowTab;
             Vector2 scroll = here != _scrollOf ? Vector2.zero : _scrollPending ?? _windowBody.scrollOffset;
+            if (here != _scrollOf) _kept.Clear();
+            KeepInnerScrolls(here == _scrollOf);
             _scrollOf = here;
             _scrollPending = scroll;
             int turn = ++_scrollTurn;
@@ -896,10 +856,12 @@ namespace Hearth.Client
             {
                 if (turn != _scrollTurn) return;
                 _windowBody.scrollOffset = scroll;
+                RestoreInnerScrolls(last: false);
                 _windowBody.schedule.Execute(() =>
                 {
                     if (turn != _scrollTurn) return;
                     _windowBody.scrollOffset = scroll;
+                    RestoreInnerScrolls(last: true);
                     _scrollPending = null;
                 });
             });
@@ -2022,7 +1984,7 @@ namespace Hearth.Client
             // Windows rebuild less often than the frame, so clicks land on what was drawn.
             _windowAge += 1;
             // (Not while something is typed in it: the box would be made anew and lose the keyboard.)
-            if (_windowAge >= 3 && !Cozy.Typing && !_treeHeld)
+            if (_windowAge >= 3 && !Cozy.Typing && !_treeHeld && !WindowHeld())
             {
                 _windowAge = 0;
                 RenderWindow();
@@ -2310,9 +2272,10 @@ namespace Hearth.Client
         void UpdateBulletins()
         {
             DynamicBuffer<ColonyMessage> log = Em.GetBuffer<ColonyMessage>(Colony.Ensure(Em));
-            if (_lastMessageCount < 0 || log.Length < _lastMessageCount) _lastMessageCount = log.Length;
+            // As linhas novas contadas pelo total recebido: o diário guarda só as últimas, e cheio ele não cresce.
+            if (_lastPosted < 0 || _lastPosted > ColonyLog.Posted) _lastPosted = ColonyLog.Posted;
             float now = Time.unscaledTime;
-            for (int i = _lastMessageCount; i < log.Length; i++)
+            for (int i = log.Length - Mathf.Min(log.Length, ColonyLog.Posted - _lastPosted); i < log.Length; i++)
             {
                 ColonyMessage message = log[i];
                 (string icon, Color colour) = KindLook(message.Kind);
@@ -2330,7 +2293,7 @@ namespace Hearth.Client
                 _bulletins.Add(card);
                 _bulletinCards.Add(new Bulletin { Card = card, Until = now + 7f });
             }
-            _lastMessageCount = log.Length;
+            _lastPosted = ColonyLog.Posted;
             for (int i = _bulletinCards.Count - 1; i >= 0; i--)
             {
                 Bulletin b = _bulletinCards[i];

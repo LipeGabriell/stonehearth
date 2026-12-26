@@ -120,12 +120,25 @@ namespace Hearth.Client
             _fireLight.intensity = Mathf.Lerp(0f, 4.5f, night) * flicker;
         }
 
-        /// <summary>The built lamps nearest the camera's focus glow at night, each flickering a
-        /// little on its own.</summary>
+        /// <summary>A luz de cada peça que ilumina o trabalho (<see cref="Lighting.Gives"/>): a altura dela, o alcance
+        /// na tela e a cor. O cristal alcança mais e é azulado.</summary>
+        public static bool LampLook(Hearth.Voxels.Mechanics.PartKind kind, out float height, out float range, out Color colour)
+        {
+            (height, range, colour) = kind switch
+            {
+                Hearth.Voxels.Mechanics.PartKind.Lamp => (0.75f, 7f, Cozy.Hex(0xFFC27A)),
+                Hearth.Voxels.Mechanics.PartKind.LampPost => (1.6f, 7f, Cozy.Hex(0xFFC27A)),
+                Hearth.Voxels.Mechanics.PartKind.CrystalLamp => (1.6f, CaveRules.CrystalLampRadius, Cozy.Hex(0xA6E4F2)),
+                _ => (0f, 0f, Color.black),
+            };
+            return range > 0f;
+        }
+
+        /// <summary>The built lamps nearest the camera's focus glow at night (in a cave, always), each
+        /// flickering a little on its own.</summary>
         void LightLamps(EntityManager em, float night, float t)
         {
             int used = 0;
-            if (night > 0.02f)
             {
                 Vector3 focus = Camera != null && Camera.TryGetComponent(out CameraRig rig) ? rig.Focus : Vector3.zero;
                 using var q = em.CreateEntityQuery(typeof(Hearth.Voxels.Mechanics.MechanicalPart));
@@ -134,17 +147,23 @@ namespace Hearth.Client
                 bool postsLit = false;
                 using (var tq = em.CreateEntityQuery(typeof(WorldTime)))
                     if (!tq.IsEmpty) postsLit = tq.GetSingleton<WorldTime>().IsNight;
-                var lamps = new List<(float d, Vector3 at, int seed)>();
-                foreach (Entity e in parts)
+                var lamps = new List<(float d, Vector3 at, int seed, float strength, float range, Color colour)>();
+                DeepLight caves = DeepLight.For(em);
+                Hearth.Voxels.VoxelReader reader = Hearth.Voxels.VoxelReader.Create(em);
+                using var kinds = q.ToComponentDataArray<Hearth.Voxels.Mechanics.MechanicalPart>(Allocator.Temp);
+                for (int k = 0; k < parts.Length; k++)
                 {
-                    Hearth.Voxels.Mechanics.MechanicalPart p = em.GetComponentData<Hearth.Voxels.Mechanics.MechanicalPart>(e);
-                    if (p.Kind != Hearth.Voxels.Mechanics.PartKind.Lamp && p.Kind != Hearth.Voxels.Mechanics.PartKind.LampPost) continue;
+                    Entity e = parts[k];
+                    Hearth.Voxels.Mechanics.MechanicalPart p = kinds[k];
+                    if (!LampLook(p.Kind, out float height, out float range, out Color colour)) continue;
                     if (!Hearth.Voxels.Mechanics.MechanicsSystem.IsBuilt(em, e)) continue;
                     if (p.Anchor.y > ViewSlice.Level) continue;
-                    bool post = p.Kind == Hearth.Voxels.Mechanics.PartKind.LampPost;
-                    if (post && !postsLit) continue;
-                    var at = new Vector3(p.Anchor.x + 0.5f, p.Anchor.y + (post ? 1.6f : 0.75f), p.Anchor.z + 0.5f);
-                    lamps.Add(((at - focus).sqrMagnitude, at, e.Index));
+                    // Na caverna é sempre escuro: a luz fica acesa de dia também.
+                    float strength = caves.InCave(em, ref reader, p.Anchor) ? 1f
+                        : p.Kind == Hearth.Voxels.Mechanics.PartKind.LampPost && !postsLit ? 0f : night;
+                    if (strength <= 0.02f) continue;
+                    var at = new Vector3(p.Anchor.x + 0.5f, p.Anchor.y + height, p.Anchor.z + 0.5f);
+                    lamps.Add(((at - focus).sqrMagnitude, at, e.Index, strength, range, colour));
                 }
                 lamps.Sort((a, b) => a.d.CompareTo(b.d));
                 for (int i = 0; i < lamps.Count && used < MaxLampLights; i++, used++)
@@ -155,8 +174,6 @@ namespace Hearth.Client
                         go.transform.SetParent(transform, false);
                         Light l = go.AddComponent<Light>();
                         l.type = LightType.Point;
-                        l.range = 7f;
-                        l.color = Cozy.Hex(0xFFC27A);
                         l.shadows = LightShadows.None;
                         _lampLights.Add(l);
                     }
@@ -164,7 +181,9 @@ namespace Hearth.Client
                     float s = lamps[i].seed * 1.7f;
                     float flicker = 0.9f + 0.1f * Mathf.Sin(t * 9f + s) * Mathf.Sin(t * 5.3f + s * 0.5f);
                     light.transform.position = lamps[i].at;
-                    light.intensity = Mathf.Lerp(0f, 1.6f, night) * flicker;
+                    light.range = lamps[i].range;
+                    light.color = lamps[i].colour;
+                    light.intensity = Mathf.Lerp(0f, 1.6f, lamps[i].strength) * flicker;
                     light.enabled = true;
                 }
             }

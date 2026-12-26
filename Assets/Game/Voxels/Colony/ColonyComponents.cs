@@ -774,7 +774,12 @@ namespace Hearth.Village
         public int3 At;
         /// <summary>Villager.Id of who it is about; 0 for nobody (ids are saved, entities are not).</summary>
         public int Who;
+        /// <summary>O som próprio da notícia. Quem escreve a mensagem diz qual é: a tela nunca lê o texto para saber.</summary>
+        public MessageCue Cue;
     }
+
+    /// <summary>O que uma notícia do diário toca quando chega (None: o som comum de mensagem).</summary>
+    public enum MessageCue : byte { None, GoalMet, Trader, Refused }
 
     public static class ColonyLog
     {
@@ -791,6 +796,9 @@ namespace Hearth.Village
             log[log.Length - 1] = msg;
         }
 
+        /// <summary>Quantas linhas o diário já recebeu (a tela mostra as novas mesmo com ele cheio).</summary>
+        public static int Posted { get; private set; }
+
         public static void Post(EntityManager em, string text) => Post(em, text, MessageKind.Info);
 
         /// <summary>How many messages the log holds now.</summary>
@@ -800,13 +808,13 @@ namespace Hearth.Village
             return query.IsEmpty ? 0 : em.GetBuffer<ColonyMessage>(query.GetSingletonEntity()).Length;
         }
 
-        public static void Post(EntityManager em, string text, MessageKind kind, int3? at = null, Entity who = default)
+        public static void Post(EntityManager em, string text, MessageKind kind, int3? at = null, Entity who = default, MessageCue cue = MessageCue.None)
         {
             int id = who != Entity.Null && em.Exists(who) && em.HasComponent<Villager>(who) ? em.GetComponentData<Villager>(who).Id : 0;
-            Post(em, text, kind, at, id);
+            Post(em, text, kind, at, id, cue);
         }
 
-        public static void Post(EntityManager em, string text, MessageKind kind, int3? at, int whoId)
+        public static void Post(EntityManager em, string text, MessageKind kind, int3? at, int whoId, MessageCue cue = MessageCue.None)
         {
             using var query = em.CreateEntityQuery(typeof(ColonyMessage));
             if (query.IsEmpty) return;
@@ -819,8 +827,9 @@ namespace Hearth.Village
             log.Add(new ColonyMessage
             {
                 Text = fixedText, Time = time, Kind = kind,
-                HasAt = at.HasValue, At = at ?? default, Who = whoId,
+                HasAt = at.HasValue, At = at ?? default, Who = whoId, Cue = cue,
             });
+            Posted++;
             if (log.Length > Capacity) log.RemoveAt(0);
         }
 

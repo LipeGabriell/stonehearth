@@ -316,18 +316,6 @@ namespace Hearth.Village
             Finish(v);
         }
 
-        /// <summary>Quem sente frio veste o que há no estoque: o casaco de pele (o colete volta ao
-        /// estoque), ou o colete se não tem nada.</summary>
-        bool TryDress(Entity v)
-        {
-            EntityManager em = EntityManager;
-            if (!em.HasComponent<Warmth>(v) || em.HasComponent<Child>(v) || em.GetComponentData<Warmth>(v).Felt <= 0) return false;
-            Equipment gear = em.HasComponent<Equipment>(v) ? em.GetComponentData<Equipment>(v) : default;
-            if (gear.Coat || CoolingDown(v, TaskKind.Equip)) return false;
-            Item want = Available(v, Item.FurCoat, 1) ? Item.FurCoat : !gear.Vest && Available(v, Item.Vest, 1) ? Item.Vest : default;
-            if (want != Item.FurCoat && want != Item.Vest) return false;
-            Begin(v, new VillagerTask { Kind = TaskKind.Equip, Item = want, Count = 1 }, "vestindo " + ItemCatalog.Name(want).ToLowerInvariant());
-            return true;
-        }
+        // A roupa contra o frio, com a dos outros perigos: BodyClothing.cs (TryDress).
     }
 }

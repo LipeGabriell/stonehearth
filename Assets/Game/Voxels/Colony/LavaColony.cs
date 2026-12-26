@@ -196,7 +196,7 @@ namespace Hearth.Village
 
     /// <summary>
     /// A lava na colônia: a madeira em peça que a lava toca arde 10 s e some (sem destroço); o que
-    /// está no chão numa célula de lava some (salvo pedra, minério, metal e obsidiana); o que
+    /// está no chão numa célula de lava some (salvo pedra, minério, metal, obsidiana e escama de dragão); o que
     /// queimou vai ao ponto único <see cref="Fire.Burned"/>. Barato sem lava: só olha a cada
     /// quarto de segundo.
     /// </summary>
@@ -260,7 +260,7 @@ namespace Hearth.Village
                     if (!Fire.Wooden(p.Kind) || em.HasComponent<BurningPart>(e)) continue;
                     if (Fire.NearLava(lava.Cells, p, _scratch)) em.AddComponentData(e, new BurningPart { Until = now + LavaRules.BurnSeconds });
                 }
-            // O que está no chão numa célula de lava some (pedra, minério, metal e obsidiana ficam).
+            // O que está no chão numa célula de lava some (pedra, minério, metal, obsidiana e escama de dragão ficam).
             if (!_ground.IsEmpty)
             {
                 using var ground = _ground.ToEntityArray(Allocator.Temp);
@@ -274,11 +274,13 @@ namespace Hearth.Village
             }
         }
 
-        /// <summary>O que não queima no chão: pedra, minério, metal e obsidiana.</summary>
+        /// <summary>O que não queima no chão: pedra, minério, metal e obsidiana, e a escama de dragão com a
+        /// armadura feita dela.</summary>
         public static bool Survives(Item item) =>
             item == Item.Stone || item == Item.DarkStone || item == Item.Sandstone || item == Item.StoneBrick || ItemCatalog.IsOre(item)
             || item == Item.IronBar || item == Item.CopperBar || item == Item.BronzeBar || item == Item.SilverBar || item == Item.GoldBar
-            || item == Item.Obsidian || item == Item.BlackIronOre || item == Item.BlackSteelBar || item == Item.IgneousCrystal || item == Item.IgneousCore;
+            || item == Item.Obsidian || item == Item.BlackIronOre || item == Item.BlackSteelBar || item == Item.IgneousCrystal || item == Item.IgneousCore
+            || item == Item.SkyIronOre || item == Item.SkyIronBar || item == Item.DragonScale || item == Item.ScaleArmor;
 
         /// <summary>A peça some, sem destroço; um contêiner perde o que guardava.</summary>
         public static void BurnPart(EntityManager em, Entity part, in MechanicalPart p)

@@ -697,7 +697,7 @@ namespace Hearth.Client
             catch (System.Exception e)
             {
                 Debug.LogException(e);
-                ColonyLog.Post(em, "Não foi possível salvar a vila. Confira o espaço livre no disco.");
+                ColonyLog.Post(em, "Não foi possível salvar a vila. Confira o espaço livre no disco.", MessageKind.Info, cue: MessageCue.Refused);
             }
         }
 

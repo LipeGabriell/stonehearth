@@ -82,7 +82,7 @@ namespace Hearth.Client
                 where.style.marginRight = 6;
                 top.Add(where);
             }
-            if (OrcPatrols.Status(em) == "patrulha fora") top.Add(Cozy.Chip("patrulha fora", Cozy.ChipKind.Bad));
+            if (OrcPatrols.Out(em)) top.Add(Cozy.Chip("patrulha fora", Cozy.ChipKind.Bad));
             body.Add(top);
 
             // Warriors, supply, alert.

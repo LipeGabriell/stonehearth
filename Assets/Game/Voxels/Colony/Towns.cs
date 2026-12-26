@@ -388,7 +388,8 @@ namespace Hearth.Village
                     Carts.Unload(em, cart, em.GetComponentData<Cart>(cart).Cell);
                     Carts.Release(em, cart);
                 }
-                if (why != null && !why.StartsWith("falta")) ColonyLog.Post(em, $"A caravana para {t.Name} não partiu: {why}.", MessageKind.Trade, banner);
+                // Sem rota, a viagem já disse no diário (CartHold.NoWay); o resto é dito aqui.
+                if (why != null && (!em.Exists(cart) || em.GetComponentData<Cart>(cart).Hold != CartHold.NoWay)) ColonyLog.Post(em, $"A caravana para {t.Name} não partiu: {why}.", MessageKind.Trade, banner);
                 return false;
             }
             t = em.GetComponentData<Town>(town);
@@ -1011,7 +1012,7 @@ namespace Hearth.Village
             em.AddComponentData(trader, new TraderVisit { Town = town, Person = who, LeaveAt = now + WorldTime.DayLength * 0.45, Exit = start });
             Balloons.Cue(em, trader, BalloonCueKind.Arrived);
             em.SetComponentData(trader, new VillagerNeeds { Food = 1f, Energy = 1f, Mood = 1f, Health = 1f });
-            ColonyLog.Post(em, person.Visits > 1 ? $"{person.Name}, de {t.Name}, está voltando com mercadorias." : $"{person.Name}, comerciante de {t.Name}, está a caminho.", MessageKind.Trade);
+            ColonyLog.Post(em, person.Visits > 1 ? $"{person.Name}, de {t.Name}, está voltando com mercadorias." : $"{person.Name}, comerciante de {t.Name}, está a caminho.", MessageKind.Trade, cue: MessageCue.Trader);
             return trader;
         }
 
@@ -1038,7 +1039,7 @@ namespace Hearth.Village
                 Name = person.Name, Look = person.Look, Trait = person.Trait, Active = true, Until = now + WorldTime.DayLength,
                 FromTown = t.Name, Person = who,
             });
-            ColonyLog.Post(em, $"{person.Name}, {(person.Role == ResidentRole.Merchant ? "o comerciante" : "o " + Residents.RoleName(person))} de {t.Name}, gostou da vila e quer morar aqui.", MessageKind.Villager);
+            ColonyLog.Post(em, $"{person.Name}, {(person.Role == ResidentRole.Merchant ? "o comerciante" : "o " + Residents.RoleName(person))} de {t.Name}, gostou da vila e quer morar aqui.", MessageKind.Villager, cue: person.Role == ResidentRole.Merchant ? MessageCue.Trader : MessageCue.None);
         }
 
         static bool Asks(in TownResident r) =>
