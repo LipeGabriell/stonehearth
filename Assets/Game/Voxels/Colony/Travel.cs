@@ -159,8 +159,9 @@ namespace Hearth.Village
         public const int BoardHop = 48, ShortestHop = 6;
         /// <summary>Sem saída já na estrada: tenta tudo de novo a cada tantos segundos.</summary>
         public const double BoardAgainSeconds = 60.0;
-        /// <summary>O mesmo "não partiu" volta ao diário só depois de tanto (segundos).</summary>
-        public const double TellAgain = WorldTime.DayLength;
+        /// <summary>O mesmo "não partiu" volta ao diário só depois de tanto (duas horas do jogo): quem tenta de
+        /// novo sozinho não enche o diário, e o jogador que manda outra vez mais tarde ainda tem resposta.</summary>
+        public const double TellAgain = WorldTime.DayLength / 12.0;
         /// <summary>Waking on the road, as in bed (DoSleep): rested at this, or by day past WakeByDay.</summary>
         public const float WakeFull = 0.99f, WakeByDay = 0.65f;
 
