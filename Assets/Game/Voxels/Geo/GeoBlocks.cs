@@ -526,7 +526,7 @@ namespace Hearth.Voxels.Geo
                     ground = water - depth;
                     if (ford) flags |= GeoBlocks.Ford;
                     float rock = math.hash(new int3(column / 2, (int)Plan.Seed ^ 0x57A)) % 1000u / 1000f;
-                    if (rock < (ford ? 0.09f : 0.02f)) { ground = water + 1; flags |= GeoBlocks.Stone; }
+                    if (rock < (ford ? 0.09f : 0.02f) && !ByFall(p)) { ground = water + 1; flags |= GeoBlocks.Stone; }
                 }
                 else if (edge < 2 && water == GeoBlocks.Dry)
                 {
@@ -555,6 +555,14 @@ namespace Hearth.Voxels.Geo
             Ground[i] = (short)ground;
             Water[i] = (short)water;
             Cover[i] = (ushort)((int)kind | ((int)place << GeoBlocks.PlaceAt) | flags | (woods << GeoBlocks.WoodsAt) | (bank << GeoBlocks.BankAt));
+        }
+
+        /// <summary>Junto de uma grande queda: nenhuma pedra parte a água.</summary>
+        bool ByFall(float2 p)
+        {
+            for (int k = 0; k < Tables.Length; k++)
+                if (Tables[k].Kind == GeoTable.Falls && math.distancesq(p, Tables[k].Fall) < 26f * 26f) return true;
+            return false;
         }
 
         /// <summary>As clareiras da beira d'água: em trechos do rio, nos vaus e na frente das grandes quedas, para a água
