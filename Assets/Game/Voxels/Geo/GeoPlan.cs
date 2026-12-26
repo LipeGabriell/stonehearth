@@ -411,12 +411,12 @@ namespace Hearth.Voxels.Geo
             float2 to = p - Cradle;
             float angle = math.atan2(to.y, to.x);
             // Nada de serra dentro do berço.
-            lift = math.lerp(math.min(lift, 0.05f), lift, math.smoothstep(0.8f, 1.25f, home));
+            lift = math.lerp(math.min(lift, math.lerp(0.03f, 0.05f, math.smoothstep(0.35f, 0.75f, home))), lift, math.smoothstep(0.8f, 1.25f, home));
             float knolls = math.smoothstep(0.3f, 0.62f, Noise(p, 95f, 2, 7.5f));
-            lift += 0.085f * knolls * math.smoothstep(0.12f, 0.35f, home);
+            lift += 0.085f * knolls * math.smoothstep(0.24f, 0.5f, home); // o miolo fica livre para construir
             // A cinta: a distância dela varia, a altura também, e nas passagens some.
             float at = 1.08f + 0.3f * Noise(Cradle + Way(angle) * 260f, 230f, 2, 19f) + 0.16f * Noise(p, 130f, 2, 20f);
-            float belt = math.exp(-(home - at) * (home - at) / 0.034f) * (0.62f + 0.95f * Noise(p, 150f, 2, 23f));
+            float belt = math.exp(-(home - at) * (home - at) / 0.034f) * math.max(0.5f, 0.66f + 0.95f * Noise(p, 150f, 2, 23f));
             for (int i = 0; i < Gates.Length; i++)
             {
                 float gap = math.abs(math.fmod(angle - Gates[i] + 5f * math.PI, 2f * math.PI) - math.PI);
