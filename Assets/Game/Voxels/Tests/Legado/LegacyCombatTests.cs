@@ -39,6 +39,7 @@ namespace Hearth.Voxels.Tests
                     if (k == 1) p.Militia = L.Militia.Spear; else if (k == 2) p.Militia = L.Militia.Sling; else if (k == 3) p.Form = r.NextBool() ? L.Form.Wolf : L.Form.Bear;
                 }
                 int potion = r.NextInt(4);
+                p.BlackSword = i % 3 == 0; p.ObsidianArrow = i % 2 == 0;
                 p.Oil = potion == 1; p.Stoneskin = potion == 2; p.BladePoison = potion == 3;
                 list.Add(p);
             }

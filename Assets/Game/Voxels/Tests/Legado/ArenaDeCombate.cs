@@ -143,11 +143,11 @@ namespace Hearth.Voxels.Tests
             who.Marks = (p.Scar ? VillagerMark.Scar : 0) | (p.FreedMark ? VillagerMark.Freed : 0);
             who.Titles = (ushort)(p.OrcTitle ? 1 << (int)DeedKind.Beaten : 0);
             em.SetComponentData(v, who);
-            var gear = new Equipment { Helmet = p.Helmet, Vest = p.Vest, ScaleVest = p.ScaleVest, Scales = p.Scales, StarBlade = p.StarBlade, Longbow = p.Longbow };
+            var gear = new Equipment { Helmet = p.Helmet, Vest = p.Vest, ScaleVest = p.ScaleVest, Scales = p.Scales, StarBlade = p.StarBlade, BlackSword = p.BlackSword, ObsidianArrow = p.ObsidianArrow, Longbow = p.Longbow };
             if (em.HasComponent<Equipment>(v)) em.SetComponentData(v, gear); else em.AddComponentData(v, gear);
             DynamicBuffer<Piece> pieces = em.GetBuffer<Piece>(v);
             pieces.Clear();
-            if (p.WeaponQuality > 1f) pieces.Add(new Piece { Item = Item.Sword, Quality = Quality(p.WeaponQuality), Count = 1 });
+            if (p.WeaponQuality > 1f) pieces.Add(new Piece { Item = Combat.BladeOf(who.Profession, gear) is Item blade && blade != default ? blade : Item.Sword, Quality = Quality(p.WeaponQuality), Count = 1 });
             if (p.ArmorQuality > 1f) pieces.Add(new Piece { Item = Item.Helmet, Quality = Quality(p.ArmorQuality), Count = 1 });
             Militiaman m = p.MilitiaFights
                 ? new Militiaman { Marked = true, Duty = MilitiaDuty.Ready, Weapon = p.Militia == LegacyCombat.Militia.Sling ? MilitiaWeapon.Sling : MilitiaWeapon.Spear }

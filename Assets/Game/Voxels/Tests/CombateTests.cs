@@ -347,10 +347,10 @@ namespace Hearth.Voxels.Tests
                 CombatNumbers t = FichasDeAntes.Numeros(p), j = CombatVillagers.NumbersOf(r.Em, v);
                 j.Exposure = t.Exposure; // "Defender-se" é lido a cada quadro, por fora
                 string quem = $"{p.Trade}, {p.Form}, {p.Militia}";
-                Assert.AreEqual((t.Attack, t.AttackStep, t.WeaponFactor, t.AttackOnOrcs, t.Oil), (j.Attack, j.AttackStep, j.WeaponFactor, j.AttackOnOrcs, j.Oil), quem);
+                Assert.AreEqual((t.Attack, t.AttackStep, t.WeaponFactor, t.Ammo, t.AttackOnOrcs, t.Oil), (j.Attack, j.AttackStep, j.WeaponFactor, j.Ammo, j.AttackOnOrcs, j.Oil), quem);
                 Assert.AreEqual((t.Defense, t.ArmorFactor, t.Scar, t.Stoneskin), (j.Defense, j.ArmorFactor, j.Scar, j.Stoneskin), quem);
                 Assert.AreEqual(t.Points, j.Points, 1e-3f, quem);
-                Assert.AreEqual((t.TradeAttack, t.TradeDefense, t.FormFactor, t.Traits), (j.TradeAttack, j.TradeDefense, j.FormFactor, j.Traits), quem);
+                Assert.AreEqual((t.TradeDefense, t.FormFactor, t.Traits), (j.TradeDefense, j.FormFactor, j.Traits), quem);
                 Assert.AreEqual(t.Resist, j.Resist, quem);
                 FighterStats s = CombatVillagers.StatsOf(r.Em, v);
                 Assert.AreEqual(t.Points, s.Health, 1e-3f);

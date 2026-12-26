@@ -7,6 +7,8 @@ namespace Hearth.Voxels.Tests
     /// sistemas e reduzidas a aritmética: nenhuma chama o jogo nem lê constante dele, porque as duas
     /// coisas vão mudar. Os números estão escritos aqui de propósito, com as esquisitices da tabela
     /// 2.4 (D1 a D30) dentro. Não corrija nada neste arquivo: ele é a régua da migração, e sai na fase 7.
+    /// Só acompanha o que for decidido para a luta de hoje: em 26/12 a lâmina estelar, a espada de aço negro e a
+    /// flecha de obsidiana passaram a valer em toda luta (a D2 acabou), com a qualidade da arma que está na mão.
     /// Vida de aldeão vai de 0 a 1; a dos outros, em pontos. "Por segundo" quer dizer: o sistema
     /// multiplica pelo tempo do passo.
     /// </summary>
@@ -26,8 +28,8 @@ namespace Hearth.Voxels.Tests
             public Trade Trade;
             /// <summary>Espada de ferro (Guarda) ou besta (Arqueiro).</summary>
             public bool Better;
-            public bool StarBlade, Longbow, Helmet, Vest, ScaleVest, Scales;
-            /// <summary>Fatores da qualidade: a melhor arma e a melhor proteção que leva (1 a 1,5).</summary>
+            public bool StarBlade, BlackSword, ObsidianArrow, Longbow, Helmet, Vest, ScaleVest, Scales;
+            /// <summary>Fatores da qualidade: a arma na mão e a melhor proteção que leva (1 a 1,5).</summary>
             public float WeaponQuality, ArmorQuality;
             public Militia Militia;
             public int MilitiaRank;
@@ -58,7 +60,7 @@ namespace Hearth.Voxels.Tests
         /// <summary>Combat.Attack(Profession, bool).</summary>
         public static float TradeAttack(in Person p) => p.Trade switch
         {
-            Trade.Guard => p.Better ? 4.5f : 3f,
+            Trade.Guard => p.StarBlade ? 6.5f : p.BlackSword ? 5.5f : p.Better ? 4.5f : 3f,
             Trade.Archer => p.Better ? 2.5f : 2f,
             Trade.Knight => 2f,
             _ => 0f,
@@ -71,9 +73,9 @@ namespace Hearth.Voxels.Tests
         /// <summary>Druids.Attack: a forma ou o ofício (a milícia não entra).</summary>
         public static float DruidAttack(in Person p) => p.Form == Form.Wolf ? 4f : p.Form == Form.Bear ? 5f : TradeAttack(p);
 
-        /// <summary>Combat.AttackOf: a conta completa, com lâmina estelar, forma e milícia.</summary>
+        /// <summary>Combat.AttackOf: a conta completa, com a forma e a milícia.</summary>
         public static float FullAttack(in Person p) =>
-            p.Fights ? (p.Trade == Trade.Guard && p.StarBlade ? 6.5f : TradeAttack(p)) : p.DruidFights ? DruidAttack(p) : MilitiaAttack(p);
+            p.Fights ? TradeAttack(p) : p.DruidFights ? DruidAttack(p) : MilitiaAttack(p);
 
         /// <summary>Combat.Defense(Profession, Equipment).</summary>
         public static float TradeDefense(in Person p) =>
@@ -86,6 +88,8 @@ namespace Hearth.Voxels.Tests
         /// <summary>Druids.HealthFactor.</summary>
         public static float FormHealth(in Person p) => p.Form == Form.Wolf ? 1.5f : p.Form == Form.Bear ? 2.5f : 1f;
 
+        /// <summary>Combat.ArrowBonus: a flecha de obsidiana, por cima da qualidade.</summary>
+        static float Arrow(in Person p) => p.Trade == Trade.Archer && p.ObsidianArrow ? 1f : 0f;
         static float Oil(in Person p, bool living) => living && p.Oil ? 1f : 0f;
         static float Stoneskin(in Person p) => p.Stoneskin ? 1.5f : 0f;
         static float Scar(in Person p) => p.Scar ? 0.25f : 0f;
@@ -103,7 +107,7 @@ namespace Hearth.Voxels.Tests
 
         /// <summary>UpdateRaiders: o que o orc (ou soldado) perde por segundo para um lutador que o mira.</summary>
         public static float OrcFromFighter(in Person p, Orc k, bool soldier, bool helm) =>
-            Hit(FullAttack(p) * p.WeaponQuality + OrcAttack(p) + Oil(p, true), WarDefense(k, soldier, helm));
+            Hit(FullAttack(p) * p.WeaponQuality + Arrow(p) + OrcAttack(p) + Oil(p, true), WarDefense(k, soldier, helm));
 
         /// <summary>UpdateRaiders: o que o lutador perde por segundo para o orc que o encara (D9: "Defender-se" não conta).</summary>
         public static float FighterFromOrc(in Person p, Orc k, bool soldier) =>
@@ -127,7 +131,7 @@ namespace Hearth.Voxels.Tests
         public static float BeastFromPerson(in Person p, Beast b)
         {
             if (p.Trade != Trade.Trapper && !p.Fights) return 0f;
-            float attack = p.Trade == Trade.Trapper ? 1.5f * p.WeaponQuality : TradeAttack(p) * p.WeaponQuality + (p.Oil ? 1f : 0f);
+            float attack = p.Trade == Trade.Trapper ? 1.5f * p.WeaponQuality : TradeAttack(p) * p.WeaponQuality + Arrow(p) + (p.Oil ? 1f : 0f);
             return Hit(attack, b == Beast.MossBoar ? 1f : 0.5f);
         }
 
@@ -142,7 +146,7 @@ namespace Hearth.Voxels.Tests
 
         /// <summary>TakeHits, por segundo: ofício ou forma do Druida; a milícia não conta (D3).</summary>
         public static float GuardianFromPerson(in Person p) =>
-            p.Fights || p.DruidFights ? Hit(DruidAttack(p) * p.WeaponQuality + Oil(p, true), 2f) : 0f;
+            p.Fights || p.DruidFights ? Hit(DruidAttack(p) * p.WeaponQuality + Arrow(p) + Oil(p, true), 2f) : 0f;
 
         /// <summary>Hurt: a pancada do guardião.</summary>
         public static float PersonFromGuardian(in Person p) =>
@@ -164,7 +168,7 @@ namespace Hearth.Voxels.Tests
             bool hunter = p.Trade == Trade.Trapper && (s == Swamp.Lizard || s == Swamp.Frog);
             if (!p.Fights && !p.MilitiaFights && !p.DruidFights && !hunter) return 0f;
             bool living = s != Swamp.Drowned;
-            float attack = (hunter ? 1.5f : DruidAttack(p)) * p.WeaponQuality + Oil(p, living);
+            float attack = (hunter ? 1.5f : DruidAttack(p)) * p.WeaponQuality + Arrow(p) + Oil(p, living);
             return Hit(attack, SwampDefense(s)) + (living && p.BladePoison ? 1f : 0f);
         }
 
@@ -177,7 +181,7 @@ namespace Hearth.Voxels.Tests
         public static float CaveFromPerson(in Person p, bool sentinel)
         {
             if (p.Trade != Trade.Trapper && !p.Fights) return 0f;
-            return Hit((p.Trade == Trade.Trapper ? 1.5f : TradeAttack(p)) * p.WeaponQuality + Oil(p, !sentinel), sentinel ? 3f : 0.5f);
+            return Hit((p.Trade == Trade.Trapper ? 1.5f : TradeAttack(p)) * p.WeaponQuality + Arrow(p) + Oil(p, !sentinel), sentinel ? 3f : 0.5f);
         }
 
         /// <summary>A mordida: a forma do Druida não conta, nem na defesa nem na vida.</summary>
@@ -188,7 +192,7 @@ namespace Hearth.Voxels.Tests
 
         /// <summary>TakeBlows, por segundo: só o ofício, e o aposentado não bate (D23).</summary>
         public static float MassifFromPerson(in Person p, bool troll) =>
-            !p.Fights || p.Retired ? 0f : Hit(TradeAttack(p) * p.WeaponQuality + Oil(p, troll), troll ? 2f : 1f);
+            !p.Fights || p.Retired ? 0f : Hit(TradeAttack(p) * p.WeaponQuality + Arrow(p) + Oil(p, troll), troll ? 2f : 1f);
 
         /// <summary>Wound: soco do troll (4 × 1 s), pedra (3,5 × 2 s), elemental (3 × 2 s). Sem "Defender-se" (D9).</summary>
         public static float PersonFromMassif(in Person p, float attack, float seconds) =>
@@ -200,16 +204,16 @@ namespace Hearth.Voxels.Tests
 
         /// <summary>TakeBlows, por segundo: miliciano e Druida em forma entram com ataque 0 (D3, D5).</summary>
         public static float VolcanoFromPerson(in Person p, Volcano v) =>
-            !p.Fights && !p.MilitiaFights && !p.DruidFights ? 0f : Hit(TradeAttack(p) * p.WeaponQuality + Oil(p, true), VolcanoDefense(v));
+            !p.Fights && !p.MilitiaFights && !p.DruidFights ? 0f : Hit(TradeAttack(p) * p.WeaponQuality + Arrow(p) + Oil(p, true), VolcanoDefense(v));
 
         public static float PersonFromVolcano(in Person p, bool elemental) =>
             WoundRate(elemental ? 4f : 2.5f, TradeDefense(p) * p.ArmorQuality + Stoneskin(p), p.Stamina);
 
         // ------------------------------------------------------------------ dragões
 
-        /// <summary>GroundFight, por segundo: sem a lâmina estelar (D2); miliciano e Druida, ataque 0.</summary>
+        /// <summary>GroundFight, por segundo: miliciano e Druida, ataque 0.</summary>
         public static float RubroFromPerson(in Person p) =>
-            !p.Fights && !p.MilitiaFights && !p.DruidFights ? 0f : Hit(TradeAttack(p) * p.WeaponQuality + Oil(p, true), 4f);
+            !p.Fights && !p.MilitiaFights && !p.DruidFights ? 0f : Hit(TradeAttack(p) * p.WeaponQuality + Arrow(p) + Oil(p, true), 4f);
 
         /// <summary>A mordida (8) ou a cauda (4), sem peso, sem "Defender-se".</summary>
         public static float PersonFromRubro(in Person p, bool tail) =>
@@ -218,9 +222,9 @@ namespace Hearth.Voxels.Tests
         /// <summary>Sopro (0,4), mergulho (0,25), magma (0,35 por área) e rastro (0,1 por segundo): fração da vida; as escamas, metade.</summary>
         public static float PersonFromDragonFire(in Person p, float share) => share * (p.Scales ? 0.5f : 1f);
 
-        /// <summary>O errante: a lâmina estelar, a forma e a milícia valem; a mordida pesa 1,5 e ignora a pele de pedra (D15).</summary>
+        /// <summary>O errante: a forma e a milícia valem; a mordida pesa 1,5 e ignora a pele de pedra (D15).</summary>
         public static float WandererFromPerson(in Person p) =>
-            !p.Fights && !p.MilitiaFights && !p.DruidFights ? 0f : Hit(FullAttack(p) * p.WeaponQuality + Oil(p, true), 4f);
+            !p.Fights && !p.MilitiaFights && !p.DruidFights ? 0f : Hit(FullAttack(p) * p.WeaponQuality + Arrow(p) + Oil(p, true), 4f);
 
         public static float PersonFromWanderer(in Person p) => WoundRate(8f, TradeDefense(p) * p.ArmorQuality, p.Stamina) * 1.5f;
 
