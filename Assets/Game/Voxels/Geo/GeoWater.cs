@@ -49,11 +49,11 @@ namespace Hearth.Voxels.Geo
             }
 
             // As lagoas do berço: pequenas, em riachos que mal chegam a rio.
-            int ponds = random.NextInt(3, 6);
+            int ponds = random.NextInt(3, 6), planned = ponds;
             for (int tries = 0; tries < 4000 && ponds > 0; tries++)
             {
                 float turn = random.NextFloat(0f, 2f * math.PI);
-                float2 p = Plan.Cradle + new float2(math.cos(turn), math.sin(turn)) * Plan.CradleRadius * math.sqrt(random.NextFloat(0.08f, 1f));
+                float2 p = Plan.Cradle + new float2(math.cos(turn), math.sin(turn)) * Plan.CradleRadius * math.sqrt(random.NextFloat(0.08f, ponds == planned && tries < 2000 ? 0.22f : 1f)); // a primeira, perto do centro
                 int2 c = (int2)(p / Cell);
                 if (math.any(c < 4) || math.any(c >= Size - 4)) continue;
                 int i = c.x + c.y * Size;
@@ -194,6 +194,9 @@ namespace Hearth.Voxels.Geo
         [ReadOnly] public NativeArray<float> Filled, Flow;
         [ReadOnly] public NativeArray<int> Down;
 
+        /// <summary>Em volta do marco, até onde o rio não alarga o vale.</summary>
+        const float Hold = 55f;
+
         public void Execute()
         {
             var to = new NativeArray<float>(Height, Allocator.Temp);
@@ -217,6 +220,8 @@ namespace Hearth.Voxels.Geo
                     if (t > 1.6f) continue;
                     int j = x + z * Size;
                     if (to[j] < 0f) continue;
+                    // O marco do berço é rocha: o vale para no pé dele.
+                    if (math.distance((new float2(x, z) + 0.5f) * Cell, Plan.Landmark) < Hold && t > 0.35f) continue;
                     to[j] = math.min(to[j], math.max(0.2f, level + 0.35f + (ice > 0.5f ? 15f * t * t * t * t * t * t : 7f * t * t * t)));
                 }
             }

@@ -262,12 +262,12 @@ namespace Hearth.Voxels.Geo
         public void Execute()
         {
             for (int pass = 0; pass < 2; pass++) // a segunda depois que as colunas soltas baixaram
-            for (int z = 1; z < Side - 1; z++)
-            for (int x = 1; x < Side - 1; x++)
+            for (int z = 0; z < Side; z++)
+            for (int x = 0; x < Side; x++)
             {
                 int i = x + z * Side;
                 if (Water[i] > Ground[i]) continue;
-                int4 to = new int4(i + 1, i - 1, i + Side, i - Side);
+                int4 to = new int4(x < Side - 1 ? i + 1 : i - 1, x > 0 ? i - 1 : i + 1, z < Side - 1 ? i + Side : i - Side, z > 0 ? i - Side : i + Side);
                 int most = int.MinValue, wet = int.MinValue;
                 for (int k = 0; k < 4; k++)
                 {

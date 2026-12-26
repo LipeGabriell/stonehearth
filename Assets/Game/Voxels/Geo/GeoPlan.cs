@@ -264,7 +264,16 @@ namespace Hearth.Voxels.Geo
             int gates = r.NextInt(2, 5);
             float turn = r.NextFloat(0f, 2f * math.PI);
             for (int i = 0; i < gates; i++) p.Gates.Add(turn + (i + r.NextFloat(-0.22f, 0.22f)) * 2f * math.PI / gates);
-            p.Landmark = p.Cradle + Way(p.Gates[0] + math.PI / gates + r.NextFloat(-0.2f, 0.2f)) * p.CradleRadius * r.NextFloat(0.5f, 0.68f);
+            // O marco fica entre duas passagens, no vão mais longe do mar.
+            float sway = r.NextFloat(-0.2f, 0.2f), far = p.CradleRadius * r.NextFloat(0.5f, 0.68f), driest = float.MinValue;
+            for (int i = 0; i < gates; i++)
+            {
+                float2 at = p.Cradle + Way(p.Gates[i] + math.PI / gates + sway) * far;
+                float land = p.Land(at);
+                if (land <= driest) continue;
+                driest = land;
+                p.Landmark = at;
+            }
 
             p.Volcano = p.Seat(p.Volcano);
             return p;
