@@ -586,7 +586,7 @@ namespace Hearth.Client
                     chip.style.marginLeft = chip.style.marginRight = 3;
                     worn.Add(chip);
                 }
-                if (hasPartner) Ring(rings.Wedding > 0 ? $"Usa aliança · ânimo {Cozy.Signed(RingRules.Mood / 100f)}" : "Sem aliança (uma joia de ouro)");
+                if (hasPartner) Ring(rings.Wedding > 0 ? $"Usa aliança · ânimo {Cozy.Signed(RingRules.Mood / 100f)}" : "Sem aliança: pede 1 joia de ouro");
                 if (rings.Kept > 0) Ring(rings.Kept == 1 ? "Guarda 1 aliança da família" : $"Guarda {rings.Kept} alianças da família");
                 tree.Add(worn);
             }
