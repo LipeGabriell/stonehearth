@@ -165,7 +165,7 @@ namespace Hearth.Voxels.Geo
             new PlanJob { Plan = plan, Grid = grid.Size, Cell = grid.Cell, Uplift = grid.Uplift, Cut = grid.Cut, Height = grid.Height, Rain = grid.Rain, First = true }.Schedule(grid.Size * grid.Size, 128).Complete();
 
         /// <summary>Até onde a borda de um bioma se mistura com a do vizinho, nos blocos.</summary>
-        const float MixReach = 16f;
+        const float MixReach = 24f;
 
         /// <summary>A distância mínima da tabela de vizinhanças, com a folga da mistura das bordas.</summary>
         static float Least(LandKind a, LandKind b, WorldSize size)

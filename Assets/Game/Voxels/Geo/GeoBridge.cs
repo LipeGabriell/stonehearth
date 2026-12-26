@@ -199,13 +199,14 @@ namespace Hearth.Voxels.Geo
                 // Para onde a água desta célula sai: sempre pela célula fina de mais água, e assim o caminho nunca fecha em roda.
                 int go = main >= 0 ? main : wettest;
                 for (int steps = 0; go >= 0 && CoarseOf(go) == c && steps < 16; steps++) go = DownOf[go];
-                Downstream[c] = go >= 0 ? CoarseOf(go) : -1;
+                Downstream[c] = go >= 0 && CoarseOf(go) != c ? CoarseOf(go) : main >= 0 ? Seaward(c) : -1;
                 if (main < 0) { Flow[c] = math.min(FlowOf[wettest] / 64f, MinRiverFlow * 0.9f); continue; }
                 Flow[c] = math.max(MinRiverFlow, FlowOf[main] / 64f);
                 RiverAt[c] = Stream(c);
                 RiverIn[c] = RiverOut[c] = Level(main);
                 // A foz: a célula grossa em que ele entra no mar é mar.
                 if (go >= 0 && HeightOf[go] < 0f) mouths.Add(CoarseOf(go));
+                else if (go < 0 && Downstream[c] >= 0) mouths.Add(Downstream[c]);
                 rivers.Add(c);
             }
             for (int k = 0; k < mouths.Length; k++) if (RiverIn[mouths[k]] == int.MaxValue) Height[mouths[k]] = math.min(Height[mouths[k]], WorldMap.SeaLevel - 1f);
@@ -231,6 +232,21 @@ namespace Hearth.Voxels.Geo
                 LakeAt[c] = -1;
             }
             FindLakes();
+        }
+
+        /// <summary>A célula vizinha mais funda: o rio que acaba dentro da própria célula entra no mar por ela.</summary>
+        int Seaward(int c)
+        {
+            int best = -1;
+            float low = float.MaxValue;
+            for (int k = 0; k < 4; k++)
+            {
+                int2 o = new int2(c % Coarse, c / Coarse) + (k == 0 ? new int2(1, 0) : k == 1 ? new int2(-1, 0) : k == 2 ? new int2(0, 1) : new int2(0, -1));
+                if (math.any(o < 0) || math.any(o >= Coarse)) continue;
+                float h = HeightOf[o.x * 2 + o.y * 2 * Size];
+                if (h < low) { low = h; best = o.x + o.y * Coarse; }
+            }
+            return best;
         }
 
         /// <summary>A coluna de água mais perto do meio da água desta célula.</summary>
