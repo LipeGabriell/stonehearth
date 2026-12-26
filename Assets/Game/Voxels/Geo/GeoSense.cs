@@ -74,6 +74,9 @@ namespace Hearth.Voxels.Geo
             for (int i = 0; i < n; i++) far[i] = w.Biome[i] != (byte)GeoBiome.Sea && w.Water[i] > w.Height[i] ? 0f : 1e6f;
             ClimateJob.Spread(far, w.Size, w.Cell);
             for (int i = 0; i < n; i++) if (far[i] < SenseRules.DesertWater && Is(w, i, LandKind.Desert)) wet++;
+            int lakes = 0;
+            for (int i = 0; i < n; i++) if (w.Biome[i] != (byte)GeoBiome.Sea && w.Water[i] > w.Height[i] && w.River[i] <= 0f) lakes++;
+            if (lakes * 100 > n * 2) list.Add($"lagos demais (% do mundo): {lakes * 100 / n}");
             if (climbs > 0) list.Add($"trechos de rio que sobem: {climbs}");
             if (lost > 0) list.Add($"rios sem foz: {lost}");
             if (low > 0) list.Add($"nascentes em terra baixa: {low}");

@@ -58,6 +58,7 @@ namespace Hearth.Voxels.Geo
                 }
                 h.Complete();
                 grid = next;
+                new SeaJob { Size = size, Height = grid.Height }.Schedule().Complete();
                 int steps = level == 0 ? GeoRules.Coarse : level == 1 ? GeoRules.Middle : GeoRules.Fine;
                 for (int s = 0; s < steps; s++)
                 {
@@ -91,6 +92,7 @@ namespace Hearth.Voxels.Geo
             // O serpentear final: rio de planície não corre em linha reta, nem a costa.
             grid.Scratch.CopyFrom(grid.Height);
             new WindJob { Plan = plan, Size = fine, Cell = grid.Cell, From = grid.Scratch, To = grid.Height }.Schedule(fine * fine, 256).Complete();
+            new SeaJob { Size = fine, Height = grid.Height }.Schedule().Complete();
             // A água final: bacias de lago, os vales alargados, os rios.
             float channel = GeoRules.RiverFrom(side);
             new BasinJob { Plan = plan, Size = fine, Cell = grid.Cell, Channel = channel, Rain = grid.Rain, Height = grid.Height, Flow = grid.Flow, Down = grid.Down }.Schedule(grid.Water(plan.Seed)).Complete();
@@ -202,6 +204,42 @@ namespace Hearth.Voxels.Geo
         }
     }
 
+    /// <summary>Mar é só a água que chega à borda do mundo: um baixio fechado em terra vira baixada (e, se tiver rio, lago).</summary>
+    [BurstCompile]
+    struct SeaJob : IJob
+    {
+        public int Size;
+        public NativeArray<float> Height;
+
+        public void Execute()
+        {
+            var sea = new NativeArray<bool>(Height.Length, Allocator.Temp);
+            var queue = new NativeList<int>(Size * 4, Allocator.Temp);
+            for (int k = 0; k < Size; k++)
+                for (int e = 0; e < 4; e++)
+                {
+                    int i = e == 0 ? k : e == 1 ? k + (Size - 1) * Size : e == 2 ? k * Size : Size - 1 + k * Size;
+                    if (sea[i] || Height[i] >= 0f) continue;
+                    sea[i] = true;
+                    queue.Add(i);
+                }
+            for (int head = 0; head < queue.Length; head++)
+            {
+                int i = queue[head], x = i % Size, z = i / Size;
+                for (int k = 0; k < 4; k++)
+                {
+                    int ox = x + (k == 0 ? 1 : k == 1 ? -1 : 0), oz = z + (k == 2 ? 1 : k == 3 ? -1 : 0);
+                    if (ox < 0 || oz < 0 || ox >= Size || oz >= Size) continue;
+                    int j = ox + oz * Size;
+                    if (sea[j] || Height[j] >= 0f) continue;
+                    sea[j] = true;
+                    queue.Add(j);
+                }
+            }
+            for (int i = 0; i < sea.Length; i++) if (!sea[i] && Height[i] < 0f) Height[i] = 0.4f;
+        }
+    }
+
     /// <summary>O mapa inteiro ondulado de leve: cada ponto lê a altura de um vizinho a poucos blocos.</summary>
     [BurstCompile]
     struct WindJob : IJobParallelFor
@@ -217,8 +255,9 @@ namespace Hearth.Voxels.Geo
         public void Execute(int i)
         {
             float2 p = (new float2(i % Size, i / Size) + 0.5f) * Cell;
-            // Só na baixada: serra e cone ficam como a água os cortou.
-            float low = 1f - math.smoothstep(5f, 20f, math.max(0f, From[i]));
+            // Só na baixada do plano: serra e cone ficam como a água os cortou. O peso muda devagar (pela altura de cada
+            // célula, a garganta andaria menos que o leito e o vale ficaria represado).
+            float low = (1f - math.smoothstep(0.05f, 0.16f, Plan.Uplift(p))) * math.smoothstep(1.6f, 2.4f, math.distance(p, Plan.Volcano) / GeoRules.ConeRadius);
             if (low <= 0f) { To[i] = From[i]; return; }
             float2 g = (p + (Plan.Warp(p, 95f, 17f, 1, 13f) + Plan.Warp(p, 38f, 5f, 1, 14f)) * low) / Cell - 0.5f;
             var c = (int2)math.floor(g);
