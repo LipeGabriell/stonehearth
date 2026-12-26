@@ -197,6 +197,19 @@ namespace Hearth.Voxels.Tests
                             Note($"{line} → {(button != null ? "apertado" : "RECUSADO: não há esse botão")}; mundo de testes: {DebugBench.Marked(em)}");
                             continue;
                         }
+                    case "clicar":
+                        {
+                            // clicar <nome>: aperta o primeiro botão da tela cujo nome começa assim (os alertas: alerta-botao-...).
+                            string wanted = line.Substring(words[0].Length).Trim();
+                            Button button = null;
+                            GameUI.Instance.GetComponent<UIDocument>().rootVisualElement.Query<Button>().ForEach(b => { if (button == null && b.name != null && b.name.StartsWith(wanted)) button = b; });
+                            if (button != null)
+                                using (var press = NavigationSubmitEvent.GetPooled()) { press.target = button; button.SendEvent(press); }
+                            else result.Failed++;
+                            yield return null;
+                            Note($"{line} → {(button != null ? $"apertado: {button.text}" : "RECUSADO: não há esse botão")}");
+                            continue;
+                        }
                     case "tela-mundos":
                         // A tela de mundos com um mundo limpo e um de testes de mentira, para ver a etiqueta.
                         GameUI.Instance.ShowWorlds(new List<GameUI.WorldSlot>

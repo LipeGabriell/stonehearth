@@ -646,6 +646,26 @@ namespace Hearth.Voxels.Tests
 
         // ------------------------------------------------------------------ 10 · meteoros
 
+        /// <summary>Cenas, defeito 15: "pular fase" (F9) nos sinais e de novo na chuva: o relógio vai até a noite
+        /// marcada, as quedas acontecem nela, e o evento segue para o que ficou.</summary>
+        [Test]
+        public void SkippingAPhase_MakesTheMeteorsFall()
+        {
+            using var land = new Land("Pular fase");
+            EntityManager em = land.Em;
+            Assert.AreEqual(land.Now, WorldEvents.SkipPhase(em, land.Now), "sem evento, nada muda");
+            Assert.IsTrue(WorldEvents.Force(em, WorldEventKind.Meteors, land.Now));
+            double night = WorldEvents.Of(em).EventAt;
+            WorldEvents.SkipPhase(em, land.Now);
+            Assert.AreEqual(WorldEventPhase.Event, WorldEvents.Of(em).Phase);
+            Assert.AreEqual(night, land.Now, 1e-3, "o relógio foi até a noite da chuva");
+            WorldEvents.SkipPhase(em, land.Now);
+            foreach (MeteorCrater c in Meteors.Craters(em)) Assert.IsTrue(c.Fallen, "todas caíram");
+            Assert.AreEqual(WorldEventPhase.After, WorldEvents.Of(em).Phase);
+            for (int i = 0; i < 60 && WorldEvents.Of(em).Phase != WorldEventPhase.Idle; i++) WorldEvents.SkipPhase(em, land.Now);
+            Assert.AreEqual(WorldEventPhase.Idle, WorldEvents.Of(em).Phase, "e o evento acaba");
+        }
+
         [Test]
         public void AMeteorShower_Drops3To6_NoneWithin80OfASettlement_EachCraterHasSkyIron_AndAnOrcBandTakesTheNearestIn2Days()
         {

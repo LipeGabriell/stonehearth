@@ -1,4 +1,5 @@
-# H2-4: um posto avançado num chão aberto a ~90 blocos e um bando de 4 orcs chegando ao marco.
+# H2-4: um posto avançado num chão aberto a ~90 blocos, com a estrada pronta até ele (a carroça vai e
+# vem), e um bando de 4 orcs chegando ao marco: cada um na sua célula.
 mundo semente=12345
 vila aldeoes=10 comida=120
 ver-tudo sim
@@ -6,12 +7,23 @@ hora h=10
 carregar em=vila de=leste dist=90 raio=3
 esperar carregar
 posto em=vila de=leste dist=90 livre=sim moradores=3
+estrada para=posto1
+esperar 3s
 camera olhar=posto1 distancia=34 giro=30 inclinacao=50
 esperar 8s
 capturar posto.png
+enviar carroca para=posto1
+esperar 3s
+camera olhar=carroca distancia=30
+esperar 2s
+capturar posto-carroca.png
 orcs posto n=4
-esperar 8s
+esperar 7s
+camera olhar=orc distancia=22 giro=30 inclinacao=55
+esperar 1s
 capturar posto-orcs-chegando.png
-esperar 12s
+despejar orcs.txt
+camera olhar=posto1 distancia=30 giro=210 inclinacao=55
+esperar 10s
 capturar posto-atacado.png
 despejar estado.txt

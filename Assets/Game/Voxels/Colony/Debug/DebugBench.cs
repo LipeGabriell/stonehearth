@@ -266,6 +266,8 @@ namespace Hearth.Village
             switch (n)
             {
                 case "combate": return Count<Raider>(em) > 0 && (Defense.RaidersAround(em) || Count<KnockedOut>(em) > 0 || AnyRaiderNear(em, 50f));
+                case "assalto": return CampAssaults.Has(em, out _, out CampAssault assault) && assault.Phase == AssaultPhase.Fighting;
+                case "encontro": return Count<TravelMeeting>(em) > 0;
                 case "orcs": return Count<Raider>(em) > 0;
                 case "sem-orcs": return Count<Raider>(em) == 0 || !AnyRaiderNear(em, 80f);
                 case "caido": return Count<KnockedOut>(em) > 0;

@@ -1,26 +1,43 @@
-# H4-6: o vulcão de longe, a lava, salamandras e o dragão voando e depois pousado.
+# H4-6: o vulcão de longe (a câmera assenta no cone, como para o jogador), a cratera sem nuvem na
+# frente, o dragão voando, caído na encosta, dormindo no ninho e acordado nele.
 mundo semente=12345
 vila aldeoes=8 comida=100
 ver-tudo sim
 hora h=12
 carregar em=cratera raio=8 camadas=2
 esperar carregar
-camera olhar=cratera distancia=190 giro=270 inclinacao=35
+camera olhar=cratera distancia=190 giro=270 inclinacao=35 altura=chao
 esperar 5s
 capturar vulcao.png
-camera olhar=cratera distancia=38 giro=270 inclinacao=55
-esperar 3s
+camera olhar=cratera distancia=60 giro=270 inclinacao=50 altura=chao
+esperar 4s
 capturar cratera.png
 aldeoes n=2 em=vulcao
 criar tipo=salamandra n=2 em=vulcao de=oeste dist=4
 lava em=vulcao de=leste dist=5
 dragao estado=voando ira=60
 esperar 8s
-camera olhar=dragao distancia=22 inclinacao=14 seguir=sim
+camera olhar=dragao distancia=30 inclinacao=14 seguir=sim
 esperar 4s
 capturar dragao-voando.png
-dragao estado=pousado em=vulcao de=norte dist=16
-camera olhar=dragao distancia=30 giro=30 inclinacao=12
+dragao estado=pousado em=vulcao de=oeste dist=34
+aldeoes n=1 em=vulcao de=oeste dist=20
+camera olhar=dragao distancia=30 giro=30 inclinacao=20
 esperar 6s
-capturar dragao-pousado.png
+capturar dragao-caido.png
+camera olhar=dragao distancia=26 giro=120 inclinacao=8
+esperar 2s
+capturar dragao-caido-de-lado.png
+carregar em=ninho raio=3 camadas=6
+esperar carregar
+aldeoes n=1 em=ninho de=sul dist=12
+dragao estado=dormindo em=ninho
+corte em=ninho acima=12
+camera olhar=ninho distancia=34 giro=30 inclinacao=40
+esperar 4s
+capturar dragao-dormindo.png
+dragao estado=acordado em=ninho
+esperar 3s
+capturar dragao-acordado.png
+corte desligar=sim
 despejar estado.txt

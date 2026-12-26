@@ -1,15 +1,23 @@
-# H1-5/H2: seca no verão e três aldeões com febre (a ficha de um deles).
+# H2-5: a seca (rios a menos, lavoura parada), a vegetação que seca com ela e volta com a chuva, e os doentes.
 mundo semente=12345
 vila aldeoes=8 comida=100
-estacao nome=verao
 hora h=13
-seca horas=72
-doenca n=3 tipo=febre
-camera olhar=vila distancia=40 giro=60 inclinacao=52
-esperar 8s
+pular dias=6
+camera olhar=vila distancia=60
+clima tipo=limpo
+esperar 5s
+capturar antes-da-seca.png
+clima tipo=seca horas=72
+esperar 1s
 capturar seca-vila.png
+doenca n=3 tipo=febre
 ficha quem=1
-esperar 2s
+esperar 3s
 capturar ficha-doente.png
 janela fechar
+clima tipo=chuva horas=8
+velocidade x=8
+esperar horas=5 max=90s
+velocidade x=1
+capturar chuva-volta-o-verde.png
 despejar estado.txt

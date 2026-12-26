@@ -6,10 +6,11 @@ evento tipo=meteoros fase=sinais
 camera olhar=vila distancia=60 inclinacao=30
 esperar 4s
 capturar sinais.png
-evento fase=evento
-velocidade x=4
+# O botão do painel F9: a primeira vez leva à noite da chuva, a segunda à última queda.
+painel-f9 pular fase
+esperar 1s
+painel-f9 pular fase
 esperar ate=meteoros max=60s
-velocidade x=1
 manha
 clima tipo=limpo horas=24
 carregar em=meteoro1 raio=3

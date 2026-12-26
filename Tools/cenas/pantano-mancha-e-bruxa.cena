@@ -15,10 +15,10 @@ esperar 8s
 capturar pantano.png
 carregar em=cabana raio=3
 esperar carregar
-camera olhar=cabana distancia=26 giro=210 inclinacao=42
+camera olhar=cabana distancia=24 giro=20 inclinacao=34
 esperar 5s
 capturar cabana-da-bruxa.png
-camera olhar=cabana distancia=26 giro=30 inclinacao=35
+camera olhar=cabana distancia=24 giro=200 inclinacao=34
 esperar 3s
 capturar cabana-outro-lado.png
 despejar estado.txt

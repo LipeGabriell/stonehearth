@@ -1,7 +1,7 @@
 # Testes de regressao em copia isolada. Pode rodar com o projeto aberto no editor.
 [CmdletBinding()]
 param(
-    [ValidateSet('construcao','interface','hud','desempenho','h2','arte','nevoa','mundo','medidas','vulcao','rota','eventos','fogueira','fogueira-telas','mascote','mascote-telas','bancada','cena','tudo')]
+    [ValidateSet('construcao','interface','hud','desempenho','h2','arte','nevoa','mundo','medidas','vulcao','rota','eventos','fogueira','fogueira-telas','mascote','mascote-telas','bancada','cena','defeitos','tudo')]
     [string]$Grupo = 'construcao',
     # Grupo cena: nome em Tools/cenas (sem .cena), caminho de um .cena, lista separada por virgula, ou 'todas'.
     [string]$Cena = 'todas',
@@ -41,6 +41,19 @@ $Cases = switch ($Grupo) {
     }
     # Bancada de depuracao: os comandos (ajuda, sem excecao, chave desligada, marca no save).
     'bancada' { 'DebugBenchTests' }
+    # O que as cenas mostraram (specs/CENAS-relatorio.md): a rodada curta dos consertos.
+    'defeitos' {
+        'VillagerTests.Cenas_'
+        'VillagerTests.Assault_'
+        'VillagerTests.WithoutGuards'
+        'VillagerTests.TwoGuards'
+        'VillagerTests.AnOrc'
+        'CartHallTests'
+        'TravelTests'
+        'OutpostRaidTests'
+        'WorldEventTests'
+        'DebugBenchTests'
+    }
     # Cenas roteirizadas da bancada (Tools/cenas/LEIA-ME.md): capturas e despejos para olhar.
     'cena' { 'SceneScriptRunner' }
     # H4-6: só o que a lava, o vulcão, o dragão e o Mago tocam (a rodada curta; o h2 inteiro os inclui).
@@ -142,6 +155,8 @@ $Cases = switch ($Grupo) {
         'SettlementTests'
         'OutpostLifeTests'
         'VillagerTests.Assault_'
+        # O que a bancada de cenas mostrou: escada dentro da área da vila, cada um na sua célula, o leitor do mundo.
+        'VillagerTests.Cenas_'
         'OrcCampTests'
         'LivesTests'
         'OrcPatrolTests'
