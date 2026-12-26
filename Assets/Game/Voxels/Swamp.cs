@@ -174,6 +174,12 @@ namespace Hearth.Voxels
             peat = 0;
             if (!s.Exists || waterTop > surface || !InSwamp(s, p, seedOffset)) return SwampGround.None;
             if (!test && (surface > WorldMap.SeaLevel + SwampRules.MaxAboveSea || humidity <= SwampRules.Humidity)) return SwampGround.None;
+            return Marsh(s, p, seedOffset, ref surface, ref waterTop, out peat);
+        }
+
+        /// <summary>A lama, a poça ou a ilhota de uma coluna que é do pântano.</summary>
+        public static byte Marsh(in SwampSite s, float2 p, float2 seedOffset, ref int surface, ref int waterTop, out byte peat)
+        {
             peat = (byte)(SwampRules.PeatMin + (int)(Hash((int2)math.floor(p), seedOffset, 0x9EA7) % (uint)(SwampRules.PeatMax - SwampRules.PeatMin + 1)));
             if (IsletAt(p, seedOffset)) return SwampGround.Islet;
             if (PoolAt(p, seedOffset) && !Structure(s, (int2)math.floor(p)))

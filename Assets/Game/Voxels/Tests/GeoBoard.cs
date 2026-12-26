@@ -124,3 +124,57 @@ namespace Hearth.Voxels.Tests
         }
     }
 }
+
+namespace Hearth.Voxels.Tests
+{
+    /// <summary>O mundo novo já em blocos, visto de cima: um pixel por bloco, com a luz dos degraus.</summary>
+    public static class GeoBlockBoard
+    {
+        public static UnityEngine.Color32[] Paint(in GeoBlocks b, int2 from, int side)
+        {
+            var picture = new UnityEngine.Color32[side * side];
+            for (int z = 0; z < side; z++)
+            for (int x = 0; x < side; x++)
+            {
+                int2 c = from + new int2(x, z);
+                int i = b.Index(c);
+                int g = b.Ground[i], w = b.Water[i];
+                ushort cover = b.Cover[i];
+                float3 k;
+                if (w > g)
+                {
+                    int depth = w - g;
+                    k = w <= WorldMap.SeaWaterTop ? new float3(.2f, .42f, .66f) - math.min(depth, 20) * 0.012f : new float3(.3f, .6f, .9f) - depth * 0.07f;
+                    if ((cover & GeoBlocks.Ford) != 0) k = new float3(.5f, .7f, .8f);
+                    int down = math.min(math.min(Top(b, c + new int2(1, 0)), Top(b, c - new int2(1, 0))), math.min(Top(b, c + new int2(0, 1)), Top(b, c - new int2(0, 1))));
+                    if (w > WorldMap.SeaWaterTop && down < w) k = new float3(.95f, .97f, 1f); // a água cai aqui
+                }
+                else
+                {
+                    Biome biome = GeoBlocks.BiomeOf(cover);
+                    k = biome == Biome.Desert ? new float3(.9f, .78f, .45f) : biome == Biome.Cold ? new float3(.66f, .82f, .86f) : new float3(.45f, .68f, .33f);
+                    k = GeoBlocks.PlaceOf(cover) switch
+                    {
+                        GeoPlace.Swamp => new float3(.4f, .35f, .2f), GeoPlace.Forest => new float3(.2f, .45f, .24f), GeoPlace.Volcano => new float3(.27f, .24f, .26f),
+                        GeoPlace.Crater => new float3(.9f, .35f, .1f), GeoPlace.Ash => new float3(.45f, .43f, .43f), _ => k,
+                    };
+                    if ((cover & GeoBlocks.Beach) != 0) k = new float3(.93f, .88f, .66f);
+                    if (g >= TerrainRock || (cover & (GeoBlocks.Rock | GeoBlocks.Stone)) != 0) k = new float3(.62f, .61f, .6f);
+                    if (biome == Biome.Cold && g >= 62) k = new float3(.97f, .98f, 1f);
+                    uint tree = math.hash(c / 5);
+                    if ((tree & 255u) < GeoBlocks.WoodsOf(cover) * 26u && math.all(math.abs(c % 5 - 2) <= 1)) k = new float3(.13f, .34f, .14f);
+                    k *= 0.86f + 0.003f * math.min(70, g + 13);
+                    int rise = Top(b, c + new int2(-1, 1)) - g, fall = g - Top(b, c + new int2(1, -1));
+                    k *= math.clamp(1f - 0.11f * math.max(0, fall) + 0.05f * math.max(0, rise), 0.35f, 1.3f);
+                    k *= math.clamp(1f - 0.09f * math.max(0, rise), 0.4f, 1f);
+                }
+                k = math.saturate(k) * 255f;
+                picture[x + z * side] = new UnityEngine.Color32((byte)k.x, (byte)k.y, (byte)k.z, 255);
+            }
+            return picture;
+        }
+
+        const int TerrainRock = 56;
+        static int Top(in GeoBlocks b, int2 c) { int i = b.Index(c); return math.max(b.Ground[i], b.Water[i]); }
+    }
+}

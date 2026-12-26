@@ -160,7 +160,7 @@ namespace Hearth.Voxels
             var tunnels = new NativeList<DeepTunnel>(32, Allocator.TempJob);
             var props = new NativeHashMap<int3, ushort>(1024, allocator);
             var propColumns = new NativeHashSet<int2>(1024, allocator);
-            if (TerrainStyles.UsesNaturalLevels(map.Style))
+            if (TerrainStyles.UsesNaturalLevels(map.Style) && !map.Blocks.Made) // no mundo novo, as cavernas vêm na F3
             {
                 new PlaceJob
                 {

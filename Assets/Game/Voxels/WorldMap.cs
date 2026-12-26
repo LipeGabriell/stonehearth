@@ -98,6 +98,8 @@ namespace Hearth.Voxels
         /// <summary>H4-4: o pântano (coração, raízes, palafitas) e o estado da mancha que o gerador lê
         /// (SwampSystem o atualiza no jogo). Vazio num mundo sem pântano.</summary>
         public SwampSite Swamp;
+        /// <summary>A geração nova: o mundo pronto bloco a bloco (vazio nos outros relevos).</summary>
+        [ReadOnly] public Geo.GeoBlocks Blocks;
 
         public bool HasPlan => Plan.IsCreated && Plan.Length > 0;
 
@@ -188,6 +190,20 @@ namespace Hearth.Voxels
                 MinRiverFlow = RiverMinFlow,
             };
             float2 seedOffset = TerrainGenerator.SeedOffset(seed);
+            map.Blocks = new Geo.GeoBlocks(0, allocator);
+            if (style == TerrainStyles.Geo && WorldSizes.OfVoxels(worldSizeInVoxels) != WorldSize.Test)
+            {
+                yield return Stages[1];
+                var clock = System.Diagnostics.Stopwatch.StartNew();
+                map.Blocks.Dispose();
+                Geo.GeoBridge.Fill(ref map, seed, allocator);
+                times.Erosion += clock.Elapsed.TotalMilliseconds;
+                yield return Stages[3];
+                Contents(ref map, seedOffset, allocator, ref times);
+                map.PlanAttempts = 1;
+                Finish(ref map, ref times, into);
+                yield break;
+            }
 
             // The plan (the three world sizes only), laid again with a sub-seed while its check fails.
             // The finished world is then counted against the table of guarantees (WorldGuarantees):
@@ -406,6 +422,7 @@ namespace Hearth.Voxels
             if (RiverDrop.IsCreated) RiverDrop.Dispose();
             if (RiverNear.IsCreated) RiverNear.Dispose();
             if (Plan.IsCreated) Plan.Dispose();
+            Blocks.Dispose();
         }
 
         /// <summary>Throw away what Rivers and Contents made (a try that failed its count), so

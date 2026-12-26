@@ -130,7 +130,10 @@ namespace Hearth.Voxels
 
         /// <summary>How wooded a point is (the woods' noise, -1..1: above 0.3 the woods' heart,
         /// 0..0.3 their edge, below 0 the open).</summary>
-        public static float ForestAt(float2 p, in TerrainContext ctx) => noise.snoise(p * 0.012f + ctx.SeedOffset * 2.3f + 91.7f);
+        public static float ForestAt(float2 p, in TerrainContext ctx) => ctx.Map.Blocks.Made
+            // No mundo novo os bosques e as clareiras já estão no mapa (0 a 7).
+            ? Geo.GeoBlocks.WoodsOf(ctx.Map.Blocks.Cover[ctx.Map.Blocks.Index((int2)math.floor(p))]) * 0.13f - 0.12f
+            : noise.snoise(p * 0.012f + ctx.SeedOffset * 2.3f + 91.7f);
 
         /// <summary>The species that rules the stand a point is in: the woods grow in stands of
         /// one kind (a stand ~50 voxels across, its own kind from a hash), not a mix tree by tree.

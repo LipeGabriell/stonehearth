@@ -231,6 +231,44 @@ namespace Hearth.Voxels.Geo
             return math.length(g) < 0.075f;
         }
 
+        // ------------------------------------------------------------------ em blocos
+
+        /// <summary>O que está errado no mundo já em blocos: água que vazaria (um vizinho mais baixo que ela, seco), rio que
+        /// sobe e colunas em pé sozinhas; e as contas dele.</summary>
+        public static List<string> Problems(in GeoBlocks b, out string counts)
+        {
+            int leaks = 0, spikes = 0, falls = 0, rapids = 0, fords = 0, walk = 0, pairs = 0, flat = 0;
+            for (int z = 1; z < b.Side - 1; z++)
+            for (int x = 1; x < b.Side - 1; x++)
+            {
+                int i = x + z * b.Side, g = b.Ground[i], w = b.Water[i];
+                bool wet = w > g;
+                if ((b.Cover[i] & GeoBlocks.Ford) != 0) fords++;
+                int lower = 0;
+                for (int k = 0; k < 4; k++)
+                {
+                    int j = k == 0 ? i + 1 : k == 1 ? i - 1 : k == 2 ? i + b.Side : i - b.Side;
+                    int og = b.Ground[j], ow = b.Water[j], top = math.max(og, ow);
+                    if (wet)
+                    {
+                        if (ow > og) { if (k % 2 == 0 && ow != w) { if (math.abs(ow - w) == 1) rapids++; else falls++; } }
+                        else if (og < w) leaks++;
+                    }
+                    else if (ow <= og)
+                    {
+                        if (g - og > 2) lower++;
+                        if (k % 2 == 0) { pairs++; if (g == og) flat++; else if (math.abs(g - og) <= 2) walk++; }
+                    }
+                }
+                if (!wet && lower == 4 && (b.Cover[i] & GeoBlocks.Stone) == 0) spikes++;
+            }
+            counts = $"plano {100f * flat / math.max(1, pairs):F1}%, degrau a pé {100f * walk / math.max(1, pairs):F1}%, corredeira {rapids}, cachoeira {falls}, vau {fords}";
+            var list = new List<string>();
+            if (leaks > 0) list.Add($"água vazando: {leaks}");
+            if (spikes > 40) list.Add($"colunas soltas: {spikes}");
+            return list;
+        }
+
         // ------------------------------------------------------------------ um mundo e outro
 
         /// <summary>O quanto dois mundos do mesmo tamanho se parecem (0 a 1) no melhor dos oito giros e espelhos: a parte do

@@ -51,6 +51,52 @@ namespace Hearth.Voxels.Tests
             Assert.LessOrEqual(bad.Count * 10, SeedCount, "a escolha entre rascunhos (F4) só pode corrigir poucos: " + string.Join(" | ", bad));
         }
 
+        /// <summary>Os mundos são diferentes entre si: no melhor giro e espelho, um par qualquer de sementes vizinhas ainda
+        /// discorda. Com um esqueleto só (o tipo Costa em todas), a média era 0,63.</summary>
+        [Test, Timeout(LongTest)]
+        public void NeighbouringSeeds_MakeDifferentWorlds()
+        {
+            var worlds = new List<GeoWorld>();
+            var types = new HashSet<GeoType>();
+            for (ulong seed = 1; seed <= 16; seed++) worlds.Add(GeoWorld.Make(seed, WorldSizes.Side(WorldSize.Small), Allocator.Persistent));
+            float sum = 0f, most = 0f;
+            int pairs = 0;
+            string who = "";
+            for (int i = 0; i < worlds.Count; i++)
+            {
+                types.Add(worlds[i].Plan.Type);
+                for (int j = i + 1; j < worlds.Count; j++, pairs++)
+                {
+                    float like = GeoSense.Likeness(worlds[i], worlds[j]);
+                    sum += like;
+                    if (like > most) { most = like; who = $"{i + 1} ({worlds[i].Plan.Type}) e {j + 1} ({worlds[j].Plan.Type})"; }
+                }
+            }
+            foreach (GeoWorld w in worlds) w.Dispose();
+            Debug.Log($"[Geo] semelhança: média {sum / pairs:F2}, maior {most:F2}, entre {who}");
+            Assert.AreEqual((int)GeoType.Count, types.Count, "os oito tipos aparecem em dezesseis sementes seguidas");
+            Assert.LessOrEqual(sum / pairs, 0.55f);
+            Assert.LessOrEqual(most, 0.86f, who);
+        }
+
+        /// <summary>Já em blocos: nenhuma água vaza, nenhum rio sobe, e o mapa do jogo se abre com ele.</summary>
+        [Test, Timeout(LongTest)]
+        public void InBlocks_NoWaterLeaks([Values(WorldSize.Small, WorldSize.Medium, WorldSize.Large)] WorldSize size)
+        {
+            var bad = new List<string>();
+            for (ulong seed = 1; seed <= 8; seed++)
+            {
+                using GeoWorld w = GeoWorld.Make(seed, WorldSizes.Side(size), Allocator.TempJob);
+                var clock = System.Diagnostics.Stopwatch.StartNew();
+                using GeoBlocks blocks = GeoBlocks.Bake(w, Allocator.TempJob);
+                double ms = clock.Elapsed.TotalMilliseconds;
+                List<string> problems = GeoSense.Problems(blocks, out string counts);
+                Debug.Log($"[Geo] {size} {seed} {w.Plan.Type}: blocos em {ms:F0} ms, {counts}; {GeoSense.Cradle(w)}");
+                if (problems.Count > 0) bad.Add($"{seed}: {string.Join("; ", problems)}");
+            }
+            Assert.IsEmpty(bad);
+        }
+
         [Test]
         public void TheSameSeed_MakesTheSameWorld()
         {

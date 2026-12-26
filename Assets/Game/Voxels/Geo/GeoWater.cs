@@ -351,6 +351,7 @@ namespace Hearth.Voxels.Geo
             }
             var levels = new NativeArray<float>(lakes + 1, Allocator.Temp);
             for (int i = 0; i <= lakes; i++) levels[i] = float.MaxValue;
+            for (int i = 0; i < n; i++) if (lake[i] > 0) levels[lake[i]] = math.min(levels[lake[i]], Water[i]);
             Level(lake, levels);
         }
 
