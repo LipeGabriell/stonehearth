@@ -91,7 +91,7 @@ namespace Hearth.Village
             public bool ironPickaxe, ironAxe;
             public float illness; public double illUntil;
             /// <summary>The illness: kind, treatments (in halves), last treated and last reckoned day, bed and tea this cold; immune until.</summary>
-            public int illKind, illHalfTreatments, illTreatedDay, illCountedDay; public bool illSleptInBed, illHadTea; public double immuneUntil;
+            public int illKind, illHalfTreatments, illTreatedDay, illCountedDay, illStartedDay; public bool illSleptInBed, illHadTea; public double immuneUntil;
             public int partner, happyDays, children; public float childAge = -1f;
             /// <summary>EXTRA-10: as alianças que usa (a do casamento e as herdadas).</summary>
             public int ringWedding, ringsKept;
@@ -639,7 +639,7 @@ namespace Hearth.Village
                 {
                     Illness ill = em.GetComponentData<Illness>(e);
                     vd.illness = ill.Severity; vd.illUntil = ill.Until; vd.illKind = (int)ill.Kind;
-                    vd.illHalfTreatments = ill.HalfTreatments; vd.illTreatedDay = ill.TreatedDay; vd.illCountedDay = ill.CountedDay;
+                    vd.illHalfTreatments = ill.HalfTreatments; vd.illTreatedDay = ill.TreatedDay; vd.illCountedDay = ill.CountedDay; vd.illStartedDay = ill.StartedDay;
                     vd.illSleptInBed = ill.SleptInBed; vd.illHadTea = ill.HadTea;
                 }
                 if (em.HasComponent<Immunity>(e)) vd.immuneUntil = em.GetComponentData<Immunity>(e).Until;
@@ -1235,7 +1235,7 @@ namespace Hearth.Village
                     em.AddComponentData(e, new Illness
                     {
                         Severity = v.illness, Until = v.illUntil, Kind = (IllnessKind)v.illKind, HalfTreatments = (byte)v.illHalfTreatments,
-                        TreatedDay = v.illTreatedDay, CountedDay = v.illCountedDay, SleptInBed = v.illSleptInBed, HadTea = v.illHadTea,
+                        TreatedDay = v.illTreatedDay, CountedDay = v.illCountedDay, StartedDay = v.illStartedDay, SleptInBed = v.illSleptInBed, HadTea = v.illHadTea,
                     });
                 if (v.immuneUntil > 0) em.AddComponentData(e, new Immunity { Until = v.immuneUntil });
                 if (v.partner != 0) em.AddComponentData(e, new Family { PartnerId = v.partner, HappyDays = v.happyDays, Children = v.children });

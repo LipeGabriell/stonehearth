@@ -104,7 +104,7 @@ namespace Hearth.Client
             PartKind.Anvil => "O ferreiro fabrica ferramentas, armas e armaduras; precisa de uma forja por perto.",
             PartKind.MasonBench => "O artesão de pedra transforma pedra em tijolos.",
             PartKind.Loom => "O tecelão transforma linho ou lã em tecido.",
-            PartKind.Kiln => "O oleiro queima argila para fazer peças de cerâmica.",
+            PartKind.Kiln => "O artesão de pedra queima argila aqui e faz peças de cerâmica.",
             PartKind.AlchemyBench => "Precisa de teto.",
             PartKind.TrainingDummy => "Lenhadores, mineiros e agricultores praticam seus ofícios aqui.",
             PartKind.ApprenticeBench => "Artesãos praticam o próprio ofício nesta bancada.",

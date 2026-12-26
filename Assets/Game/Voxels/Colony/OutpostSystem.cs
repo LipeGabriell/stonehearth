@@ -358,7 +358,7 @@ namespace Hearth.Village
             Entity place = Settlements.Found(em, p.Site);
             if (place == Entity.Null)
             {
-                ColonyLog.Post(em, $"Não cabe mais um posto: {Outposts.Name(em, e)} não pôde ser fundado.", MessageKind.Danger, p.Site);
+                ColonyLog.Post(em, $"Não cabe mais um posto: {Outposts.Name(em, e)} não pôde ser fundado.", MessageKind.Danger, p.Site, cue: MessageCue.Refused);
                 return;
             }
             p.Place = place;

@@ -31,6 +31,8 @@ namespace Hearth.Village
         public int Credit;
         public Item CreditItem;
         public bool Done, Incomplete;
+        /// <summary>A carroça não tem por onde chegar: a obra espera (o material fica no estoque) até o terreno mudar.</summary>
+        public bool NoWay;
         /// <summary>O que faltou, quando ficou incompleta.</summary>
         public FixedString64Bytes Missing;
     }
@@ -191,7 +193,7 @@ namespace Hearth.Village
         {
             public int id, kind, spoil, credit, creditItem;
             public GameSave.V3 a, b, stand;
-            public bool done, incomplete;
+            public bool done, incomplete, noWay;
             public string missing;
             public List<GameSave.V3> cells = new List<GameSave.V3>();
             public List<int> blocks = new List<int>();
@@ -208,7 +210,7 @@ namespace Hearth.Village
                 {
                     id = w.Id, kind = (int)w.Kind, spoil = w.Spoil, credit = w.Credit, creditItem = (int)w.CreditItem,
                     a = new GameSave.V3(w.A), b = new GameSave.V3(w.B), stand = new GameSave.V3(w.Stand),
-                    done = w.Done, incomplete = w.Incomplete, missing = w.Missing.ToString(),
+                    done = w.Done, incomplete = w.Incomplete, noWay = w.NoWay, missing = w.Missing.ToString(),
                 };
                 foreach (RoadWorkCell c in em.GetBuffer<RoadWorkCell>(e, true))
                 {
@@ -233,7 +235,7 @@ namespace Hearth.Village
                 var w = new RoadWork
                 {
                     Id = dto.id, Kind = (RoadWorkKind)dto.kind, A = dto.a.I, B = dto.b.I, Stand = dto.stand.I, Spoil = dto.spoil,
-                    Credit = dto.credit, CreditItem = (Item)dto.creditItem, Done = dto.done, Incomplete = dto.incomplete,
+                    Credit = dto.credit, CreditItem = (Item)dto.creditItem, Done = dto.done, Incomplete = dto.incomplete, NoWay = dto.noWay,
                 };
                 w.Missing.CopyFromTruncated(dto.missing ?? "");
                 em.SetComponentData(e, w);

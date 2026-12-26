@@ -27,6 +27,8 @@ namespace Hearth.Village
         public int TreatedDay;
         /// <summary>The day whose untreated loss was last reckoned (fever).</summary>
         public int CountedDay;
+        /// <summary>O dia em que caiu de cama (febre ou podridão); 0: não se sabe.</summary>
+        public int StartedDay;
         /// <summary>This cold: slept a night in a bed (any bed), or had tea. Either keeps the fever away.</summary>
         public bool SleptInBed, HadTea;
     }
@@ -95,6 +97,28 @@ namespace Hearth.Village
         /// <summary>De cama pela febre (ou pela podridão, H4-4, que segue as mesmas regras).</summary>
         public static bool HasFever(EntityManager em, Entity v) => em.HasComponent<Illness>(v) && em.GetComponentData<Illness>(v).Kind is IllnessKind.Fever or IllnessKind.Rot;
 
+        public static string Name(IllnessKind kind) => kind switch
+        {
+            IllnessKind.Fever => "Febre",
+            IllnessKind.Rot => "Podridão",
+            _ => "Resfriado",
+        };
+
+        /// <summary>O que o doente pensa da doença que tem.</summary>
+        public static ThoughtKind ThoughtOf(IllnessKind kind) => kind switch
+        {
+            IllnessKind.Fever => ThoughtKind.HasAFever,
+            IllnessKind.Rot => ThoughtKind.HasRot,
+            _ => ThoughtKind.HasACold,
+        };
+
+        /// <summary>De cama e sem prazo: só o tratamento cura. O resfriado passa sozinho, em <see cref="Illness.Until"/>.</summary>
+        public static bool NeedsTreatment(IllnessKind kind) => kind is IllnessKind.Fever or IllnessKind.Rot;
+
+        /// <summary>A vida perdida por dia sem tratamento.</summary>
+        public static float LossPerDay(IllnessKind kind) =>
+            kind == IllnessKind.Rot ? Hearth.Voxels.SwampRules.RotLossPerDay : kind == IllnessKind.Fever ? IllnessRules.UntreatedLossPerDay : 0f;
+
         /// <summary>H4-4: a podridão (não a febre).</summary>
         public static bool HasRot(EntityManager em, Entity v) => em.HasComponent<Illness>(v) && em.GetComponentData<Illness>(v).Kind == IllnessKind.Rot;
 
@@ -119,7 +143,7 @@ namespace Hearth.Village
         }
 
         /// <summary>A new fever, counted from today.</summary>
-        public static Illness Fever(int day) => new Illness { Severity = 1f, Until = double.MaxValue, Kind = IllnessKind.Fever, CountedDay = day };
+        public static Illness Fever(int day) => new Illness { Severity = 1f, Until = double.MaxValue, Kind = IllnessKind.Fever, CountedDay = day, StartedDay = day };
 
         /// <summary>Well again: the illness goes, and nothing is caught for a while.</summary>
         public static void Recover(EntityManager em, Entity v, double now)

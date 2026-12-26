@@ -237,6 +237,17 @@ namespace Hearth.Village
                         Spot = at, HasSpot = tasks.Length > 0, Key = "obra:" + site.Index + ":" + site.Version,
                     });
                 }
+            // As obras de caminho fora da vila a que a carroça não chega: esperam o terreno mudar.
+            foreach (Entity w in RoadWorks.All(em))
+            {
+                RoadWork rw = em.GetComponentData<RoadWork>(w);
+                if (rw.Done || !rw.NoWay) continue;
+                Lines.Add(new Bottleneck
+                {
+                    Kind = BottleneckKind.SiteStopped, Place = village, Title = "Obra parada: " + RoadWorks.Name(rw.Kind),
+                    Detail = "a carroça não tem caminho até lá", Spot = rw.Stand, HasSpot = true, Key = "obra-de-caminho:" + rw.Id,
+                });
+            }
             var goneSites = new List<Entity>();
             foreach (Entity e in _sites.Keys) if (!sitesSeen.Contains(e)) goneSites.Add(e);
             foreach (Entity e in goneSites) _sites.Remove(e);
@@ -249,7 +260,7 @@ namespace Hearth.Village
                 {
                     ProductionOrder o = em.GetComponentData<ProductionOrder>(e);
                     string why = o.Blocked.ToString();
-                    if (o.Finished || o.Paused || why.Length == 0 || why == "pausado") continue;
+                    if (o.Finished || o.Paused || why.Length == 0) continue;
                     if (Lasting("pedido:" + e.Index + ":" + e.Version + ":" + why, now, seen) < BottleneckRules.OrderHours * Hour) continue;
                     Entity place = o.Settlement != Entity.Null && people.ContainsKey(o.Settlement) ? o.Settlement : village;
                     if (!orders.TryGetValue(place, out var reasons)) orders[place] = reasons = new Dictionary<string, int>();

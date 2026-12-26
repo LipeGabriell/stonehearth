@@ -275,7 +275,7 @@ namespace Hearth.Client
                 }
                 else if (ill.Kind == IllnessKind.Rot) // H4-4
                     Chip(Cozy.Chip("Podridão", Cozy.ChipKind.Alarm), $"De cama, sem trabalhar. Faltam {Colds.TreatmentsLeft(ill, false)} tratamentos do curandeiro ({Colds.TreatmentsLeft(ill, true)} na enfermaria), ou um antídoto; sem tratamento, perde {Mathf.RoundToInt(SwampRules.RotLossPerDay * 100f)}% da vida por dia.");
-                else Chip(Cozy.Chip("Resfriado", Cozy.ChipKind.Bad), $"Anda e trabalha mais devagar; passa em {Mathf.Max(0f, (float)((ill.Until - now) / WorldTime.DayLength)):0.#} dias.");
+                else Chip(Cozy.Chip("Resfriado", Cozy.ChipKind.Bad), $"Anda e trabalha mais devagar; passa em {Mathf.Max(0f, (float)((ill.Until - now) / WorldTime.DayLength)).ToString("0.#", PtBr)} dias.");
             }
             Entity home = Settlements.HomeOf(em, v);
             if (home != Entity.Null && home != Settlements.Village(em)) Chip(Cozy.Chip(Settlements.Name(em, home), Cozy.ChipKind.Info, "icons/mapa"), "Mora neste posto avançado.");

@@ -71,16 +71,6 @@ namespace Hearth.Client
 
         // ------------------------------------------------------------------ the illness strip
 
-        /// <summary>The day a fever began, from the diary's line about it (0 when it is no longer there).</summary>
-        static int FeverSince(EntityManager em, int id)
-        {
-            using var q = em.CreateEntityQuery(typeof(ColonyMessage));
-            if (q.IsEmpty) return 0;
-            DynamicBuffer<ColonyMessage> log = em.GetBuffer<ColonyMessage>(q.GetSingletonEntity());
-            for (int i = log.Length - 1; i >= 0; i--)
-                if (log[i].Who == id && log[i].Text.ToString().Contains("com febre")) return (int)(log[i].Time / WorldTime.DayLength) + 1;
-            return 0;
-        }
 
         /// <summary>In an infirmary bed now (asleep in it).</summary>
         static bool InInfirmary(EntityManager em, Entity v)
@@ -183,12 +173,12 @@ namespace Hearth.Client
             return strip;
         }
 
-        /// <summary>The illness in a strip over the columns: a fever with its day, the treatments
+        /// <summary>The illness in a strip over the columns: a fever (or the rot) with its day, the treatments
         /// given and still to give, what a day without one costs and who brings the tea today; a
         /// cold with when it passes, what it slows and whether it may turn into a fever.</summary>
         VisualElement SheetIllness(EntityManager em, Entity v, in Illness ill)
         {
-            bool fever = ill.Kind == IllnessKind.Fever;
+            bool fever = Colds.NeedsTreatment(ill.Kind); // febre ou podridão: de cama, sem prazo
             VisualElement strip = Cozy.Inset();
             strip.name = "sheet-illness";
             strip.style.flexDirection = FlexDirection.Row;
@@ -204,12 +194,12 @@ namespace Hearth.Client
                 strip.Add(e);
             }
             Piece(Cozy.Icon("icons/aviso", fever ? Cozy.AlarmeVivo : Cozy.Telha, 24f), 10);
-            Piece(Cozy.Heading(fever ? "Febre" : "Resfriado", 17f, Cozy.Creme), 10);
+            Piece(Cozy.Heading(Colds.Name(ill.Kind), 17f, Cozy.Creme), 10);
             WorldTime time = em.GetComponentData<WorldTime>(Colony.Ensure(em));
             Villager villager = em.GetComponentData<Villager>(v);
             if (fever)
             {
-                int since = FeverSince(em, villager.Id);
+                int since = ill.StartedDay;
                 if (since > 0) Piece(Cozy.Chip($"dia {time.Day - since + 1}", Cozy.ChipKind.Alarm), 10);
                 bool infirmary = InInfirmary(em, v);
                 int need = infirmary ? IllnessRules.TreatmentsToCureInInfirmary : IllnessRules.TreatmentsToCure;
@@ -224,10 +214,10 @@ namespace Hearth.Client
                     dose.style.marginRight = 4;
                     doses.Add(dose);
                 }
-                doses.tooltip = $"Tratamentos do curandeiro: {need}. O de outra pessoa vale meio.";
+                doses.tooltip = $"Tratamentos do curandeiro: {need}. O de outra pessoa vale meio." + (ill.Kind == IllnessKind.Rot ? " Um antídoto cura na hora." : "");
                 Piece(doses, 8);
                 Piece(Cozy.Txt(infirmary ? "na enfermaria" : $"{IllnessRules.TreatmentsToCureInInfirmary} na enfermaria", 12f, Cozy.CremeSuave), 14);
-                Piece(Cozy.Txt($"sem tratamento: −{Pct(IllnessRules.UntreatedLossPerDay)}% de vida por dia", 12f, Cozy.Telha), 10);
+                Piece(Cozy.Txt($"sem tratamento: −{Pct(Colds.LossPerDay(ill.Kind))}% de vida por dia", 12f, Cozy.Telha), 10);
                 strip.Add(Cozy.Grow());
                 strip.Add(WhoTreats(em, v, ill, time.Day));
             }

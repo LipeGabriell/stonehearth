@@ -257,6 +257,7 @@ namespace Hearth.Village
             if (_packOrders.Count > 0) ApplyPackOrders(); // lacunas M-003 a M-005
             FindContagious(villagers);
             CheckWatch(villagers);
+            KeepNoAccessReasons();
             if (_recheck)
             {
                 _recheck = false;
@@ -380,7 +381,7 @@ namespace Hearth.Village
             }
             bool complaint = worst.Value < 0 && em.GetComponentData<VillagerNeeds>(who).Mood < 0.5f;
             ThoughtKind kind = complaint ? worst.Kind : best.Kind;
-            if (kind == ThoughtKind.None) return;
+            if (kind == ThoughtKind.None || Thoughts.Comment(kind).Length == 0) return;
             ColonyLog.Post(em, $"{em.GetComponentData<Villager>(who).Name}: \"{Thoughts.Comment(kind)}\"", MessageKind.Villager, null, who);
         }
 
@@ -454,7 +455,11 @@ namespace Hearth.Village
             Thoughts.Set(thoughts, ThoughtKind.ColdOutside, band == WarmthBand.Chilly);
             Thoughts.Set(thoughts, ThoughtKind.Freezing, band >= WarmthBand.Freezing);
             Thoughts.Set(thoughts, ThoughtKind.Nauseous, Swamps.Nauseous(Swamps.MiasmaOf(em, v))); // H4-4
-            Thoughts.Set(thoughts, ThoughtKind.HasACold, em.HasComponent<Illness>(v));
+            // Cada doença com o seu pensamento: a de agora fica, as outras saem.
+            ThoughtKind ill = em.HasComponent<Illness>(v) ? Colds.ThoughtOf(em.GetComponentData<Illness>(v).Kind) : ThoughtKind.None;
+            Thoughts.Set(thoughts, ThoughtKind.HasACold, ill == ThoughtKind.HasACold);
+            Thoughts.Set(thoughts, ThoughtKind.HasAFever, ill == ThoughtKind.HasAFever);
+            Thoughts.Set(thoughts, ThoughtKind.HasRot, ill == ThoughtKind.HasRot);
             Thoughts.Set(thoughts, ThoughtKind.HasAFamily, em.HasComponent<Family>(v));
             Thoughts.Set(thoughts, ThoughtKind.WearsAWeddingRing, Rings.Wears(em, v)); // EXTRA-10
             Thoughts.Set(thoughts, ThoughtKind.LostTheBanner, _bannerOut); // H1-4

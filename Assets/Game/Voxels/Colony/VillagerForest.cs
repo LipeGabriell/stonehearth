@@ -340,7 +340,7 @@ namespace Hearth.Village
             var order = new SpiritOrder { Ask = (SpiritAsk)task.Index, Offer = task.Item, Count = 0 };
             Carrying c = Carried(v);
             if (task.Count > 0 && c.Item == task.Item) order.Count = c.Count;
-            string answer = AncientForests.Answer(em, v, order, _now, out Item gift);
+            string answer = AncientForests.Answer(em, v, order, _now, out Item gift, out bool accepted);
             if (order.Ask == SpiritAsk.Druid && answer == null)
             {
                 // Pedido aceito: o rito começa ali, com a comida levada.
@@ -353,7 +353,7 @@ namespace Hearth.Village
                 }
                 answer = $"O espírito não começou o rito: {why}.";
             }
-            if (order.Ask == SpiritAsk.Offering && answer != null && answer.Contains("Aceita a oferenda"))
+            if (order.Ask == SpiritAsk.Offering && accepted)
             {
                 SetCarried(v, c.Item, 0);
                 Pieces.Spent(em, v, c.Item); // Ofícios

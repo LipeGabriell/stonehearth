@@ -58,8 +58,8 @@ namespace Hearth.Client
     {
         public Camera Camera;
         readonly Dictionary<Entity, float> _next = new Dictionary<Entity, float>();
-        int _lastLog = -1;
-        string _lastLine = "";
+        /// <summary>Quantas linhas o diário já tinha recebido na última olhada (ColonyLog.Posted; -1: ainda não se sabe).</summary>
+        int _lastPosted = -1;
 
         static string SoundFor(EntityManager em, in VillagerTask task)
         {
@@ -117,14 +117,20 @@ namespace Hearth.Client
             // News in the diary.
             DynamicBuffer<ColonyMessage> log = em.GetBuffer<ColonyMessage>(Hearth.Voxels.Construction.Colony.Ensure(em));
             if (log.Length == 0) return;
-            string line = log[log.Length - 1].Text.ToString();
-            if (_lastLog < 0) { _lastLog = log.Length; _lastLine = line; return; }
-            if (line == _lastLine) return;
-            _lastLine = line;
-            if (line.StartsWith("Meta cumprida")) Sounds.Ui("goal", 0.45f);
-            else if (line.Contains("comerciante")) Sounds.Ui("coins", 0.5f);
-            else if (line.StartsWith("Não")) Sounds.Ui("error", 0.4f);
-            else Sounds.Ui("message", 0.3f);
+            if (_lastPosted < 0) { _lastPosted = ColonyLog.Posted; return; }
+            if (ColonyLog.Posted == _lastPosted) return;
+            _lastPosted = ColonyLog.Posted;
+            (string clip, float volume) = NewsSound(log[log.Length - 1].Cue);
+            Sounds.Ui(clip, volume);
         }
+
+        /// <summary>O som de uma notícia, pelo sinal que veio com ela (o texto é só para ler).</summary>
+        public static (string Clip, float Volume) NewsSound(MessageCue cue) => cue switch
+        {
+            MessageCue.GoalMet => ("goal", 0.45f),
+            MessageCue.Trader => ("coins", 0.5f),
+            MessageCue.Refused => ("error", 0.4f),
+            _ => ("message", 0.3f),
+        };
     }
 }

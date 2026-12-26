@@ -48,7 +48,7 @@ namespace Hearth.Client
         sealed class Mind
         {
             public Balloon Current;
-            public ulong Thoughts;
+            public readonly HashSet<ThoughtKind> Thoughts = new HashSet<ThoughtKind>();
             public bool Known;
             public float NextThoughtLook, NextNeed, NextMarket, NextSleep, NextProblem, NextHum;
         }
@@ -122,22 +122,21 @@ namespace Hearth.Client
                 if (now >= mind.NextThoughtLook && em.HasBuffer<Thought>(v))
                 {
                     mind.NextThoughtLook = now + 0.5f;
-                    ulong held = 0;
+                    _held.Clear();
                     ThoughtKind newest = ThoughtKind.None;
                     int value = 0;
                     foreach (Thought t in em.GetBuffer<Thought>(v))
                     {
-                        int k = (int)t.Kind;
-                        if (k <= 0 || k >= 64) continue;
-                        ulong bit = 1UL << k;
-                        held |= bit;
-                        if (mind.Known && (mind.Thoughts & bit) == 0 && t.Value != 0 && math.abs(t.Value) > math.abs(value))
+                        if (t.Kind == ThoughtKind.None) continue;
+                        _held.Add(t.Kind);
+                        if (mind.Known && !mind.Thoughts.Contains(t.Kind) && t.Value != 0 && math.abs(t.Value) > math.abs(value))
                         {
                             newest = t.Kind;
                             value = t.Value;
                         }
                     }
-                    mind.Thoughts = held;
+                    mind.Thoughts.Clear();
+                    mind.Thoughts.UnionWith(_held);
                     if (!mind.Known) mind.Known = true; // what they think already is old news
                     else if (newest != ThoughtKind.None)
                         Show(v, mind, BalloonShape.Thought, value > 0 ? Cozy.Sage : Cozy.Terracotta, MoodContent(newest, value), 3, 2.6f, now, rise: 16f);
@@ -386,12 +385,16 @@ namespace Hearth.Client
             return x;
         }
 
+        /// <summary>Os pensamentos que a pessoa tem agora (reaproveitado; um conjunto, sem limite de número).</summary>
+        readonly HashSet<ThoughtKind> _held = new HashSet<ThoughtKind>();
+
+        static readonly ThoughtKind[] Needs = { ThoughtKind.Starving, ThoughtKind.Exhausted, ThoughtKind.Hungry, ThoughtKind.Tired,
+            ThoughtKind.HasRot, ThoughtKind.HasAFever, ThoughtKind.HasACold, ThoughtKind.Freezing, ThoughtKind.ColdOutside, ThoughtKind.Mourning };
+
         /// <summary>The worst of what they need: starving, exhausted, hungry, tired, ill, cold, mourning.</summary>
-        static ThoughtKind StrongestNeed(ulong held)
+        static ThoughtKind StrongestNeed(HashSet<ThoughtKind> held)
         {
-            foreach (ThoughtKind k in new[] { ThoughtKind.Starving, ThoughtKind.Exhausted, ThoughtKind.Hungry, ThoughtKind.Tired,
-                         ThoughtKind.HasACold, ThoughtKind.Freezing, ThoughtKind.ColdOutside, ThoughtKind.Mourning })
-                if ((held & (1UL << (int)k)) != 0) return k;
+            foreach (ThoughtKind k in Needs) if (held.Contains(k)) return k;
             return ThoughtKind.None;
         }
 
@@ -409,6 +412,11 @@ namespace Hearth.Client
                 case ThoughtKind.Tired:
                     row.Add(PixelScript.Element(PixelScript.Sleep, need == ThoughtKind.Exhausted ? Cozy.Terracotta : Cozy.InkSoft, Px));
                     row.Add(Gap(Thing(Item.Bed)));
+                    break;
+                case ThoughtKind.HasAFever:
+                case ThoughtKind.HasRot:
+                    row.Add(Cozy.Icon("icons/heart", Cozy.Terracotta, IconSize));
+                    row.Add(Gap(PixelScript.Element(PixelScript.Down, Cozy.Terracotta, Px)));
                     break;
                 case ThoughtKind.HasACold:
                 case ThoughtKind.Freezing:
@@ -450,6 +458,7 @@ namespace Hearth.Client
             ThoughtKind.TimeInNature => Thing(Item.Sapling),
             ThoughtKind.EnjoyingSolitude => Cozy.Icon("icons/person", BalloonInk, IconSize),
             ThoughtKind.ColdOutside or ThoughtKind.Freezing or ThoughtKind.HasACold => PixelScript.Element(PixelScript.Snow, new Color(0.45f, 0.62f, 0.85f), Px),
+            ThoughtKind.HasAFever or ThoughtKind.HasRot => Cozy.Icon("icons/heart", Cozy.Terracotta, IconSize),
             ThoughtKind.LovelySquare or ThoughtKind.Festival or ThoughtKind.CozyVillage => Cozy.Icon("icons/flag", Cozy.Berry, IconSize),
             ThoughtKind.Weak => Cozy.Icon("icons/person", Cozy.Terracotta, IconSize),
             _ => PixelScript.Element(PixelScript.Heart, kind == ThoughtKind.Mourning ? Cozy.InkSoft : Cozy.Berry, Px),

@@ -182,9 +182,8 @@ namespace Hearth.Village
             if (TryTakeProfession(v)) return;
             if (TryUpgradeTool(v, carried, mayMine, mayChop)) return;
             if (TryTakeLantern(v)) return;
-            if (carried.Count == 0 && TryDressForHeat(v)) return; // H4-6: o traje de salamandra, a quem está no quente
-            if (carried.Count == 0 && TryDress(v)) return; // H4-3: o casaco ou o colete, a quem sente frio
-            if (carried.Count == 0 && TryDressForBlight(v)) return; // H4-4: máscara, colete de escamas, antídoto
+            if (carried.Count == 0 && TryDress(v)) return; // a roupa de corpo que o perigo de agora pede (BodyClothing)
+            if (carried.Count == 0 && TryDressForBlight(v)) return; // H4-4: máscara, antídoto
             // H4-1: a vela acabou no escuro: primeiro ao claro; quem entrou sem vela vai buscar uma.
             if (TryLeaveDark(v)) return;
             if (carried.Count == 0 && TryTakeCandle(v)) return;
@@ -801,6 +800,7 @@ namespace Hearth.Village
         {
             EntityManager em = EntityManager;
             food = default;
+            bool found = false;
             float3 at = em.GetComponentData<VillagerBody>(v).Position;
             using NativeArray<Entity> piles = _stockpiles.ToEntityArray(Allocator.Temp);
             foreach (Entity p in piles)
@@ -812,10 +812,11 @@ namespace Hearth.Village
                     if (slots[i].Outside || slots[i].Count <= 0 || !ItemCatalog.IsFood(slots[i].Item)) continue;
                     if (math.distance(at, sp.SlotCell(i)) > IllnessRules.FoodReach || !Ours(v, sp.Min)) continue;
                     food = slots[i].Item;
-                    return true;
+                    found = true;
+                    if (!ItemCatalog.IsRaw(food)) return true; // o cru só se não houver outra coisa por perto
                 }
             }
-            return false;
+            return found;
         }
 
         bool TryEatNearby(Entity v)
@@ -1355,6 +1356,7 @@ namespace Hearth.Village
                 }
                 if (task.Kind is TaskKind.Defend or TaskKind.MoveOrder or TaskKind.HelpUp or TaskKind.Craft
                     or TaskKind.TakeProfession or TaskKind.Eat or TaskKind.TendStall) continue;
+                if (task.Kind == TaskKind.Equip && FarFromEnemies(person)) continue; // termina de vestir a armadura
                 if (task.Kind == TaskKind.Haul) Release(task.Entity,person);
                 if (task.Kind == TaskKind.BuildObject) UnreserveObject(task.Entity,person);
                 if (task.Kind == TaskKind.Sleep)
@@ -1398,6 +1400,7 @@ namespace Hearth.Village
         {
             EntityManager em = EntityManager;
             if (!_raid && !_defense.Alert && !LocalEnemyFor(v)) return TryEquip(v); // H2-4: inimigo no seu assentamento
+            if (TryArmour(v)) return true; // em ataque a armadura ganha, enquanto o inimigo está longe
             Villager villager = em.GetComponentData<Villager>(v);
             // An archer with a lookout post to go to fights from up there, the bow reaching farther.
             if (villager.Profession == Profession.Archer && TryLookout(v)) return true;
@@ -1562,10 +1565,9 @@ namespace Hearth.Village
         {
             EntityManager em = EntityManager;
             Equipment gear = em.HasComponent<Equipment>(v) ? em.GetComponentData<Equipment>(v) : default;
-            // H4-3: quem veste o casaco não põe o colete por cima.
-            Item want = !gear.Helmet && Available(v, Item.Helmet, 1) ? Item.Helmet : !gear.Vest && !gear.Coat && !gear.Suit && !gear.Scales && !gear.ScaleVest && Available(v, Item.Vest, 1) ? Item.Vest : default;
-            // H4-6: a armadura de escamas, a quem luta.
-            if (want == default && !gear.Scales && Professions.Fights(em.GetComponentData<Villager>(v).Profession) && Available(v, Item.ScaleArmor, 1)) want = Item.ScaleArmor;
+            Item want = !gear.Helmet && Available(v, Item.Helmet, 1) ? Item.Helmet : default;
+            // A roupa de corpo: uma por vez, a que o perigo de agora pede (BodyClothing).
+            if (want == default && TryDress(v)) return true;
             // H4-5: o arqueiro sem besta pega o arco longo.
             Villager archer = em.GetComponentData<Villager>(v);
             if (want == default && archer.Profession == Profession.Archer && !archer.IronSword && !gear.Longbow && Available(v, Item.Longbow, 1)) want = Item.Longbow;
@@ -1584,30 +1586,14 @@ namespace Hearth.Village
         {
             EntityManager em = EntityManager;
             if (!Fetch(v, ref task, task.Item, 1)) return;
+            Equipment gear = em.HasComponent<Equipment>(v) ? em.GetComponentData<Equipment>(v) : default;
+            // Já veste uma destas: a peça buscada fica na mão e volta ao estoque.
+            if (Pieces.Worn(em, v, task.Item) > 0) { Finish(v); return; }
             Carrying c = Carried(v);
             if (c.Item == task.Item && c.Count > 0) SetCarried(v, c.Item, c.Count - 1);
-            Equipment gear = em.HasComponent<Equipment>(v) ? em.GetComponentData<Equipment>(v) : default;
             if (task.Item == Item.Helmet) gear.Helmet = true;
-            else if (task.Item == Item.SalamanderSuit) PutOnSuit(v, ref gear); // H4-6
-            else if (task.Item == Item.ScaleArmor)
-            {
-                // H4-6: a armadura de escamas no lugar do colete (que volta ao estoque).
-                if (gear.Vest) StockpileOps.Drop(em, Item.Vest, 1, em.GetComponentData<VillagerBody>(v).Feet);
-                gear.Vest = false;
-                gear.Scales = true;
-            }
-            else if (task.Item == Item.FurCoat)
-            {
-                // H4-3: o casaco no lugar do colete (que volta ao estoque): perde a armadura do colete.
-                if (gear.Vest)
-                {
-                    StockpileOps.Drop(em, Item.Vest, 1, em.GetComponentData<VillagerBody>(v).Feet);
-                    if (Professions.Fights(em.GetComponentData<Villager>(v).Profession))
-                        ColonyLog.Post(em, $"{em.GetComponentData<Villager>(v).Name} trocou o colete pelo casaco de pele: sem a armadura do colete (defesa −0,75).", MessageKind.Villager, null, v);
-                }
-                gear.Coat = true;
-                gear.Vest = false;
-            }
+            else if (BodyClothing.Wear(em, v, task.Item, ref gear)) { } // uma roupa de corpo por vez: a que estava volta ao estoque
+            else if (task.Item == Item.HerbMask) { gear.Mask = true; gear.MaskLeft = Hearth.Voxels.SwampRules.MaskDays; } // H4-4
             else if (task.Item == Item.Longbow) gear.Longbow = true; // H4-5
             else if (task.Item == Item.StarBlade)
             {
@@ -1617,8 +1603,7 @@ namespace Hearth.Village
             }
             else if (task.Item == Item.BlackSword) TakeBlackSword(v, ref gear); // H4-6
             else if (task.Item == Item.ObsidianArrow) gear.ObsidianArrow = true; // H4-6: gasta no ataque em que lutar (Combat.SpendArrow)
-            else if (PutOnSwampGear(em, v, task.Item, ref gear)) { } // H4-4: a máscara de ervas e o colete de escamas
-            else if (!gear.Coat && !gear.Suit && !gear.Scales && !gear.ScaleVest) gear.Vest = true;
+            else { SetCarried(v, c.Item, c.Count); Finish(v); return; } // nada que se vista: não some, volta ao estoque
             if (em.HasComponent<Equipment>(v)) em.SetComponentData(v, gear); else em.AddComponentData(v, gear);
             WornChanged(v, task.Item); // Ofícios: a peça vestida vai com ele; a tirada volta
             Finish(v);
@@ -2770,9 +2755,7 @@ namespace Hearth.Village
         /// a que passou a usar (put) vem de lá, a melhor que houver.</summary>
         void WornChanged(Entity v, Item put)
         {
-            EntityManager em = EntityManager;
-            foreach (Piece p in Pieces.Of(em, v)) Pieces.Unequip(em, v, p.Item);
-            if (put != default && CraftQualities.IsGear(put)) Pieces.Equip(em, v, put);
+            BodyClothing.Follow(EntityManager, v, put);
         }
 
         /// <summary>H4-1: buscar a relíquia, ir ao pedestal e expô-la.</summary>
@@ -2952,7 +2935,6 @@ namespace Hearth.Village
             Entity best = Entity.Null;
             float bestDistance = float.MaxValue;
             using NativeArray<Entity> items = (urgentOnly ? _urgentGoods : _groundItems).ToEntityArray(Allocator.Temp);
-            using var piles = _stockpiles.ToEntityArray(Allocator.Temp);
             // A slot lookup answers the same question for all stacks of a kind during this decision.
             System.Span<byte> room = stackalloc byte[ColonyStock.ItemCount];
             room.Clear();
@@ -2963,7 +2945,8 @@ namespace Hearth.Village
                 if (Unreachable(g.Cell) || !Ours(v, g.Cell)) continue;
                 float d = math.distancesq(at, g.Cell);
                 if (em.HasComponent<HaulFirst>(e)) d -= 1e7f; // asked for: before anything else
-                if (d >= bestDistance || PileAt(g.Cell, piles) != Entity.Null) continue;
+                // (O que cai numa célula do próprio estoque também é guardado: antes ficava ali para sempre, sem contar.)
+                if (d >= bestDistance) continue;
                 ref byte fits = ref room[(int)g.Item];
                 if (fits == 0) fits = FindSlotFor(v, g.Item, out _, out _) ? (byte)1 : (byte)2;
                 if (fits == 1) { bestDistance = d; best = e; }
@@ -3580,6 +3563,7 @@ namespace Hearth.Village
                     if (TryDig(v, site)) return true;
                     continue;
                 }
+                if (KnownOutOfReach(v, site)) continue; // outra pessoa daqui já viu que não se chega, e nada mudou
 
                 _construction.Candidates(site, voxel => IsReserved(voxel, v) || _occupied.Contains(voxel), _candidates, 8);
                 if (_candidates.Count == 0)
@@ -3626,35 +3610,18 @@ namespace Hearth.Village
                 }
 
                 ConstructionSystem.SiteWork scaffold = default;
-                bool canScaffold = false;
-                if (anyStuck)
-                {
-                    canScaffold = _construction.PlanScaffoldFor(site, firstStuck, out scaffold);
-                    if (!canScaffold)
-                    {
-                        // Out of reach of any column: put one up as a way onto the work instead. The
-                        // way up can be anywhere the stand spots connect to on foot (a roof's eave
-                        // for its ridge).
-                        var spots = new List<int3>();
-                        _construction.StandSpots(site, firstStuck, spots);
-                        canScaffold = _construction.PlanAccessScaffold(site, spots, out scaffold);
-                        if (!canScaffold && spots.Count > 0)
-                        {
-                            var region = new List<int3>();
-                            Nav.Flood(ref _w, spots, 160, region);
-                            region.Sort((a, b) => a.y.CompareTo(b.y));
-                            if (region.Count > 60) region.RemoveRange(60, region.Count - 60);
-                            canScaffold = _construction.PlanAccessScaffold(site, region, out scaffold);
-                        }
-                    }
-                }
+                bool canScaffold = anyStuck && PlanReachableScaffold(v, site, firstStuck, out scaffold);
                 if (canScaffold)
                 {
                     if (BeginScaffold(v, site, scaffold, firstStuck)) return true;
                     continue;
                 }
                 if (noMaterial) _construction.ReportBlocked(site, BlockReason.NoMaterial, tasks[_candidates[0].Index].Voxel);
-                else if (anyStuck) _construction.ReportBlocked(site, BlockReason.Unreachable, firstStuck);
+                else if (anyStuck)
+                {
+                    _construction.ReportBlocked(site, BlockReason.Unreachable, firstStuck);
+                    MarkOutOfReach(v, site, firstStuck);
+                }
             }
             return false;
         }
@@ -3670,6 +3637,11 @@ namespace Hearth.Village
         bool BeginScaffold(Entity v, Entity site, in ConstructionSystem.SiteWork scaffold, int3 stuck)
         {
             bool newTower = scaffold.TowerIndex < 0;
+            if (!CanGetTo(v, scaffold.TowerBase))
+            {
+                _construction.RejectScaffoldBase(scaffold.TowerBase); // nenhuma tora sai do estoque para um pé que não se alcança
+                return false;
+            }
             if (newTower && !Available(v, Item.Log, 1))
             {
                 _construction.ReportBlocked(site, BlockReason.NoScaffoldMaterial, stuck);
@@ -5437,7 +5409,7 @@ namespace Hearth.Village
                 visit.Arrived = true;
                 em.SetComponentData(v, visit);
                 string town = em.Exists(visit.Town) ? em.GetComponentData<Town>(visit.Town).Name.ToString() : "longe";
-                ColonyLog.Post(em, $"Chegou um comerciante de {town}.", MessageKind.Trade, em.GetComponentData<VillagerBody>(v).Feet, v);
+                ColonyLog.Post(em, $"Chegou um comerciante de {town}.", MessageKind.Trade, em.GetComponentData<VillagerBody>(v).Feet, v, MessageCue.Trader);
             }
             SetStatus(v, "negociando");
             Face(v, em.GetComponentData<ColonyBanner>(_colony).Cell);
