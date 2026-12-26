@@ -118,6 +118,7 @@ $Cases = switch ($Grupo) {
         'WorldSenseTests'
         # A geracao nova: rios, vizinhancas, berco, platos, quedas, blocos e semelhanca entre mundos.
         'GeoWorldTests'
+        'GeoRoutesTests'
         # H4-1: a camada profunda gerada.
         'DeepCaveGenerationTests'
         # H4-5: a floresta ancestral gerada.
