@@ -44,9 +44,12 @@ namespace Hearth.Client
                 string hunt = Pets.HuntLine(own, s_petList.Count);
                 if (hunt != null) lines.Add(hunt);
                 string label = s_petList.Count == 1 ? Pets.NameOf(em.GetComponentData<WildAnimal>(target)) : $"{s_petList.Count} mascotes";
-                Button chip = Cozy.BotaoGuia("", () => OpenWildAnimal(target), altura: 36f);
-                chip.Add(Cozy.Icon("icons/coelho", Cozy.Creme, 20f));
-                chip.Add(Cozy.Txt(hungry ? label + ", com fome" : label, 15f, hungry ? Cozy.Falta : Cozy.Creme));
+                Button chip = Cozy.BotaoGuia(hungry ? label + ", com fome" : label, () => OpenWildAnimal(target), altura: 36f, tamanho: 15f);
+                VisualElement paw = Cozy.Icon("icons/coelho", Cozy.Creme, 20f);
+                paw.style.marginRight = 7;
+                paw.style.flexShrink = 0;
+                chip.Insert(0, paw);
+                if (hungry) chip.Query<Label>().ForEach(l => l.style.color = Cozy.Falta);
                 chip.name = "ficha-mascote";
                 chip.tooltip = string.Join("\n", lines);
                 action(chip);

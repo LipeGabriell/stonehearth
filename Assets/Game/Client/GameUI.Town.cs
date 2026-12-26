@@ -40,7 +40,7 @@ namespace Hearth.Client
         {
             var right = new VisualElement();
             right.style.flexShrink = 1;
-            right.style.maxWidth = Length.Percent(62);
+            right.style.maxWidth = Length.Percent(74);
             Label v = Cozy.Txt(Capital(value), 16f, valueColour ?? Cozy.Creme, wrap: true);
             v.style.unityTextAlign = TextAnchor.MiddleRight;
             right.Add(v);
@@ -225,9 +225,9 @@ namespace Hearth.Client
             bool pathWaits = TownPaths.Of(em).Pending > 0, stanceWaits = TownStances.Of(em) == TownStance.None && TownStances.CanChoose(em);
             if (pathWaits || stanceWaits)
             {
-                VisualElement call = Cozy.Placa(9f);
+                VisualElement call = Cozy.Placa(4f);
                 call.name = "rumo-espera";
-                call.style.marginBottom = 11;
+                call.style.marginBottom = 8;
                 var row = Cozy.Row(0);
                 row.style.marginBottom = 0;
                 row.Add(Cozy.Icone("flag", 30f));
@@ -246,7 +246,13 @@ namespace Hearth.Client
             columns.style.marginBottom = 0;
             columns.style.alignItems = Align.Stretch;
             VisualElement points = Section("Pontuação", $"{score.Total.ToString("N0", PtBr)} pontos");
-            void Point(string icon, string label, int n) => points.Add(Cozy.Entrada(Cozy.IconeOu(icon, Color.white, 32f), label, null, Cozy.Txt(n.ToString("N0", PtBr), 17f), espaco: 3f));
+            bool tight = pathWaits || stanceWaits; // com a escolha à espera, as linhas se apertam e a janela não rola
+            void Point(string icon, string label, int n)
+            {
+                VisualElement line = Cozy.Entrada(Cozy.IconeOu(icon, Color.white, tight ? 26f : 32f), label, null, Cozy.Txt(n.ToString("N0", PtBr), 17f), espaco: tight ? 0f : 3f);
+                if (tight) line.style.minHeight = 28;
+                points.Add(line);
+            }
             Point("icones/people", "Moradores", score.FromPeople);
             Point("icones/house", "Casas prontas", score.FromHouses);
             Point("icons/pouch", "Estoque", score.FromStock);
@@ -670,7 +676,7 @@ namespace Hearth.Client
                 row.RegisterCallback<ClickEvent>(_ => TogglePin(toPin));
                 list.Add(row);
             }
-            if (shown.Count == 0) list.Add(Cozy.Txt(_stockSearch.Length > 0 ? "Nenhum item encontrado." : "Nada deste tipo.", 16f, Cozy.CremeSuave));
+            if (shown.Count == 0) list.Add(Cozy.Txt(_stockSearch.Length > 0 ? "Nenhum item encontrado" : _stockCat == 0 ? "Vazio" : "Nada deste tipo", 16f, Cozy.CremeSuave));
             return card;
         }
 

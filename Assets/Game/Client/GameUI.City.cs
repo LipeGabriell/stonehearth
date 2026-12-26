@@ -55,7 +55,7 @@ namespace Hearth.Client
             card.name = "carta";
             card.style.marginTop = _windowKind == "postos" ? 14 : 0;
             foreach (Cities.Requirement r in Cities.Requirements(em, post))
-                card.Add(Cozy.Entrada(Cozy.Caixa(r.Ok, null), r.Label, null, Cozy.Txt(r.Have, 16f, r.Ok ? Cozy.Ganho : Cozy.Falta), espaco: 3f));
+                card.Add(Cozy.Entrada(Cozy.Caixa(r.Ok, null), r.Label, null, Cozy.Txt(Capital(r.Have), 16f, r.Ok ? Cozy.Ganho : Cozy.Falta), espaco: 3f));
             string blocked = Cities.CharterBlocked(em, post);
             Button grant = Cozy.BotaoGuia("Conceder carta", () => { _cityPickMayor = !_cityPickMayor; RenderWindow(); },
                 Cozy.BotaoTipo.Escolhido, altura: 38f, ligado: blocked == null);

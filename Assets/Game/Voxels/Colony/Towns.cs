@@ -774,7 +774,7 @@ namespace Hearth.Village
                         if (Alchemy.NeighbourAsks(em, ref _random, out Item potion, out int doses)) { t.RequestItem = potion; t.RequestCount = doses; }
                         t.RequestReward = TownPaths.Reward(t.RequestItem, t.RequestCount, TownPaths.Has(em, TownPath.Commerce));
                         t.RequestUntil = now + WorldTime.DayLength * 2;
-                        ColonyLog.Post(em, $"{t.Name} pede {t.RequestCount} {ItemCatalog.Name(t.RequestItem).ToLowerInvariant()}.", MessageKind.Trade);
+                        ColonyLog.Post(em, $"{t.Name} pede {ItemCatalog.CountName(t.RequestItem, t.RequestCount)}.", MessageKind.Trade);
                     }
                     else if (t.RequestCount > 0 && t.DeliveryAt <= 0 && now > t.RequestUntil)
                     {

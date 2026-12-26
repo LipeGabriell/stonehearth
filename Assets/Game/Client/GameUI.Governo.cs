@@ -32,12 +32,20 @@ namespace Hearth.Client
             row.style.paddingTop = row.style.paddingBottom = 6;
             row.style.borderBottomWidth = 1;
             row.style.borderBottomColor = Cozy.Linha;
-            Label l = Cozy.Txt(Capital(blocked ?? detail), 15f, blocked == null ? Cozy.Creme : Cozy.Falta, wrap: true);
+            Label l = Cozy.Txt(Capital(detail), 15f, blocked == null ? Cozy.Creme : Cozy.CremeSuave, wrap: true);
             l.style.flexGrow = 1;
             l.style.flexShrink = 1;
             l.style.flexBasis = 0;
             l.style.marginRight = 12;
             row.Add(l);
+            if (blocked != null)
+            {
+                Label why = Cozy.Txt(Capital(blocked), 15f, Cozy.Falta, wrap: true);
+                why.style.maxWidth = Length.Percent(40);
+                why.style.marginRight = 12;
+                why.style.unityTextAlign = TextAnchor.MiddleRight;
+                row.Add(why);
+            }
             Button b = Cozy.BotaoGuia(label, () => { act(); RenderWindow(); }, on ? Cozy.BotaoTipo.Escolhido : Cozy.BotaoTipo.Normal, altura: 34f, tamanho: 15f, ligado: blocked == null);
             row.Add(b);
             return row;
@@ -206,7 +214,7 @@ namespace Hearth.Client
             string rulerProblem = Governance.RulerProblem(em);
             box.Add(Line("Governante", ruler != Entity.Null && em.Exists(ruler) ? em.GetComponentData<Hearth.Village.Villager>(ruler).Name.ToString() + (rulerProblem != null ? " · " + rulerProblem : "") : rulerProblem ?? "—",
                 rulerProblem == null ? Cozy.Creme : Cozy.Telha));
-            if (now < g.UnrestUntil) box.Add(Line("Tempos incertos", $"{Days(g.UnrestUntil - now)} · ânimo {GovernmentRules.UnrestMood} · sem ação de governo", Cozy.Telha));
+            if (now < g.UnrestUntil) box.Add(Line("Tempos incertos", $"{Days(g.UnrestUntil - now)} · ânimo −{Mathf.Abs(GovernmentRules.UnrestMood)} · sem ação de governo", Cozy.Telha));
 
             switch (government)
             {
@@ -219,7 +227,7 @@ namespace Hearth.Client
             if (government != TownGovernment.Federation && Contracts.Count(em) > 0) ContractsBox(em, now, box);
 
             // A reforma, com o custo.
-            Label reform = Cozy.Txt($"Reforma: {GovernmentRules.ReformUnrestDays:0} dias de tempos incertos, com ânimo {GovernmentRules.UnrestMood} e sem ação de governo", 15f, Cozy.CremeSuave, wrap: true);
+            Label reform = Cozy.Txt($"Reforma: {GovernmentRules.ReformUnrestDays:0} dias de tempos incertos, com ânimo −{Mathf.Abs(GovernmentRules.UnrestMood)} e sem ação de governo", 15f, Cozy.CremeSuave, wrap: true);
             reform.style.marginTop = 10;
             box.Add(reform);
             for (int i = 1; i <= TownGovernments.Count; i++)

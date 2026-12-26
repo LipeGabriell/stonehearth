@@ -234,7 +234,7 @@ namespace Hearth.Client
             VisualElement icon = Cozy.ProfessionIcon(prof, 36f);
             icon.style.marginRight = 0;
             tile.Add(icon);
-            Label name = Cozy.Txt(Professions.Name(prof), 15f, onPath || !locked ? Cozy.Creme : Cozy.CremeSuave);
+            Label name = Cozy.Txt(Professions.Name(prof), Professions.Name(prof).Length > 14 ? 13f : 15f, onPath || !locked ? Cozy.Creme : Cozy.CremeSuave);
             name.style.unityTextAlign = TextAnchor.MiddleCenter;
             name.style.marginTop = 2;
             tile.Add(name);
@@ -435,6 +435,7 @@ namespace Hearth.Client
             var list = InnerScroll("oficio-pede");
             list.style.flexGrow = 1;
             list.style.flexShrink = 1;
+            list.contentContainer.style.paddingRight = 6;
             var head = Cozy.Row(0);
             head.style.marginBottom = 9;
             VisualElement icon = Cozy.ProfessionIcon(pick, 50f);
@@ -489,8 +490,10 @@ namespace Hearth.Client
             if (Professions.Tool(pick, out Item tool))
             {
                 int have = Colony.Stock(Em).Get(tool), recipe = Recipes.Making(tool);
-                list.Add(Cozy.Entrada(Cozy.ItemIcon(tool, 38f), ItemCatalog.Name(tool), current ? "Em uso" : have > 0 ? "No estoque" : "Falta no estoque",
-                    current ? null : Cozy.Txt($"{Mathf.Min(1, have)} / 1", 16f, have > 0 ? Cozy.Ganho : Cozy.Falta), !current && have == 0 ? Cozy.Falta : (Color?)null));
+                var right = Cozy.Row(0);
+                right.style.marginBottom = 0;
+                if (!current) right.Add(Cozy.Txt($"{Mathf.Min(1, have)} / 1", 16f, have > 0 ? Cozy.Ganho : Cozy.Falta));
+                list.Add(Cozy.Entrada(Cozy.ItemIcon(tool, 38f), ItemCatalog.Name(tool), current ? "Em uso" : have > 0 ? "No estoque" : "Falta no estoque", right, !current && have == 0 ? Cozy.Falta : (Color?)null));
                 if (!current && recipe >= 0)
                 {
                     var ways = Cozy.Row(0);
@@ -498,8 +501,8 @@ namespace Hearth.Client
                     ways.style.marginBottom = 0;
                     Button how = Cozy.BotaoGuia("Como fazer", () => ShowRecipeTree(recipe, who, pick), altura: 34f, tamanho: 15f);
                     how.name = "trade-tool-guide";
-                    how.style.marginRight = 8;
-                    ways.Add(how);
+                    if (have > 0) { how.style.marginLeft = 10; right.Add(how); }
+                    else { how.style.marginRight = 8; ways.Add(how); }
                     if (have == 0)
                     {
                         bool pending = ProductionApi.ToolOnOrder(Em, recipe);
@@ -512,7 +515,7 @@ namespace Hearth.Client
                         order.tooltip = $"Quem faz: {Professions.Name(Recipes.All[recipe].Profession).ToLowerInvariant()}";
                         ways.Add(order);
                     }
-                    list.Add(ways);
+                    if (ways.childCount > 0) list.Add(ways);
                 }
             }
             // O que o ofício faz: as peças das receitas dele.
@@ -530,7 +533,7 @@ namespace Hearth.Client
                 const int most = 12;
                 for (int i = 0; i < makes.Count && i < most; i++)
                 {
-                    VisualElement one = Cozy.ItemIcon(Recipes.All[makes[i]].Out, 42f);
+                    VisualElement one = Cozy.ItemIcon(Recipes.All[makes[i]].Out, 38f);
                     one.style.marginRight = 8;
                     one.style.marginBottom = 4;
                     one.tooltip = Recipes.All[makes[i]].Name;

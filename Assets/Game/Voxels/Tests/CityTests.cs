@@ -219,7 +219,7 @@ namespace Hearth.Voxels.Tests
             Missing("Comida própria", () => Zones.SetCrop(Em, field, Crop.Fallow), () => Zones.SetCrop(Em, field, Crop.Wheat));
             Missing("Trabalho", () => SetTrade(people[1], Profession.Worker), () => SetTrade(people[1], Profession.Cook));
             Missing("Entregas", () => SetDeliveries(post, CityRules.CharterDeliveries - 1), () => SetDeliveries(post, CityRules.CharterDeliveries));
-            Missing("Humor médio", () => { foreach (Entity v in people) { VillagerNeeds n = Em.GetComponentData<VillagerNeeds>(v); n.Mood = 0.4f; Em.SetComponentData(v, n); } }, () => { });
+            Missing("Ânimo médio", () => { foreach (Entity v in people) { VillagerNeeds n = Em.GetComponentData<VillagerNeeds>(v); n.Mood = 0.4f; Em.SetComponentData(v, n); } }, () => { });
             Missing("Idade", () => SetAge(post, 14), () => SetAge(post, 16));
             Missing("Sede", () => Em.DestroyEntity(desk), () => desk = Part(PartKind.MayorDesk, seat + new int3(1, 1, 1)));
             Missing("Vila principal", () => Em.SetComponentData(Colony.Ensure(Em), new ColonyRank { Rank = 1 }),

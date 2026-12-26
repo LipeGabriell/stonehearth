@@ -180,7 +180,7 @@ namespace Hearth.Voxels.Tests
 
             // A árvore de ofícios: um caminho fechado e um aberto.
             yield return Open(_nina, "Agora");
-            Trade(_nina, Profession.Farmer, 540);
+            Trade(_nina, Profession.Farmer, 140);
             Bench("dar item=Ladle n=1");
             foreach ((int w, int h) in new[] { (1600, 900), (1280, 720), (1920, 1080) })
             {
@@ -194,7 +194,7 @@ namespace Hearth.Voxels.Tests
                 Assert.IsFalse(_root.Q<Button>("trocar-oficio").enabledSelf, "sem a experiência não troca");
             }
             Screen(1600, 900);
-            Trade(_nina, Profession.Farmer, 600);
+            Trade(_nina, Profession.Farmer, 200);
             Call("RenderWindow");
             yield return ShotTree("profissao-liberada-1600", wrong);
             foreach (Profession p in new[] { Profession.Smith, Profession.Knight, Profession.Worker, Profession.Farmer })

@@ -55,7 +55,10 @@ namespace Hearth.Client
                 one.pickingMode = PickingMode.Position;
                 strip.Add(one);
             }
-            (string doing, string why, bool bad) = Doing(em, v, em.GetComponentData<WorldTime>(Colony.Ensure(em)).Seconds);
+            // Ferido, preso e criança já estão no cabeçalho: aqui, só o que a pessoa faz.
+            bool told = em.HasComponent<KnockedOut>(v) || em.HasComponent<Captive>(v);
+            bool child = em.HasComponent<Child>(v);
+            (string doing, string why, bool bad) = told ? ("", null, false) : child ? (Capital(em.GetComponentData<VillagerStatus>(v).Text.ToString()), null, false) : Doing(em, v, em.GetComponentData<WorldTime>(Colony.Ensure(em)).Seconds);
             Label now = Cozy.Curto(Cozy.Txt(doing, 15f, bad ? Cozy.Falta : Cozy.CremeSuave));
             now.name = "ficha-fazendo";
             now.tooltip = why;
@@ -208,7 +211,7 @@ namespace Hearth.Client
                 Piece(doses, 12);
                 int left = Colds.TreatmentsLeft(ill, infirmary);
                 Piece(Cozy.Txt((left == 1 ? "Falta 1 dose" : $"Faltam {left} doses") + (infirmary ? ", na enfermaria" : $" ({Colds.TreatmentsLeft(ill, true)} na enfermaria)"), 15f), 18);
-                Piece(Cozy.Txt($"Dia sem tratamento: −{Pct(Colds.LossPerDay(ill.Kind))}% de vida", 15f, Cozy.Falta), 18);
+                Piece(Cozy.Txt($"−{Pct(Colds.LossPerDay(ill.Kind))}% de vida por dia sem dose", 15f, Cozy.Falta), 18);
                 strip.Add(Cozy.Grow());
                 strip.Add(WhoTreats(em, v, ill, time.Day));
             }
@@ -259,10 +262,10 @@ namespace Hearth.Client
             if (carer != Entity.Null) return Cozy.Txt($"{em.GetComponentData<Villager>(carer).Name} já vem com o chá", 15f, Cozy.Ganho);
             int tea = Colony.Stock(em).Get(Item.HerbalTea);
             if (tea == 0) return Cozy.Txt("Sem chá no estoque", 15f, Cozy.Falta);
-            string stock = tea == 1 ? "1 chá no estoque" : $"{tea} chás no estoque";
+            string stock = tea == 1 ? "1 chá" : $"{tea} chás";
             return healer != Entity.Null
                 ? Cozy.Txt($"{em.GetComponentData<Villager>(healer).Name} trata · {stock}", 15f)
-                : Cozy.Txt($"Sem curandeiro, vale meia dose · {stock}", 15f, Cozy.Falta);
+                : Cozy.Txt($"Sem curandeiro, meia dose · {stock}", 15f, Cozy.Falta);
         }
 
         // ------------------------------------------------------------------ the life tab
@@ -647,6 +650,7 @@ namespace Hearth.Client
                 if (events.Exists(e => e.Day == day && e.Text.Contains(childName))) continue;
                 events.Add((day, day * (double)WorldTime.DayLength - 2, "Nasceu " + childName));
             }
+            events.RemoveAll(e => e.Day < 1); // antes de a vila existir
             events.Sort((a, b) => b.Time.CompareTo(a.Time));
 
             VisualElement list = SheetBox("O que viveu", "sheet-story");

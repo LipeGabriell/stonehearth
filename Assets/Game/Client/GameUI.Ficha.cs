@@ -281,7 +281,7 @@ namespace Hearth.Client
             row.style.marginBottom = 0;
             row.style.height = 23;
             Label n = Cozy.Curto(Cozy.Txt(name, 15f));
-            n.style.width = 128;
+            n.style.width = 142;
             n.style.flexShrink = 0;
             row.Add(n);
             VisualElement m = Cozy.Medida(share, color, 9f);
@@ -416,7 +416,7 @@ namespace Hearth.Client
             line.Add(Cozy.Txt($"{Mathf.RoundToInt(needs.Health * most)} / {most}", 15f));
             health.Add(line);
             health.Add(Cozy.Medida(needs.Health, needs.Health < 0.5f ? Cozy.Falta : Cozy.Hex(0xA8CF6C), 9f));
-            Label trade = Cozy.Curto(Cozy.Txt(child ? "Criança" : $"{Professions.Name(villager.Profession)} · {Capital(Professions.LevelName(villager.Experience))}", 14f, Cozy.CremeSuave));
+            Label trade = Cozy.Curto(Cozy.Txt(child ? "Criança" : villager.Profession == Profession.Worker ? Professions.Name(villager.Profession) : $"{Professions.Name(villager.Profession)} · {Capital(Professions.LevelName(villager.Experience))}", 14f, Cozy.CremeSuave));
             trade.style.marginTop = 4;
             health.Add(trade);
             band.Add(health);
@@ -634,7 +634,7 @@ namespace Hearth.Client
                 $"Convocado, pega lança (ataque {MilitiaRules.SpearAttack.ToString("0.#", PtBr)}) ou funda (alcance {MilitiaRules.SlingReach:0}) no suporte e para o trabalho.",
                 () => { if (!Militia.Mark(Em, self, !Militia.Of(Em, self).Marked, out string why)) Say(why); });
             work.Add(grid);
-            column.Add(work);
+            if (!child) column.Add(work); // criança não trabalha
             column.Add(SheetRoutine(em, v));
             return column;
         }
@@ -645,19 +645,28 @@ namespace Hearth.Client
         {
             Entity self = v;
             int xp = villager.Experience, next = TradeLevels.Next(xp);
-            VisualElement trade = SheetBox(Professions.Name(villager.Profession), "ficha-oficio", Cozy.ProfessionIcon(villager.Profession, 26f));
+            Button change = Cozy.BotaoGuia("Trocar ofício", () => { _jobGrid = true; _jobPick = Em.Exists(self) ? Em.GetComponentData<Villager>(self).Profession : Profession.Worker; RenderWindow(); }, altura: 32f, tamanho: 15f);
+            change.name = "ficha-trocar-oficio";
+            VisualElement trade = SheetBox(Professions.Name(villager.Profession), "ficha-oficio", change);
+            VisualElement sign = Cozy.ProfessionIcon(villager.Profession, 24f);
+            sign.style.marginRight = 8;
+            trade[0].Insert(0, sign);
             var top = Cozy.Row(0);
-            top.style.marginBottom = 6;
+            top.style.marginTop = 3;
+            top.style.marginBottom = 0;
             Label points = Cozy.Txt(villager.Profession == Profession.Worker ? "Sem ofício" : next > 0 ? $"{xp} / {next} XP" : $"{xp} XP", 15f);
-            points.style.flexGrow = 1;
+            points.style.marginRight = 12;
             points.tooltip = next > 0 ? $"Faltam {next - xp} XP para chegar a {TradeLevels.Name(Professions.Level(xp) + 1)}." : "O nível mais alto do ofício.";
             points.pickingMode = PickingMode.Position;
             top.Add(points);
-            Button change = Cozy.BotaoGuia("Trocar ofício", () => { _jobGrid = true; _jobPick = Em.Exists(self) ? Em.GetComponentData<Villager>(self).Profession : Profession.Worker; RenderWindow(); }, altura: 34f, tamanho: 15f);
-            change.name = "ficha-trocar-oficio";
-            top.Add(change);
+            if (villager.Profession != Profession.Worker)
+            {
+                VisualElement bar = Cozy.Medida(next > 0 ? xp / (float)next : 1f, Cozy.MedidaMel, 9f);
+                bar.style.flexGrow = 1;
+                bar.style.flexShrink = 1;
+                top.Add(bar);
+            }
             trade.Add(top);
-            if (villager.Profession != Profession.Worker) trade.Add(Cozy.Medida(next > 0 ? xp / (float)next : 1f, Cozy.MedidaMel, 8f));
 
             ProfessionRequest request = em.GetComponentData<ProfessionRequest>(v);
             if (request.Pending && request.Wanted != villager.Profession)
@@ -815,7 +824,8 @@ namespace Hearth.Client
                 l.style.flexGrow = 1;
                 row.Add(l);
                 var holder = new VisualElement();
-                holder.style.width = 158;
+                holder.style.width = 146;
+                holder.style.flexShrink = 0;
                 Button pick = Cozy.BotaoGuia(chosen == 0 ? "Como a vila" : PolicyName(chosen - 1), () => { Keep(RoutineList, open == n ? -1 : n); RenderWindow(); }, depois: open == n ? Cozy.Sinal.Cima : Cozy.Sinal.Baixo, altura: 32f, tamanho: 15f);
                 pick.name = "ficha-rotina-" + (need == 0 ? "comer" : "dormir");
                 pick.tooltip = chosen == 0 ? "Agora a vila: " + villageName : null;
@@ -824,6 +834,8 @@ namespace Hearth.Client
                 {
                     ScrollView list = Cozy.ListaEscolha(true, 240f);
                     list.name = "ficha-rotina-lista";
+                    list.style.left = StyleKeyword.Auto;
+                    list.style.width = 210;
                     for (int c = 0; c <= choices.Length; c++)
                     {
                         int at = c;

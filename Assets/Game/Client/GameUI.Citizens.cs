@@ -257,7 +257,7 @@ namespace Hearth.Client
             Add(Pager(first, shown, everyone.Count, everyone.Count == 1 ? "morador" : "moradores", _citizenPage, pages, p => _citizenPage = p));
         }
 
-        const float RowHeight = 49f;
+        const float RowHeight = 47f;
         // Nome, ofício (ou estado), agora (ou tratamento), vida/fome/sono, ânimo, botões.
         static readonly float[] CitizenColumns = { 2.35f, 1.55f, 2.3f, 0f, 1f, 0f };
         const float NeedsWidth = 112f, ActionsWidth = 126f;
@@ -398,7 +398,7 @@ namespace Hearth.Client
             row.name = "morador-" + villager.Id;
             Column(row, CitizenColumns[0], 0f, CitizenName(em, v, villager));
             bool child = em.HasComponent<Child>(v);
-            VisualElement trade = child ? TwoLines("Criança", null) : TwoLines(Professions.Name(villager.Profession), villager.Retired ? "Aposentadoria" : Capital(Professions.LevelName(villager.Experience)));
+            VisualElement trade = child ? TwoLines("Criança", null) : TwoLines(Professions.Name(villager.Profession), villager.Retired ? "Aposentadoria" : villager.Profession == Profession.Worker ? null : Capital(Professions.LevelName(villager.Experience)));
             int xp = villager.Experience;
             trade.tooltip = child ? null : TradeLevels.Next(xp) == 0 ? $"{xp} de experiência" : $"{xp} de experiência; {TradeLevels.Next(xp) - xp} para {TradeLevels.Name(Professions.Level(xp) + 1)}";
             trade.pickingMode = PickingMode.Position;
@@ -672,7 +672,7 @@ namespace Hearth.Client
             List<CitizenRow> rows = CitizenRows(em);
             bar.Add(Cozy.Txt(rows.Count == 1 ? "1 morador" : $"{rows.Count} moradores", 15f, Cozy.CremeSuave));
 
-            const float height = 44f;
+            const float height = 40f;
             int per = Mathf.Max(3, Mathf.FloorToInt((CitizenHeight(45f + 36f + 28f + 33f) - 2f * height) / height));
             int pages = Pages(rows.Count, per);
             _jobsPage = Mathf.Clamp(_jobsPage, 0, pages - 1);

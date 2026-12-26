@@ -161,7 +161,10 @@ namespace Hearth.Client
             quiet.tooltip = $"Silenciar por {BottleneckRules.SilenceDays:0} dias";
             quiet.style.marginLeft = 6;
             right.Add(quiet);
-            VisualElement row = Cozy.Entrada(icon, b.Title, Capital(b.Detail), right, b.Grave ? Cozy.Falta : (Color?)null, 6f);
+            // O lugar já está na faixa do quadro.
+            string detail = b.Detail ?? "", place = Em.Exists(b.Place) ? Settlements.Name(Em, b.Place) : "";
+            if (place.Length > 0 && detail.StartsWith(place)) detail = detail.Substring(place.Length).TrimStart(' ', '·');
+            VisualElement row = Cozy.Entrada(icon, b.Title, Capital(detail), right, b.Grave ? Cozy.Falta : (Color?)null, 6f);
             row.Query<Label>().ForEach(l => { if (l.parent != right) l.style.whiteSpace = WhiteSpace.Normal; });
             return row;
         }

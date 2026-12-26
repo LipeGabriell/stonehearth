@@ -445,7 +445,7 @@ namespace Hearth.Village
             Add("Entregas", r.Deliveries >= CityRules.CharterDeliveries, $"{r.Deliveries}/{CityRules.CharterDeliveries} viagens");
 
             float mood = Mood(em, residents);
-            Add("Humor médio", residents.Count > 0 && mood >= CityRules.CharterMood, $"{mood:0.00}/{CityRules.CharterMood:0.0}");
+            Add("Ânimo médio", residents.Count > 0 && mood >= CityRules.CharterMood, $"{mood:0.00}/{CityRules.CharterMood:0.0}");
 
             float age = r.FoundedAt <= 0 && !em.HasComponent<PostRecord>(post) ? 0f : (float)((Now(em) - r.FoundedAt) / WorldTime.DayLength);
             float charterDays = TownPaths.CharterAgeDays(em); // H3-3: 10 dias com Expansão

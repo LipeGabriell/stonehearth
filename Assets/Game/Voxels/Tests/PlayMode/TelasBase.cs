@@ -182,7 +182,7 @@ namespace Hearth.Voxels.Tests
                     if (size.y > l.contentRect.height + 3f) wrong.Add($"{screen}: \"{l.text}\" cortado embaixo ({l.contentRect.height:0} de {size.y:0})");
                 }
                 Rect frame = window.worldBound;
-                if (at.xMin < frame.xMin - 1f || at.xMax > frame.xMax + 1f || at.yMax > frame.yMax + 1f) wrong.Add($"{screen}: \"{l.text}\" fora da janela");
+                if (at.xMin < frame.xMin - 1f || at.xMax > frame.xMax + 1f || seenAt.yMax > frame.yMax + 1f) wrong.Add($"{screen}: \"{l.text}\" fora da janela");
                 seen.Add((l.text, seenAt, list != null && list.Contains(l)));
             });
             for (int i = 0; i < seen.Count; i++)

@@ -134,8 +134,8 @@ namespace Hearth.Voxels.Tests
             }
 
             // Uma cidade e um posto: os lugares da Geral, do estoque e do Travando.
-            Bench($"cidade em={banner.x + 170},{banner.y},{banner.z} moradores=5");
             Bench($"posto em={banner.x - 170},{banner.y},{banner.z} moradores=2");
+            Bench($"cidade em={banner.x + 170},{banner.y},{banner.z} moradores=5");
             yield return Frames(20);
             foreach (string tab in new[] { "Geral", "Estoque", "Travando" })
             {
@@ -165,8 +165,8 @@ namespace Hearth.Voxels.Tests
             Entity town = FirstTown();
             Assert.AreNotEqual(Entity.Null, town, "uma vila conhecida");
             Bench("relacao vila=1 valor=0.6");
-            Entity trader = _em.CreateEntity(typeof(TraderVisit));
-            _em.SetComponentData(trader, new TraderVisit { Arrived = true });
+            Entity trader = _em.CreateEntity(typeof(TraderVisit), typeof(VillagerTask));
+            _em.SetComponentData(trader, new TraderVisit { Arrived = true, LeaveAt = double.MaxValue });
             Town t = _em.GetComponentData<Town>(town);
             t.Trader = trader;
             t.RequestItem = Item.Bread;
