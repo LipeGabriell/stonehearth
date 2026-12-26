@@ -54,7 +54,8 @@ Os seus lotes B a I (vegetação, móveis, oficinas, construção, praça, fauna
 - **Pose de preparo** das criaturas grandes, para o jogador ver o golpe chegando: Rubro, urso, troll e chefe orc.
 - **Rubro:** dormindo enrolado e caído. Hoje ele usa a mesma pose pousado, dormindo e caído.
 - **Lobo mordendo um cervo** e **cervo em fuga**, porque os bichos vão brigar entre si.
-- **Guardião menor da floresta** e **javali-de-musgo:** as versões anteriores foram reprovadas, então proponha outras.
+- **Guardião menor da floresta:** as versões anteriores foram reprovadas, então proponha outra.
+- **Javali-de-musgo:** o estudo antigo foi recusado, e o jogo usa um urso menor no lugar. Pergunte ao Felipe se ele quer um javali próprio antes de desenhar.
 
 ### 2. Vida da vila (specs EXTRA-3 a EXTRA-9)
 - **Sede e fome:** barril de água, cantil (item e no cinto), beber agachado na margem e beber de caneca. Ícones de sede, com sede e sedento.
@@ -67,12 +68,12 @@ Os seus lotes B a I (vegetação, móveis, oficinas, construção, praça, fauna
 
 ### 3. Lugares que ainda estão em cubos
 - **Pântano:** lagarto, sapo-boi, aranha gigante, afogado e bruxa com retrato. Salgueiro, junco, flor, fungo e erva-de-bruxa. O coração corrompido, as raízes, a palafita, o marco e o passadiço. Máscara de ervas e colete de escamas no aldeão.
-- **Montanhas congeladas:** troll (sentado, avisando, andando, atirando pedra e caído), elemental de gelo, urso-gigante claro, cabra-montês e lobo-das-neves. Tenda armada e enrolada, caixa de gelo, câmara fria, tapete de pele, mesa do troll e casaco no aldeão. Cristal glacial e flor-da-neve.
+- **Montanhas congeladas:** troll (sentado, avisando, andando, atirando pedra e caído), elemental de gelo, urso-gigante claro e cabra-montês. O lobo-das-neves já tem arte aprovada (lobo ártico A). Tenda armada e enrolada, caixa de gelo, câmara fria, tapete de pele, mesa do troll e casaco no aldeão. Cristal glacial e flor-da-neve.
 - **Vulcão:** poste de oferenda, altar ígneo e crânio do dragão. Traje de salamandra e armadura de escamas no aldeão.
 - **Floresta ancestral:** pedra de pé, flor-da-lua fechada e aberta, muda em quatro tamanhos.
 - **Eventos:** astrolábio, lâmina estelar na mão, bloco de ferro-do-céu e carroça de suprimento orc.
 
-Antes de desenhar o que já aparece no lote G ou no Lote I do `ARTE-controle.md`, confira se já há versão aprovada. Se houver, pule.
+Antes de desenhar o que já aparece no lote G ou no lote I do `ARTE-controle.md`, confira se já há versão aprovada. Se houver, pule.
 
 ### 4. Cidade e vizinhos
 - Mesa do prefeito (**2 × 1 blocos**), pose de despachar sentado, estandarte de cidade e cofre de imposto na carroça.
