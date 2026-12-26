@@ -382,7 +382,7 @@ A Fase 7 apaga esses campos um a um. Enquanto existir algum, o conferidor lista 
 
 `lados.json` tem uma tabela com três respostas: `ataca`, `revida` e `ignora`. Lados: `vila`, `vizinhos`, `inimigos` (vila em guerra), `orcs`, `feras`, `presas`, `floresta`, `pantano`, `pedra`, `gelo`, `lava`, `dragao`.
 
-A tabela de partida repete o jogo de hoje: criaturas ignoram orcs e umas às outras, com as exceções do lobo de guarda, do mascote, do boi e do guardião do pacto. Mudar isso depois é trocar uma palavra na tabela.
+A tabela de partida repete o jogo de hoje: criaturas ignoram orcs e umas às outras, com as exceções do lobo de guarda, do mascote, do boi e do guardião do pacto. Ela serve para provar que a migração ficou igual. As brigas entre criaturas (3.14) entram logo depois da fase de cada grupo.
 
 O que muda durante a partida continua sendo regra em código, por cima da tabela: guerra declarada, Favor da floresta, pacto, clã de passagem. São funções registradas por nome. A lista de `Defense.AwayFromTheVillage` (quem não conta como ataque à vila) também fica em código, porque responde a outra pergunta.
 
@@ -477,6 +477,34 @@ Os passos 5 a 8 copiam a ordem do Rubro de hoje: primeiro ele apanha, depois mor
 ### 3.13 Índice espacial
 
 Uma grade única em células de 12 blocos, como a da fauna (`FaunaContact.Cell`), com posição, raio, lado e `FighterId` de cada lutador. Refeita uma vez por quadro num job. Substitui a grade da fauna, as listas `_people` de cinco sistemas e a `s_people` da Fúria, `_standing`, `s_foes` e os laços de `GuardWolves`.
+
+### 3.14 As criaturas brigam entre si
+
+Decisão do Felipe (26/12). Uma quarta resposta entra na tabela de lados: `caca` (persegue para comer, só com fome), ao lado de `ataca`, `revida` e `ignora`.
+
+| Quem | Faz o quê com quem |
+| --- | --- |
+| Matilha com fome | caça cervo, coelho, lebre e cabra: cerca, corre, morde, e come ali; também rebanho e mascote, como hoje |
+| Lobo sem fome | ignora a presa; evita urso e gente armada |
+| Urso | ataca lobo e orc que chegam perto da toca; caça peixe e cervo ferido |
+| Javali, boi, cervo macho | fogem ou revidam quando acuados |
+| Presa | foge em bando, para o mato ou para a água rasa; filhote fica perto da mãe |
+| Orcs | atacam lobo, urso e criatura que ataca o bando; o domador é exceção; caçam para comer no acampamento |
+| Criaturas de região (pântano, vulcão, gelo, caverna) | atacam quem invade o território, inclusive orc e fera; não se atacam entre si na mesma região |
+| Guardião e floresta | atacam orc e fera corrompida que entram; com Favor alto, protegem o cervo |
+| Rubro | ataca qualquer coisa grande no território dele; afugenta o resto |
+
+Regras para o mundo continuar em pé:
+
+1. **A caça que se vê é a mesma da conta.** Hoje a matilha come 1 presa por dia do território só no número (`Fauna.Take`). Com a matilha e a presa desenhadas, a caçada acontece de verdade e desconta a mesma presa. Longe da vista, vale o número. Nunca as duas coisas.
+2. **População não acaba:** predador sem fome não caça; a presa tem piso por região; matilha que falha emagrece e muda de território.
+3. **Sobra no chão:** a carcaça fica um tempo, dá carne e pele a quem chegar antes, e atrai outros bichos. Ninguém ganha estoque sem buscar.
+4. **O jogador não é trapaceado:** briga entre criaturas não dá título, marca nem meta à vila, e o aviso só aparece quando importa (rebanho, mascote, bando desviado).
+5. **Orcs desviados:** um bando pode perder gente para um urso ou para o pântano, mas isso não pode anular os ataques. Teste: com a mesma semente, pelo menos 85% dos bandos ainda chegam.
+6. **Desempenho:** luta só entre criaturas fora da vista usa o ritmo de 1 vez por segundo (seção 6).
+7. **Difícil de assistir não é regra:** sem sangue nem morte demorada; a presa cai e a matilha come em volta, no tom do jogo.
+
+Entra em três lotes, logo depois das fases 5 (feras e presas), 4 (regiões) e 6 (orcs). O primeiro é a caçada do lobo ao cervo.
 
 ---
 
@@ -631,7 +659,7 @@ As esquisitices de 2.4 entram nas cenas de propósito, para o bloco `herdado` se
 | **6. Orcs, vila, máquinas e Mago** | Orcs e soldados como ficha e camadas; balista e catapulta como projétil; lança e muro | Ataque à vila, posto, estrada e acampamento iguais | O dano de `UpdateRaiders`, `HitBystander`, `_aim`, `_engineHit`, `_better`; `War.RaiderAttack` e `RaiderDefense`; `Combat.Attack`, `Defense`, `Raider*`, `Engine*`; `Ballistas` dos dragões; `FireMages.Lance` e `HurtCrossers` | 3 lotes |
 | **7. Faxina e correções** | As diferenças que o Felipe aprovar, um commit por grupo, cada um com a tabela antes e depois | A luta com as correções | O bloco `herdado`, `LegacyCombat`, as cenas de ouro (regravadas uma vez e mantidas como guarda) | 2 lotes |
 
-São **8 fases, 18 lotes**. Depois delas vêm as mecânicas novas, cada uma com a própria especificação: grande guardião, seis espaços, lendárias e clãs. O grande guardião pode entrar logo depois da Fase 3 se o Felipe quiser vê-lo antes, porque não depende das fases 4 a 7.
+São **8 fases, 18 lotes**, mais 3 lotes das brigas entre criaturas (3.14). Depois delas vêm as mecânicas novas, cada uma com a própria especificação: grande guardião, seis espaços, lendárias e clãs. O grande guardião pode entrar logo depois da Fase 3 se o Felipe quiser vê-lo antes, porque não depende das fases 4 a 7.
 
 **Junto com a frente dos orcs.** O ramo muda o cerco, a rota e o lugar do acampamento. Do combate, só mexe em volta da conta. O `Raider.Siege` e o `Siege.cs` dele não são tocados aqui. A Fase 6 só começa com aquele ramo integrado.
 
@@ -765,10 +793,12 @@ A vila com prosperidade 0,6 ou mais põe a camada `elmo`, como hoje. As sete tem
 
 ### 10.3 Decisões do Felipe
 
+**Respondidas em 26/12:** 1, 2, 3 e 5 como recomendado. A 4 mudou: **as criaturas brigam entre si**. Palavras dele: "eu quero que sim, elas briguem.. quero ver um lobo mordendo o cervo e tudo mais". O desenho está na seção 3.14.
+
 | # | Pergunta | Recomendado (o que o arquivo assume) |
 | --- | --- | --- |
 | 1 | As diferenças marcadas E e B em 2.4 devem ser corrigidas? | Sim, na Fase 7, em grupos (a D22 espera os seis espaços) e com a tabela de antes e depois. Vantagem para o jogador: armadura, lâmina estelar, veneno e milícia passam a valer contra tudo. Lobo e urso ganham um pouco de ataque para não ficarem fáceis demais. |
 | 2 | Depois da migração, guarda e orc continuam perdendo vida aos poucos enquanto estão perto, ou passam a trocar golpes marcados, com animação e som a cada acerto? | Golpes marcados, com o mesmo dano médio. A luta fica mais legível. Só depois da Fase 7. |
 | 3 | O errante continua mais simples que o Rubro (sem cauda, sem sopro no chão, sem crânio)? | Continua. É visita de 4 dias, e a ficha permite mudar depois. |
-| 4 | Feras, orcs e criaturas devem brigar entre si? | Por enquanto não, como hoje. É uma palavra na tabela de lados quando quiser testar. |
+| 4 | Feras, orcs e criaturas devem brigar entre si? | **Sim (decisão dele, contra a recomendação).** Ver 3.14. |
 | 5 | A dificuldade Desafiadora deve deixar os golpes inimigos mais fortes? | Não. Continua mudando quantos vêm e com que frequência, que o jogador enxerga melhor. |
