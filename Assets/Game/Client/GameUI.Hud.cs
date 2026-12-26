@@ -756,10 +756,21 @@ namespace Hearth.Client
         /// <summary>The town window at a tab (also used by capture tests).</summary>
         public void SelectTab(string tab) => OpenWindow("cidade", tab);
 
+        /// <summary>A rolagem a repor na janela refeita (até repor, a janela marca 0), e de que janela e aba ela é.</summary>
+        Vector2? _scrollPending;
+        string _scrollOf;
+        int _scrollTurn;
+
         void RenderWindow()
         {
             if (!WindowOpen) return;
-            Vector2 scroll = _windowBody.scrollOffset;
+            // Refeita de novo antes de a rolagem voltar, vale a que ainda ia ser reposta (senão a lista pulava
+            // para o topo). Outra janela ou outra aba começa do topo.
+            string here = _windowKind + "|" + _windowTab;
+            Vector2 scroll = here != _scrollOf ? Vector2.zero : _scrollPending ?? _windowBody.scrollOffset;
+            _scrollOf = here;
+            _scrollPending = scroll;
+            int turn = ++_scrollTurn;
             _windowBody.Clear();
             _windowTabs.Clear();
             _windowFoot.Clear();
@@ -878,8 +889,19 @@ namespace Hearth.Client
             }
             _windowTabs.style.display = _windowTabs.childCount > 0 ? DisplayStyle.Flex : DisplayStyle.None;
             _windowFoot.style.display = _windowFoot.childCount > 0 ? DisplayStyle.Flex : DisplayStyle.None;
-            // Layout runs after this, so restore the scroll once the new content is measured.
-            _windowBody.schedule.Execute(() => _windowBody.scrollOffset = scroll);
+            // Layout runs after this, so restore the scroll once the new content is measured (e de novo um
+            // passo depois: na primeira vez um conteúdo grande pode ainda não ter altura).
+            _windowBody.schedule.Execute(() =>
+            {
+                if (turn != _scrollTurn) return;
+                _windowBody.scrollOffset = scroll;
+                _windowBody.schedule.Execute(() =>
+                {
+                    if (turn != _scrollTurn) return;
+                    _windowBody.scrollOffset = scroll;
+                    _scrollPending = null;
+                });
+            });
         }
 
         /// <summary>The icon of a window tab, by its name.</summary>
