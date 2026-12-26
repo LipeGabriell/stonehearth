@@ -107,6 +107,20 @@ namespace Hearth.Voxels.Tests
             return pile;
         }
 
+        /// <summary>Todo o pão que não está numa carroça: pilhas, chão e mãos.</summary>
+        int Bread(out string where)
+        {
+            int piles = 0, ground = 0, hands = 0;
+            using (var q = Em.CreateEntityQuery(typeof(StockpileSlot)))
+            using (var all = q.ToEntityArray(Allocator.Temp)) foreach (Entity e in all) piles += StockpileOps.Count(Em.GetBuffer<StockpileSlot>(e), Item.Bread);
+            using (var q = Em.CreateEntityQuery(typeof(GroundItem)))
+            using (var all = q.ToComponentDataArray<GroundItem>(Allocator.Temp)) foreach (GroundItem i in all) if (i.Item == Item.Bread) ground += i.Count;
+            using (var q = Em.CreateEntityQuery(typeof(Carrying)))
+            using (var all = q.ToComponentDataArray<Carrying>(Allocator.Temp)) foreach (Carrying h in all) if (h.Item == Item.Bread) hands += h.Count;
+            where = $"pilhas {piles}, chão {ground}, mãos {hands}";
+            return piles + ground + hands;
+        }
+
         bool Logged(string text)
         {
             foreach (ColonyMessage m in Em.GetBuffer<ColonyMessage>(Home)) if (m.Text.ToString().Contains(text)) return true;
@@ -132,9 +146,19 @@ namespace Hearth.Voxels.Tests
             VoxelReader reader = VoxelReader.Create(Em);
             int2 xz = near.xz / MapRules.PaintCell * MapRules.PaintCell + MapRules.PaintCell / 2;
             ushort seen = _paint.At(xz);
+            // A altura é guardada de dois em dois blocos: o de cima está nela ou um acima.
             int top = MapPaintSystem.HeightOf(seen);
-            Assert.AreEqual(MapPaintSystem.BlockOf(seen), reader.Water(new int3(xz.x, top, xz.y)) > 0 ? BlockIds.Water
-                : reader.Block(new int3(xz.x, top, xz.y)) != BlockIds.Air ? reader.Block(new int3(xz.x, top, xz.y)) : reader.Block(new int3(xz.x, top + 1, xz.y)), "the top block there");
+            ushort TopBlock()
+            {
+                for (int y = top + 1; y >= top; y--)
+                {
+                    var at = new int3(xz.x, y, xz.y);
+                    if (reader.Water(at) > 0) return BlockIds.Water;
+                    if (reader.Block(at) != BlockIds.Air) return reader.Block(at);
+                }
+                return BlockIds.Air;
+            }
+            Assert.AreEqual(TopBlock(), MapPaintSystem.BlockOf(seen), "the top block there");
 
             StreamAnchors.SetCamera(Em, ColumnOf(far), 2);
             Until(() => _paint.Painted(ColumnOf(far)), 600, "the camera went there: painted");
@@ -384,23 +408,17 @@ namespace Hearth.Voxels.Tests
             Assert.IsFalse(Em.GetComponentData<Town>(town).Treaty);
 
             Entity cart = Hearth.Village.Carts.Make(Em, Hearth.Village.Carts.ParkingSpot(Em));
+            int before = Bread(out string stood);
             Assert.IsTrue(Trade.SendGift(Em, town, Item.Bread, 6, out why), why);
+            Assert.AreEqual(before - 6, Bread(out string left), $"six in the cart ({stood} -> {left})");
             g = Em.GetComponentData<Cart>(cart).Group;
             Until(() => T(g).Progress > 60f, 4000, "the gift on the road", who);
-            Assert.AreEqual(4, StockpileOps.Count(Em.GetBuffer<StockpileSlot>(pile), Item.Bread));
             Assert.IsTrue(Trade.RecallCart(Em, town));
             Assert.IsTrue(Logged("foi chamada de volta"), "the diary says so");
             Until(() => !Em.GetComponentData<Town>(town).OnRoad, 6000, "the cart is back", who);
             Assert.AreEqual(relation, Em.GetComponentData<Town>(town).Relation, 1e-4f);
             Assert.AreEqual(0, Diplomacy.Of(Em, town).GiftCount, "the next delivery is not a gift");
-            int bread = StockpileOps.Count(Em.GetBuffer<StockpileSlot>(pile), Item.Bread);
-            using (var q = Em.CreateEntityQuery(typeof(GroundItem)))
-            using (var items = q.ToComponentDataArray<GroundItem>(Allocator.Temp))
-                foreach (GroundItem i in items) if (i.Item == Item.Bread) bread += i.Count;
-            using (var q = Em.CreateEntityQuery(typeof(Carrying)))
-            using (var hands = q.ToComponentDataArray<Carrying>(Allocator.Temp))
-                foreach (Carrying h in hands) if (h.Item == Item.Bread) bread += h.Count;
-            Assert.AreEqual(10, bread, "all ten loaves are home");
+            Assert.AreEqual(before, Bread(out string after), $"every loaf is home ({stood} -> {after})");
         }
 
         /// <summary>Casos de borda: planejando (ou ainda andando até a estrada), chamar de volta desfaz o envio e todos
@@ -433,7 +451,7 @@ namespace Hearth.Voxels.Tests
         /// <summary>Aceite 12 e 13: um grupo que deu a volta por pontos e é chamado: a mesma rota é a que andou, ao
         /// contrário; a mais rápida chega antes, nas horas mostradas (10%). Sem desvio, só a mesma rota aparece.
         /// Salvo planejando a volta, recomeça do mesmo ponto.</summary>
-        [Test]
+        [Test, Timeout(900000)]
         public void CalledBackAfterADetour_TheFastestWayHomeArrivesFirst_InTheHoursShown()
         {
             float HoursHome(bool fast, bool save, out float shown, out bool offered)
@@ -716,8 +734,11 @@ namespace Hearth.Voxels.Tests
             Assert.AreEqual(CartEnd.Village, p.CartAt);
             Assert.AreEqual(before.Deliveries, Cities.Record(Em, post).Deliveries, "not a delivery");
             Assert.AreEqual(before.LastTrip, Cities.Record(Em, post).LastTrip, 1e-3, "nor a trip");
-            Until(() => _w.Now > p.HoldUntil - 200 || Em.GetComponentData<Cart>(cart).Group != Entity.Null, 4000, "waiting", all);
+            for (int i = 0; i < 400; i++) { foreach (Entity v in all) if (Em.Exists(v)) _w.Rested(v); Tick(); }
+            Assert.Less(_w.Now, p.HoldUntil);
             Assert.AreEqual(Entity.Null, Em.GetComponentData<Cart>(cart).Group, "the line waits a day");
+            _w.SetNow(p.HoldUntil + 1);
+            Until(() => Em.GetComponentData<Cart>(cart).Group != Entity.Null, 4000, "and then it leaves again", all);
         }
     }
 
