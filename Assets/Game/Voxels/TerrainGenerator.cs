@@ -1348,6 +1348,18 @@ namespace Hearth.Voxels
             humidity = noise.snoise(p * 0.0011f + seedOffset * 0.53f + 53.9f) * 0.5f + 0.5f;
         }
 
+        /// <summary>The climate of a column whose ground is this high: the fields, a little noise (jitter)
+        /// and the plan's push (BASE-4: inside the cradle nothing is cold or desert).</summary>
+        public static void ClimateAt(float2 p, int surface, float jitter, in TerrainContext ctx, out float temperature, out float humidity, out bool cradle)
+        {
+            Climate(p, math.max(0, surface), ctx.SeedOffset, out temperature, out humidity);
+            temperature += jitter;
+            humidity += jitter;
+            cradle = false;
+            if (ctx.Map.Plan.IsCreated && ctx.Map.Plan.Length > 0)
+                PlanPush.PushClimate(p, ctx.Map.Plan, ref temperature, ref humidity, out cradle);
+        }
+
         /// <summary>One column. Without a feature-site table in the context, sites are computed on
         /// the spot: fine for a few columns, slow in bulk.</summary>
         public static TerrainColumn Column(int x, int z, in TerrainContext ctx)
@@ -1364,13 +1376,7 @@ namespace Hearth.Voxels
             // Climate fields vary over hundreds of voxels; a little fine noise breaks up the
             // borders so biomes meet along a ragged edge instead of a smooth curve.
             float jitter = noise.snoise(p * 0.06f + seedOffset * 3.1f) * 0.025f;
-            Climate(p, math.max(0, surface), seedOffset, out float temperature, out float humidity);
-            temperature += jitter;
-            humidity += jitter;
-            // BASE-4: the plan's places push both fields; inside the cradle nothing is cold or desert.
-            bool cradle = false;
-            if (ctx.Map.Plan.IsCreated && ctx.Map.Plan.Length > 0)
-                PlanPush.PushClimate(p, ctx.Map.Plan, ref temperature, ref humidity, out cradle);
+            ClimateAt(p, surface, jitter, ctx, out float temperature, out float humidity, out bool cradle);
 
             Biome biome = cradle ? Biome.Temperate
                 : temperature < 0.24f ? Biome.Cold

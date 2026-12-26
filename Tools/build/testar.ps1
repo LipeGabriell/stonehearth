@@ -59,6 +59,8 @@ $Cases = switch ($Grupo) {
         'WorldPlanTests'
         # Garantias (22/12): todo objetivo possivel em toda semente, tamanho e relevo.
         'WorldGuaranteesTests'
+        # 26/12: vizinhancas proibidas, agua e as pranchas.
+        'WorldSenseTests'
         # H4-1: a camada profunda gerada.
         'DeepCaveGenerationTests'
         # H4-5: a floresta ancestral gerada.
