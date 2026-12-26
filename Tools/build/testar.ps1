@@ -44,6 +44,7 @@ $Cases = switch ($Grupo) {
     # BASE-5: o combate por fichas. A regua (contas antigas, cenas de ouro), as fichas, a conta unica, os golpes.
     'combate' {
         'FichasTests'
+        'CombatMathTests'
         'LegacyCombatTests'
         'OuroDeCombateTests'
         'LutaDeHojePerformanceTests'
