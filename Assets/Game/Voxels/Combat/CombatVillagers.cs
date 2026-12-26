@@ -29,7 +29,6 @@ namespace Hearth.Fighting
             bool trade = Professions.Fights(who.Profession), druid = !trade && Druids.Fights(em, v), militia = !trade && !druid && Militia.Fights(em, v);
             CombatNumbers n = CombatNumbers.Plain(0f, 0f, Druids.DefenseOf(em, v, who.Profession, gear));
             n.Traits = CombatTraits.Person | (who.Retired ? CombatTraits.Retired : 0);
-            n.TradeAttack = Combat.Attack(who.Profession, who.IronSword);
             if (trade || druid)
             {
                 n.Attack = Combat.AttackOf(em, v, who.Profession, who.IronSword);
@@ -43,7 +42,7 @@ namespace Hearth.Fighting
             }
             else if (who.Profession == Profession.Trapper)
             {
-                n.Attack = n.TradeAttack = SwampCreatureRules.HunterAttack;
+                n.Attack = SwampCreatureRules.HunterAttack;
                 n.Traits |= CombatTraits.Hunter;
             }
             else n.Traits |= CombatTraits.Civilian;
@@ -52,6 +51,7 @@ namespace Hearth.Fighting
             n.Points = who.Stats.MaxHealth * CombatMath.PointsPerStamina * n.FormFactor;
             n.WeaponFactor = Pieces.GearFactor(em, v, weapon: true);
             n.ArmorFactor = Pieces.GearFactor(em, v, weapon: false);
+            n.Ammo = Combat.ArrowBonus(who.Profession, gear);
             n.Oil = Alchemy.AttackBonus(em, v, living: true);
             n.Stoneskin = Alchemy.DefenseBonus(em, v);
             n.Scar = VillagerTraits.DefenseBonus(who);

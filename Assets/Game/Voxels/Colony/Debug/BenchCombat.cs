@@ -370,7 +370,7 @@ namespace Hearth.Fighting
             }
             BlowResult r = CombatMath.Resolve(who, to, blow);
             var sb = new StringBuilder($"{from} em {into}: {with}\n");
-            sb.Append($"  ataque: base {N(who.Attack)}{(who.AttackStep != 0f ? $" + degrau {N(who.AttackStep)}" : "")}, × qualidade {N(who.WeaponFactor)}, + contra orcs {N(who.AttackOnOrcs)}, + óleo {N(who.Oil)}, + estados {N(who.AttackPlus)} × {N(who.AttackTimes)} = {N(r.Attack)}\n");
+            sb.Append($"  ataque: base {N(who.Attack)}{(who.AttackStep != 0f ? $" + degrau {N(who.AttackStep)}" : "")}, × qualidade {N(who.WeaponFactor)}, + flecha {N(who.Ammo)}, + contra orcs {N(who.AttackOnOrcs)}, + óleo {N(who.Oil)}, + estados {N(who.AttackPlus)} × {N(who.AttackTimes)} = {N(r.Attack)}\n");
             sb.Append($"  defesa: base {N(to.Defense)}, × qualidade {N(to.ArmorFactor)}, + cicatriz {N(to.Scar)}, + pele de pedra {N(to.Stoneskin)}, + estados {N(to.DefensePlus)} × {N(to.DefenseTimes)} = {N(r.Defense)}\n");
             sb.Append(blow.Share > 0f ? $"  dano: {N(blow.Share * 100f)}% da vida" : $"  dano: {N(r.Attack)} × 2 ÷ (1 + {N(r.Defense)}) = {N(CombatMath.PerSecond(r.Attack, r.Defense))} por segundo, × peso {N(blow.Weight)}");
             sb.Append($", × \"Defender-se\" {N(to.Exposure)}, × resistência {N(to.Resist[(int)blow.Element])}\n");
