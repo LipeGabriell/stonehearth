@@ -110,7 +110,7 @@ namespace Hearth.Village
         public double PromiseFrom, PromiseUntil;
         /// <summary>Vila segura: alguém morreu ou foi levado no prazo.</summary>
         public bool PromiseLost;
-        /// <summary>Obra de orgulho: monumentos e santuários prontos no começo.</summary>
+        /// <summary>Obra de orgulho: monumentos prontos no começo.</summary>
         public int PromiseBase;
         /// <summary>A última promessa e se foi cumprida (para o painel).</summary>
         public Pledge LastPromise;
@@ -490,7 +490,7 @@ namespace Hearth.Village
             Pledge.Table => $"comida para {GovernmentRules.PromiseFoodDays:0} dias, {GovernmentRules.PromiseFoodKinds} tipos",
             Pledge.Safety => "ninguém morto nem levado",
             Pledge.Party => "uma festa feita",
-            Pledge.Pride => "um monumento ou santuário pronto",
+            Pledge.Pride => "um monumento pronto",
             Pledge.Gear => "nenhum ofício sem ferramenta e ninguém no frio sem casaco",
             _ => "",
         };
