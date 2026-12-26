@@ -45,6 +45,8 @@ $Cases = switch ($Grupo) {
     'combate' {
         'FichasTests'
         'CombatMathTests'
+        'CombateTests'
+        'CombatePerformanceTests'
         'LegacyCombatTests'
         'OuroDeCombateTests'
         'LutaDeHojePerformanceTests'
