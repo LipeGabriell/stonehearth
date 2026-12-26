@@ -847,7 +847,7 @@ namespace Hearth.Village
         public static int Posted { get; private set; }
 
         /// <summary>Uma linha só do diário, sem cartão: quem avisa na tela é um alerta com botão.</summary>
-        public static void PostQuiet(EntityManager em, string text, MessageKind kind, int3 at)
+        public static void PostQuiet(EntityManager em, string text, MessageKind kind, int3? at = null)
         {
             int before = Posted;
             Post(em, text, kind, at);

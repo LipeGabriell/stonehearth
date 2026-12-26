@@ -283,7 +283,7 @@ namespace Hearth.Village
             town.RequestReward = Reward(town.RequestItem, town.RequestCount, true);
             town.RequestUntil = now + WorldTime.DayLength * 2;
             em.SetComponentData(best, town);
-            ColonyLog.Post(em, $"{town.Name} pede 4 {ItemCatalog.Name(town.RequestItem).ToLowerInvariant()} por {town.RequestReward} moedas.", MessageKind.Trade);
+            ColonyLog.Post(em, $"{town.Name} pede {ItemCatalog.CountName(town.RequestItem, 4)} por {town.RequestReward} moedas.", MessageKind.Trade);
         }
 
         /// <summary>The Craft path: the strongbox earns 2% a day (paid once a day).</summary>

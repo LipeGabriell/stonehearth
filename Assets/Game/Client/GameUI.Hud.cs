@@ -663,7 +663,7 @@ namespace Hearth.Client
             if (tab != "") _windowTab = tab;
             else if (changed) _windowTab = kind switch { "cidade" => "Geral", "oficina" => "Receitas", "moradores" => "Lista", _ => "" };
             _window.style.display = DisplayStyle.Flex;
-            _window.style.width = kind switch { "postos" => 1400, "fundar" => 900, "moradores" => 1200, "oficina" => 1330, "ficha" => 1120, "caixa" => 420, "barraca" => 420, "cama" => 460, "maquina" => 460, "armazem" => 520, "cercado" => 820, "animal" => 420, "vila" => 420, "arvore" => 400, "obra" => 460, "casa" => 460, "escada" => 360, "instalar" => 430, "chao" => 360, "moita" => 380, "rocha" => 400, "campo" => 460, "selvagem" => 460, "acampamento" => 440, "fogueira" => 460, "dragao" => 520, _ => 900 };
+            _window.style.width = kind switch { "postos" => 1400, "fundar" => 900, "moradores" => 1176, "cidade" => 1176, "oficina" => 1330, "ficha" => 1172, "caixa" => 420, "barraca" => 420, "cama" => 460, "maquina" => 460, "armazem" => 520, "cercado" => 820, "animal" => 420, "vila" => 420, "arvore" => 400, "obra" => 460, "casa" => 460, "escada" => 360, "instalar" => 430, "chao" => 360, "moita" => 380, "rocha" => 400, "campo" => 460, "selvagem" => 460, "acampamento" => 440, "fogueira" => 460, "dragao" => 520, _ => 900 };
             // The sheet shows everything at once (no scrolling): it takes the screen's height.
             // The founding window sits on the left: the marker's spot shows beside it in the world.
             _window.style.left = kind == "obra" ? new Length(12) : kind == "fundar" ? new Length(40) : Length.Percent(50);
@@ -674,7 +674,7 @@ namespace Hearth.Client
             _window.style.maxHeight = Length.Percent(100f * (900f - TopoLivre - BaseLivre) / 900f);
             if (changed) Sounds.Ui("open", 0.35f);
             if (changed) _stuckFresh = false;
-            if (changed) _capitalView = false;
+            if (changed) ResetTownWindow();
             if (changed) _kept.Clear();
             RenderWindow();
         }
@@ -692,6 +692,7 @@ namespace Hearth.Client
             {
                 _window.style.display = DisplayStyle.None;
                 _windowKind = "";
+                TuckBehindWindow();
                 Sounds.Ui("close", 0.35f);
                 closed = true;
             }
@@ -813,25 +814,10 @@ namespace Hearth.Client
                     WorkshopWindow(); // GameUI.Workshop.cs
                     break;
                 default:
-                    // O que a barra chama por nome próprio abre com esse nome; o resto diz de que lugar é.
-                    Entity place = Settlements.Watched(Em);
-                    bool satellite = place != Colony.Ensure(Em);
-                    if (!satellite) _capitalView = false;
-                    _windowTitle.text = _windowTab is "Vizinhos" or "Diário" ? _windowTab : satellite && !_capitalView ? Settlements.Name(Em, place) : "Cidade";
-                    if (_windowTab != "Travando") _stuckFresh = false; // back on the tab: worked out again at once
-                    Tabs(new[] { "Geral", "Travando", "Estoque", "Metas", "Diário", "Vizinhos", "Mapa" });
-                    switch (_windowTab)
-                    {
-                        case "Travando": StuckTab(); break;
-                        case "Estoque": StockTab(); break;
-                        case "Metas": GoalsTab(); break;
-                        case "Diário": DiaryTab(); break;
-                        case "Vizinhos": TownsTab(); break;
-                        case "Mapa": MapTab(); break;
-                        default: OverviewTab(); break;
-                    }
+                    TownWindow(); // GameUI.Town.cs
                     break;
             }
+            PaintHead(); // GameUI.Janela.cs
             _windowTabs.style.display = _windowTabs.childCount > 0 ? DisplayStyle.Flex : DisplayStyle.None;
             _windowFoot.style.display = _windowFoot.childCount > 0 ? DisplayStyle.Flex : DisplayStyle.None;
             // Layout runs after this, so restore the scroll once the new content is measured (e de novo um
@@ -840,6 +826,7 @@ namespace Hearth.Client
             {
                 if (turn != _scrollTurn) return;
                 _windowBody.scrollOffset = scroll;
+                TuckBehindWindow();
                 RestoreInnerScrolls(last: false);
                 _windowBody.schedule.Execute(() =>
                 {
@@ -1072,30 +1059,23 @@ namespace Hearth.Client
             for (int need = 0; need < 2; need++)
             {
                 int n = need;
-                var row = Cozy.Row(4);
-                row.style.alignItems = Align.Center;
-                row.style.marginBottom = 3;
-                Label title = own
-                    ? Cozy.Text(n == 0 ? "Comer com fome de:" : "Dormir com cansaço de:", 11f, Cozy.Ink)
-                    : Cozy.Text(n == 0 ? "Para de trabalhar para comer com fome de:" : "Para de trabalhar para dormir com cansaço de:", 12f, Cozy.Ink);
-                title.style.width = own ? 130 : 290;
-                row.style.flexWrap = Wrap.Wrap;
-                row.Add(title);
                 float[] choices = n == 0 ? NeedsPolicy.Choices : NeedsPolicy.SleepChoices;
                 float current = n == 0 ? (own && mine.EatBelow > 0f ? mine.EatBelow : village.EatBelow) : (own && mine.SleepBelow > 0f ? mine.SleepBelow : village.SleepBelow);
-                if (own)
+                bool follows = own && (n == 0 ? mine.EatBelow <= 0f : mine.SleepBelow <= 0f);
+                box.Add(Cozy.Txt(n == 0 ? "Para o trabalho para comer com fome de" : "Para o trabalho para dormir com cansaço de", 15f, Cozy.Creme, wrap: true));
+                var row = Cozy.Row(0);
+                row.style.flexWrap = Wrap.Wrap;
+                row.style.marginTop = 5;
+                row.style.marginBottom = 9;
+                void Choice(string label, bool on, float value)
                 {
-                    bool follows = n == 0 ? mine.EatBelow <= 0f : mine.SleepBelow <= 0f;
-                    Button vila = Cozy.Button("como a vila", () => SetPolicy(villager, n, 0f), follows ? Cozy.Sage : Cozy.CreamDark, 11f);
-                    row.Add(vila);
+                    VisualElement f = Cozy.Filtro(label, on, () => SetPolicy(villager, n, value), familia: Cozy.Familia.Cidade, altura: 32f, tamanho: 14f);
+                    f.name = (n == 0 ? "comer-" : "dormir-") + label;
+                    f.style.marginBottom = 4;
+                    row.Add(f);
                 }
-                for (int i = 0; i < choices.Length; i++)
-                {
-                    float value = choices[i];
-                    bool on = Mathf.Abs(current - value) < 0.001f && !(own && (n == 0 ? mine.EatBelow <= 0f : mine.SleepBelow <= 0f));
-                    if (!own) on = Mathf.Abs(current - value) < 0.001f;
-                    row.Add(Cozy.Button(NeedsPolicy.ChoiceName(i), () => SetPolicy(villager, n, value), on ? Cozy.Honey : Cozy.CreamDark, 11f));
-                }
+                if (own) Choice("Como a vila", follows, 0f);
+                for (int i = 0; i < choices.Length; i++) Choice(Capital(NeedsPolicy.ChoiceName(i)), !follows && Mathf.Abs(current - choices[i]) < 0.001f, choices[i]);
                 box.Add(row);
             }
             return box;
@@ -1116,88 +1096,6 @@ namespace Hearth.Client
                 NeedsPolicy.Set(Em, p);
             }
             RenderWindow();
-        }
-
-        /// <summary>Kinds of message the diary hides, one bit per MessageKind.</summary>
-        int _diaryHidden;
-
-        void DiaryTab()
-        {
-            // Filters: one chip per kind, coloured when shown.
-            var filters = Cozy.Row(4);
-            filters.style.flexWrap = Wrap.Wrap;
-            filters.style.marginBottom = 6;
-            for (int k = 0; k < MessageKinds.Count; k++)
-            {
-                int bit = 1 << k;
-                bool shown = (_diaryHidden & bit) == 0;
-                (string _, Color colour) = KindLook((MessageKind)k);
-                Button chip = Cozy.Button(MessageKinds.Name((MessageKind)k), () => { _diaryHidden ^= bit; RenderWindow(); },
-                    shown ? colour : Cozy.CreamDark, 11f);
-                chip.style.opacity = shown ? 1f : 0.6f;
-                filters.Add(chip);
-            }
-            Add(filters);
-
-            DynamicBuffer<ColonyMessage> log = Em.GetBuffer<ColonyMessage>(Colony.Ensure(Em));
-            var byDay = new Dictionary<int, List<ColonyMessage>>();
-            var days = new List<int>();
-            int listed = 0;
-            for (int i = 0; i < log.Length; i++)
-            {
-                ColonyMessage message = log[i];
-                if ((_diaryHidden & (1 << (int)message.Kind)) != 0) continue;
-                listed++;
-                int day = new WorldTime { Seconds = message.Time }.Day;
-                if (!byDay.TryGetValue(day, out List<ColonyMessage> entries))
-                {
-                    entries = new List<ColonyMessage>();
-                    byDay.Add(day, entries);
-                    days.Add(day);
-                }
-                entries.Add(message);
-            }
-            days.Sort((a, b) => b.CompareTo(a));
-            int today = Em.GetComponentData<WorldTime>(Colony.Ensure(Em)).Day;
-            foreach (int day in days)
-            {
-                List<ColonyMessage> entries = byDay[day];
-                var dayTime = new WorldTime { Seconds = (day - 1) * WorldTime.DayLength };
-                var card = Cozy.Panel(Cozy.Column(), 10f);
-                card.style.marginBottom = 8;
-                var heading = Cozy.Row(2);
-                heading.style.alignItems = Align.Center;
-                heading.style.marginBottom = 5;
-                string dayTitle = day == today ? $"Hoje · dia {day}" : $"Dia {day}";
-                heading.Add(Cozy.Text($"{dayTitle} · {WorldTime.SeasonName(dayTime.Season)}", 15f, Cozy.WoodDark, bold: true));
-                heading.Add(Cozy.Grow());
-                heading.Add(Cozy.Chip($"{entries.Count} {(entries.Count == 1 ? "registro" : "registros")}", Cozy.ChipKind.Plain));
-                card.Add(heading);
-
-                for (int i = entries.Count - 1; i >= 0; i--)
-                {
-                    ColonyMessage message = entries[i];
-                    (string icon, Color colour) = KindLook(message.Kind);
-                    var row = Cozy.Row(6);
-                    row.style.alignItems = Align.FlexStart;
-                    row.style.marginBottom = i > 0 ? 4 : 0;
-                    row.Add(Cozy.Icon(icon, colour, 16f));
-                    WorldTime happened = new WorldTime { Seconds = message.Time };
-                    int minute = (int)((happened.Hour - (int)happened.Hour) * 60f) / 10 * 10;
-                    Label when = Cozy.Text($"{(int)happened.Hour:00}:{minute:00}", 11f, Cozy.InkSoft);
-                    when.style.width = 42;
-                    row.Add(when);
-                    var text = Cozy.Text(message.Text.ToString(), 13f, Cozy.Ink);
-                    text.style.whiteSpace = WhiteSpace.Normal;
-                    text.style.flexGrow = 1;
-                    text.style.flexShrink = 1;
-                    row.Add(text);
-                    if (HasPlace(message)) row.Add(Cozy.Button("Ver", () => GoTo(message), Cozy.CreamDark, 10f));
-                    card.Add(row);
-                }
-                Add(card);
-            }
-            if (listed == 0) Add(Cozy.Text(log.Length == 0 ? "Nada ainda." : "Nada nestas categorias.", 12f, Cozy.InkSoft));
         }
 
         void MapTab()
@@ -1593,6 +1491,7 @@ namespace Hearth.Client
             RefreshCartBarriers();
             VencerAlertas();
             RefreshRuinAlerts(); // F-016
+            TuckBehindWindow(); // GameUI.Janela.cs
             // Windows rebuild less often than the frame, so clicks land on what was drawn.
             _windowAge += 1;
             // (Not while something is typed in it: the box would be made anew and lose the keyboard.)
@@ -1894,7 +1793,7 @@ namespace Hearth.Client
             for (int i = log.Length - Mathf.Min(log.Length, ColonyLog.Posted - _lastPosted); i < log.Length; i++)
             {
                 ColonyMessage message = log[i];
-                if (message.Quiet) continue; // um alerta já mostra isto, com o botão
+                if (message.Quiet || message.PauseOnArrival) continue; // um alerta já mostra isto: o mesmo fato não sai nos dois lados
                 (string icon, Color colour) = KindLook(message.Kind);
                 var card = Cozy.Panel(Cozy.Row(4), 8f);
                 card.style.marginBottom = 4;

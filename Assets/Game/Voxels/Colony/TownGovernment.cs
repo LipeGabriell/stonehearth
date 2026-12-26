@@ -52,8 +52,8 @@ namespace Hearth.Village
         /// <summary>H3-3: o que a ação abre, com o custo e o intervalo.</summary>
         public static string ActionDetail(TownGovernment government) => government switch
         {
-            TownGovernment.Kingdom => $"um decreto por {GovernmentRules.DecreeDays:0} dias, {GovernmentRules.DecreeGapDays:0} dias entre um e outro; o governante é para a vida toda e o filho herda",
-            TownGovernment.Republic => $"assembleia a cada {GovernmentRules.AssemblyEveryDays:0} dias: promessa de {GovernmentRules.PromiseDays:0} dias, ±{GovernmentRules.PromiseMood} de humor; reeleição a cada {GovernmentRules.ReelectEveryDays:0} dias",
+            TownGovernment.Kingdom => $"dura {GovernmentRules.DecreeDays:0} dias, {GovernmentRules.DecreeGapDays:0} dias entre um e outro; o governante é para a vida toda e o filho herda",
+            TownGovernment.Republic => $"a cada {GovernmentRules.AssemblyEveryDays:0} dias: promessa de {GovernmentRules.PromiseDays:0} dias, ±{GovernmentRules.PromiseMood} de ânimo; reeleição a cada {GovernmentRules.ReelectEveryDays:0} dias",
             TownGovernment.Federation => $"até {GovernmentRules.MostContracts} contratos com vilas cordiais: {GovernmentRules.ContractDeliveries} entregas a cada {GovernmentRules.ContractEveryDays:0} dias, preço +{(GovernmentRules.ContractPremium - 1f) * 100f:0}% travado",
             TownGovernment.FrontierCouncil => $"+{GovernmentRules.CouncilDecisions} decisão por despacho, oficinas nos lotes, imposto {GovernmentRules.CouncilTaxPerAdultDay} por adulto",
             _ => "",
