@@ -46,7 +46,7 @@ namespace Hearth.Voxels.Geo
             NativeArray<float> d = deep;
             // O meio fica no seco: a árvore-mãe e o coração do pântano nascem nele.
             for (int i = 0; i < n; i++) d[i] = inside(i) && w.Water[i] <= w.Height[i] ? 1e6f : 0f;
-            ClimateJob.Spread(d, w.Size, w.Cell);
+            SpreadJob.Run(d, w.Size, w.Cell);
             int best = 0;
             for (int i = 0; i < n; i++) if (d[i] > d[best]) best = i;
             shape = default;
@@ -81,7 +81,7 @@ namespace Hearth.Voxels.Geo
             using var deep = new NativeArray<float>(n, Allocator.TempJob);
             NativeArray<float> d = deep;
             for (int i = 0; i < n; i++) d[i] = w.Biome[i] == (byte)GeoBiome.Desert && w.Place[i] == 0 && w.Water[i] <= w.Height[i] ? 1e6f : 0f;
-            ClimateJob.Spread(d, w.Size, w.Cell);
+            SpreadJob.Run(d, w.Size, w.Cell);
             int best = -1;
             float most = 0f;
             for (int i = 0; i < n; i++)

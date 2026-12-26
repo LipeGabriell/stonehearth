@@ -11,6 +11,8 @@ namespace Hearth.Voxels.Geo
     public static class GeoDraft
     {
         public const int Most = 10;
+        /// <summary>Quanto cada parte do último sorteio levou.</summary>
+        public static string Times = "";
 
         public static GeoWorld Make(ulong seed, int side, Allocator allocator, out GeoBlocks blocks, out List<string> lacks, out int tries, int first = 1)
         {
@@ -20,9 +22,13 @@ namespace Hearth.Voxels.Geo
             GeoType type = GeoPlan.TypeOf(seed);
             for (tries = first; ; tries++)
             {
+                var clock = System.Diagnostics.Stopwatch.StartNew();
                 GeoWorld world = GeoWorld.Make(GeoPlan.Draw(seed, side, type, tries - 1), side, allocator);
+                double relief = clock.Elapsed.TotalMilliseconds;
                 GeoBlocks made = GeoBlocks.Bake(world, allocator);
+                double baked = clock.Elapsed.TotalMilliseconds;
                 List<string> now = Lacks(world, made);
+                Times = $"relevo {relief:F0} ({world.Times}), blocos {baked - relief:F0}, conferência {clock.Elapsed.TotalMilliseconds - baked:F0} ms";
                 if (best == null || now.Count < lacks.Count)
                 {
                     best?.Dispose();

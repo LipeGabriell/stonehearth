@@ -130,11 +130,7 @@ namespace Hearth.Voxels.Geo
             }.Schedule().Complete();
             basin.Dispose();
             // O chão sem os platôs acompanha o que os rios cavaram fora deles.
-            for (int i = 0; i < n; i++)
-            {
-                int t = world.Table[i];
-                if (t == 0 || world.Tables[t - 1].Depth(plan, world.Centre(i)) <= 0f) world.Bare[i] = world.Height[i];
-            }
+            new BareJob { Plan = plan, Size = fine, Cell = grid.Cell, Height = world.Height, Table = world.Table, Tables = world.Tables, Bare = world.Bare }.Schedule(n, 512).Complete();
             world.Flow.CopyFrom(grid.Flow);
             world.Down.CopyFrom(grid.Down);
             Mark("água");
@@ -180,6 +176,25 @@ namespace Hearth.Voxels.Geo
 
         static void Rainfall(in GeoPlan plan, GeoGrid grid) =>
             new RainJob { Plan = plan, Size = grid.Size, Cell = grid.Cell, Height = grid.Height, Rain = grid.Rain }.Schedule().Complete();
+    }
+
+    /// <summary>O chão sem os platôs: fora deles, o do mundo pronto.</summary>
+    [BurstCompile]
+    struct BareJob : IJobParallelFor
+    {
+        public GeoPlan Plan;
+        public int Size;
+        public float Cell;
+        [ReadOnly] public NativeArray<float> Height;
+        [ReadOnly] public NativeArray<byte> Table;
+        [ReadOnly] public NativeArray<GeoTable> Tables;
+        public NativeArray<float> Bare;
+
+        public void Execute(int i)
+        {
+            int t = Table[i];
+            if (t == 0 || Tables[t - 1].Depth(Plan, (new float2(i % Size, i / Size) + 0.5f) * Cell) <= 0f) Bare[i] = Height[i];
+        }
     }
 
     /// <summary>O soerguimento, a dureza e o chão de partida, do plano.</summary>

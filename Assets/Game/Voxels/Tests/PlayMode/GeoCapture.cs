@@ -61,7 +61,7 @@ namespace Hearth.Voxels.Tests
             SceneManager.LoadScene("Game");
             for (int i = 0; i < 12000 && !GameBootstrap.Playing; i++) yield return null;
             Assert.IsTrue(GameBootstrap.Playing, "o jogo começou");
-            Debug.Log($"[GeoCapture] mundo {seed} relevo {style}: {WorldMapTimes.Last}");
+            Debug.Log($"[GeoCapture] mundo {seed} relevo {style}: {WorldMapTimes.Last}; {Geo.GeoDraft.Times}");
             GameSettings.ViewDistance = 3;
             GameSettings.Clouds = false;
             Camera cam = Camera.main;

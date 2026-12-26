@@ -86,6 +86,7 @@ namespace Hearth.Voxels.Tests
             foreach (KeyValuePair<string, List<string>> m in missing) report.Append($"  FALTA {m.Key} em {m.Value.Count}: {string.Join(" ", m.Value)}\n");
             foreach (WorldGuarantees.Line line in WorldGuarantees.Table)
                 report.Append($"    {line.Goal} · {line.Name}: mínimo {line.Least(size)}, menor visto {least[(int)line.Need]}\n");
+            if (style == TerrainStyles.Geo) report.Append($"  o último sorteio: {Geo.GeoDraft.Times}\n");
             Debug.Log(report.ToString());
             Assert.AreEqual(0, incomplete, report.ToString());
         }

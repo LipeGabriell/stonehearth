@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using Unity.Burst;
 using Unity.Collections;
 using Unity.Jobs;
 using Unity.Mathematics;
@@ -40,7 +41,7 @@ namespace Hearth.Voxels.Geo
             var list = new List<string>();
             WorldSize size = WorldSizes.OfVoxels((int)w.Plan.Side);
             int n = w.Height.Length;
-            var far = new NativeArray<float>(n, Allocator.Temp);
+            var far = new NativeArray<float>(n, Allocator.TempJob);
             for (int b = 0; b <= (int)LandKind.Massif; b++)
             {
                 bool any = false;
@@ -51,7 +52,7 @@ namespace Hearth.Voxels.Geo
                     far[i] = here ? 0f : 1e6f;
                 }
                 if (!any && b != (int)LandKind.Snow) list.Add($"falta: {(LandKind)b}");
-                ClimateJob.Spread(far, w.Size, w.Cell);
+                SpreadJob.Run(far, w.Size, w.Cell);
                 foreach (WorldSense.Rule rule in WorldSense.Rules)
                 {
                     if ((int)rule.B != b) continue;
@@ -76,7 +77,7 @@ namespace Hearth.Voxels.Geo
                 if (place == GeoPlace.Crater || (place == GeoPlace.Volcano && d >= 0 && w.Place[d] == (byte)GeoPlace.Crater)) over++;
             }
             for (int i = 0; i < n; i++) far[i] = w.Biome[i] != (byte)GeoBiome.Sea && w.Water[i] > w.Height[i] ? 0f : 1e6f;
-            ClimateJob.Spread(far, w.Size, w.Cell);
+            SpreadJob.Run(far, w.Size, w.Cell);
             for (int i = 0; i < n; i++) if (far[i] < SenseRules.DesertWater && Is(w, i, LandKind.Desert)) wet++;
             int lakes = 0;
             for (int i = 0; i < n; i++) if (w.Biome[i] != (byte)GeoBiome.Sea && w.Water[i] > w.Height[i] && w.River[i] <= 0f) lakes++;
@@ -241,31 +242,9 @@ namespace Hearth.Voxels.Geo
         /// sobe e colunas em pé sozinhas; e as contas dele.</summary>
         public static List<string> Problems(in GeoBlocks b, out string counts)
         {
-            int leaks = 0, spikes = 0, falls = 0, rapids = 0, fords = 0, walk = 0, pairs = 0, flat = 0;
-            for (int z = 1; z < b.Side - 1; z++)
-            for (int x = 1; x < b.Side - 1; x++)
-            {
-                int i = x + z * b.Side, g = b.Ground[i], w = b.Water[i];
-                bool wet = w > g;
-                if ((b.Cover[i] & GeoBlocks.Ford) != 0) fords++;
-                int lower = 0;
-                for (int k = 0; k < 4; k++)
-                {
-                    int j = k == 0 ? i + 1 : k == 1 ? i - 1 : k == 2 ? i + b.Side : i - b.Side;
-                    int og = b.Ground[j], ow = b.Water[j], top = math.max(og, ow);
-                    if (wet)
-                    {
-                        if (ow > og) { if (k % 2 == 0 && ow != w) { if (math.abs(ow - w) == 1) rapids++; else falls++; } }
-                        else if (og < w) leaks++;
-                    }
-                    else if (ow <= og)
-                    {
-                        if (g - og > 2) lower++;
-                        if (k % 2 == 0) { pairs++; if (g == og) flat++; else if (math.abs(g - og) <= 2) walk++; }
-                    }
-                }
-                if (!wet && lower == 4 && (b.Cover[i] & GeoBlocks.Stone) == 0) spikes++;
-            }
+            using var found = new NativeArray<int>(8, Allocator.TempJob);
+            new BlockCheckJob { Side = b.Side, Ground = b.Ground, Water = b.Water, Cover = b.Cover, Found = found }.Schedule().Complete();
+            int leaks = found[0], spikes = found[1], falls = found[2], rapids = found[3], fords = found[4], walk = found[5], pairs = found[6], flat = found[7];
             counts = $"plano {100f * flat / math.max(1, pairs):F1}%, degrau a pé {100f * walk / math.max(1, pairs):F1}%, corredeira {rapids}, cachoeira {falls}, vau {fords}";
             var list = new List<string>();
             if (leaks > 0) list.Add($"água vazando: {leaks}");
@@ -305,51 +284,22 @@ namespace Hearth.Voxels.Geo
             var r = new Relief { Near = 99f };
             var seen = new NativeArray<byte>(b.Side * b.Side, Allocator.TempJob);
             new ReachJob { Blocks = b, From = (int2)w.Plan.Cradle, Seen = seen }.Schedule().Complete();
-            int land = 0, got = 0;
-            for (int i = 0; i < seen.Length; i++) if (b.Ground[i] >= WorldMap.SeaLevel) { land++; got += seen[i]; }
-            r.Walked = got * 100 / math.max(1, land);
+            using var found = new NativeArray<int>(2 + w.Tables.Length * TableCheckJob.Fields, Allocator.TempJob);
+            new TableCheckJob { Plan = w.Plan, Side = b.Side, Ground = b.Ground, Water = b.Water, Seen = seen, Tables = w.Tables, Found = found }.Schedule().Complete();
+            r.Walked = (int)(found[1] * 100L / math.max(1, found[0]));
             for (int t = 0; t < w.Tables.Length; t++)
             {
                 GeoTable table = w.Tables[t];
+                int at = 2 + t * TableCheckJob.Fields, up = found[at], high = found[at + 1], width = found[at + 2], drop = found[at + 3];
                 float far = math.distance(table.At, w.Plan.Cradle) / w.Plan.CradleRadius;
                 if (table.Kind == GeoTable.Falls)
                 {
-                    int width = 0, drop = 0;
-                    bool walk = false;
-                    var c = (int2)table.Fall;
-                    for (int z = -26; z <= 26; z++)
-                    for (int x = -26; x <= 26; x++)
-                    {
-                        int2 p = c + new int2(x, z);
-                        if (math.any(p < 1) || math.any(p >= b.Side - 1)) continue;
-                        int i = b.Index(p), most = 0;
-                        walk |= seen[i] != 0 && b.Ground[i] - WorldMap.SeaLevel <= table.Foot + 2;
-                        if (b.Water[i] <= b.Ground[i]) continue;
-                        for (int k = 0; k < 4; k++)
-                        {
-                            int j = k == 0 ? i + 1 : k == 1 ? i - 1 : k == 2 ? i + b.Side : i - b.Side;
-                            if (b.Water[j] > b.Ground[j]) most = math.max(most, b.Water[i] - b.Water[j]);
-                        }
-                        if (most >= FallDrop) { width++; drop = math.max(drop, most); }
-                    }
                     if (width < FallWidth) continue;
                     r.Falls++;
                     far = math.distance(table.Fall, w.Plan.Cradle) / w.Plan.CradleRadius;
-                    if (far < r.Near) { r.Near = far; r.Drop = drop; r.Width = width; r.Walk = walk; }
+                    if (far < r.Near) { r.Near = far; r.Drop = drop; r.Width = width; r.Walk = found[at + 4] != 0; }
                 }
                 r.Tables++;
-                int up = 0, high = 0;
-                int2 at = (int2)table.At;
-                int reach = (int)(math.cmax(table.Radii) * 1.3f);
-                for (int z = -reach; z <= reach; z++)
-                for (int x = -reach; x <= reach; x++)
-                {
-                    int2 p = at + new int2(x, z);
-                    if (math.any(p < 0) || math.any(p >= b.Side)) continue;
-                    int i = b.Index(p);
-                    if (seen[i] != 0 && table.Extra > 0 && b.Ground[i] == WorldMap.SeaLevel + table.Top + table.Extra) high++;
-                    if (seen[i] != 0 && b.Ground[i] == WorldMap.SeaLevel + table.Top && table.Depth(w.Plan, (float2)p + 0.5f) > 0f) up++;
-                }
                 Note?.Invoke($"{table.Kind} a {far:F1} raios {table.Radii} +{table.Extra}: {up} em cima, {high} no segundo");
                 if (up < 400 || (table.Extra > 0 && high < 200)) continue;
                 r.Climbed++;
@@ -414,6 +364,122 @@ namespace Hearth.Voxels.Geo
                     kind[x + z * N] = top;
                 }
                 return h;
+            }
+        }
+    }
+
+    /// <summary>A distância até o zero mais perto, para quem está fora de um trabalho.</summary>
+    [BurstCompile]
+    struct SpreadJob : IJob
+    {
+        public NativeArray<float> Far;
+        public int Size;
+        public float Cell;
+
+        public void Execute() => ClimateJob.Spread(Far, Size, Cell);
+
+        public static void Run(NativeArray<float> far, int size, float cell) => new SpreadJob { Far = far, Size = size, Cell = cell }.Schedule().Complete();
+    }
+
+    /// <summary>A conta dos blocos (GeoSense.Problems): vazamentos, colunas soltas, quedas, corredeiras, vaus e o quanto é plano.</summary>
+    [BurstCompile]
+    struct BlockCheckJob : IJob
+    {
+        public int Side;
+        [ReadOnly] public NativeArray<short> Ground, Water;
+        [ReadOnly] public NativeArray<ushort> Cover;
+        public NativeArray<int> Found;
+
+        public void Execute()
+        {
+            int leaks = 0, spikes = 0, falls = 0, rapids = 0, fords = 0, walk = 0, pairs = 0, flat = 0;
+            for (int z = 1; z < Side - 1; z++)
+            for (int x = 1; x < Side - 1; x++)
+            {
+                int i = x + z * Side, g = Ground[i], w = Water[i];
+                bool wet = w > g;
+                if ((Cover[i] & GeoBlocks.Ford) != 0) fords++;
+                int lower = 0;
+                for (int k = 0; k < 4; k++)
+                {
+                    int j = k == 0 ? i + 1 : k == 1 ? i - 1 : k == 2 ? i + Side : i - Side;
+                    int og = Ground[j], ow = Water[j], top = math.max(og, ow);
+                    if (wet)
+                    {
+                        if (ow > og) { if (k % 2 == 0 && ow != w) { if (math.abs(ow - w) == 1) rapids++; else falls++; } }
+                        else if (og < w) leaks++;
+                    }
+                    else if (ow <= og)
+                    {
+                        if (g - og > 2) lower++;
+                        if (k % 2 == 0) { pairs++; if (g == og) flat++; else if (math.abs(g - og) <= 2) walk++; }
+                    }
+                }
+                if (!wet && lower == 4 && (Cover[i] & GeoBlocks.Stone) == 0) spikes++;
+            }
+            Found[0] = leaks; Found[1] = spikes; Found[2] = falls; Found[3] = rapids; Found[4] = fords; Found[5] = walk; Found[6] = pairs; Found[7] = flat;
+        }
+    }
+
+    /// <summary>A conta dos platôs e das quedas (GeoSense.Measure): a terra e a parte alcançada e, por platô, as colunas
+    /// alcançadas em cima e no segundo andar, a largura e a altura da queda, e se se chega ao pé dela.</summary>
+    [BurstCompile]
+    struct TableCheckJob : IJob
+    {
+        public const int Fields = 5;
+
+        public GeoPlan Plan;
+        public int Side;
+        [ReadOnly] public NativeArray<short> Ground, Water;
+        [ReadOnly] public NativeArray<byte> Seen;
+        [ReadOnly] public NativeArray<GeoTable> Tables;
+        public NativeArray<int> Found;
+
+        public void Execute()
+        {
+            int land = 0, got = 0;
+            for (int i = 0; i < Seen.Length; i++) if (Ground[i] >= WorldMap.SeaLevel) { land++; got += Seen[i]; }
+            Found[0] = land;
+            Found[1] = got;
+            for (int t = 0; t < Tables.Length; t++)
+            {
+                GeoTable table = Tables[t];
+                int into = 2 + t * Fields, up = 0, high = 0;
+                var at = (int2)table.At;
+                int reach = (int)(math.cmax(table.Radii) * 1.3f);
+                for (int z = -reach; z <= reach; z++)
+                for (int x = -reach; x <= reach; x++)
+                {
+                    int2 p = at + new int2(x, z);
+                    if (math.any(p < 0) || math.any(p >= Side)) continue;
+                    int i = p.x + p.y * Side, level = Ground[i] - WorldMap.SeaLevel;
+                    if (Seen[i] == 0) continue;
+                    if (table.Extra > 0 && level == table.Top + table.Extra) high++;
+                    if (level == table.Top && table.Depth(Plan, (float2)p + 0.5f) > 0f) up++;
+                }
+                Found[into] = up;
+                Found[into + 1] = high;
+                if (table.Kind != GeoTable.Falls) continue;
+                int width = 0, drop = 0, walk = 0;
+                var c = (int2)table.Fall;
+                for (int z = -26; z <= 26; z++)
+                for (int x = -26; x <= 26; x++)
+                {
+                    int2 p = c + new int2(x, z);
+                    if (math.any(p < 1) || math.any(p >= Side - 1)) continue;
+                    int i = p.x + p.y * Side, most = 0;
+                    if (Seen[i] != 0 && Ground[i] - WorldMap.SeaLevel <= table.Foot + 2) walk = 1;
+                    if (Water[i] <= Ground[i]) continue;
+                    for (int k = 0; k < 4; k++)
+                    {
+                        int j = k == 0 ? i + 1 : k == 1 ? i - 1 : k == 2 ? i + Side : i - Side;
+                        if (Water[j] > Ground[j]) most = math.max(most, Water[i] - Water[j]);
+                    }
+                    if (most >= GeoSense.FallDrop) { width++; drop = math.max(drop, most); }
+                }
+                Found[into + 2] = width;
+                Found[into + 3] = drop;
+                Found[into + 4] = walk;
             }
         }
     }
