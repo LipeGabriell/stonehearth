@@ -1,8 +1,12 @@
 # Testes de regressao em copia isolada. Pode rodar com o projeto aberto no editor.
 [CmdletBinding()]
 param(
-    [ValidateSet('construcao','interface','hud','desempenho','h2','arte','nevoa','mundo','medidas','vulcao','rota','eventos','fogueira','fogueira-telas','mascote','mascote-telas','tudo')]
+    [ValidateSet('construcao','interface','hud','desempenho','h2','arte','nevoa','mundo','medidas','vulcao','rota','eventos','fogueira','fogueira-telas','mascote','mascote-telas','bancada','cena','tudo')]
     [string]$Grupo = 'construcao',
+    # Grupo cena: nome em Tools/cenas (sem .cena), caminho de um .cena, lista separada por virgula, ou 'todas'.
+    [string]$Cena = 'todas',
+    # Grupo cena: para onde copiar capturas e despejos (padrao: Captures/cenas na worktree deste script).
+    [string]$Saida = '',
     # So no h2: 1, 2 ou 3 roda um terco (uns 26 minutos cada, em vez de 80); as tres juntas sao o h2 inteiro.
     [ValidateRange(0,3)][int]$Parte = 0,
     [switch]$Listar
@@ -35,6 +39,10 @@ $Cases = switch ($Grupo) {
         'TravelTests'
         'CartHallTests'
     }
+    # Bancada de depuracao: os comandos (ajuda, sem excecao, chave desligada, marca no save).
+    'bancada' { 'DebugBenchTests' }
+    # Cenas roteirizadas da bancada (Tools/cenas/LEIA-ME.md): capturas e despejos para olhar.
+    'cena' { 'SceneScriptRunner' }
     # H4-6: só o que a lava, o vulcão, o dragão e o Mago tocam (a rodada curta; o h2 inteiro os inclui).
     'vulcao' {
         'WaterSimulationTests'
@@ -266,7 +274,24 @@ foreach ($Folder in 'Assets','Packages','ProjectSettings') {
     robocopy (Join-Path $Repo $Folder) (Join-Path $Copy $Folder) /E /XJ /NFL /NDL /NJH /NJS /NP /XD _Recovery | Out-Null
     if ($LASTEXITCODE -ge 8) { throw "Erro ao copiar $Folder" }
 }
-$Mode = if ($Grupo -in 'interface','hud','arte','nevoa','fogueira-telas','mascote-telas') { 'PlayMode' } else { 'EditMode' }
+$Mode = if ($Grupo -in 'interface','hud','arte','nevoa','fogueira-telas','mascote-telas','cena') { 'PlayMode' } else { 'EditMode' }
+$PriorScene = $env:HEARTH_SCENE
+if ($Grupo -eq 'cena') {
+    # Os roteiros vao junto na copia (ela so leva Assets, Packages e ProjectSettings).
+    $SceneDir = Join-Path $Repo 'Tools\cenas'
+    $Files = if ($Cena -eq 'todas') { Get-ChildItem -LiteralPath $SceneDir -Filter '*.cena' | Sort-Object Name | ForEach-Object { $_.FullName } }
+        else { $Cena.Split(',') | ForEach-Object { $n = $_.Trim(); if (Test-Path -LiteralPath $n) { (Resolve-Path -LiteralPath $n).Path } else { Join-Path $SceneDir ($n -replace '\.cena$','') + '.cena' } } }
+    $Copied = @()
+    New-Item -Path (Join-Path $Copy 'Cenas') -ItemType Directory | Out-Null
+    foreach ($F in $Files) {
+        if (!(Test-Path -LiteralPath $F)) { throw "Roteiro ausente: $F" }
+        $To = Join-Path (Join-Path $Copy 'Cenas') (Split-Path -Leaf $F)
+        Copy-Item -LiteralPath $F -Destination $To
+        $Copied += $To
+    }
+    $env:HEARTH_SCENE = $Copied -join ';'
+    Write-Host "Cenas: $($Copied.Count)"
+}
 $Video = if ($Mode -eq 'PlayMode') { '-force-d3d11' } else { '-nographics' }
 $Result = Join-Path $Copy 'resultado.xml'
 $Log = Join-Path $Copy 'unity.log'
@@ -296,6 +321,15 @@ try {
     }
 } finally {
     $env:HEARTH_CAPTURE_DIR = $PriorCapture
+    $env:HEARTH_SCENE = $PriorScene
+    if ($Grupo -eq 'cena') {
+        # As capturas e os despejos saem da copia (que pode ser apagada) para uma pasta duravel.
+        $Durable = if ($Saida) { $Saida } else { Join-Path $Repo 'Captures\cenas' }
+        New-Item -Path $Durable -ItemType Directory -Force | Out-Null
+        robocopy (Join-Path $Copy 'Capturas') $Durable /E /NFL /NDL /NJH /NJS /NP | Out-Null
+        Copy-Item -LiteralPath $Log -Destination (Join-Path $Durable 'unity.log') -ErrorAction SilentlyContinue
+        Write-Host "Capturas e despejos em $Durable"
+    }
     # A copia do projeto pesa cerca de 1 GB por rodada e ja encheu o disco: ficam so o log, o resultado e as capturas.
     foreach ($Heavy in 'Library','Assets','Packages','ProjectSettings','Temp','obj','Logs','UserSettings') {
         $Path = Join-Path $Copy $Heavy

@@ -1,0 +1,23 @@
+# H4-5: a floresta ancestral, Favor alto, o Druida em forma de urso, um guardião e o espírito.
+mundo semente=12345
+vila aldeoes=8 comida=100
+ver-tudo sim
+hora h=10
+carregar em=floresta raio=6
+esperar carregar
+aldeoes n=2 em=floresta de=sul dist=20 livre=sim
+favor n=80
+camera olhar=floresta distancia=90 giro=30 inclinacao=55
+esperar 5s
+capturar floresta.png
+druida quem=perto forma=urso
+criar tipo=guardiao em=ultimo de=leste dist=6
+criar tipo=espirito
+esperar 5s
+camera olhar=druida distancia=18 giro=30 inclinacao=45
+esperar 2s
+capturar druida.png
+camera olhar=guardiao distancia=22 giro=30 inclinacao=45
+esperar 2s
+capturar guardiao.png
+despejar estado.txt
