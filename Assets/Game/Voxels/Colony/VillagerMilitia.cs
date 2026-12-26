@@ -140,6 +140,20 @@ namespace Hearth.Village
             return true;
         }
 
+        /// <summary>Chegou ao suporte: um pouco para trás na sua célula (Workplaces.RackStandPoint), virado
+        /// para o bloco em frente, que é o que devolve.</summary>
+        int3 AtRack(Entity v, Entity rack)
+        {
+            VillagerBody body = EntityManager.GetComponentData<VillagerBody>(v);
+            int3 facing = Workplaces.Facing(EntityManager, rack, body.Feet);
+            if (math.csum(math.abs(body.Feet.xz - facing.xz)) == 1)
+            {
+                body.Position = Workplaces.RackStandPoint(body.Feet, facing);
+                EntityManager.SetComponentData(v, body);
+            }
+            return facing;
+        }
+
         void DoMilitia(Entity v, VillagerTask task)
         {
             EntityManager em = EntityManager;
@@ -156,6 +170,7 @@ namespace Hearth.Village
                 if (task.Step == 2)
                 {
                     if (!WalkToStation(v, task.Entity, task.Target)) { Fail(v, task.Target, "sem caminho até o suporte"); return; }
+                    task.Target = AtRack(v, task.Entity);
                     Next(v, ref task, 3, 1f);
                     return;
                 }
@@ -172,6 +187,7 @@ namespace Hearth.Village
             {
                 bool walking = rack ? WalkToStation(v, task.Entity, task.Target) : WalkToWork(v, task.Target, includeTarget: true);
                 if (!walking) { Fail(v, task.Target, "sem caminho até as armas"); return; }
+                if (rack) task.Target = AtRack(v, task.Entity);
                 float seconds = task.Index == ArmIndex ? MilitiaRules.PickUpSeconds : MilitiaRules.ReturnSeconds;
                 if (task.Index == ArmIndex && DeepKnowledge.BellRings(em)) seconds *= DeepKnowledge.BellMusterFactor; // H4-1: o sino apressa
                 Next(v, ref task, 1, seconds);

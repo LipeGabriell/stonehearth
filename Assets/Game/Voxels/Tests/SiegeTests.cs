@@ -234,7 +234,7 @@ namespace Hearth.Voxels.Tests
         {
             Wall(8, 2, 5, (ushort)block);
             List<Entity> band = Band(4);
-            AssertGetsIn(band, 9f, 7f, $"bando de 4, muro de {(ushort)block} com 2 de espessura", 120f);
+            AssertGetsIn(band, 9f, 7f, $"bando de 4, muro de {(ushort)block} com 2 de espessura", 45f); // com o escalador e o escavador no trabalho deles
         }
 
         /// <summary>Mais alto que a escada: a base é aberta.</summary>
