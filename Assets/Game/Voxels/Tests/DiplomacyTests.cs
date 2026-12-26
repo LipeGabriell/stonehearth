@@ -378,6 +378,197 @@ namespace Hearth.Voxels.Tests
             }
         }
 
+        static int LogsInPiles(EntityManager em)
+        {
+            int n = 0;
+            using var q = em.CreateEntityQuery(typeof(Stockpile), typeof(StockpileSlot));
+            using var piles = q.ToEntityArray(Allocator.Temp);
+            foreach (Entity p in piles) n += StockpileOps.Count(em.GetBuffer<StockpileSlot>(p), Item.Log);
+            return n;
+        }
+
+        /// <summary>
+        /// Lacuna M-028: na divisão, a parte não some do estoque: alguém da vila deles viaja com a
+        /// carroça, vai e volta à pilha com o que leva na mão e só então a coleta conta (+0,02).
+        /// Salvo no meio da busca e carregado, leva a parte certa, nenhuma tora a mais.
+        /// </summary>
+        [Test, Timeout(600000)]
+        public void TheShare_IsFetchedByTheirCarrier_PileByPile_AlsoAcrossASave()
+        {
+            _w.Village();
+            int3 gate = NaturalAlong(240, 290);
+            Entity town = Town(gate.xz, relation: 0.1f);
+            Em.GetBuffer<HarvestOrder>(Home).Add(new HarvestOrder { Kind = HarvestKind.Tree, Voxel = gate + new int3(10, 0, 10) });
+            Entity pile = StockpileOps.Create(Em, _w.Banner + new int3(-3, 0, 2), new int2(3, 3));
+            StockpileOps.Deposit(Em.GetBuffer<StockpileSlot>(pile), Item.Log, 80);
+            Tick(4);
+            TownDiplomacy d = D(town);
+            d.Complaint = ComplaintState.Share;
+            d.ShareNext = Now;
+            Diplomacy.Set(Em, town, d);
+            int before = LogsInPiles(Em);
+            float relation = T(town).Relation;
+            Assert.IsTrue(Land.Due(Em, town, out Item item, out int due));
+            Assert.AreEqual(Item.Log, item);
+            Land.Daily(Em, town, Now, Difficulty.Normal);
+            Assert.AreEqual(before, LogsInPiles(Em), "nada sai do estoque sem alguém vir");
+            Assert.AreEqual(relation, T(town).Relation, 1e-4f, "nem conta como coleta ainda");
+            Assert.IsTrue(D(town).CollectorPending, "alguém vai sair");
+
+            Entity Collector(EntityManager em)
+            {
+                using var q = em.CreateEntityQuery(typeof(ShareCollector));
+                return q.IsEmpty ? Entity.Null : q.GetSingletonEntity();
+            }
+            bool road = false;
+            for (int i = 0; i < 8000; i++)
+            {
+                Tick();
+                road |= ShareCollectors.Of(Em, town) != Entity.Null && Em.HasComponent<EnvoyTrip>(ShareCollectors.Of(Em, town));
+                Entity c = Collector(Em);
+                if (c != Entity.Null && Em.GetComponentData<ShareCollector>(c).Loaded > 0) break;
+            }
+            Assert.IsTrue(road, "veio pela estrada");
+            Assert.AreEqual(Entity.Null, Envoys.OnTheWay(Em, town), "não é um enviado");
+            Entity who = Collector(Em);
+            Assert.AreNotEqual(Entity.Null, who, "chegou à vila");
+            ShareCollector half = Em.GetComponentData<ShareCollector>(who);
+            Assert.AreEqual(due, half.Due);
+            Assert.Greater(half.Loaded, 0);
+            Assert.Less(half.Loaded, due, "ainda no meio da busca");
+            Assert.AreEqual(before, LogsInPiles(Em) + half.Loaded + Em.GetComponentData<Carrying>(who).Count, "o que saiu da pilha está com ele");
+
+            GameSave.ColonyDto dto = JsonUtility.FromJson<GameSave.ColonyDto>(JsonUtility.ToJson(GameSave.Capture(Em)));
+            using var restored = new TravelWorld("DiplomacyTests.ShareRestored");
+            GameSave.RestoreColony(restored.Em, dto);
+            EntityManager rm = restored.Em;
+            Colony.SetClock(rm, new ColonyClock { FixedDeltaTime = TravelWorld.Dt, TimeScale = 1f });
+            StreamAnchors.SetCamera(rm, restored.Column(restored.Banner.xz), 4);
+            Entity again = Collector(rm);
+            Assert.AreNotEqual(Entity.Null, again, "ele voltou do save");
+            Assert.AreEqual(half.Loaded, rm.GetComponentData<ShareCollector>(again).Loaded, "com o que já tinha na carroça");
+            for (int i = 0; i < 6000 && Collector(rm) != Entity.Null; i++) restored.Tick();
+            Assert.AreEqual(Entity.Null, Collector(rm), "terminou e foi embora");
+            Assert.AreEqual(before - due, LogsInPiles(rm), "levou a parte certa");
+            using (var q = rm.CreateEntityQuery(typeof(Town)))
+                Assert.AreEqual(relation + DiplomacyRules.ShareGain, q.GetSingleton<Town>().Relation, 1e-4f, "e a coleta contou");
+        }
+
+        /// <summary>As toras das pilhas, do chão, da mão e da carroça de quem busca a parte.</summary>
+        static int LogsAnywhere(EntityManager em)
+        {
+            int n = LogsInPiles(em);
+            using (var q = em.CreateEntityQuery(typeof(GroundItem)))
+            using (var all = q.ToComponentDataArray<GroundItem>(Allocator.Temp))
+                foreach (GroundItem g in all) if (g.Item == Item.Log) n += g.Count;
+            using (var q = em.CreateEntityQuery(typeof(Carrying)))
+            using (var all = q.ToComponentDataArray<Carrying>(Allocator.Temp))
+                foreach (Carrying c in all) if (c.Item == Item.Log) n += c.Count;
+            using (var q = em.CreateEntityQuery(typeof(ShareCollector)))
+            using (var all = q.ToComponentDataArray<ShareCollector>(Allocator.Temp))
+                foreach (ShareCollector c in all) if (c.Item == Item.Log) n += c.Loaded;
+            return n;
+        }
+
+        Entity ShareCarrier()
+        {
+            using var q = Em.CreateEntityQuery(typeof(ShareCollector));
+            return q.IsEmpty ? Entity.Null : q.GetSingletonEntity();
+        }
+
+        /// <summary>A divisão marcada com 80 toras na vila, e quem vem buscar no meio do serviço: parte na carroça e parte na mão.</summary>
+        Entity HalfCollectedShare(out Entity town, out Entity who)
+        {
+            _w.Village();
+            int3 gate = NaturalAlong(240, 290);
+            town = Town(gate.xz, relation: 0.1f);
+            Em.GetBuffer<HarvestOrder>(Home).Add(new HarvestOrder { Kind = HarvestKind.Tree, Voxel = gate + new int3(10, 0, 10) });
+            Entity pile = StockpileOps.Create(Em, _w.Banner + new int3(-3, 0, 2), new int2(3, 3));
+            StockpileOps.Deposit(Em.GetBuffer<StockpileSlot>(pile), Item.Log, 80);
+            Tick(4);
+            TownDiplomacy d = D(town);
+            d.Complaint = ComplaintState.Share;
+            d.ShareNext = Now;
+            Diplomacy.Set(Em, town, d);
+            Land.Daily(Em, town, Now, Difficulty.Normal);
+            who = Entity.Null;
+            for (int i = 0; i < 8000; i++)
+            {
+                Tick();
+                who = ShareCarrier();
+                if (who != Entity.Null && Em.GetComponentData<ShareCollector>(who).Loaded > 0 && Em.GetComponentData<Carrying>(who).Count > 0) break;
+            }
+            Assert.AreNotEqual(Entity.Null, who, "chegou");
+            Assert.Greater(Em.GetComponentData<ShareCollector>(who).Loaded, 0, "com parte na carroça");
+            Assert.Greater(Em.GetComponentData<Carrying>(who).Count, 0, "e parte na mão");
+            return pile;
+        }
+
+        /// <summary>
+        /// Lacuna M-028: quem busca a parte morre no meio do serviço. O que estava na carroça e na mão fica no
+        /// chão, nada some nem dobra, a coleta não conta, e o morto não volta: vem outro quando o aprendiz assume, e leva a parte.
+        /// </summary>
+        [Test, Timeout(600000)]
+        public void TheSharesCarrier_KilledHalfway_DropsTheLoad_AndAnotherComesLater()
+        {
+            Entity pile = HalfCollectedShare(out Entity town, out Entity who);
+            int before = LogsAnywhere(Em), piles = LogsInPiles(Em);
+            float relation = T(town).Relation;
+            string name = Em.GetComponentData<Villager>(who).Name.ToString();
+            Defense.KnockDown(Em, who, Now);
+            Assert.AreEqual(before, LogsAnywhere(Em), "nada some nem dobra");
+            Tick(3);
+            Assert.IsFalse(Em.Exists(who), "ele se foi");
+            Assert.AreEqual(before, LogsAnywhere(Em));
+            Assert.AreEqual(piles, LogsInPiles(Em), "o que ele tinha está no chão, não na pilha");
+            Assert.AreEqual(relation, T(town).Relation, 1e-4f, "a coleta não contou");
+            Land.Daily(Em, town, Now, Difficulty.Normal);
+            Assert.IsFalse(D(town).CollectorPending, "ninguém sai antes do prazo");
+
+            // Mais toras chegam à pilha, para haver de novo uma parte inteira a levar.
+            StockpileOps.Deposit(Em.GetBuffer<StockpileSlot>(pile), Item.Log, 40);
+            before += 40;
+            Tick(2);
+            Assert.AreEqual(before, LogsAnywhere(Em));
+            Advance(DiplomacyRules.ShareEveryDays * WorldTime.DayLength);
+            Assert.IsTrue(Land.Due(Em, town, out _, out int due));
+            Land.Daily(Em, town, Now, Difficulty.Normal);
+            Assert.IsTrue(D(town).CollectorPending, "três dias depois, a vila quer mandar outro");
+            Tick(40);
+            Assert.IsTrue(D(town).CollectorPending, "o mercador morto não volta: a vila espera o aprendiz");
+            Assert.AreEqual(Entity.Null, ShareCollectors.Of(Em, town));
+            Advance((DiplomacyRules.ApprenticeDays - DiplomacyRules.ShareEveryDays) * WorldTime.DayLength);
+            Residents.Daily(Em, town, Now);
+            for (int i = 0; i < 8000 && ShareCarrier() == Entity.Null; i++) Tick();
+            Entity next = ShareCarrier();
+            Assert.AreNotEqual(Entity.Null, next, "e chega");
+            Assert.AreNotEqual(name, Em.GetComponentData<Villager>(next).Name.ToString(), "não é o morto");
+            for (int i = 0; i < 6000 && Em.Exists(next); i++) Tick();
+            Assert.IsFalse(Em.Exists(next), "terminou e foi embora");
+            Assert.AreEqual(before - due, LogsAnywhere(Em), "levou a parte e nada mais");
+            Assert.AreEqual(relation + DiplomacyRules.ShareGain, T(town).Relation, 1e-4f, "agora a coleta contou");
+        }
+
+        /// <summary>Lacuna M-028: a divisão acaba com ele no meio do serviço. Larga ali o que tinha e vai embora sem nada; a coleta não conta.</summary>
+        [Test, Timeout(600000)]
+        public void TheShareEndingHalfway_TheCarrierLeavesTheLoad_AndGoesHomeWithNothing()
+        {
+            HalfCollectedShare(out Entity town, out Entity who);
+            int before = LogsAnywhere(Em);
+            float relation = T(town).Relation;
+            TownDiplomacy d = D(town);
+            d.Complaint = ComplaintState.None;
+            Diplomacy.Set(Em, town, d);
+            Tick(2);
+            Assert.AreEqual(before, LogsAnywhere(Em), "nada some nem dobra");
+            Assert.AreEqual(0, Em.GetComponentData<ShareCollector>(who).Loaded, "a carroça vazia");
+            Assert.AreEqual(0, Em.GetComponentData<Carrying>(who).Count, "e as mãos");
+            for (int i = 0; i < 6000 && Em.Exists(who); i++) Tick();
+            Assert.IsFalse(Em.Exists(who), "foi embora");
+            Assert.AreEqual(before, LogsAnywhere(Em), "e as toras ficaram todas");
+            Assert.AreEqual(relation, T(town).Relation, 1e-4f, "sem coleta, a relação não muda");
+        }
+
         Entity WaitForEnvoy(Entity town)
         {
             Entity envoy = Entity.Null;

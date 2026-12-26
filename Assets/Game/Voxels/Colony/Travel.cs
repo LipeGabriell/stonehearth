@@ -113,6 +113,8 @@ namespace Hearth.Village
         public Entity Member;
         public int Slot;
         public TravelStage Stage;
+        /// <summary>Antes de partir: desde quando algo o impede de ir (TravelPacks.HeldBy; 0: nada).</summary>
+        public double HeldSince;
     }
 
     /// <summary>Voxels edited since the last look (filled by VoxelEditSystem): routes over them are checked again.</summary>
@@ -407,6 +409,7 @@ namespace Hearth.Village
             /// <summary>The orc's place in the saved raiders (-1: a villager).</summary>
             public int raider = -1;
             public int slot, stage;
+            public double heldSince;
         }
 
         [Serializable]
@@ -448,6 +451,8 @@ namespace Hearth.Village
             public List<GameSave.V3> via = new List<GameSave.V3>();
             public List<int> viaIndex = new List<int>();
             public bool fastReturn;
+            /// <summary>Lacunas M-003 a M-005: o que os membros ainda vão buscar no estoque antes de partir.</summary>
+            public List<PackSave> packs = new List<PackSave>();
         }
 
         /// <summary>Every travelling group. Orcs are referred to by their place among the raiders as the save lists them.</summary>
@@ -477,6 +482,7 @@ namespace Hearth.Village
                 if (em.HasBuffer<TravelVia>(g))
                     foreach (TravelVia v in em.GetBuffer<TravelVia>(g)) { dto.via.Add(new GameSave.V3(v.Cell)); dto.viaIndex.Add(v.Index); }
                 dto.fastReturn = em.HasComponent<RouteFastReturn>(g);
+                dto.packs = TravelPacks.Capture(em, g);
                 if (em.HasComponent<TravelTent>(g))
                 {
                     TravelTent tent = em.GetComponentData<TravelTent>(g);
@@ -505,7 +511,7 @@ namespace Hearth.Village
                     foreach (CrewJob j in em.GetBuffer<CrewJob>(g)) if (em.Exists(j.Work) && em.HasComponent<RoadWork>(j.Work)) dto.works.Add(em.GetComponentData<RoadWork>(j.Work).Id);
                 foreach (TravelMember m in em.GetBuffer<TravelMember>(g))
                 {
-                    var saved = new MemberSave { slot = m.Slot, stage = (int)m.Stage };
+                    var saved = new MemberSave { slot = m.Slot, stage = (int)m.Stage, heldSince = m.HeldSince };
                     if (em.HasComponent<Villager>(m.Member)) saved.villager = em.GetComponentData<Villager>(m.Member).Id;
                     else saved.raider = raiders.IndexOf(m.Member);
                     if (saved.villager == 0 && saved.raider < 0) continue;
@@ -595,7 +601,7 @@ namespace Hearth.Village
                     Entity e = m.villager > 0 ? ColonyLog.Find(em, m.villager)
                         : m.raider >= 0 && raiders != null && m.raider < raiders.Count ? raiders[m.raider] : Entity.Null;
                     if (e == Entity.Null || !em.Exists(e)) continue;
-                    members.Add(new TravelMember { Member = e, Slot = m.slot, Stage = (TravelStage)m.stage });
+                    members.Add(new TravelMember { Member = e, Slot = m.slot, Stage = (TravelStage)m.stage, HeldSince = m.heldSince });
                 }
                 foreach (TravelMember m in members)
                 {
@@ -604,6 +610,7 @@ namespace Hearth.Village
                 }
                 DynamicBuffer<TravelMember> list = em.GetBuffer<TravelMember>(g);
                 foreach (TravelMember m in members) list.Add(m);
+                TravelPacks.Restore(em, g, dto.packs);
             }
             EnsureEdits(em);
             // Meetings: one owner for both groups, its anchor put down again.
@@ -1042,14 +1049,14 @@ namespace Hearth.Village
                 if (found && t.Faction == TravelFaction.Village && !cart)
                 {
                     int logs = planLogs;
-                    if (logs > 0) TakeWood(members, logs, out why);
+                    if (logs > 0) TakeWood(g, members, logs, out why);
                 }
                 if (why != null)
                 {
                     if (t.Faction == TravelFaction.Village)
                         ColonyLog.Post(em, $"{(cart ? "A carroça" : "O grupo")} para {t.Destination} não partiu: {why}.", MessageKind.Danger, cart ? CartBarrierCell(g, t.From) : t.From);
                     else UnityEngine.Debug.LogWarning($"[Travel] a group ({t.Faction}) for {t.Destination} did not set off: {why}");
-                    Dissolve(g);
+                    Dissolve(g, setOff: false);
                     return why;
                 }
                 DynamicBuffer<TravelStep> route = em.GetBuffer<TravelStep>(g);
@@ -1168,28 +1175,27 @@ namespace Hearth.Village
         /// The logs the ladders on the way take, from the stock of the settlement they leave, carried
         /// by the members (a pile each, by those carrying nothing else). Not enough: no journey, and
         /// how many are missing. (With a cart, H2-2, the logs go on the cart instead.)
+        /// Lacuna M-003: nada sai do estoque aqui; cada um anda até a pilha e pega a sua parte antes
+        /// de ir para a estrada (TravelPacks; o que já está reservado por outro grupo não conta).
         /// </summary>
-        bool TakeWood(IReadOnlyList<Entity> members, int logs, out string why)
+        bool TakeWood(Entity g, IReadOnlyList<Entity> members, int logs, out string why)
         {
             why = null;
             EntityManager em = EntityManager;
-            int stock = 0;
-            using (var q = em.CreateEntityQuery(typeof(Stockpile), typeof(StockpileSlot)))
-            using (var piles = q.ToEntityArray(Allocator.Temp))
-                foreach (Entity p in piles) stock += StockpileOps.Count(em.GetBuffer<StockpileSlot>(p), Item.Log);
+            Entity place = TravelPacks.PlaceOf(em, members[0]);
+            int stock = TravelPacks.Free(em, Item.Log, place);
             if (stock < logs) { why = MissingLogs(logs - stock); return false; }
             int hands = 0;
             foreach (Entity m in members)
                 if (em.HasComponent<Carrying>(m) && em.GetComponentData<Carrying>(m).Count == 0) hands += ItemCatalog.CarryLimit(Item.Log);
             if (hands < logs) { why = $"o grupo não leva as {logs} toras da escada (mãos livres para {hands})"; return false; }
-            if (!Trade.TakeFromStock(em, Item.Log, logs)) { why = MissingLogs(logs); return false; }
             int left = logs;
             foreach (Entity m in members)
             {
                 if (left == 0) break;
                 if (!em.HasComponent<Carrying>(m) || em.GetComponentData<Carrying>(m).Count != 0) continue;
                 int n = math.min(left, ItemCatalog.CarryLimit(Item.Log));
-                em.SetComponentData(m, new Carrying { Item = Item.Log, Count = n });
+                TravelPacks.Add(em, g, m, place, Item.Log, n, PackInto.Hands);
                 left -= n;
             }
             return true;
@@ -1384,10 +1390,29 @@ namespace Hearth.Village
             foreach (TravelMember m in em.GetBuffer<TravelMember>(g))
                 if (!em.HasComponent<KnockedOut>(m.Member)) carried = true;
             bool waiting = false;
+            // Lacunas M-003 a M-005: quem ainda tem o que buscar no estoque vai à pilha antes da estrada.
+            if (em.HasBuffer<TravelPack>(g))
+            {
+                TravelPacks.Forget(em, g);
+                string giveUp = t.Faction == TravelFaction.Village ? TravelPacks.GiveUp(em, g, now) : null;
+                if (giveUp != null)
+                {
+                    ColonyLog.Post(em, $"O grupo para {t.Destination} não partiu: {giveUp}.", MessageKind.Danger, board);
+                    Dissolve(g, setOff: false);
+                    return;
+                }
+            }
             for (int i = 0; i < em.GetBuffer<TravelMember>(g).Length; i++)
             {
                 TravelMember m = em.GetBuffer<TravelMember>(g)[i];
                 if (m.Stage != TravelStage.ToStart) continue;
+                if (TravelPacks.Packing(em, g, m.Member))
+                {
+                    waiting = true;
+                    if (Held(g, i, t, now, board)) return;
+                    if (check) World.GetExistingSystemManaged<VillagerSystem>()?.OrderPack(m.Member);
+                    continue;
+                }
                 // H2-3: os de fora da caravana vizinha não recebem ordem de andar: voltam à estrada direto.
                 if (AtBoard(m.Member, board) || (carried && em.HasComponent<KnockedOut>(m.Member)) || em.HasComponent<NeighbourFolk>(m.Member))
                 {
@@ -1395,6 +1420,7 @@ namespace Hearth.Village
                     continue;
                 }
                 waiting = true;
+                if (Held(g, i, t, now, board)) return;
                 if (check) SendTo(m.Member, board, now);
             }
             if (waiting) { Place(g, t); return; }
@@ -1781,18 +1807,54 @@ namespace Hearth.Village
         }
 
         /// <summary>The group is no more (everyone gone): marks off whoever is left, and away.</summary>
-        void Dissolve(Entity g)
+        /// <summary>
+        /// Alguém do grupo, ainda antes de partir, impedido de ir (de cama com febre, com os orcs, caído):
+        /// conta desde quando e, passado PackRules.GiveUpSeconds, desfaz o grupo com o motivo no diário
+        /// (true) e solta o que ele reservou. Comer e dormir não contam.
+        /// </summary>
+        bool Held(Entity g, int index, in TravelGroup t, double now, int3 board)
+        {
+            EntityManager em = EntityManager;
+            if (t.Faction != TravelFaction.Village || t.Rejoin || em.HasComponent<TravelCart>(g)) return false;
+            TravelMember m = em.GetBuffer<TravelMember>(g)[index];
+            string why = TravelPacks.HeldBy(em, m.Member);
+            double since = why == null ? 0 : m.HeldSince > 0 ? m.HeldSince : now;
+            if (since != m.HeldSince)
+            {
+                m.HeldSince = since;
+                DynamicBuffer<TravelMember> list = em.GetBuffer<TravelMember>(g);
+                list[index] = m;
+            }
+            if (why == null || now - since < PackRules.GiveUpSeconds) return false;
+            ColonyLog.Post(em, $"O grupo para {t.Destination} não partiu: {em.GetComponentData<Villager>(m.Member).Name} {why}.", MessageKind.Danger, board, m.Member);
+            Dissolve(g, setOff: false);
+            return true;
+        }
+
+        /// <param name="setOff">Falso: o grupo desistiu antes de partir (mesmo com alguém já à espera no começo da
+        /// estrada), e o que já tinham buscado fica com quem buscou, no chão, para o estoque.</param>
+        void Dissolve(Entity g, bool setOff = true)
         {
             EntityManager em = EntityManager;
             Drop(g);
             if (em.HasComponent<TravelCart>(g)) CartStops(g);
-            if (em.GetBuffer<TravelStep>(g).Length > 0)
+            if (setOff && em.GetBuffer<TravelStep>(g).Length > 0)
                 Frost.UnpackTent(em, g, em.GetBuffer<TravelStep>(g)[math.clamp((int)em.GetComponentData<TravelGroup>(g).Progress, 0, em.GetBuffer<TravelStep>(g).Length - 1)].Cell); // H4-3
+            else if (em.HasComponent<TravelTent>(g))
+            {
+                // Ainda não partiu: a tenda já buscada fica aos pés de quem a trouxe.
+                Entity carrier = Entity.Null;
+                foreach (TravelMember m in em.GetBuffer<TravelMember>(g))
+                    if (carrier == Entity.Null && em.Exists(m.Member) && em.HasComponent<VillagerBody>(m.Member)) carrier = m.Member;
+                if (carrier != Entity.Null) Frost.UnpackTent(em, g, em.GetComponentData<VillagerBody>(carrier).Feet);
+            }
+            bool expedition = em.GetComponentData<TravelGroup>(g).Errand == TravelErrand.Expedition;
             var left = new List<Entity>();
             foreach (TravelMember m in em.GetBuffer<TravelMember>(g)) left.Add(m.Member);
             foreach (Entity m in left)
             {
                 if (!em.Exists(m)) continue;
+                if (expedition && !setOff) TravelPacks.Unpack(em, m); // não partiu: as provisões voltam
                 if (em.HasComponent<Travelling>(m)) em.RemoveComponent<Travelling>(m);
                 if (em.HasComponent<OnJourney>(m)) em.RemoveComponent<OnJourney>(m);
             }

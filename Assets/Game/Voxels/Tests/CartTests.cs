@@ -625,6 +625,44 @@ namespace Hearth.Voxels.Tests
             Assert.IsTrue(restored.Em.Exists(again.Owner) && restored.Em.HasComponent<Town>(again.Owner), "still the delivery's");
         }
 
+        /// <summary>
+        /// Lacuna M-012: o arreio feito não entra sozinho na carroça; um carregador o leva do estoque
+        /// à carroça parada sem arreio e o põe. Salvo com ele a caminho e carregado, o arreio chega à
+        /// carroça uma vez só.
+        /// </summary>
+        [Test]
+        public void TheHarness_IsCarriedToTheCartBySomeone_AlsoAcrossASave()
+        {
+            _w.Village();
+            Entity pile = StockpileOps.Create(Em, _w.Banner + new int3(-3, 0, 2), new int2(2, 2));
+            Entity cart = Hearth.Village.Carts.Make(Em, Hearth.Village.Carts.ParkingSpot(Em));
+            StockpileOps.Deposit(Em.GetBuffer<StockpileSlot>(pile), Item.Harness, 1);
+            Tick(8);
+            Assert.IsFalse(Em.GetComponentData<Cart>(cart).Harness, "sem ninguém, o arreio não entra sozinho");
+            Entity v = _w.Villager(_w.Banner + new int3(2, 0, 0), Profession.Worker, 75);
+            int id = Em.GetComponentData<Villager>(v).Id;
+            for (int i = 0; i < 1200 && Em.GetComponentData<VillagerTask>(v).Kind != TaskKind.HarnessCart; i++) { _w.Rested(v); Tick(); }
+            Assert.AreEqual(TaskKind.HarnessCart, Em.GetComponentData<VillagerTask>(v).Kind, "um carregador vai levar o arreio");
+            Assert.IsFalse(Em.GetComponentData<Cart>(cart).Harness, "ainda não está na carroça");
+
+            GameSave.ColonyDto dto = JsonUtility.FromJson<GameSave.ColonyDto>(JsonUtility.ToJson(GameSave.Capture(Em)));
+            using var restored = new TravelWorld("CartTests.HarnessRestored");
+            GameSave.RestoreColony(restored.Em, dto);
+            Colony.SetClock(restored.Em, new ColonyClock { FixedDeltaTime = TravelWorld.Dt, TimeScale = 1f });
+            StreamAnchors.SetCamera(restored.Em, restored.Column(restored.Banner.xz), 4);
+            Entity back = Hearth.Village.Carts.All(restored.Em)[0];
+            Entity again = ColonyLog.Find(restored.Em, id);
+            for (int i = 0; i < 3000 && !restored.Em.GetComponentData<Cart>(back).Harness; i++) { restored.Rested(again); restored.Tick(); }
+            Assert.IsTrue(restored.Em.GetComponentData<Cart>(back).Harness, "depois de carregar, o arreio chega à carroça");
+            Assert.AreEqual(CartRules.LoadHarness, Hearth.Village.Carts.Capacity(restored.Em, back), "e ela leva mais");
+            int left = 0;
+            using (var q = restored.Em.CreateEntityQuery(typeof(Stockpile), typeof(StockpileSlot)))
+            using (var piles = q.ToEntityArray(Allocator.Temp))
+                foreach (Entity p in piles) left += StockpileOps.Count(restored.Em.GetBuffer<StockpileSlot>(p), Item.Harness);
+            Carrying hand = restored.Em.GetComponentData<Carrying>(again);
+            Assert.AreEqual(0, left + (hand.Item == Item.Harness ? hand.Count : 0), "um arreio só, e ele foi na carroça");
+        }
+
         // ------------------------------------------------------------------ trilha
 
         /// <summary>

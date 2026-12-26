@@ -148,6 +148,7 @@ namespace Hearth.Village
                 if (f.Who > 0 && em.HasBuffer<TownResident>(f.Town)) Residents.Died(em, f.Town, f.Who - 1, now, null);
                 Diplomacy.NeighbourFell(em, v, f, now);
             }
+            ShareCollectors.DropLoad(em, v); // M-028: o que já tinha buscado fica no chão
             // Some no começo do próximo quadro (TravelSystem): outros ainda podem estar olhando para ele neste.
             em.AddComponent<NeighbourDead>(v);
             em.AddComponentData(v, new KnockedOut { DiesAt = double.MaxValue });

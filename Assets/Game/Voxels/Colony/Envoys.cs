@@ -8,7 +8,7 @@ using Unity.Mathematics;
 namespace Hearth.Village
 {
     /// <summary>O que o enviado vizinho traz (H3-2).</summary>
-    public enum EnvoyKind : byte { None, Complaint, Ultimatum, HelpCall }
+    public enum EnvoyKind : byte { None, Complaint, Ultimatum, HelpCall, Collect }
 
     /// <summary>O que o jogador propõe por emissário (H3-2).</summary>
     public enum Proposal : byte { None, Treaty, Alliance, PayRent, Share, BreakTreaty, Mediate, Contract }
@@ -56,6 +56,7 @@ namespace Hearth.Village
             EnvoyKind.Complaint => "queixa de terra",
             EnvoyKind.Ultimatum => "ultimato",
             EnvoyKind.HelpCall => "pedido de socorro",
+            EnvoyKind.Collect => "buscar a parte da divisão",
             _ => "recado",
         };
 
@@ -99,10 +100,10 @@ namespace Hearth.Village
         {
             using (var q = em.CreateEntityQuery(typeof(EnvoyTrip)))
             using (var all = q.ToEntityArray(Allocator.Temp))
-                foreach (Entity g in all) if (em.GetComponentData<EnvoyTrip>(g).Town == town) return g;
+                foreach (Entity g in all) if (em.GetComponentData<EnvoyTrip>(g).Town == town && em.GetComponentData<EnvoyTrip>(g).Kind != EnvoyKind.Collect) return g;
             using (var q = em.CreateEntityQuery(typeof(Envoy)))
             using (var all = q.ToEntityArray(Allocator.Temp))
-                foreach (Entity v in all) if (em.GetComponentData<Envoy>(v).Town == town) return v;
+                foreach (Entity v in all) if (em.GetComponentData<Envoy>(v).Town == town && em.GetComponentData<Envoy>(v).Kind != EnvoyKind.Collect) return v;
             return Entity.Null;
         }
 
@@ -113,10 +114,13 @@ namespace Hearth.Village
         public static void Dispatch(EntityManager em, Entity town, TravelSystem travel, List<int3> scratch)
         {
             TownDiplomacy d = Diplomacy.Of(em, town);
-            if (d.EnvoyPending == EnvoyKind.None || travel == null) return;
+            if ((d.EnvoyPending == EnvoyKind.None && !d.CollectorPending) || travel == null) return;
             Town t = em.GetComponentData<Town>(town);
             Entity colony = Colony.Ensure(em);
             if (!em.HasComponent<ColonyBanner>(colony)) return;
+            bool collect = d.EnvoyPending == EnvoyKind.None; // M-028: quem busca a parte é o mercador da vila
+            // Sem mercador vivo, a coleta espera o aprendiz assumir (Residents.Daily).
+            if (collect && !TownResident.AnyMerchant(em, town)) return;
             int3 banner = em.GetComponentData<ColonyBanner>(colony).Cell;
             int3 gate = Trade.TownGate(em, t);
             RouteAnswer answer = travel.RouteLater(town, gate, banner, scratch);
@@ -124,9 +128,12 @@ namespace Hearth.Village
             Residents.Ensure(em, town);
             int who = EnvoyIndex(em.GetBuffer<TownResident>(town));
             if (who < 0) who = 0;
+            if (collect) who = math.max(0, TownResident.Next(em.GetBuffer<TownResident>(town)));
             TownResident r = em.GetBuffer<TownResident>(town)[who];
-            EnvoyKind kind = d.EnvoyPending;
-            d.EnvoyPending = EnvoyKind.None;
+            EnvoyKind kind = collect ? EnvoyKind.Collect : d.EnvoyPending;
+            if (collect) d.CollectorPending = false;
+            else d.EnvoyPending = EnvoyKind.None;
+            string news = collect ? $"{r.Name}, de {t.Name}, vem com a carroça buscar a parte da divisão." : $"Um enviado de {t.Name} está a caminho: {KindName(kind)}.";
             Diplomacy.Set(em, town, d);
             if (answer == RouteAnswer.Found)
             {
@@ -134,7 +141,7 @@ namespace Hearth.Village
                 Entity g = travel.SendFromAfar(new List<Entity> { v }, scratch, TravelFaction.Neighbour, TravelErrand.Envoy, "o estandarte");
                 if (g == Entity.Null) { em.DestroyEntity(v); return; }
                 em.AddComponentData(g, new EnvoyTrip { Town = town, Kind = kind });
-                ColonyLog.Post(em, $"Um enviado de {t.Name} está a caminho: {KindName(kind)}.", MessageKind.Trade);
+                ColonyLog.Post(em, news, MessageKind.Trade);
                 return;
             }
             // Sem rota a pé da vila dele: entra a pé pela borda da área, como o mascate.
@@ -142,7 +149,7 @@ namespace Hearth.Village
             Entity envoy = NeighbourCaravans.Spawn(em, town, r.Name.ToString(), start, Profession.Worker, r.Look, false, who + 1);
             em.AddComponentData(envoy, new Envoy { Town = town, Kind = kind, Exit = start });
             em.SetComponentData(envoy, new VillagerTask { Kind = TaskKind.Visit });
-            ColonyLog.Post(em, $"Um enviado de {t.Name} está a caminho: {KindName(kind)}.", MessageKind.Trade, start, envoy);
+            ColonyLog.Post(em, news, MessageKind.Trade, start, envoy);
         }
 
         /// <summary>O grupo do enviado chegou à área da vila: ele sai da estrada ali e anda até o estandarte.</summary>
@@ -426,6 +433,7 @@ namespace Hearth.Village
                 em.DestroyEntity(v);
                 return;
             }
+            if (e.Kind == EnvoyKind.Collect) { DoCollectShare(v, e, task); return; } // M-028
             if (!e.Arrived)
             {
                 // Durante um ataque à vila, espera fora do alcance até acabar.

@@ -441,7 +441,7 @@ namespace Hearth.Village
                 if (order.Mode == PredatorOrder.Home)
                 {
                     origin = order.Den;
-                    near = 0.5f; far = FaunaRules.DenRestRadius;
+                    near = Lairs.RestNear; far = FaunaRules.DenRestRadius;
                 }
                 else if (order.Mode == PredatorOrder.Roam)
                     origin = math.distancesq(order.PackCentre.xz, order.Den.xz) <= order.Range * order.Range ? order.PackCentre : order.Den;
@@ -490,6 +490,16 @@ namespace Hearth.Village
                 float step = math.min(distance, speed * Dt);
                 float3 next = a.Position + delta / distance * step;
                 bool leashed = order.Mode == PredatorOrder.Leash && math.distancesq(next.xz, order.Den.xz) > order.Range * order.Range;
+                // X-006: ninguém atravessa o modelo da toca: contorna pelo lado do alvo.
+                int3 den = (int3)math.floor(order.Den);
+                if (order.Mode != PredatorOrder.None && Lairs.InsideModel(den, (int3)math.floor(next)) && !Lairs.InsideModel(den, (int3)math.floor(a.Position)))
+                {
+                    float2 outward = math.normalizesafe(a.Position.xz - order.Den.xz, new float2(1f, 0f));
+                    var side = new float2(-outward.y, outward.x);
+                    if (math.dot(side, delta.xz) < 0f) side = -side;
+                    next.xz = a.Position.xz + math.normalize(side + outward * 0.5f) * step;
+                    leashed = leashed || Lairs.InsideModel(den, (int3)math.floor(next));
+                }
                 // H4-3: a cabra-montês sobe degraus de 3, onde aldeão e lobo não sobem.
                 int climb = a.Variant == FaunaVariant.Goat ? MassifFaunaRules.GoatClimb : Nav.MaxClimb;
                 if (!leashed && Nav.TryStandNear(ref world, (int2)math.floor(next.xz), (int)math.floor(a.Position.y), climb, out int3 ground))
@@ -673,13 +683,24 @@ namespace Hearth.Village
                 if (bodies >= lair.Count) continue;
                 bool place = false;
                 int3 from = default;
-                if (loaded && Nav.TryStandNear(ref world, lair.At.xz, lair.At.y, 8, out from)) place = true;
+                // X-006: na toca, nascem diante da boca (para o lado da vila), fora do modelo dela.
+                bool atDen = false;
+                if (loaded && Nav.TryStandNear(ref world, lair.At.xz + Lairs.MouthDirection(lair.At, banner.xz) * Lairs.MouthCells, lair.At.y, 8, out from)) place = atDen = true;
                 else if (lair.Raiding) place = EdgeToward(ref world, lair, out from);
                 if (!place) continue;
                 for (int n = bodies; n < lair.Count; n++)
                 {
-                    int2 offset = new int2(_random.NextInt(-2, 3), _random.NextInt(-2, 3));
-                    if (!Nav.TryStandNear(ref world, from.xz + offset, from.y, 3, out int3 spot)) spot = from;
+                    int3 spot = from;
+                    bool found = !atDen || !Lairs.InsideModel(lair.At, from);
+                    for (int tries = 0; tries < Lairs.SpawnTries; tries++)
+                    {
+                        int2 offset = new int2(_random.NextInt(-2, 3), _random.NextInt(-2, 3));
+                        if (!Nav.TryStandNear(ref world, from.xz + offset, from.y, 3, out int3 near) || (atDen && Lairs.InsideModel(lair.At, near))) continue;
+                        spot = near;
+                        found = true;
+                        break;
+                    }
+                    if (!found) break; // só lugar dentro da toca agora: tentam no próximo passo
                     Entity body = Spawn(em, Regions.Of(spot.xz), lair.Kind, VillagerBody.Centre(spot), lair.Variant);
                     WildAnimal a = em.GetComponentData<WildAnimal>(body);
                     a.Lair = lair.Id;

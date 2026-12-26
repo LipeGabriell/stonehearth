@@ -223,6 +223,8 @@ $Cases = switch ($Grupo) {
         'GameDemoCapture.RouteSheet'
         # EXTRA-10: a ficha da fogueira e os quatro níveis no mundo.
         'GameDemoCapture.FireSheetAndLevels'
+        # Lacunas (specs/LACUNAS.md): o Reinado na ficha e o F3 fora do HUD.
+        'GameDemoCapture.Lacunas_'
     }
     'desempenho' {
         'GameScenarioTests.TwelveVillagers_StayWithinTheFrameBudget'
