@@ -649,7 +649,7 @@ O acampamento novo começa pequeno, com 3 guerreiros, suprimento 40 e alerta 20,
 - Um por clã, com nome fixo. Surge quando o lar vira cidadela. Clã visto: aviso com pausa, "Gorrak reuniu a Presa Rubra."
 - **Na cidadela** ele fica até ser vencido e nunca foge. Recupera 5% da vida por dia.
 - **Atacando a vila** (fase 6, uma vez a cada 20 dias) ele volta para casa com 25% da vida, andando, e pode ser perseguido e morto no caminho. Volta também se metade do bando cair.
-- Todo golpe forte tem aviso de 2 segundos ou mais no relógio do jogo, marcado no chão, e nenhum tira mais de 40% da vida de um lutador médio.
+- Todo golpe forte tem aviso de 2 segundos ou mais, contados na tela em 1× (a BASE-5 mudou em 26/12: os segundos das fichas são os que o jogador vê, com pausa e velocidade), marcado no chão, e nenhum tira mais de 40% da vida de um lutador médio.
 - Imunes a `medo` e a `fascinado`. Veneno e fogo valem.
 - O encontro inteiro fica **acima do chefe de guerra e abaixo do Rubro**. Alvo de teste: 10 lutadores Experientes levam de 90 a 180 segundos do jogo, contando a escolta, e perdem no máximo 2 pessoas em média.
 - Morto, deixa no chão a peça lendária, 1 troféu e o suprimento que o bando carregava.
