@@ -253,9 +253,22 @@ try {
         '-testFilter', ($Tests -join ';'), '-testResults', ('"{0}"' -f $Result), '-logFile', ('"{0}"' -f $Log))
     # Sem -Wait: ele espera a arvore inteira de processos, e o cliente de licenca do Unity e
     # compartilhado entre instancias. Com outra rodada aberta, o script ficava preso ate ela acabar.
-    $Process = Start-Process -FilePath $Editor -ArgumentList $Options -WindowStyle Hidden -PassThru
-    $null = $Process.Handle
-    $Process.WaitForExit()
+    # Vigia: o Unity as vezes trava ao abrir (log parado e processador sem uso) e segura uma vaga da
+    # fila. Parado por 12 minutos nos dois, esta rodada (so ela) e encerrada e tentada mais uma vez.
+    foreach ($Tentativa in 1, 2) {
+        $Process = Start-Process -FilePath $Editor -ArgumentList $Options -WindowStyle Hidden -PassThru
+        $null = $Process.Handle
+        $Travou = $false; $Visto = Get-Date; $Cpu = 0.0; $Tamanho = 0
+        while (-not $Process.WaitForExit(30000)) {
+            $Process.Refresh()
+            $Agora = $Process.TotalProcessorTime.TotalSeconds
+            $Log1 = if (Test-Path -LiteralPath $Log) { (Get-Item -LiteralPath $Log).Length } else { 0 }
+            if ($Agora -gt $Cpu + 1.0 -or $Log1 -ne $Tamanho) { $Visto = Get-Date; $Cpu = $Agora; $Tamanho = $Log1 }
+            elseif (((Get-Date) - $Visto).TotalMinutes -ge 12) { $Travou = $true; Stop-Process -Id $Process.Id -Force -Confirm:$false; $Process.WaitForExit(); break }
+        }
+        if (-not $Travou) { break }
+        Write-Host "O Unity travou sem usar o processador (tentativa $Tentativa)."
+    }
 } finally {
     $env:HEARTH_CAPTURE_DIR = $PriorCapture
     # A copia do projeto pesa cerca de 1 GB por rodada e ja encheu o disco: ficam so o log, o resultado e as capturas.
