@@ -604,6 +604,15 @@ Cabe na fatia de 1,0 ms que `OTIMIZACAO-analise.md` reserva para "resto da simul
 
 O resultado médio é o mesmo; só o instante varia até 1 s. Luta com aldeão nunca desce de ritmo, então a regra de que cidade e posto valem por inteiro continua. Isto abre uma exceção pequena ao que `OTIMIZACAO-analise.md` diz na seção 4 (não simular menos quem está fora da tela), pedida pelo Felipe depois daquele texto. Os testes de regra rodam sem câmera e usam sempre o ritmo cheio.
 
+**Prioridade de quem luta.** Decisão do Felipe (26/12): quem está lutando "não pode esperar nadinha pra tomar decisões" e tem prioridade no processamento.
+
+- **Faixas da fila de decisões e caminhos:** 1) em luta, fugindo, socorrendo ou dentro de área marcada; 2) ordem direta do jogador; 3) a caminho da luta (convocado, ronda); 4) o resto da vila. A faixa 1 não passa pelo limite por quadro: é atendida no mesmo quadro ou no seguinte. As outras dividem o que sobra.
+- **Se faltar tempo no quadro, quem cede é a faixa 4:** a escolha de tarefa da vila atrasa enquanto há luta à vista.
+- **Andar em luta não usa a busca de caminho longa.** Perto do inimigo (até uns 16 blocos) o lutador anda por passo direto e por um campo de distâncias local, feito uma vez por alvo e usado por todos que vão até ele. A busca completa fica para quem está longe ou sem linha até o alvo, e o caminho antigo vale enquanto a nova chega.
+- **Sem caminho até o alvo:** troca de alvo no mesmo instante, em vez de parar e tentar de novo.
+- **Reação por evento:** apanhar, ver o alvo cair, entrar em área marcada ou perder a arma acorda a decisão na hora, sem esperar a próxima vez. O "percebe em" da esquiva (3.15) é regra de jogo do nível da pessoa, e nunca atraso de processamento.
+- **Meta:** decisão de quem luta em até 2 quadros em 99% dos casos, com 100 aldeões, 40 inimigos e a vila trabalhando ao mesmo tempo. O teste de carga mede isso.
+
 ---
 
 ## 7. Save, bancada e conferidor
