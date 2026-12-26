@@ -528,7 +528,10 @@ namespace Hearth.Village
                 if (!Travel.InGroup(em, v, out _, out TravelGroup t)) continue;
                 onRoad = true;
                 if (t.State != TravelState.Planning) a.Departed = true;
+                // Voltando antes de chegar (sem caminho há meio dia, chamado de volta): já é a volta para casa.
+                if (t.Homeward) a.Phase = AssaultPhase.Homeward;
             }
+            if (a.Phase == AssaultPhase.Homeward) { a.Retreating = true; return; }
             if (!onRoad && !a.Departed)
             {
                 // No way there (the road planner said so, and the log too): the attack never left.

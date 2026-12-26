@@ -571,6 +571,51 @@ namespace Hearth.Voxels.Tests
             Assert.IsFalse(Em.HasComponent<OnJourney>(v));
         }
 
+        /// <summary>
+        /// Cenas, defeito 1, no mundo em que apareceu (semente 12345, médio): o acampamento 13 blocos abaixo da
+        /// vila, a uns 70, tudo na área viva dela. Seis descem com a escada e chegam, sem parar por madeira.
+        /// </summary>
+        [Test]
+        public void TheScenesWorld_SixGoDownToTheCamp_WithTheirLadders()
+        {
+            using var w = new TravelWorld("Cenas.Mundo", road: false, config: VoxelWorldBootstrap.ConfigFor(12345, WorldSize.Medium));
+            EntityManager em = w.Em;
+            w.Banner = w.Feet(new int2(1340, 1295));
+            w.Village();
+            Entity colony = Colony.Ensure(em);
+            int3 camp = w.Feet(new int2(1290, 1338));
+            Entity place = em.CreateEntity(typeof(CampStructure));
+            StreamAnchors.Put(em, place, AnchorKind.OrcCamp, w.Column(camp.xz));
+            w.Tick(40);
+            using (var q = em.CreateEntityQuery(typeof(Stockpile), typeof(StockpileSlot)))
+            using (var piles = q.ToEntityArray(Allocator.Temp)) StockpileOps.Deposit(em.GetBuffer<StockpileSlot>(piles[0]), Item.Log, 20);
+            var party = new List<Entity>();
+            for (int i = 0; i < 6; i++) party.Add(ColonySetup.SpawnVillager(em, "Seis" + i, w.Feet(new int2(1337 + i % 3, 1290 + i / 3)), Profession.Guard, 90u + (uint)i));
+            w.Tick(4);
+            Assert.IsTrue(Hearth.Village.Travel.Send(em, party, camp, TravelFaction.Village, "o acampamento", TravelErrand.Home, out Entity g, out string why), why);
+            var route = new List<int3>();
+            foreach (TravelStep s in em.GetBuffer<TravelStep>(g)) route.Add(s.Cell);
+            Assert.Greater(w.Travel.LadderBlocks(route, 0, out _), 0, "it takes ladders to get there");
+            bool stopped = false;
+            for (int i = 0; i < 4000 && em.Exists(g); i++)
+            {
+                foreach (Entity v in party)
+                {
+                    VillagerNeeds n = em.GetComponentData<VillagerNeeds>(v);
+                    n.Food = n.Energy = 1f;
+                    em.SetComponentData(v, n);
+                }
+                w.Tick();
+                if (em.Exists(g) && em.GetComponentData<TravelGroup>(g).Blocked) stopped = true;
+            }
+            foreach (ColonyMessage m in em.GetBuffer<ColonyMessage>(colony)) UnityEngine.Debug.Log("[Cenas] " + m.Text);
+            Assert.IsFalse(stopped, "never short of wood nor cut");
+            Assert.IsFalse(em.Exists(g), "they arrived");
+            w.Tick(200);
+            foreach (Entity v in party)
+                Assert.Less(math.distance(em.GetComponentData<VillagerBody>(v).Position, VillagerBody.Centre(camp)), 8f, "down at the camp");
+        }
+
         // ------------------------------------------------------------------ ladders (BASE-2, paredões)
 
         /// <summary>

@@ -2032,6 +2032,7 @@ namespace Hearth.Village
                     if (cut) cutIndex = i; // EXTRA-2: com pontos, só o trecho cortado é planejado de novo
                 }
                 if (!cut) return;
+                UnityEngine.Debug.Log($"[Travel] the road to {t.Destination} is cut at step {cutIndex} ({route[cutIndex - 1].Cell} to {route[cutIndex].Cell}; standable {surface.StandableOnFoot(route[cutIndex].Cell)}, ladder {surface.LadderBlocks(route[cutIndex - 1].Cell, route[cutIndex].Cell)}, block {surface.BlockOf(route[cutIndex].Cell)}, over it {surface.BlockOf(route[cutIndex].Cell + new int3(0, 1, 0))}, wet {surface.Wet(route[cutIndex].Cell + new int3(0, 1, 0))}); the first is at {t.Progress:0.0}");
             }
             // A new road from the last in line, planned in the background; the group waits for it.
             if (_pending.ContainsKey(g)) return;
