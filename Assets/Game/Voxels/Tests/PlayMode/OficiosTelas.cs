@@ -160,6 +160,8 @@ namespace Hearth.Voxels.Tests
 
         IEnumerator Press(string name)
         {
+            // A janela se refaz sozinha: espera o elemento novo ter lugar na tela.
+            for (int i = 0; i < 20 && !(_root.Q(name)?.worldBound.width > 1f); i++) yield return null;
             Click(_root.Q(name), name);
             yield return Frames(5);
         }
@@ -340,8 +342,7 @@ namespace Hearth.Voxels.Tests
                 Call("OpenSubmenu", "oficios");
                 yield return Frames(6);
                 yield return Capture($"oficios-menu-{w}");
-                Click(_root.Q("trade-pick-" + Profession.Smith), "o ferreiro no menu");
-                yield return Frames(4);
+                yield return Press("trade-pick-" + Profession.Smith);
                 OpenTrade(Profession.Smith, Item.Sword);
                 Set("_orderMode", OrderMode.Once);
                 Set("_orderAmount", 3);
@@ -468,8 +469,7 @@ namespace Hearth.Voxels.Tests
             Assert.IsNotNull(_root.Q("artesao-lista"), "a lista continua aberta quando a janela se refaz");
             StringAssert.Contains("8% épica", TextOf("artesao-" + IdOf(_master)));
             StringAssert.Contains("Pede experiente", TextOf("artesao-" + IdOf(_novice)));
-            Click(_root.Q("artesao-" + IdOf(_novice)), "o praticante");
-            yield return Frames(3);
+            yield return Press("artesao-" + IdOf(_novice));
             Assert.AreEqual(0, Get<int>("_orderArtisan"), "sem o nível, não se escolhe");
             yield return Press("artesao-" + IdOf(_master));
             Assert.IsNull(_root.Q("artesao-lista"), "a escolha fecha a lista");
@@ -481,12 +481,10 @@ namespace Hearth.Voxels.Tests
             Assert.AreEqual(IdOf(_master), Order(reserved).ArtisanId, "reservado ao mestre");
 
             // Manter e Repetir.
-            Click(_root.Q("order-mode-" + OrderMode.KeepStock), "Manter");
-            yield return Frames(5);
+            yield return Press("order-mode-" + OrderMode.KeepStock);
             StringAssert.Contains("Manter 3 espadas", TextOf("add-production-order"));
             yield return Press("add-production-order");
-            Click(_root.Q("order-mode-" + OrderMode.Repeat), "Repetir");
-            yield return Frames(5);
+            yield return Press("order-mode-" + OrderMode.Repeat);
             Assert.IsNull(_root.Q("recipe-amount"), "repetir não tem quantidade");
             yield return Press("add-production-order");
             orders = Orders();
@@ -520,8 +518,7 @@ namespace Hearth.Voxels.Tests
             CollectionAssert.AreEqual(new[] { reserved, auto, keep, repeat }, Orders(), "arrastado para o meio");
             // Um pedido de outra oficina no meio não atrapalha a ordem mostrada.
             Entity elsewhere = ProductionApi.AddOrder(_em, RecipeOf(Item.Bread), OrderMode.Once, 1);
-            Click(_root.Q("pedido-" + keep.Index), "o pedido de manter");
-            yield return Frames(4);
+            yield return Press("pedido-" + keep.Index);
             yield return Press("pedido-topo");
             CollectionAssert.AreEqual(new[] { keep, reserved, auto, repeat, elsewhere }, Orders(), "para o começo pelo botão");
             Assert.IsNull(_root.Q("pedido-" + elsewhere.Index), "o da cozinha não está na ferraria");
@@ -545,8 +542,7 @@ namespace Hearth.Voxels.Tests
             // Sem o artesão reservado: o pedido diz quem falta e ninguém o substitui.
             OrderArtisans.Reserve(_em, auto, IdOf(_master));
             Trade(_master, Profession.Worker, 0);
-            Click(_root.Q("pedido-" + auto.Index), "o pedido reservado");
-            yield return Frames(4);
+            yield return Press("pedido-" + auto.Index);
             Assert.AreEqual(IdOf(_master), Order(auto).ArtisanId, "continua reservado");
             StringAssert.Contains(_em.GetComponentData<Hearth.Village.Villager>(_master).Name.ToString(), TextOf("artesao-nome"));
 

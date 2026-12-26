@@ -159,7 +159,7 @@ namespace Hearth.Client
             Label title = Cozy.Heading("Fila de produção", 23f);
             title.style.flexGrow = 1;
             head.Add(title);
-            head.Add(Cozy.Txt(open == 1 ? "1 pedido" : $"{open} pedidos", 16f));
+            head.Add(Cozy.Txt(open == 0 ? "" : open == 1 ? "1 pedido" : $"{open} pedidos", 16f));
             card.Add(head);
             ScrollView list = InnerScroll("rolagem-fila");
             card.Add(list);

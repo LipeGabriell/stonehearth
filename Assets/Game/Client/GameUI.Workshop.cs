@@ -149,7 +149,7 @@ namespace Hearth.Client
         {
             float h = _hud.layout.height;
             if (float.IsNaN(h) || h <= 0f) h = 900f;
-            return Mathf.Max(360f, h - TopoLivre - BaseLivre - 14f - Cozy.AlturaCabecalho - 30f - 34f - taken);
+            return Mathf.Max(360f, h - TopoLivre - BaseLivre - 14f - Cozy.AlturaCabecalho - 40f - 34f - taken);
         }
 
         /// <summary>O pé das telas da oficina: um texto à esquerda e um caminho à direita (pranchas: .foot).</summary>
@@ -292,6 +292,15 @@ namespace Hearth.Client
             return kind == ItemKind.Tool ? "Ferramentas" : ItemKinds.Name(kind);
         }
 
+        /// <summary>Armas, ferramentas e o resto na ordem dos tipos do estoque.</summary>
+        static int GroupPlace(string group)
+        {
+            if (group == RecipeGroup(Item.Sword)) return -2;
+            if (group == RecipeGroup(Item.Saw)) return -1;
+            foreach (ItemKind kind in ItemKinds.All) if (group == ItemKinds.Name(kind)) return (int)kind;
+            return ItemKinds.All.Length;
+        }
+
         static bool Stocked(in RecipeDef r, in ColonyStock stock) =>
             stock.Get(r.In1) >= r.N1 && (r.N2 <= 0 || stock.Get(r.In2) >= r.N2) && (!r.Alchemy || stock.Get(Item.Flask) >= r.OutCount);
 
@@ -327,6 +336,7 @@ namespace Hearth.Client
                 if (!inGroup.TryGetValue(g, out List<int> list)) { groups.Add(g); inGroup[g] = list = new List<int>(); }
                 list.Add(i);
             }
+            groups.Sort((a, b) => GroupPlace(a).CompareTo(GroupPlace(b)));
             // Sem nada achado, o pedido do centro continua o que estava (se for desta oficina).
             if (first >= 0 && !Matches(_orderRecipe)) SelectOrderRecipe(first);
             else if (first < 0 && !InWorkshop(Recipes.All[_orderRecipe]))

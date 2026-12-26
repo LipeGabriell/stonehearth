@@ -45,8 +45,8 @@ namespace Hearth.Client
         {
             new[] { "#######", ".#####.", "..###..", "...#..." },
             new[] { "...#...", "..###..", ".#####.", "#######" },
-            new[] { ".....#..", ".....##.", "########", ".....##.", ".....#.." },
-            new[] { "..#.....", ".##.....", "########", ".##.....", "..#....." },
+            new[] { "....#...", ".....#..", "......#.", "########", "......#.", ".....#..", "....#..." },
+            new[] { "...#....", "..#.....", ".#......", "########", ".#......", "..#.....", "...#...." },
             new[] { "##.##", "##.##", "##.##", "##.##", "##.##" },
             new[] { "##....", "####..", "######", "####..", "##...." },
             new[] { "#...#", ".#.#.", "..#..", ".#.#.", "#...#" },
@@ -215,7 +215,7 @@ namespace Hearth.Client
         /// <summary>Um ingrediente (oficios-auto): miniatura, nome, quanto vai em cada peça e "tem / precisa".</summary>
         public static VisualElement LinhaIngrediente(Item item, string porPeca, int precisa, int tem, bool compacta = false)
         {
-            string nome = ItemCatalog.CountName(item, 2);
+            string nome = ItemCatalog.Plural(item);
             VisualElement linha = LinhaGuia(ItemIcon(item, compacta ? 34f : 44f), char.ToUpperInvariant(nome[0]) + nome.Substring(1), porPeca, CremeSuave,
                 Parcial(precisa, tem), compacta ? 2f : 6f);
             linha.name = "ingrediente-" + item;

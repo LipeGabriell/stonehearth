@@ -231,7 +231,12 @@ namespace Hearth.Client
                 {
                     Check(Capital(ItemCatalog.Name(tool)), stock.Get(tool) > 0);
                     int source = Recipes.Making(tool);
-                    if (source >= 0 && source != index) work.Add(Link("Como fazer · " + ItemCatalog.Name(tool), source));
+                    if (source >= 0 && source != index)
+                    {
+                        Button how = Link("Como fazer", source);
+                        how.style.alignSelf = Align.FlexStart;
+                        work.Add(how);
+                    }
                     else if (source == index && ItemSources.FirstTool(tool, stock.Get(tool)) is string gone) work.Add(Cozy.Txt(gone, 14f, Cozy.Falta, wrap: true));
                 }
             }
