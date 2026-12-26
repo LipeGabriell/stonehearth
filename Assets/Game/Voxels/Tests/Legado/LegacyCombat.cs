@@ -31,6 +31,8 @@ namespace Hearth.Voxels.Tests
             public bool StarBlade, BlackSword, ObsidianArrow, Longbow, Helmet, Vest, ScaleVest, Scales;
             /// <summary>Fatores da qualidade: a arma na mão e a melhor proteção que leva (1 a 1,5).</summary>
             public float WeaponQuality, ArmorQuality;
+            /// <summary>A qualidade da espada que ficou guardada enquanto ele usa a lâmina: não entra em conta nenhuma.</summary>
+            public float StoredSword;
             public Militia Militia;
             public int MilitiaRank;
             public bool RecruitDecree;

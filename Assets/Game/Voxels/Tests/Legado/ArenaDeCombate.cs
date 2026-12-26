@@ -147,6 +147,7 @@ namespace Hearth.Voxels.Tests
             if (em.HasComponent<Equipment>(v)) em.SetComponentData(v, gear); else em.AddComponentData(v, gear);
             DynamicBuffer<Piece> pieces = em.GetBuffer<Piece>(v);
             pieces.Clear();
+            if (p.StoredSword > 1f) pieces.Add(new Piece { Item = Item.Sword, Quality = Quality(p.StoredSword), Count = 1 });
             if (p.WeaponQuality > 1f) pieces.Add(new Piece { Item = Combat.BladeOf(who.Profession, gear) is Item blade && blade != default ? blade : Item.Sword, Quality = Quality(p.WeaponQuality), Count = 1 });
             if (p.ArmorQuality > 1f) pieces.Add(new Piece { Item = Item.Helmet, Quality = Quality(p.ArmorQuality), Count = 1 });
             Militiaman m = p.MilitiaFights

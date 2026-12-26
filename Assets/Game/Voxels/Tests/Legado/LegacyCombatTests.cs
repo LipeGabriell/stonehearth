@@ -43,6 +43,29 @@ namespace Hearth.Voxels.Tests
                 p.Oil = potion == 1; p.Stoneskin = potion == 2; p.BladePoison = potion == 3;
                 list.Add(p);
             }
+            // As armas de 26/12: a qualidade é a da lâmina na mão, a espada guardada não conta, e a flecha soma por cima.
+            Person Com(L.Trade t, float mao, float guardada = 1f)
+            {
+                Person p = Person.Of(t);
+                p.Better = true; p.WeaponQuality = mao; p.StoredSword = guardada;
+                return p;
+            }
+            foreach ((float mao, float guardada) in new[] { (1f, 1f), (1.35f, 1f), (1f, 1.5f), (1.2f, 1.5f) })
+            {
+                Person estelar = Com(L.Trade.Guard, mao, guardada), negra = estelar;
+                estelar.StarBlade = true;
+                negra.BlackSword = true;
+                list.Add(estelar);
+                list.Add(negra);
+            }
+            foreach (float arco in new[] { 1f, 1.5f })
+            {
+                Person flecha = Com(L.Trade.Archer, arco);
+                flecha.ObsidianArrow = true;
+                list.Add(flecha);
+                flecha.Oil = true; // a flecha e o óleo somam
+                list.Add(flecha);
+            }
             return list;
         }
 
