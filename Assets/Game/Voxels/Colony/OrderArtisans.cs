@@ -33,8 +33,21 @@ namespace Hearth.Village
             var list = new List<Candidate>();
             if (!em.Exists(order) || !em.HasComponent<ProductionOrder>(order)) return list;
             ProductionOrder o = em.GetComponentData<ProductionOrder>(order);
-            RecipeDef r = Recipes.All[o.Recipe];
-            Entity place = PlaceOf(em, o);
+            return Candidates(em, Recipes.All[o.Recipe], PlaceOf(em, o));
+        }
+
+        /// <summary>Os aptos a uma receita num lugar, antes de existir o pedido (a janela da oficina).</summary>
+        public static List<Candidate> Candidates(EntityManager em, in RecipeDef r, Entity place)
+        {
+            List<Candidate> list = Artisans(em, r, place);
+            for (int i = list.Count - 1; i >= 0; i--) if (list[i].Level < r.MinLevel) list.RemoveAt(i);
+            return list;
+        }
+
+        /// <summary>Quem é do ofício da receita e mora no lugar, com nível para ela ou não, do maior nível para o menor.</summary>
+        public static List<Candidate> Artisans(EntityManager em, in RecipeDef r, Entity place)
+        {
+            var list = new List<Candidate>();
             bool single = Settlements.Ordered(em).Count <= 1;
             using var q = em.CreateEntityQuery(ComponentType.ReadOnly<Villager>());
             using var all = q.ToEntityArray(Allocator.Temp);
@@ -43,7 +56,6 @@ namespace Hearth.Village
                 Villager who = em.GetComponentData<Villager>(v);
                 if (who.IsTrader || who.Retired || who.Profession != r.Profession) continue;
                 int level = Professions.Level(who.Experience);
-                if (level < r.MinLevel) continue;
                 if (!single && Settlements.HomeOf(em, v) != place) continue;
                 list.Add(new Candidate { Villager = v, Id = who.Id, Name = who.Name.ToString(), Level = level, Chances = ChancesAt(r, level) });
             }
@@ -132,7 +144,8 @@ namespace Hearth.Village
             return list;
         }
 
-        static Entity PlaceOf(EntityManager em, in ProductionOrder o) =>
+        /// <summary>O assentamento de um pedido (o da vila, sem outro).</summary>
+        public static Entity PlaceOf(EntityManager em, in ProductionOrder o) =>
             o.Settlement != Entity.Null && em.Exists(o.Settlement) && em.HasComponent<Settlement>(o.Settlement) ? o.Settlement : Settlements.Village(em);
     }
 }

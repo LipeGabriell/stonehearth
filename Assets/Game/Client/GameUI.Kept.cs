@@ -42,23 +42,28 @@ namespace Hearth.Client
         }
 
         /// <summary>A rolagem de cada lista de dentro da janela, na ordem delas (null: nada a repor).</summary>
-        List<Vector2> _innerPending;
+        List<(string Name, Vector2 At)> _innerPending;
 
         void KeepInnerScrolls(bool sameWindow)
         {
             if (!sameWindow) { _innerPending = null; return; }
             if (_innerPending != null) return; // refeita de novo antes de repor: vale a que ainda ia voltar
-            _innerPending = new List<Vector2>();
-            _windowBody.contentContainer.Query<ScrollView>().ForEach(s => _innerPending.Add(s.scrollOffset));
+            _innerPending = new List<(string, Vector2)>();
+            _windowBody.contentContainer.Query<ScrollView>().ForEach(s => _innerPending.Add((s.name, s.scrollOffset)));
         }
 
         void RestoreInnerScrolls(bool last)
         {
             if (_innerPending == null) return;
             var lists = _windowBody.contentContainer.Query<ScrollView>().ToList();
+            // A lista com nome volta pelo nome (uma lista de escolha aberta não tira as outras do lugar).
+            foreach (ScrollView s in lists)
+                if (!string.IsNullOrEmpty(s.name))
+                    foreach ((string name, Vector2 at) in _innerPending)
+                        if (name == s.name) { s.scrollOffset = at; break; }
             // Outro número de listas: a janela mudou por dentro, e não dá para saber qual é qual.
             if (lists.Count == _innerPending.Count)
-                for (int i = 0; i < lists.Count; i++) lists[i].scrollOffset = _innerPending[i];
+                for (int i = 0; i < lists.Count; i++) if (string.IsNullOrEmpty(lists[i].name)) lists[i].scrollOffset = _innerPending[i].At;
             if (last) _innerPending = null;
         }
     }

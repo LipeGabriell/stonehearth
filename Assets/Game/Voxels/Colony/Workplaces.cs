@@ -66,9 +66,17 @@ namespace Hearth.Village
         /// cabeça e o chapéu não entram no beiral do poço.</summary>
         public const float WellStandBack = 0.35f;
 
+        /// <summary>O mesmo no suporte de armas: a barba comprida e o chapéu de quem pega a lança não entram nela.</summary>
+        public const float RackStandBack = 0.4f;
+
         /// <summary>Onde exatamente fica quem tira água do poço, na célula de uso (feet), virado para facing.</summary>
-        public static float3 WellStandPoint(int3 feet, int3 facing) =>
-            VillagerBody.Centre(feet) + math.normalizesafe(new float3(feet.x - facing.x, 0f, feet.z - facing.z)) * WellStandBack;
+        public static float3 WellStandPoint(int3 feet, int3 facing) => StandBack(feet, facing, WellStandBack);
+
+        /// <summary>E quem pega ou devolve a arma no suporte.</summary>
+        public static float3 RackStandPoint(int3 feet, int3 facing) => StandBack(feet, facing, RackStandBack);
+
+        static float3 StandBack(int3 feet, int3 facing, float back) =>
+            VillagerBody.Centre(feet) + math.normalizesafe(new float3(feet.x - facing.x, 0f, feet.z - facing.z)) * back;
 
         /// <summary>The object's footprint cell nearest a villager's feet: the one to face while working.</summary>
         public static int3 Facing(EntityManager em, Entity part, int3 feet)
