@@ -217,8 +217,10 @@ namespace Hearth.Village
                 case "coracao":
                     if (!map.Swamp.Exists) throw new BenchError("Este mundo não tem pântano.");
                     return Ground(map.Swamp.Heart);
+                case "bruxa": // o pé da escada, onde ela fica e onde se fala com ela
+                    if (!map.Swamp.Exists) throw new BenchError("Este mundo não tem pântano.");
+                    return Swamp.HutDoor(map.Swamp);
                 case "cabana":
-                case "bruxa":
                     if (!map.Swamp.Exists) throw new BenchError("Este mundo não tem pântano.");
                     return Ground(map.Swamp.Hut);
                 case "floresta":

@@ -11,7 +11,6 @@ esperar 3s
 camera olhar=posto1 distancia=30 giro=30 inclinacao=50
 esperar 8s
 capturar cidade.png
-enviar carroca para=posto1
 esperar 4s
 camera olhar=carroca distancia=30
 esperar 2s

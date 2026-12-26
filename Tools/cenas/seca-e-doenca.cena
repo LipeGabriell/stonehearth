@@ -15,9 +15,14 @@ ficha quem=1
 esperar 3s
 capturar ficha-doente.png
 janela fechar
-clima tipo=chuva horas=8
-velocidade x=8
-esperar horas=5 max=90s
-velocidade x=1
+clima tipo=chuva horas=30
+esperar 1s
+pular dias=1
+clima tipo=chuva horas=30
+esperar 1s
+pular dias=1
+hora h=13
+clima tipo=limpo
+esperar 3s
 capturar chuva-volta-o-verde.png
 despejar estado.txt

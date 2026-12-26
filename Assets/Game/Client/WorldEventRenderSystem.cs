@@ -60,10 +60,12 @@ namespace Hearth.Client
         {
             Vector3 eye = cam.transform.position;
             var crater = new Vector3(site.Centre.x, site.CraterFloor + 3f, site.Centre.y);
-            float far = Vector2.Distance(new Vector2(eye.x, eye.z), new Vector2(crater.x, crater.z));
-            float reach = FogRules.DrawnRadius(GameSettings.ViewRadius) * FogRules.ClearShare * 0.9f;
-            if (cam.TryGetComponent(out CameraRig rig)) reach = Mathf.Max(40f, reach - Vector2.Distance(new Vector2(eye.x, eye.z), new Vector2(rig.Focus.x, rig.Focus.z)));
-            float k = far > reach ? reach / far : 1f;
+            // A névoa da borda conta do ponto que a câmera olha, no plano: o último ponto da linha de visão ainda limpo.
+            float reach = FogRules.DrawnRadius(GameSettings.ViewRadius) * FogRules.ClearShare * 0.92f;
+            Vector3 focus = cam.TryGetComponent(out CameraRig rig) ? rig.Focus : eye;
+            float k = 1f;
+            float Off(float along) => Vector2.Distance(Vector2.Lerp(new Vector2(eye.x, eye.z), new Vector2(crater.x, crater.z), along), new Vector2(focus.x, focus.z));
+            while (k > 0.06f && Off(k) > reach) k -= 0.02f;
             System.Func<Vector3, float, (Vector3, float)> place = null;
             if (k < 1f) place = (p, size) => (eye + (p - eye) * k, size * k);
             if (open)

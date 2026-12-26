@@ -12,18 +12,18 @@ esperar 3s
 camera olhar=posto1 distancia=34 giro=30 inclinacao=50
 esperar 8s
 capturar posto.png
-enviar carroca para=posto1
 esperar 3s
 camera olhar=carroca distancia=30
 esperar 2s
 capturar posto-carroca.png
 orcs posto n=4
 esperar 7s
-camera olhar=orc distancia=22 giro=30 inclinacao=55
+camera olhar=orc distancia=22 giro=210 inclinacao=55
 esperar 1s
 capturar posto-orcs-chegando.png
 despejar orcs.txt
-camera olhar=posto1 distancia=30 giro=210 inclinacao=55
-esperar 10s
+esperar 8s
+camera olhar=orc distancia=24 giro=120 inclinacao=55
+esperar 1s
 capturar posto-atacado.png
 despejar estado.txt
