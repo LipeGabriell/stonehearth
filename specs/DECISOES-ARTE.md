@@ -1,4 +1,4 @@
-# Decisões de arte e animação
+# Decisões tomadas com o Astra (arte, animação e regras)
 
 Uma linha por decisão do Felipe, com a hora, o que vale e onde está a fonte. O que não está aqui não foi decidido. Quando uma decisão muda, a linha antiga fica e a nova diz "substitui".
 
@@ -26,3 +26,22 @@ Fonte: conversa do Felipe com o Astra, lida com a autorização dele.
 | | Druida humano e Mago, animações prontas | **Sem decisão**: os créditos acabaram antes de ele ver. | `magia-bosque-brasa.mp4`, `preview_magia_bosque_brasa.py` | esperar |
 
 Continua de fora: javali próprio (decisão anterior dele).
+
+## Regras do jogo decididas nas conversas (20 a 26/12)
+
+Conversa inteira relida em 26/12 (772 mensagens, dos dois lados) e comparada com `MECANICAS-APROVADAS-ASTRA.md`, `CLAS-ORCS-direcao.md` e as specs. A maior parte já estava registrada: ofícios, qualidade, autoria, relíquias, clãs, senhores da guerra, Fúria do Rubro, grande guardião, pasto com gado, fogueira orc, temas das ruínas, portas de 2, 3 e 4 blocos sem união automática. Abaixo, o que **não** estava, ou estava pela metade.
+
+| Data | Regra | Como ele decidiu | Situação |
+| --- | --- | --- | --- |
+| 20/12 | **Trilhas.** A trilha natural nasce do passo dos aldeões (A) e, com o trânsito de carroças, vira sulcos de roda (B). As pedras assentadas (C) só existem se o jogador construir, são permanentes e não voltam a virar grama. | Ideia dele, por voz. O Astra repetiu a regra e ele seguiu. | **Vale.** Fecha o "em aberto" da E5 em `ARTE-controle.md`. |
+| 26/12 | **Mergulho do Rubro**: sobe no lugar, cone de fogo, queda com arremesso, 2 s desorientado e continua no chão. | Ideia dele. | **Vale.** Em integração. |
+| 26/12 | **Combate dos aldeões**: a versão do golpe muda com a situação e com a experiência; o veterano esquiva melhor e empurra com o escudo. | "gostei das tuas ideias de variar conforme a situação e a experiência" | **Vale.** O efeito do empurrão entra com a BASE-5. |
+| 26/12 | **Formas do druida**: urso alterna mordida e golpe em pé; cervo dá coice em quem está atrás. | Pedido dele. | **Vale** no visual. Dano diferente por ataque: sem decisão. |
+| 21/12 | **Sentinela de pedra como chefe menor**, com a mesma dificuldade do chefe orc: esmagar em área, onda de choque que empurra, arremesso de pedra em arqueiros, braços cruzados protegendo o coração. A armadura quebra em fases até expor o coração. | "chefe orc e golem deveriam ter a mesma dificuldade" e "gostei de tudo" sobre a comparação dos dois. | A dificuldade igual, a área e o coração exposto **valem**. As fases por vida e o arremesso: **confirmar**. |
+| 21/12 | **Poder por tema da ruína**: gelo congela o chão, natureza prende com raízes, realeza ergue escudos dourados. | O Astra propôs; ele não respondeu a essa parte. | **Confirmar.** |
+| 21/12 | **Barraca** mostra as mercadorias do estoque real; toldo com cor à escolha. | "barraca adorei" | **Confirmar** a regra (o visual está aprovado). |
+| 21/12 | **Estátua em homenagem a um aldeão** da vila, com o cabelo, o ofício e a ferramenta dele. | "as estátuas tão legais, curti a ideia" | **Confirmar** se o jogador escolhe quem. |
+| 21/12 | **Cor dos tecidos**, colchas e estofados escolhida ao fabricar, gastando a tinta das flores. | "também gosto da ideia da cor dos tecidos, colchas, etc" | A personalização **vale**; gastar tinta: **confirmar**. Falta a regra (E37). |
+| 22/12 | **Mestres** podem ser contratados de outras vilas. | "gostei", dentro de uma lista de ideias. | **Confirmar.** |
+| 22/12 | **Senhor da guerra lendário não volta** depois de morto; outro orc assume o clã. | "curti", dentro da proposta dos sete pecados. | **Confirmar** junto com a spec dos clãs. |
+
