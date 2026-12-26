@@ -15,10 +15,11 @@ esperar 3s
 capturar lugar-da-rampa.png
 despejar parada.txt
 estrada vila=acampamento
-esperar 40s
+esperar ate=caminho-aberto max=150s
+esperar 1s
 capturar aviso-saiu.png
 enviar carroca vila=acampamento
-esperar 40s
+esperar 25s
 camera olhar=carroca distancia=30
 esperar 2s
 capturar partiu.png

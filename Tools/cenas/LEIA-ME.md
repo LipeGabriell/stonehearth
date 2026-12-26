@@ -118,7 +118,7 @@ Há 73 comandos em 7 famílias. A ajuda completa sai de `ajuda`.
 - `camera [olhar=vila] [distancia=] [giro=] [inclinacao=] [seguir=nao] [altura=chao]`: `seguir=sim` acompanha uma criatura (dragao, troll, orc, druida, carroca...); `altura=chao` deixa a câmera assentar sozinha no chão, como para o jogador.
 - `corte [em=aqui] [acima=4] [desligar=nao]`: corta a vista acima de um nível, para ver cavernas.
 - `ver-tudo [sim|nao]`: desenha orcs e predadores mesmo fora da vista dos aldeões. Só muda a tela; sem isso, um acampamento ou um posto longe de todos aparece vazio.
-- `revelar [em=aqui]`: as vizinhas ficam conhecidas, os salões profundos achados, e o subterrâneo em volta do ponto visto.
+- `revelar [em=aqui] [raio=7]`: as vizinhas ficam conhecidas, os salões profundos achados, e o subterrâneo em volta do ponto visto (o ninho do dragão pede `raio=40`).
 - `carregar [em=aqui] [raio=7] [camadas=1]`
 - `bloco tipo= [em=] [n=1]`: `ar` tira o bloco. Para os tipos, vale um nome de BlockIds ou pedra, terra, grama...
 - `agua [em=] [n=64]`
@@ -173,7 +173,7 @@ Um comando por linha. Linhas em branco e linhas que começam com `#` são ignora
   - `noite`, `dia`;
   - `evento`, `evento-depois`;
   - `dragao-voando`, `nevasca`, `seca`, `chuva`;
-  - `acampamento` (de pé), `assalto` (o ataque ao acampamento chegou e luta), `encontro` (luta na estrada), `sem-rampa` (uma carroça não achou passagem), `meteoros` (há cratera).
+  - `acampamento` (de pé), `assalto` (o ataque ao acampamento chegou e luta), `encontro` (luta na estrada), `sem-rampa` (uma carroça não achou passagem), `caminho-aberto` (nenhuma carroça barrada), `meteoros` (há cratera).
 - `capturar nome.png [ui=nao]`: a cena com a interface, 1600 × 900.
 - `janela <id> [aba=Nome]` / `janela fechar`: o mesmo que clicar no estandarte da barra. Os ids são cidade, moradores, construir, colocar, colher, zonas, oficios, defesa, vizinhos, diario. `aba=` abre a aba da janela da Cidade (Geral, Travando, Estoque, Metas, Diário, Vizinhos, Mapa).
 - `ficha [quem=]`: a ficha de um aldeão.

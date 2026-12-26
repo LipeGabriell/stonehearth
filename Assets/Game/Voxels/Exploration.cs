@@ -127,10 +127,10 @@ namespace Hearth.Voxels
 
         /// <summary>
         /// Mark what can be seen from a voxel: the regions of every open cell within
-        /// <see cref="SightSteps"/> steps through open cells, plus the rock around them. New
+        /// <paramref name="sight"/> steps through open cells, plus the rock around them. New
         /// regions make the subchunks around them remesh. Returns how many regions were new.
         /// </summary>
-        public static int Reveal(EntityManager em, ref VoxelReader reader, int3 from)
+        public static int Reveal(EntityManager em, ref VoxelReader reader, int3 from, int sight = SightSteps)
         {
             using var stateQuery = em.CreateEntityQuery(typeof(VoxelWorldState));
             if (stateQuery.IsEmpty) return 0;
@@ -146,7 +146,7 @@ namespace Hearth.Voxels
             {
                 regions.Add(RegionOf(cell));
                 int steps = seen[cell];
-                if (steps >= SightSteps) continue;
+                if (steps >= sight) continue;
                 for (int k = 0; k < 6; k++)
                 {
                     int3 n = cell + Neighbour(k);

@@ -628,6 +628,32 @@ namespace Hearth.Voxels.Tests
             for (int i = 0; i < nearest.Length; i++) Assert.Less(nearest[i], 8f, $"{i} got to the camp");
         }
 
+        /// <summary>
+        /// Cenas, defeito 2, no mundo em que apareceu: a carroça para Bosque Alto (uns 900 blocos em linha reta)
+        /// não tem caminho no relevo em degraus, e a busca diz isso sem varrer a mesma terra dezenas de vezes;
+        /// com a estrada feita, a rota sai, e também depressa.
+        /// </summary>
+        [Test]
+        public void TheScenesWorld_ACartsFarSearch_IsShort_WithAndWithoutTheRoad()
+        {
+            using var w = new TravelWorld("Cenas.Carroça", road: false, config: VoxelWorldBootstrap.ConfigFor(12345, WorldSize.Medium));
+            w.Banner = w.Feet(new int2(1340, 1295));
+            w.Village();
+            int3 from = w.Feet(new int2(1337, 1292)), to = w.Feet(new int2(582, 1844));
+            var route = new List<int3>();
+            var clock = System.Diagnostics.Stopwatch.StartNew();
+            Assert.IsFalse(w.Travel.CartRouteNow(from, to, route), "no cart gets there over the steps");
+            UnityEngine.Debug.Log($"[Cenas] sem estrada: {w.Travel.CartSearchCells} células, {clock.ElapsedMilliseconds} ms");
+            Assert.Less(w.Travel.CartSearchCells, 2 * TravelRules.WalkSearchBudget, "it says so without going over the same land again and again");
+            int blocks = w.Travel.LayRoadNow(from, to);
+            Assert.Greater(blocks, 900, "the road was laid");
+            w.Tick(20);
+            clock.Restart();
+            Assert.IsTrue(w.Travel.CartRouteNow(from, to, route), "the road takes the cart there");
+            UnityEngine.Debug.Log($"[Cenas] com estrada de {blocks} blocos: {w.Travel.CartSearchCells} células, {clock.ElapsedMilliseconds} ms, rota de {route.Count}");
+            Assert.Less(w.Travel.CartSearchCells, 2 * TravelRules.WalkSearchBudget);
+        }
+
         // ------------------------------------------------------------------ ladders (BASE-2, paredões)
 
         /// <summary>

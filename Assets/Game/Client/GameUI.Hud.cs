@@ -2399,6 +2399,15 @@ namespace Hearth.Client
             bool aside = frame > 0f && asks > room;
             _unitFrame.style.left = aside ? 10 + 330 + 12 : 24;
             if (aside) room = full;
+            // O que ainda não coube não mostra só a beirada: espera sair o que está na frente.
+            float down = 0f;
+            foreach (VisualElement card in _bulletins.Children())
+            {
+                if (card.resolvedStyle.display == DisplayStyle.None) continue;
+                down += card.resolvedStyle.height + card.resolvedStyle.marginBottom;
+                bool fits = card == _immigrant || card == _encounter || down <= room + 1f;
+                card.style.visibility = fits ? Visibility.Visible : Visibility.Hidden;
+            }
             if (used > room + 1f)
             {
                 if (_bulletinCards.Count > 1)

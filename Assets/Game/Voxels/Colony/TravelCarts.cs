@@ -30,6 +30,8 @@ namespace Hearth.Village
         /// <summary>Uma mudança no chão a até tantos blocos da marca faz a rota ser tentada de novo, tantos segundos depois da última.</summary>
         public const int BarrierWatch = 32;
         public const double BarrierRecheckSeconds = 5.0;
+        /// <summary>Uma mudança longe da marca (a estrada pode sair por outro lado) também faz tentar de novo, no máximo a cada tantos segundos.</summary>
+        public const double BarrierFarSeconds = 60.0;
     }
 
     /// <summary>
@@ -73,6 +75,9 @@ namespace Hearth.Village
             return Surface().CartStep(from, to);
         }
 
+        /// <summary>Quantas células a última CartRouteNow abriu (o custo da busca).</summary>
+        public int CartSearchCells { get; private set; }
+
         /// <summary>Uma rota de carroça (perfil H2-2, dois níveis), aqui e agora (testes e medidas).</summary>
         public bool CartRouteNow(int3 from, int3 to, List<int3> route)
         {
@@ -85,6 +90,7 @@ namespace Hearth.Village
             using var stretches = new NativeArray<RouteStretch>(0, Allocator.TempJob);
             new WalkPlanJob { Surface = Surface(), From = from, To = to, Cart = true, CartStepMs = CartStepMs(), Route = cells, Result = result,
                 Via = none, Stretches = stretches }.Schedule().Complete();
+            CartSearchCells = result[WalkPlanJob.Expanded];
             if (result[WalkPlanJob.Found] == 0) return false;
             for (int i = 0; i < cells.Length; i++) route.Add(cells[i]);
             return true;
@@ -215,6 +221,11 @@ namespace Hearth.Village
                 if (near)
                 {
                     b.RecheckAt = now + CartRules.BarrierRecheckSeconds;
+                    em.SetComponentData(e, b);
+                }
+                else if (b.RecheckAt <= 0 && !changed.IsEmpty)
+                {
+                    b.RecheckAt = now + CartRules.BarrierFarSeconds;
                     em.SetComponentData(e, b);
                 }
                 if (b.RecheckAt <= 0 || now < b.RecheckAt) continue;

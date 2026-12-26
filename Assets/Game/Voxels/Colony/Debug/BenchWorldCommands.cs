@@ -24,7 +24,7 @@ namespace Hearth.Village
                 DebugBench.SeeAllHook(on);
                 return on ? "Vendo tudo." : "Só o que os aldeões veem.";
             }, changes: false);
-            DebugBench.Register(F, "revelar", "[em=aqui]", "Revela: as vilas vizinhas ficam conhecidas, as cavernas profundas achadas e o subterrâneo visto em volta do ponto.", Reveal);
+            DebugBench.Register(F, "revelar", "[em=aqui] [raio=7]", "Revela: as vilas vizinhas ficam conhecidas, as cavernas profundas achadas e o subterrâneo visto em volta do ponto.", Reveal);
             DebugBench.Register(F, "carregar", "[em=aqui] [raio=7] [camadas=1]", "Carrega o terreno em volta do ponto (raio em colunas de 16), como os testes de captura fazem longe da vila.", Load);
             DebugBench.Register(F, "bloco", "tipo=pedra [em=aqui] [n=1]", "Põe um bloco (ar tira). n= empilha. Tipos: nome de BlockIds ou ar, pedra, terra, grama, areia, neve, gelo, tabuas, tora, basalto, obsidiana, estrada.", Block);
             DebugBench.Register(F, "agua", "[em=aqui] [n=64]", "Água num ponto (64 = bloco cheio).", c => { int3 p = c.Pos("em", "aqui"); VoxelWorldBootstrap.RequestWater(c.Em, p, (byte)math.clamp(c.Int("n", 64), 1, 64)); return $"Água em {p}."; });
@@ -92,7 +92,7 @@ namespace Hearth.Village
             }
             int3 p = c.Pos("em", "aqui");
             VoxelReader reader = VoxelReader.Create(c.Em);
-            int regions = Exploration.Reveal(c.Em, ref reader, p);
+            int regions = Exploration.Reveal(c.Em, ref reader, p, math.clamp(c.Int("raio", Exploration.SightSteps), 1, 64));
             return $"{towns} vila(s) conhecida(s), {halls} salão(ões) achado(s), {regions} região(ões) vista(s) em volta de {p}.";
         }
 

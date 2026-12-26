@@ -68,7 +68,7 @@ namespace Hearth.Village
             return grade;
         }
 
-        static int Lay(EntityManager em, TravelSystem travel, List<int3> road, out int steps)
+        public static int Lay(EntityManager em, TravelSystem travel, List<int3> road, out int steps)
         {
             var ground = new List<int>(road.Count);
             foreach (int3 r in road) ground.Add(travel.WetAt(r) ? r.y + 1 : r.y);
@@ -109,6 +109,16 @@ namespace Hearth.Village
         {
             if (!Ground(from, out from) || !Ground(to, out to)) return false;
             return PlanOnFoot(from, to, route, ladders: true);
+        }
+
+        /// <summary>Uma estrada pronta com rampas de um ponto a outro, como o comando `estrada` (testes). Quantos blocos de rota, 0 sem caminho.</summary>
+        public int LayRoadNow(int3 from, int3 to)
+        {
+            var road = new List<int3>();
+            if (!FootRouteNow(from, to, road)) return 0;
+            BenchRoad.Lay(EntityManager, this, road, out _);
+            RoadIndex.Mark(EntityManager);
+            return road.Count;
         }
 
         /// <summary>O voxel é sólido (carregado, editado ou gerado)?</summary>
