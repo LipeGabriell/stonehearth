@@ -38,7 +38,7 @@ namespace Hearth.Voxels.Geo
         /// <summary>A parte do raio do berço em que nenhuma estrada entra.</summary>
         const float Core = 0.3f;
         /// <summary>O que pesa num passo: cada bloco de paredão, a água, e a água funda.</summary>
-        const float WallCost = 7f, WaterCost = 26f, DeepCost = 60f;
+        const float WallCost = 7f, WaterCost = 26f, DeepCost = 60f, Trodden = 0.3f;
 
         int Index(int2 c) { c = math.clamp(c, 0, Side - 1); return c.x + c.y * Side; }
 
@@ -73,6 +73,9 @@ namespace Hearth.Voxels.Geo
                     step += rise <= 1 ? 0f : rise * WallCost;
                     if (deep > 0) step += deep > 1 ? DeepCost : WaterCost;
                     if (GeoBlocks.PlaceOf(Cover[Column(j, n)]) == GeoPlace.Swamp) step += 3f;
+                    // Por onde já há caminho, segue-se por ele.
+                    int column = Column(j, n);
+                    if ((Cover[column] & GeoBlocks.Ford) != 0 && Water[column] <= Ground[column]) step *= Trodden;
                     if (cost[i] + step >= cost[j]) continue;
                     cost[j] = cost[i] + step;
                     from[j] = i;

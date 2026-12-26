@@ -86,6 +86,7 @@ namespace Hearth.Voxels.Geo
                 BiomeAt = w.Biome, PlaceAt = w.Place, Woods = w.Woods, Rock = w.Rock, Level = level, Salt = salt, Edge = edge, Surface = river,
                 Ground = blocks.Ground, Water = blocks.Water, Cover = blocks.Cover,
             }.Schedule(side * side, side, h);
+            h = new SpeckJob { Side = side, Ground = blocks.Ground, Water = blocks.Water, Cover = blocks.Cover }.Schedule(h);
             new HoldJob { Side = side, Ground = blocks.Ground, Water = blocks.Water, Cover = blocks.Cover }.Schedule(h).Complete();
             salt.Dispose(); level.Dispose(); edge.Dispose(); river.Dispose();
             return blocks;
@@ -306,6 +307,59 @@ namespace Hearth.Voxels.Geo
                 else if (e < Edge[i]) { Edge[i] = e; Surface[i] = level; }
                 else if (e == Edge[i]) Surface[i] = (short)math.min(Surface[i], level);
             }
+        }
+    }
+
+    /// <summary>
+    /// Os tocos: uma mancha pequena de chão toda mais alta (ou toda mais baixa) que o que a cerca é um morrinho que mal tocou a
+    /// faixa seguinte. Ela desce (ou sobe) ao nível da volta, e o campo fica limpo. As dunas e as pedras ficam.
+    /// </summary>
+    [BurstCompile]
+    struct SpeckJob : IJob
+    {
+        public int Side;
+        public NativeArray<short> Ground;
+        [ReadOnly] public NativeArray<short> Water;
+        [ReadOnly] public NativeArray<ushort> Cover;
+
+        /// <summary>Colunas de uma mancha pequena.</summary>
+        const int Least = 170;
+
+        bool Mine(int i) => Water[i] <= Ground[i] && (Cover[i] & GeoBlocks.Stone) == 0 && GeoBlocks.BiomeOf(Cover[i]) != Biome.Desert;
+
+        public void Execute()
+        {
+            var seen = new NativeArray<bool>(Ground.Length, Allocator.Temp);
+            var queue = new NativeList<int>(1024, Allocator.Temp);
+            for (int s = 0; s < Ground.Length; s++)
+            {
+                if (seen[s] || !Mine(s)) continue;
+                queue.Clear();
+                queue.Add(s);
+                seen[s] = true;
+                int level = Ground[s], over = int.MaxValue, under = int.MinValue;
+                bool edge = false;
+                for (int head = 0; head < queue.Length; head++)
+                {
+                    int i = queue[head], x = i % Side, z = i / Side;
+                    for (int k = 0; k < 4; k++)
+                    {
+                        int ox = x + (k == 0 ? 1 : k == 1 ? -1 : 0), oz = z + (k == 2 ? 1 : k == 3 ? -1 : 0);
+                        if (ox < 0 || oz < 0 || ox >= Side || oz >= Side) { edge = true; continue; }
+                        int j = ox + oz * Side;
+                        if (Water[j] > Ground[j]) { edge = true; continue; }
+                        if ((Cover[j] & GeoBlocks.Stone) != 0) continue;
+                        int g = Ground[j];
+                        if (g > level) over = math.min(over, g);
+                        else if (g < level) under = math.max(under, g);
+                        else if (!seen[j] && Mine(j)) { seen[j] = true; queue.Add(j); }
+                    }
+                }
+                if (queue.Length >= Least || edge || (over != int.MaxValue) == (under != int.MinValue)) continue;
+                for (int k = 0; k < queue.Length; k++) Ground[queue[k]] = (short)(over != int.MaxValue ? over : under);
+            }
+            seen.Dispose();
+            queue.Dispose();
         }
     }
 
