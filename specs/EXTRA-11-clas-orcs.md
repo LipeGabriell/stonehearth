@@ -6,18 +6,18 @@ Lido sobre `feat/horizontes-h3` em `e348441e` e sobre o ramo da geração nova (
 
 ---
 
-## 1. Para o Felipe decidir
+## 1. Decidido pelo Felipe em 26/12
 
-Se você não responder, vale a recomendação e o trabalho segue.
+Ele aprovou as seis recomendações ("Pode seguir").
 
-| # | Pergunta | Recomendação | Se não responder |
+| # | Pergunta | Decisão | Vale |
 | --- | --- | --- | --- |
-| 1 | Quantos clãs moram no mundo ao mesmo tempo? | 3 no Pequeno, 4 no Médio e 5 no Grande. Os que ficaram de fora chegam depois, um por vez, quando um clã cai. Assim os sete senhores aparecem numa partida longa e o Salão dos Sete é possível em qualquer mundo. | Fica assim. |
-| 2 | Derrubar o orc da flâmula (o capitão) abala o bando? | Sim: os orcs a até 12 blocos batem 25% mais fraco por 20 segundos, uma vez por luta. | Fica assim. |
-| 3 | A Maré Negra vem de barco? | Ainda não: ela mora na costa e ataca a pé, pelas margens e estradas. Barco pede uma especificação própria, porque nada no jogo navega. | Sem barco. |
-| 4 | Quem pode tomar o estandarte da vila? | O líder do ataque, de capitão para cima, e só um por ataque. No começo o líder é o capitão do acampamento perto da vila, com a força do chefe de hoje. | Fica assim. |
-| 5 | O que o Salão dos Sete dá, com as sete peças expostas juntas? | Humor +6 para todos, 300 pontos no nível da vila, viajantes duas vezes mais frequentes e lutadores que aprendem 25% mais rápido. Nada que feche a vila aos ataques. | Fica assim. |
-| 6 | Os nomes dos senhores podem ser estes? Ira: Gorrak. Inveja: Ishka. Soberba: Hadrak. Gula: Brumgar. Luxúria: Selith. Avareza: Tarkun. Preguiça: Dromo. | Sim. São nomes inventados, iguais em todo mundo. | Ficam estes. |
+| 1 | Quantos clãs moram no mundo ao mesmo tempo? | 3 no Pequeno, 4 no Médio e 5 no Grande. Os que ficaram de fora chegam depois, um por vez, quando um clã cai. Assim os sete senhores aparecem numa partida longa e o Salão dos Sete é possível em qualquer mundo. | Sim. |
+| 2 | Derrubar o orc da flâmula (o capitão) abala o bando? | Sim: os orcs a até 12 blocos batem 25% mais fraco por 20 segundos, uma vez por luta. | Sim. |
+| 3 | A Maré Negra vem de barco? | Ainda não: ela mora na costa e ataca a pé, pelas margens e estradas. Barco pede uma especificação própria, porque nada no jogo navega. | Sim. |
+| 4 | Quem pode tomar o estandarte da vila? | O líder do ataque, de capitão para cima, e só um por ataque. No começo o líder é o capitão do acampamento perto da vila, com a força do chefe de hoje. | Sim. |
+| 5 | O que o Salão dos Sete dá, com as sete peças expostas juntas? | Humor +6 para todos, 300 pontos no nível da vila, viajantes duas vezes mais frequentes e lutadores que aprendem 25% mais rápido. Nada que feche a vila aos ataques. | Sim. |
+| 6 | Os nomes dos senhores podem ser estes? Ira: Gorrak. Inveja: Ishka. Soberba: Hadrak. Gula: Brumgar. Luxúria: Selith. Avareza: Tarkun. Preguiça: Dromo. | Sim. São nomes inventados, iguais em todo mundo. | Sim. |
 
 ---
 
