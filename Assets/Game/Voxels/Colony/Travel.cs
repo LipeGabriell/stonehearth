@@ -175,8 +175,8 @@ namespace Hearth.Village
         /// 19/12 on 32 lines of 300 blocks: 60 000 found 5 (every other failed on this budget, none
         /// on the ground's reading), 600 000 found all 32, in 0.1 to 1 s on the Natural relief.</summary>
         public const int WalkSearchBudget = 600000;
-        /// <summary>Quem vai até onde der (o bando orc): trechos tentados antes da busca inteira, e as células dela.</summary>
-        public const int NearLegTries = 4, NearSearchBudget = 2000000;
+        /// <summary>Quem vai até onde der (o bando orc): trechos tentados antes da busca inteira.</summary>
+        public const int NearLegTries = 4;
         /// <summary>Cells one route of the cart's planner holds (a walk in two levels has no such limit).</summary>
         public const int OneRouteCells = CartRouteJob.MaxRoute;
         /// <summary>A route this long or shorter (blocks, straight) is one search; longer ones go in two levels (WalkPlanJob).</summary>

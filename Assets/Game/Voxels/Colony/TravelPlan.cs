@@ -342,24 +342,69 @@ namespace Hearth.Village
         }
 
         /// <summary>
-        /// Uma busca só, a pé e sem escada nova, sem limite de desvio: o caminho até o fim ou, sem
-        /// caminho, até a célula mais perto dele aonde a caminhada chega, se for a até NearWithin.
+        /// A busca que não deixa caminho para trás, para quem vai até onde der: a mancha a pé (degraus de
+        /// MaxClimb, sem escada nova) cresce da saída por todas as colunas até o fim ou, sem caminho, até
+        /// acabar, e vale a célula mais perto dele. Duas tabelas do tamanho do mundo no lugar de um mapa de
+        /// células: a volta grande num mundo Grande cabe na memória e no tempo de um job.
         /// </summary>
         bool Closest(ref CartSurface surface, int3 from, int3 to, NativeList<int3> path)
         {
             if (NearWithin <= 0f || Cart || Via.Length > 0) return false;
-            var req = new CartRouteRequest { Start = from, End = to, Walk = true, Nearest = true, AnyEnd = true, Budget = TravelRules.NearSearchBudget };
-            if (!CartRouteJob.Search(ref surface, req, path, out int expanded, out _, out _) || path.Length == 0)
+            path.Clear();
+            int2 size = surface.Config.WorldSizeInColumns * surface.Config.SubchunkSize.xz;
+            int3 end = from;
+            if (math.all(from.xz >= 0) && math.all(from.xz < size))
             {
-                path.Clear();
-                path.Add(from);
+                TerrainContext terrain = TerrainContext.For(surface.Config.Seed, surface.Map);
+                using var ways = new NativeArray<byte>(size.x * size.y, Allocator.Temp); // de onde veio (1 a 4; 5: a saída)
+                using var heights = new NativeArray<short>(size.x * size.y, Allocator.Temp, NativeArrayOptions.UninitializedMemory);
+                using var queue = new NativeQueue<int2>(Allocator.Temp);
+                var way = ways;
+                var height = heights;
+                var open = queue;
+                way[from.x + from.z * size.x] = 5;
+                height[from.x + from.z * size.x] = (short)from.y;
+                open.Enqueue(from.xz);
+                float best = math.distancesq((float3)from, (float3)to);
+                int expanded = 0;
+                while (!end.Equals(to) && open.TryDequeue(out int2 xz))
+                {
+                    expanded++;
+                    int3 at = new int3(xz.x, height[xz.x + xz.y * size.x], xz.y);
+                    TerrainColumn here = TerrainGenerator.Column(xz.x, xz.y, terrain);
+                    for (int d = 0; d < 4; d++)
+                    {
+                        int2 side = xz + Side(d);
+                        if (math.any(side < 0) || math.any(side >= size) || way[side.x + side.y * size.x] != 0) continue;
+                        TerrainColumn there = TerrainGenerator.Column(side.x, side.y, terrain);
+                        int y = surface.FootHeight(side, at.y, there);
+                        int3 next = new int3(side.x, y, side.y);
+                        if (y == CartSurface.Blocked || !surface.FootStep(at, next, here, there)) continue;
+                        way[side.x + side.y * size.x] = (byte)(d + 1);
+                        height[side.x + side.y * size.x] = (short)y;
+                        open.Enqueue(side);
+                        float left = math.distancesq((float3)next, (float3)to);
+                        if (left >= best) continue;
+                        best = left;
+                        end = next;
+                    }
+                }
+                Result[Expanded] += expanded;
+                for (int3 c = end; !c.xz.Equals(from.xz);)
+                {
+                    path.Add(c);
+                    int2 back = c.xz - Side(way[c.x + c.z * size.x] - 1);
+                    c = new int3(back.x, height[back.x + back.y * size.x], back.y);
+                }
             }
-            Result[Expanded] += expanded;
-            int3 end = path[path.Length - 1];
+            path.Add(from);
+            for (int i = 0, j = path.Length - 1; i < j; i++, j--) (path[i], path[j]) = (path[j], path[i]);
             if (math.distance((float3)end, (float3)to) > NearWithin) { path.Clear(); return false; }
             Result[Short] = end.Equals(to) ? 0 : 1;
             return true;
         }
+
+        static int2 Side(int d) => d == 0 ? new int2(1, 0) : d == 1 ? new int2(-1, 0) : d == 2 ? new int2(0, 1) : new int2(0, -1);
 
         void Count(int expanded, int reason, int3 nearest)
         {

@@ -604,14 +604,14 @@ namespace Hearth.Voxels.Tests
             travel.PlanAtOnce = true;
             land.SetDay(70, 6f);
             Assert.IsTrue(WorldEvents.Force(em, WorldEventKind.Migration, land.Now));
-            for (int i = 0; i < 400 && !Migration.Of(em).Planned && Migration.Of(em).Tries < WorldEventRules.ClanMostTries; i++) WorldEvents.Second(em, land.Now);
+            for (int i = 0; i < 400 && !Migration.Of(em).Planned && Migration.Of(em).Tries < Migration.Of(em).MostTries; i++) WorldEvents.Second(em, land.Now);
             MigrationState m = Migration.Of(em);
             Assert.IsTrue(m.Planned, $"uma rota a pé ({m.Tries} tentativas)");
             Debug.Log($"[Migração] rota a pé na tentativa {m.Tries + 1}, {m.Length:0} blocos");
             DynamicBuffer<ClanRoute> route = Migration.Route(em);
             Assert.AreEqual(m.Edge, route[0].Cell.xz, "da borda");
             Assert.AreEqual(m.Destination, route[route.Length - 1].Cell.xz, "ao lugar");
-            Assert.IsFalse(m.LastResort, "um lugar de onde o bando chega à vila a pé");
+            Assert.IsTrue(!m.LastResort || m.Isolated, "um lugar de onde o bando chega à vila a pé (ou o relevo isola a vila)");
             for (int i = 0; i + 1 < route.Length; i++)
                 Assert.LessOrEqual(math.abs(route[i + 1].Cell.y - route[i].Cell.y), CharacterScale.MaxClimb, $"degrau em {route[i].Cell}");
         }
