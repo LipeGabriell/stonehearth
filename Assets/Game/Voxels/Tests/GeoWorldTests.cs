@@ -122,5 +122,37 @@ namespace Hearth.Voxels.Tests
             File.WriteAllBytes(path, picture.EncodeToPNG());
             UnityEngine.Object.DestroyImmediate(picture);
         }
+
+        /// <summary>Seis sementes por prancha: em cada linha, o relevo, os biomas e o berço já em blocos.</summary>
+        [Test, Timeout(LongTest)]
+        public void Board_SixWorlds([Values(WorldSize.Small, WorldSize.Medium, WorldSize.Large)] WorldSize size)
+        {
+            string dir = Environment.GetEnvironmentVariable("HEARTH_CAPTURE_DIR");
+            if (string.IsNullOrEmpty(dir)) dir = Application.temporaryCachePath;
+            Directory.CreateDirectory(dir);
+            const int Side = 600, Gap = 8, Rows = 6;
+            var picture = new Texture2D(Side * 3 + Gap * 2, (Side + Gap) * Rows - Gap, TextureFormat.RGBA32, false);
+            const int Relief = 0, Biomes = 4, Wide = GeoBoard.Panels * Side + (GeoBoard.Panels - 1) * GeoBoard.Gap;
+            var strip = new Color32[Side * Side];
+            var strip2 = new Color32[Side * Side];
+            for (int row = 0; row < Rows; row++)
+            {
+                int y = (Rows - 1 - row) * (Side + Gap);
+                using GeoWorld w = GeoWorld.Make((ulong)(9 + row), WorldSizes.Side(size), Allocator.TempJob);
+                using GeoBlocks blocks = GeoBlocks.Bake(w, Allocator.TempJob);
+                Color32[] maps = GeoBoard.Paint(w, Side);
+                for (int line = 0; line < Side; line++)
+                {
+                    System.Array.Copy(maps, line * Wide + Relief * (Side + GeoBoard.Gap), strip, line * Side, Side);
+                    System.Array.Copy(maps, line * Wide + Biomes * (Side + GeoBoard.Gap), strip2, line * Side, Side);
+                }
+                picture.SetPixels32(0, y, Side, Side, strip);
+                picture.SetPixels32(Side + Gap, y, Side, Side, strip2);
+                picture.SetPixels32((Side + Gap) * 2, y, Side, Side, GeoBlockBoard.Paint(blocks, (int2)w.Plan.Cradle - Side / 2, Side));
+                Debug.Log($"[Geo] prancha {size}, linha {row + 1}: semente {9 + row}, {w.Plan.Type}");
+            }
+            File.WriteAllBytes(Path.Combine(dir, $"seis-{WorldSizes.Name(size)}.png"), picture.EncodeToPNG());
+            UnityEngine.Object.DestroyImmediate(picture);
+        }
     }
 }
