@@ -253,7 +253,7 @@ Tamanho em voxels (1 bloco = 10): largura em x × profundidade em z × altura em
 | E34 | Mó lateral do moinho | 10 | `lote10-mo-lateral.gif` (`preview_mo_lateral.py`): mó aberta, só a manivela lateral | machines/millstone | a integrar |
 | E35 | Tecido do tear pela produção | 10 | `lote10-tecidos.png` (o verde-petróleo é só exemplo) | furniture/loom | a integrar |
 | E36 | Animações de uso das dez oficinas | 10 | `lote10-uso-1.gif` a `-5.gif` (`preview_oficinas_uso.py`) | `VillagerModel` + peças | a integrar |
-| E37 | Tecidos, colchas e estofados personalizados | 11 | ideia aprovada, cores ilustrativas | móveis | em aberto (falta a regra) |
+| E37 | Tecidos, colchas e estofados personalizados | 11 | ideia aprovada, cores ilustrativas | móveis | a integrar: cor escolhida ao fabricar, gasta tinta das flores (26/12, `DECISOES-ARTE.md`) |
 | E38 | Caixotes e cofres da 2ª rodada; lampião A de `lote11-v2-luz.png` | 11 | — | — | rejeitado (o lampião A só como referência) |
 | E39 | Porta de 5 × 4 | 12 | — | — | rejeitado |
 | E40 | Chafariz: cascata em taças (C) e jatos em arco (A) com o pássaro de bronze (B) no centro | 13 | 5 × 5 e 7 × 7 (`lote13-agua-v2-*.gif`, `lote13-centros.png`) | furniture/fountain (7 × 7 hoje) | a integrar (o 5 × 5 pede ocupação nova: decisão) |
