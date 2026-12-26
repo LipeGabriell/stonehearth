@@ -29,7 +29,7 @@ Continua de fora: javali próprio (decisão anterior dele).
 
 ## Regras do jogo decididas nas conversas (20 a 26/12)
 
-Conversa inteira relida em 26/12 (772 mensagens, dos dois lados) e comparada com `MECANICAS-APROVADAS-ASTRA.md`, `CLAS-ORCS-direcao.md` e as specs. A maior parte já estava registrada: ofícios, qualidade, autoria, relíquias, clãs, senhores da guerra, Fúria do Rubro, grande guardião, pasto com gado, fogueira orc, temas das ruínas, portas de 2, 3 e 4 blocos sem união automática. Abaixo, o que **não** estava, ou estava pela metade.
+Conferido em 26/12: todas as mensagens do Felipe (772 na conversa, somando os dois lados), as respostas do Astra nos trechos que mexem em regra, e o resto do que o Astra escreveu por busca de palavras. Comparado com `MECANICAS-APROVADAS-ASTRA.md`, `CLAS-ORCS-direcao.md` e as specs. A maior parte já estava registrada: ofícios, qualidade, autoria, relíquias, clãs, senhores da guerra, Fúria do Rubro, grande guardião, pasto com gado, fogueira orc, temas das ruínas, portas de 2, 3 e 4 blocos sem união automática. Abaixo, o que **não** estava, ou estava pela metade.
 
 | Data | Regra | Como ele decidiu | Situação |
 | --- | --- | --- | --- |
