@@ -126,7 +126,7 @@ namespace Hearth.Client
             move.SetEnabled(moveBlocked == null);
             if (moveBlocked != null) move.tooltip = Capital(moveBlocked) + ".";
             row.Add(move);
-            row.Add(Cozy.Button("Mover fogueira", () => { CloseWindow(); ToolController.Instance?.SetTool(Tool.MoveCampfire); }, Cozy.Honey, 13f));
+            row.Add(Cozy.Button("Ver fogueira", OpenFire, Cozy.CreamDark, 13f));
             Add(row);
         }
 
@@ -491,7 +491,7 @@ namespace Hearth.Client
                     AddSubButton("Cortar árvores", "icons/lumber", false, KeyBindings.Label(GameAction.Chop), () => UseTool(Tool.Chop), "Marque árvores para os moradores autorizados a cortar; as toras vão para o estoque.");
                     AddSubButton("Colher frutinhas", "icons/berries", false, "", () => UseTool(Tool.Forage), "Marque arbustos com frutinhas. Os moradores colhem os frutos e levam ao estoque.");
                     AddSubButton("Escavar", "icons/ore", false, KeyBindings.Label(GameAction.Mine), () => UseTool(Tool.Mine), "Marque uma área para os moradores autorizados a minerar escavarem até 3 camadas.");
-                    AddSubButton("Plantar árvore", "icons/sapling", false, "", () => UseTool(Tool.PlantTree), "Clique no chão para marcar o local. Precisa de 1 muda no estoque e de um agricultor experiente para plantar.");
+                    AddSubButton("Plantar árvore", "icons/sapling", false, "", () => UseTool(Tool.PlantTree), "Clique no chão para marcar o local. Precisa de 1 muda no estoque e de um agricultor praticante para plantar.");
                     break;
                 default: // colocar
                     AddGroup("Oficinas", DeepKnowledge.AlchemyUnlocked(Em)
@@ -501,10 +501,9 @@ namespace Hearth.Client
                     AddGroup("Criação", new[] { PartKind.Fence, PartKind.Gate, PartKind.Beehive, PartKind.Well });
                     // No wooden watchtower to place any more: towers are built of blocks, with a lookout post on top.
                     AddGroup("Defesa", new[] { PartKind.Trap, PartKind.TrophyStand });
-                    AddGroup("Marcos", new[] { PartKind.VillageHearth, PartKind.Shrine });
                     AddGroup("Praça", new[] { PartKind.Statue, PartKind.Fountain });
                     AddGroup("Móveis", new[] { PartKind.Bed, PartKind.Table, PartKind.Chair, PartKind.Chest, PartKind.Crate, PartKind.Strongbox, PartKind.MarketStall });
-                    AddGroup("Enfeites", new[] { PartKind.Rug, PartKind.FlowerPot, PartKind.Lamp, PartKind.LampPost, PartKind.Vase, PartKind.ClothBanner, PartKind.CrystalLamp, PartKind.Pedestal, PartKind.SilverBell, PartKind.StandingStone, PartKind.ContainmentMarker, PartKind.Astrolabe });
+                    AddGroup("Enfeites", new[] { PartKind.Rug, PartKind.FlowerPot, PartKind.Lamp, PartKind.LampPost, PartKind.Vase, PartKind.ClothBanner, PartKind.AntlerTrophy, PartKind.CrystalLamp, PartKind.Pedestal, PartKind.SilverBell, PartKind.StandingStone, PartKind.ContainmentMarker, PartKind.Astrolabe });
                     AddGroup("Engenharia", new[] { PartKind.WaterWheel, PartKind.Windmill, PartKind.Windmill2, PartKind.Windmill3, PartKind.Windmill4, PartKind.Shaft, PartKind.VerticalShaft, PartKind.Gearbox, PartKind.HandCrank, PartKind.ChainSprocket });
                     {
                         // Laying a chain between two sprockets already placed.
@@ -720,7 +719,7 @@ namespace Hearth.Client
             if (tab != "") _windowTab = tab;
             else if (changed) _windowTab = kind switch { "cidade" => "Geral", "oficina" => "Receitas", "moradores" => "Lista", _ => "" };
             _window.style.display = DisplayStyle.Flex;
-            _window.style.width = kind switch { "postos" => 1400, "fundar" => 900, "moradores" => 1200, "oficina" => 880, "ficha" => 1120, "caixa" => 420, "barraca" => 420, "cama" => 460, "maquina" => 460, "armazem" => 520, "cercado" => 820, "animal" => 420, "vila" => 420, "arvore" => 400, "obra" => 460, "casa" => 460, "escada" => 360, "instalar" => 430, "chao" => 360, "moita" => 380, "rocha" => 400, "campo" => 460, "selvagem" => 460, "acampamento" => 440, "dragao" => 520, _ => 900 };
+            _window.style.width = kind switch { "postos" => 1400, "fundar" => 900, "moradores" => 1200, "oficina" => 880, "ficha" => 1120, "caixa" => 420, "barraca" => 420, "cama" => 460, "maquina" => 460, "armazem" => 520, "cercado" => 820, "animal" => 420, "vila" => 420, "arvore" => 400, "obra" => 460, "casa" => 460, "escada" => 360, "instalar" => 430, "chao" => 360, "moita" => 380, "rocha" => 400, "campo" => 460, "selvagem" => 460, "acampamento" => 440, "fogueira" => 460, "dragao" => 520, _ => 900 };
             // The sheet shows everything at once (no scrolling): it takes the screen's height.
             // The founding window sits on the left: the marker's spot shows beside it in the world.
             _window.style.left = kind == "obra" ? new Length(12) : kind == "fundar" ? new Length(40) : Length.Percent(50);
@@ -756,10 +755,21 @@ namespace Hearth.Client
         /// <summary>The town window at a tab (also used by capture tests).</summary>
         public void SelectTab(string tab) => OpenWindow("cidade", tab);
 
+        /// <summary>A rolagem a repor na janela refeita (até repor, a janela marca 0), e de que janela e aba ela é.</summary>
+        Vector2? _scrollPending;
+        string _scrollOf;
+        int _scrollTurn;
+
         void RenderWindow()
         {
             if (!WindowOpen) return;
-            Vector2 scroll = _windowBody.scrollOffset;
+            // Refeita de novo antes de a rolagem voltar, vale a que ainda ia ser reposta (senão a lista pulava
+            // para o topo). Outra janela ou outra aba começa do topo.
+            string here = _windowKind + "|" + _windowTab;
+            Vector2 scroll = here != _scrollOf ? Vector2.zero : _scrollPending ?? _windowBody.scrollOffset;
+            _scrollOf = here;
+            _scrollPending = scroll;
+            int turn = ++_scrollTurn;
             _windowBody.Clear();
             _windowTabs.Clear();
             _windowFoot.Clear();
@@ -777,6 +787,7 @@ namespace Hearth.Client
                 "acampamento" => "icones/sword",
                 "postos" or "fundar" => "icones/tower",
                 "vila" => "icones/flag",
+                "fogueira" => "icons/campfire",
                 "casa" => "icones/house",
                 "armazem" => "icons/pouch",
                 "cama" => "items/bed",
@@ -822,6 +833,7 @@ namespace Hearth.Client
                 case "vila":
                     VillageWindow();
                     break;
+                case "fogueira": FireWindow(); break; // EXTRA-10
                 case "arvore":
                     TreeWindow();
                     break;
@@ -878,8 +890,19 @@ namespace Hearth.Client
             }
             _windowTabs.style.display = _windowTabs.childCount > 0 ? DisplayStyle.Flex : DisplayStyle.None;
             _windowFoot.style.display = _windowFoot.childCount > 0 ? DisplayStyle.Flex : DisplayStyle.None;
-            // Layout runs after this, so restore the scroll once the new content is measured.
-            _windowBody.schedule.Execute(() => _windowBody.scrollOffset = scroll);
+            // Layout runs after this, so restore the scroll once the new content is measured (e de novo um
+            // passo depois: na primeira vez um conteúdo grande pode ainda não ter altura).
+            _windowBody.schedule.Execute(() =>
+            {
+                if (turn != _scrollTurn) return;
+                _windowBody.scrollOffset = scroll;
+                _windowBody.schedule.Execute(() =>
+                {
+                    if (turn != _scrollTurn) return;
+                    _windowBody.scrollOffset = scroll;
+                    _scrollPending = null;
+                });
+            });
         }
 
         /// <summary>The icon of a window tab, by its name.</summary>
@@ -1098,8 +1121,7 @@ namespace Hearth.Client
         Profession? _craftFilter;
         /// <summary>Is the workshop window open on this trade's recipes?</summary>
         public bool CraftListed(Profession job) => WindowOpen && _windowKind == "oficina" && _craftFilter == job;
-        bool InWorkshop(RecipeDef r) => (!_craftFilter.HasValue || r.Profession == _craftFilter.Value)
-            && (!_stationFilter.HasValue || r.Station == _stationFilter.Value);
+        bool InWorkshop(RecipeDef r) => Recipes.InWorkshop(r, _craftFilter, _stationFilter);
         Entity _workshopPart;
         PartKind? _stationFilter;
 
@@ -1438,6 +1460,7 @@ namespace Hearth.Client
                     + (workers.Length > 0 ? $" · {workers}" : ""), 12f, o.Blocked.Length > 0 && !o.Finished ? Cozy.Telha : Cozy.CremeSuave, wrap: true));
                 row.Add(text);
                 Entity order = e;
+                OrderCraftLine(text, row, e, o); // Ofícios: insumos, artesão e chances
                 if (!o.Finished)
                 {
                     row.Add(Cozy.Button("▲", () => { ProductionApi.Move(Em, order, -1); RenderWindow(); }, Cozy.CreamDark, 11f));
@@ -2357,6 +2380,7 @@ namespace Hearth.Client
             if (KeyBindings.Pressed(GameAction.LayerUp)) Rig?.StepLayer(+1);
             if (KeyBindings.Pressed(GameAction.Surface)) Rig?.ToSurface();
             if (k.f9Key.wasPressedThisFrame) ToggleDev(); // the developer's controls
+            if (DebugBench.Enabled && k.f10Key.wasPressedThisFrame) ToggleBench(); // a bancada de depuração
         }
     }
 }

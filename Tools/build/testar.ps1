@@ -1,8 +1,12 @@
 # Testes de regressao em copia isolada. Pode rodar com o projeto aberto no editor.
 [CmdletBinding()]
 param(
-    [ValidateSet('construcao','interface','hud','desempenho','h2','arte','nevoa','mundo','medidas','vulcao','rota','eventos','tudo')]
+    [ValidateSet('construcao','interface','hud','desempenho','h2','arte','nevoa','mundo','medidas','vulcao','rota','eventos','fogueira','fogueira-telas','mascote','mascote-telas','bancada','cena','tudo')]
     [string]$Grupo = 'construcao',
+    # Grupo cena: nome em Tools/cenas (sem .cena), caminho de um .cena, lista separada por virgula, ou 'todas'.
+    [string]$Cena = 'todas',
+    # Grupo cena: para onde copiar capturas e despejos (padrao: Captures/cenas na worktree deste script).
+    [string]$Saida = '',
     # So no h2: 1, 2 ou 3 roda um terco (uns 26 minutos cada, em vez de 80); as tres juntas sao o h2 inteiro.
     [ValidateRange(0,3)][int]$Parte = 0,
     [switch]$Listar
@@ -35,6 +39,10 @@ $Cases = switch ($Grupo) {
         'TravelTests'
         'CartHallTests'
     }
+    # Bancada de depuracao: os comandos (ajuda, sem excecao, chave desligada, marca no save).
+    'bancada' { 'DebugBenchTests' }
+    # Cenas roteirizadas da bancada (Tools/cenas/LEIA-ME.md): capturas e despejos para olhar.
+    'cena' { 'SceneScriptRunner' }
     # H4-6: só o que a lava, o vulcão, o dragão e o Mago tocam (a rodada curta; o h2 inteiro os inclui).
     'vulcao' {
         'WaterSimulationTests'
@@ -48,8 +56,23 @@ $Cases = switch ($Grupo) {
         'DragonFuryTests'
         'DragonFuryPerformanceTests'
     }
+    'mascote-telas' { 'GameDemoCapture.PetSheets' }
+    # EXTRA-3: a rodada curta do mascote (e o que ele toca: o lobo de guarda, a caça).
+    'mascote' {
+        'PetTests'
+        'PetTravelTests'
+        'PetPerformanceTests'
+        'HerdTests'
+        'VillagerTests.Wolf'
+        'VillagerTests.HuntNeeds'
+        'VillagerTests.Predators_'
+    }
     # H4-7: os eventos mundiais (a rodada curta; o h2 inteiro os inclui).
     'eventos' { 'WorldEventTests'; 'WorldEventPerformanceTests'; 'GameSaveTests' }
+    # EXTRA-10: a fogueira em níveis, as alianças e o troféu (a rodada curta; o h2 inteiro os inclui).
+    'fogueira' { 'VillageFireTests'; 'TownTests'; 'SocietyTests'; 'LivesTests'; 'FrostTests'; 'GovernmentTests.FivePaths'; 'CityTests.WithTwoLinkedCities'
+        'VillagerTests.AtNight_IdleVillagers'; 'VillagerTests.Installation_' }
+    'fogueira-telas' { 'GameDemoCapture.FireSheetAndLevels' }
     # Arte aprovada: nada atravessa nada, e as capturas do lote integrado (specs/ARTE-controle.md).
     'arte' { 'AnimationClipTests'; 'ArteCapture' }
     'medidas' { 'TravelMeasures'; 'CartMeasures' }
@@ -57,6 +80,8 @@ $Cases = switch ($Grupo) {
     # BASE-4: tamanhos e planta do mundo (lento: 30 sementes de cada tamanho).
     'mundo' {
         'WorldPlanTests'
+        # Garantias (22/12): todo objetivo possivel em toda semente, tamanho e relevo.
+        'WorldGuaranteesTests'
         # H4-1: a camada profunda gerada.
         'DeepCaveGenerationTests'
         # H4-5: a floresta ancestral gerada.
@@ -155,12 +180,19 @@ $Cases = switch ($Grupo) {
         'GovernmentTests'
         # H4-4: pântano corrompido (lama, passadiço, resina, mancha, marcos, Miasma, podridão, criaturas, bruxa, receitas, save).
         'SwampTests'
+        # EXTRA-3: o mascote (adotar, seguir, dormir, brincar, comer, perigo, herança, viagem, o lobo do Caçador, save) e a viagem de verdade.
+        'PetTests'
+        'PetTravelTests'
         # EXTRA-2: rota por pontos (trechos, ponto inalcançável, linha guardada, volta, corte, mudar na estrada, save).
         'RouteTests'
+        # Lote 1 de Ofícios: cinco níveis, qualidade, autoria, pedido Automático ou de um artesão.
+        'OficiosTests'
         # H4-7: eventos mundiais (erupção, surto e semente, dragão errante, migração, meteoros, astrolábio, save em cada fase).
         'WorldEventTests'
         # 22/12: nenhuma construcao deixa a vila fora de alcance (muros, fossos, pilar, enterrado, pecas).
         'SiegeTests'
+        # EXTRA-10: a fogueira em níveis, as alianças e o troféu da galhada branca.
+        'VillageFireTests'
     }
     # Interface: a rodada curta do HUD B (estandartes, tecido, alertas) e do menu de Ofícios.
     'hud' {
@@ -175,6 +207,7 @@ $Cases = switch ($Grupo) {
         'GameDemoCapture.VillagerSheet'
         'GameDemoCapture.VillagerSheetTabs'
         'GameDemoCapture.WildAnimalSheet'
+        'GameDemoCapture.PetSheets'
         'GameDemoCapture.PenWindow'
         'GameDemoCapture.OutpostWindows'
         'GameDemoCapture.WeatherCorner'
@@ -192,6 +225,10 @@ $Cases = switch ($Grupo) {
         'GameDemoCapture.RouteSheet'
         # F-016: a ruina com o que sobrou, Buscar ou Ignorar.
         'GameDemoCapture.RuinChoiceWindow'
+        # EXTRA-10: a ficha da fogueira e os quatro níveis no mundo.
+        'GameDemoCapture.FireSheetAndLevels'
+        # Lacunas (specs/LACUNAS.md): o Reinado na ficha e o F3 fora do HUD.
+        'GameDemoCapture.Lacunas_'
     }
     'desempenho' {
         'GameScenarioTests.TwelveVillagers_StayWithinTheFrameBudget'
@@ -211,6 +248,8 @@ $Cases = switch ($Grupo) {
         'LavaPerformanceTests'
         # H4-4: o quadro do pântano (criaturas) e a mancha posta em dia nas áreas carregadas.
         'SwampPerformanceTests'
+        # EXTRA-3: cem mascotes.
+        'PetPerformanceTests'
         # EXTRA-2: planejar 8 trechos de 300 blocos não segura o quadro.
         'RoutePerformanceTests'
         # H4-7: o segundo dos eventos com a erupção pondo o campo de basalto no chão.
@@ -241,7 +280,24 @@ foreach ($Folder in 'Assets','Packages','ProjectSettings') {
     robocopy (Join-Path $Repo $Folder) (Join-Path $Copy $Folder) /E /XJ /NFL /NDL /NJH /NJS /NP /XD _Recovery | Out-Null
     if ($LASTEXITCODE -ge 8) { throw "Erro ao copiar $Folder" }
 }
-$Mode = if ($Grupo -in 'interface','hud','arte','nevoa') { 'PlayMode' } else { 'EditMode' }
+$Mode = if ($Grupo -in 'interface','hud','arte','nevoa','fogueira-telas','mascote-telas','cena') { 'PlayMode' } else { 'EditMode' }
+$PriorScene = $env:HEARTH_SCENE
+if ($Grupo -eq 'cena') {
+    # Os roteiros vao junto na copia (ela so leva Assets, Packages e ProjectSettings).
+    $SceneDir = Join-Path $Repo 'Tools\cenas'
+    $Files = if ($Cena -eq 'todas') { Get-ChildItem -LiteralPath $SceneDir -Filter '*.cena' | Sort-Object Name | ForEach-Object { $_.FullName } }
+        else { $Cena.Split(',') | ForEach-Object { $n = $_.Trim(); if (Test-Path -LiteralPath $n) { (Resolve-Path -LiteralPath $n).Path } else { Join-Path $SceneDir ($n -replace '\.cena$','') + '.cena' } } }
+    $Copied = @()
+    New-Item -Path (Join-Path $Copy 'Cenas') -ItemType Directory | Out-Null
+    foreach ($F in $Files) {
+        if (!(Test-Path -LiteralPath $F)) { throw "Roteiro ausente: $F" }
+        $To = Join-Path (Join-Path $Copy 'Cenas') (Split-Path -Leaf $F)
+        Copy-Item -LiteralPath $F -Destination $To
+        $Copied += $To
+    }
+    $env:HEARTH_SCENE = $Copied -join ';'
+    Write-Host "Cenas: $($Copied.Count)"
+}
 $Video = if ($Mode -eq 'PlayMode') { '-force-d3d11' } else { '-nographics' }
 $Result = Join-Path $Copy 'resultado.xml'
 $Log = Join-Path $Copy 'unity.log'
@@ -253,11 +309,33 @@ try {
         '-testFilter', ($Tests -join ';'), '-testResults', ('"{0}"' -f $Result), '-logFile', ('"{0}"' -f $Log))
     # Sem -Wait: ele espera a arvore inteira de processos, e o cliente de licenca do Unity e
     # compartilhado entre instancias. Com outra rodada aberta, o script ficava preso ate ela acabar.
-    $Process = Start-Process -FilePath $Editor -ArgumentList $Options -WindowStyle Hidden -PassThru
-    $null = $Process.Handle
-    $Process.WaitForExit()
+    # Vigia: o Unity as vezes trava ao abrir (log parado e processador sem uso) e segura uma vaga da
+    # fila. Parado por 12 minutos nos dois, esta rodada (so ela) e encerrada e tentada mais uma vez.
+    foreach ($Tentativa in 1, 2) {
+        $Process = Start-Process -FilePath $Editor -ArgumentList $Options -WindowStyle Hidden -PassThru
+        $null = $Process.Handle
+        $Travou = $false; $Visto = Get-Date; $Cpu = 0.0; $Tamanho = 0
+        while (-not $Process.WaitForExit(30000)) {
+            $Process.Refresh()
+            $Agora = $Process.TotalProcessorTime.TotalSeconds
+            $Log1 = if (Test-Path -LiteralPath $Log) { (Get-Item -LiteralPath $Log).Length } else { 0 }
+            if ($Agora -gt $Cpu + 1.0 -or $Log1 -ne $Tamanho) { $Visto = Get-Date; $Cpu = $Agora; $Tamanho = $Log1 }
+            elseif (((Get-Date) - $Visto).TotalMinutes -ge 12) { $Travou = $true; Stop-Process -Id $Process.Id -Force -Confirm:$false; $Process.WaitForExit(); break }
+        }
+        if (-not $Travou) { break }
+        Write-Host "O Unity travou sem usar o processador (tentativa $Tentativa)."
+    }
 } finally {
     $env:HEARTH_CAPTURE_DIR = $PriorCapture
+    $env:HEARTH_SCENE = $PriorScene
+    if ($Grupo -eq 'cena') {
+        # As capturas e os despejos saem da copia (que pode ser apagada) para uma pasta duravel.
+        $Durable = if ($Saida) { $Saida } else { Join-Path $Repo 'Captures\cenas' }
+        New-Item -Path $Durable -ItemType Directory -Force | Out-Null
+        robocopy (Join-Path $Copy 'Capturas') $Durable /E /NFL /NDL /NJH /NJS /NP | Out-Null
+        Copy-Item -LiteralPath $Log -Destination (Join-Path $Durable 'unity.log') -ErrorAction SilentlyContinue
+        Write-Host "Capturas e despejos em $Durable"
+    }
     # A copia do projeto pesa cerca de 1 GB por rodada e ja encheu o disco: ficam so o log, o resultado e as capturas.
     foreach ($Heavy in 'Library','Assets','Packages','ProjectSettings','Temp','obj','Logs','UserSettings') {
         $Path = Join-Path $Copy $Heavy

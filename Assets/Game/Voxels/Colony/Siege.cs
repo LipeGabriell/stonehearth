@@ -718,7 +718,7 @@ namespace Hearth.Village
                 Water = new NativeList<WaterCell>(0, Allocator.Persistent),
             };
             int2 low = math.min(r.Feet.xz, s.Goal.xz) - SiegeRules.Margin, high = math.max(r.Feet.xz, s.Goal.xz) + SiegeRules.Margin;
-            Pieces(p, low, high);
+            SiegePieces(p, low, high);
             CopyLiquids(p, state, config, low, high);
             var surface = new CartSurface
             {
@@ -755,7 +755,7 @@ namespace Hearth.Village
         }
 
         /// <summary>As peças que ocupam células na área: as que barram (com o tempo de arrombar) e as outras.</summary>
-        void Pieces(SiegePlan p, int2 low, int2 high)
+        void SiegePieces(SiegePlan p, int2 low, int2 high)
         {
             EntityManager em = EntityManager;
             using var q = em.CreateEntityQuery(typeof(MechanicsState));

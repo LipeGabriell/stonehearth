@@ -24,7 +24,7 @@ namespace Hearth.Village
             PartKind.Shaft or PartKind.VerticalShaft or PartKind.Gearbox or PartKind.HandCrank or PartKind.WaterWheel => true,
             PartKind.Workbench or PartKind.Bed or PartKind.Table or PartKind.SideTable or PartKind.Chair or PartKind.Window or PartKind.Door => true,
             PartKind.Chest or PartKind.Crate or PartKind.Strongbox or PartKind.MarketStall or PartKind.TrainingDummy or PartKind.ApprenticeBench => true,
-            PartKind.LampPost or PartKind.Beehive or PartKind.Fence or PartKind.Gate or PartKind.Trap or PartKind.TrophyStand or PartKind.Loom => true,
+            PartKind.LampPost or PartKind.Beehive or PartKind.Fence or PartKind.Gate or PartKind.Trap or PartKind.TrophyStand or PartKind.AntlerTrophy or PartKind.Loom => true,
             PartKind.ClothBanner or PartKind.ChainSprocket or PartKind.Windmill or PartKind.Windmill2 or PartKind.Windmill3 or PartKind.Windmill4 => true,
             PartKind.Ballista or PartKind.Catapult or PartKind.AlchemyBench or PartKind.WeaponRack or PartKind.MayorDesk or PartKind.IceBox or PartKind.Tent => true,
             PartKind.OfferingPost => true,
@@ -42,6 +42,7 @@ namespace Hearth.Village
             BurnedCount++;
             if (tree) TreesBurned++;
             if (tree) AncientForests.TreeBurned(em, at); // H4-5: a floresta sente o fogo
+            if (isPart) Pieces.Burned(em, (float3)at); // Ofícios: o que a peça guardava queima com as peças dele
             OnBurned?.Invoke(em, at, tree);
         }
 
@@ -268,6 +269,7 @@ namespace Hearth.Village
                     GroundItem item = em.GetComponentData<GroundItem>(g);
                     if (!lava.Cells.ContainsKey(item.Cell) || Survives(item.Item)) continue;
                     em.DestroyEntity(g);
+                    Pieces.Burned(em, (float3)item.Cell); // Ofícios: a peça no chão queima
                 }
             }
         }

@@ -275,6 +275,7 @@ namespace Hearth.Village
                     g.Count -= count;
                     if (g.Count <= 0) goods.RemoveAt(best);
                     else goods[best] = g;
+                    Pieces.Stolen(em, owner, item, count); // Ofícios: a peça vai com o saque
                     return true;
                 }
             }
@@ -288,6 +289,7 @@ namespace Hearth.Village
             l.Count -= count;
             if (l.Count <= 0) load.RemoveAt(most);
             else load[most] = l;
+            Pieces.Stolen(em, cart, item, count); // Ofícios: a peça vai com o saque
             return true;
         }
 

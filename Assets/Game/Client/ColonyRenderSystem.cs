@@ -187,7 +187,6 @@ namespace Hearth.Client
                     VoxArt.DrawInstanced(VoxArt.Mesh(FurrowModels[w]) ?? VoxArt.Mesh("props/furrow"), s_furrows[w]);
             DrawPens(em, time);
             DrawLookouts(em, time);
-            DrawPets(em);
             DrawRaiders(em);
             OrcSigns.Draw(em, time);
             DenArt.Draw(em);
@@ -429,25 +428,6 @@ namespace Hearth.Client
                 float reach = down ? 0 : taking || reaching ? 0.58f : laden ? 0.28f : 0.67f * punch - foot * 0.32f;
                 var hand = new Vector3(side * 0.9f, 0.8f + raise + 0.08f * Mathf.Abs(foot), 0.1f + reach);
                 VoxArt.Draw(side < 0 ? "animals/orc_hand_left" : "animals/orc_hand", torso * Matrix4x4.TRS(hand, Quaternion.Euler(-raise * 48, 0, 0), Vector3.one));
-            }
-        }
-
-        static void DrawPets(EntityManager em)
-        {
-            if (!VoxArt.Ready) return;
-            using var q = em.CreateEntityQuery(typeof(Pet));
-            if (q.IsEmpty) return;
-            using var petEntities = q.ToEntityArray(Allocator.Temp);
-            foreach (Entity pe in petEntities)
-            {
-                Pet p = em.GetComponentData<Pet>(pe);
-                if (ViewSlice.HidesThingAt(p.Position.y)) continue;
-                bool moving = p.Moving;
-                float hop = moving ? Mathf.Abs(Mathf.Sin(p.Phase)) * 0.25f : 0f;
-                Matrix4x4 root = Matrix4x4.TRS(new Vector3(p.Position.x, p.Position.y + hop, p.Position.z), Quaternion.Euler(0, p.Heading * Mathf.Rad2Deg, 0), Vector3.one);
-                Highlight.Capturing = pe == ToolController.HoverAnimal;
-                Wildlife.DrawRabbit(root, moving, p.Phase, moving ? 0f : 0.3f);
-                Highlight.Capturing = false;
             }
         }
 

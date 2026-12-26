@@ -30,7 +30,7 @@ Quando um morador sofrer um ataque, o aviso pausa a partida. **Defender-se** red
 
 - **Cidade → Mapa** mostra as regiões conhecidas. Envie o cartógrafo para explorar, clique nos povoados ou procure uma entrada de caverna no Diário de exploração.
 - Em **Cidade → Geral**, funde um posto em uma região mapeada. Reserve 12 toras, um carrinho de mão e comida. Designe moradores e acompanhe o retorno da carga.
-- Para desbloquear o **Centro Regional**, mantenha duas cidades satélites conectadas e seguras, alcance a pontuação indicada e construa o marco necessário.
+- Para desbloquear o **Centro Regional**, mantenha duas cidades satélites conectadas e seguras, alcance a pontuação indicada e leve a fogueira da vila ao nível 4, a Chama da capital.
 - A seca de verão desacelera os campos sem água. Mantenha um canal abastecido. Se o rebanho adoecer, confira o alimento no cercado e o tratamento disponível na ficha.
 - Se o chefe orc ocupar o estandarte por 12 segundos, a vila cai. Em **Defesa**, a ordem **Expulsar orcs** leva os combatentes disponíveis para fora da vila por meio dia.
 
@@ -91,7 +91,10 @@ A interface segue o jeito dos jogos de colônia no estilo do Stonehearth: o mund
 - **Produção:** pedidos de fazer, repetir ou manter estoque, com motivo de bloqueio visível e pedidos automáticos para insumos que faltam (pão → farinha → trigo).
 - **Máquinas:** a roda d'água gera força com a água que cai; eixos e engrenagens levam a força ao moinho, que trabalham até 3× mais rápido. Clique numa caixa de engrenagem (com a seleção normal) para escolher por quais lados ela aceita eixos: um lado fechado fica tapado com madeira e não encaixa em nada, nem numa caixa vizinha, então duas caixas lado a lado não se afetam.
 - **Cidades vizinhas:** Pedravale e Ribeirão do Sol. Comerciantes vêm a pé, há compra e venda pelo estoque, pedidos das cidades e relação que melhora com o comércio. Imigrantes pedem para morar na vila.
-- **Metas e marcos:** a trilha de títulos (Acampamento → Aldeia → Vila → Cidade) mostra pontos, marco a construir, recompensa e o que cada título abre; metas opcionais pagam moedas.
+- **Metas e marcos:** a trilha de títulos (Acampamento → Aldeia → Vila → Cidade) mostra pontos, o nível da fogueira que o título pede, recompensa e o que cada título abre; metas opcionais pagam moedas.
+- **Fogueira da vila:** clique nela para ver o nível e pedir o próximo (Fogueira, Fogueira de pedra, Lareira da praça, Chama da capital). Os aldeões levam o material e trabalham no lugar, com o fogo aceso.
+- **Alianças:** com joias de ouro no estoque, quem é casado busca uma e a dá ao par. O casal fica mais contente, e a aliança passa aos filhos.
+- **Troféu da galhada branca:** em Colocar › Enfeites, clique numa parede para pendurar.
 - **Postura da vila** (ao virar Aldeia, escolha definitiva em Cidade › Geral): **pacífica** (amizade +50% e ataques mais espaçados; vende 5% mais barato), **mercante** (compra 10% mais barato, vende 10% mais caro, mais mercadores; pedido ignorado pesa o dobro) ou **fortaleza** (vencer o chefe orc ou um resgate deixa todas as cidades mais amigas; mais ataques e menos mercadores).
 - **Ambiente:** ciclo de dia e noite, fogueira, vaga-lumes, fumaça nas chaminés, coelhos e cervos, sons.
 - **Salvar:** a vila é salva sozinha a cada dia; pelo menu também. O menu inicial continua a vila salva.

@@ -1398,7 +1398,7 @@ namespace Hearth.Voxels.Construction
                 return query.GetSingletonEntity();
             Entity entity = em.CreateEntity(typeof(ColonyStock), typeof(ColonyClock), typeof(Hearth.Village.WorldTime),
                 typeof(Hearth.Village.Treasury), typeof(Hearth.Village.HarvestOrder), typeof(Hearth.Village.ColonyMessage), typeof(Hearth.Village.ColonyUnlocks), typeof(Hearth.Village.BalloonCue),
-                typeof(Hearth.Village.Settlement));
+                typeof(Hearth.Village.Settlement), typeof(Hearth.Village.Piece));
             em.SetName(entity, "Colony");
             em.SetComponentData(entity, new ColonyClock { TimeScale = 1f });
             em.SetComponentData(entity, Hearth.Village.WorldTime.StartOfGame);
@@ -1406,6 +1406,7 @@ namespace Hearth.Voxels.Construction
             {
                 Kind = Hearth.Village.SettlementKind.Village, Radius = Hearth.Village.SettlementRules.VillageRadius,
             });
+            Hearth.Village.Pieces.Orcs(em); // o guardião do saque nasce com a colônia (ver Pieces: nada estrutural nos eventos)
             return entity;
         }
 

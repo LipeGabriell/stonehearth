@@ -21,6 +21,8 @@ namespace Hearth.Village
         public int People;
         public DateTime Saved;
         public bool Auto;
+        /// <summary>A bancada de depuração foi usada neste mundo (mundo de testes).</summary>
+        public bool Test;
     }
 
     /// <summary>
@@ -38,6 +40,7 @@ namespace Hearth.Village
             public int day, people;
             public string saved;
             public bool auto;
+            public bool test;
         }
 
         public const string MetaFile = "meta.json";
@@ -106,7 +109,7 @@ namespace Hearth.Village
                 foreach (Villager v in all) if (!v.IsTrader) people++;
             var meta = new MetaDto
             {
-                name = name, village = village, day = day, people = people, auto = auto,
+                name = name, village = village, day = day, people = people, auto = auto, test = em.HasComponent<BenchWorld>(colony),
                 saved = DateTime.UtcNow.ToString("o", CultureInfo.InvariantCulture),
             };
             Directory.CreateDirectory(folder);
@@ -125,7 +128,7 @@ namespace Hearth.Village
             return new SaveInfo
             {
                 Folder = folder, Name = meta.name, Village = string.IsNullOrEmpty(meta.village) ? meta.name : meta.village,
-                Day = meta.day, People = meta.people, Saved = saved, Auto = meta.auto,
+                Day = meta.day, People = meta.people, Saved = saved, Auto = meta.auto, Test = meta.test,
             };
         }
 

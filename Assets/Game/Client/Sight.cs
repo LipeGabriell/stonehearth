@@ -23,8 +23,12 @@ namespace Hearth.Client
 
         public static float LookoutReach(int height) => Reach + math.min(MostFromHeight, height * PerBlockOfHeight);
 
+        /// <summary>Bancada de depuração (ver-tudo): desenha orcs e predadores fora da vista dos aldeões.</summary>
+        public static bool SeeAll;
+
         public static bool Sees(EntityManager em, float3 at)
         {
+            if (SeeAll) return true;
             if (s_frame != Time.frameCount || s_world != em.World.SequenceNumber) Refresh(em);
             foreach (var eye in s_eyes)
                 if (math.distancesq(eye.at, at) <= eye.reachSq) return true;

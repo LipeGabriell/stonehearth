@@ -68,7 +68,8 @@ namespace Hearth.Voxels.Tests
             }
         }
 
-        [Test]
+        // Leva uns 150 s (Fauna.RatingOf avalia a região na linha principal): o limite padrão, 180 s, estourava com a máquina cheia.
+        [Test, Timeout(420000)]
         public void WildAnimals_AreCountedByRegion_UpToTheHabitatsCap_AndGrowBackSlowly()
         {
             Assert.Greater(Fauna.Cap(5).x, Fauna.Cap(1).x, "good grazing holds more rabbits than desert");
@@ -94,6 +95,9 @@ namespace Hearth.Voxels.Tests
             Assert.AreEqual(cap.x - 3, Fauna.Get(em, colony, region).Rabbits, "not every day");
             for (int day = 2; day <= 30; day++) Fauna.Day(em, colony, day);
             Assert.AreEqual(cap.x, Fauna.Get(em, colony, region).Rabbits, "back to the cap, never past it");
+            // A nota de uma região já vista sai da memória, e é a mesma.
+            Assert.AreEqual(rating, Fauna.RatingOf(em, region));
+            Assert.AreEqual(rating, Regions.Rate(region, VoxelWorldBootstrap.TerrainContextOf(em), 42).Fauna);
         }
 
         [Test]
@@ -407,16 +411,15 @@ namespace Hearth.Voxels.Tests
             }
             TownRanks.Update(em);
             Assert.AreEqual(1, TownRanks.Of(em).Rank, "the hamlet needs no extra landmark");
-            Assert.AreEqual(1, TownRanks.LandmarkLimit(em), "the next title waits for the shrine");
-            Entity hearth = em.CreateEntity(typeof(Hearth.Voxels.Mechanics.MechanicalPart));
-            em.SetComponentData(hearth, new Hearth.Voxels.Mechanics.MechanicalPart { Kind = Hearth.Voxels.Mechanics.PartKind.VillageHearth });
-            TownRanks.Update(em);
-            Assert.AreEqual(1, TownRanks.Of(em).Rank, "the village hearth built: a hamlet");
+            Assert.AreEqual(1, TownRanks.LandmarkLimit(em), "the next title waits for the fire of stone");
             Assert.AreEqual(TownRanks.Reward[1], em.GetComponentData<Treasury>(colony).Coins, "paid for the new title");
 
-            Assert.AreEqual(1, TownRanks.LandmarkLimit(em), "a hearth is not a shrine");
-            em.SetComponentData(hearth, new Hearth.Voxels.Mechanics.MechanicalPart { Kind = Hearth.Voxels.Mechanics.PartKind.Shrine });
-            Assert.AreEqual(TownRanks.Top, TownRanks.LandmarkLimit(em), "building the shrine removes the limit");
+            for (int level = FireRules.First; level <= FireRules.Top; level++)
+            {
+                VillageFires.SetLevel(em, level);
+                Assert.AreEqual(level, TownRanks.LandmarkLimit(em), "each level of the village's fire frees one title");
+            }
+            VillageFires.SetLevel(em, FireRules.First);
 
             // The herald offers the paths: one is taken, with its lasting bonus; no second pick for one title.
             Assert.AreEqual(1, TownPaths.Of(em).Pending, "the herald waits for a choice");

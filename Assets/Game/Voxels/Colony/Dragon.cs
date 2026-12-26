@@ -830,7 +830,7 @@ namespace Hearth.Village
                     float reach = Combat.Reach(who.Profession, who.IronSword) + 2f;
                     if (dist <= reach)
                     {
-                        float attack = Combat.Attack(who.Profession, who.IronSword) + Alchemy.AttackBonus(em, v, living: true);
+                        float attack = Combat.Attack(who.Profession, who.IronSword) * Pieces.GearFactor(em, v, weapon: true) + Alchemy.AttackBonus(em, v, living: true);
                         Dragon.Fought(em, who.Id);
                         Dragon.Hurt(em, ref d, Combat.Hit(attack, DragonRules.Defense) * dt, now);
                         if (d.Gone) return;
@@ -882,7 +882,7 @@ namespace Hearth.Village
             if (!em.Exists(v) || em.HasComponent<KnockedOut>(v)) return;
             Villager who = em.GetComponentData<Villager>(v);
             Equipment gear = em.HasComponent<Equipment>(v) ? em.GetComponentData<Equipment>(v) : default;
-            float defense = Combat.Defense(who.Profession, gear) + Alchemy.DefenseBonus(em, v);
+            float defense = Combat.Defense(who.Profession, gear) * Pieces.GearFactor(em, v, weapon: false) + Alchemy.DefenseBonus(em, v);
             VillagerNeeds n = em.GetComponentData<VillagerNeeds>(v);
             n.Health = math.max(0.1f, n.Health - Combat.WoundRate(attack, defense, who.Stats.MaxHealth));
             em.SetComponentData(v, n);

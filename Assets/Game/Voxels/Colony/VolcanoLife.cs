@@ -351,7 +351,7 @@ namespace Hearth.Village
                 if (!Combat.Fighter(em, v)) continue;
                 Villager who = em.GetComponentData<Villager>(v);
                 if (math.distance(em.GetComponentData<VillagerBody>(v).Position, c.Position) > Combat.Reach(who.Profession, who.IronSword)) continue;
-                float attack = Combat.Attack(who.Profession, who.IronSword) + Alchemy.AttackBonus(em, v, living: true);
+                float attack = Combat.Attack(who.Profession, who.IronSword) * Pieces.GearFactor(em, v, weapon: true) + Alchemy.AttackBonus(em, v, living: true);
                 c.Health -= Combat.Hit(attack, VolcanoLife.Defense(c, now)) * dt;
                 if (c.Kind == VolcanoCreatureKind.Beetle && now >= c.CurledUntil && now - c.LastHit > VolcanoCreatureRules.BeetleCurlSeconds)
                     c.CurledUntil = now + VolcanoCreatureRules.BeetleCurlSeconds;
@@ -364,7 +364,7 @@ namespace Hearth.Village
             if (!em.Exists(v) || em.HasComponent<KnockedOut>(v)) return;
             Villager who = em.GetComponentData<Villager>(v);
             Equipment gear = em.HasComponent<Equipment>(v) ? em.GetComponentData<Equipment>(v) : default;
-            float defense = Combat.Defense(who.Profession, gear) + Alchemy.DefenseBonus(em, v);
+            float defense = Combat.Defense(who.Profession, gear) * Pieces.GearFactor(em, v, weapon: false) + Alchemy.DefenseBonus(em, v);
             VillagerNeeds n = em.GetComponentData<VillagerNeeds>(v);
             n.Health = math.max(0.1f, n.Health - Combat.WoundRate(attack, defense, who.Stats.MaxHealth));
             em.SetComponentData(v, n);

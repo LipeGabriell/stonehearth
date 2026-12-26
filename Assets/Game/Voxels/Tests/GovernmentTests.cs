@@ -359,8 +359,7 @@ namespace Hearth.Voxels.Tests
             Entity colony = Colony.Ensure(em);
             em.SetComponentData(colony, new Treasury { Coins = 1000 });
             // A vila chega à Cidade: três títulos, três escolhas.
-            Entity shrine = em.CreateEntity(typeof(MechanicalPart));
-            em.SetComponentData(shrine, new MechanicalPart { Kind = PartKind.Shrine });
+            VillageFires.SetLevel(em, FireRules.Top); // EXTRA-10: a fogueira libera os títulos
             int houses = TownRanks.From[TownRanks.City] / TownScore.PerHouse + 1;
             for (int i = 0; i < houses; i++)
             {
@@ -833,6 +832,43 @@ namespace Hearth.Voxels.Tests
             SetNow(em, g.UnrestUntil + 1);
             Assert.IsNull(Governance.ActionProblem(em), "passados os 3 dias, a ação volta");
             StringAssert.StartsWith("reforma em", Governance.CannotReform(em, TownGovernment.Federation), "a próxima reforma, 30 dias depois desta");
+        }
+
+        // ================================================================== lacunas X-001 e X-002
+
+        /// <summary>
+        /// X-001 e X-002: no Reinado, com o rei vivo, a ficha não nomeia outro nem deixa o cargo vago
+        /// (o motivo vem de Mayors.AppointProblem); depois de salvar e carregar, o mesmo. Morto o rei,
+        /// sem herdeiro, o jogador volta a nomear; fora do Reinado nomear e deixar o cargo seguem livres.
+        /// </summary>
+        [Test]
+        public void AKingdom_TheSheetCannotAppointAnotherNorResign_WhileTheRulerLives_AlsoAfterASave()
+        {
+            using var hall = new Hall("Governo · cargo vitalício");
+            EntityManager em = hall.Em;
+            Entity king = hall.Villager(new int3(28, Floor, 27), Profession.Worker, 71);
+            Entity folk = hall.Villager(new int3(32, Floor, 27), Profession.Farmer, 72);
+            int kingId = em.GetComponentData<Villager>(king).Id, folkId = em.GetComponentData<Villager>(folk).Id;
+            Mayors.Appoint(em, kingId);
+            Assert.IsNull(Mayors.AppointProblem(em, folkId), "sem governo, troca-se o prefeito à vontade");
+            Assert.IsNull(Mayors.AppointProblem(em, 0), "e deixa-se o cargo");
+            Govern(em, TownGovernment.Kingdom);
+            Assert.AreEqual(Mayors.LifeRulerReason, Mayors.AppointProblem(em, folkId), "X-001: outro não é nomeado, e o motivo é dito");
+            Assert.AreEqual(Mayors.LifeRulerReason, Mayors.AppointProblem(em, 0), "X-002: o rei não abdica");
+            Assert.IsNull(Mayors.AppointProblem(em, kingId), "o próprio rei segue rei");
+
+            GameSave.ColonyDto dto = JsonUtility.FromJson<GameSave.ColonyDto>(JsonUtility.ToJson(GameSave.Capture(em)));
+            using var back = new Hall("Governo · cargo vitalício · volta");
+            EntityManager r = back.Em;
+            GameSave.RestoreColony(r, dto);
+            Assert.AreEqual(kingId, Mayors.MayorId(r), "o rei voltou com o save");
+            Assert.AreEqual(Mayors.LifeRulerReason, Mayors.AppointProblem(r, folkId), "carregado, outro ainda não é nomeado");
+            Assert.AreEqual(Mayors.LifeRulerReason, Mayors.AppointProblem(r, 0), "nem o rei abdica");
+
+            // Morto o rei sem filho: o cargo vaga e o jogador nomeia.
+            em.DestroyEntity(king);
+            Mayors.Appoint(em, 0);
+            Assert.IsNull(Mayors.AppointProblem(em, folkId), "sem rei vivo, nomear vale de novo");
         }
 
         // ================================================================== 11 · save

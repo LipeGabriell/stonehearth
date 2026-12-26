@@ -46,6 +46,10 @@ namespace Hearth.Voxels
         };
         /// <summary>Uma ruína fica a mais disto de outra.</summary>
         public const float RuinSpacing = 250f;
+        /// <summary>Garantias (25/12): faltando salão para as ruínas, salões a mais nascem a esta distância de um
+        /// salão de cima que possa ser aberto, com esta folga dos outros, em até tantas tentativas.</summary>
+        public const float ExtraNear = 30f, ExtraFar = 220f, ExtraGap = 10f;
+        public const int ExtraTries = 600;
         /// <summary>A sala da ruína: 9 × 9 de base e 5 de altura (paredes de 4 e o teto).</summary>
         public const int RuinSide = 9, RuinWalls = 4;
     }
@@ -150,7 +154,7 @@ namespace Hearth.Voxels
     /// </summary>
     public static class DeepKarst
     {
-        public static void Build(ref WorldMap map, float2 seedOffset, Allocator allocator)
+        public static void Build(ref WorldMap map, float2 seedOffset, NativeArray<bool> canOpen, Allocator allocator)
         {
             var halls = new NativeList<DeepHall>(16, Allocator.TempJob);
             var tunnels = new NativeList<DeepTunnel>(32, Allocator.TempJob);
@@ -164,6 +168,7 @@ namespace Hearth.Voxels
                     RiverIn = map.RiverIn, RiverOut = map.RiverOut, RiverDrop = map.RiverDrop,
                     Size = map.Size, CoastSide = map.CoastSide, SeedOffset = seedOffset, Version = map.Version, Style = map.Style,
                     MinRiverFlow = map.MinRiverFlow, Caverns = map.Caverns,
+                    CanOpen = canOpen, Needed = Hearth.Village.CaveRules.Tablets,
                     Halls = halls, Tunnels = tunnels, Props = props, PropColumns = propColumns,
                 }.Schedule().Complete();
             }
@@ -328,6 +333,9 @@ namespace Hearth.Voxels
             [ReadOnly] public NativeArray<int> RiverOut;
             [ReadOnly] public NativeArray<float> RiverDrop;
             [ReadOnly] public NativeArray<Cavern> Caverns;
+            /// <summary>Garantias (25/12): o salão de cima tem ou pode ganhar entrada a pé; e quantas ruínas assim o mundo pede.</summary>
+            [ReadOnly] public NativeArray<bool> CanOpen;
+            public int Needed;
             public int2 Size;
             public int CoastSide;
             public float2 SeedOffset;
@@ -360,40 +368,8 @@ namespace Hearth.Voxels
                 {
                     var random = Random.CreateFromIndex(math.hash(new uint3((uint)sx, (uint)sz, salt)));
                     if (random.NextFloat() >= DeepRules.HallChance) continue;
-                    var h = new DeepHall
-                    {
-                        Centre = (new float2(sx, sz) + random.NextFloat2(new float2(0.3f), new float2(0.7f))) * DeepRules.Grid,
-                        Radii = random.NextFloat2(new float2(DeepRules.RadiusMin), new float2(DeepRules.RadiusMax)),
-                        Angle = random.NextFloat(0f, math.PI),
-                        Upper = -1,
-                    };
-                    float reach = h.Reach * 1.2f;
-                    if (math.any(h.Centre - reach < 24f) || math.any(h.Centre + reach > world - 24f)) continue;
-                    int lowest = int.MaxValue;
-                    for (int j = -2; j <= 2; j++)
-                    for (int i = -2; i <= 2; i++)
-                    {
-                        float2 off = new float2(i, j) * 0.5f * h.Radii;
-                        float cs = math.cos(h.Angle), sn = math.sin(h.Angle);
-                        float2 at = h.Centre + new float2(off.x * cs - off.y * sn, off.x * sn + off.y * cs);
-                        lowest = math.min(lowest, TerrainGenerator.NaturalLevel(at, ctx));
-                    }
-                    h.Height = (int)(DeepRules.DomeBase + DeepRules.DomePerRadius * h.Reach + random.NextFloat(0f, 3f));
-                    int depth = random.NextInt(DeepRules.RoofDepthMin, DeepRules.RoofDepthMax + 1);
-                    h.Floor = lowest - depth - h.Height;
-                    // Nunca encosta num salão de cima: mais fundo, até o limite de 72; senão, nada.
-                    for (int j = 0; j < Caverns.Length; j++)
-                    {
-                        Cavern cv = Caverns[j];
-                        if (math.distance(cv.Centre, h.Centre) > h.Reach * 1.25f + math.cmax(cv.Radii) * 1.25f) continue;
-                        h.Floor = math.min(h.Floor, cv.Floor - 8 - h.Height);
-                    }
-                    if (lowest - (h.Floor + h.Height) > DeepRules.RoofDepthMax) continue;
-                    // Rocha de 12 até a rocha-mãe, senão a célula fica sem salão.
-                    if (h.Floor - 4 < bottom) continue;
-                    h.Wet = random.NextFloat() < DeepRules.LakeChance;
-                    h.WaterTop = h.Floor + 1;
-                    raw.Add(h);
+                    float2 centre = (new float2(sx, sz) + random.NextFloat2(new float2(0.3f), new float2(0.7f))) * DeepRules.Grid;
+                    if (TryHall(centre, ref random, ctx, bottom, out DeepHall h)) raw.Add(h);
                 }
 
                 // A fenda de cada um até o salão de cima mais próximo que der.
@@ -511,6 +487,7 @@ namespace Hearth.Voxels
                 int ruins = DeepRules.Ruins(WorldSizes.OfVoxels(Size * WorldMap.CellSize));
                 bool strict = WorldSizes.OfVoxels(Size * WorldMap.CellSize) == WorldSize.Test;
                 PickRuins(ruins, strict, salt);
+                if (!strict) AddRuinHalls(ruins, salt, ctx, bottom);
                 for (int i = 0; i < Halls.Length; i++)
                 {
                     var random = Random.CreateFromIndex(math.hash(new uint2((uint)i, salt ^ 0x50524F50u)));
@@ -526,6 +503,108 @@ namespace Hearth.Voxels
                 group.Dispose();
                 linked.Dispose();
                 remap.Dispose();
+            }
+
+            /// <summary>Um salão profundo com o meio aqui: a fundura, a cúpula e o lago dele; falso se não cabe na rocha.</summary>
+            bool TryHall(float2 centre, ref Random random, in TerrainContext ctx, int bottom, out DeepHall h)
+            {
+                float2 world = Size * WorldMap.CellSize;
+                h = new DeepHall
+                {
+                    Centre = centre,
+                    Radii = random.NextFloat2(new float2(DeepRules.RadiusMin), new float2(DeepRules.RadiusMax)),
+                    Angle = random.NextFloat(0f, math.PI),
+                    Upper = -1,
+                };
+                float reach = h.Reach * 1.2f;
+                if (math.any(h.Centre - reach < 24f) || math.any(h.Centre + reach > world - 24f)) return false;
+                int lowest = int.MaxValue;
+                for (int j = -2; j <= 2; j++)
+                for (int i = -2; i <= 2; i++)
+                {
+                    float2 off = new float2(i, j) * 0.5f * h.Radii;
+                    float cs = math.cos(h.Angle), sn = math.sin(h.Angle);
+                    float2 at = h.Centre + new float2(off.x * cs - off.y * sn, off.x * sn + off.y * cs);
+                    lowest = math.min(lowest, TerrainGenerator.NaturalLevel(at, ctx));
+                }
+                h.Height = (int)(DeepRules.DomeBase + DeepRules.DomePerRadius * h.Reach + random.NextFloat(0f, 3f));
+                int depth = random.NextInt(DeepRules.RoofDepthMin, DeepRules.RoofDepthMax + 1);
+                h.Floor = lowest - depth - h.Height;
+                // Nunca encosta num salão de cima: mais fundo, até o limite de 72; senão, nada.
+                for (int j = 0; j < Caverns.Length; j++)
+                {
+                    Cavern cv = Caverns[j];
+                    if (math.distance(cv.Centre, h.Centre) > h.Reach * 1.25f + math.cmax(cv.Radii) * 1.25f) continue;
+                    h.Floor = math.min(h.Floor, cv.Floor - 8 - h.Height);
+                }
+                if (lowest - (h.Floor + h.Height) > DeepRules.RoofDepthMax) return false;
+                // Rocha de 12 até a rocha-mãe, senão a célula fica sem salão.
+                if (h.Floor - 4 < bottom) return false;
+                h.Wet = random.NextFloat() < DeepRules.LakeChance;
+                h.WaterTop = h.Floor + 1;
+                return true;
+            }
+
+            /// <summary>
+            /// Garantias (25/12): a grade de 216 dá quatro ou cinco salões num mundo pequeno, e são seis tábuas, uma por
+            /// ruína. Enquanto faltar ruína (ou ruína cujo salão de cima possa ser aberto), nasce um salão a mais perto
+            /// de um salão de cima que abre, com fenda própria e a ruína já dentro.
+            /// </summary>
+            void AddRuinHalls(int count, uint salt, in TerrainContext ctx, int bottom)
+            {
+                int placed = 0, ready = 0;
+                foreach (DeepHall h in Halls)
+                {
+                    if (!h.HasRuin) continue;
+                    placed++;
+                    if (h.Upper >= 0 && CanOpen[h.Upper]) ready++;
+                }
+                var ways = new NativeList<int>(Caverns.Length, Allocator.Temp);
+                for (int j = 0; j < Caverns.Length; j++) if (CanOpen[j]) ways.Add(j);
+                var random = Random.CreateFromIndex(salt ^ 0x45585452u);
+                var fissure = new NativeList<DeepTunnel>(2, Allocator.Temp);
+                for (int k = 0; k < DeepRules.ExtraTries && ways.Length > 0 && (placed < count || ready < Needed); k++)
+                {
+                    int upper = ways[random.NextInt(ways.Length)];
+                    float turn = random.NextFloat(0f, 2f * math.PI);
+                    float2 centre = Caverns[upper].Centre + new float2(math.cos(turn), math.sin(turn)) * random.NextFloat(DeepRules.ExtraNear, DeepRules.ExtraFar);
+                    if (!TryHall(centre, ref random, ctx, bottom, out DeepHall h) || !Apart(h)) continue;
+                    fissure.Clear();
+                    if (!TryFissure(Halls.Length, h, Caverns[upper], ctx, ref random, fissure, out int3 entry)) continue;
+                    h.Upper = upper;
+                    h.Entry = entry;
+                    if (!TryRuinSpot(ref h, ref random)) continue;
+                    Halls.Add(h);
+                    foreach (DeepTunnel t in fissure) Tunnels.Add(t);
+                    placed++;
+                    // As ruínas do mundo são sempre as da tabela: a que não abre cede o lugar.
+                    for (int i = 0; i < Halls.Length && placed > count; i++)
+                    {
+                        DeepHall o = Halls[i];
+                        if (!o.HasRuin || (o.Upper >= 0 && CanOpen[o.Upper])) continue;
+                        o.HasRuin = false;
+                        Halls[i] = o;
+                        placed--;
+                    }
+                    ready++;
+                }
+                fissure.Dispose();
+                ways.Dispose();
+            }
+
+            /// <summary>Longe dos outros salões profundos e dos túneis deles.</summary>
+            bool Apart(in DeepHall h)
+            {
+                float reach = h.Reach * 1.25f + DeepRules.ExtraGap;
+                foreach (DeepHall o in Halls)
+                    if (math.distance(o.Centre, h.Centre) < reach + o.Reach * 1.25f) return false;
+                foreach (DeepTunnel t in Tunnels)
+                {
+                    float2 ab = t.B - t.A;
+                    float s = math.saturate(math.dot(h.Centre - t.A, ab) / math.max(math.lengthsq(ab), 1f));
+                    if (math.distance(t.A + ab * s, h.Centre) < reach + t.Radius + Meander) return false;
+                }
+                return true;
             }
 
             FixedList64Bytes<int> _tried;

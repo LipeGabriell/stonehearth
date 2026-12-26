@@ -438,24 +438,15 @@ namespace Hearth.Village
 
         public static int Top => Names.Length - 1;
 
-        /// <summary>The landmark a title needs built: the village hearth for a hamlet, a shrine after.</summary>
-        public static Hearth.Voxels.Mechanics.PartKind Landmark(int rank) =>
-            rank <= 1 ? Hearth.Voxels.Mechanics.PartKind.VillageHearth : Hearth.Voxels.Mechanics.PartKind.Shrine;
+        /// <summary>The landmark a title needs (EXTRA-10): the village's fire at the level of the title
+        /// (Vila 2, Cidade 3, Centro Regional 4).</summary>
+        public static string Landmark(int rank) => FireRules.Name(rank);
 
-        /// <summary>The first title needs no landmark: the village starts with its hearth.</summary>
-        public static bool NeedsLandmark(int rank) => rank >= 2;
+        /// <summary>The first title needs no landmark: the village starts with its fire.</summary>
+        public static bool NeedsLandmark(int rank) => rank >= FireRules.Stone;
 
-        static bool Built(EntityManager em, Hearth.Voxels.Mechanics.PartKind kind)
-        {
-            using var q = em.CreateEntityQuery(typeof(Hearth.Voxels.Mechanics.MechanicalPart));
-            using var parts = q.ToEntityArray(Allocator.Temp);
-            foreach (Entity e in parts)
-                if (em.GetComponentData<Hearth.Voxels.Mechanics.MechanicalPart>(e).Kind == kind && Hearth.Voxels.Mechanics.MechanicsSystem.IsBuilt(em, e)) return true;
-            return false;
-        }
-
-        /// <summary>The highest title the village's landmarks allow.</summary>
-        public static int LandmarkLimit(EntityManager em) => Built(em, Landmark(2)) ? Top : 1;
+        /// <summary>The highest title the village's fire allows.</summary>
+        public static int LandmarkLimit(EntityManager em) => math.clamp(VillageFires.Level(em), 1, Top);
 
         /// <summary>H3-1: o Centro Regional pede 2 cidades ligadas à capital.</summary>
         public static string RegionalRequirement(EntityManager em)
@@ -494,12 +485,13 @@ namespace Hearth.Village
             int satellites = reached >= RegionalCenter && rank.Rank < RegionalCenter ? Cities.LinkedCount(em) : RegionalSatellites;
             bool lacksSatellites = satellites < RegionalSatellites;
             if (lacksSatellites) reached = City;
+            bool lacksFire = LandmarkLimit(em) <= rank.Rank;
             if (byPoints > rank.Rank && reached <= rank.Rank && rank.ToldLandmarkFor != rank.Rank + 1)
             {
                 // Points enough, but the title wants its landmark first: said once.
                 rank.ToldLandmarkFor = rank.Rank + 1;
-                string missing = lacksSatellites ? $"precisa de mais {(RegionalSatellites - satellites == 1 ? "uma cidade ligada" : $"{RegionalSatellites - satellites} cidades ligadas")} à capital"
-                    : $"falta o marco {Hearth.Voxels.Mechanics.PartCatalog.Name(Landmark(rank.Rank + 1))} (Colocar › Marcos)";
+                string missing = lacksFire ? $"falta melhorar a fogueira da vila até o nível {rank.Rank + 1}, {Landmark(rank.Rank + 1)}. Clique na fogueira para pedir a obra"
+                    : $"precisa de mais {(RegionalSatellites - satellites == 1 ? "uma cidade ligada" : $"{RegionalSatellites - satellites} cidades ligadas")} à capital";
                 ColonyLog.Post(em, $"A vila já tem pontos para ser {Article(rank.Rank + 1)} {Names[rank.Rank + 1]} e {missing}.", MessageKind.Goal);
             }
             // H1-4: no title is reached while the banner is out of its place.

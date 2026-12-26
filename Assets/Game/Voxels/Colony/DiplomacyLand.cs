@@ -145,11 +145,14 @@ namespace Hearth.Village
                     break;
                 }
                 case ComplaintState.Share:
-                    if (now >= d.ShareNext)
+                    if (now >= d.ShareNext && !d.CollectorPending && ShareCollectors.Of(em, town) == Entity.Null)
                     {
                         d.ShareNext = now + DiplomacyRules.ShareEveryDays * WorldTime.DayLength;
+                        // Lacuna M-028: a parte não sai do estoque aqui; a vila manda alguém com a carroça buscar.
+                        bool any = Due(em, town, out _, out _);
+                        d.CollectorPending = any;
                         Diplomacy.Set(em, town, d);
-                        if (Collect(em, town)) Diplomacy.Change(em, town, DiplomacyRules.ShareGain);
+                        if (!any) Diplomacy.Change(em, town, DiplomacyRules.ShareGain); // nada a levar desta vez: a coleta foi feita
                     }
                     break;
                 case ComplaintState.Ignored:
@@ -173,23 +176,21 @@ namespace Hearth.Village
             }
         }
 
-        /// <summary>A coleta da divisão: 1 em cada 4 pilhas do que saiu da terra deles (toras, pedra, o que o posto manda), do estoque da vila.</summary>
-        static bool Collect(EntityManager em, Entity town)
+        /// <summary>A parte da divisão agora: 1 em cada 4 pilhas do que saiu da terra deles (toras, pedra, o que o posto manda), do estoque da vila. Falso: nada a levar.</summary>
+        public static bool Due(EntityManager em, Entity town, out Item item, out int count)
         {
             Town t = em.GetComponentData<Town>(town);
-            if (!Occupied(em, t, out _, out Entity post)) return false;
-            Item item = post != Entity.Null ? Item.Log : Item.Log;
+            item = Item.Log;
+            count = 0;
+            if (!Occupied(em, t, out _, out _)) return false;
             using (var q = em.CreateEntityQuery(typeof(ConstructionSite), typeof(BuildTask)))
             using (var all = q.ToEntityArray(Allocator.Temp))
                 foreach (Entity e in all)
                     if (em.GetComponentData<ConstructionSite>(e).Mining && em.GetBuffer<BuildTask>(e, true).Length > 0 && InInterest(t, em.GetBuffer<BuildTask>(e, true)[0].Voxel.xz)) item = Item.Stone;
             int have = Colony.Stock(em).Get(item);
             int piles = have / OutpostRules.StackSize / DiplomacyRules.ShareOneIn;
-            if (piles <= 0) return true; // nada a levar desta vez: a coleta foi feita
-            int count = piles * OutpostRules.StackSize;
-            if (!Trade.TakeFromStock(em, item, count)) return true;
-            ColonyLog.Post(em, $"{t.Name} levou a parte dela: {ItemCatalog.CountName(item, count)}.", MessageKind.Trade);
-            return true;
+            count = piles * OutpostRules.StackSize;
+            return count > 0;
         }
 
         /// <summary>A resposta à queixa (pelo enviado ou por emissário).</summary>

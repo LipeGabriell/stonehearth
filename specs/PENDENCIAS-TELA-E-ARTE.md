@@ -36,7 +36,7 @@ Artefato de telas: https://claude.ai/artifact/GAPfxJ5KCts1w4gU1vXnLD. Cópia das
 | Moradores, marcas e livro | Doentes; famílias; quarta marca; livro da vila |
 | Estoque | Aba Estoque por lugar |
 
-Escolhidas em 20/12 (a implementar): Emboscada B com a pilha de avisos, Mapa com grupos, Milícia B, Máquina de cerco, Luz, porta da ruína, zona de caça, lobo de guarda, moradores (doentes e por família), quarta marca, livro da vila, aba Estoque. Expedição: A ou B em aberto. Pranchas novas esperando reação: "Caminho por pontos" (mecânica nova pedida por ele) e "Avisos". Pedido à parte: rever a mecânica de animal de estimação.
+Escolhidas em 20/12 (a implementar): Emboscada B com a pilha de avisos, Mapa com grupos, Milícia B, Máquina de cerco, Luz, porta da ruína, zona de caça, lobo de guarda, moradores (doentes e por família), quarta marca, livro da vila, aba Estoque. Expedição: A ou B em aberto. Pranchas novas esperando reação: "Caminho por pontos" (mecânica nova pedida por ele) e "Avisos". Pedido à parte: rever a mecânica de animal de estimação (feito em 22/12: EXTRA-3).
 
 Também escolhidas em 20/12: Atacar A, Grupo fora A, Estandarte tomado B, Estandarte com os orcs A, Derrota A, Posto atacado (janela B + linha na pilha de avisos; posto tomado), Falta ponte, Frente de obra, Alquimia B. Regra para toda receita: ingrediente que falta em vermelho e parcial como "1/2". Em aberto: Carroça A ou B; Expedição A ou B.
 
@@ -49,6 +49,7 @@ Mockups do que ainda vai entrar, publicados em 20/12 (esperando reação): Cidad
 
 | De onde | Tela | O que existe hoje |
 | --- | --- | --- |
+| EXTRA-10 fogueira | Ficha da fogueira | No jogo, pelo guia (`GameUI.Fire.cs`): os quatro níveis em fila, o que o de hoje dá, o próximo com a conta contra o estoque e o título que libera, a obra em curso, Mover e Melhorar. Sem mockup próprio |
 | H1-5 predadores | Ícone de toca no mapa e legenda | Letra "L" ou "U" na região de uma toca achada |
 | H2-5 seca | Dia em que a seca começa, à vista na previsão (a faixa de aviso da prancha Tempo C espera confirmação) | O número da Secura sob o relógio; o dia só na dica |
 | H4-3 frio | Barra de Calor na ficha (ao lado de fome e sono, com a roupa e o que protege) | Faixa provisória na ficha (`SheetWarmth`): "Calor N · Com frio · trabalho −10%", "frio N · sente N" e a roupa com o que tira; só aparece com frio |
@@ -152,6 +153,9 @@ Mockups do que ainda vai entrar, publicados em 20/12 (esperando reação): Cidad
 | H3-3 caminhos | Os cinco caminhos, os escolhidos e quantas escolhas faltam (mockup Caminhos-A, sem escolha) | PROVISÓRIO (`GameUI.Governo.cs`, `RumoPanel`): seção "Caminhos" com "N de 3 · faltam M" e uma linha por caminho com o efeito e o estado (escolhido, fora, a escolher, livre); o arauto de hoje (cartões no topo da aba Geral) mostra os ainda não escolhidos |
 | H3-3 postura | A ação da postura (tributo, feira, treino) | PROVISÓRIO (`RumoPanel`): seção com o nome da postura e um botão: "Tributo aos orcs" (o que custa e dá; apagado com o motivo: não descoberto, novo tributo em N dias, falta comida), "Marcar feira" com "feira em N dias" e, no dia da feira, uma linha de revenda por par de mascates e item ("5 por X · revende por Y (+Z)"), "Treino ligado/desligado" |
 | H3-3 avisos | Assembleia com as duas promessas; decreto proclamado; promessa cumprida ou quebrada; rei sem herdeiro | Linhas do diário (com pausa: as promessas da assembleia) |
+| Ofícios lote 1 | Tela nova de Ofícios (barra → Ofícios → oficina; receitas à esquerda, pedido no centro, fila à direita), feita por outra pessoa | PROVISÓRIO (`GameUI.Oficios.cs`, uma chamada em `GameUI.Hud.cs` na aba de pedidos): em cada pedido, os insumos do lote ("Tora 1/2", o que falta em vermelho) e um botão com quem faz — "Automático" ou o nome do escolhido; cada clique passa ao próximo artesão apto (do maior nível ao menor) e volta a Automático; a dica do botão lista cada apto com o nível e a chance de comum, incomum, rara e épica. O pedido parado mostra o motivo no estado ("Ana não é mais carpinteiro"), como os outros motivos |
+| Ofícios lote 1 | Qualidade e autor da peça | PROVISÓRIO: só em dicas — a da pilha (as peças daquele item no lugar, "espada de ferro épica · feita por Brita, ferreiro mestre (assinada)") e a da arma na ficha do lutador. Sem cor nem moldura por qualidade, sem ficha de equipamento (fora deste lote) |
+| Ofícios lote 1 | Nomes dos cinco níveis nas telas (ficha, árvore de ofícios, receitas) | Só o texto trocado: "aprendiz", "praticante", "experiente", "especialista", "mestre"; a barra de experiência vai até o próximo nível (3 500 no Mestre) |
 | H4-7 evento | Aviso de sinais, linha de evento e ficha do evento (mockup `Evento-A` com outra pessoa; os rótulos de fase e de colunas dele foram reprovados) | PROVISÓRIO (`GameUI.WorldEvents.cs`): o aviso com pausa no diário diz o nome, em quantos dias e onde (direção e distância do estandarte; região nunca descoberta: só o que os moradores viram). Um alerta na pilha do HUD B por evento ("Erupção em 3 dias", "Clã orc: 14 guerreiros, chega em 2 d", "Cinza: 7 d", "Vizinhos na cratera", "Acampamento do clã: N guerreiros"); o clique abre uma ficha curta com nome, a linha, onde, e os botões com custo e efeito: cortar a semente (60 s de machado), interceptar o clã (N lutadores; a carga das carroças), atacar o acampamento do clã, e na cratera disputada ceder (+0,05) / dividir / tomar (−0,20). Sem os nomes das fases |
 | H4-7 mapa | Caminho previsto do clã e do dragão errante, raio de cinza, bocas, mancha em surto, regiões de queda (mockup `Mapa-Ameacas-A` com outra pessoa) | Nada no mapa: as quedas vão ao diário com a região (o clique leva ao meio da região, não ao ponto); a rota do clã está em `ClanRoute` e os pousos do errante em `WandererStop`, prontos para a camada |
 | H4-7 previsão | A previsão com 1 dia (3 com o astrolábio) | A fileira de ícones sob o relógio mostra hoje e amanhã; com o astrolábio pronto, hoje e mais 3 (a dica também) |
@@ -162,7 +166,7 @@ Mockups do que ainda vai entrar, publicados em 20/12 (esperando reação): Cidad
 
 Aprovados: poço, toca de lobos, toca de urso, totem, fogueira (sem chama), depósito, jaula, tenda, marco do posto de pé e caído. **As estacas saíram: o acampamento orc não tem borda** (tirar do jogo o meio anel de estacas que a H1-1 pôs).
 
-Prévia em `Captures/Fronteira/arte-fronteira.png` (gerada por `python Tools/voxart/frontier.py`). Desde 19/12 todos são gerados por `python Tools/voxart/build.py` em `Resources/Vox/frontier`. **Ligados**: totem, fogueira, depósito (vazio, pela metade, cheio), jaula (fechada com cativo, aberta sem), tenda, o marco do posto (de pé, caído na ruína, transparente a caminho e na mão ao fundar) e as tocas de lobos e de urso (desenhadas onde a toca está marcada, a boca virada para a vila; a mancha de terra ou pedra no chão fica, as pedras de bloco saíram). **Gerado e não ligado**: o poço de pedra de `frontier.py` (substituído em 22/12 pelo poço 07A de madeira, ligado em `furniture/well`; ver `specs/ARTE-controle.md`). Os bichos da toca ainda podem nascer dentro do modelo (nascem perto do ponto da toca).
+Prévia em `Captures/Fronteira/arte-fronteira.png` (gerada por `python Tools/voxart/frontier.py`). Desde 19/12 todos são gerados por `python Tools/voxart/build.py` em `Resources/Vox/frontier`. **Ligados**: totem, fogueira, depósito (vazio, pela metade, cheio), jaula (fechada com cativo, aberta sem), tenda, o marco do posto (de pé, caído na ruína, transparente a caminho e na mão ao fundar) e as tocas de lobos e de urso (desenhadas onde a toca está marcada, a boca virada para a vila; a mancha de terra ou pedra no chão fica, as pedras de bloco saíram). **Gerado e não ligado**: o poço de pedra de `frontier.py` (substituído em 22/12 pelo poço 07A de madeira, ligado em `furniture/well`; ver `specs/ARTE-controle.md`). Os bichos da toca nascem diante da boca, fora do modelo (lacuna X-006, 22/12).
 
 | Modelo | Substitui |
 | --- | --- |
@@ -191,6 +195,7 @@ Deixaram de ser provisórios: a lavoura (terra A do lote 7, seca quando pede ág
 
 | De onde | O quê | Provisório de hoje |
 | --- | --- | --- |
+| Ofícios lote 1 | Assinatura de quem fez na peça épica (toda épica, 22/12) | Só um campo na peça (`Piece.Signed`), sem marca no modelo |
 | H1-5 predadores | Som do uivo | Não há; só a linha no diário |
 | H2-5 doença | Ícone e pensamento de febre | O balão de resfriado serve para as duas |
 | H1-3 ataque | Depósito em chamas e queimado | O depósito vazio com fumaça de cubos |
@@ -289,6 +294,16 @@ Deixaram de ser provisórios: a lavoura (terra A do lote 7, seca quando pede ág
 | H4-7 migração | Carroça orc de suprimento; orcs em coluna | Os orcs de sempre (em viagem não aparecem; no ataque de passagem, os modelos de orc); as carroças são número; o segundo acampamento não tem estruturas (o totem é um ponto: guardas em volta dele, os orcs de sempre) |
 | H4-7 meteoros | Risco no céu em cubinhos, clarão, cratera, bloco de ferro-do-céu (escuro, com pontos claros), estilhaço | Cratera cavada em blocos; ferro-do-céu é um bloco liso azul-escuro (`BlockRegistry`, sem os pontos claros); estilhaço e lâmina com ícones recoloridos; sem risco nem clarão (estrelas cadentes dos sinais: pendência do céu) |
 | H4-7 peças e itens | Astrolábio; lâmina estelar | Astrolábio: o baú de pedra (`ObjectArtRenderSystem`); a lâmina não aparece no Guarda (só o ataque muda) |
+| EXTRA-3 espécies esperando arte | Raposa e gato-do-mato como mascote (modelo, andar, deitado, retrato e o bicho selvagem de que vêm: um `WildAnimalKind` novo cada) | As linhas já estão em `PetRules.Species`, desligadas (`On = false`); ligar = o modelo + o tipo selvagem + `On = true` |
+| EXTRA-3 lebre-das-neves | Modelo próprio da lebre-das-neves como mascote | O modelo do coelho (como a lebre selvagem do maciço, H4-3) |
+| EXTRA-3 pose de brincar | Aldeão agachado e o bicho pulando diante dele, sem atravessar | A pose de sentar no chão da fogueira (`Use.SitGround`), a 2 blocos do mascote parado; conferida em `AnimationClipTests` ("Brinca") |
+| EXTRA-3 mascote deitado | Coelho e lobo deitados ao lado da cama | O bicho parado (o pastar de sempre) ao lado do dono na cama |
+| EXTRA-3 ícones | Ícone do mascote na ficha (pixel art, quadrado), um por espécie | O ícone do coelho (`icons/coelho`) para todas, também para o lobo |
+
+| EXTRA-10 fogueira | Lareira da praça (nível 3) e Chama da capital (nível 4) | Modelos nossos, para o Felipe ver: `furniture/fire_square` (mureta de tijolo e quatro pilares com bronze) e `furniture/fire_capital` (bacia de bronze e ouro num pedestal, um cristal em cada canto). O nível 2 é a fogueira A aprovada; o nível 1, a de sempre |
+| EXTRA-10 fogueira | A obra crescendo | O nível seguinte transparente por cima do atual, como toda peça a montar |
+| EXTRA-10 galhada | Troféu da galhada branca na parede; ícone próprio | Modelo nosso, para o Felipe ver: `furniture/antlertrophy` (escudo de tábuas e a galhada); ícone de prêmio |
+| EXTRA-10 aliança | A aliança na mão do aldeão, ícone próprio e o gesto da entrega | Nada no modelo; ícone de moedas na ficha; o gesto da conversa |
 
 ## Para olhar com calma
 

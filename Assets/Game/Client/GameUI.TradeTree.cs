@@ -301,7 +301,7 @@ namespace Hearth.Client
                 holder.style.top = node.Value.y + TreeTileH + 12f;
                 holder.style.width = TreeTileW;
                 holder.style.justifyContent = Justify.Center;
-                Label needs = Cozy.Txt(level >= 2 ? "especialista" : "experiente", 11f, path.Contains(node.Key) ? Cozy.Mel : Cozy.CremeSuave);
+                Label needs = Cozy.Txt(TradeLevels.Name(level), 11f, path.Contains(node.Key) ? Cozy.Mel : Cozy.CremeSuave);
                 needs.pickingMode = PickingMode.Ignore;
                 needs.style.backgroundColor = Cozy.Fundo;
                 needs.style.paddingLeft = needs.style.paddingRight = 4;

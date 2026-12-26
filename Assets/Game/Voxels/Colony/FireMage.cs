@@ -155,7 +155,7 @@ namespace Hearth.Village
                 n.Health = math.min(n.Health, MageRules.RiteFailHealth);
                 em.SetComponentData(v, n);
                 Carrying c = em.GetComponentData<Carrying>(v);
-                if (ItemCatalog.IsFood(c.Item)) em.SetComponentData(v, new Carrying());
+                if (ItemCatalog.IsFood(c.Item)) { em.SetComponentData(v, new Carrying()); Pieces.Spent(em, v, c.Item); }
                 Alerts.Warn(em, $"O rito de {em.GetComponentData<Villager>(v).Name} falhou: sem traje de salamandra, o calor do altar venceu.", r.Altar, v);
                 return true;
             }
@@ -167,7 +167,7 @@ namespace Hearth.Village
             em.SetComponentData(v, who);
             em.AddComponentData(v, new FireMage { Brasa = MageRules.MaxBrasa });
             Carrying carry = em.GetComponentData<Carrying>(v);
-            if (ItemCatalog.IsFood(carry.Item)) em.SetComponentData(v, new Carrying());
+            if (ItemCatalog.IsFood(carry.Item)) { em.SetComponentData(v, new Carrying()); Pieces.Spent(em, v, carry.Item); }
             Entity altar = MechanicsApi.PartAt(em, r.Altar);
             if (altar != Entity.Null && !em.HasComponent<AltarUsed>(altar)) em.AddComponent<AltarUsed>(altar);
             Alerts.Warn(em, $"{who.Name} é o Mago de Fogo.", r.Altar, v);

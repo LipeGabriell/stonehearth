@@ -114,6 +114,9 @@ namespace Hearth.Village
         public NativeHashMap<int3, LavaCell> Lava;
         public VolcanoSite Volcano;
         public readonly List<float3> Warmers = new List<float3>();
+        /// <summary>EXTRA-10: a fogueira da vila acesa e até onde ela aquece (o nível dela).</summary>
+        public float3 VillageFireAt;
+        public float VillageFireReach;
 
         public static FrostWorld Gather(EntityManager em, double now, in WorldTime time, FrostWorld reuse = null)
         {
@@ -126,6 +129,7 @@ namespace Hearth.Village
             f.Snowing = weather.Kind == WeatherKind.Snow || f.Blizzard;
             f.Raining = weather.Raining;
             Frost.Fires(em, now, f.Raining, f.Fires, f.Tents);
+            f.VillageFireReach = Frost.HearthLit(em, f.Raining, out f.VillageFireAt) ? FireRules.WarmReach(VillageFires.Level(em)) : 0f;
             using (var q = em.CreateEntityQuery(typeof(VoxelWorldConfig), typeof(WorldMapData)))
             {
                 f.HasTerrain = !q.IsEmpty;
@@ -141,6 +145,7 @@ namespace Hearth.Village
         {
             foreach (float3 fire in Fires)
                 if (math.distancesq(fire, at) <= FrostRules.FireReach * FrostRules.FireReach) return true;
+            if (VillageFireReach > 0f && math.distancesq(VillageFireAt, at) <= VillageFireReach * VillageFireReach) return true;
             // H4-6: o calor da lava e do vulcão, e o Mago de Fogo (raio 8).
             foreach (float3 mage in Warmers)
                 if (math.distancesq(mage.xz, at.xz) <= MageRules.WarmReach * MageRules.WarmReach) return true;
@@ -240,9 +245,9 @@ namespace Hearth.Village
 
         // ------------------------------------------------------------------ fogo e teto
 
-        /// <summary>Peças que são fogo aceso para o frio: forno, fornalha, forja, forno de oleiro, fogueira da vila.</summary>
+        /// <summary>Peças que são fogo aceso para o frio: forno, fornalha, forja, forno de oleiro. (A fogueira da vila entra à parte, com o alcance do nível.)</summary>
         public static bool IsFire(PartKind kind) =>
-            kind is PartKind.Oven or PartKind.Smelter or PartKind.Forge or PartKind.Kiln or PartKind.VillageHearth;
+            kind is PartKind.Oven or PartKind.Smelter or PartKind.Forge or PartKind.Kiln;
 
         /// <summary>
         /// Os fogos acesos agora (o meio de cada peça, a fogueira junto ao estandarte, as tendas com
@@ -271,8 +276,19 @@ namespace Hearth.Village
                     if (raining && !Sheltered(ref w, p.Anchor)) continue;
                     fires.Add(new float3(p.Anchor.x + 1f, p.Anchor.y, p.Anchor.z + 1f));
                 }
+            if (HearthLit(em, raining, out float3 hearth)) fires.Add(hearth);
+        }
+
+        /// <summary>A fogueira da vila está acesa (na chuva, só debaixo de um teto).</summary>
+        public static bool HearthLit(EntityManager em, bool raining, out float3 at)
+        {
+            at = default;
             using (var bq = em.CreateEntityQuery(typeof(ColonyBanner)))
-                if (!bq.IsEmpty && !raining) fires.Add(VillageSpots.Campfire(em));
+                if (bq.IsEmpty) return false;
+            at = VillageSpots.Campfire(em);
+            if (!raining) return true;
+            VoxelReader w = VoxelReader.Create(em);
+            return Sheltered(ref w, (int3)math.floor(at + new float3(0f, 0.01f, 0f)));
         }
 
         /// <summary>A chuva alcança este ponto (nada sólido por cima).</summary>
@@ -312,15 +328,19 @@ namespace Hearth.Village
 
         // ------------------------------------------------------------------ viagem (BASE-2)
 
-        /// <summary>A tenda e duas toras saem do estoque com um grupo da vila a pé (como as toras da
-        /// escada: a busca no estoque é instantânea, na partida).</summary>
+        /// <summary>A tenda e duas toras vão com um grupo da vila a pé. Lacuna M-004: o primeiro do
+        /// grupo anda até a pilha e as pega antes de ir para a estrada (TravelPacks); o grupo só tem
+        /// a tenda depois disso. Sem tenda livre no estoque, vai sem.</summary>
         public static void PackTent(EntityManager em, Entity group)
         {
-            if (!em.Exists(group) || em.HasComponent<TravelTent>(group)) return;
-            if (!Trade.TakeFromStock(em, Item.Tent, 1)) return;
-            int logs = 0;
-            while (logs < FrostRules.TravelTentLogs && Trade.TakeFromStock(em, Item.Log, 1)) logs++;
-            em.AddComponentData(group, new TravelTent { Logs = logs });
+            if (!em.Exists(group) || em.HasComponent<TravelTent>(group) || !em.HasBuffer<TravelMember>(group)) return;
+            if (em.GetBuffer<TravelMember>(group).Length == 0) return;
+            Entity carrier = em.GetBuffer<TravelMember>(group)[0].Member;
+            Entity place = TravelPacks.PlaceOf(em, carrier); // do estoque de onde partem; longe de casa, nenhum
+            if (TravelPacks.Free(em, Item.Tent, place) <= 0) return;
+            TravelPacks.Add(em, group, carrier, place, Item.Tent, 1, PackInto.Tent);
+            int logs = math.min(FrostRules.TravelTentLogs, TravelPacks.Free(em, Item.Log, place));
+            TravelPacks.Add(em, group, carrier, place, Item.Log, logs, PackInto.TentLogs);
         }
 
         /// <summary>Chegou: a tenda (e a lenha que sobrou) fica aos pés de quem chegou, para o estoque de lá.</summary>

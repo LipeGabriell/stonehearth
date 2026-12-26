@@ -158,6 +158,21 @@ namespace Hearth.Voxels
             return counts;
         }
 
+        /// <summary>Os blocos de minério dos veios de uma coluna de células, do chão até tantos blocos de
+        /// fundo, somados por tipo (carvão, cobre, ferro, ouro, estanho, prata): a conta das garantias.</summary>
+        public static void CountColumn(int2 cell, int reach, in TerrainContext ctx, NativeArray<int> kinds)
+        {
+            var blocks = new FixedList128Bytes<int3>();
+            float ground = ctx.Map.HeightAt(((float2)cell + 0.5f) * Cell);
+            int top = (int)math.floor(ground / Cell), bottom = (int)math.floor((ground - reach) / Cell);
+            for (int y = bottom; y <= top; y++)
+            {
+                if (!Vein(new int3(cell.x, y, cell.y), ctx, out ushort ore, ref blocks)) continue;
+                int kind = ore == BlockIds.Tin ? 4 : ore == BlockIds.Silver ? 5 : ore - BlockIds.Coal;
+                kinds[kind] += blocks.Length;
+            }
+        }
+
         /// <summary>How deep below the ground the ore rating looks (what miners reach in a game).</summary>
         public const int Reach = 48;
 

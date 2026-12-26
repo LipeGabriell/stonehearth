@@ -519,7 +519,7 @@ namespace Hearth.Village
                     if (!awake) continue;
                     float reach = p.Job == Profession.Trapper ? Combat.BowReach : Professions.Fights(p.Job) ? Combat.Reach(p.Job) : 0f;
                     if (reach <= 0f || d > reach || !Combat.Sees(ref w, p.At, c.Position)) continue;
-                    float attack = (p.Job == Profession.Trapper ? 1.5f : Combat.Attack(p.Job, p.Iron)) + Alchemy.AttackBonus(em, p.E, living: !sentinel); // H4-2: o óleo não vale na pedra
+                    float attack = (p.Job == Profession.Trapper ? 1.5f : Combat.Attack(p.Job, p.Iron)) * Pieces.GearFactor(em, p.E, weapon: true) + Alchemy.AttackBonus(em, p.E, living: !sentinel); // H4-2: o óleo não vale na pedra
                     c.Health -= Combat.Hit(attack, sentinel ? CaveRules.SentinelDefense : CaveRules.CrawlerDefense) * dt;
                     if (reach > Combat.MeleeReach + 0.5f) { shot = true; shooter = p.At; }
                 }
@@ -771,7 +771,7 @@ namespace Hearth.Village
             VillagerNeeds n = em.GetComponentData<VillagerNeeds>(v);
             Defense.WarnVictim(em, v, from, who, now);
             Equipment gear = em.HasComponent<Equipment>(v) ? em.GetComponentData<Equipment>(v) : default;
-            float defense = Combat.Defense(villager.Profession, gear) + Alchemy.DefenseBonus(em, v);
+            float defense = Combat.Defense(villager.Profession, gear) * Pieces.GearFactor(em, v, weapon: false) + Alchemy.DefenseBonus(em, v);
             n.Health = math.max(0.1f, n.Health - Combat.WoundRate(attack, defense, villager.Stats.MaxHealth) * weight * Defense.Exposure(em, v, now));
             em.SetComponentData(v, n);
             if (n.Health <= 0.1f) Defense.KnockDown(em, v, now);

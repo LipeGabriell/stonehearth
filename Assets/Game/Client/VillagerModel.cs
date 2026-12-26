@@ -334,15 +334,16 @@ namespace Hearth.Client
                 use = Use.Eat; // H4-2, provisório: o gesto de comer até o de beber
             else if (task.Kind == TaskKind.Eat && body.Working)
                 use = task.Index == 1 && Placed(task.Entity) ? Use.Sit : Use.Eat;
-            else if (working && (task.Kind == TaskKind.Craft || task.Kind == TaskKind.BuildObject
+            else if (working && (task.Kind == TaskKind.Craft || task.Kind == TaskKind.BuildObject || task.Kind == TaskKind.BuildFire
                          || (task.Kind == TaskKind.Train && Placed(task.Entity) && em.GetComponentData<MechanicalPart>(task.Entity).Kind == PartKind.ApprenticeBench))
                      && Placed(task.Entity))
                 use = Use.Station;
             else if (body.Working && task.Kind == TaskKind.Shutter)
                 use = Use.Window;
             else if (body.Working && task.Kind == TaskKind.Leisure)
-                use = task.Index == Leisure.Campfire ? Use.SitGround : task.Index == Leisure.Stretch ? Use.Stretch : Use.Chat;
-            else if (body.Working && task.Kind == TaskKind.TendStall)
+                // EXTRA-3, provisório até a arte: brincar com o mascote é sentar no chão diante dele.
+                use = task.Index == Leisure.Campfire || task.Index == Leisure.PetPlay ? Use.SitGround : task.Index == Leisure.Stretch ? Use.Stretch : Use.Chat;
+            else if (body.Working && task.Kind is TaskKind.TendStall or TaskKind.GiveRing)
                 use = Use.Chat; // selling behind the counter: talking with whoever comes by
             // A hauler with a wheelbarrow pushes it everywhere (put aside while working).
             if (use == Use.None && !working && !body.Sleeping && em.HasComponent<HaulGear>(v) && em.GetComponentData<HaulGear>(v).Cart)

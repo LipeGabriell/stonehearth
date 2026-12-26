@@ -43,14 +43,6 @@ namespace Hearth.Client
                 ObjectIdentity("Animal", SheetIcon("icons/galinha"), "Animal ausente");
                 return;
             }
-            if (em.HasComponent<Pet>(_animal))
-            {
-                Pet pet = em.GetComponentData<Pet>(_animal);
-                Entity owner = ColonyLog.Find(em, pet.OwnerId);
-                string whose = owner != Entity.Null && em.Exists(owner) ? $"Mascote de {em.GetComponentData<Villager>(owner).Name}" : "Mascote da vila";
-                ObjectIdentity(pet.Name.Length > 0 ? pet.Name.ToString() : "Coelho", AnimalPortrait("rabbit"), whose);
-                return;
-            }
             Animal a = em.GetComponentData<Animal>(_animal);
             bool hen = a.Kind == AnimalKind.Hen;
             bool sick = em.Exists(a.Pen) && em.HasComponent<Pen>(a.Pen) && em.GetComponentData<Pen>(a.Pen).IsSick;

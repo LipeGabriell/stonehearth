@@ -292,6 +292,7 @@ namespace Hearth.Village
                 if (everyone && em.HasComponent<Travelling>(e))
                 {
                     em.DestroyEntity(e); // out of sight on the road: gone
+                    Pieces.OrcsGone(em); // Ofícios: com o que levava
                     continue;
                 }
                 Raider r = em.GetComponentData<Raider>(e);

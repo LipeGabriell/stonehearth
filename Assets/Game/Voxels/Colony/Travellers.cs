@@ -159,6 +159,9 @@ namespace Hearth.Village
                 s.Count--;
                 slots[best] = s;
                 int unitPrice = ask <= limit ? ask : math.max(1, (int)math.floor(limit));
+                // Ofícios: sai a melhor peça do lugar, e o preço vale a qualidade dela.
+                if (CraftQualities.AppliesTo(s.Item))
+                    unitPrice = math.max(1, (int)math.round(unitPrice * CraftQualities.Price(Pieces.Use(em, Settlements.Of(em, (float3)em.GetComponentData<Stockpile>(stall).Min), s.Item))));
                 paid += unitPrice;
                 if (ask > unitPrice)
                     ColonyLog.Post(em, $"O vendedor negociou {ItemCatalog.Name(s.Item).ToLowerInvariant()} de {ask} para {unitPrice} moedas.", MessageKind.Trade, em.GetComponentData<Stockpile>(stall).Min);

@@ -187,6 +187,7 @@ namespace Hearth.Village
                     case 0:
                     {
                         if (!Trade.TakeFromStock(em, Item.Bread, 10)) { why = "não há 10 pães no estoque"; return false; }
+                        Pieces.Trim(em, Settlements.Village(em), Item.Bread); // Ofícios
                         Entity town = AnyTown(em);
                         if (town != Entity.Null)
                         {

@@ -98,6 +98,7 @@ Família = família do guia; Prancha = referência (ou "sem prancha: padrão X")
 | GameUI.Zones.cs | kind "campo", "selvagem" | Colher e Zonas / Mundo | zonas-campo, defesa-grupo | só tema | wild-*.png |
 | GameUI.Site.cs | kind "escada", "instalar", "obra", "chao" | Construir / Mundo | construir-comodo | só tema | — |
 | GameUI.House.cs | kind "casa" | Construir | construir-comodo | só tema | — |
+| GameUI.Fire.cs | kind "fogueira" (clique na fogueira; EXTRA-10) | Cidade | cidade-geral (blocos) | só tema | fogueira-ficha-1.png, fogueira-ficha-2-obra.png, fogueira-ficha-nivel-N.png |
 | GameUI.Camp.cs | kind "acampamento" (ao lado do campo) | Defesa | defesa-grupo | só tema | acampamento-A.png |
 | GameUI.Volcano.cs | kind "dragao" | Eventos | defesa-grupo | só tema | — |
 | GameUI.RecipeTree.cs | aba Como fazer (materiais, quem faz, onde) | Ofícios | oficios-mestre (wiki de receitas) | só tema | workshop-tree.png |
@@ -113,8 +114,8 @@ Família = família do guia; Prancha = referência (ou "sem prancha: padrão X")
 | GameUI.Banner.cs | Onde fica a vila (escolha do estandarte e etiqueta do local) | Início | vizinhos-mapa | só tema | berco-A.png |
 | GameUI.Dev.cs | Controles de teste (F9) | — | — | só tema | — |
 
-Totais (linhas acima, cada linha pode juntar vários estados do mesmo painel): 67 linhas; **portada 12** (a ficha do caminho, EXTRA-2),
-**só tema 49**, **pendente 6** (incluindo o código morto do ToggleSubmenu e as etiquetas no mundo).
+Totais (linhas acima, cada linha pode juntar vários estados do mesmo painel): 68 linhas; **portada 12** (a ficha do caminho, EXTRA-2),
+**só tema 50**, **pendente 6** (incluindo o código morto do ToggleSubmenu e as etiquetas no mundo).
 
 ## Lacunas registradas
 
@@ -136,5 +137,5 @@ Diverge (de propósito ou por limite): velocidades do jogo (❚❚ ½ 1× 2× 3�
 também a comida; sob o relógio ficam a previsão, o corte da vista, a pilha de alertas e os itens fixados
 (e o botão "travando" à esquerda dele), que a prancha não tem; fontes Baloo 2 / Nunito no lugar de
 Georgia / Segoe UI; o degradê do tecido em seis faixas (luz em blocos); as bordas diagonais da ponta
-saem suavizadas pelo Painter2D; o FPS (F3) fica em cima ao centro; a ficha do aldeão agora rola dentro da
+saem suavizadas pelo Painter2D; o FPS (F3) fica no canto de baixo à esquerda, com largura limitada, fora do resumo da vila, do relógio, dos alertas e da barra (lacuna X-004, 22/12; antes ficava em cima ao centro, por cima do resumo); a ficha do aldeão agora rola dentro da
 janela (ela cabe entre o HUD e a barra, que fica acessível).

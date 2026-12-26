@@ -186,7 +186,7 @@ namespace Hearth.Village
                 Lines.Add(new Bottleneck
                 {
                     Kind = BottleneckKind.NoFood, Place = place, Grave = true, Item = Item.Bread,
-                    Title = "Falta comida", Detail = $"{name} · {Days(days)}", Key = Key("comida", place),
+                    Title = "Falta comida", Detail = days > 0f ? $"{name} · {Days(days)}" : $"{name} · sem estoque", Key = Key("comida", place),
                 });
             }
 
@@ -526,7 +526,7 @@ namespace Hearth.Village
                         Lines.Add(new Bottleneck
                         {
                             Kind = BottleneckKind.PastureEnding, Place = place, Target = pen,
-                            Title = $"Pasto acaba em {Days(pasture)}", Detail = name, Spot = at, HasSpot = true,
+                            Title = PastureTitle(pasture), Detail = name, Spot = at, HasSpot = true,
                             Key = "pasto:" + pen.Index + ":" + pen.Version,
                         });
                 }
@@ -540,12 +540,19 @@ namespace Hearth.Village
 
         static string Key(string what, Entity place) => what + "@" + place.Index + ":" + place.Version;
 
-        /// <summary>Days with one decimal, the Brazilian way ("0,8 dia", "1,5 dias").</summary>
+        /// <summary>O menor tempo que a aba escreve com uma casa (abaixo dele, "menos de 0,1 dia").</summary>
+        const float LeastDays = 0.05f;
+
+        /// <summary>Days with one decimal, the Brazilian way ("0,8 dia", "1,5 dias"); a sliver, "menos de 0,1 dia".</summary>
         public static string Days(float days)
         {
+            if (days < LeastDays) return "menos de 0,1 dia";
             string n = days.ToString("0.0", System.Globalization.CultureInfo.GetCultureInfo("pt-BR"));
             return n + (days < 2f ? " dia" : " dias");
         }
+
+        /// <summary>X-003: a linha do pasto: acabou (grama nenhuma) ou quanto falta.</summary>
+        public static string PastureTitle(float days) => days <= 0f ? "Pasto acabou" : $"Pasto acaba em {Days(days)}";
 
         static string Commonest(Dictionary<string, int> counts)
         {

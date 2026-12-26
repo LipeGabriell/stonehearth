@@ -76,6 +76,31 @@ namespace Hearth.Village
         public bool Follows;
         /// <summary>Not saved: the guard steering has set where it goes this frame.</summary>
         [System.NonSerialized] public bool Guarding;
+        // EXTRA-3 · o mascote (Pets): um bicho domado com Pet = a espécie (PetSpeciesId) e KeeperId = o dono.
+        /// <summary>A espécie de mascote (PetRules.Species), 0: não é mascote.</summary>
+        public byte Pet;
+        /// <summary>O nome (PetRules.Names, mais um); o que faz (PetState).</summary>
+        public byte PetName, PetState;
+        /// <summary>Villager.Id de quem vem adotá-lo (com Taming); de quem brinca com ele agora.</summary>
+        public int AdoptBy, PlayBy;
+        /// <summary>As tentativas de adotar já feitas (a ordem em andamento).</summary>
+        public byte AdoptTry;
+        /// <summary>Na estrada com o dono (BASE-2): fora do mundo até ele sair dela.</summary>
+        public bool Aboard;
+        /// <summary>Na estrada sem o dono (ficou para trás, ou o dono morreu lá): quando chega ao lado do
+        /// dono, no tempo de andar até ele; 0, vai com o dono.</summary>
+        public double RoadUntil;
+        /// <summary>Onde viu o dono pela última vez (é até ali que anda para pegar a estrada com ele).</summary>
+        public float3 Trail;
+        /// <summary>A presa: carne que os lobos do caçador comeram dela (sai do que cai no chão).</summary>
+        public byte Eaten;
+        /// <summary>Não salvos: o passo que a conta do mascote pediu; o dono; a presa ou o refúgio para onde vai.</summary>
+        [System.NonSerialized] public float SteerSpeed;
+        [System.NonSerialized] public Entity Owner;
+        [System.NonSerialized] public bool Charging, OwnerHere;
+        [System.NonSerialized] public float3 ChargeAt;
+        /// <summary>Desde quando está longe do dono sem caminho a pé até ele (0: não está).</summary>
+        [System.NonSerialized] public double ApartSince;
     }
 
     /// <summary>What its den asks of a wolf or bear this frame (see PredatorLair).</summary>
@@ -128,7 +153,7 @@ namespace Hearth.Village
 
         public static bool Qualified(in Villager who) =>
             (who.Profession == Profession.Trapper || who.Profession == Profession.Shepherd) &&
-            Professions.Level(who.Experience) >= 2 && !who.IsTrader && !who.Retired;
+            Professions.Level(who.Experience) >= TradeLevels.Experienced && !who.IsTrader && !who.Retired;
 
         public static bool Available(EntityManager em)
         {
@@ -160,7 +185,8 @@ namespace Hearth.Village
     public static class Hunting
     {
         public static bool IsTarget(in WildAnimal animal, HuntingArea? area) =>
-            animal.Health > 0f && !(animal.Prey && animal.Female && Spares(area)) &&
+            animal.Health > 0f && !(animal.Prey && animal.Female && Spares(area)) && !animal.Tamed && !animal.Taming && // EXTRA-3: nem mascote nem o que está sendo adotado
+
             (animal.Prey && (animal.Marked || area?.Contains(animal.Position) == true) ||
                 animal.Kind == WildAnimalKind.Wolf && animal.Marked && !animal.Tamed && !animal.Taming);
 
@@ -226,6 +252,8 @@ namespace Hearth.Village
         public bool Watchdog, HasBait, IronSword;
         /// <summary>H4-2: óleo de rastejante na arma (+1 de ataque contra lobo e urso).</summary>
         public bool Oil;
+        /// <summary>Ofícios: o fator da qualidade da melhor arma que ele leva.</summary>
+        public float Weapon;
         public static int2 Cell(float3 at) => (int2)math.floor(at.xz / 12f);
     }
 
@@ -235,11 +263,13 @@ namespace Hearth.Village
     {
         public NativeParallelMultiHashMap<int2, FaunaContact>.ParallelWriter Grid;
         [ReadOnly] public ComponentLookup<PotionEffect> Effects;
+        [ReadOnly] public BufferLookup<Piece> Gear;
         void Execute(Entity e, in Villager who, in VillagerBody body, in VillagerNeeds needs, in VillagerTask task)
         {
             if (!who.IsTrader)
                 Grid.Add(FaunaContact.Cell(body.Position), new FaunaContact { Id = e, At = body.Position, Job = who.Profession, IronSword = who.IronSword,
                     Oil = Effects.HasComponent(e) && Effects[e].Kind == Potion.Oil,
+                    Weapon = Gear.TryGetBuffer(e, out DynamicBuffer<Piece> worn) ? GearQuality.Best(worn, weapon: true) : 1f,
                     Training = task.Kind == TaskKind.Tame ? task.Entity : Entity.Null, HasBait = task.Step >= 2 });
         }
     }
@@ -284,7 +314,7 @@ namespace Hearth.Village
             PredatorOrder order = Orders[index];
             FaunaContactResult result = default;
             Events[index] = result;
-            if (a.Health <= 0f) return;
+            if (a.Health <= 0f || a.Aboard) return; // EXTRA-3: o mascote na estrada com o dono
             var world = Terrain.Open();
             // A shut door or gate keeps wild animals out; a tamed wolf goes through like the villagers.
             world.Barred = !a.Tamed;
@@ -317,7 +347,7 @@ namespace Hearth.Village
                     if (d < 64 && (fighter || p == Profession.Shepherd || p == Profession.Trapper)) protectedFlock = true;
                     float reach = p == Profession.Trapper ? Combat.BowReach : fighter ? Combat.Reach(p) : 0f;
                     if (reach > 0 && d <= reach * reach)
-                        a.Health -= Combat.Hit(p == Profession.Trapper ? 1.5f : Combat.Attack(p, person.IronSword) + (person.Oil ? AlchemyRules.OilAttack : 0f),
+                        a.Health -= Combat.Hit(p == Profession.Trapper ? 1.5f * person.Weapon : Combat.Attack(p, person.IronSword) * person.Weapon + (person.Oil ? AlchemyRules.OilAttack : 0f),
                             a.Kind == WildAnimalKind.MossBoar ? ForestRules.BoarDefense : 0.5f) * Dt;
                 } while (Grid.TryGetNextValue(out person, ref iterator));
             }
@@ -344,7 +374,7 @@ namespace Hearth.Village
             if (a.Tamed || calming)
             {
                 // A guard wolf the steering sent somewhere (a foe, its keeper, back to its post) runs.
-                a.State = a.Guarding ? WildAnimalState.Hunt : WildAnimalState.Roam;
+                a.State = a.Guarding && a.Pet == 0 ? WildAnimalState.Hunt : WildAnimalState.Roam;
                 if (calming) a.WanderTarget = a.Position;
                 else if (!a.FollowingRoute && !a.Guarding && (Now >= a.NextDecision || math.distancesq(a.Position, a.Den) > 36f))
                 {
@@ -411,7 +441,7 @@ namespace Hearth.Village
                 if (order.Mode == PredatorOrder.Home)
                 {
                     origin = order.Den;
-                    near = 0.5f; far = FaunaRules.DenRestRadius;
+                    near = Lairs.RestNear; far = FaunaRules.DenRestRadius;
                 }
                 else if (order.Mode == PredatorOrder.Roam)
                     origin = math.distancesq(order.PackCentre.xz, order.Den.xz) <= order.Range * order.Range ? order.PackCentre : order.Den;
@@ -450,7 +480,8 @@ namespace Hearth.Village
                     a.WanderTarget.xz = order.Den.xz + math.normalize(off) * order.Range;
             }
 
-            float speed = a.State == WildAnimalState.Flee ? 4.2f : a.State == WildAnimalState.Hunt ? 3.4f : 1.6f;
+            // EXTRA-3: o mascote anda no passo que a conta dele pediu (o da espécie).
+            float speed = a.SteerSpeed > 0f ? a.SteerSpeed : a.State == WildAnimalState.Flee ? 4.2f : a.State == WildAnimalState.Hunt ? 3.4f : 1.6f;
             float3 delta = a.WanderTarget - a.Position;
             delta.y = 0f;
             float distance = math.length(delta);
@@ -459,6 +490,16 @@ namespace Hearth.Village
                 float step = math.min(distance, speed * Dt);
                 float3 next = a.Position + delta / distance * step;
                 bool leashed = order.Mode == PredatorOrder.Leash && math.distancesq(next.xz, order.Den.xz) > order.Range * order.Range;
+                // X-006: ninguém atravessa o modelo da toca: contorna pelo lado do alvo.
+                int3 den = (int3)math.floor(order.Den);
+                if (order.Mode != PredatorOrder.None && Lairs.InsideModel(den, (int3)math.floor(next)) && !Lairs.InsideModel(den, (int3)math.floor(a.Position)))
+                {
+                    float2 outward = math.normalizesafe(a.Position.xz - order.Den.xz, new float2(1f, 0f));
+                    var side = new float2(-outward.y, outward.x);
+                    if (math.dot(side, delta.xz) < 0f) side = -side;
+                    next.xz = a.Position.xz + math.normalize(side + outward * 0.5f) * step;
+                    leashed = leashed || Lairs.InsideModel(den, (int3)math.floor(next));
+                }
                 // H4-3: a cabra-montês sobe degraus de 3, onde aldeão e lobo não sobem.
                 int climb = a.Variant == FaunaVariant.Goat ? MassifFaunaRules.GoatClimb : Nav.MaxClimb;
                 if (!leashed && Nav.TryStandNear(ref world, (int2)math.floor(next.xz), (int)math.floor(a.Position.y), climb, out int3 ground))
@@ -480,7 +521,7 @@ namespace Hearth.Village
     public partial class WildFaunaSystem : SystemBase
     {
         Random _random = new Random(9187);
-        double _nextSpawnCheck;
+        double _nextSpawnCheck, _nextPetThink;
 
         protected override void OnCreate()
         {
@@ -524,7 +565,7 @@ namespace Hearth.Village
                 WildAnimal a = em.GetComponentData<WildAnimal>(e);
                 if (a.Health <= 0f || a.Tamed) continue;
                 if (!a.Prey || a.OfTheForest) continue; // H4-5: os da floresta, a floresta cuida
-                bool near = a.Marked;
+                bool near = a.Marked || a.Taming; // EXTRA-3: o que alguém vem adotar fica
                 foreach (float3 pos in nearby)
                     if (math.distancesq(pos, a.Position) < 45*45) { near = true; break; }
                 if (!near) { em.DestroyEntity(e); continue; }
@@ -642,13 +683,24 @@ namespace Hearth.Village
                 if (bodies >= lair.Count) continue;
                 bool place = false;
                 int3 from = default;
-                if (loaded && Nav.TryStandNear(ref world, lair.At.xz, lair.At.y, 8, out from)) place = true;
+                // X-006: na toca, nascem diante da boca (para o lado da vila), fora do modelo dela.
+                bool atDen = false;
+                if (loaded && Nav.TryStandNear(ref world, lair.At.xz + Lairs.MouthDirection(lair.At, banner.xz) * Lairs.MouthCells, lair.At.y, 8, out from)) place = atDen = true;
                 else if (lair.Raiding) place = EdgeToward(ref world, lair, out from);
                 if (!place) continue;
                 for (int n = bodies; n < lair.Count; n++)
                 {
-                    int2 offset = new int2(_random.NextInt(-2, 3), _random.NextInt(-2, 3));
-                    if (!Nav.TryStandNear(ref world, from.xz + offset, from.y, 3, out int3 spot)) spot = from;
+                    int3 spot = from;
+                    bool found = !atDen || !Lairs.InsideModel(lair.At, from);
+                    for (int tries = 0; tries < Lairs.SpawnTries; tries++)
+                    {
+                        int2 offset = new int2(_random.NextInt(-2, 3), _random.NextInt(-2, 3));
+                        if (!Nav.TryStandNear(ref world, from.xz + offset, from.y, 3, out int3 near) || (atDen && Lairs.InsideModel(lair.At, near))) continue;
+                        spot = near;
+                        found = true;
+                        break;
+                    }
+                    if (!found) break; // só lugar dentro da toca agora: tentam no próximo passo
                     Entity body = Spawn(em, Regions.Of(spot.xz), lair.Kind, VillagerBody.Centre(spot), lair.Variant);
                     WildAnimal a = em.GetComponentData<WildAnimal>(body);
                     a.Lair = lair.Id;
@@ -856,7 +908,7 @@ namespace Hearth.Village
             {
                 var a = animals[i];
                 if (a.Kind == WildAnimalKind.Bear) { a.Cub = a.Female && spring && !a.Tamed; animals[i] = a; continue; }
-                if (a.Kind != WildAnimalKind.Wolf || a.Health <= 0) continue;
+                if (a.Kind != WildAnimalKind.Wolf || a.Health <= 0 || a.Pet != 0) continue; // EXTRA-3: o lobo-mascote anda pela conta do mascote
                 if (!a.Tamed) { if (a.Lair == 0) { wolves++; center += a.Position; } continue; }
                 grid.Add(FaunaContact.Cell(a.Position), new FaunaContact { At = a.Position, Watchdog = true });
                 // Rebuild the path once for a newly trained wolf or after loading a save.
@@ -884,12 +936,28 @@ namespace Hearth.Village
                 }
                 animals[i] = a;
             }
+            // EXTRA-3: os mascotes (o dono, a cama, o caminho; a conta de cada um a cada segundo).
+            bool think = now >= _nextPetThink;
+            if (think) _nextPetThink = now + PetRules.ThinkEvery;
+            VoxelReader petWorld = VoxelReader.Create(em);
+            if (think) Pets.Think(em, entities, animals, now, ref petWorld);
+            em.CompleteDependencyBeforeRO<VillagerBody>();
+            em.CompleteDependencyBeforeRW<PatrolStep>();
+            Pets.Steer(entities, animals, GetComponentLookup<VillagerBody>(true), GetBufferLookup<PatrolStep>());
             GuardWolves.Steer(em, animals);
             using var events = new NativeArray<FaunaContactResult>(animals.Length, Allocator.TempJob);
             var view = VoxelReader.Create(em).ForJobs(GetBufferLookup<VoxelCell>(true));
-            JobHandle indexed = new IndexVillagersJob { Grid = grid.AsParallelWriter(), Effects = GetComponentLookup<PotionEffect>(true) }.ScheduleParallel(Dependency);
+            JobHandle indexed = new IndexVillagersJob { Grid = grid.AsParallelWriter(), Effects = GetComponentLookup<PotionEffect>(true), Gear = GetBufferLookup<Piece>(true) }.ScheduleParallel(Dependency);
             JobHandle livestock = stock.IsEmpty ? Dependency :
                 new IndexLivestockJob { Grid = flock.AsParallelWriter() }.ScheduleParallel(Dependency);
+            // EXTRA-3: o mascote que é presa é alvo do lobo selvagem como bicho de cercado.
+            for (int i = 0; i < animals.Length; i++)
+            {
+                WildAnimal p = animals[i];
+                if (!Pets.IsPet(p) || p.Aboard || PetRules.Of(p.Pet)?.Prey != true) continue;
+                livestock.Complete();
+                flock.Add(FaunaContact.Cell(p.Position), new FaunaContact { Id = entities[i], At = p.Position });
+            }
             using var incense = Hearth.Village.Incense.Burning(em, now, Allocator.TempJob); // H4-4
             new WildMovementJob
             {
@@ -901,6 +969,7 @@ namespace Hearth.Village
             GuardWolves.OxenFightBack(em, animals, dt);
 
             // Resolve competing claims in one place. Two wolves cannot take the same sheep twice.
+            System.Collections.Generic.List<Entity> carried = null;
             for (int i = 0; i < entities.Length; i++)
             {
                 Entity e = entities[i];
@@ -909,10 +978,11 @@ namespace Hearth.Village
                 if (a.Health <= 0f)
                 {
                     if (a.Lair != 0) Lairs.Lost(em, Colony.Ensure(em), a.Lair, now);
-                    if (a.Tamed) GuardWolves.Died(em, a, at);
+                    if (a.Pet != 0 && a.Tamed) Pets.Died(em, a, at);
+                    else if (a.Tamed) GuardWolves.Died(em, a, at);
                     else if (!a.Prey || a.OfTheForest || Fauna.Take(em, Colony.Ensure(em), a.HomeRegion, a.Kind == WildAnimalKind.Deer, a.Female))
                     {
-                        StockpileOps.Drop(em, Item.Meat, a.Meat, at);
+                        if (a.Meat > a.Eaten) StockpileOps.Drop(em, Item.Meat, a.Meat - a.Eaten, at); // EXTRA-3: o que os lobos do caçador comeram
                         if (a.Hides > 0) StockpileOps.Drop(em, a.HideItem, a.Hides, at); // H4-5: couro do javali, galhada do cervo-branco
                         if (a.Pelts > 0) StockpileOps.Drop(em, a.Pelt, a.Pelts, at); // H4-3
                     }
@@ -938,6 +1008,13 @@ namespace Hearth.Village
                     }, MessageKind.Danger, at);
                     HerdNames.Gone(em, taken.KeeperId, taken.Name, killed: true, at);
                 }
+                else if (ev.Livestock != Entity.Null && em.HasComponent<WildAnimal>(ev.Livestock))
+                {
+                    // EXTRA-3: um lobo levou um mascote (depois do laço: a entidade pode vir mais adiante).
+                    if (a.Lair != 0) Lairs.Fed(em, Colony.Ensure(em), a.Lair);
+                    carried ??= new System.Collections.Generic.List<Entity>();
+                    carried.Add(ev.Livestock);
+                }
                 Entity v = ev.Hurt;
                 if (v == Entity.Null || em.HasComponent<KnockedOut>(v)) continue;
                 VillagerNeeds n = em.GetComponentData<VillagerNeeds>(v);
@@ -955,6 +1032,7 @@ namespace Hearth.Village
                 em.SetComponentData(v, n);
                 if (n.Health <= 0.1f) Defense.KnockDown(em, v, now);
             }
+            if (carried != null) foreach (Entity pet in carried) Pets.CarriedOff(em, pet);
         }
     }
 }

@@ -293,12 +293,8 @@ namespace Hearth.Voxels.Tests
             Entity g = em.CreateEntity(typeof(TravelGroup), typeof(TravelStep), typeof(TravelMember));
             em.GetBuffer<TravelStep>(g).Add(new TravelStep { Cell = new int3(30, 90, 24) });
             em.GetBuffer<TravelStep>(g).Add(new TravelStep { Cell = new int3(31, 90, 24) });
-            hall.Stock(Item.Tent, 1);
-            hall.Stock(Item.Log, 3);
-            hall.Tick();
-            Frost.PackTent(em, g);
-            Assert.IsTrue(em.HasComponent<TravelTent>(g), "a tenda saiu do estoque com o grupo");
-            Assert.AreEqual(FrostRules.TravelTentLogs, em.GetComponentData<TravelTent>(g).Logs);
+            // A tenda já buscada na pilha (M-004: TravelTests.TheTent_IsFetchedFromThePileBeforeTheRoad...).
+            em.AddComponentData(g, new TravelTent { Logs = FrostRules.TravelTentLogs });
             Assert.IsTrue(Frost.HoldsGroup(em, g, 0f, hall.Now), "a nevasca prende o grupo no frio");
             TravelTent tent = em.GetComponentData<TravelTent>(g);
             Assert.IsTrue(tent.Pitched, "armou a tenda");

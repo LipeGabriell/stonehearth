@@ -20,7 +20,7 @@ namespace Hearth.Village
         public Item Out;
         public int OutCount;
         public float Seconds;
-        /// <summary>The experience band the maker needs (0 any, 1 experienced, 2 expert).</summary>
+        /// <summary>O nível (TradeLevels) que o artesão precisa: 0 qualquer, 1 Praticante, 2 Experiente.</summary>
         public int MinLevel;
         /// <summary>A recipe of one origin only (1 + ColonySetup.Origin); 0 for every village.</summary>
         public int Origin;
@@ -29,7 +29,7 @@ namespace Hearth.Village
         public bool Forged;
         /// <summary>H4-1: a tábua de ruína que libera a receita (None: nenhuma).</summary>
         public Knowledge Knowledge;
-        /// <summary>H4-2: uma poção, que gasta 1 frasco por dose (e o especialista tira 1 dose a mais).</summary>
+        /// <summary>H4-2: uma poção, que gasta 1 frasco por dose (e o Experiente tira 1 dose a mais).</summary>
         public bool Alchemy;
         /// <summary>H4-5: a receita que o espírito da floresta ensina (bit em ForestState.Taught; 0: nenhuma).</summary>
         public byte Spirit;
@@ -240,7 +240,7 @@ namespace Hearth.Village
             new RecipeDef { Name = "Catalisador (estilhaço)", Profession = Profession.Alchemist, Station = PartKind.AlchemyBench, In1 = Item.StarShard, N1 = MageRules.CatalystCores, In2 = Item.IgneousCrystal, N2 = MageRules.CatalystCrystals, Out = Item.Catalyst, OutCount = 1, Seconds = 30f, Knowledge = Knowledge.Alembic },
         };
 
-        /// <summary>H4-2: as doses que um lote rende a quem o faz (do nível de especialista em diante, uma a mais).</summary>
+        /// <summary>H4-2: as doses que um lote rende a quem o faz (do nível Experiente em diante, uma a mais).</summary>
         public static int Doses(in RecipeDef r, int experience) =>
             r.OutCount + (r.Alchemy && Professions.Level(experience) >= AlchemyRules.BonusDoseLevel ? 1 : 0);
 
@@ -255,10 +255,10 @@ namespace Hearth.Village
             && Swamps.Taught(em, All[recipe].Witch) // H4-4: só depois de pagar à bruxa
             && (!All[recipe].Sky || WorldEvents.SkyIronKnown(em)); // H4-7: só depois da primeira chuva de meteoros
 
-        static string LevelWord(int level) => level >= 2 ? "especialista" : "experiente";
+        static string LevelWord(int level) => TradeLevels.Name(level);
 
         /// <summary>What stops a recipe being made in the village now, said plainly ("precisa de uma
-        /// bigorna", "precisa de um ferreiro experiente"); null when nothing does.</summary>
+        /// bigorna", "precisa de um ferreiro praticante"); null when nothing does.</summary>
         public static string Missing(EntityManager em, int recipe)
         {
             RecipeDef r = All[recipe];
@@ -305,6 +305,11 @@ namespace Hearth.Village
 
         static string Article(PartKind kind) => PartCatalog.Name(kind).Split(' ')[0].EndsWith("a") ? "uma" : "um";
 
+        /// <summary>A receita é da oficina aberta: do ofício e da estação escolhidos (null: qualquer).
+        /// É o filtro da janela da oficina, das receitas e dos pedidos.</summary>
+        public static bool InWorkshop(in RecipeDef r, Profession? trade, PartKind? station) =>
+            (!trade.HasValue || r.Profession == trade.Value) && (!station.HasValue || r.Station == station.Value);
+
         /// <summary>The first recipe that makes an item (for automatic sub-orders), or -1.</summary>
         public static int Making(Item item)
         {
@@ -346,6 +351,12 @@ namespace Hearth.Village
         public FixedString64Bytes Blocked;
         /// <summary>The settlement whose workers, stations and stock it uses (BASE-3); null: the village.</summary>
         public Entity Settlement;
+        /// <summary>Ofícios: o artesão a quem o pedido está reservado (Villager.Id; 0: Automático) e o
+        /// nome dele, para dizer o motivo mesmo depois que ele se for (OrderArtisans).</summary>
+        public int ArtisanId;
+        public FixedString32Bytes ArtisanName;
+        /// <summary>O aviso de "parado: o escolhido não pode" já foi ao diário.</summary>
+        public bool ArtisanWarned;
 
         public bool Wants(in ColonyStock stock)
         {

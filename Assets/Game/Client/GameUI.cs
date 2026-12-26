@@ -179,6 +179,7 @@ namespace Hearth.Client
                     var name = Cozy.Text(save.Village ?? save.Name, 17f, Cozy.WoodDark, bold: true);
                     name.style.marginTop = 8;
                     tile.Add(name);
+                    if (save.Test) tile.Add(Cozy.Chip("mundo de testes", Cozy.ChipKind.Outline)); // a bancada foi usada nele
                     if (save.Day > 0)
                         tile.Add(Cozy.Text($"Dia {save.Day} · {save.People} moradores", 12f, Cozy.InkSoft));
                     if (save.Saved != System.DateTime.MinValue)
@@ -527,6 +528,7 @@ namespace Hearth.Client
                 i => GameSettings.FrameCap = i switch { 1 => 30, 2 => 60, 3 => 120, _ => 0 });
             OnOff("Sincronia vertical", "Sincroniza os quadros com o monitor para evitar cortes na imagem.", GameSettings.VSync, on => GameSettings.VSync = on);
             OnOff("Mostrar FPS", "Atalho: F3", GameSettings.ShowFps, on => GameSettings.ShowFps = on);
+            OnOff("Bancada de testes", "Atalho: F10. Os mundos em que for usada ficam marcados como mundo de testes.", GameSettings.Bench, on => GameSettings.Bench = on);
 
             Section("Ambiente");
             OnOff("Plantas ao vento", null, GameSettings.PlantSway, on => GameSettings.PlantSway = on);
@@ -737,12 +739,13 @@ namespace Hearth.Client
             return row;
         }
 
-        public void ShowLoading(string text)
+        public void ShowLoading(string text, System.Action back = null)
         {
             _menu.Clear();
             _menu.style.display = DisplayStyle.Flex;
             var card = Cozy.Panel(new VisualElement(), 24f);
             card.Add(Cozy.Text(text, 22f, Cozy.WoodDark, bold: true));
+            if (back != null) card.Add(Cozy.Button("Voltar ao menu", back, Cozy.CreamDark, 15f));
             _menu.Add(card);
         }
 
@@ -782,7 +785,7 @@ namespace Hearth.Client
         /// camera will start lit and marked. A click on the map moves there (to open land near
         /// it), and the text says which region it is and what it holds.
         /// </summary>
-        public void ShowWorldPreview(WorldGenMap map, string region, System.Func<int2, string> moveTo, System.Action go, System.Action back)
+        public void ShowWorldPreview(WorldGenMap map, string region, System.Func<int2, string> moveTo, System.Action go, System.Action back, string places = null)
         {
             MenuBackdrop();
             var card = Cozy.Panel(new VisualElement(), 20f);
@@ -826,6 +829,7 @@ namespace Hearth.Client
             Label where = Cozy.Text(region, 15f, Cozy.Creme, bold: true);
             details.Add(where);
             details.Add(Cozy.Grow());
+            if (places != null) details.Add(Cozy.Text(places, 14f, Cozy.Creme)); // o que este mundo tem (as garantias)
             var next = Cozy.Text("Você vai escolher o local da vila no terreno.", 13f, Cozy.InkSoft);
             next.style.marginTop = 12;
             details.Add(next);
@@ -1389,10 +1393,18 @@ namespace Hearth.Client
         int _fpsFrames;
         float _fpsTime, _fpsWorst;
 
+        /// <summary>X-004: a largura do texto do F3 (px do painel): cabe no canto de baixo à esquerda,
+        /// entre a borda e a barra de estandartes, e quebra em linhas em vez de crescer para o lado.</summary>
+        const float FpsLargura = 200f;
+        /// <summary>X-004: a distância do texto do F3 às bordas do canto (px do painel).</summary>
+        const float FpsMargem = 6f;
+
         /// <summary>
         /// The frames a second over each half second and the slowest frame in it (a hitch shows
-        /// there even when the average is high), in the lower left corner, on top of everything,
-        /// menus included. F3 or the settings turn it on and off.
+        /// there even when the average is high), on top of everything, menus included. F3 or the
+        /// settings turn it on and off. X-004: no canto de baixo à esquerda, sob a ficha do
+        /// selecionado (que começa em BaseLivre) e ao lado da barra: em cima ficava por cima do
+        /// resumo da vila, e ali não cobre o resumo, o relógio nem os alertas.
         /// </summary>
         void UpdateFps()
         {
@@ -1401,12 +1413,15 @@ namespace Hearth.Client
             if (_fps == null)
             {
                 _fps = new Label();
+                _fps.name = "fps-depuracao";
                 _fps.pickingMode = PickingMode.Ignore;
                 _fps.style.position = Position.Absolute;
-                // Top centre, between the village's summary and the clock (the bar fills the bottom).
-                _fps.style.left = Length.Percent(50);
-                _fps.style.translate = new Translate(Length.Percent(-50), 0);
-                _fps.style.top = 4;
+                _fps.style.left = FpsMargem;
+                _fps.style.bottom = FpsMargem;
+                _fps.style.maxWidth = FpsLargura;
+                _fps.style.maxHeight = BaseLivre - 2f * FpsMargem;
+                _fps.style.overflow = Overflow.Hidden;
+                _fps.style.whiteSpace = WhiteSpace.Normal;
                 _fps.style.fontSize = 13;
                 _fps.style.color = Cozy.Creme;
                 _fps.style.unityFontStyleAndWeight = FontStyle.Bold;

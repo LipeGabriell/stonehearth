@@ -44,6 +44,8 @@ namespace Hearth.Village
                 Visit(v);
                 return;
             }
+            // Lacunas M-003 a M-005: de partida, busca na pilha o que a viagem leva antes de tudo.
+            if (TryPack(v)) return;
             // H2-1: a founder at the outpost's marker raises it (or waits there) before anything else.
             if (TryOutpostFounder(v)) return;
             if (LeavingAPost(v)) return;
@@ -141,6 +143,8 @@ namespace Hearth.Village
             if (TryTreatFever(v)) return;
             if (TryBringFood(v)) return;
             if (TryDrinkTea(v)) return;
+            // EXTRA-3: a ordem de adotar e a comida do mascote (qualquer adulto, aposentado também).
+            if (!em.HasComponent<Child>(v) && (TryAdoptPet(v) || (carried.Count == 0 && TryFeedPet(v)))) return;
             if (em.HasComponent<Child>(v))
             {
                 // A child eats, sleeps and plays: never work.
@@ -185,6 +189,7 @@ namespace Hearth.Village
             if (carried.Count == 0 && TryTakeCandle(v)) return;
             if (carried.Count == 0 && TrySightBeforeDeep(v)) return;
             if (TryShowRelic(v, carried)) return;
+            if (carried.Count == 0 && TryGiveRing(v)) return; // EXTRA-10: a aliança do par
             if (carried.Count > 0)
             {
                 bool material = carried.Item == Item.Log || carried.Item == Item.Stone;
@@ -195,7 +200,7 @@ namespace Hearth.Village
             if (TrySwampWork(v, villager, mayChop, mayHaul)) return; // H4-4: cortar a corrupção, resina, incenso, plantas
             if (mayTrade && villager.Profession == Profession.Trapper && TryHunt(v)) return;
             // H3-3 · Mutirão: todo adulto que não luta ajuda nas obras; as oficinas param.
-            if (_workParty && !fighter && (TryBuildObject(v) || TryBuild(v))) return;
+            if (_workParty && !fighter && (TryFireWork(v) || TryBuildObject(v) || TryBuild(v))) return;
             if (mayTrade && !_workParty && TryCraft(v)) return;
             if (mayChop && TryChop(v)) return;
             if (mayMine && TryMine(v)) return;
@@ -211,10 +216,11 @@ namespace Hearth.Village
                 case Profession.Healer: if (mayTrade && (TryTreatPen(v) || TryGatherHerbs(v))) return; break;
                 case Profession.Bard: if (mayTrade && TryPlayMusic(v)) return; break;
             }
-            if (mayBuild && (TryBuildObject(v) || TryBuild(v))) return;
+            if (mayBuild && (TryFireWork(v) || TryBuildObject(v) || TryBuild(v))) return;
             if (TryForage(v)) return;
             if (mayHaul && villager.Profession == Profession.Worker && TryTakeCart(v)) return;
             if (mayHaul && TryStockRack(v)) return; // H2-6: lanças e fundas aos suportes
+            if (carried.Count == 0 && mayHaul && TryHarnessCart(v)) return; // M-012: o arreio à carroça
             if (mayHaul && TryHaul(v)) return;
             if (mayHaul && TryRestock(v)) return;
             if (mayHaul && TryFillIceBox(v)) return; // H4-3
@@ -342,7 +348,7 @@ namespace Hearth.Village
             foreach (var e in all)
             {
                 var a = em.GetComponentData<WildAnimal>(e);
-                if (!a.Taming || a.Tamed || a.Health <= 0 || a.Kind != WildAnimalKind.Wolf) continue;
+                if (!a.Taming || a.Tamed || a.Health <= 0 || a.Kind != WildAnimalKind.Wolf || a.AdoptBy != 0) continue; // EXTRA-3: a adoção é de quem foi chamado
                 if (_objectUse.TryGetValue(e, out var owner) && em.Exists(owner) && owner != v) continue;
                 var cell = (int3)math.floor(a.Position);
                 if (Unreachable(cell)) continue;
@@ -355,6 +361,7 @@ namespace Hearth.Village
 
         void DoTame(Entity v, VillagerTask task)
         {
+            if (task.Block == AdoptTask) { DoAdopt(v, task); return; } // EXTRA-3: adotar um mascote (o mesmo caminho de domar)
             var em = EntityManager;
             var who = em.GetComponentData<Villager>(v);
             if (!em.HasComponent<WildAnimal>(task.Entity) || !WolfTraining.Qualified(who) ||
@@ -519,12 +526,14 @@ namespace Hearth.Village
         void DoTendWolf(Entity v, VillagerTask task)
         {
             EntityManager em = EntityManager;
-            if (!em.HasComponent<WildAnimal>(task.Entity) || !GuardWolves.IsGuard(em.GetComponentData<WildAnimal>(task.Entity))) { _objectUse.Remove(task.Entity); Finish(v); return; }
+            // EXTRA-3: a mesma tarefa leva a comida do mascote (Item a comida dele).
+            bool pet = em.HasComponent<WildAnimal>(task.Entity) && Pets.IsPet(em.GetComponentData<WildAnimal>(task.Entity));
+            if (!em.HasComponent<WildAnimal>(task.Entity) || !(pet || GuardWolves.IsGuard(em.GetComponentData<WildAnimal>(task.Entity)))) { _objectUse.Remove(task.Entity); Finish(v); return; }
             WildAnimal a = em.GetComponentData<WildAnimal>(task.Entity);
             if (task.Step < 2)
             {
                 if (!Fetch(v, ref task, task.Item, task.Count)) return;
-                Next(v, ref task, 2, task.Item == Item.Meat ? FaunaRules.GuardFeedSeconds : FaunaRules.GuardTreatSeconds);
+                Next(v, ref task, 2, task.Item != Item.Bandage ? FaunaRules.GuardFeedSeconds : FaunaRules.GuardTreatSeconds);
                 return;
             }
             Carrying held = Carried(v);
@@ -533,15 +542,16 @@ namespace Hearth.Village
             if (math.distancesq(em.GetComponentData<VillagerBody>(v).Position, a.Position) > 9f)
             {
                 if (Nav.Expansions > PathBudget) return;
-                if (++task.Index > 5 || !StartWalk(v, cell)) { _objectUse.Remove(task.Entity); Fail(v, cell, "lobo fora de alcance"); return; }
+                if (++task.Index > 5 || !StartWalk(v, cell)) { _objectUse.Remove(task.Entity); Fail(v, cell, pet ? "mascote fora de alcance" : "lobo fora de alcance"); return; }
                 task.Target = cell;
-                Begin(v, task, task.Item == Item.Meat ? "levando carne ao lobo" : "tratando o lobo");
+                Begin(v, task, pet ? "levando comida ao mascote" : task.Item == Item.Meat ? "levando carne ao lobo" : "tratando o lobo");
                 return;
             }
             if (!Work(v, ref task, cell)) return;
             SetCarried(v, held.Item, held.Count - task.Count);
             int keeper = em.GetComponentData<Villager>(v).Id;
-            if (task.Item == Item.Meat) GuardWolves.Fed(em, task.Entity, keeper, _time.Day);
+            if (pet) Pets.Fed(em, task.Entity, _time.Day);
+            else if (task.Item == Item.Meat) GuardWolves.Fed(em, task.Entity, keeper, _time.Day);
             else GuardWolves.Treated(em, task.Entity, keeper, _time.Day);
             _objectUse.Remove(task.Entity);
             Finish(v);
@@ -637,7 +647,7 @@ namespace Hearth.Village
             }
             if (target == Entity.Null) return false;
             _objectUse[target] = v;
-            Begin(v, new VillagerTask { Kind = TaskKind.Hunt, Entity = target, Timer = 0.8f }, "caçando");
+            Begin(v, new VillagerTask { Kind = TaskKind.Hunt, Entity = target, Timer = PetRules.HuntAimSeconds(Pets.HuntWolves(em, v)) }, "caçando");
             return true;
         }
 
@@ -651,7 +661,8 @@ namespace Hearth.Village
             float3 from = EntityManager.GetComponentData<VillagerBody>(v).Position + new float3(0, 1.5f, 0);
             float3 delta = a.Position + new float3(0, a.Kind == WildAnimalKind.Deer ? 1f : 0.4f, 0) - from;
             float d = math.length(delta);
-            if (d > Combat.BowReach) return false;
+            // EXTRA-3: cada lobo do caçador junto dele (até 3) alcança mais longe.
+            if (d > Combat.BowReach + PetRules.HuntReach(Pets.HuntWolves(EntityManager, v))) return false;
             for (float i = 0.25f; i < d; i += 0.25f)
             {
                 int3 cell = (int3)math.floor(from + delta * (i / d));
@@ -677,7 +688,7 @@ namespace Hearth.Village
                     Fail(v, cell, "presa fora de alcance");
                     return;
                 }
-                task.Timer = 0.8f;
+                task.Timer = PetRules.HuntAimSeconds(Pets.HuntWolves(em, v)); // EXTRA-3: mira mais curta com os lobos
                 task.Target = cell;
                 Begin(v, task, "seguindo a presa");
                 return;
@@ -685,6 +696,7 @@ namespace Hearth.Village
             if (!Work(v, ref task, cell)) return;
             a.Health = 0;
             a.Marked = false;
+            Pets.FedByKill(em, v, ref a, _time.Day); // EXTRA-3: os lobos do caçador comem da presa
             em.SetComponentData(task.Entity, a);
             GainExperience(v);
             Finish(v);
@@ -720,18 +732,8 @@ namespace Hearth.Village
             FaunaPopulation wild = Fauna.Get(em, _colony, region);
             if (wild.Rabbits == 0) return;
             GainExperience(v);
-            float3 at = em.GetComponentData<VillagerBody>(v).Position;
             switch (TrapperRules.Of(em))
             {
-                case CatchPolicy.Pet:
-                    if (Fauna.Take(em, _colony, region, deer: false) && Pets.GiveCaught(em, at) == Entity.Null)
-                    {
-                        // Everyone has a pet already: it goes back to the wild.
-                        FaunaPopulation back = Fauna.Get(em, _colony, region);
-                        back.Rabbits++;
-                        Fauna.Set(em, _colony, back);
-                    }
-                    break;
                 case CatchPolicy.Meat:
                     // Sparing the females, a snared doe is let go (EXTRA-1 E).
                     if (Hunting.Spares(Hunting.Area(em, _colony)) ? Fauna.TakeMale(em, _colony, region, deer: false) : Fauna.Take(em, _colony, region, deer: false))
@@ -921,7 +923,8 @@ namespace Hearth.Village
             SetCarried(v, c.Item, c.Count - 1);
             // Eaten there, in bed.
             VillagerNeeds needs = em.GetComponentData<VillagerNeeds>(task.Entity);
-            needs.Food = math.min(1f, needs.Food + ItemCatalog.FoodValue(task.Item) * Governance.MealFactor(_rationing)); // H3-3: Racionamento
+            needs.Food = math.min(1f, needs.Food + ItemCatalog.FoodValue(task.Item) * Governance.MealFactor(_rationing) // H3-3: Racionamento
+                * CraftQualities.Effect(Pieces.Use(em, HomeOf(task.Entity), task.Item))); // Ofícios: a qualidade da refeição
             em.SetComponentData(task.Entity, needs);
             if (em.HasBuffer<MealMemory>(task.Entity)) Meals.Remember(em.GetBuffer<MealMemory>(task.Entity), task.Item);
             Finish(v);
@@ -1600,6 +1603,7 @@ namespace Hearth.Village
             else if (PutOnSwampGear(em, v, task.Item, ref gear)) { } // H4-4: a máscara de ervas e o colete de escamas
             else if (!gear.Coat && !gear.Suit && !gear.Scales && !gear.ScaleVest) gear.Vest = true;
             if (em.HasComponent<Equipment>(v)) em.SetComponentData(v, gear); else em.AddComponentData(v, gear);
+            WornChanged(v, task.Item); // Ofícios: a peça vestida vai com ele; a tirada volta
             Finish(v);
         }
 
@@ -1730,7 +1734,7 @@ namespace Hearth.Village
             {
                 if (o == v) continue;
                 Villager other = em.GetComponentData<Villager>(o);
-                if (other.Profession != p || other.Retired || Professions.Level(other.Experience) < 2) continue;
+                if (other.Profession != p || other.Retired || Professions.Level(other.Experience) < TradeLevels.SeniorLevel) continue;
                 if (em.GetComponentData<VillagerTask>(o).Kind == TaskKind.None || em.GetComponentData<VillagerTask>(o).Kind == TaskKind.Wander) continue;
                 if (math.distance(at, em.GetComponentData<VillagerBody>(o).Position) <= Training.MentorReach) return true;
             }
@@ -1789,6 +1793,8 @@ namespace Hearth.Village
                 case TaskKind.TapWillow: DoTapWillow(v, task); break;
                 case TaskKind.PickSwamp: DoPickSwamp(v, task); break;
                 case TaskKind.BurnIncense: DoBurnIncense(v, task); break;
+                case TaskKind.BuildFire: DoFireWork(v, task); break; // EXTRA-10
+                case TaskKind.GiveRing: DoGiveRing(v, task); break;
                 case TaskKind.TreatPatient: DoTreatPatient(v, task); break;
                 case TaskKind.TreatPen: DoTreatPen(v, task); break;
                 case TaskKind.BringFood: DoBringFood(v, task); break;
@@ -1812,6 +1818,8 @@ namespace Hearth.Village
                 case TaskKind.Haul: DoHaul(v, task); break;
                 case TaskKind.Restock: DoRestock(v, task); break;
                 case TaskKind.LoadCart: DoLoadCart(v, task); break;
+                case TaskKind.PackForJourney: DoPackForJourney(v, task); break;
+                case TaskKind.HarnessCart: DoHarnessCart(v, task); break;
                 case TaskKind.UnloadCart: DoUnloadCart(v, task); break;
                 case TaskKind.RaiseMarker: DoRaiseMarker(v, task); break;
                 case TaskKind.FetchBanner: DoFetchBanner(v, task); break;
@@ -1926,8 +1934,7 @@ namespace Hearth.Village
                 if (_time.IsNight && !bq.IsEmpty && HomeOf(v) == _colony)
                 {
                     float3 fire = VillageSpots.Campfire(em);
-                    int2 around = (int2)math.floor(fire.xz) + _random.NextInt2(-2, 3);
-                    if (math.all(around == (int2)math.floor(fire.xz))) around.x += 2; // not in the fire
+                    int2 around = AroundFire((int2)math.floor(fire.xz));
                     if (Nav.TryStandNear(ref _w, around, (int)fire.y, 2, out int3 spot) && StartWalk(v, spot))
                     {
                         Begin(v, new VillagerTask { Kind = TaskKind.Leisure, Index = Leisure.Campfire, Timer = _random.NextFloat(20f, 40f), Target = (int3)math.floor(fire) }, "perto da fogueira");
@@ -1935,6 +1942,7 @@ namespace Hearth.Village
                     }
                 }
             }
+            if (TryPlayWithPet(v)) return true; // EXTRA-3: o dono, ou um filho dele, brinca com o mascote
             float roll = _random.NextFloat();
             if (roll < 0.45f)
             {
@@ -1977,7 +1985,7 @@ namespace Hearth.Village
                 if (!bq.IsEmpty && HomeOf(v) == _colony)
                 {
                     float3 fire = VillageSpots.Campfire(em);
-                    int2 around = (int2)math.floor(fire.xz) + new int2(2, 0);
+                    int2 around = (int2)math.floor(fire.xz) + new int2(_fire.Level >= FireRules.Stone ? FireRules.Half + 2 : 2, 0);
                     if (Nav.TryStandNear(ref _w, around, (int)fire.y, 2, out int3 spot) && StartWalk(v, spot))
                     {
                         Begin(v, new VillagerTask { Kind = TaskKind.Leisure, Index = Leisure.Music, Timer = MusicSeconds, Target = (int3)math.floor(fire) }, "tocando alaúde");
@@ -2042,6 +2050,7 @@ namespace Hearth.Village
             EntityManager em = EntityManager;
             switch (task.Index)
             {
+                case Leisure.PetPlay: DoPlayWithPet(v, task); return; // EXTRA-3
                 case Leisure.Campfire:
                 {
                     Face(v, task.Target);
@@ -2229,6 +2238,7 @@ namespace Hearth.Village
             Carrying c = Carried(v);
             SetCarried(v, c.Item, c.Count - 1);
             EntityManager.SetComponentData(v, new Lunch { Food = task.Item, Count = 1 });
+            Pieces.Pack(EntityManager, v, task.Item, 1); // Ofícios: a refeição de qualidade vai no farnel
             Finish(v);
         }
 
@@ -2307,7 +2317,8 @@ namespace Hearth.Village
                 if (c.Item == task.Item && c.Count > 0) SetCarried(v, c.Item, c.Count - 1);
             }
             VillagerNeeds needs = em.GetComponentData<VillagerNeeds>(v);
-            needs.Food = math.min(1f, needs.Food + ItemCatalog.FoodValue(task.Item));
+            // Ofícios: a refeição de qualidade sustenta mais (a melhor do estoque vai primeiro).
+            needs.Food = math.min(1f, needs.Food + ItemCatalog.FoodValue(task.Item) * CraftQualities.Effect(Pieces.Use(em, task.Block == 1 ? v : HomeOf(v), task.Item)));
             em.SetComponentData(v, needs);
             // Tastes: a favourite is a treat; a food they dislike just takes the meal's good thoughts away.
             Tastes tastes = em.GetComponentData<Tastes>(v);
@@ -2582,6 +2593,7 @@ namespace Hearth.Village
                 if (em.HasComponent<TradeExperience>(v)) em.SetComponentData(v, kept);
                 em.SetComponentData(v, villager);
                 em.SetComponentData(v, new ProfessionRequest());
+                WornChanged(v, default);
                 return returningTool;
             }
             if (!Available(v, tool, 1))
@@ -2702,7 +2714,17 @@ namespace Hearth.Village
             }
             if (Carried(v).Count == 0) SetCarried(v, oldTool, 1);
             else StockpileOps.Drop(EntityManager, oldTool, 1, EntityManager.GetComponentData<VillagerBody>(v).Feet);
+            WornChanged(v, default);
             return true;
+        }
+
+        /// <summary>Ofícios: o que ele usa mudou. As peças que ele não usa mais voltam ao assentamento;
+        /// a que passou a usar (put) vem de lá, a melhor que houver.</summary>
+        void WornChanged(Entity v, Item put)
+        {
+            EntityManager em = EntityManager;
+            foreach (Piece p in Pieces.Of(em, v)) Pieces.Unequip(em, v, p.Item);
+            if (put != default && CraftQualities.IsGear(put)) Pieces.Equip(em, v, put);
         }
 
         /// <summary>H4-1: buscar a relíquia, ir ao pedestal e expô-la.</summary>
@@ -2768,6 +2790,7 @@ namespace Hearth.Village
                     guard.IronSword = true;
                     em.SetComponentData(v, guard);
                     SetCarried(v, plain, 1);
+                    WornChanged(v, better);
                 }
                 Finish(v);
                 return;
@@ -2791,6 +2814,7 @@ namespace Hearth.Village
                 tools.IronPickaxe |= task.Item == Item.IronPickaxe;
                 tools.IronAxe |= task.Item == Item.IronAxe;
                 em.SetComponentData(v, tools);
+                WornChanged(v, task.Item);
                 Carrying held = Carried(v);
                 SetCarried(v, held.Item, held.Count - 1);
                 ColonyLog.Post(em, $"{owner.Name} agora trabalha com {ItemCatalog.Name(task.Item).ToLowerInvariant()}.", MessageKind.Villager, null, v);
@@ -2809,6 +2833,7 @@ namespace Hearth.Village
             Carrying c = Carried(v);
             SetCarried(v, c.Item, c.Count - 1);
             ReturnProfessionTool(v, previous);
+            if (Professions.Tool(villager.Profession, out Item newTool)) WornChanged(v, newTool);
             ColonyLog.Post(em, $"{villager.Name} agora é {Professions.Name(villager.Profession).ToLowerInvariant()}.", MessageKind.Villager, null, v);
             Finish(v);
         }
@@ -2835,6 +2860,7 @@ namespace Hearth.Village
             if (!_urgentAid.IsEmpty && TryHelpUp(v, true)) return true;
             if (WorkRules.Allowed(who, _rules, WorkKind.Trade) && EntityManager.GetBuffer<QueuedCraft>(v).Length > 0 && TryCraft(v, true)) return true;
             if (WolfTraining.Qualified(who) && WorkRules.Allowed(who, _rules, WorkKind.Trade) && TryTame(v)) return true;
+            if (TryAdoptPet(v)) return true; // EXTRA-3
             if (!_urgentGoods.IsEmpty && WorkRules.Allowed(who, _rules, WorkKind.Haul) && TryHaul(v, true)) return true;
             if (WorkRules.Allowed(who, _rules, WorkKind.Build))
             {
@@ -4737,6 +4763,9 @@ namespace Hearth.Village
                 if (em.GetComponentData<Villager>(v).Profession != r.Profession) { queue.RemoveAt(i); i--; CraftReleased(job.Order); continue; }
                 if (!CanUseStation(r.Station, em.GetComponentData<Villager>(v).Id))
                 { queue.RemoveAt(i--); CraftReleased(job.Order); continue; }
+                // Ofícios: o pedido reservado a outro artesão não é deste.
+                int reservedTo = em.GetComponentData<ProductionOrder>(job.Order).ArtisanId;
+                if (reservedTo != 0 && reservedTo != em.GetComponentData<Villager>(v).Id) { queue.RemoveAt(i--); CraftReleased(job.Order); continue; }
                 if (urgentOnly && !em.GetComponentData<ProductionOrder>(job.Order).Urgent) continue;
                 if (em.GetComponentData<ProductionOrder>(job.Order).Paused) continue; // held by the player: keeps its place
                 Entity station = r.Forged ? ForgedAnvil(v) : Station(r.Station, v);
@@ -4872,11 +4901,12 @@ namespace Hearth.Village
             if (c.Count > 0 && c.Item != r.Out)
                 StockpileOps.Drop(em, c.Item, c.Count, em.GetComponentData<VillagerBody>(v).Feet);
             int oldCount = c.Item == r.Out ? c.Count : 0;
-            // H4-2: o alquimista especialista tira uma dose a mais (e gastou um frasco a mais).
+            // H4-2: o alquimista Experiente tira uma dose a mais (e gastou um frasco a mais).
             int made = r.Alchemy ? math.max(1, math.min(Recipes.Doses(r, em.GetComponentData<Villager>(v).Experience), bag.NC)) : r.OutCount;
             float materialCost = (MarketExchange.Price(em, r.In1) * r.N1 + (r.N2 > 0 ? MarketExchange.Price(em, r.In2) * r.N2 : 0f)) / made;
             float unitCost = oldCount > 0 ? (c.UnitCost * oldCount + materialCost * made) / (oldCount + made) : materialCost;
             SetCarried(v, r.Out, oldCount + made, unitCost);
+            MakePieces(v, r, made); // Ofícios: a qualidade e a autoria de cada peça
             if (Qualities.Applies(r.Out))
             {
                 // Each piece comes out common or better, by the maker's skill.
@@ -4884,7 +4914,7 @@ namespace Hearth.Village
                 DynamicBuffer<FineGoods> fine = FineStock.Of(em);
                 for (int n = 0; n < r.OutCount; n++)
                 {
-                    int band = Professions.Level(maker.Experience) + (_craftPath ? 1 : 0) + VillagerTraits.QualityBands(maker); // the path of Ofício, the title
+                    int band = TradeLevels.Furniture(Professions.Level(maker.Experience)) + (_craftPath ? 1 : 0) + VillagerTraits.QualityBands(maker); // the path of Ofício, the title
                     Quality q = Qualities.Roll(math.min(2, band), _random.NextFloat());
                     if (q == Quality.Common) continue;
                     FineStock.Add(fine, r.Out, q);
@@ -4903,6 +4933,30 @@ namespace Hearth.Village
             GainExperience(v);
             ReleaseAll(v);
             Begin(v, new VillagerTask { Kind = TaskKind.Haul, Step = 2 }, "guardando " + ItemCatalog.Name(r.Out).ToLowerInvariant());
+        }
+
+        /// <summary>Ofícios (lote 1): cada peça feita sorteia a qualidade pelo nível de quem fez
+        /// (hash de quem, do dia e da contagem de peças dele: não mexe no sorteio de ninguém) e,
+        /// sendo notável, vira registro com a autoria no estoque do assentamento de quem fez.</summary>
+        void MakePieces(Entity v, in RecipeDef r, int made)
+        {
+            EntityManager em = EntityManager;
+            if (!CraftQualities.Applies(r)) return;
+            Villager maker = em.GetComponentData<Villager>(v);
+            Entity home = HomeOf(v);
+            if (home == Entity.Null) home = Settlements.Village(em);
+            int level = Professions.Level(maker.Experience);
+            int day = (int)(_now / WorldTime.DayLength) + 1;
+            int crafted = Deeds.Count(em, v, DeedKind.Crafted);
+            for (int n = 0; n < made; n++)
+            {
+                CraftQuality q = CraftQualities.Roll(level, CraftQualities.RollOf(maker.Id, day, crafted * 16 + n));
+                if (!CraftQualities.Notable(r.Out, q)) continue;
+                Piece piece = Pieces.Made(maker, r.Out, q);
+                Pieces.Add(em, home, piece);
+                if (q >= CraftQuality.Rare)
+                    ColonyLog.Post(em, $"{maker.Name} fez {Pieces.Describe(piece)}!", MessageKind.Work, null, v);
+            }
         }
 
         void CraftDone(Entity order, int recipe)
@@ -4988,6 +5042,21 @@ namespace Hearth.Village
                     em.SetComponentData(e, o);
                     continue;
                 }
+                // Ofícios: o pedido reservado espera o escolhido; se ele não pode mais, para com o motivo.
+                string unavailable = OrderArtisans.Unavailable(em, o, place, _places.Single);
+                if (unavailable != null)
+                {
+                    if (!o.ArtisanWarned)
+                    {
+                        o.ArtisanWarned = true;
+                        ColonyLog.Post(em, $"Pedido de {r.Name.ToLowerInvariant()} parado: {unavailable}.", MessageKind.Work);
+                    }
+                    o.Blocked = default;
+                    o.Blocked.CopyFromTruncated(unavailable);
+                    em.SetComponentData(e, o);
+                    continue;
+                }
+                o.ArtisanWarned = false;
                 string blocked = "";
                 Entity worker = Entity.Null;
                 int shortest = int.MaxValue;
@@ -4995,6 +5064,7 @@ namespace Hearth.Village
                 foreach (Entity v in villagers)
                 {
                     Villager villager = em.GetComponentData<Villager>(v);
+                    if (o.ArtisanId != 0 && villager.Id != o.ArtisanId) continue; // reservado: só ele
                     if (villager.IsTrader || villager.Retired || villager.Profession != r.Profession) continue;
                     if (!_places.Single && HomeOf(v) != place) continue;
                     if (Professions.Level(villager.Experience) < r.MinLevel) continue; // not skilled enough yet
@@ -5100,6 +5170,7 @@ namespace Hearth.Village
                     }
                 }
             }
+            AddFireNeeds(need); // EXTRA-10
             if (need.Count == 0) return;
             // A finished piece on its way to the warehouse or the installation already exists.
             using (var workers = _villagers.ToEntityArray(Allocator.Temp))

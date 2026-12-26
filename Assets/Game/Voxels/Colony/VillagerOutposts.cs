@@ -274,6 +274,7 @@ namespace Hearth.Village
                     break;
                 }
                 SetCarried(v, c.Item, 0);
+                Pieces.Settle(em, HomeOf(v), task.Entity, c.Item); // Ofícios: as peças vão na carga
             }
             Finish(v);
         }
@@ -311,6 +312,7 @@ namespace Hearth.Village
             }
             if (taken <= 0) { Finish(v); return; }
             SetCarried(v, task.Item, carried.Count + taken);
+            Pieces.Settle(em, task.Entity, HomeOf(v), task.Item); // Ofícios: as peças descem com a carga
             task.Kind = TaskKind.Haul;
             task.Entity = Entity.Null;
             Next(v, ref task, 2);
