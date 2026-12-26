@@ -125,16 +125,18 @@ namespace Hearth.Client
             new Vector3(17f, 16f, 10f), new Vector3(-7f, 16f, 19f), new Vector3(8f, 24f, 28f),
         };
         const float FoldedWing = -22f;
+        /// <summary>O tamanho das chamas (blocos): o Rubro tem uns 15 de comprido, e a fase tem de se ler de longe.</summary>
+        const float BackFire = 1.5f, FlankFire = 0.9f;
 
         /// <summary>O fogo pelas frestas: brasas no dorso e nos flancos, ao longo do corpo.</summary>
         public static void ScaleFire(in DragonData d, float t)
         {
             for (int k = 0; k < Back.Length; k++)
             {
-                CubeFx.Fire(VolcanoRenderSystem.DragonPoint(d.Position, d.Heading, Back[k]), 0.35f, t, 700 + k, 6, 3);
+                CubeFx.Fire(VolcanoRenderSystem.DragonPoint(d.Position, d.Heading, Back[k]), BackFire, t, 700 + k, 12, 5);
                 Vector3 side = Flank[k];
                 if (k == 1 && !d.InAir) side.x = FoldedWing;
-                CubeFx.Add(VolcanoRenderSystem.DragonPoint(d.Position, d.Heading, side), 0.22f, CubeFx.FlameSteps[(k + Mathf.FloorToInt(t * 6f)) % 5], true);
+                CubeFx.Fire(VolcanoRenderSystem.DragonPoint(d.Position, d.Heading, side), FlankFire, t, 720 + k, 8, 2);
             }
         }
 
