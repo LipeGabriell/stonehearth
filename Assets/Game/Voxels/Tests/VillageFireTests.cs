@@ -240,6 +240,7 @@ namespace Hearth.Voxels.Tests
             using var after = new Hall("Obra depois do save", pile: false);
             EntityManager r = after.Em;
             GameSave.RestoreColony(r, JsonUtility.FromJson<GameSave.ColonyDto>(json));
+            Colony.SetClock(r, new ColonyClock { FixedDeltaTime = Dt, TimeScale = 1f }); // o save traz o relógio do jogo, sem o passo fixo do teste
             VillageFire f = VillageFires.Of(r);
             Assert.AreEqual(before.Level, f.Level);
             Assert.IsTrue(f.Building);
@@ -250,6 +251,7 @@ namespace Hearth.Voxels.Tests
             Assert.AreNotEqual(Entity.Null, part, "o lugar dela volta");
             using (var q = r.CreateEntityQuery(typeof(Stockpile))) after.Pile = q.GetSingletonEntity();
             Assert.IsFalse(after.Until(() => VillageFires.Of(r).Level == FireRules.Square, 2500), "sem bronze, a obra espera");
+            Assert.AreEqual(0, VillageFires.Missing(VillageFires.Of(r), 0), "a pedra que faltava foi entregue depois de carregar");
             Assert.AreEqual(4, VillageFires.Missing(VillageFires.Of(r), 2));
             after.Stock(Item.BronzeBar, 4);
             Assert.IsTrue(after.Until(() => VillageFires.Of(r).Level == FireRules.Square), "com o bronze, termina");
