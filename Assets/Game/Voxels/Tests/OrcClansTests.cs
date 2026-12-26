@@ -179,6 +179,32 @@ namespace Hearth.Voxels.Tests
             Assert.AreEqual(_a, Em.GetComponentData<Raider>(stranger).CampId, "o de outro clã não muda");
         }
 
+        /// <summary>A cratera vai para o acampamento mais perto dela, e o ataque a vizinho sai de quem está ao alcance.</summary>
+        [Test]
+        public void CraterAndNeighbourRaid_ComeFromTheCampAtHand()
+        {
+            Defense.SetRules(Em, new DefenseRules { Difficulty = Difficulty.Normal });
+            DynamicBuffer<MeteorCrater> craters = Meteors.Craters(Em);
+            craters.Add(new MeteorCrater { Column = new int2(100, 260), Fallen = true, Ore = 6, Shower = WorldEvents.Of(Em).Count });
+            craters.Add(new MeteorCrater { Column = new int2(420, 100), Fallen = true, Ore = 6, Shower = WorldEvents.Of(Em).Count });
+            Meteors.End(Em, 0);
+            Assert.AreEqual(_b, Meteors.Craters(Em)[1].CampId);
+            Assert.Greater(Meteors.Craters(Em)[1].OrcsAt, 0.0);
+            Assert.AreEqual(0.0, Meteors.Craters(Em)[0].OrcsAt, "um bando só, como hoje");
+
+            Set(_b, 0f, warriors: 7);
+            Set(_a, 0f, warriors: 7);
+            Entity town = Em.CreateEntity(typeof(Town), typeof(TownDiplomacy));
+            Em.SetComponentData(town, new Town { Name = "Vau", Location = new int2(500, 100), Population = 20 });
+            TownRaids.Daily(Em, town, 1);
+            Assert.IsFalse(TownRaids.Of(Em, town, out _), "a hora ainda não chegou");
+            TownRaids.Daily(Em, town, 1 + (DiplomacyRules.OrcRaidEveryMost + 1) * WorldTime.DayLength);
+            Assert.IsTrue(TownRaids.Of(Em, town, out TownRaid raid));
+            Assert.AreEqual(_b, raid.CampId, "o de frente está longe demais dela");
+            Assert.AreEqual(raid.Orcs, TownRaids.OrcsOut(Em, _b));
+            Assert.AreEqual(0, TownRaids.OrcsOut(Em, _a));
+        }
+
         /// <summary>O que é novo vai e volta num save, com vários acampamentos.</summary>
         [Test]
         public void SeveralCamps_GoIntoTheSaveAndBack()

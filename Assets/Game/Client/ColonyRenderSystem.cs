@@ -393,7 +393,7 @@ namespace Hearth.Client
             {
                 Raider r = raiders[i];
                 if (ViewSlice.HidesThingAt(r.Position.y) || !Sight.Sees(em, r.Position) || !Travel.Drawn(em, orcs[i], r.Position)) continue;
-                DrawOrc(r, now, em.HasComponent<NeighbourSoldier>(orcs[i]) ? ClanId.None : ClanArt.Of(r.CampId));
+                DrawOrc(r, now, em.HasComponent<NeighbourSoldier>(orcs[i]) ? ClanId.None : ClanArt.Of(em, orcs[i], r.CampId));
             }
         }
 

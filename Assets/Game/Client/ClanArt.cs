@@ -43,6 +43,10 @@ namespace Hearth.Client
         /// <summary>O clã de quem guarda o número de um acampamento (0: o de frente).</summary>
         public static ClanId Of(int campId) => campId == 0 ? s_front : s_clans.TryGetValue(campId, out ClanId c) ? c : ClanId.None;
 
+        /// <summary>O clã de um orc: o do acampamento dele ou, na migração, o do clã em viagem.</summary>
+        public static ClanId Of(EntityManager em, Entity orc, int campId) =>
+            em.HasComponent<EventOrc>(orc) && Migration.OfClan(em.GetComponentData<EventOrc>(orc).Kind) ? Migration.Of(em).Who : Of(campId);
+
         public static Texture2D Tunic(ClanId clan) => Paint(clan, Part.Tunic);
         public static Texture2D Tent(ClanId clan) => Paint(clan, Part.Tent);
         public static Texture2D Totem(ClanId clan) => Paint(clan, Part.Totem);

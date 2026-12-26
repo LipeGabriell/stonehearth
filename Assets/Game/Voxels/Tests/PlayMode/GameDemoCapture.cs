@@ -648,6 +648,81 @@ namespace Hearth.Voxels.Tests
             yield return Capture("acampamento-A.png");
         }
 
+        /// <summary>EXTRA-11, lotes 1 e 2: dois clãs no mundo. O acampamento de cada um com a cor dele no pano, a
+        /// ficha com o nome e a faixa de Defesa, em paz (com os dois para escolher) e com um ataque anunciado.</summary>
+        [UnityTest, Timeout(900000)]
+        public IEnumerator ClansOnTheCampSheetAndTheDefenceStrip()
+        {
+            GameBootstrap.AutoStartSeed = 12345;
+            SceneManager.LoadScene("Game");
+            for (int i = 0; i < 4000 && !GameBootstrap.Playing; i++) yield return null;
+            Assert.IsTrue(GameBootstrap.Playing, "the game started");
+            EntityManager em = World.DefaultGameObjectInjectionWorld.EntityManager;
+            int3 banner = UnityEngine.Object.FindAnyObjectByType<GameBootstrap>().Banner;
+            _scene = new RenderTexture(1600, 900, 24, RenderTextureFormat.ARGB32);
+            _ui = new RenderTexture(1600, 900, 0, RenderTextureFormat.ARGB32);
+            Camera.main.targetTexture = _scene;
+            GameUI.Instance.RenderTo(_ui);
+            DevControls.SetHour(10f);
+            Entity colony = Colony.Ensure(em);
+            OrcCamps.Clear(em);
+            using (var q = em.CreateEntityQuery(typeof(CampStructure))) em.DestroyEntity(q);
+            using (var q = em.CreateEntityQuery(typeof(Raider))) em.DestroyEntity(q);
+            var clans = new[] { ClanId.CrimsonFang, ClanId.HollowMoon };
+            var ids = new int[2];
+            for (int k = 0; k < 2; k++)
+            {
+                OrcCamp camp = OrcCamps.Founded(banner.xz + (k == 0 ? new int2(18, 8) : new int2(-40, 6)), em.GetComponentData<WorldTime>(colony).Seconds);
+                camp.Clan = clans[k];
+                camp.Warriors = 6;
+                camp.Alert = 0f;
+                ids[k] = em.GetComponentData<OrcCamp>(OrcCamps.Put(em, camp)).CampId;
+            }
+            for (int i = 0; i < 4000 && !(Stands(em, ids[0]) && Stands(em, ids[1])); i++) yield return null;
+            CameraRig rig = Camera.main.GetComponent<CameraRig>();
+            for (int k = 0; k < 2; k++)
+            {
+                Assert.IsTrue(Stands(em, ids[k]), "o acampamento " + clans[k]);
+                Assert.IsTrue(OrcCamps.Of(em, ids[k], out Entity e, out OrcCamp camp));
+                camp.SeenAt = em.GetComponentData<WorldTime>(colony).Seconds;
+                camp.SeenWarriors = camp.Warriors;
+                em.SetComponentData(e, camp);
+                // Alguém da vila por perto: um orc só é desenhado à vista de um morador.
+                using (var q = em.CreateEntityQuery(typeof(VillagerBody), typeof(Villager)))
+                using (var all = q.ToEntityArray(Allocator.Temp))
+                {
+                    VillagerBody b = em.GetComponentData<VillagerBody>(all[0]);
+                    b.Position = VillagerBody.Centre(camp.Center + new int3(7, 0, 0));
+                    em.SetComponentData(all[0], b);
+                }
+                GameSpeed.Set(em, 1f);
+                for (int i = 0; i < 90; i++) yield return null;
+                rig.JumpTo(new Vector3(camp.Center.x, camp.Center.y, camp.Center.z));
+                rig.SetView(35f, 45f, 15f);
+                for (int i = 0; i < 10; i++) yield return null;
+                yield return Capture($"clas-acampamento-{k + 1}.png");
+                GameUI.Instance.OpenCamp(ids[k]);
+                for (int i = 0; i < 10; i++) yield return null;
+                Assert.AreEqual(1, GameUI.Instance.GetComponent<UIDocument>().rootVisualElement.Query("clan-tag").ToList().Count, "o clã na ficha");
+                yield return Capture($"clas-ficha-{k + 1}.png");
+                GameUI.Instance.SendMessage("CloseWindow");
+            }
+            GameUI.Instance.SendMessage("OpenSubmenu", "defesa");
+            for (int i = 0; i < 10; i++) yield return null;
+            yield return Capture("clas-defesa-paz.png");
+            if (em.HasComponent<RaidWarning>(colony)) em.RemoveComponent<RaidWarning>(colony);
+            em.AddComponentData(colony, new RaidWarning
+            {
+                CampId = ids[1], Strength = 3, ArriveAt = em.GetComponentData<WorldTime>(colony).Seconds + WorldTime.DayLength / 3.0,
+            });
+            GameUI.Instance.SendMessage("OpenSubmenu", "defesa");
+            for (int i = 0; i < 10; i++) yield return null;
+            yield return Capture("clas-defesa-ataque.png");
+        }
+
+        static bool Stands(EntityManager em, int camp) =>
+            OrcCamps.Of(em, camp, out _, out OrcCamp c) && c.Built && OrcCamps.Structure(em, CampStructureKind.Totem, out _, camp);
+
         /// <summary>EXTRA-10: a ficha da fogueira (parada, pronta para pedir, em obra e no fim) e os quatro
         /// níveis no mundo, de dia e à noite, com gente em volta; e o troféu da galhada numa parede.</summary>
         [UnityTest, Timeout(900000)]

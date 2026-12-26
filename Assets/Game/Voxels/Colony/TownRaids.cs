@@ -99,25 +99,47 @@ namespace Hearth.Village
                 return;
             }
             if (d.Destroyed || now < d.RuinUntil || Of(em, town, out _)) return;
-            if (!OrcCamps.Has(em, out _, out OrcCamp camp) || !camp.Built) return; // acampamento destruído: nenhum ataque a vizinho
-            if (CampRules.Near(camp, t.Location) > DiplomacyRules.OrcRaidReach) return;
-            if (d.NextOrcRaid <= 0)
+            // Cada acampamento ao alcance tem o seu relógio para esta vila; ela só sofre um ataque por vez.
+            foreach (Entity e in OrcCamps.All(em))
             {
-                d.NextOrcRaid = now + Every(t, now);
+                OrcCamp camp = em.GetComponentData<OrcCamp>(e);
+                if (!camp.Built || CampRules.Near(camp, t.Location) > DiplomacyRules.OrcRaidReach) continue;
+                double next = Next(em, e, camp, town);
+                if (next <= 0) { SetNext(em, e, camp, town, now + Every(t, now, camp.Front ? 0 : camp.CampId)); continue; }
+                if (now < next || camp.Warriors - OrcsOut(em, camp.CampId) < DiplomacyRules.OrcRaidWarriors) continue;
+                SetNext(em, e, camp, town, now + Every(t, now, camp.Front ? 0 : camp.CampId));
+                var random = new Random(math.max(1u, math.hash(new int3(t.Location, (int)(now / 60.0)))));
+                int orcs = random.NextInt(DiplomacyRules.OrcRaidLeast, DiplomacyRules.OrcRaidMost + 1);
+                Start(em, town, orcs, now, camp.CampId);
+                return;
+            }
+        }
+
+        static double Next(EntityManager em, Entity camp, in OrcCamp c, Entity town)
+        {
+            if (c.Front) return Diplomacy.Of(em, town).NextOrcRaid;
+            if (em.HasBuffer<CampTownRaid>(camp))
+                foreach (CampTownRaid r in em.GetBuffer<CampTownRaid>(camp, true)) if (r.Town == town) return r.Next;
+            return 0;
+        }
+
+        static void SetNext(EntityManager em, Entity camp, in OrcCamp c, Entity town, double at)
+        {
+            if (c.Front)
+            {
+                TownDiplomacy d = Diplomacy.Of(em, town);
+                d.NextOrcRaid = at;
                 Diplomacy.Set(em, town, d);
                 return;
             }
-            if (now < d.NextOrcRaid || camp.Warriors - OrcsOut(em, camp.CampId) < DiplomacyRules.OrcRaidWarriors) return;
-            d.NextOrcRaid = now + Every(t, now);
-            Diplomacy.Set(em, town, d);
-            var random = new Random(math.max(1u, math.hash(new int3(t.Location, (int)(now / 60.0)))));
-            int orcs = random.NextInt(DiplomacyRules.OrcRaidLeast, DiplomacyRules.OrcRaidMost + 1);
-            Start(em, town, orcs, now, camp.CampId);
+            DynamicBuffer<CampTownRaid> all = em.HasBuffer<CampTownRaid>(camp) ? em.GetBuffer<CampTownRaid>(camp) : em.AddBuffer<CampTownRaid>(camp);
+            for (int i = 0; i < all.Length; i++) if (all[i].Town == town) { all[i] = new CampTownRaid { Town = town, Next = at }; return; }
+            all.Add(new CampTownRaid { Town = town, Next = at });
         }
 
-        static double Every(in Town t, double now)
+        static double Every(in Town t, double now, int camp)
         {
-            var random = new Random(math.max(1u, math.hash(new int3(t.Location, (int)(now / 97.0) + 11))));
+            var random = new Random(math.max(1u, math.hash(new int3(t.Location, (int)(now / 97.0) + 11 + camp * 131))));
             return random.NextFloat(DiplomacyRules.OrcRaidEveryLeast, DiplomacyRules.OrcRaidEveryMost) * WorldTime.DayLength;
         }
 

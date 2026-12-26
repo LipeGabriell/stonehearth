@@ -160,6 +160,14 @@ namespace Hearth.Village
             foreach (Entity e in All(em, cleared: true)) em.DestroyEntity(e);
         }
 
+        /// <summary>O suprimento de um acampamento de pé sobe (ou desce).</summary>
+        public static void Supplied(EntityManager em, int campId, float amount)
+        {
+            if (!Of(em, campId, out Entity e, out OrcCamp camp)) return;
+            AddSupply(ref camp, amount);
+            em.SetComponentData(e, camp);
+        }
+
         /// <summary>O bando que se reunia se desfaz: cada um volta às tendas.</summary>
         public static void BreakUp(EntityManager em, int campId)
         {

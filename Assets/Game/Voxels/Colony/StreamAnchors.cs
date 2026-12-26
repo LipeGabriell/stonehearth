@@ -216,7 +216,7 @@ namespace Hearth.Village
             _raiders = GetEntityQuery(new EntityQueryDesc
             {
                 All = new[] { ComponentType.ReadOnly<Raider>() },
-                Any = new[] { ComponentType.ReadOnly<Warband>(), ComponentType.ReadOnly<NeighbourSoldier>(), ComponentType.ReadOnly<ClanRaider>() },
+                Any = new[] { ComponentType.ReadOnly<Warband>(), ComponentType.ReadOnly<NeighbourSoldier>() },
                 None = new[] { ComponentType.ReadOnly<Travelling>(), ComponentType.ReadOnly<AtCamp>() },
             });
             _entity = StreamAnchors.Ensure(EntityManager);
@@ -365,7 +365,7 @@ namespace Hearth.Village
                 });
             for (int i = 0; i < camps.Length; i++)
             {
-                if (camps[i].Cleared) continue;
+                if (camps[i].Cleared || (camps[i].Far && !camps[i].Awake)) continue; // EXTRA-11: só o de frente fica vivo sempre
                 anchors.Add(new StreamAnchor
                 {
                     Column = StreamAnchors.ColumnOf(new float3(camps[i].Location.x, 0f, camps[i].Location.y), config),

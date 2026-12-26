@@ -104,7 +104,7 @@ namespace Hearth.Client
 
             // Warriors, supply, alert.
             bool fresh = camp.SeenAt > 0 && now - camp.SeenAt <= WorldTime.DayLength;
-            string warriors = fresh ? $"{camp.SeenWarriors} de {CampRules.MostWarriors}"
+            string warriors = fresh ? $"{camp.SeenWarriors} de {math.max(CampRules.MostWarriors, camp.SeenWarriors)}"
                 : camp.SeenAt > 0 ? $"cerca de {camp.SeenWarriors}" : "?";
             float known = camp.SeenAt > 0 ? camp.SeenWarriors / (float)CampRules.MostWarriors : 0f;
             body.Add(CampRow("icons/espadas", "Guerreiros", known, Cozy.Telha, -1f, warriors,
@@ -216,6 +216,34 @@ namespace Hearth.Client
             chip.style.justifyContent = Justify.Center;
             row.Add(chip);
             return row;
+        }
+
+        /// <summary>O acampamento que recebe o tributo (0: o de frente).</summary>
+        int _tributeCamp;
+
+        /// <summary>Com mais de um acampamento conhecido, para qual deles vai o tributo.</summary>
+        void TributeTargets(VisualElement into, EntityManager em)
+        {
+            if (!OrcCamps.Stands(em, _tributeCamp)) _tributeCamp = 0;
+            var known = new System.Collections.Generic.List<OrcCamp>();
+            foreach (Entity e in OrcCamps.All(em))
+            {
+                OrcCamp c = em.GetComponentData<OrcCamp>(e);
+                if (c.Built && c.SeenAt > 0) known.Add(c);
+            }
+            if (known.Count == 0) return;
+            if (!OrcCamps.Stands(em, _tributeCamp)) _tributeCamp = known[0].CampId;
+            if (known.Count == 1) return;
+            var row = Cozy.Row(4);
+            row.style.flexWrap = Wrap.Wrap;
+            foreach (OrcCamp c in known)
+            {
+                int id = c.CampId;
+                Button b = Cozy.Button(ClanRules.Name(c.Clan), () => { _tributeCamp = id; RenderWindow(); }, ClanArt.Cloth(c.Clan), 12f);
+                b.SetEnabled(!OrcCamps.Same(em, id, _tributeCamp));
+                row.Add(b);
+            }
+            into.Add(row);
         }
 
         /// <summary>Per frame while the camp's sheet is open: it stands beside the camp on the screen.</summary>

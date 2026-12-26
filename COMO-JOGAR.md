@@ -32,6 +32,7 @@ Quando um morador sofrer um ataque, o aviso pausa a partida. **Defender-se** red
 - Em **Cidade → Geral**, funde um posto em uma região mapeada. Reserve 12 toras, um carrinho de mão e comida. Designe moradores e acompanhe o retorno da carga.
 - Para desbloquear o **Centro Regional**, mantenha duas cidades satélites conectadas e seguras, alcance a pontuação indicada e leve a fogueira da vila ao nível 4, a Chama da capital.
 - A seca de verão desacelera os campos sem água. Mantenha um canal abastecido. Se o rebanho adoecer, confira o alimento no cercado e o tratamento disponível na ficha.
+- Cada acampamento orc é de um clã, com nome e cor. A faixa de **Defesa** diz de quem é o ataque e de que lado ele vem. O primeiro acampamento fica a uns 170 blocos da vila, mas a patrulha dele ronda bem mais perto.
 - Se o chefe orc ocupar o estandarte por 12 segundos, a vila cai. Em **Defesa**, a ordem **Expulsar orcs** leva os combatentes disponíveis para fora da vila por meio dia.
 
 

@@ -6,12 +6,12 @@ Fontes: `specs/README.md` (o índice), `specs/PENDENCIAS-TELA-E-ARTE.md`, `MECAN
 
 ## Resumo
 
-**Contagem por categoria** (240 abertas: 251 no levantamento, 13 fechadas, 10 em 22/12 e 3 no lote 2 da interface, na seção "Fechadas" no fim, I-038 e F-023 acrescentada):
+**Contagem por categoria** (233 abertas: 251 no levantamento, 20 fechadas, 10 em 22/12, 3 no lote 2 da interface e 7 no lote 2 da EXTRA-11, na seção "Fechadas" no fim, I-038 e F-023 acrescentada):
 
 | Categoria | Linhas |
 |---|---|
-| 1. Mecânica que falta | 60 |
-| 2. Divergências e leituras assumidas | 37 |
+| 1. Mecânica que falta | 57 |
+| 2. Divergências e leituras assumidas | 33 |
 | 3. Sem teste ou não verificado | 32 |
 | 4. Defeitos conhecidos | 5 |
 | 5. Telas | 34 |
@@ -20,7 +20,7 @@ Fontes: `specs/README.md` (o índice), `specs/PENDENCIAS-TELA-E-ARTE.md`, `MECAN
 | 8. Decisões abertas | 23 |
 | 9. Desempenho | 10 |
 
-Por quem resolve: 95 das abertas são "código, sem decisão".
+Por quem resolve: 88 das abertas são "código, sem decisão".
 
 **As 10 que mais pesam para quem joga agora (começo e meio do jogo):**
 1. **T-001**: a defesa e o combate inteiros nunca foram vistos no jogo (MECANICAS §6). Dos roteiros manuais das specs, nenhum tem registro de ter sido feito (T-032).
@@ -93,10 +93,7 @@ Por quem resolve: 95 das abertas são "código, sem decisão".
 | M-056 | EXTRA-1 | Os orcs não vão atrás do lobo de guarda: só batem nele quando estão colados (`Defense.cs` não foi mexido). | P | código, sem decisão | README EXTRA-1 |
 | M-057 | EXTRA-1 | O filhote não fica 2 dias depois da morte da ursa. | P | código, sem decisão | README EXTRA-1 |
 | M-058 | EXTRA-1 | Faltam os ganchos do rebanho com a caixa de gelo (H4-3), com o Druida (H4-5) e com a neve e a cinza sobre o pasto (H4-7). | M | código, sem decisão | README EXTRA-1 |
-| M-059 | H4-7 | O acampamento do clã não tem estruturas, patrulhas, bando de estrada, batedor, depósito nem jaula: só números, guardas, totem e ataques. **(ramo ainda não integrado)** | G | código, sem decisão | ramo H4-7: README H4-7, "Faltam"; MECANICAS, "O que ainda supõe acampamento ou facção orc únicos"; coordenador |
-| M-060 | H4-7 | O clã de passagem só ataca quem está de pé a até 40 do caminho. Falta o posto atacado de passagem. **(ramo ainda não integrado)** | M | código, sem decisão | ramo H4-7: README H4-7; coordenador |
 | M-061 | H4-7 | Os sinais dos eventos (aves, rastros) só vão ao diário. **(ramo ainda não integrado)** | P | código, sem decisão | ramo H4-7: README H4-7; coordenador |
-| M-062 | H4-7 | O bando do clã que foge some, em vez de voltar ao acampamento dele; e o cativo que ele levasse iria para a jaula do acampamento de H1-1. **(ramo ainda não integrado)** | M | código, sem decisão | ramo H4-7: MECANICAS, "O que ainda supõe…" |
 | M-063 | Ofícios | A peça notável (autoria e qualidade) não acompanha a unidade em vários caminhos: venda na barraca a viajantes, saque de pilha pelos orcs na vila e no posto, estrago de comida, lava e fogo, a arma da milícia (onde o efeito não vale) e o farnel da viagem. Hoje a conferência do dia apaga a peça. **(ramo ainda não integrado)** | M | código, sem decisão | ramo ofícios: MECANICAS, "Ainda não ligados" |
 | M-064 | Ofícios | O mestre que ensina o aprendiz enquanto trabalham juntos não tem regra nova. Ficaram as de antes: treino em dobro com alguém Experiente a 8 blocos e a marca Mestre. **(ramo ainda não integrado)** | M | decisão do Felipe | ramo ofícios: `specs/MECANICAS-APROVADAS-ASTRA.md` §1 ("Não foi definido multiplicador"); MECANICAS do ramo, Treino |
 | M-065 | Ofícios | A qualidade das ferramentas muda só o preço, não o trabalho; e não vale na arma da milícia. **(ramo ainda não integrado)** | P | decisão do Felipe | ramo ofícios: MECANICAS, "Pendente para o Felipe" |
@@ -114,12 +111,9 @@ Aqui ficam só as leituras que mudam o jogo ou que o Felipe pode querer diferent
 | D-005 | H4-4 | O "bioma" pântano é uma marca na coluna, não um `Biome` novo. | P | decisão do Felipe | README H4-4 |
 | D-006 | H3-3 | A promessa "Roupa e ferramenta" conta o adulto sem casaco de pele que está no "bioma Frio **ou** acima da neve eterna". | P | decisão do Felipe | README H3-3; MECANICAS, República; coordenador |
 | D-007 | H3-3 | O Racionamento faz a mesma comida render 1/0,75 na refeição; não há meia refeição. | P | decisão do Felipe | README H3-3 |
-| D-008 | H3-3 | O tributo assume um acampamento só (`StanceActions.SendTribute` com `OrcCamps.Has`), e a carroça do tributo passa por qualquer grupo `TravelFaction.Orcs`. Com o segundo acampamento da H4-7, o tributo iria sempre ao de H1-1. | M | código, sem decisão | README H3-3, "Para a revisão dos clãs orcs"; MECANICAS, Postura |
 | D-009 | H3-2 | O bando de guerra vizinho viaja como `TravelFaction.Orcs`: por isso é aliado de todo bando orc e inimigo de toda caravana vizinha. | M | decisão do Felipe | README H3-2; MECANICAS §5 |
 | D-010 | H3-2 | Todos os vizinhos são uma facção só. `TravelFaction` tem só `Village`, `Orcs` e `Neighbour`, e `TravelRules.Enemies` só separa orc de não orc (conferido). Grupos de duas vilas em rixa, ou de uma vila em guerra com o jogador, não lutam na estrada entre si nem com a nossa gente. A inimizade por vila é só a marca `NeighbourSoldier.Town` num invasor. É a mesma suposição já registrada para os clãs orcs. | M | decisão do Felipe | `Travel.cs:20` e `:194`; README H3-2 ("a inimizade por vila não virou facção + identificador"); coordenador |
 | D-011 | H3-2, H2-3 | O código supõe que todo vizinho tem a mesma aparência. Moradores à vista (`TownFolk`), enviado, mercador e guardas da caravana são aldeões comuns com rosto e cores sorteados, sem as cores nem o tema da vila. O soldado é um invasor do `RaidSystem`, desenhado como orc. Nenhum dado guarda o tema de cada vila. Ver A-038. | M | lote de arte, aguardando pacote | PENDENCIAS, Arte provisória (H2-3 caravana vizinha; H3-2 vizinhos e guerra); MECANICAS, Caravana vizinha ("cores sorteadas: provisório"); coordenador |
-| D-012 | H3-2 | O ataque a vizinho sai do acampamento único (`TownRaids.Daily` e `Start` com `OrcCamps.Has`), e quem leva o estandarte tomado é o chefe único (`Banners.Taker` e `Chief`). | M | código, sem decisão | README H3-2; MECANICAS §5 |
-| D-013 | H4-6 | O território do dragão só afasta a patrulha do acampamento único (`OrcPatrols.ChoosePoints`). | P | código, sem decisão | MECANICAS, Vulcão, "Para a revisão dos clãs orcs" |
 | D-014 | H2-6 | O "mestre" Engenheiro foi lido como 1 200 de experiência, porque o jogo tinha três faixas. O ramo de ofícios troca isso pelos cinco níveis. | P | decisão do Felipe | README H2-6; ramo ofícios, MECANICAS, Engenheiro |
 | D-015 | H2-6 | Leituras da H2-6: "minerador" virou Trabalhador; a lente monta em 10 s; os orcs passam a quebrar o suporte e as máquinas; a primeira rolagem de perigo da expedição é ao chegar. | P | decisão do Felipe | README H2-6 |
 | D-016 | H2-1 | Leituras da H2-1: a pilha do posto tem até 20 de um item; o pensamento "Passei fome no posto" vale −10 (provisório). | P | decisão do Felipe | README H2-1, "Dúvidas no relato de 19/12"; MECANICAS, Posto, Fome |
@@ -135,7 +129,6 @@ Aqui ficam só as leituras que mudam o jogo ou que o Felipe pode querer diferent
 | D-026 | H4-5 | O Druida em forma de bicho luta só na luta da vila: não em encontro, nem na caverna, nem contra bicho. O arco longo vale só na luta da vila. O cervo só acelera a viagem quando o Druida viaja sozinho. | M | decisão do Felipe | README H4-5; MECANICAS, Druida |
 | D-027 | H4-6 | A lança e o muro do Mago queimam só blocos, nenhuma peça; o muro só barra os orcs, não os bichos. | P | decisão do Felipe | README H4-6 |
 | D-028 | H4-7 | Leituras do ramo: o primeiro intervalo conta do começo do jogo; a semente fica a 300 da borda do berço; o coração nascido da semente tem teto 60; a comida das carroças do clã é pão; "disperso" quer dizer metade morta. **(ramo ainda não integrado)** | P | decisão do Felipe | ramo H4-7: README H4-7 |
-| D-029 | H4-7 | Os orcs do clã usam `TravelFaction.Orcs` (aliados de todo grupo orc); o ataque do clã a vizinho reusa `TownRaids`; o bando da cratera sai do acampamento de H1-1. **(ramo ainda não integrado)** | M | código, sem decisão | ramo H4-7: MECANICAS, "O que ainda supõe…" |
 | D-030 | Ofícios | **Contradição sobre o save.** O arquivo de decisões do ramo pede "Preservar desbloqueios e progresso dos saves existentes"; o MECANICAS do mesmo ramo diz "Save feito antes deste lote de Ofícios não carrega (… sem migração, por decisão do Felipe em 22/12)"; e a memória do projeto fala em "5 níveis de ofício com migração de save". **(ramo ainda não integrado)** | P | decisão do Felipe | ramo ofícios: `specs/MECANICAS-APROVADAS-ASTRA.md` §1 × MECANICAS do ramo |
 | D-031 | Ofícios | Os limiares de 200 e 600 mudaram de nome: o que pedia "experiente" pede Praticante, e o que pedia "especialista" pede Experiente. Especialista e Mestre não trazem nada novo para os militares nem para quem não fabrica. **(ramo ainda não integrado)** | P | decisão do Felipe | ramo ofícios: MECANICAS, Ofícios |
 | D-032 | Ofícios | Leituras do ramo: assina só a peça Épica de um Mestre; quando parte de um estoque sai, as peças comuns saem primeiro e quem usa leva a melhor; o artesão vizinho que se muda chega com 0, 200, 600 ou 1 500 de experiência. **(ramo ainda não integrado)** | P | decisão do Felipe | ramo ofícios: MECANICAS, "Pendente para o Felipe" |
@@ -354,12 +347,12 @@ Só entra o que é "código, sem decisão", em lotes pequenos e independentes, d
 6. **Assentamentos e postos** (meio): M-002, M-007, M-008, M-009, M-015, M-016, M-017, T-021.
 7. **Aba Travando completa**: M-033, M-034, T-025, mais a parte de regra de T-026 (`StockFlow`, "Acabando", save).
 8. **Governo testado** (meio): T-002, T-003, T-004, T-005, T-006.
-9. **Cidade e vizinhos** (meio e fim): M-024, M-025, M-026, M-027, M-029, M-030, D-012 e D-008 (o tributo com dois acampamentos, quando a H4-7 entrar).
+9. **Cidade e vizinhos** (meio e fim): M-024, M-025, M-026, M-027, M-029, M-030.
 10. **Documentos em dia** (rápido, sem código de jogo): D-033, D-034, D-035, e a linha da H2-4 no README sobre a H2-3 (parte de M-015).
 11. **Geração conferida**: T-018, T-019, T-020, T-012.
 12. **H4, o que só tem receita ou está pela metade** (fim): M-045, M-046, M-047, M-049, M-051, D-037 e X-005, M-043, M-044, D-002, M-042, M-041 e T-028, M-040, M-048, M-052, A-025.
 13. **H4, testes que faltam**: T-007, T-027, T-029, T-030, T-031; e T-008 por captura.
-14. **Depois de integrar a H4-7 e os ofícios** (fim): M-059, M-060, M-061, M-062, D-029, M-063.
+14. **Depois de integrar a H4-7 e os ofícios** (fim): M-061, M-063.
 
 Ficam fora desta ordem tudo que é decisão do Felipe (seção 8), os lotes de interface e de arte, o som e o desempenho (P-001 e P-002 entram na fase de otimização).
 
@@ -384,3 +377,10 @@ Linhas tiradas das seções acima quando fechadas, com o commit e o que passou a
 | I-004 | Ofícios | Tela de Ofícios com receitas à esquerda, pedido no centro e fila à direita. Hoje é a janela antiga, com o botão Automático/artesão e a qualidade só nas dicas. **(ramo ainda não integrado)** | interface lote 2 | A janela da oficina segue as pranchas `oficios-*`: receitas à esquerda, pedido no centro (material para a quantidade, Automático ou um artesão com a chance de cada qualidade), fila à direita e a fila inteira em "Gerenciar fila", com arrastar, pausar, cancelar e mudar a quantidade. Testes: `OficiosTelas.Telas` e `OficiosTelas.PedidosPelaTela`. |
 | I-034 | Ofícios | Os nomes dos cinco níveis nas telas: só o texto foi trocado. Falta cor ou moldura por qualidade. **(ramo ainda não integrado)** | interface lote 2 | Cada qualidade tem a sua cor (`Cozy.CorQualidade`) nas chances e na melhor peça do estoque, com quem a fez e se é assinada; o nível do artesão aparece por extenso no pedido, na lista de escolha e no cabeçalho. A dica da pilha e a ficha do lutador continuam em texto, até a tela de equipamentos (I-005). |
 | I-036 | Ofícios | Regra para toda receita: o ingrediente que falta em vermelho e o parcial como "1/2". O ramo de ofícios fez isso só nos pedidos; falta nas receitas. | interface lote 2 | Em toda receita e em todo pedido, o ingrediente mostra "tem / precisa" para a quantidade escolhida: o que falta em vermelho, o completo em verde; o pé da janela soma o que falta. Vale também em "Como fazer". Teste: `OficiosTelas.PedidosPelaTela`. |
+| M-059 | H4-7 | O acampamento do clã não tem estruturas, patrulhas, bando de estrada, batedor, depósito nem jaula: só números, guardas, totem e ataques. **(ramo ainda não integrado)** | EXTRA-11, lote 2 | O acampamento do clã que chega é um acampamento comum (`OrcCamp`, `Far`), com totem, fogueira, tendas, depósito, jaula, patrulha, batedor e bando de estrada. Longe de todos é uma conta por hora; com o chão carregado, ou para mandar um bando, vive como o de frente (`OrcCampFar.cs`). Ataca-se pela ficha e pela faixa de Defesa, com os objetivos de H1-3. Teste: `OrcCampFarTests`. |
+| M-060 | H4-7 | O clã de passagem só ataca quem está de pé a até 40 do caminho. Falta o posto atacado de passagem. **(ramo ainda não integrado)** | EXTRA-11, lote 2 | O clã de passagem para no posto a até 40 blocos do caminho, cada orc leva uma pilha (3 horas no máximo) e o saque chega com ele ao depósito do acampamento novo. Teste: `AClanPassing_SacksThePostByTheRoad_AndTakesTheLootToItsCamp`. |
+| M-062 | H4-7 | O bando do clã que foge some, em vez de voltar ao acampamento dele; e o cativo que ele levasse iria para a jaula do acampamento de H1-1. **(ramo ainda não integrado)** | EXTRA-11, lote 2 | O bando que foge volta a pé ao acampamento de onde saiu (`Raider.CampId`), com a carga e o cativo, que vai para a jaula de lá. Destruído o acampamento, quem está fora vai para o mais perto do mesmo clã (`OrcCamps.Rehome`). Teste: `ReadyForABand_ItWakes_SendsItsOwn_TakesThemHome_AndSleepsAgain`, `ACampFallen_ItsOrcsOutGoToTheClansOtherCamp`. |
+| D-008 | H3-3 | O tributo assume um acampamento só (`StanceActions.SendTribute` com `OrcCamps.Has`), e a carroça do tributo passa por qualquer grupo `TravelFaction.Orcs`. Com o segundo acampamento da H4-7, o tributo iria sempre ao de H1-1. | EXTRA-11, lote 2 | Com mais de um acampamento visto, a aba Geral deixa escolher para qual vai o tributo (`ColonyGovernment.TributeCamp`); alerta e suprimento mudam só nele. Teste: `TheTribute_GoesToTheCampChosen`. |
+| D-012 | H3-2 | O ataque a vizinho sai do acampamento único (`TownRaids.Daily` e `Start` com `OrcCamps.Has`), e quem leva o estandarte tomado é o chefe único (`Banners.Taker` e `Chief`). | EXTRA-11, lote 2 | Cada acampamento ao alcance da vila vizinha tem o seu relógio e manda gente dele (`TownRaid.CampId`); a vila sofre um ataque por vez. O chefe que leva o estandarte é o do acampamento dele (`Banners.Chief` e `BannerState.CampId`). Teste: `CraterAndNeighbourRaid_ComeFromTheCampAtHand`, `PatrolBandChiefAndBanner_KnowTheirCamp`. |
+| D-013 | H4-6 | O território do dragão só afasta a patrulha do acampamento único (`OrcPatrols.ChoosePoints`). | EXTRA-11, lote 2 | Todo acampamento tem patrulha própria e sorteia os pontos por `OrcPatrols.ChoosePoints`, que tira os do território do dragão. Vale para todos. Teste: o de `DragonTests`, pela mesma função. |
+| D-029 | H4-7 | Os orcs do clã usam `TravelFaction.Orcs` (aliados de todo grupo orc); o ataque do clã a vizinho reusa `TownRaids`; o bando da cratera sai do acampamento de H1-1. **(ramo ainda não integrado)** | EXTRA-11, lote 2 | O orc do acampamento do clã é um orc comum com `CampId`: conta, foge e saqueia para o seu. O bando da cratera sai do acampamento mais perto dela. Todo grupo orc segue aliado de todo grupo orc na estrada até a guerra entre clãs (EXTRA-11, lote 6). Teste: `CraterAndNeighbourRaid_ComeFromTheCampAtHand`. |

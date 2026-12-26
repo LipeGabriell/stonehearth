@@ -469,6 +469,11 @@ namespace Hearth.Village
             var random = Random.CreateFromIndex((uint)(now * 7.0) + 17u);
             camp.ReturnAt = now + random.NextFloat(CampRules.ReturnMinDays, CampRules.ReturnMaxDays) * WorldTime.DayLength;
             em.SetComponentData(home, camp);
+            if (camp.Far)
+            {
+                em.DestroyEntity(home); // o de um clã que migrou não volta
+                Migration.CampFell(em, camp, now);
+            }
             TownStances.OnVictory(em);
             ColonyLog.Post(em, $"O acampamento do clã {ClanRules.Name(camp.Clan)} foi destruído! Os orcs que sobraram fugiram, e a região está livre por ora.", MessageKind.Goal, depotCell);
         }

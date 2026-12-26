@@ -46,6 +46,9 @@ namespace Hearth.Village
         public bool Far;
         /// <summary>Longe e sem ninguém por perto, é conta por hora: quando foi a última.</summary>
         public double LastAt;
+        /// <summary>Longe, mas com o chão carregado para mandar um bando e recebê-lo de volta; e desde quando.</summary>
+        public bool Awake;
+        public double AwakeAt;
         public int2 Location;
         /// <summary>The totem's cell, once the camp stands on the ground.</summary>
         public int3 Center;
@@ -804,8 +807,10 @@ namespace Hearth.Village
             else if (em.GetComponentData<OrcCamp>(front).Cleared) Refound(front, banner, now);
             _second = now >= _nextLook || now < _nextLook - 2.0;
             if (_second) _nextLook = now + 1.0;
+            _ledger = false;
             foreach (Entity camp in OrcCamps.All(em))
             {
+                if (em.GetComponentData<OrcCamp>(camp).Far && !FarCampLife(camp, rules, now)) continue; // em números, por hora
                 MaintainCampAndPatrols(camp, banner);
                 CampLife(camp, banner, rules, dt, now);
                 PatrolLife(camp, banner, time);
@@ -872,21 +877,7 @@ namespace Hearth.Village
             if (!camp.Started) return; // a camp set down by hand (tests) keeps what it was given
             float perDay = rules.Difficulty == Difficulty.Challenging ? CampRules.AlertPerDayChallenging : CampRules.AlertPerDay;
             OrcCamps.AddAlert(ref camp, perDay * dt / WorldTime.DayLength / TownStances.RaidSpacing(em));
-            if (now >= camp.GrowAt)
-            {
-                camp.GrowAt = now + CampRules.GrowEveryDays * WorldTime.DayLength;
-                if (camp.Supply >= CampRules.GrowSupply && camp.Warriors < CampRules.MostWarriors)
-                {
-                    camp.Warriors++;
-                    OrcCamps.AddSupply(ref camp, -CampRules.WarriorCost);
-                }
-            }
-            if (!camp.ChiefAlive && camp.ChiefBackAt > 0 && now >= camp.ChiefBackAt && camp.Warriors > 0)
-            {
-                camp.Warriors--;
-                camp.ChiefAlive = true;
-                camp.ChiefBackAt = 0;
-            }
+            Grow(ref camp, now);
             if (_second) Seen(ref camp, now); // (works near the camp are noticed by its patrol now: H1-2)
             em.SetComponentData(home, camp);
             PostsLife(home, dt); // H2-4: os postos que o acampamento conhece
@@ -897,7 +888,7 @@ namespace Hearth.Village
                     if (GatherForPost(home, now)) break; // H2-4: alerta de 50 a 74, a um posto
                     if (camp.Built && now >= camp.RetryAt && camp.Alert >= CampRules.GatherAlert
                         && camp.Warriors >= CampRules.GatherWarriors && camp.Supply >= CampRules.GatherSupply
-                        && OrcCamps.MayGather(em, camp) && !Migration.HoldsMainBand(em, camp.Alert)) // H4-7: com dois acampamentos, ataca o de mais Alerta, nunca os dois juntos
+                        && OrcCamps.MayGather(em, camp)) // com dois acampamentos, ataca o de mais alerta, nunca os dois juntos
                         Gather(home, banner, rules, now);
                     break;
                 case BandPhase.Gathering:
@@ -976,6 +967,7 @@ namespace Hearth.Village
                     else warriors.Add((e, math.distance(r.Position, VillagerBody.Centre(camp.Center))));
                 }
             warriors.Sort((a, b) => a.d.CompareTo(b.d));
+            if (camp.Far && warriors.Count < size) return; // acordou agora: a gente dele ainda está saindo das tendas
             size = math.min(size, warriors.Count);
             if (size < 1) return;
             bool withChief = chief != Entity.Null && camp.ChiefAlive && (camp.Raids + 1) % CampRules.ChiefEvery == 0;
@@ -1279,6 +1271,7 @@ namespace Hearth.Village
             int3 at = camp.Center;
             if (camp.Center.Equals(int3.zero)) at = new int3(camp.Location.x, TerrainGenerator.SurfaceHeight(camp.Location.x, camp.Location.y, VoxelWorldBootstrap.TerrainContextOf(em)) + 1, camp.Location.y);
             if (!world.IsLoaded(at)) return;
+            if (camp.Far && !Ground(home, ref camp, banner, ref world)) return;
             if (camp.Started)
             {
                 KeepTents(camp, banner, ref world);
@@ -2019,17 +2012,9 @@ namespace Hearth.Village
             }
             if (em.HasComponent<EventOrc>(e) && Migration.OfClan(em.GetComponentData<EventOrc>(e).Kind))
             {
-                // H4-7: um orc do clã (em viagem ou no acampamento dele): o clã perde 1, não o acampamento de H1-1.
-                Migration.ClanOrcFell(em, e, at, now);
+                // H4-7: um orc do clã (em viagem): o clã perde 1, não o acampamento de H1-1.
+                Migration.ClanOrcFell(em, e);
                 ColonyLog.Post(em, "Um orc do clã foi morto.", MessageKind.Danger, at);
-                em.DestroyEntity(e);
-                return;
-            }
-            if (em.HasComponent<ClanRaider>(e))
-            {
-                // H4-7: do bando do acampamento do clã: o clã perde 1.
-                Migration.ClanRaiderFell(em, e);
-                ColonyLog.Post(em, r.LootCount > 0 ? "Um orc do clã foi morto e largou o que roubou." : "Um orc do clã foi morto.", MessageKind.Danger, at);
                 em.DestroyEntity(e);
                 return;
             }
@@ -2338,7 +2323,7 @@ namespace Hearth.Village
             using (var q = em.CreateEntityQuery(new EntityQueryDesc
             {
                 All = new ComponentType[] { typeof(Raider), typeof(OnJourney) },
-                Any = new ComponentType[] { typeof(Warband), typeof(NeighbourSoldier), typeof(ClanRaider), typeof(PostRaider) },
+                Any = new ComponentType[] { typeof(Warband), typeof(NeighbourSoldier), typeof(PostRaider) },
             }))
                 if (!q.IsEmpty) return;
             using NativeArray<RaidEdit> placed = em.GetBuffer<RaidEdit>(colony).ToNativeArray(Allocator.Temp);
