@@ -113,8 +113,17 @@ As duas specs precisam respeitar decisões que o Felipe já tomou:
 
 Leve ao Felipe só as decisões que mudam o jogo, em perguntas curtas e com a sua recomendação.
 
+## Anote cada decisão na hora
+
+O Felipe pode ficar sem créditos no meio da conversa. O que não estiver anotado se perde.
+
+- **Assim que ele responder sobre uma peça, e antes de começar a próxima**, acrescente uma linha em `D:\Projetos\stonehearth\Captures\Arte\Modelos-Astra\DECISOES.md`: hora, peça, decisão (aprovado, recusado, mudar), as palavras dele, o vídeo ou a imagem, e o arquivo e a função que geram a versão que vale.
+- Peça mostrada e ainda sem resposta também ganha linha, com "sem decisão". Assim ele pode responder ao Claude.
+- **Feche pacotes pequenos.** Tema aprovado vira pacote em `Lote-3\<tema>\` no mesmo momento, com a parte que se mexe, o ponto de giro e os tempos.
+- O que já foi decidido em 26/12 está em `D:\Projetos\stonehearth-horizontes\specs\DECISOES-ARTE.md`. Continue de lá.
+
 ## Como relatar
 
 Curto. Diga o que foi desenhado e onde está a folha, o que o Felipe aprovou com a letra, o que está no pacote e o que ficou sem conferir. Se algo não foi feito, diga claramente. Aprovado e no pacote ainda não quer dizer que está no jogo.
 
-Comece pela folha do item 1, Combate.
+As poses de combate, o Rubro e as formas do druida já foram decididos em 26/12. Continue pelo que está "sem decisão" em `DECISOES-ARTE.md` e depois pelo guardião menor da floresta.
