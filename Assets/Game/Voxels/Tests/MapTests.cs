@@ -409,10 +409,7 @@ namespace Hearth.Voxels.Tests
             Assert.IsFalse(Em.GetComponentData<Town>(town).Treaty);
 
             Entity cart = Hearth.Village.Carts.Make(Em, Hearth.Village.Carts.ParkingSpot(Em));
-            int before = Bread(out string stood);
-            var diary = new System.Text.StringBuilder();
-            foreach (ColonyMessage m in Em.GetBuffer<ColonyMessage>(Home)) diary.Append(m.Text.ToString()).Append(" / ");
-            Debug.Log($"[Medida] EXTRA-4: antes do presente: {stood}; diário: {diary}");
+            int before = Bread(out string stood); // os 10 e os 5 do começo da vila
             Assert.IsTrue(Trade.SendGift(Em, town, Item.Bread, 6, out why), why);
             Assert.AreEqual(before - 6, Bread(out string left), $"six in the cart ({stood} -> {left})");
             g = Em.GetComponentData<Cart>(cart).Group;
