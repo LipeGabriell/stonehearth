@@ -566,7 +566,7 @@ Coragem desloca esses limites, como já faz hoje no recuo. Encurralado ou defend
 
 **Quem o inimigo ataca** passa a considerar uma nota de ameaça: quem está mais perto, quem deu mais dano nos últimos 5 s, e a linha de frente, que soma um bônus. Um monstro esperto (chefe, senhor da guerra, Rubro) pode ter na ficha um critério diferente, como ir atrás do apoio ou do mais ferido; o jogador vê isso no aviso dele.
 
-**Em grupo:** contra um inimigo só, cabem de 1 a 2 na frente, conforme o tamanho dele, e o resto se espalha em volta. Contra vários, cada um da frente segura um. Sem ninguém resistente, o de mais vida assume. Sozinho, cada um luta como der e recua antes.
+**Em grupo:** contra um inimigo só, cabem de 1 a 3 na frente, conforme o tamanho dele, e o resto se espalha em volta. Contra vários, cada um da frente segura um. Sem ninguém resistente, o de mais vida assume. Sozinho, cada um luta como der e recua antes.
 
 **Experiência** (tabela de 3.15): o Aprendiz às vezes chega antes da linha de frente ou fica no caminho do arqueiro; de Experiente em diante, respeita o lugar; o Mestre da frente troca com o ferido na hora certa.
 
@@ -593,9 +593,23 @@ O Aprendiz quase não chama e demora a responder; o Mestre chama na hora certa. 
 | Ferido | sai sozinho e deixa um buraco | troca com cobertura, sem o inimigo virar |
 | Depois de um golpe forte | alguns largam a luta | voltam à posição em 1 s |
 
-**Entrosamento:** quem luta junto se conhece. Cada luta terminada lado a lado soma para o par, até um teto; some devagar com meses sem lutar juntos. Ele melhora só a coordenação (tempo de resposta aos chamados, troca, foco no mesmo alvo), nunca o dano. O valor do grupo é a média dos pares, junto com o nível de cada um. Amigos e parentes começam com um pouco. A tela de Defesa mostra o do grupo: "Entrosamento: bom. Bento e Lia já venceram 7 lutas juntos."
+**Esquadrão.** O tamanho de referência é **10 guerreiros** (Felipe: "penso que os grupos vão ser de 10 guerreiros em média"), de 4 a 15. É um grupo com nome, montado pelo jogador na Defesa ou sugerido pelo jogo com papéis equilibrados. Uma vila grande tem dois ou três.
 
-**Aceite, com o MESMO equipamento e os mesmos atributos, só mudando nível e entrosamento** (20 sementes, grupo de 6 contra troll, contra Rubro no chão e contra bando de 8 orcs):
+| 10 guerreiros | Quantos | Fazem |
+| --- | --- | --- |
+| Linha de frente | 2 a 3 | um ou dois seguram, o terceiro é a troca pronta |
+| Ataque | 3 a 4 | cercam pelos lados e por trás |
+| À distância | 3 | em dois pontos, para não perderem o ângulo juntos |
+| Apoio | 1 | atrás, com caminho livre |
+| Líder | o de maior nível | dá os chamados do grupo inteiro; se cai, o seguinte assume em poucos segundos |
+
+**Entrosamento é do esquadrão**, um número só de 0 a 100, que sobe a cada luta terminada por ele, conforme quem estava lá. Cada pessoa tem a sua parte: quem entra novo começa baixo e puxa a média um pouco para baixo até pegar o ritmo; quem morre ou sai leva a dele. Assim, trocar um de dez quase não se sente, e trocar metade se sente bastante. Some devagar com meses sem lutar. Amigos e parentes no mesmo esquadrão sobem mais rápido. Ele melhora só a coordenação (resposta aos chamados, troca, foco no mesmo alvo, abrir e fechar), nunca o dano. A tela de Defesa mostra: "Lanças do Vale: 10 guerreiros, entrosamento bom, 7 vitórias juntos."
+
+**Dois esquadrões na mesma luta** dividem os alvos entre si e não se misturam. Contra um inimigo só e grande, um luta e o outro cobre os lados ou fica de reserva para a troca.
+
+**Vila pequena:** com menos de 4 lutadores não há esquadrão, e os chamados valem do mesmo jeito entre quem estiver perto.
+
+**Aceite, com o MESMO equipamento e os mesmos atributos, só mudando nível e entrosamento** (20 sementes, esquadrão de 10 contra troll, contra Rubro no chão e contra bando de 14 orcs; e um caso com 5):
 
 1. Os veteranos vencem em até 75% do tempo dos novatos e com no máximo metade da vida perdida.
 2. Sofrem menos da metade dos golpes em área.
