@@ -82,6 +82,7 @@ namespace Hearth.Voxels.Tests
             "postura tipo=fortaleza", "caminho tipo=bastiao", "druida quem=1 forma=lobo",
             "estrada vila=1", "estrada para=vila passando=ultimo", "enviar carroca vila=1", "enviar enviado vila=1 proposta=tratado", "enviar expedicao de=norte", "enviar caravana vila=1", "enviar assalto objetivo=totem",
             "ver-tudo sim", "ver-tudo nao", "corte em=vila acima=3", "corte desligar=sim", "posto em=vila de=leste dist=30 livre=sim moradores=1", "camera olhar=ultimo", "enviar assalto quem=lutadores n=2", "enviar carroca vila=acampamento",
+            "cacada em=vila de=leste dist=20", "cacada presa=coelho lobos=1 longe=8 em=vila", "cacada presa=lobo",
             "fichas", "fichas filtro=javali", "ficha id=javali-rei", "ficha id=javali-rei.investida", "ficha id=vila", "ficha id=nao-existe", "fichas conferir", "fichas recarregar",
             "criar ficha=javali-rei em=vila de=leste dist=12", "criar ficha=boneco n=3 em=vila de=leste dist=16 camadas=patente.veterano-de-teste", "criar ficha=nao-existe",
             "golpe id=boneco.circulo quem=boneco", "perigo", "perigo mostrar sim", "perigo mostrar nao", "golpe id=javali-rei.investida quem=javali-rei em=vila", "golpe id=nada", "golpes livres sim", "golpes livres nao",

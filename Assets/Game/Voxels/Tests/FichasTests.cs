@@ -130,7 +130,7 @@ namespace Hearth.Voxels.Tests
             StringAssert.Contains("tira", Um("\"peso\": 1.5", "\"peso\": 9").Text(), "golpe forte sem aviso");
             StringAssert.Contains("nenhum lutador, camada ou fase usa este golpe", Um("\"golpes\": [\"javali-rei.presas\", ", "\"golpes\": [").Text());
             StringAssert.Contains("não há som \"nao-existe\"", Um("\"som\": \"mine\"", "\"som\": \"nao-existe\"").Text());
-            StringAssert.Contains("menos que o raio do corpo", Um("\"alcance\": 1.7", "\"alcance\": 0.5").Text());
+            StringAssert.Contains("menos que o raio do corpo", Um("\"alcance\": 2.6", "\"alcance\": 0.5").Text());
         }
 
         [Test]

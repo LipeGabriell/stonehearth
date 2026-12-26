@@ -427,7 +427,7 @@ namespace Hearth.Voxels.Tests
             using var r = new Ringue();
             Entity rei = r.Criar("javali-rei", 0f, 0f), velho = r.Criar("javali-rei", 9f, 0f, 0f, "patente.veterano-de-teste");
             FighterStats a = r.Em.GetComponentData<FighterStats>(rei), b = r.Em.GetComponentData<FighterStats>(velho);
-            Assert.AreEqual((160f, 2f, 1.7f, 2.6f, 0f), (a.Health, a.Defense, a.Reach, a.Pace, a.Heal));
+            Assert.AreEqual((160f, 2f, 2.6f, 2.6f, 0f), (a.Health, a.Defense, a.Reach, a.Pace, a.Heal));
             Assert.AreEqual(8f, a.Damage, 1e-4f, "as presas: 1,5 s de golpe a cada 1,5 s");
             Assert.AreEqual((224f, 2.5f), (b.Health, b.Defense), "vida × 1,4 e defesa + 0,5");
             Assert.AreEqual(224f, Vida(r.Em, velho), 1e-3f);

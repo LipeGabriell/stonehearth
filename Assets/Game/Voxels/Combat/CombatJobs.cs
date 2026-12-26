@@ -278,7 +278,7 @@ namespace Hearth.Fighting
                     }
                     if (me.HasPlace || math.distance(c.Position, target.Position) > CombatIndex.Cell) continue; // longe, vai reto a ele
                     Taken.Remove(mine);
-                    if (CombatPlaces.Around(ref ground, target.Position, c.Radius + target.Radius, reach, c.Position, Taken, out int3 place))
+                    if (CombatPlaces.Around(ref ground, target.Position, math.max(c.Radius + target.Radius, Db.Value.Fighters[Fighters[c.Entity].Sheet].Front + target.Radius + 0.1f), reach, c.Position, Taken, out int3 place))
                     {
                         me.HasPlace = true;
                         me.Place = place;
@@ -490,7 +490,8 @@ namespace Hearth.Fighting
             {
                 float3 at = Contacts[t].Position;
                 goal = intent.HasPlace ? CombatGround.Centre(intent.Place) : at;
-                near = intent.HasPlace ? 0.1f : body.Radius + Contacts[t].Radius + 0.4f;
+                // Para no focinho: o corpo dele não entra no do alvo.
+                near = intent.HasPlace ? 0.1f : math.max(body.Radius + Contacts[t].Radius + 0.4f, sheet.Front + Contacts[t].Radius + 0.35f);
                 float2 to = at.xz - body.Position.xz;
                 if (math.lengthsq(to) > 0.01f) body.Heading = math.atan2(to.x, to.y);
             }

@@ -126,6 +126,8 @@ namespace Hearth.Village
         public double PreyRetryAt;
         /// <summary>O cerco em que trabalha (RaidSystem.Besiege; 0: nenhum). Não vai ao save.</summary>
         public int Siege;
+        /// <summary>Caiu para uma fera, e não para a vila: sem mérito, troféu nem favor. Não vai ao save.</summary>
+        public bool FellToABeast;
 
         public int3 Feet => (int3)math.floor(Position + new float3(0f, 0.01f, 0f));
     }
@@ -743,6 +745,7 @@ namespace Hearth.Village
     [UpdateInGroup(typeof(SimulationSystemGroup))]
     public partial class RaidSystem : SystemBase
     {
+        WildFaunaSystem _fauna;
         Random _random = new Random(6151);
         readonly List<int3> _goals = new List<int3>();
         readonly List<int3> _path = new List<int3>();
@@ -1630,6 +1633,7 @@ namespace Hearth.Village
             spots.Dispose();
 
             MarkPlaces(raiders);
+            _fauna ??= World.GetExistingSystemManaged<WildFaunaSystem>();
             for (int index = 0; index < raiders.Length; index++)
             {
                 Entity e = raiders[index];
@@ -1706,6 +1710,21 @@ namespace Hearth.Village
                 {
                     r.CaptureSeconds = 0f;
                     r.StunnedUntil = now + 10.0;
+                    em.SetComponentData(e, r);
+                    continue;
+                }
+
+                // BASE-5, 3.14: uma fera em cima dele ou de um dos seus: para e revida (o dano é da fauna, pela conta única).
+                if (!engaged && _fauna != null && _fauna.HoldsRaider(e, out float3 beast, out float touch))
+                {
+                    if (math.distance(r.Position, beast) <= touch) FaceAndStrike(ref r, beast, now);
+                    else
+                    {
+                        GoTo(e, ref r, (int3)math.floor(beast), dt, now, ref world);
+                        float gone = math.distance(before, r.Position);
+                        r.Moving = gone > 0.0001f;
+                        r.Stride += gone * 3.4f;
+                    }
                     em.SetComponentData(e, r);
                     continue;
                 }
@@ -1992,8 +2011,11 @@ namespace Hearth.Village
                 StockpileOps.Drop(em, r.Loot, r.LootCount, at);
                 Pieces.Recovered(em, r.Loot, r.LootCount, Settlements.Of(em, (float3)at)); // Ofícios: a peça cai com o saque
             }
-            Deeds.Add(em, r.StruckBy, DeedKind.Beaten);
-            AncientForests.FoeKilled(em, r.Position); // H4-5: orc morto dentro da floresta, +3
+            if (!r.FellToABeast)
+            {
+                Deeds.Add(em, r.StruckBy, DeedKind.Beaten);
+                AncientForests.FoeKilled(em, r.Position); // H4-5: orc morto dentro da floresta, +3
+            }
             if (r.Carrying != Entity.Null && em.Exists(r.Carrying))
             {
                 Entity v = r.Carrying;
@@ -2030,10 +2052,15 @@ namespace Hearth.Village
             if (r.Kind == RaiderKind.Chief)
             {
                 Banners.ChiefFell(em, at, now); // carrying the village's banner: it drops here (H1-4)
-                StockpileOps.Drop(em, Item.Trophy, 1, at);
-                ColonyLog.Post(em, "O chefe orc foi derrotado, deixando o estandarte: um troféu para a vila!", MessageKind.Goal, at);
-                TownStances.OnVictory(em);
+                if (r.FellToABeast) ColonyLog.Post(em, "O chefe orc caiu para uma fera.", MessageKind.Info, at);
+                else
+                {
+                    StockpileOps.Drop(em, Item.Trophy, 1, at);
+                    ColonyLog.Post(em, "O chefe orc foi derrotado, deixando o estandarte: um troféu para a vila!", MessageKind.Goal, at);
+                    TownStances.OnVictory(em);
+                }
             }
+            else if (r.FellToABeast) ColonyLog.Post(em, r.LootCount > 0 ? "Uma fera matou um orc, que largou o que roubou." : "Uma fera matou um orc.", MessageKind.Info, at);
             else ColonyLog.Post(em, r.LootCount > 0 ? "Um orc foi morto e largou o que roubou." : "Um orc foi morto.", MessageKind.Danger, at);
             // The camp has one warrior less (the chief: a new one in some days), wherever it fell.
             OrcCamps.Fallen(em, r.Kind, now);

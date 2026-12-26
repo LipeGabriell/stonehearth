@@ -129,6 +129,9 @@ namespace Hearth.Fighting
             }
         }
 
+        /// <summary>Do meio do corpo dele ao focinho, em blocos.</summary>
+        public static float FrontOf(EntityManager em, Entity e) => em.HasComponent<Fighter>(e) && CombatSheets.Ready ? CombatSheets.Blob.Value.Fighters[em.GetComponentData<Fighter>(e).Sheet].Front : 0f;
+
         /// <summary>É inimigo da vila: a guarda vai até ele.</summary>
         public static bool AgainstTheVillage(EntityManager em, Entity e)
         {

@@ -65,13 +65,34 @@ namespace Hearth.Fighting
         public float Health, Attack, Defense, Radius, Pace;
         /// <summary>O passo de quem só passeia (bichos).</summary>
         public float Calm;
+        /// <summary>Do meio do corpo ao focinho: até onde dois se aproximam sem um entrar no outro.</summary>
+        public float Front;
         /// <summary>O multiplicador do dano por elemento (fisico, fogo, gelo, veneno).</summary>
         public float4 Resist;
         public float TerritoryRadius, ChaseTo;
+        /// <summary>Ataca a fera ou o orc que chega a tanto dele (0: não liga).</summary>
+        public float FoesNear;
+        /// <summary>A arrancada: blocos por segundo e quantos segundos aguenta.</summary>
+        public float Run, Breath;
+        public PreyBlob Prey;
+        public HuntBlob Hunt;
         /// <summary>O tamanho do desenho (1: o do modelo).</summary>
         public float Scale;
         public BlobSpan Strikes, Phases, Drops;
         public Inherited Inherited;
+    }
+
+    /// <summary>Quem é caçado: a que distância percebe e como foge.</summary>
+    public struct PreyBlob
+    {
+        public float Sees, SeesStalker, Herd, HurtTimes;
+    }
+
+    /// <summary>Quem caça para comer. Tempos em segundos da ficha.</summary>
+    public struct HuntBlob
+    {
+        public float Reach, Stalk, Pounce, GivesUp, Rest, KeepsFrom, Eats;
+        public byte Tries;
     }
 
     /// <summary>Uma camada: soma e multiplica por cima da ficha, na hora de criar.</summary>

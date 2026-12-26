@@ -212,7 +212,9 @@ namespace Hearth.Voxels.Tests
                     ClipProbe.Owner = $"forma#{k}";
                     Assert.IsTrue(ForestRenderSystem.DrawDruidForm(em, forms[k], t));
                 }
-                List<ClipProbe.Hit> hits = ClipProbe.Overlaps(ClipProbe.Frame, (a, b) => a.Owner == b.Owner);
+                Hunting(At, t, f);
+                // Cada bicho com ele mesmo; e na caçada (BASE-5, 3.14), também um com o outro.
+                List<ClipProbe.Hit> hits = ClipProbe.Overlaps(ClipProbe.Frame, (a, b) => a.Owner.StartsWith("caçada") ? b.Owner.StartsWith("caçada") && a.Owner != b.Owner : a.Owner == b.Owner);
                 foreach (ClipProbe.Hit h in hits)
                     Note(worst, $"{h.OwnerA}: {h.PathA} x {h.PathB}", h.Voxels, $"{h.WhereModel} {h.Where}");
                 foreach (ClipProbe.Instance inst in ClipProbe.Frame)
@@ -230,6 +232,36 @@ namespace Hearth.Voxels.Tests
                 report.AppendLine($"{pair.Key}: up to {pair.Value.voxels} voxels, in {pair.Value.frames} of {frames} frames, e.g. {pair.Value.where}");
             Debug.Log("[AnimationClip H4]\n" + report);
             Assert.AreEqual(0, worst.Count, "creature art clipping:\n" + report);
+        }
+
+        /// <summary>A matilha mordendo o cervo que corre e comendo em volta dele e do coelho, no lugar em que o jogo põe cada um.</summary>
+        static void Hunting(System.Func<float, float, float, Vector3> at, float t, int f)
+        {
+            float stride = f * Mathf.PI / 12f;
+            void Around(string name, Vector3 prey, WildAnimalKind kind, bool eating, int wolves)
+            {
+                float touch = Hearth.Fighting.Beasts.Of(kind).Front + Hearth.Fighting.Beasts.Of(WildAnimalKind.Wolf).Front + HuntRules.Gap + (eating ? HuntRules.SeatGap : 0f);
+                for (int k = 0; k < wolves; k++)
+                {
+                    float turn = eating ? k * 2f * Mathf.PI / Mathf.Max(3, wolves) + 0.6f : Mathf.PI + (k - 1) * Mathf.PI / 3f;
+                    var off = new Vector3(Mathf.Sin(turn), 0f, Mathf.Cos(turn));
+                    ClipProbe.Owner = $"caçada {name} lobo{k}";
+                    WildFaunaRenderSystem.Draw(new WildAnimal
+                    {
+                        Kind = WildAnimalKind.Wolf, State = eating ? WildAnimalState.Eat : WildAnimalState.Hunt, Moving = !eating, Stride = eating ? k : stride + k,
+                        Position = prey + off * touch, Heading = Mathf.Atan2(-off.x, -off.z),
+                    }, t);
+                }
+            }
+            ClipProbe.Owner = "caçada correndo cervo";
+            WildFaunaRenderSystem.Draw(new WildAnimal { Kind = WildAnimalKind.Deer, State = WildAnimalState.Flee, Moving = true, Stride = stride, Position = at(28.5f, 0f, 20.5f) }, t);
+            Around("correndo", at(28.5f, 0f, 20.5f), WildAnimalKind.Deer, false, 3);
+            ClipProbe.Owner = "caçada caído cervo";
+            WildFaunaRenderSystem.DrawFallen(new Carcass { Kind = WildAnimalKind.Deer, Position = at(38.5f, 0f, 20.5f), Heading = 0.4f });
+            Around("caído", at(38.5f, 0f, 20.5f), WildAnimalKind.Deer, true, 5);
+            ClipProbe.Owner = "caçada caído coelho";
+            WildFaunaRenderSystem.DrawFallen(new Carcass { Kind = WildAnimalKind.Rabbit, Position = at(48.5f, 0f, 20.5f) });
+            Around("caído", at(48.5f, 0f, 20.5f), WildAnimalKind.Rabbit, true, 3);
         }
 
         [UnityTest, Timeout(600000)]

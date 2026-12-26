@@ -280,7 +280,8 @@ namespace Hearth.Fighting
                 if (c.Struck)
                 {
                     float3 from = c.StruckByIndex >= 0 ? _contacts[c.StruckByIndex].Position : c.Position;
-                    Defense.WarnVictim(em, c.Entity, from, AttackerName(em, c.StruckBy, c.StruckByIndex), now);
+                    bool warned = now < em.GetComponentData<VillagerBody>(c.Entity).ThreatUntil;
+                    Defense.WarnVictim(em, c.Entity, from, warned ? null : AttackerName(em, c.StruckBy, c.StruckByIndex), now);
                     if (!em.Exists(c.Entity)) continue;
                 }
                 if (c.Moved)
@@ -319,10 +320,12 @@ namespace Hearth.Fighting
                     {
                         Entity victim = _contacts[n.Target].Entity;
                         if (!em.Exists(victim) || em.HasComponent<KnockedOut>(victim)) break;
+                        // Quem luta reage sem alarde; o aviso é de quem não luta (e do guarda, só quando apanha).
+                        if (Defense.FacesThreat(em, victim)) { World.GetExistingSystemManaged<VillagerSystem>()?.Alarm(victim); break; }
                         bool warned = clock < em.GetComponentData<VillagerBody>(victim).ThreatUntil;
-                        Defense.WarnVictim(em, victim, n.At, AttackerName(em, n.Source, -1), clock);
+                        Defense.WarnVictim(em, victim, n.At, warned ? null : AttackerName(em, n.Source, -1), clock); // já avisado, o nome não é lido
                         // Já avisado e ainda perseguido: corre de novo quando para.
-                        if (warned && !Defense.FacesThreat(em, victim) && em.HasComponent<VillagerTask>(victim) && em.GetComponentData<VillagerTask>(victim).Kind != TaskKind.MoveOrder) Defense.Flee(em, victim, n.At);
+                        if (warned && em.HasComponent<VillagerTask>(victim) && em.GetComponentData<VillagerTask>(victim).Kind != TaskKind.MoveOrder) Defense.Flee(em, victim, n.At);
                         break;
                     }
                     case CombatNoteKind.Phase:

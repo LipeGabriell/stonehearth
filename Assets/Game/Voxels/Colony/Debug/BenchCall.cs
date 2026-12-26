@@ -357,6 +357,7 @@ namespace Hearth.Village
             switch (kind)
             {
                 case "orc": Each<Raider>(_ => true, r => r.Position); break;
+                case "caca": if (Em.World.GetExistingSystemManaged<WildFaunaSystem>()?.HuntSpot(out float3 prey) == true) See(prey); break;
                 case "troll": Each<MassifCreature>(m => m.Kind == MassifCreatureKind.Troll, m => m.Position); break;
                 case "elemental-gelo": Each<MassifCreature>(m => m.Kind == MassifCreatureKind.IceElemental, m => m.Position); break;
                 case "rastejante": Each<DeepCreature>(m => m.Kind == DeepCreatureKind.Crawler, m => m.Position); break;

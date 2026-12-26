@@ -1496,7 +1496,14 @@ namespace Hearth.Village
                 bool ranged = Combat.RangedOf(em, v, villager.Profession); // H2-6: a funda da milícia também
                 float reach = (ranged ? Combat.ReachOf(em, v, villager.Profession, false) - 1f : Combat.MeleeReach - 0.4f) + EnemyRadius(target);
                 int3 rf = (int3)math.floor(targetPosition);
-                if (math.sqrt(best) > reach)
+                if (!ranged && em.HasComponent<Hearth.Fighting.Fighter>(target) && FightSpot(v, target, targetPosition, out int3 mine))
+                {
+                    // Contra quem é grande, cada um no seu lugar em volta dele.
+                    if (_fightSpots.Count > 64) _fightSpots.Clear(); // quem já se foi não fica para sempre
+                    _fightSpots[v] = mine;
+                    if (!mine.Equals(em.GetComponentData<VillagerBody>(v).Feet) && !StartWalk(v, mine)) { _fightSpots.Remove(v); return false; }
+                }
+                else if (math.sqrt(best) > reach)
                 {
                     Nav.WorkSpots(ref _w, rf, _goals);
                     if (_goals.Count == 0 || !StartWalk(v, _goals)) return false;
@@ -1515,6 +1522,40 @@ namespace Hearth.Village
             }
             Begin(v, new VillagerTask { Kind = TaskKind.Defend, Timer = 2f }, fallBack ? "recuando" : "de guarda no ponto de reunião");
             return true;
+        }
+
+        /// <summary>O lugar que cada um tomou em volta de quem enfrenta.</summary>
+        readonly Dictionary<Entity, int3> _fightSpots = new Dictionary<Entity, int3>();
+
+        /// <summary>A célula livre mais perto de onde ele alcança o inimigo, fora do corpo dele e sem ninguém. Falso se todas estão tomadas.</summary>
+        bool FightSpot(Entity v, Entity target, float3 enemy, out int3 spot)
+        {
+            EntityManager em = EntityManager;
+            int3 feet = em.GetComponentData<VillagerBody>(v).Feet;
+            float reach = Combat.MeleeReach + EnemyRadius(target) - 0.05f, clear = math.max(0.9f, Hearth.Fighting.CombatFighters.FrontOf(em, target));
+            bool Mine(int3 c)
+            {
+                float d = math.distance(VillagerBody.Centre(c), enemy);
+                if (d > reach || d < clear) return false;
+                foreach (KeyValuePair<Entity, int3> other in _fightSpots)
+                    if (other.Key != v && other.Value.Equals(c) && em.Exists(other.Key) && em.GetComponentData<VillagerTask>(other.Key).Kind == TaskKind.Defend) return false;
+                return c.Equals(feet) || !_feet.Contains(c);
+            }
+            spot = feet;
+            if (Mine(feet)) return true;
+            int3 centre = (int3)math.floor(enemy + new float3(0f, 0.01f, 0f));
+            int r = (int)math.ceil(reach);
+            float best = float.MaxValue;
+            for (int z = -r; z <= r; z++)
+            for (int x = -r; x <= r; x++)
+            {
+                if (!Nav.TryStandNear(ref _w, centre.xz + new int2(x, z), centre.y, 1, out int3 c) || !Mine(c)) continue;
+                float d = math.distancesq((float3)c, (float3)feet);
+                if (d >= best) continue;
+                best = d;
+                spot = c;
+            }
+            return best < float.MaxValue;
         }
 
         /// <summary>How far a defensive fighter strays from the rally point.</summary>
@@ -1550,6 +1591,9 @@ namespace Hearth.Village
                 Finish(v);
                 return false;
             }
+            // Já alcança, mas ainda vai para o lugar dele em volta do inimigo (bate no caminho).
+            if (_fightSpots.TryGetValue(v, out int3 mine) && em.HasComponent<Hearth.Fighting.Fighter>(task.Entity) && !mine.Equals(em.GetComponentData<VillagerBody>(v).Feet)
+                && math.distance(VillagerBody.Centre(mine), enemy) <= Combat.MeleeReach + EnemyRadius(task.Entity) + 0.3f) return true;
             if (math.distance(at, enemy) <= reach)
             {
                 em.SetComponentData(v, new PathState());

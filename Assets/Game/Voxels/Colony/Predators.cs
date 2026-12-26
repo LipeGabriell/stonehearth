@@ -124,6 +124,8 @@ namespace Hearth.Village
         /// <summary>Not saved: tonight's quarry of a hungry pack, refreshed every few seconds.</summary>
         public bool Raiding;
         public float3 Quarry;
+        /// <summary>Não vai ao save: está atrás de uma presa que se vê (WildFaunaSystem, Hunts).</summary>
+        public bool Hunting;
 
         public float Territory => Variant == FaunaVariant.Giant ? MassifFaunaRules.GiantChase : Kind == WildAnimalKind.Bear ? FaunaRules.BearTerritory : FaunaRules.PackTerritory;
         public float3 Centre => VillagerBody.Centre(At);
@@ -443,10 +445,12 @@ namespace Hearth.Village
                 {
                     int2 best = default;
                     int most = 0;
+                    // Só o que passa do piso: a matilha nunca acaba com os bichos de uma região.
                     foreach (int2 r in regions)
                     {
                         FaunaPopulation p = Fauna.Get(em, colony, r);
-                        if (p.Deer + p.Rabbits > most) { most = p.Deer + p.Rabbits; best = r; }
+                        int spare = math.max(0, p.Deer - HuntRules.PreyFloor) + math.max(0, p.Rabbits - HuntRules.PreyFloor);
+                        if (spare > most) { most = spare; best = r; }
                     }
                     if (most > 0)
                     {

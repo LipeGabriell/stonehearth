@@ -59,7 +59,7 @@ Para deslocar a posição, use `de=norte|sul|leste|oeste|nordeste... dist=40`. C
 
 ## Comandos
 
-Há 84 comandos em 8 famílias. A ajuda completa sai de `ajuda`.
+Há 85 comandos em 8 famílias. A ajuda completa sai de `ajuda`.
 
 **tempo** (9):
 
@@ -93,8 +93,9 @@ Há 84 comandos em 8 famílias. A ajuda completa sai de `ajuda`.
 - `por tipo=<PartKind> [em=aqui] [rot=0] [forcar=nao]`: uma peça pronta, sem obra. Exemplos de tipo: Workbench, Bed, Forge, Well, Ballista.
 - `comodo [em=aqui] [largura=6] [fundo=5]`: paredes, telhado e porta prontos.
 
-**criaturas** (9):
+**criaturas** (10):
 
+- `cacada [presa=veado] [lobos=3] [em=aqui] [longe=16] [vindos=oeste]`: uma presa no ponto e uma matilha já atrás dela, vinda daquele lado. `camera olhar=caca seguir=sim` acompanha.
 - `criar tipo= [n=1] [em=aqui] [vida=] [corrompido=nao]`. Os tipos:
   - selvagens: veado, cabra-montes, lobo, lobo-das-neves, urso, urso-gigante, coelho, lebre-das-neves, cervo-branco, javali;
   - de criação: galinha, ovelha, vaca, cabra (num cercado novo);
@@ -187,6 +188,7 @@ Um comando por linha. Linhas em branco e linhas que começam com `#` são ignora
 - `esperar carregar`: até os pedaços pedidos chegarem.
 - `esperar ate=<condição> [max=60s]`. As condições:
   - `combate`, `orcs`, `sem-orcs`, `caido`;
+  - `cacada-persegue`, `cacada-come`, `sem-cacada`, `fera-e-orc` (uma fera e um orc se enfrentando);
   - `noite`, `dia`;
   - `evento`, `evento-depois`;
   - `dragao-voando`, `nevasca`, `seca`, `chuva`;

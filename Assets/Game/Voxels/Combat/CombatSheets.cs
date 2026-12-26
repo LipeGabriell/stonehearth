@@ -140,12 +140,32 @@ namespace Hearth.Fighting
 
         static readonly SheetShape s_body = new SheetShape("corpo", "O tamanho e o passo.")
             .Number("raio", "Quem bate nele alcança tanto a mais.", 0.4, aboveMin: true, max: 8)
+            .Number("frente", "Do meio do corpo ao focinho, em blocos: ninguém chega mais perto que isso (bichos).", 0.4, aboveMin: true, max: 8)
             .Number("passo", "Blocos por segundo, atrás de alguém.", 2.4, max: 30)
-            .Number("calmo", "Blocos por segundo, só passeando (bichos).", 1.6, max: 30);
+            .Number("calmo", "Blocos por segundo, só passeando (bichos).", 1.6, max: 30)
+            .Number("correr", "Blocos por segundo na arrancada, caçando ou fugindo (bichos). Zero: não arranca.", max: 30)
+            .Number("folego", "Quantos segundos de arrancada aguenta. Descansa quatro vezes mais devagar.", 6, aboveMin: true, max: 60);
 
         static readonly SheetShape s_ground = new SheetShape("territorio", "Para o cérebro de território.")
             .Number("raio", "Ataca quem chega a tanto do lugar dele.", 12)
-            .Number("persegue_ate", "Larga o alvo a tanto do lugar dele.", 24);
+            .Number("persegue_ate", "Larga o alvo a tanto do lugar dele.", 24)
+            .Number("feras", "Ataca o orc ou a fera inimiga que chega a tanto dele (bichos). Zero: não liga.", max: 30);
+
+        static readonly SheetShape s_preyed = new SheetShape("presa", "Para o bicho que é caçado.")
+            .Number("percebe", "Vê a fera que corre a até tantos blocos.", 8, max: 30)
+            .Number("percebe_espreita", "Vê a que se aproxima devagar a até tantos, em média (umas são mais atentas que outras).", 4, max: 30)
+            .Number("bando", "Foge junto quando outro foge a até tantos.", 6, max: 30)
+            .Number("ferida_x", "Multiplica o passo dela com metade da vida ou menos.", 0.75, aboveMin: true, max: 1);
+
+        static readonly SheetShape s_hunts = new SheetShape("caca", "Para o bicho que caça para comer: só o que a tabela de lados diz (\"caca\"), uma refeição por dia.")
+            .Number("alcance", "Procura presa a até tanto da toca.", 90, aboveMin: true, max: 200)
+            .Number("espreita", "Blocos por segundo, chegando devagar.", 1.9, aboveMin: true, max: 30)
+            .Number("bote", "Dispara quando chega a tanto dela.", 7, aboveMin: true, max: 30)
+            .Number("desiste_em", "Segundos de perseguição.", 18, aboveMin: true, max: 120)
+            .Number("descanso", "Segundos até tentar de novo.", 45, aboveMin: true, max: 600)
+            .Whole("tentativas", "Quantas perseguições por dia.", 3, min: 1, max: 20)
+            .Number("longe_de_gente", "Só escolhe presa a mais que tanto de qualquer pessoa.", 12, max: 60)
+            .Number("come_em", "Segundos comendo.", 12, aboveMin: true, max: 120);
 
         static readonly SheetShape s_trigger = new SheetShape("gatilho", "O que liga a fase.")
             .Number("vida_ate", "A vida (de 0 a 1) em que começa.", required: true, aboveMin: true, max: 1);
@@ -192,6 +212,8 @@ namespace Hearth.Fighting
             .Number("defesa", "Idem.", required: true)
             .Object("corpo", "O tamanho e o passo.", s_body)
             .Object("territorio", "Para o cérebro de território.", s_ground)
+            .Object("presa", "Só em bicho que é caçado.", s_preyed)
+            .Object("caca", "Só em bicho que caça.", s_hunts)
             .Numbers("resistencias", "Multiplica o dano de cada elemento (0.5: metade).", () => s_elements)
             .Ref("golpes", "Os golpes que tem. A lista pode ser vazia.", Strike, required: true, list: true)
             .Object("fases", "Mudanças no meio da luta (até 8).", s_phase, list: true)
@@ -440,10 +462,20 @@ namespace Hearth.Fighting
                 var b = new FighterBlob
                 {
                     Side = (byte)Ref(Side, v.Str("lado")), Nature = (Nature)Array.IndexOf(s_natures, v.Str("natureza")), Brain = CombatBrains.Of(v.Str("cerebro")),
-                    Health = v.Num("vida"), Attack = v.Num("ataque"), Defense = v.Num("defesa"), Radius = body.Num("raio"), Pace = body.Num("passo"), Calm = body.Num("calmo"), Resist = 1f,
+                    Health = v.Num("vida"), Attack = v.Num("ataque"), Defense = v.Num("defesa"), Radius = body.Num("raio"), Pace = body.Num("passo"), Calm = body.Num("calmo"), Front = body.Num("frente"), Run = body.Num("correr"), Breath = body.Num("folego"), FoesNear = ground.Num("feras"), Resist = 1f,
                     TerritoryRadius = ground.Num("raio"), ChaseTo = ground.Num("persegue_ate"), Scale = v.Num("porte"), Strikes = StrikeList(v),
                     Inherited = InheritedOf(v),
                 };
+                if (v.Has("presa"))
+                {
+                    SheetView p = v.Sub("presa");
+                    b.Prey = new PreyBlob { Sees = p.Num("percebe"), SeesStalker = p.Num("percebe_espreita"), Herd = p.Num("bando"), HurtTimes = p.Num("ferida_x") };
+                }
+                if (v.Has("caca"))
+                {
+                    SheetView h = v.Sub("caca");
+                    b.Hunt = new HuntBlob { Reach = h.Num("alcance"), Stalk = h.Num("espreita"), Pounce = h.Num("bote"), GivesUp = h.Num("desiste_em"), Rest = h.Num("descanso"), Tries = (byte)h.Int("tentativas"), KeepsFrom = h.Num("longe_de_gente"), Eats = h.Num("come_em") };
+                }
                 foreach (KeyValuePair<string, SheetNode> r in v.Pairs("resistencias")) b.Resist[Array.IndexOf(s_elements, r.Key)] = (float)r.Value.Number;
                 b.Phases.Start = (ushort)phases.Count;
                 foreach (SheetView p in v.List("fases"))
