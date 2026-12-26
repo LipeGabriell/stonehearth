@@ -460,6 +460,15 @@ namespace Hearth.Client
         {
             VisualElement linha = LinhaGuia(icone ?? new VisualElement(), nome, nota, corNota ?? CremeSuave, direita, espaco);
             linha.style.minHeight = 38;
+            // Num quadro, o nome e a nota quebram em vez de sair cortados.
+            foreach (VisualElement parte in linha.Children())
+                if (parte != icone && parte != direita)
+                    foreach (VisualElement l in parte.Children())
+                    {
+                        l.style.whiteSpace = WhiteSpace.Normal;
+                        l.style.overflow = Overflow.Visible;
+                        l.style.flexShrink = 0;
+                    }
             return linha;
         }
 

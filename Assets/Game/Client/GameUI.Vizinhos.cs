@@ -142,8 +142,8 @@ namespace Hearth.Client
 
             VisualElement about = Cozy.Quadro(t.Name.ToString(), Cozy.Familia.Vizinhos, $"{t.Population} moradores");
             about.name = "vila-ficha";
-            about.Add(Cozy.Entrada(Cozy.Icone("tower", 32f), t.Description.ToString(), $"{Capital(DirectionName(t.Location - banner))}, a {distance} {(distance == 1 ? "região" : "regiões")}",
-                Cozy.Txt(Trade.Mood(t), 16f, t.Relation >= 0 ? Cozy.Ganho : Cozy.Falta)));
+            about.Add(Cozy.Entrada(Cozy.Icone("tower", 32f), Capital(t.Description.ToString()), $"{Capital(DirectionName(t.Location - banner))}, a {distance} {(distance == 1 ? "região" : "regiões")}",
+                Cozy.Txt(Capital(Trade.Mood(t)), 16f, t.Relation >= 0 ? Cozy.Ganho : Cozy.Falta)));
             VisualElement bar = Cozy.Medida((t.Relation + 1f) * 0.5f, t.Relation >= 0 ? Cozy.MedidaMel : Cozy.Falta);
             bar.style.marginTop = bar.style.marginBottom = 5;
             bar.tooltip = "Sobe com negócios e pedidos atendidos; cai um pouco quando um pedido fica sem resposta.";

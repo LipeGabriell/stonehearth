@@ -923,16 +923,6 @@ namespace Hearth.Client
                 message.Quiet = true; // o alerta sob o relógio já o mostra: não vira também cartão à esquerda
                 log = Em.GetBuffer<ColonyMessage>(colony);
                 log[i] = message;
-                // The stack under the clock keeps it (one entry per message): a click opens it again,
-                // without pausing; the pause and the card's choices are the same as before.
-                ColonyMessage kept = message;
-                Alertar($"perigo-{message.Time:0.##}-{message.Who}", "aviso", message.Text.ToString(), true,
-                    message.Time + WorldTime.DayLength / 4.0, () =>
-                    {
-                        _dangerCard?.RemoveFromHierarchy();
-                        float now = Em.GetComponentData<ColonyClock>(Colony.Ensure(Em)).TimeScale;
-                        ShowDangerCard(kept, now > 0f ? now : 1f);
-                    });
                 return;
             }
         }
@@ -984,6 +974,20 @@ namespace Hearth.Client
             }
             actions.Add(Cozy.Button("Continuar", () => SetSpeed(resume), Cozy.CreamDark, 12));
             card.Add(actions);
+            // The stack under the clock keeps it once the card is gone (never both at once): a click
+            // opens it again, without pausing; the card's choices are the same as before.
+            string key = $"perigo-{message.Time:0.##}-{message.Who}";
+            TirarAlerta(key);
+            card.RegisterCallback<DetachFromPanelEvent>(_ => _hud.schedule.Execute(() =>
+            {
+                if (_dangerCard != card && _dangerCard?.panel != null) return; // aberto de novo
+                Alertar(key, "aviso", message.Text.ToString(), true, message.Time + WorldTime.DayLength / 4.0, () =>
+                {
+                    float now = Em.GetComponentData<ColonyClock>(Colony.Ensure(Em)).TimeScale;
+                    _dangerCard?.RemoveFromHierarchy();
+                    ShowDangerCard(message, now > 0f ? now : 1f);
+                });
+            }));
             _hud.Add(card);
         }
 

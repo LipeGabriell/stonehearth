@@ -123,7 +123,12 @@ namespace Hearth.Voxels.Tests
             yield return Shot("cidade-governo-escolher-1600", wrong, scrolls: true);
             foreach (string g in new[] { "reinado", "republica", "federacao", "conselho" })
             {
+                // Cada um escolhido do zero (a reforma só vale depois de 30 dias).
+                ColonyPaths none = TownPaths.Of(_em);
+                none.Government = TownGovernment.None;
+                TownPaths.Set(_em, none);
                 Bench("governo tipo=" + g);
+                Call("RenderWindow");
                 yield return Frames(4);
                 yield return Shot($"cidade-governo-{g}-1600", wrong, scrolls: true);
             }
@@ -191,14 +196,23 @@ namespace Hearth.Voxels.Tests
             const string attack = "Orcs atacam o portão leste!";
             ColonyLog.Attack(_em, attack, banner);
             yield return Frames(12);
-            int left = 0, right = 0;
-            notices.Query<Label>().ForEach(l => { if (l.text == attack) left++; });
-            alerts.Query<Label>().ForEach(l => { if (l.text == attack) right++; });
-            Assert.AreEqual(1, right, "o ataque está no alerta sob o relógio");
-            Assert.AreEqual(0, left, "e não vira também um cartão à esquerda");
+            int Times(VisualElement where)
+            {
+                int n = 0;
+                where?.Query<Label>().ForEach(l => { if (l.text == attack) n++; });
+                return n;
+            }
+            VisualElement danger = Get<VisualElement>("_dangerCard");
+            Assert.AreEqual(1, Times(danger), "o ataque para o jogo com o cartão do meio");
+            Assert.AreEqual(0, Times(alerts), "com ele aberto, o alerta não repete");
+            Assert.AreEqual(0, Times(notices), "nem a coluna da esquerda");
             yield return Capture("hud-ataque-um-lugar-so");
-            Get<VisualElement>("_dangerCard")?.RemoveFromHierarchy();
+            danger.RemoveFromHierarchy();
             Call("SetSpeed", 0f);
+            yield return Frames(12);
+            Assert.AreEqual(1, Times(alerts), "fechado o cartão, o ataque fica no alerta sob o relógio");
+            Assert.AreEqual(0, Times(notices), "e não vira também um cartão à esquerda");
+            yield return Capture("hud-ataque-alerta");
 
             GameUI.Instance.SelectTab("Geral");
             yield return Frames(20);

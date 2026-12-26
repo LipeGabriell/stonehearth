@@ -109,7 +109,8 @@ namespace Hearth.Client
                 }, Cozy.BotaoTipo.Escolhido, altura: 38f, ligado: any && carrier != Entity.Null);
                 go.name = "proposta-enviar";
                 send.Add(go);
-                into.Add(send);
+                send.style.flexGrow = 1; // no pé da janela: fica à vista com a lista rolada
+                Foot(send);
                 if (TownRaids.Of(em, town, out TownRaid raid) && !raid.HelpSent)
                 {
                     VisualElement help = Cozy.Placa();
@@ -248,6 +249,7 @@ namespace Hearth.Client
                 Item it = item;
                 int n = count;
                 Button give = Cozy.BotaoGuia("Enviar", () => { if (!Trade.SendGift(Em, town, it, n, out string why)) Say(why); RenderWindow(); }, altura: 32f, tamanho: 15f, ligado: !t.OnRoad && have >= count);
+                give.tooltip = "Vai de carroça.";
                 give.name = $"presente-{item}-{count}";
                 var right = Cozy.Row(0);
                 right.style.marginBottom = 0;
@@ -255,7 +257,7 @@ namespace Hearth.Client
                 part.style.marginRight = 10;
                 right.Add(part);
                 right.Add(give);
-                card.Add(Cozy.Entrada(Cozy.ItemIcon(item, 32f), "Presente: " + ItemCatalog.CountName(item, count), $"De carroça · relação +{Diplomacy.GiftGain(worth, d.Temper).ToString("0.00", PtBr)}", right, espaco: 3f));
+                card.Add(Cozy.Entrada(Cozy.ItemIcon(item, 32f), "Presente: " + ItemCatalog.CountName(item, count), $"Relação +{Diplomacy.GiftGain(worth, d.Temper).ToString("0.00", PtBr)}", right, espaco: 3f));
             }
         }
 

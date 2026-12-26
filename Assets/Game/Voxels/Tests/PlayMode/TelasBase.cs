@@ -236,7 +236,9 @@ namespace Hearth.Voxels.Tests
         protected IEnumerator Shot(string name, List<string> wrong, bool scrolls = false)
         {
             yield return Frames(6);
+            int before = wrong.Count;
             NothingCut(name, wrong, scrolls);
+            for (int i = before; i < wrong.Count; i++) Debug.Log("[telas] " + wrong[i]);
             yield return Capture(name);
         }
     }

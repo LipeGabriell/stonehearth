@@ -41,7 +41,7 @@ namespace Hearth.Client
             var right = new VisualElement();
             right.style.flexShrink = 1;
             right.style.maxWidth = Length.Percent(62);
-            Label v = Cozy.Txt(value, 16f, valueColour ?? Cozy.Creme, wrap: true);
+            Label v = Cozy.Txt(Capital(value), 16f, valueColour ?? Cozy.Creme, wrap: true);
             v.style.unityTextAlign = TextAnchor.MiddleRight;
             right.Add(v);
             VisualElement line = Cozy.Entrada(icon != null ? Cozy.IconeOu(icon, Color.white, 30f) : null, label, null, right, espaco: 3f);
@@ -569,7 +569,7 @@ namespace Hearth.Client
             cards.style.flexWrap = Wrap.Wrap;
             cards.style.alignItems = Align.FlexStart;
             Add(cards);
-            float height = TownHeight(78f + 46f + 60f);
+            float height = TownHeight(78f + 46f + 72f);
             void Fill()
             {
                 cards.Clear();

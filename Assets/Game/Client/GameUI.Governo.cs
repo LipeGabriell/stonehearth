@@ -200,13 +200,13 @@ namespace Hearth.Client
 
             ColonyGovernment g = Governance.Of(em);
             VisualElement box = Section($"Governo · {TownGovernments.Name(government)}", TownGovernments.Action(government));
-            box.Add(Line("Multiplicador", TownGovernments.Effect(government)));
+            box.Add(Line("Efeito", TownGovernments.Effect(government)));
             box.Add(Line(TownGovernments.Action(government), TownGovernments.ActionDetail(government), Cozy.CremeSuave));
             Entity ruler = Governance.Ruler(em);
             string rulerProblem = Governance.RulerProblem(em);
             box.Add(Line("Governante", ruler != Entity.Null && em.Exists(ruler) ? em.GetComponentData<Hearth.Village.Villager>(ruler).Name.ToString() + (rulerProblem != null ? " · " + rulerProblem : "") : rulerProblem ?? "—",
                 rulerProblem == null ? Cozy.Creme : Cozy.Telha));
-            if (now < g.UnrestUntil) box.Add(Line("Tempos incertos", $"{Days(g.UnrestUntil - now)} · humor {GovernmentRules.UnrestMood} · sem ação de governo", Cozy.Telha));
+            if (now < g.UnrestUntil) box.Add(Line("Tempos incertos", $"{Days(g.UnrestUntil - now)} · ânimo {GovernmentRules.UnrestMood} · sem ação de governo", Cozy.Telha));
 
             switch (government)
             {
