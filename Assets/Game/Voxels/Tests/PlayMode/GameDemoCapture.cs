@@ -1159,8 +1159,13 @@ namespace Hearth.Voxels.Tests
             render.Invoke(GameUI.Instance, null);
             render.Invoke(GameUI.Instance, null);
             for (int i = 0; i < 5; i++) yield return null;
-            // A janela pode ter sido refeita na captura: as linhas de agora.
-            rows = root.Query<Button>().Where(b => b.tooltip == "Localizar na vila").ToList();
+            // A janela se refaz sozinha de tempos em tempos: as linhas de agora, já medidas (no quadro em que nascem, o tamanho é NaN).
+            for (int i = 0; i < 30; i++)
+            {
+                rows = root.Query<Button>().Where(b => b.tooltip == "Localizar na vila").ToList();
+                if (rows.Count > 0 && rows[rows.Count - 1].worldBound.height > 0f) break;
+                yield return null;
+            }
             Rect view = body.contentViewport.worldBound, last = rows[rows.Count - 1].worldBound;
             Assert.IsTrue(last.yMin >= view.yMin && last.yMax <= view.yMax, $"a rolagem chega ao último: linha {last}, janela {view}");
             yield return Capture("moradores-100-fim.png");
