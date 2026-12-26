@@ -865,6 +865,22 @@ namespace Hearth.Voxels.Construction
         {
             string name = Name(item).ToLowerInvariant();
             if (count == 1) return name;
+            // "espadas de ferro", "arcos de caça": só o que vem antes do "de" vai para o plural.
+            string rest = "";
+            foreach (string of in new[] { " de ", " do ", " da " })
+            {
+                int at = name.IndexOf(of, System.StringComparison.Ordinal);
+                if (at <= 0) continue;
+                rest = name.Substring(at) + rest;
+                name = name.Substring(0, at);
+            }
+            string[] words = name.Split(' '); // "vasos pintados"
+            for (int i = 0; i < words.Length; i++) words[i] = PluralWord(words[i]);
+            return string.Join(" ", words) + rest;
+        }
+
+        static string PluralWord(string name)
+        {
             if (name.EndsWith("ão")) return name.Substring(0, name.Length - 2) + "ões";
             if (name.EndsWith("el")) return name.Substring(0, name.Length - 2) + "éis";
             if (name.EndsWith("ol")) return name.Substring(0, name.Length - 2) + "óis";
@@ -873,6 +889,16 @@ namespace Hearth.Voxels.Construction
             if (name.EndsWith("m")) return name.Substring(0, name.Length - 1) + "ns";
             if (name.EndsWith("r") || name.EndsWith("z")) return name + "es";
             return name.EndsWith("s") ? name : name + "s";
+        }
+
+        /// <summary>O nome no plural, sem a quantidade ("barras de ferro"), para um cabeçalho de lista.</summary>
+        public static string Plural(Item item)
+        {
+            string two = CountName(item, 2);
+            if (two.StartsWith("2 ")) two = two.Substring(2);
+            // O que se conta em unidades, porções ou potes fica com o nome do item ("Linho", "Mel").
+            string name = Name(item).ToLowerInvariant();
+            return string.CompareOrdinal(two, 0, name, 0, 3) == 0 ? two : name;
         }
 
         /// <summary>Colour of the crate or bundle that shows the item in the world and in the interface.</summary>

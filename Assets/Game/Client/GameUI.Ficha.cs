@@ -608,6 +608,19 @@ namespace Hearth.Client
 
         // ------------------------------------------------------------------ the trade
 
+        /// <summary>Um nome comprido ("Colocar bancada do artesão de pedra") quebra em duas linhas dentro do botão.</summary>
+        static void WrapButton(Button b)
+        {
+            Label l = b.Q<Label>();
+            if (l == null) return;
+            b.style.height = StyleKeyword.Auto;
+            b.style.minHeight = 36;
+            b.style.paddingTop = b.style.paddingBottom = 4;
+            l.style.whiteSpace = WhiteSpace.Normal;
+            l.style.flexShrink = 1;
+            l.style.unityTextAlign = TextAnchor.MiddleCenter;
+        }
+
         VisualElement SheetTrade(EntityManager em, Entity v, in Villager villager)
         {
             var column = Cozy.Column();
@@ -618,10 +631,12 @@ namespace Hearth.Client
             var now = Cozy.Row(0);
             now.style.alignItems = Align.FlexStart;
             now.style.marginBottom = 0;
-            VisualElement tile = Cozy.Tile(96f, 74f, null, chosen: true); // o ícone, o ofício e o nível, inteiros
+            VisualElement tile = Cozy.Tile(116f, 0f, null, chosen: true); // a altura é a do ícone, do ofício e do nível, inteiros
+            tile.name = "ficha-oficio";
             tile.Add(Cozy.ProfessionIcon(villager.Profession, 28f));
             tile[tile.childCount - 1].style.marginRight = 0;
-            Label job = Cozy.Txt(Professions.Name(villager.Profession), 12f);
+            Label job = Cozy.Txt(Professions.Name(villager.Profession), 12f, wrap: true);
+            job.style.unityTextAlign = TextAnchor.MiddleCenter;
             job.style.marginTop = 2;
             tile.Add(job);
             tile.Add(Cozy.Txt(Capital(Professions.LevelName(villager.Experience)), 11f, Cozy.CremeSuave));
@@ -629,6 +644,9 @@ namespace Hearth.Client
             now.Add(tile);
             var side = Cozy.Column();
             side.style.flexGrow = 1;
+            side.style.flexShrink = 1;
+            side.style.flexBasis = 0;
+            side.style.minWidth = 0;
             Button change = Cozy.Btn("Trocar de ofício ▼", () => { _jobGrid = !_jobGrid; _jobPick = Em.Exists(self) ? Em.GetComponentData<Villager>(self).Profession : Profession.Worker; RenderWindow(); });
             change.style.marginBottom = 6;
             side.Add(change);
@@ -644,6 +662,7 @@ namespace Hearth.Client
                     bool own = em.GetComponentData<MechanicalPart>(bench).OwnerId > 0;
                     var open = Cozy.Btn(stationName + (own ? " · Pessoal" : " · Livre"), () => OpenWorkshop(bench));
                     open.style.marginBottom = 6;
+                    WrapButton(open);
                     side.Add(open);
                     continue;
                 }
@@ -657,6 +676,7 @@ namespace Hearth.Client
                     ToolController.Instance.SetTool(Tool.Place);
                 });
                 shop.style.marginBottom = 6;
+                WrapButton(shop);
                 side.Add(shop);
             }
             ProfessionRequest request = em.GetComponentData<ProfessionRequest>(v);
