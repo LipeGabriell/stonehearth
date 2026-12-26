@@ -208,6 +208,7 @@ namespace Hearth.Voxels.Tests
             Assert.AreEqual(PatrolState.Chasing, PartyNow.State, "um morador sozinho");
             float brought = CallHome();
             Assert.GreaterOrEqual(brought, CampRules.AlertPerSighting - 0.1f, "conta ao voltar para casa, na estrada");
+            _w.Tick(2); // a saída acaba no quadro seguinte ao do último que chegou
             Assert.AreEqual(PatrolState.Home, PartyNow.State);
             Assert.AreEqual(0, _w.CountAnchors(AnchorKind.Patrol), "o chão da ronda é solto");
         }
