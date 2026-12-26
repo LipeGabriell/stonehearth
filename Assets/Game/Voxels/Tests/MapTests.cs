@@ -164,8 +164,9 @@ namespace Hearth.Voxels.Tests
             Until(() => _paint.Painted(ColumnOf(far)), 600, "the camera went there: painted");
 
             // Uma obra à vista muda a pintura; a pintura não refaz nada sem motivo.
-            Until(() => _paint.Waiting == 0, 600, "the queue ends");
-            int version = _paint.Version;
+            // Quieto: o que a câmera pediu acabou de carregar e de desenhar (a pintura vem atrás).
+            int version = _paint.Version, quiet = 0;
+            Until(() => { quiet = _paint.Version == version && _paint.Waiting == 0 ? quiet + 1 : 0; version = _paint.Version; return quiet > 40; }, 2000, "all loaded, the queue ends");
             Tick(20);
             Assert.AreEqual(version, _paint.Version, "nothing changed: nothing painted");
             int2 cell = far.xz / MapRules.PaintCell * MapRules.PaintCell + MapRules.PaintCell / 2;
@@ -409,6 +410,9 @@ namespace Hearth.Voxels.Tests
 
             Entity cart = Hearth.Village.Carts.Make(Em, Hearth.Village.Carts.ParkingSpot(Em));
             int before = Bread(out string stood);
+            var diary = new System.Text.StringBuilder();
+            foreach (ColonyMessage m in Em.GetBuffer<ColonyMessage>(Home)) diary.Append(m.Text.ToString()).Append(" / ");
+            Debug.Log($"[Medida] EXTRA-4: antes do presente: {stood}; diário: {diary}");
             Assert.IsTrue(Trade.SendGift(Em, town, Item.Bread, 6, out why), why);
             Assert.AreEqual(before - 6, Bread(out string left), $"six in the cart ({stood} -> {left})");
             g = Em.GetComponentData<Cart>(cart).Group;
