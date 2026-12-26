@@ -374,6 +374,8 @@ namespace Hearth.Client
             public bool Perigo;
             public double Ate;
             public System.Action Abrir;
+            /// <summary>O botão do alerta (null: o clique na linha faz tudo) e o texto inteiro, sem corte.</summary>
+            public string Botao;
         }
 
         VisualElement _alertas;
@@ -388,9 +390,11 @@ namespace Hearth.Client
         /// duas vezes (só renova). O alerta sai quando o tempo do jogo passa de <paramref name="ate"/>
         /// ou com <see cref="TirarAlerta"/>. Não pausa nem decide nada: quem pausa é quem o mostra.
         /// </summary>
-        public void Alertar(string chave, string icone, string titulo, bool perigo, double ate, System.Action abrir)
+        /// <param name="botao">O que o clique faz, escrito num botão ao pé do alerta (a linha ganha altura e o
+        /// texto não é cortado).</param>
+        public void Alertar(string chave, string icone, string titulo, bool perigo, double ate, System.Action abrir, string botao = null)
         {
-            var novo = new Alerta { Chave = chave, Icone = icone, Titulo = titulo, Perigo = perigo, Ate = ate, Abrir = abrir };
+            var novo = new Alerta { Chave = chave, Icone = icone, Titulo = titulo, Perigo = perigo, Ate = ate, Abrir = abrir, Botao = botao };
             int i = _listaAlertas.FindIndex(a => a.Chave == chave);
             if (i >= 0) _listaAlertas[i] = novo;
             else
@@ -439,6 +443,26 @@ namespace Hearth.Client
                 t.style.overflow = Overflow.Hidden;
                 t.style.textOverflow = TextOverflow.Ellipsis;
                 t.pickingMode = PickingMode.Ignore;
+                if (a.Botao != null)
+                {
+                    t.style.whiteSpace = WhiteSpace.Normal;
+                    t.style.textOverflow = TextOverflow.Clip;
+                    var corpo = Cozy.Column();
+                    corpo.style.flexGrow = 1;
+                    corpo.style.flexShrink = 1;
+                    corpo.Add(t);
+                    Button botao = Cozy.Btn(a.Botao, () => alerta.Abrir?.Invoke(), Cozy.BtnKind.Primary, small: true);
+                    botao.name = "alerta-botao-" + a.Chave;
+                    botao.style.alignSelf = Align.FlexStart;
+                    botao.style.marginLeft = 8;
+                    botao.style.marginTop = 6;
+                    botao.RegisterCallback<ClickEvent>(e => e.StopPropagation());
+                    corpo.Add(botao);
+                    linha.Add(corpo);
+                    _alertas.Add(linha);
+                    linha.RegisterCallback<ClickEvent>(_ => { Sounds.Ui("open", 0.3f); alerta.Abrir?.Invoke(); });
+                    continue;
+                }
                 linha.Add(t);
                 linha.Add(Cozy.Txt("›", 18f, Cozy.Mel));
                 linha.tooltip = a.Titulo + "\nClique para reabrir.";

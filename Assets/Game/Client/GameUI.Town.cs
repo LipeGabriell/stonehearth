@@ -81,10 +81,55 @@ namespace Hearth.Client
 
         // ------------------------------------------------------------------ geral
 
+        /// <summary>Com a câmera numa cidade satélite, a janela mostra a satélite; o botão troca para a capital.</summary>
+        bool _capitalView;
+
+        /// <summary>A aba Geral de um posto ou de uma cidade satélite: o nome, os números de lá e a ficha
+        /// dela (o prefeito, a diretriz, os lotes; num posto, a carta de cidade).</summary>
+        void PlaceOverview(Entity place)
+        {
+            EntityManager em = Em;
+            ColonyStock stock = Settlements.Stock(em, place);
+            CountPeople(out int people, out float mood, place);
+            Entity post = Outposts.OfPlace(em, place);
+            bool city = post != Entity.Null && Cities.IsCity(em, post);
+            var banner = Cozy.Row(0);
+            banner.style.alignItems = Align.Center;
+            banner.style.backgroundColor = Cozy.Moldura;
+            banner.style.flexWrap = Wrap.Wrap;
+            Cozy.Border(banner, Cozy.Barra, 2f, 6f);
+            banner.style.paddingLeft = banner.style.paddingRight = 12;
+            banner.style.paddingTop = banner.style.paddingBottom = 10;
+            banner.style.marginBottom = 8;
+            banner.Add(Cozy.Icon("icons/flag", Cozy.Mel, 34f));
+            var who = Cozy.Column();
+            who.style.marginLeft = 10;
+            who.style.flexGrow = 1;
+            who.Add(Cozy.Heading(Settlements.Name(em, place), 23f));
+            who.Add(Cozy.Txt((city ? "Cidade de " : "Posto de ") + Settlements.Name(em, Settlements.Village(em)), 12f, Cozy.Creme));
+            banner.Add(who);
+            banner.Add(StatTile("icons/people", Cozy.Wood, people.ToString(), "moradores"));
+            banner.Add(StatTile(MoodIcon(MoodLevels.Of(mood)), MoodColor(MoodLevels.Of(mood)), people > 0 ? MoodLevels.Name(MoodLevels.Of(mood)) : "–", "ânimo"));
+            banner.Add(StatTile("icons/apple", Cozy.Terracotta, stock.Food.ToString(), "comida"));
+            Add(banner);
+            if (post != Entity.Null)
+            {
+                _outpostSelected = post;
+                CityStrip(post);
+            }
+            var actions = Cozy.Row(8);
+            actions.style.marginTop = 12;
+            if (post != Entity.Null) actions.Add(Cozy.Btn("Abrir em Postos", () => { _outpostSelected = post; OpenWindow("postos"); }, Cozy.BtnKind.Secondary, "icons/flag"));
+            actions.Add(Cozy.Btn("Ver " + Settlements.Name(em, Settlements.Village(em)), () => { _capitalView = true; RenderWindow(); }, Cozy.BtnKind.Secondary, "icons/church"));
+            Add(actions);
+        }
+
         void OverviewTab()
         {
             EntityManager em = Em;
             Entity colony = Colony.Ensure(em);
+            Entity watched = Settlements.Watched(em);
+            if (watched != colony && !_capitalView) { PlaceOverview(watched); return; }
             ColonyStock stock = em.GetComponentData<ColonyStock>(colony);
             CountPeople(out int people, out float mood);
             TownScore score = TownScore.Compute(em);
@@ -130,6 +175,7 @@ namespace Hearth.Client
                 VisualElement herald = Section("Escolha um rumo para a vila");
                 var cards = Cozy.Row(6);
                 cards.style.flexWrap = Wrap.Wrap;
+                cards.style.alignItems = Align.Stretch;
                 cards.style.marginTop = 6;
                 for (int p = 0; p < TownPaths.Count; p++)
                 {
@@ -145,6 +191,7 @@ namespace Hearth.Client
                 VisualElement choose = Section("Postura da vila", "Escolha definitiva");
                 var cards = Cozy.Row(6);
                 cards.style.flexWrap = Wrap.Wrap;
+                cards.style.alignItems = Align.Stretch;
                 cards.style.marginTop = 6;
                 for (int s = 1; s <= TownStances.Count; s++)
                 {
@@ -331,6 +378,8 @@ namespace Hearth.Client
         {
             var card = Cozy.Column();
             card.style.width = 210;
+            card.style.marginRight = 6;
+            card.style.marginBottom = 6;
             card.style.backgroundColor = Cozy.Fundo;
             Cozy.Border(card, Cozy.MadeiraClara, 2f);
             card.style.paddingLeft = card.style.paddingRight = 8;
@@ -345,6 +394,7 @@ namespace Hearth.Client
                 c.style.whiteSpace = WhiteSpace.Normal;
                 card.Add(c);
             }
+            card.Add(Cozy.Grow()); // os cartões de uma linha têm a mesma altura, com o botão embaixo
             Button pick = Cozy.Button("Escolher", choose, Cozy.Honey, 11f);
             pick.style.marginTop = 4;
             card.Add(pick);
@@ -377,7 +427,8 @@ namespace Hearth.Client
         /// items as slots with their count; a pin puts one by the clock.</summary>
         void StockTab()
         {
-            ColonyStock stock = Em.GetComponentData<ColonyStock>(Colony.Ensure(Em));
+            // O estoque do lugar que a janela mostra (o da satélite, com a câmera nela).
+            ColonyStock stock = Settlements.Stock(Em, _capitalView ? Settlements.Village(Em) : Settlements.Watched(Em));
             var (row, left, right) = Columns(0.32f);
             for (int c = 0; c < StockCats.Length; c++)
             {

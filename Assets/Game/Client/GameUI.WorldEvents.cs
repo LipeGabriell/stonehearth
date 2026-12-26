@@ -18,7 +18,7 @@ namespace Hearth.Client
     {
         VisualElement _eventSheet;
         ScrollView _eventBody;
-        float _eventTimer;
+        float _eventAt;
         /// <summary>Os alertas dos eventos na pilha agora (chave → título mostrado).</summary>
         readonly Dictionary<string, string> _eventAlerts = new Dictionary<string, string>();
         readonly List<string> _eventGone = new List<string>();
@@ -27,9 +27,8 @@ namespace Hearth.Client
         /// <summary>Os alertas dos eventos (meio segundo de intervalo): um por chave, só renova quando o título muda.</summary>
         void RefreshWorldEventLine()
         {
-            _eventTimer -= Time.unscaledDeltaTime;
-            if (_eventTimer > 0f) return;
-            _eventTimer = 0.5f;
+            if (Time.unscaledTime < _eventAt && _eventAt <= Time.unscaledTime + 1f) return;
+            _eventAt = Time.unscaledTime + 0.35f; // relógio de parede: o HUD não é refeito a cada quadro
             EntityManager em = Em;
             double now = em.GetComponentData<WorldTime>(Hearth.Voxels.Construction.Colony.Ensure(em)).Seconds;
             _eventWanted.Clear();
@@ -148,9 +147,10 @@ namespace Hearth.Client
             small(row, "pular fase", () =>
             {
                 EntityManager em = Em;
-                WorldEventState s = WorldEvents.Of(em);
                 double now = em.GetComponentData<WorldTime>(Hearth.Voxels.Construction.Colony.Ensure(em)).Seconds;
-                if (s.Phase == WorldEventPhase.Signs) { s.EventAt = now; WorldEvents.Set(em, s); }
+                if (WorldEvents.Of(em).Phase == WorldEventPhase.Idle) { ColonyLog.Post(em, "Nenhum evento em curso.", MessageKind.Info); return; }
+                WorldEvents.SkipPhase(em, now);
+                DayNight.Snap();
             });
         }
     }

@@ -239,9 +239,43 @@ namespace Hearth.Client
             if (world == null) return false;
             using var query = world.EntityManager.CreateEntityQuery(typeof(VoxelWorldConfig), typeof(WorldMapData));
             if (query.IsEmpty) return false;
-            TerrainContext ctx = VoxelWorldBootstrap.TerrainContextOf(world.EntityManager);
-            height = TerrainGenerator.SurfaceHeight((int)math.floor(at.x), (int)math.floor(at.z), ctx) + 1f;
+            height = GroundHeight(world.EntityManager, (int2)math.floor(new float2(at.x, at.z))) + 1f;
             return true;
+        }
+
+        static int2 s_groundCell = new int2(int.MinValue);
+        static int s_ground;
+        static float s_groundAt;
+        static ulong s_groundWorld;
+
+        /// <summary>
+        /// O topo do chão natural de uma coluna: o do mundo carregado (com o que foi cavado ou aterrado),
+        /// o mais alto entre ela e quatro vizinhas para um poço não puxar a vista para dentro; sem nada
+        /// carregado, o da coluna do gerador, que já tem o cone do vulcão, o maciço e o pântano.
+        /// </summary>
+        public static int GroundHeight(EntityManager em, int2 cell)
+        {
+            if (cell.Equals(s_groundCell) && Time.unscaledTime - s_groundAt < 0.25f && s_groundWorld == em.World.SequenceNumber && Time.unscaledTime >= s_groundAt) return s_ground;
+            int made = TerrainGenerator.Column(cell.x, cell.y, VoxelWorldBootstrap.TerrainContextOf(em)).Surface;
+            int best = int.MinValue;
+            VoxelReader reader = VoxelReader.Create(em);
+            for (int k = 0; k < 5; k++)
+            {
+                int2 c = cell + (k == 0 ? int2.zero : k == 1 ? new int2(2, 0) : k == 2 ? new int2(-2, 0) : k == 3 ? new int2(0, 2) : new int2(0, -2));
+                for (int y = made + 24; y >= made - 40; y--)
+                {
+                    var v = new int3(c.x, y, c.y);
+                    if (!reader.IsLoaded(v) || !Exploration.IsNaturalGround(reader.Block(v))) continue;
+                    // Uma vizinha muito mais alta é a beira de um paredão, não o chão daqui.
+                    if (k == 0 || y <= made + 4) best = math.max(best, y);
+                    break;
+                }
+            }
+            s_groundCell = cell;
+            s_groundAt = Time.unscaledTime;
+            s_groundWorld = em.World.SequenceNumber;
+            s_ground = best == int.MinValue ? made : best;
+            return s_ground;
         }
     }
 }

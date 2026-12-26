@@ -251,6 +251,49 @@ namespace Hearth.Client
             }
         }
 
+        /// <summary>Fumaça de vulcão: escura embaixo, cinza no alto.</summary>
+        public static readonly Color[] AshSteps = { Hex(0x2C2828), Hex(0x3A3535), Hex(0x4C4643), Hex(0x645E5A), Hex(0x7E7873) };
+
+        /// <summary>
+        /// Uma coluna de fumaça grande, em cubos de vários blocos, para ser vista de longe: sobe de um
+        /// chão de width blocos até height, abre e deriva com o vento. place muda cada cubo de lugar e de
+        /// tamanho (null: como está), para desenhar perto o que fica além da névoa da borda.
+        /// </summary>
+        public static void Plume(Vector3 foot, float t, int seed, float width, float height, int puffs, float size, System.Func<Vector3, float, (Vector3, float)> place = null)
+        {
+            for (int i = 0; i < puffs; i++)
+            {
+                float period = 15f + 7f * Hash(seed, i);
+                float life = Life(t, seed, i, period, out int turn);
+                float a = Hash(seed + i, turn) - 0.5f, b = Hash(seed - i, turn + 4) - 0.5f, c = Hash(seed + 3 * i, turn + 9);
+                float climb = 1f - (1f - life) * (1f - life); // sai depressa e vai parando
+                float spread = width * (0.7f + 1.5f * climb);
+                Vector2 wind = Wind.Direction * (climb * climb * height * (0.12f + 0.3f * Wind.Strength));
+                Vector3 p = foot + new Vector3(a * spread + wind.x, climb * height, b * spread + wind.y);
+                float grow = Mathf.Lerp(0.55f, 1.25f, climb) * (0.7f + 0.6f * c) * (life > 0.85f ? (1f - life) / 0.15f : 1f);
+                float edge = Stepped(size * grow, size * 0.12f);
+                if (place != null) (p, edge) = place(p, edge);
+                Add(p, edge, StepOf(AshSteps, climb, c * 0.9f), false);
+            }
+        }
+
+        /// <summary>Um jato de lava em cubos acesos: sobem até height, abrem em leque e caem em volta.</summary>
+        public static void Fountain(Vector3 mouth, float t, int seed, float height, float reach, int cubes, float size, System.Func<Vector3, float, (Vector3, float)> place = null)
+        {
+            // Subida e queda: h = v²/2g, com g de 14 blocos/s².
+            const float g = 14f;
+            for (int i = 0; i < cubes; i++)
+            {
+                float top = height * (0.45f + 0.55f * Hash(seed, i * 5 + 2)), speed = Mathf.Sqrt(2f * g * top), flight = 2f * speed / g;
+                float life = Life(t, seed, i, flight, out int turn), at = life * flight;
+                float a = Hash(seed + i, turn) - 0.5f, b = Hash(seed - i, turn + 6) - 0.5f;
+                Vector3 p = mouth + new Vector3(a * 2f * reach * life, speed * at - 0.5f * g * at * at, b * 2f * reach * life);
+                float edge = Stepped(size * Mathf.Lerp(1f, 0.5f, life), size * 0.25f);
+                if (place != null) (p, edge) = place(p, edge);
+                Add(p, edge, StepOf(FlameSteps, life, 0.4f * Hash(seed + 7, turn + i)), true);
+            }
+        }
+
         /// <summary>A rare thing lying about: gold and orange squares rising round it, like a
         /// legendary item's aura.</summary>
         public static void Aura(Vector3 feet, float t, int seed, int sparks = 14)

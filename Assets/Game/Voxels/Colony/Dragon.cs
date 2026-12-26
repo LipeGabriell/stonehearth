@@ -89,6 +89,14 @@ namespace Hearth.Village
     {
         static readonly string[] s_names = { "Brasa-Velha", "Cinzaferro", "Ardência", "Fumegante", "Rubro", "Escamanegra", "Tormenta Rubra", "Fornalha" };
 
+        /// <summary>A vila já conhece a região do ninho? Antes disso ninguém é convidado a roubar um tesouro de
+        /// que nunca ouviu falar.</summary>
+        public static bool NestKnown(EntityManager em)
+        {
+            DragonData d = State(em);
+            return d.Set && Journeys.Known(em, Colony.Ensure(em), Regions.Of(d.Nest.xz));
+        }
+
         /// <summary>Tests: força a rolagem de acordar ao roubar (0..1); null, sorteia.</summary>
         public static float? ForcedRoll;
 

@@ -62,6 +62,7 @@ namespace Hearth.Village
             DebugBench.Register(F, "postura", "tipo=pacifica", "Postura: pacifica, mercante, fortaleza.", c => { ColonyPaths p = TownPaths.Of(c.Em); p.Stance = c.Pick("tipo", c.Word("tipo"), Stances); TownPaths.Set(c.Em, p); return $"Postura: {p.Stance}."; });
             DebugBench.Register(F, "caminho", "tipo=aconchego", "Soma um caminho da vila: aconchego, oficio, comercio, bastiao, expansao.", c => { TownPath t = c.Pick("tipo", c.Word("tipo"), Paths); ColonyPaths p = TownPaths.Of(c.Em); p.Chosen |= 1 << (int)t; TownPaths.Set(c.Em, p); return $"Caminho {t}."; });
             DebugBench.Register(F, "druida", "[quem=1] [forma=lobo]", "Faz do aldeão o Druida e, com forma=, muda a forma dele.", Druid);
+            DebugBench.Register(F, "estrada", "[vila=1] [para=posto1] [passando=ultimo]", "Faz pronta a estrada de carroça da vila até a vila vizinha N (ou para=lugar), com rampa em cada desnível; passando= obriga a passar por um ponto.", BenchRoad.Build);
             DebugBench.Register(F, "enviar carroca", "[vila=1]", "Manda uma carroça (com um condutor) até a vila vizinha N.", SendCart);
             DebugBench.Register(F, "enviar enviado", "[vila=1] [proposta=tratado] [quem=]", "Manda um enviado com uma proposta: tratado, alianca, aluguel, partilha, romper, mediar, contrato.", SendEnvoy);
             DebugBench.Register(F, "enviar expedicao", "[quem=] [de=norte]", "Manda o cartógrafo explorar nessa direção.", SendJourney);

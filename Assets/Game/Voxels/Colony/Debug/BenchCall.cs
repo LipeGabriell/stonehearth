@@ -268,6 +268,12 @@ namespace Hearth.Village
                         if (ev.Phase == WorldEventPhase.Idle) throw new BenchError("Nenhum evento em curso.");
                         return Ground((int2)math.round(ev.Where));
                     }
+                case "boca":
+                    {
+                        DynamicBuffer<EruptionVent> vents = Eruption.Vents(Em);
+                        if (vents.Length == 0) throw new BenchError("Nenhuma boca de erupção (evento tipo=erupcao).");
+                        return vents[math.clamp(index - 1, 0, vents.Length - 1)].Cell;
+                    }
                 case "meteoro":
                     {
                         DynamicBuffer<MeteorCrater> craters = Meteors.Craters(Em);
@@ -361,7 +367,7 @@ namespace Hearth.Village
                 if (reader.IsSolid(below) && !reader.IsSolid(p) && !Tree(reader.Block(below))) return p;
             }
             TerrainContext ctx = VoxelWorldBootstrap.TerrainContextOf(Em);
-            return new int3(xz.x, TerrainGenerator.SurfaceHeight(xz.x, xz.y, ctx) + 1, xz.y);
+            return new int3(xz.x, TerrainGenerator.Column(xz.x, xz.y, ctx).Surface + 1, xz.y); // a coluna tem o cone do vulcão
         }
 
         // --------------------------------------------------------------- entidades

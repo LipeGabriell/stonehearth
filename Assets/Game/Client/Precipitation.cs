@@ -19,7 +19,7 @@ namespace Hearth.Client
         const float Area = 96f, Height = 44f;
 
         Mesh _mesh;
-        Material _rain, _snow;
+        Material _rain, _snow, _blizzard;
         static readonly int ColorId = Shader.PropertyToID("_Color"), CenterId = Shader.PropertyToID("_Center"),
             AmountId = Shader.PropertyToID("_Amount"), WindId = Shader.PropertyToID("_Wind");
         static readonly Color RainColor = new Color(0.72f, 0.82f, 0.92f), SnowColor = new Color(0.96f, 0.97f, 1f);
@@ -41,6 +41,15 @@ namespace Hearth.Client
             _snow.SetVector("_Size", new Vector4(0.14f, 0.14f, 0.14f, 0f));
             _snow.SetFloat("_Sway", 0.6f);
             _snow.SetColor(ColorId, SnowColor);
+            // A nevasca: a neve comum e, por cima, flocos maiores e rápidos, quase de lado.
+            _blizzard = new Material(shader) { name = "Blizzard (runtime)", hideFlags = HideFlags.DontSave };
+            _blizzard.SetFloat("_Area", Area);
+            _blizzard.SetFloat("_Height", Height);
+            _blizzard.SetFloat("_Speed", 11f);
+            _blizzard.SetVector("_Size", new Vector4(0.2f, 0.16f, 0.2f, 0f));
+            _blizzard.SetFloat("_Sway", 0.9f);
+            _blizzard.SetFloat("_Near", 5f);
+            _blizzard.SetColor(ColorId, Color.white);
             _mesh = Build(Drops, 7);
         }
 
@@ -49,12 +58,13 @@ namespace Hearth.Client
             if (_mesh != null) Destroy(_mesh);
             if (_rain != null) Destroy(_rain);
             if (_snow != null) Destroy(_snow);
+            if (_blizzard != null) Destroy(_blizzard);
         }
 
         void LateUpdate()
         {
             if (_mesh == null || Camera == null) return;
-            float rain = DayNight.Rain, snow = DayNight.Snow;
+            float rain = DayNight.Rain, snow = DayNight.Snow, blizzard = DayNight.Blizzard;
             if (rain <= 0.01f && snow <= 0.01f) return;
             Vector3 focus = Camera.TryGetComponent(out CameraRig rig) ? rig.Focus : Camera.transform.position;
             // Centred a little above where the camera looks, so the drops fall past the ground there.
@@ -76,9 +86,16 @@ namespace Hearth.Client
             if (snow > 0.01f)
             {
                 _snow.SetVector(CenterId, centre);
-                _snow.SetFloat(AmountId, Mathf.Clamp01(snow) * 0.4f * GameSettings.ParticleShare);
+                _snow.SetFloat(AmountId, Mathf.Clamp01(snow) * Mathf.Lerp(0.4f, 0.7f, blizzard) * GameSettings.ParticleShare);
                 _snow.SetVector(WindId, new Vector4(Wind.Direction.x, Wind.Direction.y, 0.15f * Wind.Strength, 0f));
                 Graphics.RenderMesh(new RenderParams(_snow) { worldBounds = bounds, shadowCastingMode = ShadowCastingMode.Off, receiveShadows = false }, _mesh, 0, Matrix4x4.identity);
+            }
+            if (blizzard > 0.01f)
+            {
+                _blizzard.SetVector(CenterId, centre);
+                _blizzard.SetFloat(AmountId, Mathf.Clamp01(blizzard) * GameSettings.ParticleShare);
+                _blizzard.SetVector(WindId, new Vector4(Wind.Direction.x, Wind.Direction.y, 0.7f + 0.4f * Wind.Strength, 0f));
+                Graphics.RenderMesh(new RenderParams(_blizzard) { worldBounds = bounds, shadowCastingMode = ShadowCastingMode.Off, receiveShadows = false }, _mesh, 0, Matrix4x4.identity);
             }
         }
 

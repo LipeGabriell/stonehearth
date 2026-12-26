@@ -69,7 +69,7 @@ namespace Hearth.Client
 
         void LateUpdate()
         {
-            bool raining = false, stormy = false, snowing = false, foggy = false;
+            bool raining = false, stormy = false, snowing = false, foggy = false, blizzard = false;
             var world = World.DefaultGameObjectInjectionWorld;
             if (world != null)
             {
@@ -80,9 +80,12 @@ namespace Hearth.Client
                     Hearth.Voxels.SubchunkRenderSystem.SeasonTint = (int)query.GetSingleton<WorldTime>().Season;
                 }
                 raining = WeatherSystem.IsRaining(world.EntityManager);
+                Dry(world.EntityManager);
                 stormy = raining && WeatherSystem.IsHeavy(world.EntityManager);
                 WeatherKind kind = WeatherSystem.KindNow(world.EntityManager);
-                snowing = kind == WeatherKind.Snow;
+                snowing = kind == WeatherKind.Snow || kind == WeatherKind.Blizzard;
+                // A nevasca é do frio de base (FrostRules): fora dele, a mesma frente é neve comum.
+                blizzard = kind == WeatherKind.Blizzard && ColdAhead(world.EntityManager);
                 foggy = kind == WeatherKind.Fog;
             }
             // (Snap: the developer controls and tests change the weather at once, no easing in.)
@@ -90,13 +93,14 @@ namespace Hearth.Client
             float step = s_snap ? 1e6f : Time.deltaTime;
             s_snap = false;
             Snow = Mathf.MoveTowards(Snow, snowing ? 1f : 0f, step * 0.2f);
+            Blizzard = Mathf.MoveTowards(Blizzard, blizzard ? 1f : 0f, step * 0.2f);
             Fog = Mathf.MoveTowards(Fog, foggy ? 1f : 0f, step * 0.15f);
             // A fog day closes the view in, by distance from the eye; a clear day has none of it
             // (the edge of what is drawn fades on its own: EdgeFog). The shaders take the thicker.
-            RenderSettings.fog = Fog > 0f;
+            RenderSettings.fog = Fog > 0f || Blizzard > 0f;
             float clear = Camera != null ? Camera.farClipPlane : FogRules.WeatherClearReach;
-            RenderSettings.fogStartDistance = Mathf.Lerp(clear, FogRules.WeatherStart, Fog);
-            RenderSettings.fogEndDistance = Mathf.Lerp(clear, FogRules.WeatherEnd, Fog);
+            RenderSettings.fogStartDistance = Mathf.Min(Mathf.Lerp(clear, FogRules.WeatherStart, Fog), Mathf.Lerp(clear, FogRules.BlizzardStart, Blizzard));
+            RenderSettings.fogEndDistance = Mathf.Min(Mathf.Lerp(clear, FogRules.WeatherEnd, Fog), Mathf.Lerp(clear, FogRules.BlizzardEnd, Blizzard));
             // Rain eases in and out over a few seconds: greyer sky, softer light, drops falling.
             // A storm pours harder than a shower.
             Rain = Mathf.MoveTowards(Rain, raining ? (stormy ? 1.6f : 1f) : 0f, step * 0.25f);
@@ -133,10 +137,10 @@ namespace Hearth.Client
             Shader.SetGlobalVector(SkyTop, top.linear);
             Shader.SetGlobalVector(SkyHorizon, sky.linear);
             Shader.SetGlobalVector(SkyGlow, glow.linear);
-            Shader.SetGlobalVector(SunDir, new Vector4(sun.x, sun.y, sun.z, sun.y > -0.1f && Rain < 0.8f ? 1f : 0f));
+            Shader.SetGlobalVector(SunDir, new Vector4(sun.x, sun.y, sun.z, sun.y > -0.1f && Rain < 0.8f && Blizzard < 0.5f ? 1f : 0f));
             Shader.SetGlobalVector(MoonDir, new Vector4(moon.x, moon.y, moon.z, moon.y > -0.1f ? Mathf.Clamp01(0.35f + night) * (1f - 0.6f * Rain) : 0f));
             Shader.SetGlobalVector(SunTint, tint.linear);
-            Shader.SetGlobalFloat(NightId, night * (1f - Rain));
+            Shader.SetGlobalFloat(NightId, night * (1f - Rain) * (1f - Blizzard));
             // At night a violet glow all round the horizon and the Milky Way overhead.
             Color ring = NightRing;
             ring.a = night * 0.75f * (1f - 0.7f * Rain);
@@ -156,6 +160,9 @@ namespace Hearth.Client
             Color stormLit = Color.Lerp(StormCloudLit, StormCloudLit * 0.45f, night), stormShade = Color.Lerp(StormCloudShade, StormCloudShade * 0.5f, night);
             Clouds.Lit = Color.Lerp(Color.Lerp(Clouds.Lit, stormLit, grey), FlashLight, Flash * 0.7f);
             Clouds.Shaded = Color.Lerp(Color.Lerp(Clouds.Shaded, stormShade, grey), FlashLight * 0.8f, Flash * 0.5f);
+            // Na nevasca, a cor do céu fechado: a camada baixa cobre tudo (Clouds).
+            Clouds.Lit = Color.Lerp(Clouds.Lit, sky * 1.04f, Blizzard * 0.8f);
+            Clouds.Shaded = Color.Lerp(Clouds.Shaded, sky * 0.9f, Blizzard * 0.8f);
         }
 
         /// <summary>Toward the sun at an hour (the moon: the hour half a day on): it climbs from the
@@ -170,6 +177,48 @@ namespace Hearth.Client
 
         /// <summary>How much it is snowing and how foggy it is, 0..1 (eased).</summary>
         public static float Snow, Fog;
+        /// <summary>A nevasca sobre o frio de base, 0..1: neve grossa de lado, céu fechado, vista curta.</summary>
+        public static float Blizzard;
+        static readonly Color BlizzardSky = new Color(0.70f, 0.74f, 0.80f);
+
+        /// <summary>Quanto a vegetação está seca agora (0 a 1), e o relógio da última conta.</summary>
+        float _dry = -1f;
+        double _drySeconds;
+
+        /// <summary>Do verde à palha, pela secura: começa em 40 e é inteira em 95. A chuva de hoje já conta (a
+        /// secura só desce na virada do dia), e a mudança toda leva um quarto de dia do jogo.</summary>
+        public static float DrynessLook(in Weather w)
+        {
+            float dryness = w.Dryness;
+            if (w.WetToday == WeatherRules.Stormy || w.Kind == WeatherKind.Storm) dryness -= WeatherRules.StormDay;
+            else if (w.WetToday == WeatherRules.Rainy || w.Raining) dryness -= WeatherRules.RainDay;
+            return Mathf.InverseLerp(WeatherRules.DroughtUntil, 95f, dryness);
+        }
+
+        void Dry(EntityManager em)
+        {
+            using var q = em.CreateEntityQuery(typeof(Weather), typeof(WorldTime));
+            if (q.IsEmpty) return;
+            double now = q.GetSingleton<WorldTime>().Seconds;
+            float target = DrynessLook(q.GetSingleton<Weather>());
+            float step = (float)((now - _drySeconds) / (WorldTime.DayLength * 0.25));
+            _drySeconds = now;
+            // Mundo novo, relógio que voltou, salto de tempo ou de clima: já na cor certa.
+            _dry = _dry < 0f || step < 0f || step > 0.2f || s_snap ? target : Mathf.MoveTowards(_dry, target, step);
+            Hearth.Voxels.SubchunkRenderSystem.DroughtTint = _dry;
+            VoxArt.SetDryness(_dry);
+        }
+
+        /// <summary>Onde a câmera olha é frio de base (o bioma frio, ou acima da linha da neve)?</summary>
+        bool ColdAhead(EntityManager em)
+        {
+            Vector3 at = Camera == null ? Vector3.zero : Camera.TryGetComponent(out CameraRig rig) ? rig.Focus : Camera.transform.position;
+            if (at.y >= FrostRules.SnowLine) return true;
+            using var q = em.CreateEntityQuery(typeof(Hearth.Voxels.VoxelWorldConfig), typeof(Hearth.Voxels.WorldMapData));
+            if (q.IsEmpty) return true;
+            var ctx = Hearth.Voxels.VoxelWorldBootstrap.TerrainContextOf(em);
+            return Hearth.Voxels.TerrainGenerator.Column(Mathf.FloorToInt(at.x), Mathf.FloorToInt(at.z), ctx).Biome == Hearth.Voxels.Biome.Cold;
+        }
 
         static bool s_snap;
 
@@ -240,6 +289,8 @@ namespace Hearth.Client
 
             sky = Color.Lerp(sky, RainSky * Mathf.Lerp(0.45f, 1f, Mathf.InverseLerp(0.35f, 1.2f, intensity)), Rain * 0.6f);
             intensity *= 1f - 0.4f * Rain;
+            sky = Color.Lerp(sky, BlizzardSky * Mathf.Lerp(0.4f, 1f, Mathf.InverseLerp(0.35f, 1.1f, intensity)), Blizzard * 0.9f);
+            intensity *= 1f - 0.35f * Blizzard;
             float brightness = GameSettings.Brightness; // the player's setting
             // A storm darkens the day further; a lightning flash lights everything white for a moment.
             intensity *= 1f - 0.25f * Storm;

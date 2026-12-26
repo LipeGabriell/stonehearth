@@ -176,7 +176,7 @@ namespace Hearth.Client
                 }
             }
             DragonData d = Dragon.State(em);
-            if (d.Set && Dragon.Treasure(em).Pieces > 0 && !FireMage.Is(em, v))
+            if (d.Set && Dragon.NestKnown(em) && Dragon.Treasure(em).Pieces > 0 && !FireMage.Is(em, v))
             {
                 any = true;
                 string risk = d.Alive && d.State == DragonState.Sleeping ? $"; {DragonRules.WakeChance * 100f:0}% de acordá-lo" : "";

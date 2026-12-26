@@ -771,6 +771,8 @@ namespace Hearth.Village
         public MessageKind Kind;
         public bool HasAt;
         public bool PauseOnArrival;
+        /// <summary>Só no diário: a tela já mostra isto de outro jeito (um alerta com botão).</summary>
+        public bool Quiet;
         public int3 At;
         /// <summary>Villager.Id of who it is about; 0 for nobody (ids are saved, entities are not).</summary>
         public int Who;
@@ -788,6 +790,22 @@ namespace Hearth.Village
             var log = em.GetBuffer<ColonyMessage>(q.GetSingletonEntity());
             var msg = log[log.Length - 1];
             msg.PauseOnArrival = true;
+            log[log.Length - 1] = msg;
+        }
+
+        /// <summary>Quantas linhas o diário já recebeu (a tela mostra as novas mesmo com ele cheio).</summary>
+        public static int Posted { get; private set; }
+
+        /// <summary>Uma linha só do diário, sem cartão: quem avisa na tela é um alerta com botão.</summary>
+        public static void PostQuiet(EntityManager em, string text, MessageKind kind, int3 at)
+        {
+            int before = Posted;
+            Post(em, text, kind, at);
+            if (Posted == before) return;
+            using var q = em.CreateEntityQuery(typeof(ColonyMessage));
+            var log = em.GetBuffer<ColonyMessage>(q.GetSingletonEntity());
+            var msg = log[log.Length - 1];
+            msg.Quiet = true;
             log[log.Length - 1] = msg;
         }
 
@@ -821,6 +839,7 @@ namespace Hearth.Village
                 Text = fixedText, Time = time, Kind = kind,
                 HasAt = at.HasValue, At = at ?? default, Who = whoId,
             });
+            Posted++;
             if (log.Length > Capacity) log.RemoveAt(0);
         }
 

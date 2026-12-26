@@ -8,8 +8,10 @@ namespace Hearth.Client
 {
     /// <summary>
     /// H4-7: o dragão errante (o modelo aprovado do Rubro em azul-cinza, arte H4), visto em voo a até 400 blocos da câmera; a
-    /// coluna de fumaça em cubinhos sobre a cratera nos sinais e na erupção; e cubinhos de cinza
-    /// caindo perto da câmera sob a cinza. O céu (riscos, escurecer) é de outra frente.
+    /// coluna de fumaça sobre a cratera nos sinais e na erupção (cubos grandes, vista de longe), e na
+    /// erupção o jato da cratera e as bocas abertas nas encostas, cada uma com o jato, as brasas em volta e
+    /// a fumaça dela; e cubinhos de cinza caindo perto da câmera sob a cinza. O céu (riscos, escurecer) é
+    /// de outra frente.
     /// </summary>
     [UpdateInGroup(typeof(PresentationSystemGroup))]
     public partial class WorldEventRenderSystem : SystemBase
@@ -39,10 +41,7 @@ namespace Hearth.Client
                 if (!q.IsEmpty)
                 {
                     VolcanoSite site = q.GetSingleton<WorldMapData>().Map.Volcano;
-                    // A coluna de fumaça escura, vista de longe.
-                    if (site.Has)
-                        for (int k = 0; k < 6; k++)
-                            CubeFx.Smoke(new Vector3(site.Centre.x, site.PeakY + 4 + k * 10, site.Centre.y), t * 0.6f + k, 911 + k, 2.5f, 10);
+                    if (site.Has) Erupt(em, colony, site, s.Phase == WorldEventPhase.Event, cam, t);
                 }
             }
             if (em.HasComponent<EruptionState>(colony))
@@ -52,6 +51,50 @@ namespace Hearth.Client
             }
         }
 
+
+        /// <summary>
+        /// Os sinais (só fumaça) e a erupção. Longe, o que fica além da borda desenhada é trazido para antes
+        /// dela na mesma linha de visão e no tamanho que teria lá: a coluna se vê da vila, no rumo certo.
+        /// </summary>
+        void Erupt(EntityManager em, Entity colony, in VolcanoSite site, bool open, Camera cam, float t)
+        {
+            Vector3 eye = cam.transform.position;
+            var crater = new Vector3(site.Centre.x, site.CraterFloor + 3f, site.Centre.y);
+            float far = Vector2.Distance(new Vector2(eye.x, eye.z), new Vector2(crater.x, crater.z));
+            float reach = FogRules.DrawnRadius(GameSettings.ViewRadius) * FogRules.ClearShare * 0.9f;
+            if (cam.TryGetComponent(out CameraRig rig)) reach = Mathf.Max(40f, reach - Vector2.Distance(new Vector2(eye.x, eye.z), new Vector2(rig.Focus.x, rig.Focus.z)));
+            float k = far > reach ? reach / far : 1f;
+            System.Func<Vector3, float, (Vector3, float)> place = null;
+            if (k < 1f) place = (p, size) => (eye + (p - eye) * k, size * k);
+            if (open)
+            {
+                CubeFx.Plume(crater, t, 911, site.CraterRadius * 1.3f, 150f, 130, 11f, place);
+                CubeFx.Fountain(crater, t, 921, 46f, 20f, 90, 2.4f, place);
+            }
+            else CubeFx.Plume(crater, t, 911, site.CraterRadius * 0.8f, 95f, 60, 7f, place);
+            if (!open || k < 0.5f || !em.HasBuffer<EruptionVent>(colony)) return;
+            DynamicBuffer<EruptionVent> vents = em.GetBuffer<EruptionVent>(colony, true);
+            for (int i = 0; i < vents.Length; i++)
+            {
+                int3 c = vents[i].Cell;
+                var mouth = new Vector3(c.x + 0.5f, c.y + 0.2f, c.z + 0.5f);
+                int seed = 940 + i * 31;
+                CubeFx.Fountain(mouth, t, seed, 17f, 7f, 46, 1.1f, place);
+                CubeFx.Plume(mouth + Vector3.up * 3f, t, seed + 5, 4f, 42f, 26, 3.6f, place);
+                // As brasas em volta da boca, num quadrado de blocos.
+                for (int e = 0; e < 24; e++)
+                {
+                    uint h = math.hash(new int2(i * 97 + e, 0x7E47));
+                    int2 at = new int2((int)(h % 9u) - 4, (int)((h >> 8) % 9u) - 4);
+                    if (math.cmax(math.abs(at)) < 2) continue;
+                    int step = ((int)(t * 2f) + (int)(h >> 16)) & 3;
+                    Vector3 p = mouth + new Vector3(at.x, -0.1f, at.y);
+                    float size = 0.9f - 0.12f * step;
+                    if (place != null) (p, size) = place(p, size);
+                    CubeFx.Add(p, size, CubeFx.EmberSteps[step], true);
+                }
+            }
+        }
 
         /// <summary>O dragão errante: o mesmo modelo do Rubro (as duas poses, a mesma escala), em azul-cinza.</summary>
         static void Wanderer(in WandererData d, float t) =>

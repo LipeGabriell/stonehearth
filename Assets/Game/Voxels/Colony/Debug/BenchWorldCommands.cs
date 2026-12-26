@@ -15,7 +15,7 @@ namespace Hearth.Village
 
         public static void Register()
         {
-            DebugBench.Register(F, "camera", "[olhar=vila] [distancia=40] [giro=45] [inclinacao=52] [seguir=nao]", "Leva a câmera a um lugar (aqui, vila, vulcao, cratera, pantano, coracao, cabana, floresta, macico, mesa, caverna[N], vizinha[N], acampamento, posto[N], x,z).", Camera, changes: false);
+            DebugBench.Register(F, "camera", "[olhar=vila] [distancia=40] [giro=45] [inclinacao=52] [seguir=nao] [altura=chao]", "Leva a câmera a um lugar (aqui, vila, vulcao, cratera, pantano, coracao, cabana, floresta, macico, mesa, caverna[N], vizinha[N], acampamento, posto[N], x,z).", Camera, changes: false);
             DebugBench.Register(F, "corte", "[em=aqui] [acima=4] [desligar=nao]", "Corta a vista acima do ponto (para ver cavernas), como as teclas de camada; desligar=sim volta à superfície.", Cut, changes: false);
             DebugBench.Register(F, "ver-tudo", "[sim|nao]", "Desenha orcs e predadores mesmo fora da vista dos aldeões (só a tela; o jogo continua igual).", c =>
             {
@@ -50,7 +50,11 @@ namespace Hearth.Village
                 });
                 return $"Câmera seguindo {what}, em {at}.";
             }
+            // altura=chao: a câmera assenta sozinha no chão, como para o jogador (nas cenas ela fica na altura pedida).
+            bool held = DebugBench.HoldCameraHeight;
+            if (DebugBench.Normalize(c.Str("altura", "")) == "chao") DebugBench.HoldCameraHeight = false;
             DebugBench.CameraHook(at, c.Float("giro", float.NaN), c.Float("inclinacao", float.NaN), c.Float("distancia", float.NaN));
+            DebugBench.HoldCameraHeight = held;
             return $"Câmera em {at}.";
         }
 

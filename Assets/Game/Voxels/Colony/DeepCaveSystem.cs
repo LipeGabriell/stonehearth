@@ -512,11 +512,11 @@ namespace Hearth.Village
                 bool shot = false;
                 foreach (var p in _people)
                 {
-                    if (p.Down) continue;
                     float d = math.distance(p.At, c.Position);
                     float sight = p.Lit || Alchemy.SeesInDark(em, p.E) ? 12f : CaveRules.DarkSight; // H4-2: o elixir de visão
+                    // Quem caiu ainda vê o que está em cima dele: sem isto, com todos no chão, o bicho sumia da tela.
                     if (look && !c.Seen && d <= sight && Combat.Sees(ref w, p.At, c.Position)) c.Seen = true;
-                    if (!awake) continue;
+                    if (p.Down || !awake) continue;
                     float reach = p.Job == Profession.Trapper ? Combat.BowReach : Professions.Fights(p.Job) ? Combat.Reach(p.Job) : 0f;
                     if (reach <= 0f || d > reach || !Combat.Sees(ref w, p.At, c.Position)) continue;
                     float attack = (p.Job == Profession.Trapper ? 1.5f : Combat.Attack(p.Job, p.Iron)) * Pieces.GearFactor(em, p.E, weapon: true) + Alchemy.AttackBonus(em, p.E, living: !sentinel); // H4-2: o óleo não vale na pedra

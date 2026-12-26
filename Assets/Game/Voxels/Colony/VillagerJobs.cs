@@ -186,7 +186,8 @@ namespace Hearth.Village
             if (carried.Count == 0 && TrySightBeforeDeep(v)) return;
             if (TryShowRelic(v, carried)) return;
             if (carried.Count == 0 && TryGiveRing(v)) return; // EXTRA-10: a aliança do par
-            if (carried.Count > 0)
+            // Quem espera para entrar na estrada fica com o que leva para a viagem (a madeira da escada).
+            if (carried.Count > 0 && !(_anyJourney && em.HasComponent<OnJourney>(v)))
             {
                 bool material = carried.Item == Item.Log || carried.Item == Item.Stone;
                 if ((mayBuild || (_workParty && !fighter)) && material && TryBuild(v)) return;
@@ -1469,7 +1470,11 @@ namespace Hearth.Village
                 return true;
             }
             // Nobody to fight here: hold (or fall back to) the rally point.
-            if (math.distance(at, (float3)rally) > (fallBack ? 2f : HoldRadius))
+            if (rally.Equals(Defense.RallyPoint(em, HomeOf(v))))
+            {
+                if (!TakePost(v, at, rally, fallBack ? 2f : HoldRadius)) return false; // cada um no seu lugar, em fileiras
+            }
+            else if (math.distance(at, (float3)rally) > (fallBack ? 2f : HoldRadius))
             {
                 if (!Nav.TryStandNear(ref _w, rally.xz + new int2(1, 1), rally.y, 4, out int3 spot) || !StartWalk(v, spot)) return false;
             }
@@ -2836,7 +2841,7 @@ namespace Hearth.Village
         bool TryStore(Entity v)
         {
             Carrying c = Carried(v);
-            if (c.Count <= 0) return false;
+            if (c.Count <= 0 || (_anyJourney && EntityManager.HasComponent<OnJourney>(v))) return false;
             if (!FindSlotFor(v, c.Item, out _, out _))
             {
                 StockpileOps.Drop(EntityManager, c.Item, c.Count, EntityManager.GetComponentData<VillagerBody>(v).Feet);
