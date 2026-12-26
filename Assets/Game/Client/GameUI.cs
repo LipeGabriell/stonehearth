@@ -737,12 +737,13 @@ namespace Hearth.Client
             return row;
         }
 
-        public void ShowLoading(string text)
+        public void ShowLoading(string text, System.Action back = null)
         {
             _menu.Clear();
             _menu.style.display = DisplayStyle.Flex;
             var card = Cozy.Panel(new VisualElement(), 24f);
             card.Add(Cozy.Text(text, 22f, Cozy.WoodDark, bold: true));
+            if (back != null) card.Add(Cozy.Button("Voltar ao menu", back, Cozy.CreamDark, 15f));
             _menu.Add(card);
         }
 
@@ -782,7 +783,7 @@ namespace Hearth.Client
         /// camera will start lit and marked. A click on the map moves there (to open land near
         /// it), and the text says which region it is and what it holds.
         /// </summary>
-        public void ShowWorldPreview(WorldGenMap map, string region, System.Func<int2, string> moveTo, System.Action go, System.Action back)
+        public void ShowWorldPreview(WorldGenMap map, string region, System.Func<int2, string> moveTo, System.Action go, System.Action back, string places = null)
         {
             MenuBackdrop();
             var card = Cozy.Panel(new VisualElement(), 20f);
@@ -826,6 +827,7 @@ namespace Hearth.Client
             Label where = Cozy.Text(region, 15f, Cozy.Creme, bold: true);
             details.Add(where);
             details.Add(Cozy.Grow());
+            if (places != null) details.Add(Cozy.Text(places, 14f, Cozy.Creme)); // o que este mundo tem (as garantias)
             var next = Cozy.Text("Você vai escolher o local da vila no terreno.", 13f, Cozy.InkSoft);
             next.style.marginTop = 12;
             details.Add(next);

@@ -96,6 +96,9 @@ namespace Hearth.Voxels
             float game = Hash01(seed, region, 1);
             float fauna = habitat / samples * (0.55f + 0.45f * cover) * (0.35f + game);
             r.Fauna = game < 0.1f ? 0 : math.clamp((int)math.round(fauna * MaxRating), 0, MaxRating);
+            // Garantias (22/12): o maciço gelado sempre tem cabra-montês e lebre-das-neves (a pele grossa do
+            // casaco), mesmo sendo quase todo de rocha.
+            if (OnMassif(region, ctx.Map)) r.Fauna = math.max(r.Fauna, MassifFauna);
 
             // Ore: what the veins within reach actually hold (a sparse sample of them).
             int4 found = Geology.Sample(origin, Size, ctx);
@@ -105,6 +108,12 @@ namespace Hearth.Voxels
             r.Ores = total == 0 ? 0 : math.clamp((int)math.ceil(ores * MaxRating), 1, MaxRating);
             return r;
         }
+
+        /// <summary>A nota de caça mínima das regiões do maciço gelado.</summary>
+        public const int MassifFauna = 2;
+
+        static bool OnMassif(int2 region, in WorldMap map) =>
+            WorldPlan.TryFind(map.Plan, PlaceKind.FrozenMassif, out PlanPlace massif) && math.distance(Centre(region), massif.Centre) <= massif.Radius;
 
         /// <summary>The place of the world plan a region belongs to (its centre inside the place's
         /// radius, the nearest centre if two hold it); -1 for none, as in a world without a plan.</summary>

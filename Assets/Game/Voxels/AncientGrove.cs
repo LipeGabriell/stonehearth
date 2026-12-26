@@ -150,6 +150,28 @@ namespace Hearth.Voxels
             };
         }
 
+        /// <summary>A árvore-mãe se procura em anéis tão afastados, até esta parte do raio da floresta; uma pedra
+        /// ou o espírito que cairia n'água vai para o chão seco mais perto, até tantos blocos.</summary>
+        const float MotherStep = 5f, MotherReach = 0.6f;
+        const int DryReach = 7;
+
+        /// <summary>O lugar seco (side × side colunas) mais perto de um ponto; o próprio ponto se não há.</summary>
+        static int2 Dry(int2 at, int side, in TerrainContext ctx)
+        {
+            for (int r = 0; r <= DryReach; r++)
+            for (int dz = -r; dz <= r; dz++)
+            for (int dx = -r; dx <= r; dx++)
+            {
+                if (math.max(math.abs(dx), math.abs(dz)) != r) continue;
+                bool dry = true;
+                for (int z = 0; z < side && dry; z++)
+                for (int x = 0; x < side && dry; x++)
+                    dry = !TerrainGenerator.Column(at.x + dx + x, at.y + dz + z, ctx).HasWater;
+                if (dry) return at + new int2(dx, dz);
+            }
+            return at;
+        }
+
         /// <summary>A árvore-mãe no meio, as pedras em volta, e as outras pelo sorteio, cada uma em
         /// chão firme e quase plano, longe da água, da clareira e das outras.</summary>
         static void Place(ref ForestSite site, in TerrainContext ctx, float2 seedOffset, List<AncientTree> trees)
@@ -173,6 +195,14 @@ namespace Hearth.Voxels
                 };
                 motherOk = Ground(ref mother, ctx);
             }
+            // Garantias (22/12): sem sorte, o chão firme mais perto do centro, procurado em anéis.
+            for (float r = MotherStep; !motherOk && r <= site.Radius * MotherReach; r += MotherStep)
+            for (int k = 0; !motherOk && k < 24; k++)
+            {
+                float a = k * 6.2831853f / 24f;
+                mother.Corner = (int2)math.floor(site.Centre + new float2(math.cos(a), math.sin(a)) * r - AncientGroveRules.MotherTrunk * 0.5f);
+                motherOk = Ground(ref mother, ctx);
+            }
             if (!motherOk) { mother.Base = TerrainGenerator.Column(mother.Corner.x, mother.Corner.y, ctx).Surface; mother.FootY = mother.Base + 1; mother.HasFoot = true; }
             site.Mother = 0;
             trees.Add(mother);
@@ -185,7 +215,7 @@ namespace Hearth.Voxels
             for (int i = 0; i < AncientGroveRules.Stones; i++)
             {
                 float a = turn + i * 6.2831853f / AncientGroveRules.Stones;
-                int2 corner = (int2)math.floor(circle + new float2(math.cos(a), math.sin(a)) * AncientGroveRules.StoneRing - 1f);
+                int2 corner = Dry((int2)math.floor(circle + new float2(math.cos(a), math.sin(a)) * AncientGroveRules.StoneRing - 1f), 2, ctx);
                 int low = int.MaxValue;
                 for (int dz = 0; dz <= 1; dz++)
                 for (int dx = 0; dx <= 1; dx++)
@@ -197,7 +227,7 @@ namespace Hearth.Voxels
             {
                 float a = turn + 0.5f * 6.2831853f / AncientGroveRules.Stones;
                 float2 at = circle + new float2(math.cos(a), math.sin(a)) * (AncientGroveRules.MotherTrunk * 0.5f + AncientGroveRules.RootOut + 5f);
-                int2 col = (int2)math.floor(at);
+                int2 col = Dry((int2)math.floor(at), 1, ctx);
                 site.Spirit = new int3(col.x, TerrainGenerator.Column(col.x, col.y, ctx).Surface + 1, col.y);
             }
 
@@ -278,6 +308,9 @@ namespace Hearth.Voxels
             t.Base = low;
             return true;
         }
+
+        /// <summary>A árvore está em chão firme, seco e quase plano (a conta das garantias).</summary>
+        public static bool Stands(AncientTree t, in TerrainContext ctx) => Ground(ref t, ctx);
 
         // ------------------------------------------------------------------ perguntas (Burst)
 
