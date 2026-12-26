@@ -80,6 +80,9 @@ namespace Hearth.Voxels
             if (_owned.WaterChanged.IsCreated) _owned.WaterChanged.Dispose();
             if (_owned.PendingSprings.IsCreated) _owned.PendingSprings.Dispose();
 
+            // As rotas em segundo plano leem o mapa e podem estar no meio da conta (sair para o menu).
+            state.World.GetExistingSystemManaged<Hearth.Village.TravelSystem>()?.FinishPlans();
+            state.World.GetExistingSystemManaged<Hearth.Village.RaidSystem>()?.FinishPlans();
             // The world map lives on the config entity; this system outlives every reader of it.
             using var maps = state.EntityManager.CreateEntityQuery(typeof(WorldMapData));
             using var mapData = maps.ToComponentDataArray<WorldMapData>(Allocator.Temp);
