@@ -180,7 +180,6 @@ namespace Hearth.Client
                     {
                         _stationFilter = null;
                         _craftFilter = job;
-                        _ordersTrade = null;
                         _ordersBlocked = false;
                         _recipeSearch = "";
                         OpenWindow("oficina", "Receitas");

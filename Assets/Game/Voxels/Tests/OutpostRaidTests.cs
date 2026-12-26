@@ -425,7 +425,7 @@ namespace Hearth.Voxels.Tests
                 Tick();
                 foreach (Entity e in band) stole |= Em.Exists(e) && Em.GetComponentData<Raider>(e).LootCount > 0;
             }
-            Assert.IsTrue(stole, "chegaram ao estoque: " + State(post, people));
+            Assert.IsTrue(stole, "chegaram ao estoque: " + _w.Raids.SiegeReport() + State(post, people));
         }
 
         /// <summary>Aceite 4: dois guardas no posto seguram três orcs (o combate é o da vila): o posto

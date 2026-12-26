@@ -93,6 +93,20 @@ namespace Hearth.Village
             _ => "Trabalhador",
         };
 
+        /// <summary>O ofício no plural e em minúsculas, para contar gente ("2 ferreiros").</summary>
+        public static string Plural(Profession p) => p switch
+        {
+            Profession.Mason => "artesãos de pedra",
+            Profession.Weaver => "tecelões",
+            Profession.FireMage => "magos de fogo",
+            Profession.Fisher => "pescadores",
+            Profession.Shepherd => "pastores",
+            Profession.Trapper => "caçadores",
+            Profession.Tanner => "curtidores",
+            Profession.Worker => "trabalhadores",
+            _ => Name(p).ToLowerInvariant() + "s",
+        };
+
         /// <summary>
         /// The trade tree, as Stonehearth's (the Ascendancy's): the worker at the root (anyone
         /// chops, mines, builds and hauls); carpenter, mason, farmer, trapper, footman (guard),

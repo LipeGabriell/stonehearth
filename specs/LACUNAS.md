@@ -6,7 +6,7 @@ Fontes: `specs/README.md` (o índice), `specs/PENDENCIAS-TELA-E-ARTE.md`, `MECAN
 
 ## Resumo
 
-**Contagem por categoria** (242 abertas: 251 no levantamento, 10 fechadas em 22/12, na seção "Fechadas" no fim, e F-023 acrescentada):
+**Contagem por categoria** (240 abertas: 251 no levantamento, 13 fechadas, 10 em 22/12 e 3 no lote 2 da interface, na seção "Fechadas" no fim, I-038 e F-023 acrescentada):
 
 | Categoria | Linhas |
 |---|---|
@@ -14,7 +14,7 @@ Fontes: `specs/README.md` (o índice), `specs/PENDENCIAS-TELA-E-ARTE.md`, `MECAN
 | 2. Divergências e leituras assumidas | 37 |
 | 3. Sem teste ou não verificado | 32 |
 | 4. Defeitos conhecidos | 5 |
-| 5. Telas | 36 |
+| 5. Telas | 34 |
 | 6. Arte e animações | 39 |
 | 7. Som | 3 |
 | 8. Decisões abertas | 23 |
@@ -205,7 +205,6 @@ Tudo aqui é provisório e espera mockup ou o lote de interface do guia (`specs/
 | I-001 | Base | Falta portar às pranchas o conteúdo dos 49 itens "só tema" e dos 6 "pendentes" (balões, marcas de tarefa, setas do projeto, etiquetas do mundo e o código morto). | G | lote de interface 2 | INTERFACE-controle, totais |
 | I-002 | Base, Eventos | A pilha de alertas só recebe o cartão de perigo. Os avisos de `origin/feat/telas-defesa` (`GameUI.Avisos.cs`, "Avisos A") devem entrar por `Alertar` e `TirarAlerta`. | M | lote de interface 2 | INTERFACE-controle, Lacunas registradas |
 | I-003 | Colher e Zonas | Pasto e Galinheiro no submenu Zonas, com a escolha entre ovelhas e gado (hoje o submenu só ganhou o tecido). | M | lote de interface 2 | INTERFACE-controle; ramo ofícios, `MECANICAS-APROVADAS-ASTRA.md` §3 |
-| I-004 | Ofícios | Tela de Ofícios com receitas à esquerda, pedido no centro e fila à direita. Hoje é a janela antiga, com o botão Automático/artesão e a qualidade só nas dicas. **(ramo ainda não integrado)** | G | lote de interface 2 | INTERFACE-controle; ramo ofícios, PENDENCIAS "Ofícios lote 1" |
 | I-005 | Ficha | Tela de equipamentos: os espaços em volta do aldeão, a lista compatível e a comparação com autoria e qualidade. Ainda não existe. | G | lote de interface 3 | ramo ofícios, `MECANICAS-APROVADAS-ASTRA.md` §2 |
 | I-006 | Moradores | Filtro "doentes" e filtro por lugar, agrupar por família, livro da vila (os mortos com a causa) e janela da quarta marca. Foram escolhidos em 20/12 e não estão implementados. | M | lote de interface 2 | PENDENCIAS (H2-5, BASE-3, H3-4), "Escolhidas em 20/12" |
 | I-007 | Ficha | Ficha do aldeão: hoje são faixas provisórias. Faltam as barras de Calor e de Miasma (`Ficha-Calor-A` aprovado), a vela e o "No escuro", o efeito de poção e "Dar poção", a Milícia, a oferenda ao troll, o rito e o roubo do tesouro, e as faixas da floresta, da bruxa e do Mago. | G | lote de interface 2 | PENDENCIAS (H4-3, H4-1, H4-2, H2-6, H4-6, H4-5, H4-4) |
@@ -226,7 +225,7 @@ Tudo aqui é provisório e espera mockup ou o lote de interface do guia (`specs/
 | I-023 | Comércio e logística | Abas Estoque (escolhida) e Transporte (sem mockup) da janela Cidade; o nome do lugar junto da barra de estoque. | M | lote de interface 2 | README H3-5; PENDENCIAS, H3-5 e BASE-3 |
 | I-024 | Vizinhos | Vizinho-A/B, Proposta-A e Guerra-A, ainda sem escolha; o rosto do artesão na grade do comerciante; o retrato do chefe. | M | decisão do Felipe | README H3-2; PENDENCIAS, H3-2 |
 | I-025 | Mundo, animais | Fichas do boi e do lobo de guarda (a do lobo foi escolhida; a do cercado já está feita); "Poupar fêmeas" na ficha do caçador (escolhido); a linha "[Lobo] com fome"; priorizar o tratamento de um cercado; comprar animal escolhendo o sexo. | M | lote de interface 2 | README EXTRA-1; PENDENCIAS (EXTRA-1, H2-5) |
-| I-026 | Mundo/oficinas | Painel de alquimia (Alquimia B escolhida) e a marcação do canteiro para o adubo. | M | lote de interface 2 | README H4-2; PENDENCIAS, H4-2 |
+| I-026 | Mundo/oficinas | Painel de alquimia (Alquimia B escolhida, com os cartões por poção) e a marcação do canteiro para o adubo. O pedido da poção na janela da oficina já mostra efeito, uso e reserva. | M | lote de interface 2 | README H4-2; PENDENCIAS, H4-2 |
 | I-027 | Mundo | Cavernas: janela do conhecimento das tábuas, confirmação ao marcar a porta da ruína (porta escolhida) e a relíquia como presente. | P | lote de interface 2 | README H4-1; PENDENCIAS, H4-1 |
 | I-028 | Mundo | H4-3: cursor da ordem com "frio 2, sem roupa"; escolher ervas ou flor-da-neve no horto; ícone próprio do gargalo "gelando" (hoje o casaco). | P | lote de interface 2 | PENDENCIAS, H4-3 |
 | I-029 | Mundo | H4-5: janela do espírito (`Espirito-A`) e ficha do Druida (`Druida-A`), sem escolha; confirmação do corte de árvore ancestral e da quebra do pacto; aviso de mudança de faixa; porta ancestral no seletor de porta (a regra existe, `PartStyles.Ancient`). | M | decisão do Felipe | README H4-5; PENDENCIAS, H4-5 |
@@ -234,10 +233,9 @@ Tudo aqui é provisório e espera mockup ou o lote de interface do guia (`specs/
 | I-031 | Eventos | H4-6: fichas do dragão (`Dragao-A`) e do Mago (`Mago-A`), sem escolha; ícone próprio de "Lava a N blocos"; cursor "vai queimar". | M | decisão do Felipe | README H4-6; PENDENCIAS, H4-6 |
 | I-032 | Eventos | H4-7: aviso, linha e ficha do evento (`Evento-A`, com outra pessoa; os rótulos de fase e de colunas foram reprovados); previsão de 1 ou 3 dias; ícones dos gargalos de lava e de cinza. **(ramo ainda não integrado)** | M | lote de interface 2 | ramo H4-7: PENDENCIAS |
 | I-033 | Início | Barra de progresso ao criar o mundo e a planta do mundo no painel de desenvolvedor. | P | lote de interface 2 | README BASE-4; PENDENCIAS, BASE-4 |
-| I-034 | Ofícios | Os nomes dos cinco níveis nas telas: só o texto foi trocado. Falta cor ou moldura por qualidade. **(ramo ainda não integrado)** | P | lote de interface 2 | ramo ofícios: PENDENCIAS |
 | I-035 | Pranchas | ~~"Caminho por pontos"~~ (feita em 22/12, EXTRA-2) e "Avisos" foram publicadas e esperam a reação do Felipe. | P | decisão do Felipe | PENDENCIAS, "Escolhidas em 20/12" |
-| I-036 | Ofícios | Regra para toda receita: o ingrediente que falta em vermelho e o parcial como "1/2". O ramo de ofícios fez isso só nos pedidos; falta nas receitas. | P | lote de interface 2 | PENDENCIAS, "Também escolhidas em 20/12"; ramo ofícios |
 | I-037 | H4-6 | O dragão tem um modelo só em terra: pousado, dormindo e caído usam a mesma pose. Faltam modelos próprios para dormir e para caído. | M | arte (Astra) | CENAS-relatorio, defeito 10 |
+| I-038 | Ofícios | 77 das 123 peças que as receitas fazem não têm miniatura própria (`Resources/Sprites/itemicons`): a grade da oficina mostra ícones repetidos (martelo, coração, saco), como nas poções, no aço negro, na besta e nas oficinas. A prancha tem uma miniatura voxel por peça. | M | arte (Astra) | lote 2 da interface, `OficiosTelas.Telas` |
 
 ## 6. Arte e animações
 
@@ -382,6 +380,9 @@ Linhas tiradas das seções acima quando fechadas, com o commit e o que passou a
 | M-005 | H2-6 | As provisões da expedição saem do estoque sem ninguém andar até a pilha. | `33f7d274` | Cada um anda até a pilha e põe a sua parte das provisões no farnel antes da estrada; acabou aquela comida, troca pela mais farta. Teste: `MilitiaEngineerExpeditionTests.TheProvisions_AreFetchedFromThePile_BeforeTheRoad_AlsoAcrossASave`. A troca vale para a parte inteira, e a comida já pegada volta ao chão, sem virar a outra; se o grupo desiste, o farnel também volta. A dose de cura (H4-2) sai pela mesma busca (25/12): `TravelTests.WhenTheFoodRunsOut_AnotherIsTakenForTheWholeShare_AndNeitherChangesIntoTheOther`, `TravelTests.MissingProvisions_TheGroupGivesUpAfterTwoHours_AndWhatWasFetchedComesBack`, `TravelTests.TheHealingDose_IsFetchedFromThePile_LeavingTheReserve_AlsoAcrossASave`, `TravelTests.AnExpeditionFromAPost_CountsAndTakesOnlyThePostsStock`. |
 | M-012 | H2-2 | O arreio entra na carroça sozinho: ninguém anda até ela para pôr. | `33f7d274` | O arreio não entra sozinho: um carregador o leva do estoque à carroça parada sem arreio e o põe (5 s, provisório: a spec não dá o tempo). Teste: `CartTests.TheHarness_IsCarriedToTheCartBySomeone_AlsoAcrossASave`. |
 | M-028 | H3-2 | Na divisão de terra, a coleta sai do estoque sem a caravana viajar até lá. | `7c30fe3f` | O mercador da vila vizinha viaja com a carroça, para junto do estandarte e vai e volta à pilha com o que leva na mão, até a parte (contada ao chegar) estar na carroça; só então a coleta conta (+0,02). Sem caminho, sem o item, divisão acabada ou caído no caminho: não leva (o que já tinha pegado fica no chão), e a próxima vem em 3 dias. Vai no save. Teste: `DiplomacyTests.TheShare_IsFetchedByTheirCarrier_PileByPile_AlsoAcrossASave`. Morto o mercador, a próxima coleta espera o aprendiz assumir (5 dias), em vez de o morto voltar (25/12): `DiplomacyTests.TheSharesCarrier_KilledHalfway_DropsTheLoad_AndAnotherComesLater`, `DiplomacyTests.TheShareEndingHalfway_TheCarrierLeavesTheLoad_AndGoesHomeWithNothing`. |
+| I-004 | Ofícios | Tela de Ofícios com receitas à esquerda, pedido no centro e fila à direita. Hoje é a janela antiga, com o botão Automático/artesão e a qualidade só nas dicas. **(ramo ainda não integrado)** | interface lote 2 | A janela da oficina segue as pranchas `oficios-*`: receitas à esquerda, pedido no centro (material para a quantidade, Automático ou um artesão com a chance de cada qualidade), fila à direita e a fila inteira em "Gerenciar fila", com arrastar, pausar, cancelar e mudar a quantidade. Testes: `OficiosTelas.Telas` e `OficiosTelas.PedidosPelaTela`. |
+| I-034 | Ofícios | Os nomes dos cinco níveis nas telas: só o texto foi trocado. Falta cor ou moldura por qualidade. **(ramo ainda não integrado)** | interface lote 2 | Cada qualidade tem a sua cor (`Cozy.CorQualidade`) nas chances e na melhor peça do estoque, com quem a fez e se é assinada; o nível do artesão aparece por extenso no pedido, na lista de escolha e no cabeçalho. A dica da pilha e a ficha do lutador continuam em texto, até a tela de equipamentos (I-005). |
+| I-036 | Ofícios | Regra para toda receita: o ingrediente que falta em vermelho e o parcial como "1/2". O ramo de ofícios fez isso só nos pedidos; falta nas receitas. | interface lote 2 | Em toda receita e em todo pedido, o ingrediente mostra "tem / precisa" para a quantidade escolhida: o que falta em vermelho, o completo em verde; o pé da janela soma o que falta. Vale também em "Como fazer". Teste: `OficiosTelas.PedidosPelaTela`. |
 | I-014 | EXTRA-4 | No mapa não havia marcador de grupo em viagem, grupo atacando, estandarte, trecho conhecido, tocas, área de interesse, floresta nem posto tomado. | `99db9684` | Todos têm pino no mapa grande e no minimapa (`MapPins`), com o nome na dica e uma camada para cada família; a área de interesse da vila vizinha vai na cor da relação. Testes: `MapTests` e `MapScreenTests`. |
 | I-022 (parte) | EXTRA-4 | Não havia botão de chamar de volta nem ficha do grupo em viagem. | `99db9684` | A ficha do grupo mostra gente, vida, carga, horas e estado, com Seguir e Chamar de volta. A roupa, a tenda, as poções e o aviso de rota fria seguem em aberto na I-022. |
 | T-026 (parte) | H3-5, EXTRA-4 | O mapa não tinha teste nem código: só o que foi visto, bando visto, área de interesse, clique leva a câmera, save. | `99db9684` | O mapa pinta só o que a câmera desenhou ou alguém pisou, e vai no save. O resto da T-026 segue aberto. |

@@ -138,6 +138,19 @@ namespace Hearth.Voxels.Tests
                     $"column {c} between the camp and the village was loaded (tick {tick})");
         }
 
+        /// <summary>A vila cercada pelo relevo (aqui, uma estrada cortada nos morros): o lugar do acampamento sai
+        /// com poucas buscas. Pedir a rota de cada um dos 144 lugares custava minutos (26/12).</summary>
+        [Test]
+        public void ACampSite_IsChosenWithFewSearches_EvenWhenNoPlaceWalksToTheVillage()
+        {
+            _w.Village();
+            Defense.SetRules(Em, new DefenseRules { Difficulty = Difficulty.Normal });
+            for (int i = 0; i < 10 && !Em.HasComponent<OrcCamp>(Home); i++) _w.Tick();
+            Assert.IsTrue(Em.HasComponent<OrcCamp>(Home), "um acampamento, mesmo no último caso");
+            Debug.Log($"[Acampamento] {_w.Raids.SiteRoutes} rotas em {_w.Raids.SiteMs:0} ms, faltam {_w.Raids.SiteGap:0} blocos");
+            Assert.LessOrEqual(_w.Raids.SiteRoutes, 12);
+        }
+
         /// <summary>22/12, o princípio do Felipe: uma muralha a qualquer distância (aqui a uns 100 blocos do
         /// estandarte, muito além dos 48 de antes) não deixa a vila fora de alcance. O bando se reúne, vai
         /// até ela, abre e segue até o estandarte, com o plano feito fora do quadro.</summary>

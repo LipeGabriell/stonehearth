@@ -236,7 +236,8 @@ namespace Hearth.Client
             head.Add(extra);
             if (fechar != null)
             {
-                Button close = Btn("", fechar, BtnKind.Secondary, "icons/x", iconTint: Creme);
+                Button close = Btn("", fechar);
+                close.Add(Simbolo(Sinal.Fechar, Creme, 13f));
                 close.name = "fechar";
                 close.style.width = close.style.height = 38;
                 close.tooltip = "Fechar (Esc)";

@@ -30,6 +30,12 @@ Capturas Unity: geradas por `Tools/build/testar.ps1 -Grupo hud` (HudB, TradesMen
 | Estandarte | `new Cozy.Estandarte(nome, icone, tecido, orla, clique)` (`Ativo`, `Disponivel(bool, motivo)`) | a barra B (`GameUI.HudB.cs`) |
 | Menu de tecido | `Cozy.PainelTecido` (`ApontarPara(estandarte)`), `Cozy.EntradaTecido(...)` | o `_submenu` é um; cada submenu só põe o conteúdo |
 | Pilha de alertas | `GameUI.Alertar(chave, icone, titulo, perigo, ate, abrir)`, `TirarAlerta(chave)` | avisos com decisão (Eventos, Defesa) entram aqui; chave igual não duplica |
+| Sinal | `Cozy.Simbolo(Cozy.Sinal.X, cor, largura)` (`CozyPecas.cs`) | setas, pausa, seguir, fechar, certo e pegador em quadradinhos (as fontes do jogo não têm esses símbolos) |
+| Botão do guia | `Cozy.BotaoGuia(texto, clique, tipo, antes, depois, altura, ligado)` | botões de 16 px; `Confirmar` é o verde de fechar um pedido |
+| Poço, vitrine | `Cozy.Poco(padding)`, `Cozy.Vitrine(item, lado)` | o fundo escuro dentro de um cartão; a peça em destaque |
+| Linha, ingrediente | `Cozy.LinhaGuia(icone, nome, nota, cor, direita)`, `Cozy.LinhaIngrediente(item, porPeca, precisa, tem)`, `Cozy.Parcial(precisa, tem)` | listas com miniatura; "2 / 3" em terracota, completo em verde |
+| Qualidade | `Cozy.CorQualidade(q)`, `Cozy.NomeQualidade(q)`, `Cozy.Chances(chances)` | a cor de cada qualidade em todo lugar; a barra de chances |
+| Lista de escolha | `Cozy.ListaEscolha(acima, altura)` + `Cozy.Opcao(retrato, nome, nota, direita, escolhida, clique)` | o que abre de um botão "Escolher" |
 | Faixa livre | `GameUI.TopoLivre` (92) e `GameUI.BaseLivre` (170) | janelas e menus entre o HUD de cima e a barra |
 
 ## Inventário (ponto 9fc1cdc + lote 1)
@@ -47,7 +53,7 @@ Família = família do guia; Prancha = referência (ou "sem prancha: padrão X")
 | GameUI.HudB.cs | Corte da vista (camadas), agora sob o relógio | Base | sem prancha: painel do HUD | só tema | hud-B-*.png |
 | GameUI.HudB.cs | Pilha de alertas reabríveis sob o relógio | Base / Eventos | hud (guia: "pilha de alertas") | portada (só o cartão de perigo entra hoje) | hud-B-nome-longo.png |
 | GameUI.HudB.cs | Itens fixados (rastreador) | Base | sem prancha: painel do HUD | só tema | — |
-| GameUI.HudB.cs | Submenu Ofícios no tecido (profissões, contagem, apagadas) | Ofícios | oficios-menu | portada | hud-B-oficios-*.png, trades-menu.png |
+| GameUI.HudB.cs | Submenu Ofícios no tecido (profissões, contagem, apagadas) | Ofícios | oficios-menu | portada | oficios-menu-1600/1280/1920.png, trades-menu.png |
 | GameUI.HudB.cs | Menu de tecido com ponta (todos os submenus) | Base | oficios-menu | portada (moldura) | hud-B-defesa.png, hud-B-construir.png |
 | GameUI.Bottlenecks.cs | Botão "travando" ao lado do relógio | Cidade | cidade-travando | só tema | gargalos-B.png |
 | GameUI.Hud.cs | _hint (mensagem da ferramenta) | Base | sem prancha: faixa | só tema | — |
@@ -58,8 +64,14 @@ Família = família do guia; Prancha = referência (ou "sem prancha: padrão X")
 | GameUI.Hud.cs | Moldura de janela + cabeçalho comum + abas + rodapé | Base | hud/oficios-mestre (cabeçalho) | portada (moldura) | hud-B-janela-cidade.png |
 | GameUI.Hud.cs | kind "vila" (nome, estandarte, fogueira; mover bloqueado com motivo) | Cidade | sem prancha: cidade-geral | só tema | — |
 | GameUI.Hud.cs | kind "expedicao" | Comércio e logística | vizinhos-lista | só tema | — |
-| GameUI.Hud.cs | kind "oficina" abas Receitas / Como fazer / Pedidos (+ vazios) | Ofícios | oficios-auto, oficios-escolha, oficios-mestre, oficios-fila | só tema (conteúdo com a frente de níveis/qualidade/pedidos) | workshop-*.png |
-| GameUI.Hud.cs | AddPotionRule (alquimia no cartão de receita) | Mundo/oficinas | oficios-mestre (Alquimia B) | só tema | — |
+| GameUI.Workshop.cs | kind "oficina", receitas e pedido: cabeçalho com quem trabalha nela, busca, grade por tipo de peça, filtro, ingredientes para a quantidade, Fazer/Manter/Repetir, pé com o que falta | Ofícios | oficios-auto | portada | oficios-auto-1600/1280/1920.png, oficios-(ofício)-(item)-1600.png |
+| GameUI.Workshop.cs | Escolha de artesão (ArtisanBox): Automático com a faixa de chances, lista com a chance de épica, apagado quem não tem nível | Ofícios | oficios-escolha | portada | oficios-escolha-*.png |
+| GameUI.Workshop.cs | Artesão reservado: nível e chance de cada qualidade | Ofícios | oficios-mestre | portada | oficios-mestre-*.png |
+| GameUI.WorkshopQueue.cs | Fila inteira: arrastar, pausar, cancelar, todos/parados, pedido escolhido com fase, artesão, melhor peça do estoque (autoria), urgência e quantidade | Ofícios | oficios-fila (sem o seletor de ofícios) | portada | oficios-fila-*.png, oficios-fila-escolha-*.png |
+| GameUI.Workshop.cs | Estados vazios: sem profissional, sem oficina, sem material, busca sem resultado, fila vazia | Ofícios | sem prancha: padrão da oficios-auto | portada | oficios-vazio-1600.png, oficios-fila-vazia-1600.png, oficios-busca-vazia-1600.png |
+| GameUI.Workshop.cs | Aberta de uma oficina do mundo: mover, guardar, excluir e quem usa, no cabeçalho | Ofícios | sem prancha: padrão da oficios-auto | portada | oficios-estacao-1600.png, oficios-estacao-uso-1600.png, oficios-estacao-cantaria-1600.png |
+| GameUI.WorkshopQueue.cs | Fila de todas as oficinas (do painel Travando), com uma aba por oficina | Ofícios | oficios-fila (abas) | portada | oficios-parados-1600.png |
+| GameUI.Workshop.cs | PotionUse: efeito, uso e reserva no pedido de poção | Mundo/oficinas | oficios-mestre (Alquimia B: os cartões por poção ficam para o lote de Mundo) | só tema | oficios-alchemist-healingpotion-1600.png |
 | GameUI.Hud.cs | kind "cidade" aba Diário (+ vazio) | Diário | diario-dias, diario-livro | só tema | game-night.png |
 | GameUI.Mapa.cs | kind "cidade" aba Mapa (EXTRA-4): grade de regiões e pintura aproximada, camadas, pinos com nome, cartão do pino ao lado, expedição (+ sem cartógrafo) | Vizinhos | vizinhos-mapa, Mapa-Grupos-A | portada | mapa-grande-*.png |
 | GameUI.Minimapa.cs | Minimapa (EXTRA-4): cabeçalho com o lugar, recolher, duas escalas, trapézio da câmera, pinos | HUD | sem prancha: moldura do HUD e pinos de Mapa-Grupos-A | portada | mapa-mini-*.png |
@@ -103,7 +115,7 @@ Família = família do guia; Prancha = referência (ou "sem prancha: padrão X")
 | GameUI.Fire.cs | kind "fogueira" (clique na fogueira; EXTRA-10) | Cidade | cidade-geral (blocos) | só tema | fogueira-ficha-1.png, fogueira-ficha-2-obra.png, fogueira-ficha-nivel-N.png |
 | GameUI.Camp.cs | kind "acampamento" (ao lado do campo) | Defesa | defesa-grupo | só tema | acampamento-A.png |
 | GameUI.Volcano.cs | kind "dragao" | Eventos | defesa-grupo | só tema | — |
-| GameUI.RecipeTree.cs | aba Como fazer (materiais, quem faz, onde) | Ofícios | oficios-mestre (wiki de receitas) | só tema | workshop-tree.png |
+| GameUI.RecipeTree.cs | "Como fazer" (material em degraus, quem faz, onde) | Ofícios | oficios-mestre (wiki de receitas) | portada | oficios-como-fazer-1600/1280/1920.png, workshop-tree.png |
 | GameUI.Balloons.cs | Balões de fala, pensamento, ânimo, mercado | Mundo | sem prancha: etiqueta | pendente (cores próprias, revisar no lote Mundo) | balloons-*.png |
 | GameUI.TaskMarks.cs | Marcas de tarefa no mundo | Mundo | sem prancha: etiqueta | pendente (revisar no lote Mundo) | — |
 | GameUI.Draft.cs | Setas do projeto | Construir | construir-comodo | pendente | — |
@@ -116,15 +128,14 @@ Família = família do guia; Prancha = referência (ou "sem prancha: padrão X")
 | GameUI.Banner.cs | Onde fica a vila (escolha do estandarte e etiqueta do local) | Início | vizinhos-mapa | só tema | berco-A.png |
 | GameUI.Dev.cs | Controles de teste (F9) | — | — | só tema | — |
 
-Totais (linhas acima, cada linha pode juntar vários estados do mesmo painel): 70 linhas; **portada 15** (a ficha do caminho, EXTRA-2; o mapa, o minimapa e a ficha do grupo, EXTRA-4),
-**só tema 49**, **pendente 6** (incluindo o código morto do ToggleSubmenu e as etiquetas no mundo).
+Totais (linhas acima, cada linha pode juntar vários estados do mesmo painel): 76 linhas; **portada 23** (a família Ofícios, lote 2; a ficha do caminho, EXTRA-2; o mapa, o minimapa e a ficha do grupo, EXTRA-4),
+**só tema 47**, **pendente 6** (incluindo o código morto do ToggleSubmenu e as etiquetas no mundo).
 
 ## Lacunas registradas
 
 - Pasto/Galinheiro com Ovelhas/Gado (zonas-*): mecânica de outro lote; o submenu Zonas só ganhou o tecido.
 - A pilha de alertas recebe o cartão de perigo (o único aviso com pausa) e, desde 22/12, a decisão do que sobrou na ruína de um posto (F-016, sem pausa). Os avisos de
   `origin/feat/telas-defesa` (`GameUI.Avisos.cs`, "Avisos A") devem entrar via `Alertar`/`TirarAlerta`.
-- A janela de Ofícios (receitas, pedidos, qualidade) está com a outra frente; aqui só a moldura e as abas.
 
 ## Comparação do lote 1 com as pranchas (capturas reais, 22/12)
 

@@ -20,8 +20,6 @@ namespace Hearth.Village
         /// <summary>When End cannot be reached: the way to the cell found nearest it instead (never
         /// a way that gets no nearer).</summary>
         [MarshalAs(UnmanagedType.U1)] public bool Nearest;
-        /// <summary>Com Nearest, a pé: End nem precisa ter chão de pé (um estandarte fechado em pedra).</summary>
-        [MarshalAs(UnmanagedType.U1)] public bool AnyEnd;
         /// <summary>On foot (BASE-2): up and down MaxClimb, wading at most one block deep. With
         /// Nearest too: the way to the cell reached nearest End when End cannot be reached.</summary>
         [MarshalAs(UnmanagedType.U1)] public bool Walk;
@@ -395,7 +393,7 @@ namespace Hearth.Village
             nearestCell = req.Start;
             if (req.Walk || req.Cart)
             {
-                bool startStands = Surface.StandableOnFoot(req.Start), endStands = req.AnyEnd || Surface.StandableOnFoot(req.End);
+                bool startStands = Surface.StandableOnFoot(req.Start), endStands = Surface.StandableOnFoot(req.End);
                 if (!startStands || !endStands)
                 {
                     reason = (startStands ? 0 : StartFails) | (endStands ? 0 : EndFails);

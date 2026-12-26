@@ -144,7 +144,7 @@ As lutas resolvidas por sorteio, sem corpo no mundo, também não mudam: a vila 
 | # | Diferença | Onde | Tipo |
 | --- | --- | --- | --- |
 | D1 | Lobo, urso e javali batem como se todo mundo tivesse defesa 1. Elmo, colete, escamas, qualidade, pele de pedra, cicatriz e a defesa do Druida urso não contam. | `WildFaunaSystem.OnUpdate` | E |
-| D2 | A lâmina estelar (6,5) só vale contra orcs e contra o errante. Contra Rubro, guardião, troll e o resto, o Guarda bate com 3 ou 4,5. | Quem usa `Combat.Attack` em vez de `AttackOf` | E |
+| D2 | A lâmina estelar (6,5) só vale contra orcs e contra o errante. Contra Rubro, guardião, troll e o resto, o Guarda bate com 3 ou 4,5. **Corrigida em 26/12**, fora da migração: a lâmina, a espada de aço negro e a flecha de obsidiana valem em toda luta. | Quem usa `Combat.Attack` em vez de `AttackOf` | E |
 | D3 | O miliciano não fere Rubro, criaturas do vulcão nem do pântano: entra na conta com ataque 0. Troll, elemental de gelo, rastejante, sentinela e guardião nem o contam. Contra lobo e urso, ele só revida quando é mordido. O alarme ainda o manda lutar contra o troll (`CheckWatch`). | `GroundFight`, `TakeBlows`, `TakeHits` | E |
 | D4 | O miliciano que só ficou perto do Rubro ganha a marca Matador de dragão, porque `Dragon.Fought` roda antes do dano. | `DragonSystem.GroundFight` | B |
 | D5 | O Druida em forma de lobo ou urso bate 0 no Rubro e no vulcão, e não é contado no maciço, na caverna nem contra bichos. | idem | E |
@@ -358,7 +358,7 @@ pontos do aldeão = Resistência × 1,2 × fator da forma (lobo 1,5; urso 2,5)
 | --- | --- | --- |
 | 1. Base | arma, forma do Druida ou ficha | classe mais peças, ou ficha |
 | 2. Degrau e decreto | + milícia, + Recrutamento | |
-| 3. Qualidade | × fator da arma | × fator da proteção |
+| 3. Qualidade | × fator da arma na mão, + flecha de obsidiana | × fator da proteção |
 | 4. Título e marca | + título e marca, pelo tipo do alvo | + cicatriz |
 | 5. Poção | + óleo, se o alvo é vivo | + pele de pedra |
 | 6. Estados e fase | + e depois × dos estados e da fase | idem |
@@ -376,10 +376,10 @@ O `peso` é em segundos de golpe, como já é hoje no lobo (1,8) e no pântano (
 **O bloco `herdado`.** Cada diferença da tabela 2.4 vira um campo explícito na ficha, para a luta ficar igual sem esconder a esquisitice:
 
 ```json
-"herdado": { "defesa_do_alvo": 1, "milicia": "de-fora", "druida": "de-fora", "sem_lamina_estelar": true, "ignora_defender_se": true }
+"herdado": { "defesa_do_alvo": 1, "milicia": "de-fora", "druida": "de-fora", "ignora_defender_se": true }
 ```
 
-Os campos da fase 1 são os da conta: `defesa_do_alvo`, `defesa_do_civil`, `ataque_contra_civil`, `ignora_defender_se`, `sem_cicatriz`, `sem_pele_de_pedra`, `sem_forma`, `milicia` e `druida` (`conta`, `bate-zero`, `de-fora`), `sem_lamina_estelar`, `sem_aposentado`, `cacador_sem_oleo`, `conta_como_orc`, `defesa_usada`, `ataque_contra_animais` e `defesa_contra_animais`. Os que não mudam a conta (parede, alcance da besta, origem do aviso) entram com a primeira ficha migrada que os usa. O bloco de cada lutador de hoje já está escrito e provado em `Tests/Legado/FichasDeAntes.cs`: ao migrar, ele passa de lá para a ficha.
+Os campos da fase 1 são os da conta: `defesa_do_alvo`, `defesa_do_civil`, `ataque_contra_civil`, `ignora_defender_se`, `sem_cicatriz`, `sem_pele_de_pedra`, `sem_forma`, `milicia` e `druida` (`conta`, `bate-zero`, `de-fora`), `sem_aposentado`, `cacador_sem_oleo`, `conta_como_orc`, `defesa_usada`, `ataque_contra_animais` e `defesa_contra_animais`. Os que não mudam a conta (parede, alcance da besta, origem do aviso) entram com a primeira ficha migrada que os usa. O bloco de cada lutador de hoje já está escrito e provado em `Tests/Legado/FichasDeAntes.cs`: ao migrar, ele passa de lá para a ficha.
 
 A Fase 7 apaga esses campos um a um. Enquanto existir algum, o conferidor lista quantos faltam. Ficha nova não pode usar o bloco.
 

@@ -80,6 +80,13 @@ namespace Hearth.Village
                 TerrainColumn column = TerrainGenerator.Column(spot.x, spot.y, terrain);
                 if (column.HasWater) continue;
                 if (travel == null) { SiteGap = 0f; return Chosen(spot, out at); } // mundos de teste sem viagem
+                // Depois do primeiro que não serve, conta-se de uma vez de onde se chega a pé: o resto nem pede rota.
+                if (_site.BestGap > LongWay && _site.BestGap < float.MaxValue)
+                {
+                    if (!VillageGoal(banner, out int3 home)) home = banner;
+                    if (!travel.FloodLater(_site.Asker, home)) return SiteAnswer.Waiting;
+                    if (!travel.Reaches(_site.Asker, spot)) continue;
+                }
                 if (!VillageGoal(banner, out int3 goal) || !travel.GroundAt(new int3(spot.x, column.Surface + 1, spot.y), out int3 from)) continue;
                 while (true)
                 {
@@ -108,7 +115,9 @@ namespace Hearth.Village
         SiteAnswer Chosen(int2 spot, out int2 at)
         {
             at = spot;
+            World.GetExistingSystemManaged<TravelSystem>()?.ForgetFlood(_site.Asker);
             SiteMs = _site.Clock.Elapsed.TotalMilliseconds;
+            if (SiteMs > 1000.0) UnityEngine.Debug.Log($"[Orcs] camp site chosen in {SiteMs:0} ms, {SiteRoutes} routes, {_site.Tried + 1} places looked at");
             EntityManager.DestroyEntity(_site.Asker);
             _site = null;
             return SiteAnswer.Found;

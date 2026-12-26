@@ -2051,7 +2051,7 @@ namespace Hearth.Village
                 ForceGate(ref r, dt, now);
                 return;
             }
-            if (r.Siege != 0 && r.Next >= steps.Length && Besiege(e, ref r, banner, dt, now, ref world)) return;
+            if (AtSiege(r, steps) && Besiege(e, ref r, banner, dt, now, ref world)) return;
             if (MayPlan(r, steps, now))
             {
                 _goals.Clear();
@@ -2083,10 +2083,11 @@ namespace Hearth.Village
             }
             if (r.State == RaiderState.Approach) SmashNearby(ref r, now);
             steps = em.GetBuffer<RaiderStep>(e);
+            if (r.State == RaiderState.Approach && AtSiege(r, steps) && Besiege(e, ref r, banner, dt, now, ref world)) return;
+            steps = em.GetBuffer<RaiderStep>(e);
             if (r.State == RaiderState.Approach && r.Next >= steps.Length)
             {
                 // Arrived (or no path yet): at a pile, steal; else plan the way to one.
-                if (r.Siege != 0 && Besiege(e, ref r, banner, dt, now, ref world)) return;
                 Entity pile = NearestPileWithItems(r.Position, out int3 pileCell);
                 // Empty stockpiles do not make a raid vanish at the edge of the map.
                 int3 destination = pile == Entity.Null ? banner : pileCell;

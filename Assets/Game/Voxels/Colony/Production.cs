@@ -414,6 +414,40 @@ namespace Hearth.Village
             em.SetComponentData(list[j], other);
         }
 
+        /// <summary>Põe um pedido logo antes (ou depois) de outro da lista: é o arrastar da fila. Os
+        /// urgentes continuam na frente dos outros.</summary>
+        public static void Place(EntityManager em, Entity order, Entity other, bool after)
+        {
+            if (order == other || !em.Exists(order) || !em.Exists(other)) return;
+            var list = InOrder(em);
+            if (!list.Remove(order)) return;
+            int at = list.IndexOf(other);
+            if (at < 0) return;
+            list.Insert(after ? at + 1 : at, order);
+            for (int i = 0; i < list.Count; i++)
+            {
+                ProductionOrder o = em.GetComponentData<ProductionOrder>(list[i]);
+                o.Sequence = i + 1;
+                em.SetComponentData(list[i], o);
+            }
+        }
+
+        /// <summary>A menor quantidade que um pedido aceita: o que já saiu e o que está sendo feito
+        /// (pelo menos mais um lote, senão ele não teria como acabar).</summary>
+        public static int LeastAmount(in ProductionOrder o) =>
+            o.Mode == OrderMode.Once ? System.Math.Max(1, o.Made + System.Math.Max(1, o.Assigned)) : 1;
+
+        /// <summary>Muda a quantidade de um pedido em andamento (lotes, ou unidades a manter no estoque).</summary>
+        public static void SetAmount(EntityManager em, Entity order, int amount)
+        {
+            if (!em.Exists(order)) return;
+            ProductionOrder o = em.GetComponentData<ProductionOrder>(order);
+            if (o.Finished || o.Mode == OrderMode.Repeat) return;
+            int least = LeastAmount(o);
+            o.Amount = System.Math.Max(least, System.Math.Min(System.Math.Max(99, least), amount));
+            em.SetComponentData(order, o);
+        }
+
         /// <summary>Mark an order urgent (or not). Being urgent never replaces the trade, tool or
         /// station it needs: without them it stays blocked, saying what is missing.</summary>
         public static void SetUrgent(EntityManager em, Entity order, bool urgent)

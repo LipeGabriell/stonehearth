@@ -1438,7 +1438,7 @@ namespace Hearth.Voxels.Tests
             // O clã: a borda, o lugar e a volta do lugar à vila.
             if (!WorldEvents.Force(w.Em, WorldEventKind.Migration, w.Now)) { Debug.Log($"[MedidaClã] {size} {TerrainStyles.Name(style)} semente {seed}: o evento não coube"); return; }
             var time = System.Diagnostics.Stopwatch.StartNew();
-            for (int i = 0; i < 400 && !Migration.Of(w.Em).Planned && Migration.Of(w.Em).Tries < WorldEventRules.ClanMostTries; i++) WorldEvents.Second(w.Em, w.Now);
+            for (int i = 0; i < 400 && !Migration.Of(w.Em).Planned && Migration.Of(w.Em).Tries < Migration.Of(w.Em).MostTries; i++) WorldEvents.Second(w.Em, w.Now);
             MigrationState m = Migration.Of(w.Em);
             Debug.Log($"[MedidaClã] {size} {TerrainStyles.Name(style)} semente {seed}: {(m.Planned ? m.LastResort ? $"{(m.Isolated ? "vila isolada pelo relevo" : "último caso")}, faltam {m.SpareGap:0}" : "alcança" : "sem lugar, o clã não vem")}, "
                 + $"tentativa {m.Tries + 1}, {m.Length:0} blocos, {time.ElapsedMilliseconds} ms em segundo plano");

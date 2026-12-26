@@ -197,7 +197,8 @@ namespace Hearth.Client
                     return;
                 case BottleneckKind.OrdersStopped:
                     _ordersBlocked = true;
-                    _ordersTrade = null;
+                    _craftFilter = null;
+                    _stationFilter = null;
                     OpenWindow("oficina", "Pedidos");
                     return;
                 case BottleneckKind.Idle:

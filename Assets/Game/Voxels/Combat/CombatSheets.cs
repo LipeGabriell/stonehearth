@@ -173,7 +173,6 @@ namespace Hearth.Fighting
             .Bool("sem_forma", "A forma do Druida não conta na defesa nem na vida (D5).")
             .Choice("milicia", "Como o miliciano entra na conta contra ele (D3).", () => s_counts, "conta")
             .Choice("druida", "Como o Druida em forma de luta entra na conta contra ele (D5).", () => s_counts, "conta")
-            .Bool("sem_lamina_estelar", "A lâmina estelar não vale contra ele (D2).")
             .Bool("sem_aposentado", "Lutador aposentado não bate nele (D23).")
             .Bool("cacador_sem_oleo", "O óleo do caçador não vale contra ele.")
             .Bool("conta_como_orc", "O título e a marca contra orcs valem contra ele (D11).")
@@ -510,7 +509,7 @@ namespace Hearth.Fighting
                 TargetDefense = Or("defesa_do_alvo"), CivilianDefense = Or("defesa_do_civil"), AttackOnCivilians = Or("ataque_contra_civil"), IgnoresGuarding = h.Flag("ignora_defender_se"), NoScar = h.Flag("sem_cicatriz"),
                 NoStoneskin = h.Flag("sem_pele_de_pedra"), NoForm = h.Flag("sem_forma"),
                 Militia = (InheritedCount)Array.IndexOf(s_counts, h.Str("milicia")), Druid = (InheritedCount)Array.IndexOf(s_counts, h.Str("druida")),
-                NoStarBlade = h.Flag("sem_lamina_estelar"), NoRetired = h.Flag("sem_aposentado"), HunterWithoutOil = h.Flag("cacador_sem_oleo"), CountsAsOrc = h.Flag("conta_como_orc"),
+                NoRetired = h.Flag("sem_aposentado"), HunterWithoutOil = h.Flag("cacador_sem_oleo"), CountsAsOrc = h.Flag("conta_como_orc"),
                 DefenseUsed = Or("defesa_usada"), AttackOnAnimals = Or("ataque_contra_animais"), DefenseFromAnimals = Or("defesa_contra_animais"),
             };
         }

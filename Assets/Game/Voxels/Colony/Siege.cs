@@ -388,6 +388,9 @@ namespace Hearth.Village
             public int Hands;
             public double ClimberAt = -10, HandsAt = -1, MovedAt, SeenAt, RetryAt;
             public bool Failed;
+            /// <summary>Quem está neste cerco, e o lugar de cada um no trecho de agora.</summary>
+            public readonly Dictionary<Entity, RaiderKind> Crew = new Dictionary<Entity, RaiderKind>();
+            public readonly Dictionary<Entity, int3> Places = new Dictionary<Entity, int3>();
             public bool Done => Pending == null && !Failed && Front >= Steps.Count;
         }
 
@@ -402,6 +405,12 @@ namespace Hearth.Village
         public double SiegeCopyMs;
         /// <summary>Testes: a rota de quem cerca fica pronta no mesmo quadro (como TravelSystem.PlanAtOnce).</summary>
         public bool SiegeAtOnce;
+
+        /// <summary>O mundo vai embora (ou os ataques param): espera os planos em segundo plano, que leem o mapa dele.</summary>
+        protected override void OnStopRunning()
+        {
+            foreach (Siege s in _sieges) s.Pending?.Handle.Complete();
+        }
 
         protected override void OnDestroy()
         {
@@ -442,25 +451,95 @@ namespace Hearth.Village
                 return s.Goal.Equals(goal);
             }
             SiegeStep work = s.Steps[s.Front];
-            float3 at = VillagerBody.Centre(work.From);
-            if (math.distance(r.Position.xz, at.xz) <= SiegeRules.WorkReach && math.abs(r.Position.y - at.y) <= SiegeRules.WorkHeight)
+            s.Crew[e] = r.Kind;
+            if (InReach(r, work)) Labour(ref r, s, work, dt, now, ref world);
+            if (s.Done || s.Front >= s.Steps.Count || !s.Steps[s.Front].From.Equals(work.From)) return true; // trecho pronto: outro no próximo quadro
+            // Cada um vai até o seu lugar, trabalhando assim que alcança o trecho.
+            world = Fresh();
+            if (!s.Places.TryGetValue(e, out int3 place)) { s.Places[e] = place = PlaceFor(e, s, work, ref world); r.RepathAt = now; }
+            DynamicBuffer<RaiderStep> steps = EntityManager.GetBuffer<RaiderStep>(e);
+            if (r.Feet.Equals(place))
             {
-                Labour(ref r, s, work, dt, now, ref world);
-                return true;
+                steps.Clear();
+                r.Next = 0;
+                r.HasPath = true;
             }
-            // Até o trecho: por onde der, ou pelas células do plano.
-            if (now >= r.RepathAt)
+            else if (now >= r.RepathAt)
             {
                 r.RepathAt = now + 2.0;
                 _goals.Clear();
-                _goals.Add(work.From);
-                world = Fresh();
-                DynamicBuffer<RaiderStep> steps = EntityManager.GetBuffer<RaiderStep>(e);
+                _goals.Add(place);
                 if (FindPath(r.Feet, ref world, steps, ref r) || Follow(e, ref r, s, s.Front - 1)) s.MovedAt = now;
-                else ComeCloser(ref r, work.From, steps, ref world);
+                else if (!InReach(r, work)) ComeCloser(ref r, work.From, steps, ref world);
             }
+            if (r.Next < steps.Length) Step(ref r, steps, dt);
             if (now - s.MovedAt > SiegeRules.StuckSeconds) PlanSiege(s, r, now);
             return true;
+        }
+
+        static bool InReach(in Raider r, in SiegeStep work)
+        {
+            float3 at = VillagerBody.Centre(work.From);
+            return math.distance(r.Position.xz, at.xz) <= SiegeRules.WorkReach && math.abs(r.Position.y - at.y) <= SiegeRules.WorkHeight;
+        }
+
+        /// <summary>É a vez do cerco? Com um trecho em obra, sempre (ele leva o orc até o lugar dele); senão,
+        /// quando os passos acabam.</summary>
+        bool AtSiege(in Raider r, DynamicBuffer<RaiderStep> steps)
+        {
+            if (r.Siege == 0) return false;
+            if (r.Next >= steps.Length) return true;
+            foreach (Siege s in _sieges)
+                if (s.Id == r.Siege) return s.Pending == null && !s.Failed && s.Front < s.Steps.Count;
+            return false;
+        }
+
+        /// <summary>
+        /// O lugar de um orc no trecho, um para cada. A frente é de quem faz melhor aquele trabalho (o
+        /// escalador na escada, o escavador na parede), se há um no cerco; os outros ficam aos lados, fora
+        /// do caminho do plano para não tapar a boca da escada nem o buraco. Sem lado livre (uma passagem
+        /// de um bloco), atrás, em fila.
+        /// </summary>
+        int3 PlaceFor(Entity e, Siege s, in SiegeStep work, ref VoxelReader world)
+        {
+            RaiderKind best = work.Work == SiegeWork.Ladder ? RaiderKind.Climber : RaiderKind.Digger;
+            bool skilled = false;
+            foreach (var member in s.Crew) skilled |= member.Value == best && EntityManager.Exists(member.Key);
+            bool front = !s.Places.ContainsValue(work.From);
+            if (front && (!skilled || s.Crew[e] == best)) return work.From;
+            int reach = (int)SiegeRules.WorkReach;
+            int3 found = work.From;
+            float least = float.MaxValue;
+            for (int dz = -reach; dz <= reach; dz++)
+            for (int dx = -reach; dx <= reach; dx++)
+            {
+                float d = math.sqrt(dx * dx + dz * dz);
+                if (d < 0.5f || d > SiegeRules.WorkReach || !Nav.TryStandNear(ref world, work.From.xz + new int2(dx, dz), work.From.y, CharacterScale.MaxClimb, out int3 feet)
+                    || s.Places.ContainsValue(feet)) continue;
+                for (int i = math.max(0, s.Front - 8); i <= s.Front; i++)
+                    if (s.Steps[i].From.Equals(feet) || s.Steps[i].Cell.Equals(feet)) { d += 100f; break; }
+                if (d >= least) continue;
+                least = d;
+                found = feet;
+            }
+            return found;
+        }
+
+        /// <summary>Os cercos em andamento, para uma falha de teste e para o console de desenvolvimento.</summary>
+        public string SiegeReport()
+        {
+            var text = new System.Text.StringBuilder();
+            foreach (Siege s in _sieges)
+            {
+                text.Append($"cerco {s.Id} a {s.Goal}: trecho {s.Front} de {s.Steps.Count}{(s.Pending != null ? ", planejando" : "")}{(s.Failed ? ", sem plano" : "")}");
+                if (s.Front >= 0 && s.Front < s.Steps.Count)
+                {
+                    SiegeStep w = s.Steps[s.Front];
+                    text.Append($", {w.Work} de {w.From} a {w.Cell}, {s.Work:0.0} de {w.Seconds + w.Other:0.0} s, {s.Hands} trabalhando");
+                }
+                text.Append("; ");
+            }
+            return text.ToString();
         }
 
         /// <summary>O cerco deste orc: o dele, um em andamento com o alvo por perto (ajuda nele), ou um novo.</summary>
@@ -508,6 +587,7 @@ namespace Hearth.Village
             Open(work, ref world);
             s.Work = 0f;
             Advance(s);
+            s.Places.Clear(); // outro trecho, outros lugares
             r.RepathAt = now;
         }
 
@@ -669,6 +749,7 @@ namespace Hearth.Village
             SiegeExpanded = p.Result[SiegeJob.Expanded];
             s.Steps.Clear();
             s.Work = 0f;
+            s.Places.Clear();
             s.Front = -1;
             s.MovedAt = now;
             s.Failed = p.Result[SiegeJob.Found] == 0;

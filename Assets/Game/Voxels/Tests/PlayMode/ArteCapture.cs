@@ -181,7 +181,7 @@ namespace Hearth.Voxels.Tests
             yield return Shot(At(2f, 0.5f, 11.5f), 20f, 32f, 7f, "arte-a-lavoura-perto-3.png");
             yield return Shot(At(7.5f, 0.2f, 0.5f), 15f, 45f, 5f, "arte-a-terra-umidade.png");
             yield return Shot(At(22.5f, 1.2f, 2.5f), 195f, 25f, 16f, "arte-a-suporte.png");
-            yield return Shot(At(28.5f, 1.4f, 2.5f), 195f, 15f, 9f, "arte-a-suporte-fundas.png");
+            yield return Shot(At(28f, 1.4f, 2.5f), 180f, 12f, 7f, "arte-a-suporte-fundas.png");
             yield return Shot(At(16.5f, 1.2f, 12.5f), 210f, 25f, 8f, "arte-a-poco.png");
             yield return Shot(At(16.5f, 1.4f, 12.5f), 100f, 12f, 8f, "arte-a-poco-lado.png");
             yield return Shot(At(24.5f, 0.2f, 12.5f), 30f, 45f, 4f, "arte-a-lancas-no-chao.png");
@@ -247,8 +247,20 @@ namespace Hearth.Voxels.Tests
                 Quaternion turn = Quaternion.Euler(pitch, yaw, 0f);
                 _camera.transform.SetPositionAndRotation(new Vector3(o.x + x, o.y + y, o.z + 9f) - turn * Vector3.forward * distance, turn);
             }
+            // Um morador de sentinela no alto do muro do lado: sem ninguém que veja, orc não se desenha. E os
+            // avisos do ataque pausam o jogo: a captura o solta.
+            Entity watcher = ColonySetup.SpawnVillager(em, "Sentinela", o + new int3(20, 7, 19), Profession.Worker, 41u);
+            void Keep()
+            {
+                VillagerBody b = em.GetComponentData<VillagerBody>(watcher);
+                b.Position = new float3(o.x + 20.5f, o.y + 7f, o.z + 19.5f);
+                em.SetComponentData(watcher, b);
+                em.SetComponentData(watcher, new VillagerTask { Kind = TaskKind.Wander, Timer = 9999f });
+                if (em.GetComponentData<ColonyClock>(colony).TimeScale != 1f) GameSpeed.Set(em, 1f);
+            }
             float Front()
             {
+                Keep();
                 float most = -99f;
                 foreach (Entity e in band) if (em.Exists(e)) most = math.max(most, em.GetComponentData<Raider>(e).Position.x - o.x);
                 return most;
@@ -256,7 +268,7 @@ namespace Hearth.Voxels.Tests
             Time.captureFramerate = 15;
             Look(13f, 1.5f, 50f, 28f, 17f);
             for (int i = 0; i < 3000 && Front() < 14f; i++) yield return null;
-            for (int i = 0; i < 40; i++) yield return null;
+            for (int i = 0; i < 40; i++) { Keep(); yield return null; }
             yield return Capture("cerco-muralha.png");
             Look(22f, 0f, 40f, 35f, 19f);
             for (int i = 0; i < 6000 && Front() < 25.5f; i++) yield return null;

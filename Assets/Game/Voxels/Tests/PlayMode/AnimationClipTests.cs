@@ -397,6 +397,26 @@ namespace Hearth.Voxels.Tests
             var tasks = new Dictionary<Entity, VillagerTask>();
             foreach (var t in trainees)
                 tasks[t.Key] = new VillagerTask { Kind = TaskKind.Train, Entity = t.Value, Target = em.GetComponentData<MechanicalPart>(t.Value).Anchor, Timer = 9999f };
+            // O lugar de uso serve para qualquer um: os cinco cabelos com e sem barba, os chapéus dos ofícios,
+            // o elmo e a galhada com a coroa de folhas, todos no mesmo ponto (aldeão com aldeão não conta).
+            void Everyone(string name, float3 feet, float heading, VillagerTask task)
+            {
+                for (int k = 0; k < 10; k++) Stand(k, Profession.Worker, Appearance.Make(k % 5, k % 10, k % 5, k >= 5, 0), false);
+                Profession[] hats = { Profession.Farmer, Profession.Cook, Profession.Smith, Profession.Archer, Profession.Trapper, Profession.Mason, Profession.Druid, Profession.FireMage };
+                for (int k = 0; k < hats.Length; k++) Stand(10 + k, hats[k], Appearance.Make(k % 5, k % 10, hats[k] == Profession.Archer ? 0 : 1, true, 0), false); // o Arqueiro de cabelo curto: o comprido roça na aljava (PENDENCIAS)
+                Stand(18, Profession.Guard, Appearance.Make(0, 1, 1, true, 0), true);
+                Stand(19, Profession.Worker, Appearance.Make(1, 3, 1, true, 0), false);
+                void Stand(int k, Profession job, uint face, bool helmet)
+                {
+                    Entity user = ColonySetup.SpawnVillager(em, $"{name}{k}", o, job, (uint)(60 + k));
+                    Villager who = em.GetComponentData<Villager>(user);
+                    who.Face = face;
+                    em.SetComponentData(user, who);
+                    if (helmet) em.AddComponentData(user, new Equipment { Helmet = true });
+                    poses.Add((user, feet, heading, true, false, -1, Entity.Null)); // como no jogo: trabalhando (e o modelo fica de pé)
+                    tasks[user] = task;
+                }
+            }
             {
                 // Tirando água do poço, de uma célula livre ao lado dele (não dentro), virado para ele.
                 Workplaces.Spots(em, ref reader, well, spots);
@@ -404,20 +424,16 @@ namespace Hearth.Voxels.Tests
                 int3 facing = Workplaces.Facing(em, well, spots[0]);
                 float3 feet = Workplaces.WellStandPoint(spots[0], facing); // onde o jogo o põe
                 float3 d = (float3)facing + 0.5f - feet;
-                Entity drawer = ColonySetup.SpawnVillager(em, "Poco", o, Profession.Farmer, 34u);
-                poses.Add((drawer, feet, math.atan2(d.x, d.z), false, false, -1, Entity.Null)); // de pé no lugar de uso
-                tasks[drawer] = new VillagerTask { Kind = TaskKind.WaterField, Step = 1, Block = 1, Extra = o + wellAt, Timer = 9999f };
+                Everyone("Poco", feet, math.atan2(d.x, d.z), new VillagerTask { Kind = TaskKind.WaterField, Step = 1, Block = 1, Extra = o + wellAt, Timer = 9999f });
             }
             {
                 // Pegando a arma no suporte, de uma célula livre ao lado dele, virado para ele.
                 Workplaces.Spots(em, ref reader, rack, spots);
                 Assert.Greater(spots.Count, 0, "a free cell beside the rack");
                 int3 facing = Workplaces.Facing(em, rack, spots[0]);
-                float3 feet = VillagerBody.Centre(spots[0]);
+                float3 feet = Workplaces.RackStandPoint(spots[0], facing); // onde o jogo o põe
                 float3 d = (float3)facing + 0.5f - feet;
-                Entity taker = ColonySetup.SpawnVillager(em, "Suporte", o, Profession.Worker, 35u);
-                poses.Add((taker, feet, math.atan2(d.x, d.z), false, false, -1, Entity.Null)); // de pé no lugar de uso
-                tasks[taker] = new VillagerTask { Kind = TaskKind.Militia, Entity = rack, Target = em.GetComponentData<MechanicalPart>(rack).Anchor, Timer = 9999f };
+                Everyone("Suporte", feet, math.atan2(d.x, d.z), new VillagerTask { Kind = TaskKind.Militia, Entity = rack, Target = em.GetComponentData<MechanicalPart>(rack).Anchor, Timer = 9999f });
             }
             foreach (var (piece, name, task, sleeping) in new[]
             {
@@ -516,6 +532,10 @@ namespace Hearth.Voxels.Tests
                         em.SetComponentData(p.v, new Carrying { Item = p.carry < 0 ? Item.Log : (Item)p.carry, Count = p.carry < 0 ? 0 : 1 });
                 }
             }
+
+            // O chapéu do prefeito (um por vila) em quem está no suporte, onde a folga é menor.
+            foreach (var p in poses)
+                if (em.GetComponentData<Villager>(p.v).Name.ToString() == "Suporte19") Mayors.Appoint(em, em.GetComponentData<Villager>(p.v).Id);
 
             ObjectArtRenderSystem.ShowWork = true;
             // Doors stand open: in the game they open as someone comes within reach (2.4 blocks),

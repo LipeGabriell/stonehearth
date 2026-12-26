@@ -27,6 +27,12 @@ namespace Hearth.Village
             using var queue = new NativeQueue<int3>(Allocator.Temp);
             var open = queue;
             if (math.any(From.xz < 0) || math.any(From.xz >= size)) return;
+            // O ponto pode estar numa obra (estrada cortada, pilar): vale o chão gerado da coluna.
+            if (!Surface.StandableOnFoot(From))
+            {
+                int ground = Surface.FootHeight(From.xz, CartSurface.Blocked);
+                if (ground != CartSurface.Blocked) From.y = ground;
+            }
             Reached.Set(From.x + From.z * size.x, true);
             open.Enqueue(From);
             while (open.TryDequeue(out int3 at))
@@ -62,6 +68,21 @@ namespace Hearth.Village
                 Water.Dispose();
                 Loaded.Dispose();
             }
+        }
+
+        /// <summary>O mundo vai embora (ou a viagem para): espera as rotas, que leem o mapa dele.</summary>
+        protected override void OnStopRunning() => FinishPlans();
+
+        /// <summary>Espera tudo o que esta viagem tem em segundo plano.</summary>
+        void FinishPlans()
+        {
+            foreach (Pending p in _pending.Values) p.Handle.Complete();
+            foreach (Pending p in _orphans) p.Handle.Complete();
+            foreach (Pending p in _queries.Values) p.Handle.Complete();
+            foreach (Flood f in _floods.Values) f.Handle.Complete();
+            _preview?.Handle.Complete();
+            _previewFree?.Handle.Complete();
+            _wayHome?.Handle.Complete(); // EXTRA-4: a volta mais rápida
         }
 
         readonly Dictionary<Entity, Flood> _floods = new Dictionary<Entity, Flood>();
