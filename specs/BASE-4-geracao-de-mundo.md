@@ -247,9 +247,13 @@ Cada lugar é uma causa posta antes da erosão, nunca um carimbo depois. A ordem
 
 9. **Platôs e grandes quedas** (`GeoTables`): entram antes do traçado final da água, como rocha dura que ela não gastou. O das quedas pega um trecho de rio que descia depressa e o faz descer de uma vez, na frente do platô, com poço embaixo e a frente sem árvores. Os outros ficam no berço (fora do miolo), na planície e no deserto, com topo largo, contorno em lobos e duas rampas a pé. Os patamares da planície têm paredes de 5 a 9 blocos com trechos de escada, em vez de degraus soltos.
 10. **Sorteio** (`GeoDraft`): se falta alguma garantia, sorteia outro mundo do mesmo tipo, até 6 vezes. A semente dá sempre o mesmo mundo.
+11. **Planta** (`GeoLayout`): tirada do mundo pronto. Cada lugar ganha o contorno que o terreno deu a ele (`PlaceShape` com a borda em 32 direções), o deserto é o miolo mais largo do bioma e as vilas ficam em chão plano, perto de água doce e, quando dá, na beira de um lugar especial.
+12. **Estradas e trilhas** (`GeoRoads`): do berço a cada vila, o caminho mais barato, com rampa de um em um bloco e vau raso. Onde a pé não se chega a um destino (a toca, a mesa do troll, o ninho do dragão, o coração e a palafita do pântano, o espírito da floresta), uma trilha é cortada na encosta. O miolo do berço fica sem estrada.
+13. **O que há em cada lugar**: os mesmos construtores de antes (cavernas, camada profunda, maciço, vulcão, floresta ancestral, pântano), agora sobre o terreno gravado. O vulcão usa a encosta que a erosão deixou; só a cratera, a borda e a vala da lava são dele.
+14. **Conferência**: a tabela inteira de `WorldGuarantees` e todo destino ao alcance a pé (`GeoBridge.Unreached`). Se só faltam cavernas, elas são sorteadas de novo no mesmo relevo; se falta outra coisa, outro mundo.
 
-O que todo mundo tem: uma queda de 10 blocos ou mais, com 5 de largura, a até 1,8 raio do berço e com caminho; um platô no berço; subida a pé em todos os platôs; 90% da terra ao alcance a pé.
+O que todo mundo tem: uma queda de 10 blocos ou mais, com 5 de largura, a até 1,8 raio do berço e com caminho; um platô no berço e um de dois andares perto dele; subida a pé em todos os platôs; 90% da terra ao alcance a pé.
 
 Medidas: `GeoSense` (vizinhanças, rios, berço, semelhança entre mundos, vazamentos) e `GeoWorldTests`. Capturas no jogo: `GeoCapture`.
 
-Fases: F1 só mapa (feita); F2 patamares e altura por bloco (à espera do Felipe); F3 lugares, recursos, vilas, cavernas e garantias; F4 rascunhos, notas e correção. A geração antiga sai quando a F3 passar.
+Fases: F1 e F2 aprovadas; F3 lugares, estradas, cavernas e garantias; F4 rascunhos com nota, barra de etapas e troca do padrão. A geração antiga continua sendo a padrão até a F4.
