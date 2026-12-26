@@ -36,7 +36,7 @@ Artefato de telas: https://claude.ai/artifact/GAPfxJ5KCts1w4gU1vXnLD. Cópia das
 | Moradores, marcas e livro | Doentes; famílias; quarta marca; livro da vila |
 | Estoque | Aba Estoque por lugar |
 
-Escolhidas em 20/12 (a implementar): Emboscada B com a pilha de avisos, Mapa com grupos, Milícia B, Máquina de cerco, Luz, porta da ruína, zona de caça, lobo de guarda, moradores (doentes e por família), quarta marca, livro da vila, aba Estoque. Expedição: A ou B em aberto. Pranchas novas esperando reação: "Caminho por pontos" (mecânica nova pedida por ele) e "Avisos". Pedido à parte: rever a mecânica de animal de estimação.
+Escolhidas em 20/12 (a implementar): Emboscada B com a pilha de avisos, Mapa com grupos, Milícia B, Máquina de cerco, Luz, porta da ruína, zona de caça, lobo de guarda, moradores (doentes e por família), quarta marca, livro da vila, aba Estoque. Expedição: A ou B em aberto. Pranchas novas esperando reação: "Caminho por pontos" (mecânica nova pedida por ele) e "Avisos". Pedido à parte: rever a mecânica de animal de estimação (feito em 22/12: EXTRA-3).
 
 Também escolhidas em 20/12: Atacar A, Grupo fora A, Estandarte tomado B, Estandarte com os orcs A, Derrota A, Posto atacado (janela B + linha na pilha de avisos; posto tomado), Falta ponte, Frente de obra, Alquimia B. Regra para toda receita: ingrediente que falta em vermelho e parcial como "1/2". Em aberto: Carroça A ou B; Expedição A ou B.
 
@@ -294,6 +294,11 @@ Deixaram de ser provisórios: a lavoura (terra A do lote 7, seca quando pede ág
 | H4-7 migração | Carroça orc de suprimento; orcs em coluna | Os orcs de sempre (em viagem não aparecem; no ataque de passagem, os modelos de orc); as carroças são número; o segundo acampamento não tem estruturas (o totem é um ponto: guardas em volta dele, os orcs de sempre) |
 | H4-7 meteoros | Risco no céu em cubinhos, clarão, cratera, bloco de ferro-do-céu (escuro, com pontos claros), estilhaço | Cratera cavada em blocos; ferro-do-céu é um bloco liso azul-escuro (`BlockRegistry`, sem os pontos claros); estilhaço e lâmina com ícones recoloridos; sem risco nem clarão (estrelas cadentes dos sinais: pendência do céu) |
 | H4-7 peças e itens | Astrolábio; lâmina estelar | Astrolábio: o baú de pedra (`ObjectArtRenderSystem`); a lâmina não aparece no Guarda (só o ataque muda) |
+| EXTRA-3 espécies esperando arte | Raposa e gato-do-mato como mascote (modelo, andar, deitado, retrato e o bicho selvagem de que vêm: um `WildAnimalKind` novo cada) | As linhas já estão em `PetRules.Species`, desligadas (`On = false`); ligar = o modelo + o tipo selvagem + `On = true` |
+| EXTRA-3 lebre-das-neves | Modelo próprio da lebre-das-neves como mascote | O modelo do coelho (como a lebre selvagem do maciço, H4-3) |
+| EXTRA-3 pose de brincar | Aldeão agachado e o bicho pulando diante dele, sem atravessar | A pose de sentar no chão da fogueira (`Use.SitGround`), a 2 blocos do mascote parado; conferida em `AnimationClipTests` ("Brinca") |
+| EXTRA-3 mascote deitado | Coelho e lobo deitados ao lado da cama | O bicho parado (o pastar de sempre) ao lado do dono na cama |
+| EXTRA-3 ícones | Ícone do mascote na ficha (pixel art, quadrado), um por espécie | O ícone do coelho (`icons/coelho`) para todas, também para o lobo |
 
 | EXTRA-10 fogueira | Lareira da praça (nível 3) e Chama da capital (nível 4) | Modelos nossos, para o Felipe ver: `furniture/fire_square` (mureta de tijolo e quatro pilares com bronze) e `furniture/fire_capital` (bacia de bronze e ouro num pedestal, um cristal em cada canto). O nível 2 é a fogueira A aprovada; o nível 1, a de sempre |
 | EXTRA-10 fogueira | A obra crescendo | O nível seguinte transparente por cima do atual, como toda peça a montar |

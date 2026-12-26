@@ -18,7 +18,8 @@ namespace Hearth.Village
     /// </summary>
     public static class GuardWolves
     {
-        public static bool IsGuard(in WildAnimal a) => a.Kind == WildAnimalKind.Wolf && a.Tamed && a.Health > 0f;
+        /// <summary>EXTRA-3: o lobo-mascote do Caçador (Pet) é outro papel do mesmo bicho domado: não é guarda.</summary>
+        public static bool IsGuard(in WildAnimal a) => a.Kind == WildAnimalKind.Wolf && a.Tamed && a.Pet == 0 && a.Health > 0f;
 
         /// <summary>Guard wolves a keeper has.</summary>
         public static int Count(EntityManager em, int keeperId)
@@ -123,7 +124,8 @@ namespace Hearth.Village
                 for (int i = 0; i < animals.Length; i++)
                 {
                     WildAnimal g = animals[i];
-                    if (!IsGuard(g) || g.Grow > 0) continue;
+                    // EXTRA-3: o lobo do Caçador luta pela mesma regra (na caça, com a presa que revida).
+                    if (!(IsGuard(g) || Pets.Fights(g)) || g.Grow > 0) continue;
                     bool back = Retreating(g);
                     int target = -1;
                     float best = float.MaxValue;

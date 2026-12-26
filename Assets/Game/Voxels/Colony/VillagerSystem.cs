@@ -50,7 +50,7 @@ namespace Hearth.Village
         int _piecesDay;
         int _mayorId;
         int _festivalMood;
-        bool _festival, _cozyPath, _craftPath, _storm, _snowing, _raining, _anyPets, _anyKnockedOut, _raid, _anyAway, _anyCaptive;
+        bool _festival, _cozyPath, _craftPath, _storm, _snowing, _raining, _anyKnockedOut, _raid, _anyAway, _anyCaptive;
         DefenseRules _defense;
         ColonySetup.Origin _origin;
         /// <summary>Retired villagers per trade (Profession index), counted each frame.</summary>
@@ -197,7 +197,6 @@ namespace Hearth.Village
             _raining = WeatherSystem.IsRaining(EntityManager);
             FrostFrame(); // H4-3
             LavaFrame(); // H4-6
-            using (var petQuery = EntityManager.CreateEntityQuery(typeof(Pet))) _anyPets = !petQuery.IsEmpty;
             using (var koQuery = EntityManager.CreateEntityQuery(typeof(KnockedOut))) _anyKnockedOut = !koQuery.IsEmpty;
             using (var awayQuery = EntityManager.CreateEntityQuery(typeof(Away))) _anyAway = !awayQuery.IsEmpty;
             using (var captiveQuery = EntityManager.CreateEntityQuery(typeof(Captive))) _anyCaptive = !captiveQuery.IsEmpty;
@@ -393,6 +392,7 @@ namespace Hearth.Village
             Alchemy.Tick(em, v, _now, ref _w);
             if (Alchemy.Wakeful(em, v)) tiring = 0f;
             if (body.Sleeping && Alchemy.Active(em, v, Potion.MoonTea)) resting *= ForestRules.MoonTeaRest; // H4-5: o chá da lua
+            if (body.Sleeping) resting *= Pets.SleepFactor(em, v); // EXTRA-3: o mascote deitado ao lado da cama
             needs.Energy = body.Sleeping
                 ? math.min(1f, needs.Energy + VillagerRules.SleepPerDay * resting * day)
                 : math.max(0f, needs.Energy - VillagerRules.EnergyPerDay * tiring * day);
@@ -449,9 +449,7 @@ namespace Hearth.Village
             Thoughts.Set(thoughts, ThoughtKind.HasAFamily, em.HasComponent<Family>(v));
             Thoughts.Set(thoughts, ThoughtKind.WearsAWeddingRing, Rings.Wears(em, v)); // EXTRA-10
             Thoughts.Set(thoughts, ThoughtKind.LostTheBanner, _bannerOut); // H1-4
-            // Resting (asleep or at leisure) with their pet beside them.
-            if (_anyPets && (body.Sleeping || em.GetComponentData<VillagerTask>(v).Kind == TaskKind.Leisure) && Pets.Near(em, villager.Id, body.Position))
-                Thoughts.Add(em, v, ThoughtKind.PlayedWithPet, _now);
+            // EXTRA-3: "Brincou com o mascote" vem só da brincadeira (DoLeisure), não de estar perto.
             needs.Mood = Thoughts.Mood(thoughts, Marks.BadThoughtWeight(villager)); // a mourner feels the bad less
             em.SetComponentData(v, needs);
             if (em.HasComponent<MoodHistory>(v))

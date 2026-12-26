@@ -456,6 +456,10 @@ namespace Hearth.Voxels.Tests
                 poses.Add((talkerB, o + new float3(28.5f, 0, 17.5f), -math.PI / 2f, true, false, -1, Entity.Null));
                 tasks[talkerA] = new VillagerTask { Kind = TaskKind.Leisure, Index = Leisure.Chat, Entity = talkerB, Timer = 9999f };
                 tasks[talkerB] = new VillagerTask { Kind = TaskKind.Leisure, Index = Leisure.Chat, Entity = talkerA, Step = 1, Timer = 9999f };
+                // EXTRA-3: brincando com o mascote (a pose provisória, sentado no chão diante dele).
+                Entity player = ColonySetup.SpawnVillager(em, "Brinca", o, Profession.Worker, 33u);
+                poses.Add((player, o + new float3(38.5f, 0, 17.5f), 0f, true, false, -1, Entity.Null));
+                tasks[player] = new VillagerTask { Kind = TaskKind.Leisure, Index = Leisure.PetPlay, Timer = 9999f };
             }
             // Cheering for a level up: hops with the arms up, a fist pumped, again and again.
             Entity cheerer = ColonySetup.SpawnVillager(em, "Festa", o, Profession.Farmer, 32u);

@@ -248,10 +248,9 @@ namespace Hearth.Village
             public bool raidComing; public double raidAt; public int raidStrength; public bool raidChief;
             public List<RaiderDto> raiders = new List<RaiderDto>();
             public List<V3> raidEdits = new List<V3>();
-            /// <summary>What the trapper does with a catch (0 let go, 1 a pet, 2 meat).</summary>
+            /// <summary>What the trapper does with a catch (0 let go, 1 meat). EXTRA-3: os mascotes vão
+            /// com a fauna (WildAnimal domado com Pet), sem lista própria.</summary>
             public int catchPolicy;
-            /// <summary>Pets: name, owner, where they are.</summary>
-            public List<PetDto> pets = new List<PetDto>();
             /// <summary>Pens and their animals.</summary>
             public List<PenDto> pens = new List<PenDto>();
             /// <summary>Regions seen on journeys: x, z pairs.</summary>
@@ -428,7 +427,6 @@ namespace Hearth.Village
                 regionalSites = RegionalDiscovery.Capture(em, colony),
                 knownRegions = KnownOf(em, colony),
                 pens = PensOf(em),
-                pets = PetsOf(em),
                 catchPolicy = (int)TrapperRules.Of(em),
                 difficulty = (int)Defense.Rules(em).Difficulty, stance = (int)Defense.Rules(em).Stance,
                 hasRally = Defense.Rules(em).HasRally, rally = new V3(Defense.Rules(em).Rally), alert = Defense.Rules(em).Alert,
@@ -963,14 +961,6 @@ namespace Hearth.Village
                 DynamicBuffer<RaidEdit> edits = em.AddBuffer<RaidEdit>(colony);
                 foreach (V3 voxel in dto.raidEdits) edits.Add(new RaidEdit { Voxel = voxel.I });
             }
-            if (dto.pets != null)
-                foreach (PetDto pd in dto.pets)
-                {
-                    Entity pe = em.CreateEntity(typeof(Pet));
-                    var pet = new Pet { OwnerId = pd.owner, Position = new float3(pd.x, pd.y, pd.z) };
-                    pet.Name.CopyFromTruncated(pd.name);
-                    em.SetComponentData(pe, pet);
-                }
             if (dto.pens != null)
                 foreach (PenDto pd in dto.pens)
                 {
@@ -1741,17 +1731,6 @@ namespace Hearth.Village
             if (!em.HasBuffer<PlantedTree>(colony)) return list;
             foreach (PlantedTree t in em.GetBuffer<PlantedTree>(colony))
                 list.Add(new PlantedDto { at = new V3(t.Tree.Base), stage = t.Stage, days = t.Days });
-            return list;
-        }
-
-        [Serializable] public class PetDto { public string name; public int owner; public float x, y, z; }
-
-        static List<PetDto> PetsOf(EntityManager em)
-        {
-            var list = new List<PetDto>();
-            using var q = em.CreateEntityQuery(typeof(Pet));
-            using var pets = q.ToComponentDataArray<Pet>(Allocator.Temp);
-            foreach (Pet p in pets) list.Add(new PetDto { name = p.Name.ToString(), owner = p.OwnerId, x = p.Position.x, y = p.Position.y, z = p.Position.z });
             return list;
         }
 
