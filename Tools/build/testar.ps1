@@ -191,6 +191,9 @@ $Cases = switch ($Grupo) {
         'WorldEventTests'
         # EXTRA-10: a fogueira em níveis, as alianças e o troféu da galhada branca.
         'VillageFireTests'
+        # BASE-6, seção 6: os erros de conteúdo e as varreduras (pensamentos, itens, lava, roupa, texto usado como regra).
+        'ErrosDeConteudoTests'
+        'ErrosDeConteudoRegrasTests'
     }
     # Interface: a rodada curta do HUD B (estandartes, tecido, alertas) e do menu de Ofícios.
     'hud' {
@@ -223,6 +226,9 @@ $Cases = switch ($Grupo) {
         'GameDemoCapture.RouteSheet'
         # EXTRA-10: a ficha da fogueira e os quatro níveis no mundo.
         'GameDemoCapture.FireSheetAndLevels'
+        # BASE-6, seção 6: armazém, estoque da Cidade, ficha de doente, avisos, lampião de cristal.
+        'ErrosDeConteudoTelas'
+        'ErrosDeConteudoLuzTests'
     }
     'desempenho' {
         'GameScenarioTests.TwelveVillagers_StayWithinTheFrameBudget'

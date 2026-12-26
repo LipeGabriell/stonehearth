@@ -140,7 +140,8 @@ namespace Hearth.Village
             want = default;
             EntityManager em = EntityManager;
             if (em.HasComponent<Child>(v) || CoolingDown(v, TaskKind.Equip)) return false;
-            bool fights = Professions.Fights(em.GetComponentData<Villager>(v).Profession);
+            bool trade = Professions.Fights(em.GetComponentData<Villager>(v).Profession);
+            bool fights = trade || Militia.Fights(em, v); // a milícia convocada também se protege
             BodyDanger danger = DangerOf(v, fights);
             if (!_bodyDanger.TryGetValue(v, out var was) || was.Kind != danger) _bodyDanger[v] = was = (danger, _now);
             if (danger == BodyDanger.Heat && Heat.Suited(em, v)) return false; // o Mago de Fogo também
@@ -155,7 +156,7 @@ namespace Hearth.Village
             bool found = false;
             foreach (Item item in BodyClothing.All)
             {
-                if (item == Item.ScaleArmor && !fights) continue; // a de dragão fica para quem luta
+                if (item == Item.ScaleArmor && !trade) continue; // a de dragão fica para quem luta de ofício
                 float worth = BodyClothing.Worth(item, danger, fights);
                 if (worth <= best || !Available(v, item, 1)) continue;
                 best = worth;
