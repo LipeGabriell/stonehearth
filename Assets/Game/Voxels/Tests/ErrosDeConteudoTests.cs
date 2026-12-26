@@ -252,6 +252,16 @@ namespace Hearth.Voxels.Tests
         }
 
         [Test]
+        public void E2_WhatIsTakenOffOnTopOfTheStock_IsStoredAgain()
+        {
+            using var hall = new Hall("E2 em cima do estoque");
+            hall.Villager(new int3(24, Floor, 24));
+            StockpileOps.Drop(hall.Em, Item.ScaleArmor, 1, new int3(18, Floor, 18)); // uma célula do próprio estoque
+            for (int i = 0; i < 400 && hall.InStock(Item.ScaleArmor) == 0; i++) hall.Tick();
+            Assert.AreEqual(1, hall.InStock(Item.ScaleArmor), "o que cai dentro do estoque é guardado, e volta a contar");
+        }
+
+        [Test]
         public void E2_InAnAttack_TheArmourWins_EvenInTheCold()
         {
             using var hall = new Hall("E2 ataque");

@@ -2877,7 +2877,6 @@ namespace Hearth.Village
             Entity best = Entity.Null;
             float bestDistance = float.MaxValue;
             using NativeArray<Entity> items = (urgentOnly ? _urgentGoods : _groundItems).ToEntityArray(Allocator.Temp);
-            using var piles = _stockpiles.ToEntityArray(Allocator.Temp);
             // A slot lookup answers the same question for all stacks of a kind during this decision.
             System.Span<byte> room = stackalloc byte[ColonyStock.ItemCount];
             room.Clear();
@@ -2888,7 +2887,8 @@ namespace Hearth.Village
                 if (Unreachable(g.Cell) || !Ours(v, g.Cell)) continue;
                 float d = math.distancesq(at, g.Cell);
                 if (em.HasComponent<HaulFirst>(e)) d -= 1e7f; // asked for: before anything else
-                if (d >= bestDistance || PileAt(g.Cell, piles) != Entity.Null) continue;
+                // (O que cai numa célula do próprio estoque também é guardado: antes ficava ali para sempre, sem contar.)
+                if (d >= bestDistance) continue;
                 ref byte fits = ref room[(int)g.Item];
                 if (fits == 0) fits = FindSlotFor(v, g.Item, out _, out _) ? (byte)1 : (byte)2;
                 if (fits == 1) { bestDistance = d; best = e; }
