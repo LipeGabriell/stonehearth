@@ -763,13 +763,12 @@ namespace Hearth.Village
             em.RemoveComponent<Assaulting>(v);
             if (em.HasComponent<KnockedOut>(v)) em.RemoveComponent<KnockedOut>(v);
             em.SetComponentData(v, new PathState());
-            em.AddComponentData(v, new Captive { AtCamp = true, KillAt = now + Combat.CaptiveDays * WorldTime.DayLength });
+            int hours = OrcCamps.Hold(em, v, now);
             Alchemy.Lose(em, v); // H4-2
             VillagerBody b = em.GetComponentData<VillagerBody>(v);
             b.Position = VillagerBody.Centre(OrcCamps.CageCell(em));
             b.Sleeping = false;
             em.SetComponentData(v, b);
-            int hours = (int)math.round(Combat.CaptiveDays * 24f);
             ColonyLog.Post(em, $"{em.GetComponentData<Villager>(v).Name} caiu no acampamento e foi parar na jaula! Pague o resgate ({Combat.RansomCoins} moedas) ou volte em até {hours} horas.", MessageKind.Danger, null, v);
         }
 

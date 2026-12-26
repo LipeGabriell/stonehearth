@@ -59,7 +59,7 @@ namespace Hearth.Village
             bool any = false;
             foreach (OrcRoadKnown k in Ambushes.Known(em))
             {
-                float d = math.distance((float2)k.Cell.xz, (float2)camp.Location);
+                float d = CampRules.Near(camp, k.Cell.xz);
                 if (d > best) continue;
                 best = d;
                 spot = k.Cell;

@@ -205,12 +205,15 @@ namespace Hearth.Village
             s.Work = 0f;
             s.Raise = 0f;
             bool first = s.Deadline <= 0.0;
+            float days = Combat.BannerDays;
             if (first)
             {
-                s.Deadline = now + Combat.BannerDays * WorldTime.DayLength;
-                s.DaysTold = (int)Combat.BannerDays;
+                OrcCamps.Has(em, out _, out OrcCamp camp);
+                days = CampRules.BannerDays(em, camp);
+                s.Deadline = now + days * WorldTime.DayLength;
+                s.DaysTold = (int)math.ceil(days);
             }
-            ColonyLog.Post(em, first ? $"Os orcs fincaram o estandarte no acampamento. A vila tem {Combat.BannerDays:0} dias para retomá-lo, ou cai."
+            ColonyLog.Post(em, first ? $"Os orcs fincaram o estandarte no acampamento. A vila tem {math.floor(days):0} dias para retomá-lo, ou cai."
                 : "Os orcs fincaram o estandarte de novo no acampamento.", MessageKind.Danger, s.Cell);
         }
 
@@ -436,7 +439,7 @@ namespace Hearth.Village
                     if (s.Deadline > 0.0 && now >= s.Deadline)
                     {
                         Banners.Set(em, s);
-                        Banners.Defeat(em, now, $"Passaram-se {Combat.BannerDays:0} dias com o estandarte no acampamento orc. A vila caiu.");
+                        Banners.Defeat(em, now, "O prazo para retomar o estandarte do acampamento orc acabou. A vila caiu.");
                         return;
                     }
                     int days = (int)math.ceil((s.Deadline - now) / WorldTime.DayLength);

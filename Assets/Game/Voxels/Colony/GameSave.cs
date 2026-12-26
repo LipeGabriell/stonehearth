@@ -237,7 +237,7 @@ namespace Hearth.Village
             public List<V3> lookouts = new List<V3>();
             public bool hasCamp, campBuilt, campCleared; public int campX, campZ, raids;
             /// <summary>The camp (H1-1): its totem, numbers, chief, band, and what a villager last saw of it.</summary>
-            public V3 campCenter; public int warriors; public float supply, campAlert; public bool started, chiefAlive, bandArrived;
+            public V3 campCenter, campBeat; public int warriors; public float supply, campAlert; public bool started, chiefAlive, bandArrived;
             public double chiefBackAt, growAt, departAt, retryAt, seenAt; public int band, seenWarriors, seenBy;
             public List<CampStructureDto> campStructures = new List<CampStructureDto>();
             /// <summary>H1-3: a destroyed camp's ruins and when the next band settles; the attack under way.</summary>
@@ -442,7 +442,7 @@ namespace Hearth.Village
                 lookouts = LookoutsOf(em),
                 hasCamp = hasCamp, campBuilt = camp.Built, campCleared = camp.Cleared,
                 campX = camp.Location.x, campZ = camp.Location.y,
-                raids = camp.Raids, campCenter = new V3(camp.Center), warriors = camp.Warriors, supply = camp.Supply, campAlert = camp.Alert,
+                raids = camp.Raids, campCenter = new V3(camp.Center), campBeat = new V3(camp.Beat), warriors = camp.Warriors, supply = camp.Supply, campAlert = camp.Alert,
                 started = camp.Started, chiefAlive = camp.ChiefAlive, bandArrived = camp.BandArrived, chiefBackAt = camp.ChiefBackAt,
                 growAt = camp.GrowAt, departAt = camp.DepartAt, retryAt = camp.RetryAt, seenAt = camp.SeenAt, band = (int)camp.Band,
                 seenWarriors = camp.SeenWarriors, seenBy = camp.SeenBy, campStructures = CampStructuresOf(em), campLoot = CampLootOf(em, colony),
@@ -966,7 +966,7 @@ namespace Hearth.Village
                 em.AddComponentData(colony, new OrcCamp
                 {
                     Location = new int2(dto.campX, dto.campZ), Raids = dto.raids, Built = dto.campBuilt, Cleared = dto.campCleared,
-                    Center = dto.campCenter.I, Warriors = dto.warriors, Supply = dto.supply, Alert = dto.campAlert, Started = dto.started,
+                    Center = dto.campCenter.I, Beat = dto.campBeat.I, Warriors = dto.warriors, Supply = dto.supply, Alert = dto.campAlert, Started = dto.started,
                     ChiefAlive = dto.chiefAlive, ChiefBackAt = dto.chiefBackAt, GrowAt = dto.growAt, Band = (BandPhase)dto.band,
                     DepartAt = dto.departAt, BandArrived = dto.bandArrived, RetryAt = dto.retryAt, SeenAt = dto.seenAt, SeenWarriors = dto.seenWarriors, SeenBy = dto.seenBy,
                     ReturnAt = dto.campReturnAt,

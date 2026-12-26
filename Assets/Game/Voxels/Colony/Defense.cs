@@ -40,6 +40,8 @@ namespace Hearth.Village
         public int2 Location;
         /// <summary>The totem's cell, once the camp stands on the ground.</summary>
         public int3 Center;
+        /// <summary>O ponto de ronda no caminho até a vila (CampRules.BeatOf; zero: o próprio acampamento).</summary>
+        public int3 Beat;
         /// <summary>Bands launched (the camp learns from them: Combat.Strength).</summary>
         public int Raids;
         public int Warriors;
@@ -789,7 +791,10 @@ namespace Hearth.Village
         {
             EntityManager em = EntityManager;
             if (em.HasComponent<OrcCamp>(colony)) return;
-            if (FindSite(banner, null, out int2 at) == SiteAnswer.Found) em.AddComponentData(colony, OrcCamps.Founded(at, now));
+            if (FindSite(banner, null, out int2 at) != SiteAnswer.Found) return;
+            OrcCamp camp = OrcCamps.Founded(at, now);
+            camp.Beat = _siteBeat;
+            em.AddComponentData(colony, camp);
         }
 
         /// <summary>
@@ -814,6 +819,7 @@ namespace Hearth.Village
                 camp.Supply = CampRules.NewBandSupply;
                 camp.Alert = CampRules.NewBandAlert;
                 camp.Raids = old.Raids;
+                camp.Beat = _siteBeat;
                 em.SetComponentData(colony, camp);
                 ColonyLog.Post(em, "Outro bando de orcs foi visto na região.", MessageKind.Danger);
                 return;
@@ -1931,14 +1937,13 @@ namespace Hearth.Village
         void TakenToTheCamp(Entity v, double now)
         {
             EntityManager em = EntityManager;
-            em.SetComponentData(v, new Captive { AtCamp = true, KillAt = now + Combat.CaptiveDays * WorldTime.DayLength });
+            int hours = OrcCamps.Hold(em, v, now);
             if (OrcCamps.Has(em, out _, out OrcCamp camp) && camp.Built)
             {
                 VillagerBody b = em.GetComponentData<VillagerBody>(v);
                 b.Position = VillagerBody.Centre(OrcCamps.CageCell(em));
                 em.SetComponentData(v, b);
             }
-            int hours = (int)math.round(Combat.CaptiveDays * 24f);
             ColonyLog.Post(em, $"{em.GetComponentData<Villager>(v).Name} foi parar na jaula dos orcs! Pague o resgate ({Combat.RansomCoins} moedas) ou mande lutadores. Quem não for salvo em {hours} horas morre.", MessageKind.Danger, null, v);
         }
 

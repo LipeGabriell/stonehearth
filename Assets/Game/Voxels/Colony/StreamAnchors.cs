@@ -19,6 +19,8 @@ namespace Hearth.Village
         Works,
         /// <summary>Invasores a pé no mundo longe do estandarte (o cerco a uma muralha distante).</summary>
         Raiders,
+        /// <summary>O ponto de ronda de um acampamento longe, enquanto a patrulha está fora.</summary>
+        Patrol,
     }
 
     /// <summary>
@@ -80,6 +82,7 @@ namespace Hearth.Village
             AnchorKind.Encounter => EncounterRadius,
             AnchorKind.Works => EncounterRadius,
             AnchorKind.Raiders => RaidersRadius,
+            AnchorKind.Patrol => OrcCampRadius,
             _ => 0,
         };
     }
@@ -247,7 +250,7 @@ namespace Hearth.Village
                     columns.Dispose();
                 }
             }
-            var byKind = new int[8];
+            var byKind = new int[9];
             if (em.Exists(_entity))
                 foreach (StreamAnchor a in em.GetBuffer<StreamAnchor>(_entity, true)) byKind[(int)a.Kind]++;
             anchors = $"câmera {byKind[0]}, estandarte {byKind[1]}, aldeões {byKind[2]}, acampamento {byKind[3]}, postos {byKind[4]}, encontros {byKind[5]}";

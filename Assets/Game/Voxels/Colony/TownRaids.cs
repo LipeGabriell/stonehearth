@@ -96,7 +96,7 @@ namespace Hearth.Village
             }
             if (d.Destroyed || now < d.RuinUntil || Of(em, town, out _)) return;
             if (!OrcCamps.Has(em, out Entity colony, out OrcCamp camp) || !camp.Built || camp.Cleared) return; // acampamento destruído: nenhum ataque a vizinho
-            if (math.distance((float2)camp.Center.xz, (float2)t.Location) > DiplomacyRules.OrcRaidReach) return;
+            if (CampRules.Near(camp, t.Location) > DiplomacyRules.OrcRaidReach) return;
             if (d.NextOrcRaid <= 0)
             {
                 d.NextOrcRaid = now + Every(t, now);

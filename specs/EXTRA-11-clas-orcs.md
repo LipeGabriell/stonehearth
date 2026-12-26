@@ -38,7 +38,8 @@ Hoje existe um acampamento orc sem dono. Ele passa a ser de um **clã**, e o cl�
 | --- | --- |
 | **Clã** | Um dos sete povos. Tem lar, acampamentos, líderes e relação com os outros clãs. |
 | **Lar** | O acampamento principal do clã, no bioma dele. Só o lar vira cidadela. |
-| **Acampamento de frente** | O único acampamento a menos de 150 blocos do estandarte. É o de H1-1. |
+| **Acampamento de frente** | O único acampamento a menos de 230 blocos do estandarte, a uns 170 dele (26/12). É o de H1-1. |
+| **Ponto de ronda** | O lugar do caminho até a vila, a 74 blocos do estandarte, de onde a patrulha do acampamento de frente anda. Posto a até 120, estrada a até 80 e vizinho a até 250 contam dele ou do acampamento, o que for mais perto. |
 | **Patente** | Batedor, guerreiro, veterano, elite, capitão, chefe de guerra, senhor da guerra. Dá porte, vida e experiência. |
 | **Classe** | Dá arma e comportamento. Um arqueiro pode ser guerreiro ou veterano. |
 | **Líder** | O orc de maior patente do acampamento, de capitão para cima. |
@@ -58,7 +59,7 @@ Hoje existe um acampamento orc sem dono. Ele passa a ser de um **clã**, e o cl�
 | O chefe vai a cada terceiro bando e só ele toma o estandarte | `ChiefEvery`, `OrcCamps.cs:42`; `TakeBanner`, `Defense.cs:2042`; `Banners.Chief`, `BannerLoss.cs:142` | "Nunca há mais de um" |
 | Estruturas (totem, fogueira, tenda, depósito, jaula) sem dono | `CampStructure`, `OrcCamps.cs:115`; `OrcCamps.Structure`, `:208` | A primeira que achar é a certa |
 | Saque item por item e cativo na jaula | `CampLoot`, `OrcCamps.cs:141`; `OrcCamps.Enter`, `:290`; `Captive`, `Defense.cs:158` | Um depósito, uma jaula |
-| Escolha do lugar, sempre com caminho a pé até a vila | `RaidSystem.FindSite`, `CampSites.cs:58`; anel de 74 blocos | |
+| Escolha do lugar, sempre com caminho a pé até a vila | `RaidSystem.FindSite`, `CampSites.cs:58`; anel de 170 blocos (74 no mundo de teste) | |
 | Acampamento destruído volta em 12 a 18 dias | `Refound`, `Defense.cs:800`; `CampAssaults.Destroy`, `CampAssault.cs:403` | |
 | Patrulha e batedor | `PatrolRules`, `OrcPatrols.cs:13` | Uma patrulha |
 | Bando de estrada e trecho conhecido | `CampRules`, `Ambushes.cs:13`; `RoadBandLife`, `RoadBands.cs:26` | |
@@ -106,7 +107,7 @@ A lista do que supõe um clã só já está em `MECANICAS.md` ("O que ainda sup�
 
 **Lugar válido para o lar:**
 
-- a 350 blocos ou mais do estandarte, fora do berço;
+- a 350 blocos ou mais do estandarte, fora do berço, e a 150 ou mais do acampamento de frente do mesmo clã;
 - a 120 blocos ou mais de vila vizinha e 250 de outro lar;
 - fora da floresta ancestral, do pântano e da mancha, e a 30 blocos ou mais da borda do território do dragão (a folga que `Migration.Choose` já usa);
 - chão seco, com 24 × 24 blocos de desnível até 4;
@@ -120,7 +121,7 @@ A lista do que supõe um clã só já está em `MECANICAS.md` ("O que ainda sup�
 
 - Cada clã nasce com o lar no tamanho **estabelecido**, 10 guerreiros e suprimento 75.
 - O clã cujo lar tem a caminhada mais curta até o estandarte recebe também o **acampamento de frente**, no lugar que `FindSite` escolhe hoje, pequeno, com 4 guerreiros, suprimento 60 e alerta 40.
-- Existe **um acampamento de frente por vez**. Nenhum outro acampamento nasce a menos de 150 blocos do estandarte.
+- Existe **um acampamento de frente por vez**. Nenhum outro acampamento nasce a menos de 230 blocos do estandarte.
 - Ir cedo ao lar de um clã é possível. Lá há veteranos desde o primeiro dia.
 
 ### 4.4 O que o jogador sabe

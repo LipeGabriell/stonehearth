@@ -152,7 +152,7 @@ namespace Hearth.Village
         }
 
         /// <summary>Está ao alcance do acampamento (CampRules.PostReach)?</summary>
-        public static bool InReach(in OrcCamp camp, int3 site) => math.distance((float2)site.xz, (float2)camp.Location) <= CampRules.PostReach;
+        public static bool InReach(in OrcCamp camp, int3 site) => CampRules.Near(camp, site.xz) <= CampRules.PostReach;
 
         public static bool InReach(EntityManager em, Entity post) =>
             OrcCamps.Has(em, out _, out OrcCamp camp) && InReach(camp, em.GetComponentData<Outpost>(post).Site);
@@ -359,13 +359,12 @@ namespace Hearth.Village
             if (em.HasComponent<KnockedOut>(v)) em.RemoveComponent<KnockedOut>(v);
             if (em.HasComponent<Captive>(v)) return;
             em.SetComponentData(v, new PathState());
-            em.AddComponentData(v, new Captive { AtCamp = true, KillAt = now + Combat.CaptiveDays * WorldTime.DayLength });
+            int hours = OrcCamps.Hold(em, v, now);
             VillagerBody b = em.GetComponentData<VillagerBody>(v);
             b.Position = VillagerBody.Centre(OrcCamps.CageCell(em));
             b.Sleeping = false;
             em.SetComponentData(v, b);
             Lives.OnTaken(em, v);
-            int hours = (int)math.round(Combat.CaptiveDays * 24f);
             ColonyLog.Post(em, $"{em.GetComponentData<Villager>(v).Name} caiu no posto e foi parar na jaula! Pague o resgate ({Combat.RansomCoins} moedas) ou mande os lutadores em até {hours} horas.", MessageKind.Danger, null, v);
         }
 

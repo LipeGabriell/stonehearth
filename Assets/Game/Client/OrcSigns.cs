@@ -120,14 +120,32 @@ namespace Hearth.Client
             if (!camp.Built || camp.Cleared || !OrcCamps.Structure(em, CampStructureKind.Fire, out CampStructure fire)) return;
             int puffs = camp.Supply < CampRules.Scant ? ScantPuffs : camp.Supply >= CampRules.Plenty ? PlentyPuffs : JustPuffs;
             float rise = time * 0.5f % 1f;
+            float k = Within(new Vector3(fire.Cell.x + 0.5f, fire.Cell.y, fire.Cell.z + 0.5f), out Vector3 eye);
             for (int i = 0; i < puffs; i++)
             {
                 float h = i + rise;
                 float size = math.lerp(0.7f, 0.35f, h / puffs);
                 var at = new Vector3(fire.Cell.x + 0.5f + 0.35f * Mathf.Sin(h * 0.9f + fire.Cell.x), fire.Cell.y + 1.6f + h * 1.1f,
                     fire.Cell.z + 0.5f + 0.35f * Mathf.Cos(h * 0.7f + fire.Cell.z));
-                Cubes.Draw(Matrix4x4.TRS(at, Quaternion.identity, Vector3.one * size), SmokeColor, shadows: false);
+                at = eye + (at - eye) * k;
+                Cubes.Draw(Matrix4x4.TRS(at, Quaternion.identity, Vector3.one * (size * k)), SmokeColor, shadows: false);
             }
+        }
+
+        /// <summary>O acampamento fica além do que a câmera desenha (170 blocos da vila): a fumaça é trazida
+        /// para antes da névoa da borda, na mesma linha de visão e no tamanho que teria lá, como a coluna do
+        /// vulcão (WorldEventRenderSystem). 1: está à vista, nada muda.</summary>
+        static float Within(Vector3 at, out Vector3 eye)
+        {
+            Camera cam = Camera.main;
+            eye = cam != null ? cam.transform.position : at;
+            if (cam == null) return 1f;
+            float reach = FogRules.DrawnRadius(GameSettings.ViewRadius) * FogRules.ClearShare * 0.92f;
+            Vector3 focus = cam.TryGetComponent(out CameraRig rig) ? rig.Focus : eye;
+            var from = new Vector2(eye.x, eye.z);
+            float k = 1f;
+            while (k > 0.06f && Vector2.Distance(Vector2.Lerp(from, new Vector2(at.x, at.z), k), new Vector2(focus.x, focus.z)) > reach) k -= 0.02f;
+            return k;
         }
 
         static void DrawTracks(EntityManager em)

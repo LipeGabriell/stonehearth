@@ -253,6 +253,16 @@ namespace Hearth.Village
             return Has(em, out _, out OrcCamp camp) ? camp.Center : int3.zero;
         }
 
+        /// <summary>Alguém fica preso no acampamento, com o prazo contado daqui (CampRules.CaptiveHours). As horas do prazo.</summary>
+        public static int Hold(EntityManager em, Entity v, double now)
+        {
+            float hours = Has(em, out _, out OrcCamp camp) ? CampRules.CaptiveHours(em, camp) : Combat.CaptiveDays * 24f;
+            var held = new Captive { AtCamp = true, KillAt = now + hours * WorldTime.DayLength / 24.0 };
+            if (em.HasComponent<Captive>(v)) em.SetComponentData(v, held);
+            else em.AddComponentData(v, held);
+            return (int)math.round(hours);
+        }
+
         /// <summary>What the depot keeps, item by item.</summary>
         public static int LootOf(EntityManager em, Item item)
         {
@@ -304,8 +314,7 @@ namespace Hearth.Village
                 VillagerBody b = em.GetComponentData<VillagerBody>(v);
                 b.Position = VillagerBody.Centre(cage);
                 em.SetComponentData(v, b);
-                em.SetComponentData(v, new Captive { AtCamp = true, KillAt = now + Combat.CaptiveDays * WorldTime.DayLength });
-                int hours = (int)math.round(Combat.CaptiveDays * 24f);
+                int hours = Hold(em, v, now);
                 ColonyLog.Post(em, $"{em.GetComponentData<Villager>(v).Name} está na jaula do acampamento orc! Pague o resgate ({Combat.RansomCoins} moedas) ou mande lutadores. Quem não for salvo em {hours} horas morre.", MessageKind.Danger, null, v);
             }
             r.Carrying = Entity.Null;

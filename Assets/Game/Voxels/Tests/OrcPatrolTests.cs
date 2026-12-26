@@ -182,6 +182,36 @@ namespace Hearth.Voxels.Tests
             return post;
         }
 
+        /// <summary>26/12: com o acampamento longe da vila, a patrulha vai em viagem até o ponto de ronda no
+        /// caminho dela, anda em volta dele como andava em volta do acampamento, vê quem está sozinho perto da
+        /// vila e só conta o que viu ao voltar.</summary>
+        [Test, Timeout(600000)]
+        public void FromAFarCamp_ThePatrolWalksItsBeatNearTheVillage_AndBringsHomeWhatItSaw()
+        {
+            Camp();
+            OrcCamp camp = CampNow;
+            camp.Beat = _w.Along(CampRules.BeatDistance);
+            SetCamp(camp);
+            Assert.IsTrue(CampRules.FarBeat(CampNow));
+            Assert.IsTrue(SendOut(40), "sai na hora dela");
+            Assert.AreEqual(PatrolState.Marching, PartyNow.State, "em viagem até a ronda");
+            for (int i = 0; i < 4000 && PartyNow.State == PatrolState.Marching; i++) _w.Tick();
+            Assert.AreEqual(PatrolState.Walking, PartyNow.State, "chegou e anda os pontos");
+            Assert.AreEqual(PatrolRules.Size, Members().Count);
+            Assert.IsTrue(OrcPatrols.Party(Em, out Entity pe, out _));
+            Assert.Greater(Em.GetBuffer<OrcWaypoint>(pe).Length, 0);
+            foreach (OrcWaypoint p in Em.GetBuffer<OrcWaypoint>(pe))
+                Assert.LessOrEqual(math.distance((float2)p.Cell.xz, (float2)camp.Beat.xz), PatrolRules.Territory + 2f, "em volta do ponto de ronda");
+            Assert.Less(math.distance(Leader().xz, (float2)_w.Banner.xz), CampRules.BeatDistance + PatrolRules.Territory, "perto da vila");
+            _w.Villager(InSight(8f), Profession.Worker, 71);
+            for (int i = 0; i < 80 && PartyNow.State != PatrolState.Chasing; i++) _w.Tick();
+            Assert.AreEqual(PatrolState.Chasing, PartyNow.State, "um morador sozinho");
+            float brought = CallHome();
+            Assert.GreaterOrEqual(brought, CampRules.AlertPerSighting - 0.1f, "conta ao voltar para casa, na estrada");
+            Assert.AreEqual(PatrolState.Home, PartyNow.State);
+            Assert.AreEqual(0, _w.CountAnchors(AnchorKind.Patrol), "o chão da ronda é solto");
+        }
+
         /// <summary>
         /// Acceptance 1 and 6, and the composition: the patrol is two of the camp's warriors; both
         /// killed, the camp has two fewer and no patrol leaves before a day has passed, then one
