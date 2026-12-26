@@ -10,8 +10,8 @@ namespace Hearth.Fighting
     /// </summary>
     public struct CombatNumbers
     {
-        // O ataque: base, degrau e decreto, qualidade da arma, título e marca, poção, estados e fase.
-        public float Attack, AttackStep, WeaponFactor, AttackOnOrcs, Oil, AttackPlus, AttackTimes;
+        // O ataque: base, degrau e decreto, qualidade da arma, flecha especial, título e marca, poção, estados e fase.
+        public float Attack, AttackStep, WeaponFactor, Ammo, AttackOnOrcs, Oil, AttackPlus, AttackTimes;
         // A defesa: base, qualidade da proteção, cicatriz, poção, estados e fase.
         public float Defense, ArmorFactor, Scar, Stoneskin, DefensePlus, DefenseTimes;
         /// <summary>A vida máxima em pontos (aldeão: Resistência × 1,2 × fator da forma).</summary>
@@ -22,8 +22,8 @@ namespace Hearth.Fighting
         public float4 Resist;
         public Nature Nature;
         public CombatTraits Traits;
-        /// <summary>O ataque e a defesa só do ofício, e quanto a forma do Druida multiplica a vida: o que as contas herdadas usam.</summary>
-        public float TradeAttack, TradeDefense, FormFactor;
+        /// <summary>A defesa só do ofício, e quanto a forma do Druida multiplica a vida: o que as contas herdadas usam.</summary>
+        public float TradeDefense, FormFactor;
         public Inherited Inherited;
 
         public bool Is(CombatTraits t) => (Traits & t) != 0;
@@ -31,7 +31,7 @@ namespace Hearth.Fighting
         /// <summary>Um lutador sem nada de especial.</summary>
         public static CombatNumbers Plain(float points, float attack, float defense) => new CombatNumbers
         {
-            Points = points, Attack = attack, Defense = defense, TradeAttack = attack, TradeDefense = defense,
+            Points = points, Attack = attack, Defense = defense, TradeDefense = defense,
             WeaponFactor = 1f, AttackTimes = 1f, ArmorFactor = 1f, DefenseTimes = 1f, Exposure = 1f, Resist = 1f, FormFactor = 1f, Inherited = Inherited.None,
         };
 
@@ -46,7 +46,7 @@ namespace Hearth.Fighting
         }
 
         /// <summary>O ataque e a defesa somados contra um alvo qualquer (sem título nem óleo, que dependem dele).</summary>
-        public float PlainAttack => ((Attack + AttackStep) * WeaponFactor + AttackPlus) * AttackTimes;
+        public float PlainAttack => ((Attack + AttackStep) * WeaponFactor + Ammo + AttackPlus) * AttackTimes;
         public float PlainDefense => (Defense * ArmorFactor + Scar + Stoneskin + DefensePlus) * DefenseTimes;
     }
 
@@ -110,12 +110,11 @@ namespace Hearth.Fighting
                 InheritedCount counts = who.Is(CombatTraits.Militia) ? theirs.Militia : who.Is(CombatTraits.DruidForm) ? theirs.Druid : InheritedCount.Counts;
                 if (counts == InheritedCount.LeftOut) return r;
                 if (counts == InheritedCount.HitsForNothing) { attack = 0f; step = 0f; }
-                else if (theirs.NoStarBlade && !who.Is(CombatTraits.Militia | CombatTraits.DruidForm)) attack = who.TradeAttack;
             }
             if (mine.AttackOnCivilians >= 0f && target.Is(CombatTraits.Civilian)) attack = mine.AttackOnCivilians;
             if (mine.AttackOnAnimals >= 0f && target.Is(CombatTraits.Animal)) attack = mine.AttackOnAnimals;
-            // Passo 3: a qualidade. Passo 4: título e marca. Passo 5: poção. Passo 6: estados e fase.
-            attack = (attack + step) * who.WeaponFactor;
+            // Passo 3: a qualidade, e a flecha especial por cima dela. Passo 4: título e marca. Passo 5: poção. Passo 6: estados e fase.
+            attack = (attack + step) * who.WeaponFactor + who.Ammo;
             if (target.Is(CombatTraits.Orc) || theirs.CountsAsOrc) attack += who.AttackOnOrcs;
             if (target.Nature == Nature.Living && !(theirs.HunterWithoutOil && who.Is(CombatTraits.Hunter))) attack += who.Oil;
             attack = (attack + who.AttackPlus) * who.AttackTimes;

@@ -15,8 +15,7 @@ namespace Hearth.Voxels.Tests
     /// <summary>
     /// As 13 cenas fixas da BASE-5 (seção 8.1). Cada uma monta a luta num chão de teste, com relógio
     /// fixo e sem nada que dependa da máquina, e devolve o diário dela. As esquisitices da tabela 2.4
-    /// entram de propósito: o miliciano que não fere o Rubro, a lâmina estelar que só vale contra orc e
-    /// errante, o soldado que bate como orc em civil, o "Defender-se" que não funciona.
+    /// entram de propósito: o miliciano que não fere o Rubro, o soldado que bate como orc em civil, o "Defender-se" que não funciona.
     /// Quando um lutador migrar para as fichas, muda aqui só como se lê a vida dele.
     /// Aqui, os dragões, os orcs, as máquinas e o Mago; as regiões e a fauna, em CenasDeOuro.Regioes.cs.
     /// </summary>

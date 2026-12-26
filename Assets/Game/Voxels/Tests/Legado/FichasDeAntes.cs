@@ -23,46 +23,46 @@ namespace Hearth.Voxels.Tests
 { 'id': 'soldado', 'base': 'orc', 'nome': 'Soldado', 'lado': 'inimigos', 'ataque': 3, 'defesa': 1.5,
   'herdado': { 'ignora_defender_se': true, 'defesa_do_civil': 1, 'ataque_contra_civil': 2, 'conta_como_orc': true, 'ataque_contra_animais': 2, 'defesa_contra_animais': 1 } },
 { 'id': 'lobo', 'nome': 'Lobo', 'lado': 'feras', 'vida': 10, 'ataque': 1.5, 'defesa': 0.5, 'golpes': ['lobo.mordida'],
-  'herdado': { 'defesa_do_alvo': 1, 'milicia': 'de-fora', 'druida': 'de-fora', 'sem_lamina_estelar': true, 'cacador_sem_oleo': true },
+  'herdado': { 'defesa_do_alvo': 1, 'milicia': 'de-fora', 'druida': 'de-fora', 'cacador_sem_oleo': true },
   'definicoes': [ { 'id': 'lobo.mordida', 'nome': 'Mordida', 'recarga': 2.4, 'forma': { 'tipo': 'corpo-a-corpo' }, 'efeitos': [ { 'tipo': 'dano', 'peso': 1.8 } ] } ] },
 { 'id': 'lobo-das-neves', 'base': 'lobo', 'nome': 'Lobo-das-neves', 'vida': 13, 'ataque': 1.95,
-  'herdado': { 'defesa_do_alvo': 1, 'milicia': 'de-fora', 'druida': 'de-fora', 'sem_lamina_estelar': true, 'cacador_sem_oleo': true, 'ataque_contra_animais': 1.5 } },
+  'herdado': { 'defesa_do_alvo': 1, 'milicia': 'de-fora', 'druida': 'de-fora', 'cacador_sem_oleo': true, 'ataque_contra_animais': 1.5 } },
 { 'id': 'urso', 'nome': 'Urso', 'lado': 'feras', 'vida': 24, 'ataque': 2.5, 'defesa': 0.5, 'golpes': ['urso.patada'],
-  'herdado': { 'defesa_do_alvo': 1, 'milicia': 'de-fora', 'druida': 'de-fora', 'sem_lamina_estelar': true, 'cacador_sem_oleo': true },
+  'herdado': { 'defesa_do_alvo': 1, 'milicia': 'de-fora', 'druida': 'de-fora', 'cacador_sem_oleo': true },
   'definicoes': [ { 'id': 'urso.patada', 'nome': 'Patada', 'continuo': true, 'forma': { 'tipo': 'corpo-a-corpo' }, 'efeitos': [ { 'tipo': 'dano' } ] } ] },
 { 'id': 'urso-gigante', 'base': 'urso', 'nome': 'Urso-gigante', 'vida': 120, 'ataque': 5, 'defesa': 1.5,
-  'herdado': { 'defesa_do_alvo': 1, 'milicia': 'de-fora', 'druida': 'de-fora', 'sem_lamina_estelar': true, 'cacador_sem_oleo': true, 'defesa_usada': 0.5, 'ataque_contra_animais': 2.5 } },
+  'herdado': { 'defesa_do_alvo': 1, 'milicia': 'de-fora', 'druida': 'de-fora', 'cacador_sem_oleo': true, 'defesa_usada': 0.5, 'ataque_contra_animais': 2.5 } },
 { 'id': 'javali-de-musgo', 'base': 'urso', 'nome': 'Javali-de-musgo', 'vida': 28, 'ataque': 3, 'defesa': 1,
-  'herdado': { 'defesa_do_alvo': 1, 'milicia': 'de-fora', 'druida': 'de-fora', 'sem_lamina_estelar': true, 'cacador_sem_oleo': true } },
+  'herdado': { 'defesa_do_alvo': 1, 'milicia': 'de-fora', 'druida': 'de-fora', 'cacador_sem_oleo': true } },
 { 'id': 'guardiao', 'nome': 'Guardião', 'lado': 'floresta', 'vida': 100, 'ataque': 4, 'defesa': 2, 'golpes': ['guardiao.pancada'],
-  'herdado': { 'milicia': 'de-fora', 'sem_lamina_estelar': true, 'sem_cicatriz': true },
+  'herdado': { 'milicia': 'de-fora', 'sem_cicatriz': true },
   'definicoes': [ { 'id': 'guardiao.pancada', 'nome': 'Pancada', 'recarga': 2.4, 'forma': { 'tipo': 'corpo-a-corpo' }, 'efeitos': [ { 'tipo': 'dano', 'peso': 1.8 } ] } ] },
 { 'id': 'lagarto', 'nome': 'Lagarto', 'lado': 'pantano', 'vida': 22, 'ataque': 2.5, 'defesa': 1, 'golpes': ['pantano.golpe'],
-  'herdado': { 'milicia': 'bate-zero', 'sem_lamina_estelar': true, 'sem_cicatriz': true },
+  'herdado': { 'milicia': 'bate-zero', 'sem_cicatriz': true },
   'definicoes': [ { 'id': 'pantano.golpe', 'nome': 'Golpe', 'recarga': 2.4, 'forma': { 'tipo': 'corpo-a-corpo' }, 'efeitos': [ { 'tipo': 'dano', 'peso': 2.4 } ] } ] },
-{ 'id': 'sapo', 'base': 'lagarto', 'nome': 'Sapo gigante', 'vida': 30, 'ataque': 2, 'defesa': 0.5, 'herdado': { 'milicia': 'bate-zero', 'sem_lamina_estelar': true, 'sem_cicatriz': true } },
-{ 'id': 'aranha', 'base': 'lagarto', 'nome': 'Aranha', 'vida': 26, 'ataque': 2, 'herdado': { 'milicia': 'bate-zero', 'sem_lamina_estelar': true, 'sem_cicatriz': true } },
-{ 'id': 'afogado', 'base': 'aranha', 'nome': 'Afogado', 'vida': 30, 'natureza': 'morto', 'herdado': { 'milicia': 'bate-zero', 'sem_lamina_estelar': true, 'sem_cicatriz': true } },
+{ 'id': 'sapo', 'base': 'lagarto', 'nome': 'Sapo gigante', 'vida': 30, 'ataque': 2, 'defesa': 0.5, 'herdado': { 'milicia': 'bate-zero', 'sem_cicatriz': true } },
+{ 'id': 'aranha', 'base': 'lagarto', 'nome': 'Aranha', 'vida': 26, 'ataque': 2, 'herdado': { 'milicia': 'bate-zero', 'sem_cicatriz': true } },
+{ 'id': 'afogado', 'base': 'aranha', 'nome': 'Afogado', 'vida': 30, 'natureza': 'morto', 'herdado': { 'milicia': 'bate-zero', 'sem_cicatriz': true } },
 { 'id': 'rastejante', 'nome': 'Rastejante', 'lado': 'pedra', 'vida': 16, 'ataque': 2, 'defesa': 0.5, 'golpes': ['caverna.mordida'],
-  'herdado': { 'milicia': 'de-fora', 'druida': 'de-fora', 'sem_lamina_estelar': true, 'sem_cicatriz': true, 'sem_forma': true },
+  'herdado': { 'milicia': 'de-fora', 'druida': 'de-fora', 'sem_cicatriz': true, 'sem_forma': true },
   'definicoes': [ { 'id': 'caverna.mordida', 'nome': 'Mordida', 'recarga': 2.4, 'forma': { 'tipo': 'corpo-a-corpo' }, 'efeitos': [ { 'tipo': 'dano', 'peso': 1.8 } ] } ] },
 { 'id': 'sentinela', 'base': 'rastejante', 'nome': 'Sentinela', 'natureza': 'pedra', 'vida': 80, 'ataque': 4, 'defesa': 3,
-  'herdado': { 'milicia': 'de-fora', 'druida': 'de-fora', 'sem_lamina_estelar': true, 'sem_cicatriz': true, 'sem_forma': true } },
+  'herdado': { 'milicia': 'de-fora', 'druida': 'de-fora', 'sem_cicatriz': true, 'sem_forma': true } },
 { 'id': 'troll', 'nome': 'Troll', 'lado': 'pedra', 'vida': 150, 'ataque': 4, 'defesa': 2, 'golpes': ['troll.soco'],
-  'herdado': { 'milicia': 'de-fora', 'druida': 'de-fora', 'sem_lamina_estelar': true, 'sem_aposentado': true, 'ignora_defender_se': true, 'sem_cicatriz': true, 'sem_forma': true },
+  'herdado': { 'milicia': 'de-fora', 'druida': 'de-fora', 'sem_aposentado': true, 'ignora_defender_se': true, 'sem_cicatriz': true, 'sem_forma': true },
   'definicoes': [ { 'id': 'troll.soco', 'nome': 'Soco', 'recarga': 1, 'forma': { 'tipo': 'corpo-a-corpo' }, 'efeitos': [ { 'tipo': 'dano' } ] } ] },
 { 'id': 'elemental-de-gelo', 'base': 'troll', 'nome': 'Elemental de gelo', 'natureza': 'gelo', 'lado': 'gelo', 'vida': 40, 'ataque': 3, 'defesa': 1, 'golpes': ['gelo.golpe'],
-  'herdado': { 'milicia': 'de-fora', 'druida': 'de-fora', 'sem_lamina_estelar': true, 'sem_aposentado': true, 'ignora_defender_se': true, 'sem_cicatriz': true, 'sem_forma': true },
+  'herdado': { 'milicia': 'de-fora', 'druida': 'de-fora', 'sem_aposentado': true, 'ignora_defender_se': true, 'sem_cicatriz': true, 'sem_forma': true },
   'definicoes': [ { 'id': 'gelo.golpe', 'nome': 'Golpe', 'recarga': 2, 'forma': { 'tipo': 'corpo-a-corpo' }, 'efeitos': [ { 'tipo': 'dano', 'peso': 2 } ] } ] },
 { 'id': 'salamandra', 'nome': 'Salamandra', 'lado': 'lava', 'vida': 18, 'ataque': 2.5, 'defesa': 1, 'golpes': ['vulcao.golpe'],
-  'herdado': { 'milicia': 'bate-zero', 'druida': 'bate-zero', 'sem_lamina_estelar': true, 'ignora_defender_se': true, 'sem_cicatriz': true, 'sem_forma': true },
+  'herdado': { 'milicia': 'bate-zero', 'druida': 'bate-zero', 'ignora_defender_se': true, 'sem_cicatriz': true, 'sem_forma': true },
   'definicoes': [ { 'id': 'vulcao.golpe', 'nome': 'Golpe', 'recarga': 1.5, 'forma': { 'tipo': 'corpo-a-corpo' }, 'efeitos': [ { 'tipo': 'dano' } ] } ] },
 { 'id': 'escaravelho', 'base': 'salamandra', 'nome': 'Escaravelho', 'vida': 30, 'ataque': 1.5, 'defesa': 3,
-  'herdado': { 'milicia': 'bate-zero', 'druida': 'bate-zero', 'sem_lamina_estelar': true } },
+  'herdado': { 'milicia': 'bate-zero', 'druida': 'bate-zero' } },
 { 'id': 'elemental-de-fogo', 'base': 'salamandra', 'nome': 'Elemental de fogo', 'vida': 50, 'ataque': 4,
-  'herdado': { 'milicia': 'bate-zero', 'druida': 'bate-zero', 'sem_lamina_estelar': true, 'ignora_defender_se': true, 'sem_cicatriz': true, 'sem_forma': true } },
+  'herdado': { 'milicia': 'bate-zero', 'druida': 'bate-zero', 'ignora_defender_se': true, 'sem_cicatriz': true, 'sem_forma': true } },
 { 'id': 'rubro', 'nome': 'Dragão do vulcão', 'lado': 'dragao', 'vida': 600, 'ataque': 8, 'defesa': 4, 'golpes': ['rubro.mordida', 'rubro.sopro-no-chao'],
-  'herdado': { 'milicia': 'bate-zero', 'druida': 'bate-zero', 'sem_lamina_estelar': true, 'ignora_defender_se': true, 'sem_cicatriz': true, 'sem_forma': true },
+  'herdado': { 'milicia': 'bate-zero', 'druida': 'bate-zero', 'ignora_defender_se': true, 'sem_cicatriz': true, 'sem_forma': true },
   'definicoes': [ { 'id': 'rubro.mordida', 'nome': 'Mordida', 'recarga': 1.5, 'forma': { 'tipo': 'corpo-a-corpo' }, 'efeitos': [ { 'tipo': 'dano' } ] },
     { 'id': 'rubro.sopro-no-chao', 'nome': 'Sopro', 'recarga': 12, 'forma': { 'tipo': 'cone', 'comprimento': 10 }, 'efeitos': [ { 'tipo': 'dano', 'elemento': 'fogo', 'fracao': 0.4, 'cai_em': 0.02 } ] } ] },
 { 'id': 'errante', 'nome': 'Dragão errante', 'lado': 'dragao', 'vida': 600, 'ataque': 8, 'defesa': 4, 'golpes': ['errante.mordida'],
@@ -91,7 +91,7 @@ namespace Hearth.Voxels.Tests
         {
             CombatNumbers n = CombatNumbers.Plain(p.Stamina * 1.2f * L.FormHealth(p), 0f, L.FormDefense(p));
             n.Traits = CombatTraits.Person;
-            if (p.Fights) n.Attack = p.Trade == L.Trade.Guard && p.StarBlade ? 6.5f : L.TradeAttack(p);
+            if (p.Fights) n.Attack = L.TradeAttack(p);
             else if (p.DruidFights) { n.Attack = L.DruidAttack(p); n.Traits |= CombatTraits.DruidForm; }
             else if (p.MilitiaFights)
             {
@@ -102,11 +102,11 @@ namespace Hearth.Voxels.Tests
             else if (p.Trade == L.Trade.Trapper) { n.Attack = 1.5f; n.Traits |= CombatTraits.Hunter; }
             else n.Traits |= CombatTraits.Civilian;
             if (p.Retired) n.Traits |= CombatTraits.Retired;
-            n.TradeAttack = p.Trade == L.Trade.Trapper ? 1.5f : L.TradeAttack(p);
             n.TradeDefense = L.TradeDefense(p);
             n.FormFactor = L.FormHealth(p);
             n.WeaponFactor = p.WeaponQuality;
             n.ArmorFactor = p.ArmorQuality;
+            n.Ammo = p.Trade == L.Trade.Archer && p.ObsidianArrow ? 1f : 0f;
             n.Oil = p.Oil ? 1f : 0f;
             n.Stoneskin = p.Stoneskin ? 1.5f : 0f;
             n.Scar = p.Scar ? 0.25f : 0f;
@@ -150,6 +150,8 @@ namespace Hearth.Voxels.Tests
             foreach (L.Trade t in new[] { L.Trade.Worker, L.Trade.Guard, L.Trade.Archer, L.Trade.Knight, L.Trade.Trapper })
                 foreach (bool melhor in t == L.Trade.Guard || t == L.Trade.Archer ? new[] { false, true } : new[] { false }) quem.Add(new Person { Trade = t, Better = melhor });
             quem.Add(new Person { Trade = L.Trade.Guard, Better = true, StarBlade = true });
+            quem.Add(new Person { Trade = L.Trade.Guard, BlackSword = true });
+            quem.Add(new Person { Trade = L.Trade.Archer, Better = true, ObsidianArrow = true });
             quem.Add(new Person { Trade = L.Trade.Guard, Retired = true });
             foreach (L.Militia m in new[] { L.Militia.Spear, L.Militia.Sling })
                 foreach (int rank in new[] { 0, 3 }) quem.Add(new Person { Militia = m, MilitiaRank = rank, RecruitDecree = rank > 0 });

@@ -105,7 +105,6 @@ Só nas fichas que vieram de antes: repete uma diferença da conta antiga, para 
 | `sem_forma` | `true` ou `false` | `false` | A forma do Druida não conta na defesa nem na vida (D5). |
 | `milicia` | `conta`, `bate-zero`, `de-fora` | `conta` | Como o miliciano entra na conta contra ele (D3). |
 | `druida` | `conta`, `bate-zero`, `de-fora` | `conta` | Como o Druida em forma de luta entra na conta contra ele (D5). |
-| `sem_lamina_estelar` | `true` ou `false` | `false` | A lâmina estelar não vale contra ele (D2). |
 | `sem_aposentado` | `true` ou `false` | `false` | Lutador aposentado não bate nele (D23). |
 | `cacador_sem_oleo` | `true` ou `false` | `false` | O óleo do caçador não vale contra ele. |
 | `conta_como_orc` | `true` ou `false` | `false` | O título e a marca contra orcs valem contra ele (D11). |

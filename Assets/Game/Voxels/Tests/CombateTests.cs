@@ -335,6 +335,39 @@ namespace Hearth.Voxels.Tests
             Assert.AreNotEqual(11, em.GetComponentData<CombatIntent>(rei).Target, "não bate em quem está caído");
         }
 
+        /// <summary>A flecha de obsidiana soma 1 por cima da qualidade, vale contra ficha nova e só se gasta no fim do
+        /// ataque à vila em que ele lutou, como contra os bichos de hoje.</summary>
+        [Test]
+        public void AFlechaDeObsidiana_Soma_EGastaNoFimDoAtaque()
+        {
+            using var r = new Ringue();
+            EntityManager em = r.Em;
+            var p = new Person { Trade = L.Trade.Archer, ObsidianArrow = true, Stamina = 40, WeaponQuality = 1.2f, ArmorQuality = 1f };
+            Entity arqueira = r.Gente("Arqueira", 0, 0, p, 31);
+            Entity boneco = r.Criar("boneco", 5f, 0f);
+            Fighter f = em.GetComponentData<Fighter>(boneco);
+            f.Side = (byte)CombatSheets.IndexOf(CombatSheets.Side, "feras");
+            em.SetComponentData(boneco, f);
+            float defesa = em.GetComponentData<FighterNumbers>(boneco).Value.PlainDefense;
+            float Passo()
+            {
+                float antes = Vida(em, boneco);
+                r.Passo();
+                return antes - Vida(em, boneco);
+            }
+            Passo();
+            Assert.AreEqual((2f * 1.2f + 1f) * 2f / (1f + defesa) * r.Dt, Passo(), 1e-4f, "arco raro e a flecha");
+            r.Segundos(3f);
+            Assert.IsTrue(em.GetComponentData<Equipment>(arqueira).ObsidianArrow, "uma luta fora do ataque à vila não a gasta");
+            VillagerLife vida = em.GetComponentData<VillagerLife>(arqueira);
+            vida.Flags |= LifeFlags.FoughtThisRaid;
+            em.SetComponentData(arqueira, vida);
+            LivesSystem.EndRaid(em, true);
+            Assert.IsFalse(em.GetComponentData<Equipment>(arqueira).ObsidianArrow, "acabou o ataque em que ela lutou");
+            r.Segundos(1f); // o que ela leva é relido de meio em meio segundo
+            Assert.AreEqual(2f * 1.2f * 2f / (1f + defesa) * r.Dt, Passo(), 1e-4f, "sem a flecha");
+        }
+
         /// <summary>O aldeão do jogo vira os mesmos números que a tabela de golpes usa.</summary>
         [Test]
         public void OAldeaoDoJogo_ViraOsMesmosNumerosDaTabela()
@@ -347,10 +380,10 @@ namespace Hearth.Voxels.Tests
                 CombatNumbers t = FichasDeAntes.Numeros(p), j = CombatVillagers.NumbersOf(r.Em, v);
                 j.Exposure = t.Exposure; // "Defender-se" é lido a cada quadro, por fora
                 string quem = $"{p.Trade}, {p.Form}, {p.Militia}";
-                Assert.AreEqual((t.Attack, t.AttackStep, t.WeaponFactor, t.AttackOnOrcs, t.Oil), (j.Attack, j.AttackStep, j.WeaponFactor, j.AttackOnOrcs, j.Oil), quem);
+                Assert.AreEqual((t.Attack, t.AttackStep, t.WeaponFactor, t.Ammo, t.AttackOnOrcs, t.Oil), (j.Attack, j.AttackStep, j.WeaponFactor, j.Ammo, j.AttackOnOrcs, j.Oil), quem);
                 Assert.AreEqual((t.Defense, t.ArmorFactor, t.Scar, t.Stoneskin), (j.Defense, j.ArmorFactor, j.Scar, j.Stoneskin), quem);
                 Assert.AreEqual(t.Points, j.Points, 1e-3f, quem);
-                Assert.AreEqual((t.TradeAttack, t.TradeDefense, t.FormFactor, t.Traits), (j.TradeAttack, j.TradeDefense, j.FormFactor, j.Traits), quem);
+                Assert.AreEqual((t.TradeDefense, t.FormFactor, t.Traits), (j.TradeDefense, j.FormFactor, j.Traits), quem);
                 Assert.AreEqual(t.Resist, j.Resist, quem);
                 FighterStats s = CombatVillagers.StatsOf(r.Em, v);
                 Assert.AreEqual(t.Points, s.Health, 1e-3f);
