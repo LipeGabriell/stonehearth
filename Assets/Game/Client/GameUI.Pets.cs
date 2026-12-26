@@ -44,9 +44,11 @@ namespace Hearth.Client
                 string hunt = Pets.HuntLine(own, s_petList.Count);
                 if (hunt != null) lines.Add(hunt);
                 string label = s_petList.Count == 1 ? Pets.NameOf(em.GetComponentData<WildAnimal>(target)) : $"{s_petList.Count} mascotes";
-                VisualElement chip = Cozy.Chip(label, hungry ? Cozy.ChipKind.Alarm : Cozy.ChipKind.Outline, "icons/coelho", Cozy.Creme);
+                Button chip = Cozy.BotaoGuia("", () => OpenWildAnimal(target), altura: 36f);
+                chip.Add(Cozy.Icon("icons/coelho", Cozy.Creme, 20f));
+                chip.Add(Cozy.Txt(hungry ? label + ", com fome" : label, 15f, hungry ? Cozy.Falta : Cozy.Creme));
+                chip.name = "ficha-mascote";
                 chip.tooltip = string.Join("\n", lines);
-                chip.RegisterCallback<ClickEvent>(_ => OpenWildAnimal(target));
                 action(chip);
             }
             // Uma ordem de adotar em andamento: cancelar.
@@ -61,7 +63,7 @@ namespace Hearth.Client
             if (adopting != Entity.Null)
             {
                 Entity animal = adopting;
-                action(Cozy.Btn("Cancelar adoção", () => { Pets.CancelAdopt(Em, animal); RenderWindow(); }, Cozy.BtnKind.Ghost, "icons/coelho", small: true, iconTint: Cozy.Creme));
+                action(Cozy.BotaoGuia("Cancelar adoção", () => { Pets.CancelAdopt(Em, animal); RenderWindow(); }, altura: 36f, tamanho: 15f));
                 return;
             }
             foreach (PetSpecies s in PetRules.Species)
@@ -74,13 +76,13 @@ namespace Hearth.Client
                 // Só a espécie à vista; e, sem nenhuma, o motivo de uma (a primeira) para não sumir o botão.
                 if (s.Id != PetSpeciesId.Rabbit && !InSight(em, self, s)) continue;
                 PetSpeciesId chosen = s.Id;
-                Button adopt = Cozy.Btn($"Adotar {s.OneOf}", () =>
+                Button adopt = Cozy.BotaoGuia($"Adotar {s.OneOf}", () =>
                 {
                     if (!Pets.RequestAdopt(Em, self, chosen, out string blocked) && ToolController.Instance != null)
                         ToolController.Instance.Message = blocked;
                     RenderWindow();
-                }, Cozy.BtnKind.Ghost, "icons/coelho", small: true, iconTint: Cozy.Creme);
-                adopt.SetEnabled(why == null);
+                }, altura: 36f, tamanho: 15f, ligado: why == null);
+                adopt.name = "ficha-adotar-" + s.Id;
                 adopt.tooltip = why ?? $"Gasta {Pets.FoodName(s)} do estoque.";
                 action(adopt);
             }

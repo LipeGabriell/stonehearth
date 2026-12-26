@@ -19,53 +19,52 @@ namespace Hearth.Client
     /// </summary>
     public partial class GameUI
     {
-        /// <summary>The height of the "Vida" columns (each scrolls on its own past it).</summary>
-        const float LifeHeight = 470f;
         readonly float[] _lifeScroll = new float[3];
         Entity _lifeOf;
 
 
         // ------------------------------------------------------------------ tabs
 
-        /// <summary>The two folder tabs on a moldura strip across the window, as the window's own
-        /// tabs are drawn (here under the identity, which stays above both).</summary>
-        VisualElement SheetTabs()
+        /// <summary>As abas da ficha, e à direita o que a pessoa faz agora e o que leva consigo.</summary>
+        VisualElement SheetTabs(EntityManager em, Entity v, string open, bool orders)
         {
             var strip = Cozy.Row(0);
-            strip.style.marginLeft = strip.style.marginRight = -16;
-            strip.style.marginBottom = 0;
-            strip.style.alignItems = Align.FlexEnd;
-            strip.style.backgroundColor = Cozy.Moldura;
-            strip.style.paddingLeft = 12;
-            strip.style.paddingTop = 4;
-            foreach ((string key, string icon) in new[] { (SheetNow, "icons/sol"), (SheetLife, "icons/book") })
+            strip.style.marginTop = 10;
+            strip.style.marginBottom = 9;
+            foreach (string key in orders ? new[] { SheetNow, SheetLife, SheetDeeds } : new[] { SheetNow, SheetLife })
             {
-                bool on = s_sheetTab == key;
-                var tab = Cozy.Row(0);
+                string pick = key;
+                VisualElement tab = Cozy.Aba(key, null, open == key, () => { s_sheetTab = pick; RenderWindow(); });
                 tab.name = "sheet-tab-" + key;
-                tab.style.marginBottom = 0;
-                tab.style.height = 34;
-                tab.style.paddingLeft = tab.style.paddingRight = 14;
-                tab.style.borderBottomWidth = 2;
-                tab.style.borderBottomColor = on ? Cozy.Mel : Color.clear;
-                tab.style.borderTopLeftRadius = tab.style.borderTopRightRadius = 0;
-                tab.style.marginRight = 2;
-                tab.style.backgroundColor = on ? Cozy.Madeira : new Color(0, 0, 0, 0);
-                VisualElement i = Cozy.Icon(icon, on ? Cozy.Mel : Cozy.CremeSuave, 17f);
-                i.style.marginRight = 6;
-                tab.Add(i);
-                Label l = Cozy.Txt(key, 13f, on ? Cozy.Mel : Cozy.CremeSuave);
-                l.pickingMode = PickingMode.Ignore;
-                tab.Add(l);
-                if (!on)
-                {
-                    string pick = key;
-                    tab.RegisterCallback<PointerEnterEvent>(_ => { tab.style.backgroundColor = new Color(Cozy.MadeiraClara.r, Cozy.MadeiraClara.g, Cozy.MadeiraClara.b, 0.45f); l.style.color = Cozy.Creme; });
-                    tab.RegisterCallback<PointerLeaveEvent>(_ => { tab.style.backgroundColor = new Color(0, 0, 0, 0); l.style.color = Cozy.CremeSuave; });
-                    tab.RegisterCallback<ClickEvent>(_ => { Sounds.Ui("click", 0.3f); s_sheetTab = pick; RenderWindow(); });
-                }
+                tab.style.width = 175;
+                tab.style.height = 40;
+                tab.style.flexGrow = 0;
+                tab.style.flexShrink = 0;
                 strip.Add(tab);
             }
+            strip.Add(Cozy.Grow());
+            void Held(Item item, string count, string tip)
+            {
+                var one = Cozy.Row(0);
+                one.style.marginBottom = 0;
+                one.style.marginLeft = 12;
+                one.style.flexShrink = 0;
+                one.Add(Cozy.ItemIcon(item, 26f));
+                if (count != null) one.Add(Cozy.Txt(count, 15f));
+                one.tooltip = tip;
+                one.pickingMode = PickingMode.Position;
+                strip.Add(one);
+            }
+            (string doing, string why, bool bad) = Doing(em, v, em.GetComponentData<WorldTime>(Colony.Ensure(em)).Seconds);
+            Label now = Cozy.Curto(Cozy.Txt(doing, 15f, bad ? Cozy.Falta : Cozy.CremeSuave));
+            now.name = "ficha-fazendo";
+            now.tooltip = why;
+            now.pickingMode = PickingMode.Position;
+            strip.Add(now);
+            Carrying carrying = em.GetComponentData<Carrying>(v);
+            if (carrying.Count > 0) Held(carrying.Item, carrying.Count.ToString(), $"Carrega {ItemCatalog.CountName(carrying.Item, carrying.Count)}");
+            if (em.HasComponent<Lunch>(v) && em.GetComponentData<Lunch>(v).Count > 0) Held(em.GetComponentData<Lunch>(v).Food, null, "Lanche: " + ItemCatalog.Name(em.GetComponentData<Lunch>(v).Food).ToLowerInvariant());
+            if (em.HasComponent<HaulGear>(v) && em.GetComponentData<HaulGear>(v).Cart) Held(Item.Wheelbarrow, null, "Com o carrinho de mão: leva mais por viagem");
             return strip;
         }
 
@@ -173,73 +172,79 @@ namespace Hearth.Client
             return strip;
         }
 
-        /// <summary>The illness in a strip over the columns: a fever (or the rot) with its day, the treatments
-        /// given and still to give, what a day without one costs and who brings the tea today; a
-        /// cold with when it passes, what it slows and whether it may turn into a fever.</summary>
+        /// <summary>A faixa da doença: a febre (ou a podridão) com o dia, as doses dadas e as que faltam,
+        /// o que custa um dia sem tratamento e quem leva o chá hoje; o resfriado com quando passa, o que
+        /// atrasa e se pode virar febre.</summary>
         VisualElement SheetIllness(EntityManager em, Entity v, in Illness ill)
         {
             bool fever = Colds.NeedsTreatment(ill.Kind); // febre ou podridão: de cama, sem prazo
-            VisualElement strip = Cozy.Inset();
+            var strip = Cozy.Row(0);
             strip.name = "sheet-illness";
-            strip.style.flexDirection = FlexDirection.Row;
-            strip.style.alignItems = Align.Center;
-            strip.style.marginTop = 8;
             strip.style.minHeight = 40;
-            strip.style.paddingLeft = strip.style.paddingRight = 12;
-            strip.style.paddingTop = strip.style.paddingBottom = 3;
-            Cozy.Border(strip, fever ? Cozy.Alarme : Cozy.Telha, 2f, 6f);
+            strip.style.marginBottom = 9;
+            strip.style.paddingLeft = strip.style.paddingRight = 13;
+            strip.style.paddingTop = strip.style.paddingBottom = 4;
+            strip.style.flexWrap = Wrap.Wrap;
+            strip.style.backgroundColor = Cozy.Hex(0x49251E);
+            Cozy.Border(strip, Cozy.Hex(0xAC583C), 2f);
             void Piece(VisualElement e, float gap)
             {
                 e.style.marginRight = gap;
                 strip.Add(e);
             }
-            Piece(Cozy.Icon("icons/aviso", fever ? Cozy.AlarmeVivo : Cozy.Telha, 24f), 10);
-            Piece(Cozy.Heading(Colds.Name(ill.Kind), 17f, Cozy.Creme), 10);
             WorldTime time = em.GetComponentData<WorldTime>(Colony.Ensure(em));
             Villager villager = em.GetComponentData<Villager>(v);
             if (fever)
             {
-                int since = ill.StartedDay;
-                if (since > 0) Piece(Cozy.Chip($"dia {time.Day - since + 1}", Cozy.ChipKind.Alarm), 10);
+                Piece(Cozy.Txt(Colds.Name(ill.Kind) + (ill.StartedDay > 0 ? $" · dia {time.Day - ill.StartedDay + 1}" : ""), 16f, Cozy.Falta), 12);
                 bool infirmary = InInfirmary(em, v);
                 int need = infirmary ? IllnessRules.TreatmentsToCureInInfirmary : IllnessRules.TreatmentsToCure;
                 var doses = Cozy.Row(0);
+                doses.name = "ficha-doses";
                 doses.style.marginBottom = 0;
-                for (int i = 0; i < need; i++)
-                {
-                    int halves = ill.HalfTreatments - 2 * i;
-                    VisualElement dose = halves >= 2 ? Cozy.Chip("feito", Cozy.ChipKind.Good)
-                        : halves == 1 ? Cozy.Chip("meio", Cozy.ChipKind.Info)
-                        : Cozy.Chip("falta", Cozy.ChipKind.Outline);
-                    dose.style.marginRight = 4;
-                    doses.Add(dose);
-                }
-                doses.tooltip = $"Tratamentos do curandeiro: {need}. O de outra pessoa vale meio." + (ill.Kind == IllnessKind.Rot ? " Um antídoto cura na hora." : "");
-                Piece(doses, 8);
-                Piece(Cozy.Txt(infirmary ? "na enfermaria" : $"{IllnessRules.TreatmentsToCureInInfirmary} na enfermaria", 12f, Cozy.CremeSuave), 14);
-                Piece(Cozy.Txt($"sem tratamento: −{Pct(Colds.LossPerDay(ill.Kind))}% de vida por dia", 12f, Cozy.Telha), 10);
+                for (int i = 0; i < need; i++) doses.Add(Dose(ill.HalfTreatments - 2 * i));
+                doses.tooltip = "O tratamento de quem não é curandeiro vale meia dose." + (ill.Kind == IllnessKind.Rot ? " Um antídoto cura na hora." : "");
+                doses.pickingMode = PickingMode.Position;
+                Piece(doses, 12);
+                int left = Colds.TreatmentsLeft(ill, infirmary);
+                Piece(Cozy.Txt((left == 1 ? "Falta 1 dose" : $"Faltam {left} doses") + (infirmary ? ", na enfermaria" : $" ({Colds.TreatmentsLeft(ill, true)} na enfermaria)"), 15f), 18);
+                Piece(Cozy.Txt($"Dia sem tratamento: −{Pct(Colds.LossPerDay(ill.Kind))}% de vida", 15f, Cozy.Falta), 18);
                 strip.Add(Cozy.Grow());
                 strip.Add(WhoTreats(em, v, ill, time.Day));
             }
             else
             {
                 float days = Mathf.Max(0f, (float)((ill.Until - time.Seconds) / WorldTime.DayLength));
-                Piece(Cozy.Chip($"passa em {days.ToString("0.#", PtBr)} {(days > 0f && days <= 1f ? "dia" : "dias")}", Cozy.ChipKind.Info), 10);
-                Piece(Cozy.Txt($"trabalho {Cozy.Change(Colds.WorkFactor)} · passo {Cozy.Change(Colds.WalkFactor)}", 12f, Cozy.Telha), 10);
+                Piece(Cozy.Txt($"{Colds.Name(ill.Kind)} · passa em {days.ToString("0.#", PtBr)} {(days > 0f && days <= 1f ? "dia" : "dias")}", 16f, Cozy.Falta), 18);
+                Piece(Cozy.Txt($"Trabalho {Cozy.Change(Colds.WorkFactor)} · passo {Cozy.Change(Colds.WalkFactor)}", 15f), 18);
                 strip.Add(Cozy.Grow());
                 bool safe = ill.SleptInBed || ill.HadTea || Marks.Has(villager, VillagerMark.Cured);
                 strip.Add(safe
-                    ? Cozy.Chip(ill.HadTea ? "tomou chá: não vira febre" : ill.SleptInBed ? "dormiu em cama: não vira febre" : "curado: não vira febre", Cozy.ChipKind.Good)
-                    : Cozy.Txt($"sem cama nem chá: {Pct(IllnessRules.FeverChance)}% de virar febre", 12f, Cozy.CremeSuave));
+                    ? Cozy.Txt(ill.HadTea ? "Tomou chá: não vira febre" : ill.SleptInBed ? "Dormiu em cama: não vira febre" : "Já teve febre: não vira outra", 15f, Cozy.Ganho)
+                    : Cozy.Txt($"Sem cama nem chá: {Pct(IllnessRules.FeverChance)}% de virar febre", 15f, Cozy.Falta));
             }
             return strip;
         }
 
-        /// <summary>Who treats the fever today: done already, someone on the way with tea, the
-        /// healer, or nobody (no tea, or no healer and anyone's tea counts half).</summary>
+        /// <summary>Uma dose: cheia, meia ou por dar.</summary>
+        static VisualElement Dose(int halves)
+        {
+            var e = new VisualElement { pickingMode = PickingMode.Ignore };
+            e.style.width = e.style.height = 14;
+            e.style.marginRight = 5;
+            Cozy.Border(e, Cozy.Creme, 2f);
+            var fill = new VisualElement { pickingMode = PickingMode.Ignore };
+            fill.style.width = Length.Percent(halves >= 2 ? 100 : halves == 1 ? 50 : 0);
+            fill.style.height = Length.Percent(100);
+            fill.style.backgroundColor = Cozy.Creme;
+            e.Add(fill);
+            return e;
+        }
+
+        /// <summary>Quem trata hoje: já feito, alguém a caminho com o chá, o curandeiro, ou ninguém.</summary>
         static VisualElement WhoTreats(EntityManager em, Entity v, in Illness ill, int today)
         {
-            if (ill.TreatedDay == today) return Cozy.Chip("tratamento de hoje feito", Cozy.ChipKind.Good, "icons/folha");
+            if (ill.TreatedDay == today) return Cozy.Txt("A dose de hoje já foi dada", 15f, Cozy.Ganho);
             Entity carer = Entity.Null, healer = Entity.Null;
             using (var q = em.CreateEntityQuery(typeof(Villager), typeof(VillagerTask)))
             using (var all = q.ToEntityArray(Allocator.Temp))
@@ -251,30 +256,13 @@ namespace Hearth.Client
                     Villager who = em.GetComponentData<Villager>(o);
                     if (healer == Entity.Null && who.Profession == Profession.Healer && !who.IsTrader && !Colds.HasFever(em, o) && !em.HasComponent<Child>(o)) healer = o;
                 }
-            var row = Cozy.Row(0);
-            row.style.marginBottom = 0;
-            VisualElement leaf = Cozy.Icon("icons/folha", Cozy.Broto, 16f);
-            leaf.style.marginRight = 6;
-            row.Add(leaf);
-            if (carer != Entity.Null)
-            {
-                row.Add(Cozy.Txt($"{em.GetComponentData<Villager>(carer).Name} trata hoje · leva chá", 13f));
-                return row;
-            }
-            int tea = 0;
-            using (var q = em.CreateEntityQuery(typeof(StockpileSlot)))
-            using (var piles = q.ToEntityArray(Allocator.Temp))
-                foreach (Entity p in piles) tea += StockpileOps.Count(em.GetBuffer<StockpileSlot>(p), Item.HerbalTea);
-            if (tea == 0)
-            {
-                row.Clear();
-                row.Add(Cozy.Chip("sem chá no estoque", Cozy.ChipKind.Bad, "icons/folha"));
-                return row;
-            }
-            row.Add(healer != Entity.Null
-                ? Cozy.Txt($"{em.GetComponentData<Villager>(healer).Name} trata · {tea} chá{(tea == 1 ? "" : "s")} no estoque", 13f)
-                : Cozy.Txt("sem curandeiro: o chá de outro vale meio", 13f, Cozy.CremeSuave));
-            return row;
+            if (carer != Entity.Null) return Cozy.Txt($"{em.GetComponentData<Villager>(carer).Name} já vem com o chá", 15f, Cozy.Ganho);
+            int tea = Colony.Stock(em).Get(Item.HerbalTea);
+            if (tea == 0) return Cozy.Txt("Sem chá no estoque", 15f, Cozy.Falta);
+            string stock = tea == 1 ? "1 chá no estoque" : $"{tea} chás no estoque";
+            return healer != Entity.Null
+                ? Cozy.Txt($"{em.GetComponentData<Villager>(healer).Name} trata · {stock}", 15f)
+                : Cozy.Txt($"Sem curandeiro, vale meia dose · {stock}", 15f, Cozy.Falta);
         }
 
         // ------------------------------------------------------------------ the life tab
@@ -290,119 +278,87 @@ namespace Hearth.Client
             var columns = Cozy.Row(0);
             columns.name = "sheet-life";
             columns.style.alignItems = Align.FlexStart;
-            columns.style.marginTop = 10;
-            columns.style.marginBottom = 0;
-            VisualElement left = LifeColumn(0, 330f);
+            columns.style.marginBottom = -14;
+            VisualElement left = LifeColumn(0, 1f);
             left.Add(LifeTraits(villager));
             left.Add(LifeMarks(villager));
             columns.Add(left);
-            VisualElement middle = LifeColumn(1, -1f);
-            middle.style.marginLeft = middle.style.marginRight = 20;
+            VisualElement middle = LifeColumn(1, 1.15f);
+            middle.style.marginLeft = middle.style.marginRight = 14;
             middle.Add(LifeFamily(em, v, villager, byId));
             middle.Add(LifeFriends(em, v, byId));
             columns.Add(middle);
-            VisualElement right = LifeColumn(2, 330f);
+            VisualElement right = LifeColumn(2, 1f);
             right.Add(LifeStory(em, v, villager, byId));
             columns.Add(right);
             return columns;
         }
 
-        /// <summary>A column of the life tab: as high as the "Agora" columns, scrolling past that
-        /// (its place kept while the window is redrawn).</summary>
-        VisualElement LifeColumn(int index, float width)
+        /// <summary>Uma coluna da aba Vida: da altura da janela, rola sozinha se passar disso (o lugar fica
+        /// guardado enquanto a janela se refaz).</summary>
+        VisualElement LifeColumn(int index, float share)
         {
             var view = new ScrollView(ScrollViewMode.Vertical);
+            view.name = "vida-coluna-" + index;
             view.horizontalScrollerVisibility = ScrollerVisibility.Hidden;
             Cozy.StyleScroll(view);
-            view.style.height = LifeHeight;
-            if (width > 0f)
-            {
-                view.style.width = width;
-                view.style.flexShrink = 0;
-            }
-            else
-            {
-                view.style.flexGrow = 1;
-                view.style.flexShrink = 1;
-            }
+            view.style.height = SheetHeight();
+            view.style.flexGrow = share;
+            view.style.flexShrink = 1;
+            view.style.flexBasis = 0;
+            view.style.minWidth = 0;
             float keep = _lifeScroll[index];
             view.verticalScroller.valueChanged += value => _lifeScroll[index] = value;
             view.schedule.Execute(() => view.scrollOffset = new Vector2(0f, keep));
             return view;
         }
 
-        /// <summary>An effect as the lists write it, after the kind: lower case, no final stop.</summary>
-        static string EffectText(string effect)
-        {
-            if (string.IsNullOrEmpty(effect)) return "";
-            effect = effect.TrimEnd('.', ' ');
-            return char.ToLowerInvariant(effect[0]) + effect.Substring(1);
-        }
-
-        /// <summary>A line of a traits or marks list: icon, name, and under it the kind and what it gives.</summary>
-        static VisualElement TraitLine(string icon, Color tint, string name, string effect, bool first)
+        /// <summary>Um traço ou uma marca: o ícone, o nome e, embaixo, o que dá.</summary>
+        static VisualElement TraitLine(string icon, Color tint, string name, string effect, string kind = null)
         {
             var row = Cozy.Row(0);
             row.style.marginBottom = 0;
-            row.style.alignItems = Align.Center;
-            row.style.paddingLeft = row.style.paddingRight = 10;
-            row.style.paddingTop = row.style.paddingBottom = 6;
-            if (!first)
-            {
-                row.style.borderTopWidth = 2;
-                row.style.borderTopColor = Cozy.Divisor;
-            }
-            VisualElement i = Cozy.Icon(icon, tint, 22f);
-            i.style.marginRight = 10;
+            row.style.paddingTop = row.style.paddingBottom = 4;
+            VisualElement i = Cozy.Icon(icon, tint, 30f);
+            i.style.marginRight = 11;
+            i.style.flexShrink = 0;
             row.Add(i);
             var words = Cozy.Column();
             words.style.flexGrow = 1;
             words.style.flexShrink = 1;
-            words.Add(Cozy.Txt(name, 13f, Cozy.Creme, wrap: true));
-            Label e = Cozy.Txt(effect, 12f, Cozy.CremeSuave, wrap: true);
-            e.style.marginTop = 2;
-            words.Add(e);
+            words.style.flexBasis = 0;
+            words.Add(Cozy.Txt(name, 16f, Cozy.Creme, wrap: true));
+            words.Add(Cozy.Txt(effect, 14f, Cozy.CremeSuave, wrap: true));
             row.Add(words);
+            row.tooltip = kind;
+            if (kind != null) row.pickingMode = PickingMode.Position;
             return row;
         }
 
+        /// <summary>Um efeito como a lista o escreve: maiúscula no começo, sem ponto no fim.</summary>
+        static string EffectText(string effect) => string.IsNullOrEmpty(effect) ? "" : Capital(effect.TrimEnd('.', ' '));
+
         static VisualElement LifeTraits(in Villager villager)
         {
-            VisualElement section = Cozy.Section("Traços", "icons/estrela");
-            section.style.marginBottom = 14;
-            VisualElement list = Cozy.Inset();
-            bool first = true;
-            void Line(string icon, string name, string kind, string effect)
-            {
-                list.Add(TraitLine(icon, Cozy.Broto, name, kind + " · " + EffectText(effect), first));
-                first = false;
-            }
-            Line(TraitIcon(villager.Trait), Traits.Name(villager.Trait), "personalidade", Traits.Description(villager.Trait));
+            VisualElement box = SheetBox("Traços", "vida-tracos");
+            void Line(string icon, string name, string kind, string effect) => box.Add(TraitLine(icon, Cozy.Ganho, name, EffectText(effect), kind));
+            Line(TraitIcon(villager.Trait), Traits.Name(villager.Trait), "Personalidade", Traits.Description(villager.Trait));
             if (villager.Lineage != FamilyTrait.None)
-                Line(LineageIcon(villager.Lineage), VillagerTraits.Name(villager.Lineage) + (villager.StrongLineage ? " · forte" : ""), "linhagem", VillagerTraits.Effect(villager));
-            foreach (Deeds.Title t in Deeds.TitlesOf(villager)) Line(TitleIcon(t.Kind), t.Name, "título", t.Effect);
+                Line(LineageIcon(villager.Lineage), VillagerTraits.Name(villager.Lineage) + (villager.StrongLineage ? ", forte" : ""), "Tradição da família", VillagerTraits.Effect(villager));
+            foreach (Deeds.Title t in Deeds.TitlesOf(villager)) Line(TitleIcon(t.Kind), t.Name, "Título", t.Effect);
             foreach (VillagerMerit merit in VillagerTraits.Merits)
-                if ((villager.Merit & merit) != 0) Line(MeritIcon(merit), VillagerTraits.Name(merit), "mérito", VillagerTraits.Effect(merit));
-            section.Add(list);
-            return section;
+                if ((villager.Merit & merit) != 0) Line(MeritIcon(merit), VillagerTraits.Name(merit), "Mérito", VillagerTraits.Effect(merit));
+            return box;
         }
 
         static VisualElement LifeMarks(in Villager villager)
         {
             List<VillagerMark> marks = Marks.Of(villager);
-            VisualElement section = Cozy.Section("Marcas", "icons/award", null, $"{marks.Count}/{MarkRules.Most}");
-            if (marks.Count > 0)
-            {
-                VisualElement list = Cozy.Inset();
-                for (int i = 0; i < marks.Count; i++)
-                    list.Add(TraitLine(LifeMarkIcon(marks[i]), Cozy.Mel, Marks.Name(marks[i]), EffectText(Marks.Effect(marks[i])), i == 0));
-                list.style.marginBottom = 8;
-                section.Add(list);
-            }
+            VisualElement box = SheetBox($"Marcas · {marks.Count} de {MarkRules.Most}", "vida-marcas");
+            foreach (VillagerMark mark in marks) box.Add(TraitLine(LifeMarkIcon(mark), Cozy.Mel, Marks.Name(mark), EffectText(Marks.Effect(mark))));
             int free = MarkRules.Most - marks.Count;
-            if (free > 0)
-                section.Add(Dashed(free == 1 ? "cabe mais uma marca" : marks.Count == 0 ? $"cabem {free} marcas" : $"cabem mais {free} marcas"));
-            return section;
+            if (free > 0) box.Add(Cozy.Txt(free == 1 ? "1 livre" : $"{free} livres", 15f, Cozy.CremeSuave));
+            return box;
         }
 
         // ------------------------------------------------------------------ family and friends
@@ -449,15 +405,16 @@ namespace Hearth.Client
             return VillageRecord.ParentsOf(em, kin.Id);
         }
 
-        /// <summary>A person in the tree or among the friends: the face (grey for the dead), the
-        /// name and what they are to them; a click on someone alive opens their sheet.</summary>
-        VisualElement Person(in Kin kin, string caption, bool self = false)
+        /// <summary>Alguém na árvore ou entre os amigos: o rosto (cinza se já morreu) e o nome; um clique em
+        /// quem vive abre a ficha.</summary>
+        VisualElement Person(in Kin kin, string caption, bool self = false, string relation = null)
         {
             var person = Cozy.Column();
-            person.style.width = 74;
+            person.name = "parente-" + kin.Id;
+            person.style.width = 82;
             person.style.alignItems = Align.Center;
             person.style.flexShrink = 0;
-            VisualElement face = Portraits.Element(kin.Look, kin.Profession, 44f);
+            VisualElement face = Portraits.Element(kin.Look, kin.Profession, 42f);
             if (kin.Dead)
             {
                 face.style.backgroundColor = new Color(0.45f, 0.43f, 0.41f);
@@ -465,32 +422,31 @@ namespace Hearth.Client
                 face.style.opacity = 0.6f;
             }
             if (self) Cozy.Border(face, Cozy.Mel, 2f);
-            face.style.marginBottom = 3;
             person.Add(face);
-            Label name = Cozy.Txt(kin.Name, 11f, kin.Dead ? Cozy.CremeSuave : Cozy.Creme);
+            Label name = Cozy.Curto(Cozy.Txt(kin.Name, 14f, kin.Dead ? Cozy.CremeSuave : self ? Cozy.Mel : Cozy.Creme));
+            name.style.maxWidth = 82;
             name.style.unityTextAlign = TextAnchor.MiddleCenter;
             person.Add(name);
             if (!string.IsNullOrEmpty(caption))
             {
-                Label c = Cozy.Txt(caption, 10f, Cozy.CremeSuave, wrap: true);
+                Label c = Cozy.Txt(caption, 13f, Cozy.CremeSuave);
                 c.style.unityTextAlign = TextAnchor.MiddleCenter;
-                c.style.marginTop = 1;
                 person.Add(c);
             }
-            if (kin.Dead) person.tooltip = $"Morreu no dia {kin.Day}" + (string.IsNullOrEmpty(kin.Cause) ? "" : ", " + kin.Cause) + ".";
-            else if (!self && kin.Alive != Entity.Null)
+            string about = relation != null ? $"{kin.Name}, {relation}. " : "";
+            if (kin.Dead) person.tooltip = about + $"Morreu no dia {kin.Day}" + (string.IsNullOrEmpty(kin.Cause) ? "" : ", " + kin.Cause) + ".";
+            else if (!self) person.tooltip = about.Length > 0 ? about.TrimEnd() : null;
+            person.pickingMode = PickingMode.Position;
+            if (kin.Dead || self || kin.Alive == Entity.Null) return person;
+            Entity target = kin.Alive;
+            person.RegisterCallback<PointerEnterEvent>(_ => face.style.borderBottomColor = face.style.borderTopColor = face.style.borderLeftColor = face.style.borderRightColor = Cozy.Mel);
+            person.RegisterCallback<PointerLeaveEvent>(_ => face.style.borderBottomColor = face.style.borderTopColor = face.style.borderLeftColor = face.style.borderRightColor = Cozy.Moldura);
+            person.RegisterCallback<ClickEvent>(_ =>
             {
-                Entity target = kin.Alive;
-                person.tooltip = "Abrir a ficha";
-                person.RegisterCallback<PointerEnterEvent>(_ => face.style.borderBottomColor = face.style.borderTopColor = face.style.borderLeftColor = face.style.borderRightColor = Cozy.Mel);
-                person.RegisterCallback<PointerLeaveEvent>(_ => face.style.borderBottomColor = face.style.borderTopColor = face.style.borderLeftColor = face.style.borderRightColor = Cozy.Moldura);
-                person.RegisterCallback<ClickEvent>(_ =>
-                {
-                    if (!Em.Exists(target)) return;
-                    Sounds.Ui("select", 0.3f);
-                    OpenSheet(target);
-                });
-            }
+                if (!Em.Exists(target)) return;
+                Sounds.Ui("select", 0.3f);
+                OpenSheet(target);
+            });
             return person;
         }
 
@@ -504,84 +460,72 @@ namespace Hearth.Client
             return row;
         }
 
-        static VisualElement FamilyLine(float width)
+        /// <summary>A linha da árvore entre uma geração e a de baixo: das pontas ao meio (ou só um traço, de um para um).</summary>
+        static VisualElement FamilyLink(float width)
         {
-            var line = new VisualElement { pickingMode = PickingMode.Ignore };
-            line.style.width = width;
-            line.style.height = 2;
-            line.style.backgroundColor = Cozy.MadeiraClara;
-            line.style.marginTop = line.style.marginBottom = 5;
-            return line;
-        }
-
-        static void Spaced(VisualElement row, VisualElement e)
-        {
-            if (row.childCount > 0) e.style.marginLeft = 14;
-            row.Add(e);
+            var link = new VisualElement { pickingMode = PickingMode.Ignore };
+            link.style.width = Mathf.Max(2f, width);
+            link.style.height = 14;
+            link.style.marginTop = 2;
+            link.style.marginBottom = 3;
+            void Bar(float x, float y, float w, float h)
+            {
+                var b = new VisualElement { pickingMode = PickingMode.Ignore };
+                b.style.position = Position.Absolute;
+                b.style.left = x;
+                b.style.top = y;
+                b.style.width = w;
+                b.style.height = h;
+                b.style.backgroundColor = Cozy.Hex(0xB98E54);
+                link.Add(b);
+            }
+            if (width <= 2f) { Bar(0f, 0f, 2f, 14f); return link; }
+            Bar(0f, 0f, 2f, 7f);
+            Bar(width - 2f, 0f, 2f, 7f);
+            Bar(0f, 5f, width, 2f);
+            Bar(width * 0.5f - 1f, 5f, 2f, 9f);
+            return link;
         }
 
         VisualElement LifeFamily(EntityManager em, Entity v, in Villager villager, Dictionary<int, Entity> byId)
         {
             string surname = Lives.Surname(em, v);
-            VisualElement section = Cozy.Section(surname.Length > 0 ? "Família " + surname : "Família", "icons/house", null, HouseOf(em, villager.Id));
-            section.style.marginBottom = 10;
-            VisualElement tree = Cozy.Inset(8f);
-            tree.name = "sheet-family";
-            tree.style.alignItems = Align.Center;
+            VisualElement tree = SheetBox(surname.Length > 0 ? "Família " + surname : "Família", "sheet-family");
+            var body = Cozy.Column();
+            body.style.alignItems = Align.Center;
+            tree.Add(body);
 
             Resolve(em, villager.Id, byId, out Kin me);
             int partnerId = em.HasComponent<Family>(v) ? em.GetComponentData<Family>(v).PartnerId : 0;
             bool hasPartner = Resolve(em, partnerId, byId, out Kin partner);
 
-            // The elders: their parents, a gap, the partner's.
-            var elders = FamilyRow();
-            var (pa, pb) = ParentsOf(em, me);
-            foreach (int id in new[] { pa, pb })
-                if (Resolve(em, id, byId, out Kin p)) Spaced(elders, Person(p, "pai ou mãe"));
-            int mine = elders.childCount;
-            if (hasPartner)
+            // Cada um com os pais em cima.
+            VisualElement Branch(in Kin who, bool self, string relation)
             {
-                var (qa, qb) = ParentsOf(em, partner);
-                bool gap = mine > 0;
-                foreach (int id in new[] { qa, qb })
-                    if (Resolve(em, id, byId, out Kin p))
-                    {
-                        VisualElement e = Person(p, "sogro ou sogra");
-                        if (gap) { e.style.marginLeft = 40; gap = false; }
-                        Spaced(elders, e);
-                    }
-            }
-            if (elders.childCount > 0)
-            {
-                tree.Add(elders);
-                tree.Add(FamilyLine(Mathf.Min(320f, elders.childCount * 80f + 20f)));
-            }
-
-            var couple = FamilyRow();
-            couple.Add(Person(me, null, self: true));
-            if (hasPartner) Spaced(couple, Person(partner, "par"));
-            tree.Add(couple);
-            // EXTRA-10: as alianças que usa.
-            FamilyRings rings = Rings.Of(em, v);
-            if (hasPartner || rings.Kept > 0)
-            {
-                var worn = Cozy.Row(0);
-                worn.name = "sheet-rings";
-                worn.style.flexWrap = Wrap.Wrap;
-                worn.style.justifyContent = Justify.Center;
-                worn.style.marginTop = 6;
-                void Ring(string text)
+                var branch = Cozy.Column();
+                branch.style.width = 172;
+                branch.style.alignItems = Align.Center;
+                branch.style.justifyContent = Justify.FlexEnd;
+                var parents = FamilyRow();
+                var (a, b) = ParentsOf(em, who);
+                foreach (int id in new[] { a, b })
+                    if (Resolve(em, id, byId, out Kin p)) parents.Add(Person(p, null, relation: self ? "pai ou mãe" : "sogro ou sogra"));
+                if (parents.childCount > 0)
                 {
-                    VisualElement chip = Cozy.Chip(text, Cozy.ChipKind.Plain, "icons/coins", Cozy.Mel);
-                    chip.style.marginLeft = chip.style.marginRight = 3;
-                    worn.Add(chip);
+                    branch.Add(parents);
+                    branch.Add(FamilyLink(parents.childCount > 1 ? 82f : 2f));
                 }
-                if (hasPartner) Ring(rings.Wedding > 0 ? $"Usa aliança · ânimo {Cozy.Signed(RingRules.Mood / 100f)}" : "Sem aliança: pede 1 joia de ouro");
-                if (rings.Kept > 0) Ring(rings.Kept == 1 ? "Guarda 1 aliança da família" : $"Guarda {rings.Kept} alianças da família");
-                tree.Add(worn);
+                branch.Add(Person(who, null, self, relation));
+                return branch;
             }
+            var couple = Cozy.Row(0);
+            couple.style.marginBottom = 0;
+            couple.style.alignItems = Align.FlexEnd;
+            couple.Add(Branch(me, true, null));
+            if (hasPartner) couple.Add(Branch(partner, false, "par"));
+            body.Add(couple);
 
-            // The children: alive (a child's age in days), then those in the book.
+            // Os filhos: os que vivem (a idade de quem ainda é criança), depois os do livro.
             var children = FamilyRow();
             foreach (var pair in byId)
             {
@@ -589,21 +533,35 @@ namespace Hearth.Client
                 VillagerLife l = em.GetComponentData<VillagerLife>(pair.Value);
                 if (l.ParentA != villager.Id && l.ParentB != villager.Id) continue;
                 Resolve(em, pair.Key, byId, out Kin c);
-                string caption = em.HasComponent<Child>(pair.Value)
-                    ? $"filho ou filha · {Mathf.FloorToInt(em.GetComponentData<Child>(pair.Value).AgeDays)} dias"
-                    : "filho ou filha";
-                Spaced(children, Person(c, caption));
+                string age = null;
+                if (em.HasComponent<Child>(pair.Value))
+                {
+                    int days = Mathf.FloorToInt(em.GetComponentData<Child>(pair.Value).AgeDays);
+                    age = days == 1 ? "1 dia" : $"{days} dias";
+                }
+                children.Add(Person(c, age, relation: "filho ou filha"));
             }
             foreach (RecordEntry r in RecordOf(em))
                 if ((r.ParentA == villager.Id || r.ParentB == villager.Id) && Resolve(em, r.Id, byId, out Kin c))
-                    Spaced(children, Person(c, "filho ou filha"));
+                    children.Add(Person(c, null, relation: "filho ou filha"));
             if (children.childCount > 0)
             {
-                tree.Add(FamilyLine(120f));
-                tree.Add(children);
+                body.Add(FamilyLink(hasPartner ? 172f : 2f));
+                body.Add(children);
             }
-            section.Add(tree);
-            return section;
+            // EXTRA-10: as alianças que usa.
+            FamilyRings rings = Rings.Of(em, v);
+            if (hasPartner || rings.Kept > 0)
+            {
+                string worn = !hasPartner ? "" : rings.Wedding > 0 ? $"Usa aliança, ânimo {Cozy.Signed(RingRules.Mood / 100f)}" : "Sem aliança: pede 1 joia de ouro";
+                if (rings.Kept > 0) worn += (worn.Length > 0 ? " · " : "") + (rings.Kept == 1 ? "guarda 1 aliança da família" : $"guarda {rings.Kept} alianças da família");
+                Label ring = Cozy.Txt(Capital(worn), 14f, Cozy.CremeSuave, wrap: true);
+                ring.name = "sheet-rings";
+                ring.style.unityTextAlign = TextAnchor.MiddleCenter;
+                ring.style.marginTop = 5;
+                body.Add(ring);
+            }
+            return tree;
         }
 
         /// <summary>The book of the dead, copied (the buffer may move while it is read).</summary>
@@ -619,23 +577,15 @@ namespace Hearth.Client
         VisualElement LifeFriends(EntityManager em, Entity v, Dictionary<int, Entity> byId)
         {
             List<int> friends = Bonds.Friends(em, v, byId);
-            VisualElement section = Cozy.Section("Amigos", "icons/heart", Cozy.Telha, $"{friends.Count}/{BondRules.MostFriends}");
-            var row = Cozy.Row(0);
-            row.name = "sheet-friends";
-            row.style.alignItems = Align.FlexStart;
-            row.style.marginBottom = 6;
+            VisualElement box = SheetBox($"Amigos · {friends.Count} de {BondRules.MostFriends}", "sheet-friends");
+            box[0].tooltip = $"Por perto, ânimo {Cozy.Signed(BondRules.FriendNearby / 100f)} cada (até {Cozy.Signed(BondRules.MostFriendNearby / 100f)}).\nLutando a até {BondRules.Reach:0} blocos de um, Coragem +{BondRules.FriendCourage}.";
+            box[0].pickingMode = PickingMode.Position;
+            if (friends.Count == 0) { box.Add(Cozy.Txt("Nenhum ainda", 15f, Cozy.CremeSuave)); return box; }
+            var row = FamilyRow();
             foreach (int id in friends)
-                if (Resolve(em, id, byId, out Kin f)) Spaced(row, Person(f, $"laço {Bonds.Of(em, v, id)}/{BondRules.Max}"));
-            for (int i = friends.Count; i < BondRules.MostFriends; i++)
-            {
-                VisualElement free = Dashed("vaga", 56f);
-                free.style.height = 44;
-                Spaced(row, free);
-            }
-            section.Add(row);
-            section.Add(Cozy.Txt($"Por perto, ânimo {Cozy.Signed(BondRules.FriendNearby / 100f)} cada (até {Cozy.Signed(BondRules.MostFriendNearby / 100f)}). " +
-                $"Lutando a até {BondRules.Reach:0} blocos de um, Coragem +{BondRules.FriendCourage}.", 12f, Cozy.CremeSuave, wrap: true));
-            return section;
+                if (Resolve(em, id, byId, out Kin f)) row.Add(Person(f, $"Laço {Bonds.Of(em, v, id)}"));
+            box.Add(row);
+            return box;
         }
 
         // ------------------------------------------------------------------ what they lived through
@@ -648,7 +598,6 @@ namespace Hearth.Client
         /// </summary>
         VisualElement LifeStory(EntityManager em, Entity v, in Villager villager, Dictionary<int, Entity> byId)
         {
-            VisualElement section = Cozy.Section("O que viveu", "icons/book");
             var events = new List<(int Day, double Time, string Text)>();
             string name = villager.Name.ToString();
             int me = villager.Id;
@@ -700,31 +649,31 @@ namespace Hearth.Client
             }
             events.Sort((a, b) => b.Time.CompareTo(a.Time));
 
-            VisualElement list = Cozy.Inset();
-            list.name = "sheet-story";
-            if (events.Count == 0)
-            {
-                var row = Cozy.ListRow(true, 36f);
-                row.Add(Cozy.Txt("Nada ainda.", 12f, Cozy.CremeSuave));
-                list.Add(row);
-            }
+            VisualElement list = SheetBox("O que viveu", "sheet-story");
+            if (events.Count == 0) list.Add(Cozy.Txt("Nada ainda", 15f, Cozy.CremeSuave));
             for (int i = 0; i < events.Count; i++)
             {
-                var row = Cozy.ListRow(i == 0, 40f);
-                row.style.paddingLeft = row.style.paddingRight = 10;
-                VisualElement day = Cozy.Chip($"dia {events[i].Day}", Cozy.ChipKind.Info);
-                day.style.minWidth = 56;
-                day.style.justifyContent = Justify.Center;
-                day.style.marginRight = 10;
+                var row = Cozy.Row(0);
+                row.style.marginBottom = 0;
+                row.style.minHeight = 36;
+                row.style.paddingTop = row.style.paddingBottom = 5;
+                if (i < events.Count - 1)
+                {
+                    row.style.borderBottomWidth = 1;
+                    row.style.borderBottomColor = Cozy.Linha;
+                }
+                Label day = Cozy.Txt($"Dia {events[i].Day}", 14f, Cozy.CremeSuave);
+                day.style.width = 58;
+                day.style.flexShrink = 0;
                 row.Add(day);
-                Label text = Cozy.Txt(events[i].Text, 13f, Cozy.Creme, wrap: true);
+                Label text = Cozy.Txt(events[i].Text.TrimEnd('.'), 15f, Cozy.Creme, wrap: true);
                 text.style.flexGrow = 1;
                 text.style.flexShrink = 1;
+                text.style.flexBasis = 0;
                 row.Add(text);
                 list.Add(row);
             }
-            section.Add(list);
-            return section;
+            return list;
         }
 
         /// <summary>A diary line about someone, without their name in front ("Laura agora é
@@ -735,55 +684,6 @@ namespace Hearth.Client
             string rest = text.Substring(name.Length + 1);
             if (rest.StartsWith("e ") || rest.Length == 0 || !char.IsLower(rest[0])) return text;
             return Capital(rest);
-        }
-
-        // ------------------------------------------------------------------ dashed boxes
-
-        /// <summary>A free place: a dashed frame (drawn in 2 px dashes, the pixel way) round a word.</summary>
-        static VisualElement Dashed(string text, float width = -1f)
-        {
-            var box = new VisualElement();
-            box.style.alignItems = Align.Center;
-            box.style.justifyContent = Justify.Center;
-            box.style.paddingLeft = box.style.paddingRight = 10;
-            box.style.paddingTop = box.style.paddingBottom = 7;
-            box.style.flexShrink = 0;
-            if (width > 0f) box.style.width = width;
-            box.Add(Cozy.Txt(text, 12f, Cozy.CremeSuave));
-            var dashes = new VisualElement { pickingMode = PickingMode.Ignore };
-            dashes.style.position = Position.Absolute;
-            dashes.style.left = dashes.style.top = dashes.style.right = dashes.style.bottom = 0;
-            box.Add(dashes);
-            box.RegisterCallback<GeometryChangedEvent>(e => DrawDashes(dashes, e.newRect.width, e.newRect.height));
-            return box;
-        }
-
-        static void DrawDashes(VisualElement layer, float w, float h)
-        {
-            layer.Clear();
-            var color = new Color(Cozy.CremeSuave.r, Cozy.CremeSuave.g, Cozy.CremeSuave.b, 0.4f);
-            const float dash = 6f, gap = 4f, thick = 2f;
-            void Piece(float x, float y, float pw, float ph)
-            {
-                var p = new VisualElement { pickingMode = PickingMode.Ignore };
-                p.style.position = Position.Absolute;
-                p.style.left = x;
-                p.style.top = y;
-                p.style.width = pw;
-                p.style.height = ph;
-                p.style.backgroundColor = color;
-                layer.Add(p);
-            }
-            for (float x = 0f; x < w; x += dash + gap)
-            {
-                Piece(x, 0f, Mathf.Min(dash, w - x), thick);
-                Piece(x, h - thick, Mathf.Min(dash, w - x), thick);
-            }
-            for (float y = 0f; y < h; y += dash + gap)
-            {
-                Piece(0f, y, thick, Mathf.Min(dash, h - y));
-                Piece(w - thick, y, thick, Mathf.Min(dash, h - y));
-            }
         }
 
         // ------------------------------------------------------------------ icons

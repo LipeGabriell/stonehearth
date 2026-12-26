@@ -16,6 +16,8 @@ namespace Hearth.Client
     {
         Cozy.Familia? _headFamily;
         bool _headPainted;
+        /// <summary>A janela refeita agora traz o próprio cabeçalho (a ficha de uma pessoa): o comum fica escondido.</summary>
+        bool _headOwn;
 
         /// <summary>A família da janela aberta (null: as que não são da barra, com o cabeçalho escuro).</summary>
         Cozy.Familia? WindowFamily() => _windowKind switch
@@ -31,6 +33,8 @@ namespace Hearth.Client
         {
             VisualElement head = _windowTitle.parent;
             _headFamily = WindowFamily();
+            head.style.display = _headOwn ? DisplayStyle.None : DisplayStyle.Flex;
+            _headOwn = false;
             if (!_headPainted)
             {
                 _headPainted = true;

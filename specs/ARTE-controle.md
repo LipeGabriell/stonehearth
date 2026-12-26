@@ -281,82 +281,82 @@ São da frente de interface (coordenar com ela; não entram nos lotes de modelos
 
 | # | Arquivo | Nome | Tamanho | Estado |
 | --- | --- | --- | --- | --- |
-| S1 | `sprites/06/01.png` | Leite | 120×120 | depende de outra frente (interface) |
-| S2 | `sprites/06/02.png` | Queijo | 120×120 | depende de outra frente (interface) |
-| S3 | `sprites/06/03.png` | Carroça | 120×120 | depende de outra frente (interface) |
-| S4 | `sprites/06/04.png` | Arreio | 120×120 | depende de outra frente (interface) |
-| S5 | `sprites/06/05.png` | Cristal | 120×120 | depende de outra frente (interface) |
-| S6 | `sprites/06/06.png` | Cogumelo luminoso | 120×120 | depende de outra frente (interface) |
-| S7 | `sprites/06/07.png` | Glândula | 120×120 | depende de outra frente (interface) |
-| S8 | `sprites/06/08.png` | Peixe cego | 120×120 | depende de outra frente (interface) |
-| S9 | `sprites/06/09.png` | Coração de pedra | 120×120 | depende de outra frente (interface) |
-| S10 | `sprites/06/10.png` | Relíquia | 120×120 | depende de outra frente (interface) |
-| S11 | `sprites/06/11.png` | Tábua | 120×120 | depende de outra frente (interface) |
-| S12 | `sprites/06/12.png` | Lampião | 120×120 | depende de outra frente (interface) |
-| S13 | `sprites/06/13.png` | Pedestal | 120×120 | depende de outra frente (interface) |
-| S14 | `sprites/06/14.png` | Lente | 120×120 | depende de outra frente (interface) |
-| S15 | `sprites/06/15.png` | Barra de prata | 120×120 | depende de outra frente (interface) |
-| S16 | `sprites/06/16.png` | Barra de ouro | 120×120 | depende de outra frente (interface) |
-| S17 | `sprites/06/17.png` | Sino de prata | 120×120 | depende de outra frente (interface) |
-| S18 | `sprites/06/18.png` | Joia | 120×120 | depende de outra frente (interface) |
-| S19 | `sprites/06/19.png` | Almofariz | 120×120 | depende de outra frente (interface) |
-| S20 | `sprites/06/20.png` | Frasco vazio | 120×120 | depende de outra frente (interface) |
-| S21 | `sprites/06/21.png` | Bancada | 120×120 | depende de outra frente (interface) |
-| S22 | `sprites/06/22.png` | Cura | 120×120 | depende de outra frente (interface) |
-| S23 | `sprites/06/23.png` | Febre | 120×120 | depende de outra frente (interface) |
-| S24 | `sprites/06/24.png` | Visão | 120×120 | depende de outra frente (interface) |
-| S25 | `sprites/06/25.png` | Óleo | 120×120 | depende de outra frente (interface) |
-| S26 | `sprites/06/26.png` | Vigor | 120×120 | depende de outra frente (interface) |
-| S27 | `sprites/06/27.png` | Pele de pedra | 120×120 | depende de outra frente (interface) |
-| S28 | `sprites/06/28.png` | Adubo | 120×120 | depende de outra frente (interface) |
-| S29 | `sprites/06/29.png` | Febre | 48×48 | depende de outra frente (interface) |
-| S30 | `sprites/06/30.png` | Em viagem | 48×48 | depende de outra frente (interface) |
-| S31 | `sprites/06/31.png` | Veterano | 48×48 | depende de outra frente (interface) |
-| S32 | `sprites/06/32.png` | Cicatriz | 48×48 | depende de outra frente (interface) |
-| S33 | `sprites/06/33.png` | Liberto | 48×48 | depende de outra frente (interface) |
-| S34 | `sprites/06/34.png` | Enlutado | 48×48 | depende de outra frente (interface) |
-| S35 | `sprites/06/35.png` | Curado | 48×48 | depende de outra frente (interface) |
-| S36 | `sprites/06/36.png` | Calejado de fome | 48×48 | depende de outra frente (interface) |
-| S37 | `sprites/06/37.png` | Mestre | 48×48 | depende de outra frente (interface) |
-| S38 | `sprites/06/38.png` | Viajado | 48×48 | depende de outra frente (interface) |
-| S39 | `sprites/06/39.png` | Pai ou mãe de família | 48×48 | depende de outra frente (interface) |
-| S40 | `sprites/06/40.png` | Fundador | 48×48 | depende de outra frente (interface) |
-| S41 | `sprites/06/41.png` | Lenhador de mão cheia | 48×48 | depende de outra frente (interface) |
-| S42 | `sprites/06/42.png` | Toupeira da vila | 48×48 | depende de outra frente (interface) |
-| S43 | `sprites/06/43.png` | Mãos de construtor | 48×48 | depende de outra frente (interface) |
-| S44 | `sprites/06/44.png` | Artesão dedicado | 48×48 | depende de outra frente (interface) |
-| S45 | `sprites/06/45.png` | Mão verde | 48×48 | depende de outra frente (interface) |
-| S46 | `sprites/06/46.png` | Catador de frutinhas | 48×48 | depende de outra frente (interface) |
-| S47 | `sprites/06/47.png` | Pescador de histórias | 48×48 | depende de outra frente (interface) |
-| S48 | `sprites/06/48.png` | Terror dos orcs | 48×48 | depende de outra frente (interface) |
-| S49 | `sprites/06/49.png` | Anjo da guarda | 48×48 | depende de outra frente (interface) |
-| S50 | `sprites/09/01.png` | Espada de madeira | 120×120 | depende de outra frente (interface) |
-| S51 | `sprites/09/02.png` | Arado | 120×120 | depende de outra frente (interface) |
-| S52 | `sprites/09/03.png` | Lança da milícia | 120×120 | depende de outra frente (interface) |
-| S53 | `sprites/09/04.png` | Suporte de armas | 120×120 | depende de outra frente (interface) |
-| S54 | `sprites/09/05.png` | Pele | 120×120 | depende de outra frente (interface) |
-| S55 | `sprites/09/06.png` | Couro | 120×120 | depende de outra frente (interface) |
-| S56 | `sprites/09/07.png` | Faca de curtume | 120×120 | depende de outra frente (interface) |
-| S57 | `sprites/09/08.png` | Besta | 120×120 | depende de outra frente (interface) |
-| S58 | `sprites/09/09.png` | Esquadro | 120×120 | depende de outra frente (interface) |
-| S59 | `sprites/09/10.png` | Cofre | 120×120 | depende de outra frente (interface) |
-| S60 | `sprites/09/11.png` | Banca de mercado | 120×120 | depende de outra frente (interface) |
-| S61 | `sprites/09/12.png` | Boneco de treino | 120×120 | depende de outra frente (interface) |
-| S62 | `sprites/09/13.png` | Bancada de aprendiz | 120×120 | depende de outra frente (interface) |
-| S63 | `sprites/09/14.png` | Poste de luz | 120×120 | depende de outra frente (interface) |
-| S64 | `sprites/09/15.png` | Tear | 120×120 | depende de outra frente (interface) |
-| S65 | `sprites/09/16.png` | Bancada de pedreiro | 120×120 | depende de outra frente (interface) |
-| S66 | `sprites/09/17.png` | Tapete | 120×120 | depende de outra frente (interface) |
-| S67 | `sprites/09/18.png` | Vaso | 120×120 | depende de outra frente (interface) |
-| S68 | `sprites/09/19.png` | Luminária | 120×120 | depende de outra frente (interface) |
-| S69 | `sprites/09/20.png` | Bandeira de tecido | 120×120 | depende de outra frente (interface) |
-| S70 | `sprites/09/21.png` | Forno | 120×120 | depende de outra frente (interface) |
-| S71 | `sprites/09/22.png` | Moinho | 120×120 | depende de outra frente (interface) |
-| S72 | `sprites/09/23.png` | Forja | 120×120 | depende de outra frente (interface) |
-| S73 | `sprites/09/24.png` | Bigorna | 120×120 | depende de outra frente (interface) |
-| S74 | `sprites/09/25.png` | Forno de cerâmica | 120×120 | depende de outra frente (interface) |
-| S75 | `sprites/09/26.png` | Fundição | 120×120 | depende de outra frente (interface) |
-| S76 | `sprites/09/27.png` | Bancada de trabalho | 120×120 | depende de outra frente (interface) |
+| S1 | `sprites/06/01.png` | Leite | 120×120 | integrado em 26/12 (`Sprites/itemicons`) |
+| S2 | `sprites/06/02.png` | Queijo | 120×120 | integrado em 26/12 (`Sprites/itemicons`) |
+| S3 | `sprites/06/03.png` | Carroça | 120×120 | integrado em 26/12 (`Sprites/itemicons`) |
+| S4 | `sprites/06/04.png` | Arreio | 120×120 | integrado em 26/12 (`Sprites/itemicons`) |
+| S5 | `sprites/06/05.png` | Cristal | 120×120 | integrado em 26/12 (`Sprites/itemicons`) |
+| S6 | `sprites/06/06.png` | Cogumelo luminoso | 120×120 | integrado em 26/12 (`Sprites/itemicons`) |
+| S7 | `sprites/06/07.png` | Glândula | 120×120 | integrado em 26/12 (`Sprites/itemicons`) |
+| S8 | `sprites/06/08.png` | Peixe cego | 120×120 | integrado em 26/12 (`Sprites/itemicons`) |
+| S9 | `sprites/06/09.png` | Coração de pedra | 120×120 | integrado em 26/12 (`Sprites/itemicons`) |
+| S10 | `sprites/06/10.png` | Relíquia | 120×120 | integrado em 26/12 (`Sprites/itemicons`) |
+| S11 | `sprites/06/11.png` | Tábua | 120×120 | integrado em 26/12 (`Sprites/itemicons`) |
+| S12 | `sprites/06/12.png` | Lampião | 120×120 | integrado em 26/12 (`Sprites/itemicons`) |
+| S13 | `sprites/06/13.png` | Pedestal | 120×120 | integrado em 26/12 (`Sprites/itemicons`) |
+| S14 | `sprites/06/14.png` | Lente | 120×120 | integrado em 26/12 (`Sprites/itemicons`) |
+| S15 | `sprites/06/15.png` | Barra de prata | 120×120 | integrado em 26/12 (`Sprites/itemicons`) |
+| S16 | `sprites/06/16.png` | Barra de ouro | 120×120 | integrado em 26/12 (`Sprites/itemicons`) |
+| S17 | `sprites/06/17.png` | Sino de prata | 120×120 | integrado em 26/12 (`Sprites/itemicons`) |
+| S18 | `sprites/06/18.png` | Joia | 120×120 | integrado em 26/12 (`Sprites/itemicons`) |
+| S19 | `sprites/06/19.png` | Almofariz | 120×120 | integrado em 26/12 (`Sprites/itemicons`) |
+| S20 | `sprites/06/20.png` | Frasco vazio | 120×120 | integrado em 26/12 (`Sprites/itemicons`) |
+| S21 | `sprites/06/21.png` | Bancada | 120×120 | integrado em 26/12 (`Sprites/itemicons`) |
+| S22 | `sprites/06/22.png` | Cura | 120×120 | integrado em 26/12 (`Sprites/itemicons`) |
+| S23 | `sprites/06/23.png` | Febre | 120×120 | integrado em 26/12 (`Sprites/itemicons`) |
+| S24 | `sprites/06/24.png` | Visão | 120×120 | integrado em 26/12 (`Sprites/itemicons`) |
+| S25 | `sprites/06/25.png` | Óleo | 120×120 | integrado em 26/12 (`Sprites/itemicons`) |
+| S26 | `sprites/06/26.png` | Vigor | 120×120 | integrado em 26/12 (`Sprites/itemicons`) |
+| S27 | `sprites/06/27.png` | Pele de pedra | 120×120 | integrado em 26/12 (`Sprites/itemicons`) |
+| S28 | `sprites/06/28.png` | Adubo | 120×120 | integrado em 26/12 (`Sprites/itemicons`) |
+| S29 | `sprites/06/29.png` | Febre | 48×48 | integrado em 26/12 (`Sprites/marcas`), sem uso na tela |
+| S30 | `sprites/06/30.png` | Em viagem | 48×48 | integrado em 26/12 (`Sprites/marcas`), sem uso na tela |
+| S31 | `sprites/06/31.png` | Veterano | 48×48 | integrado em 26/12 (`Sprites/marcas`) |
+| S32 | `sprites/06/32.png` | Cicatriz | 48×48 | integrado em 26/12 (`Sprites/marcas`) |
+| S33 | `sprites/06/33.png` | Liberto | 48×48 | integrado em 26/12 (`Sprites/marcas`) |
+| S34 | `sprites/06/34.png` | Enlutado | 48×48 | integrado em 26/12 (`Sprites/marcas`) |
+| S35 | `sprites/06/35.png` | Curado | 48×48 | integrado em 26/12 (`Sprites/marcas`) |
+| S36 | `sprites/06/36.png` | Calejado de fome | 48×48 | integrado em 26/12 (`Sprites/marcas`) |
+| S37 | `sprites/06/37.png` | Mestre | 48×48 | integrado em 26/12 (`Sprites/marcas`) |
+| S38 | `sprites/06/38.png` | Viajado | 48×48 | integrado em 26/12 (`Sprites/marcas`) |
+| S39 | `sprites/06/39.png` | Pai ou mãe de família | 48×48 | integrado em 26/12 (`Sprites/marcas`) |
+| S40 | `sprites/06/40.png` | Fundador | 48×48 | integrado em 26/12 (`Sprites/marcas`) |
+| S41 | `sprites/06/41.png` | Lenhador de mão cheia | 48×48 | integrado em 26/12 (`Sprites/marcas`) |
+| S42 | `sprites/06/42.png` | Toupeira da vila | 48×48 | integrado em 26/12 (`Sprites/marcas`) |
+| S43 | `sprites/06/43.png` | Mãos de construtor | 48×48 | integrado em 26/12 (`Sprites/marcas`) |
+| S44 | `sprites/06/44.png` | Artesão dedicado | 48×48 | integrado em 26/12 (`Sprites/marcas`) |
+| S45 | `sprites/06/45.png` | Mão verde | 48×48 | integrado em 26/12 (`Sprites/marcas`) |
+| S46 | `sprites/06/46.png` | Catador de frutinhas | 48×48 | integrado em 26/12 (`Sprites/marcas`) |
+| S47 | `sprites/06/47.png` | Pescador de histórias | 48×48 | integrado em 26/12 (`Sprites/marcas`) |
+| S48 | `sprites/06/48.png` | Terror dos orcs | 48×48 | integrado em 26/12 (`Sprites/marcas`) |
+| S49 | `sprites/06/49.png` | Anjo da guarda | 48×48 | integrado em 26/12 (`Sprites/marcas`) |
+| S50 | `sprites/09/01.png` | Espada de madeira | 120×120 | integrado em 26/12 (`Sprites/itemicons`) |
+| S51 | `sprites/09/02.png` | Arado | 120×120 | integrado em 26/12 (`Sprites/itemicons`) |
+| S52 | `sprites/09/03.png` | Lança da milícia | 120×120 | integrado em 26/12 (`Sprites/itemicons`) |
+| S53 | `sprites/09/04.png` | Suporte de armas | 120×120 | integrado em 26/12 (`Sprites/itemicons`) |
+| S54 | `sprites/09/05.png` | Pele | 120×120 | integrado em 26/12 (`Sprites/itemicons`) |
+| S55 | `sprites/09/06.png` | Couro | 120×120 | integrado em 26/12 (`Sprites/itemicons`) |
+| S56 | `sprites/09/07.png` | Faca de curtume | 120×120 | integrado em 26/12 (`Sprites/itemicons`) |
+| S57 | `sprites/09/08.png` | Besta | 120×120 | integrado em 26/12 (`Sprites/itemicons`) |
+| S58 | `sprites/09/09.png` | Esquadro | 120×120 | integrado em 26/12 (`Sprites/itemicons`) |
+| S59 | `sprites/09/10.png` | Cofre | 120×120 | integrado em 26/12 (`Sprites/itemicons`) |
+| S60 | `sprites/09/11.png` | Banca de mercado | 120×120 | integrado em 26/12 (`Sprites/itemicons`) |
+| S61 | `sprites/09/12.png` | Boneco de treino | 120×120 | integrado em 26/12 (`Sprites/itemicons`) |
+| S62 | `sprites/09/13.png` | Bancada de aprendiz | 120×120 | integrado em 26/12 (`Sprites/itemicons`) |
+| S63 | `sprites/09/14.png` | Poste de luz | 120×120 | integrado em 26/12 (`Sprites/itemicons`) |
+| S64 | `sprites/09/15.png` | Tear | 120×120 | integrado em 26/12 (`Sprites/itemicons`) |
+| S65 | `sprites/09/16.png` | Bancada de pedreiro | 120×120 | integrado em 26/12 (`Sprites/itemicons`) |
+| S66 | `sprites/09/17.png` | Tapete | 120×120 | integrado em 26/12 (`Sprites/itemicons`) |
+| S67 | `sprites/09/18.png` | Vaso | 120×120 | integrado em 26/12 (`Sprites/itemicons`) |
+| S68 | `sprites/09/19.png` | Luminária | 120×120 | integrado em 26/12 (`Sprites/itemicons`) |
+| S69 | `sprites/09/20.png` | Bandeira de tecido | 120×120 | integrado em 26/12 (`Sprites/itemicons`) |
+| S70 | `sprites/09/21.png` | Forno | 120×120 | integrado em 26/12 (`Sprites/itemicons`) |
+| S71 | `sprites/09/22.png` | Moinho | 120×120 | integrado em 26/12 (`Sprites/itemicons`) |
+| S72 | `sprites/09/23.png` | Forja | 120×120 | integrado em 26/12 (`Sprites/itemicons`) |
+| S73 | `sprites/09/24.png` | Bigorna | 120×120 | integrado em 26/12 (`Sprites/itemicons`) |
+| S74 | `sprites/09/25.png` | Forno de cerâmica | 120×120 | integrado em 26/12 (`Sprites/itemicons`) |
+| S75 | `sprites/09/26.png` | Fundição | 120×120 | integrado em 26/12 (`Sprites/itemicons`) |
+| S76 | `sprites/09/27.png` | Bancada de trabalho | 120×120 | integrado em 26/12 (`Sprites/itemicons`) |
 
 ## 4. Divisão em lotes (na ordem em que o jogador vê as coisas)
 
