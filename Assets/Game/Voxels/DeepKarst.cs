@@ -160,14 +160,14 @@ namespace Hearth.Voxels
             var tunnels = new NativeList<DeepTunnel>(32, Allocator.TempJob);
             var props = new NativeHashMap<int3, ushort>(1024, allocator);
             var propColumns = new NativeHashSet<int2>(1024, allocator);
-            if (TerrainStyles.UsesNaturalLevels(map.Style) && !map.Blocks.Made) // no mundo novo, as cavernas vêm na F3
+            if (TerrainStyles.UsesNaturalLevels(map.Style))
             {
                 new PlaceJob
                 {
                     Height = map.Height, Flow = map.Flow, Downstream = map.Downstream, RiverNear = map.RiverNear,
                     RiverIn = map.RiverIn, RiverOut = map.RiverOut, RiverDrop = map.RiverDrop,
                     Size = map.Size, CoastSide = map.CoastSide, SeedOffset = seedOffset, Version = map.Version, Style = map.Style,
-                    MinRiverFlow = map.MinRiverFlow, Caverns = map.Caverns,
+                    MinRiverFlow = map.MinRiverFlow, Blocks = map.Blocks, CaveDraw = map.CaveDraw, Caverns = map.Caverns,
                     CanOpen = canOpen, Needed = Hearth.Village.CaveRules.Tablets,
                     Halls = halls, Tunnels = tunnels, Props = props, PropColumns = propColumns,
                 }.Schedule().Complete();
@@ -342,6 +342,8 @@ namespace Hearth.Voxels
             public int Version;
             public byte Style;
             public float MinRiverFlow;
+            [ReadOnly] public Geo.GeoBlocks Blocks;
+            public uint CaveDraw;
             public NativeList<DeepHall> Halls;
             public NativeList<DeepTunnel> Tunnels;
             public NativeHashMap<int3, ushort> Props;
@@ -353,11 +355,11 @@ namespace Hearth.Voxels
                 {
                     Height = Height, Flow = Flow, Downstream = Downstream, RiverNear = RiverNear,
                     RiverIn = RiverIn, RiverOut = RiverOut, RiverDrop = RiverDrop, Size = Size,
-                    CoastSide = CoastSide, Version = Version, Style = Style, MinRiverFlow = MinRiverFlow,
+                    CoastSide = CoastSide, Version = Version, Style = Style, MinRiverFlow = MinRiverFlow, Blocks = Blocks,
                 };
                 var ctx = new TerrainContext { SeedOffset = SeedOffset, Map = map };
                 float2 world = Size * WorldMap.CellSize;
-                uint salt = math.hash(math.asuint(SeedOffset)) ^ 0x44454550u;
+                uint salt = math.hash(math.asuint(SeedOffset)) ^ 0x44454550u ^ (CaveDraw * 0x9E3779B9u);
                 int2 squares = Size * WorldMap.CellSize / DeepRules.Grid;
                 int bottom = VoxelWorldBootstrap.DefaultMinY + 1 + DeepRules.MinRockBelow;
 

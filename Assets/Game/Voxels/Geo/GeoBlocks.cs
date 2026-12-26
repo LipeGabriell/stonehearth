@@ -20,7 +20,7 @@ namespace Hearth.Voxels.Geo
         public const short Dry = short.MinValue;
 
         // Cover: bioma (0-1), lugar (2-4), praia (5), barro da margem (6), pedra à mostra (7), mata de 0 a 7 (8-10),
-        // beira de rio de 0 a 7 (11-13), pedra solta em cima do chão (14), cascalho de vau (15).
+        // beira de rio de 0 a 7 (11-13), pedra solta em cima do chão (14), cascalho de vau ou, no seco, estrada (15).
         public const int PlaceAt = 2, WoodsAt = 8, BankAt = 11;
         public const ushort Beach = 1 << 5, Clay = 1 << 6, Rock = 1 << 7, Stone = 1 << 14, Ford = 1 << 15;
 
@@ -41,6 +41,22 @@ namespace Hearth.Voxels.Geo
             column = math.clamp(column, 0, Side - 1);
             return column.x + column.y * Side;
         }
+
+        /// <summary>Há água, ou uma estrada, a menos de tantos blocos do ponto (nada se abre para o céu ali).</summary>
+        public bool Wet(float2 p, float reach)
+        {
+            var c = (int2)math.floor(p);
+            for (int k = 0; k < 17; k++)
+            {
+                float2 o = k == 0 ? 0f : new float2(math.cos(k * math.PI / 4f), math.sin(k * math.PI / 4f)) * reach * (k > 8 ? 0.5f : 1f);
+                int i = Index(c + (int2)math.round(o));
+                if (Water[i] > Ground[i] || (Cover[i] & Ford) != 0) return true;
+            }
+            return false;
+        }
+
+        /// <summary>Uma coluna de estrada ou trilha.</summary>
+        public bool IsRoad(int i) => (Cover[i] & Ford) != 0 && Water[i] <= Ground[i];
 
         public static GeoPlace PlaceOf(ushort cover) => (GeoPlace)((cover >> PlaceAt) & 7);
         public static Biome BiomeOf(ushort cover) => (Biome)(cover & 3);
@@ -86,7 +102,7 @@ namespace Hearth.Voxels.Geo
         const float Wall = 0.9f, Tread = 2.6f, StairMost = 0.8f;
 
         /// <summary>O começo da faixa k, em blocos acima do mar.</summary>
-        public static int Band(int k) => k <= 0 ? 0 : k == 1 ? 5 : k == 2 ? 11 : k == 3 ? 18 : k == 4 ? 26 : k == 5 ? 35 : k == 6 ? 46 : k == 7 ? 59 : k == 8 ? 74 : k == 9 ? 91 : 91 + (k - 9) * 19;
+        public static int Band(int k) => k <= 0 ? 0 : k == 1 ? 5 : k == 2 ? 11 : k == 3 ? 18 : k == 4 ? 26 : k == 5 ? 35 : k == 6 ? 46 : k == 7 ? 59 : k == 8 ? 74 : k == 9 ? 91 : 91 + (k - 9) * 14;
 
         static int Find(float h)
         {

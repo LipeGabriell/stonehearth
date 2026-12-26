@@ -413,9 +413,40 @@ namespace Hearth.Voxels
             float hutTurn = Unit(Hash(seedOffset, 9, 0x4877)) * 6.2831853f;
             float2 dir = new float2(math.cos(hutTurn), math.sin(hutTurn));
             float far = math.max(s.Radius * SwampRules.HutShare, SwampRules.BlightStart + 25f);
-            s.HutA = Dry(ctx, heart + dir * far, 0x4877, out s.HutABase);
-            s.HutB = Dry(ctx, heart - dir * far, 0x4878, out s.HutBBase);
+            if (s.Shape.IsDisc)
+            {
+                s.HutA = Dry(ctx, heart + dir * far, 0x4877, out s.HutABase);
+                s.HutB = Dry(ctx, heart - dir * far, 0x4878, out s.HutBBase);
+            }
+            else
+            {
+                // Num pântano de contorno irregular, as duas beiras mais compridas dele, uma longe da outra.
+                s.HutA = Edge(s, ctx, heart, hutTurn, 0f, new int2(int.MinValue / 4), out s.HutABase);
+                s.HutB = Edge(s, ctx, heart, hutTurn + math.PI, SwampRules.BlightStart, s.HutA, out s.HutBBase);
+            }
             map.Swamp = s;
+        }
+
+        /// <summary>Um lugar seco na beira do pântano, fora da mancha de partida e a tanto da outra palafita: a direção mais
+        /// perto da sorteada que serve.</summary>
+        static int2 Edge(in SwampSite s, in TerrainContext ctx, float2 heart, float turn, float apart, int2 other, out int ground)
+        {
+            int2 best = default;
+            ground = 0;
+            for (int k = 0; k < 48; k++)
+            {
+                float a = turn + (k % 2 == 0 ? -1f : 1f) * ((k + 1) / 2) * math.PI / 24f;
+                float2 way = new float2(math.cos(a), math.sin(a));
+                float2 at = s.Shape.Toward(way, SwampRules.HutShare);
+                if (math.distance(at, heart) < SwampRules.BlightStart + 12f) at = heart + way * (SwampRules.BlightStart + 12f);
+                int2 dry = Dry(ctx, at, 0x4877, out int b);
+                TerrainColumn c = TerrainGenerator.Column(dry.x, dry.y, ctx);
+                if (k == 0) { best = dry; ground = b; }
+                if (c.HasWater || c.Surface <= WorldMap.SeaLevel - 1 || s.Shape.Edge(dry) > SwampRules.EdgeWobble + SwampRules.BlightBeyond - 4f || math.distance((float2)dry, (float2)other) < apart) continue;
+                ground = b;
+                return dry;
+            }
+            return best;
         }
 
         /// <summary>A coluna seca (lama, ilhota ou terra) mais perto de um ponto, numa espiral curta; o chão dela.</summary>

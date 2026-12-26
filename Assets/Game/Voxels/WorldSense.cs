@@ -416,7 +416,7 @@ namespace Hearth.Voxels
             int hot = 0;
             for (int i = 0; i < Grid.Length; i++)
             {
-                if (!Grid[i].SnowCap) continue;
+                if (!Grid[i].SnowCap || Ctx.Map.Blocks.Made) continue; // lá a neve só cai onde é Frio
                 TerrainGenerator.ClimateAt(WorldMap.CellCentre(Ctx.Map.CellOfIndex(i)), 0, 0f, Ctx, out float temperature, out _, out _);
                 if (temperature > SenseRules.Warm) hot++;
             }

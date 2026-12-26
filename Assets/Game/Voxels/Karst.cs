@@ -60,14 +60,14 @@ namespace Hearth.Voxels
             var caverns = new NativeList<Cavern>(16, Allocator.TempJob);
             var tunnels = new NativeList<CaveTunnel>(32, Allocator.TempJob);
             var sinks = new NativeList<Sinkhole>(8, Allocator.TempJob);
-            if (TerrainStyles.UsesNaturalLevels(map.Style) && !map.Blocks.Made) // no mundo novo, as cavernas vêm na F3
+            if (TerrainStyles.UsesNaturalLevels(map.Style))
             {
                 new PlaceJob
                 {
                     Height = map.Height, Flow = map.Flow, Downstream = map.Downstream, RiverNear = map.RiverNear,
                     RiverIn = map.RiverIn, RiverOut = map.RiverOut, RiverDrop = map.RiverDrop, LakeAt = map.LakeAt, Lakes = map.Lakes,
                     Size = map.Size, CoastSide = map.CoastSide, SeedOffset = seedOffset, Version = map.Version, Style = map.Style,
-                    MinRiverFlow = map.MinRiverFlow,
+                    MinRiverFlow = map.MinRiverFlow, Blocks = map.Blocks, CaveDraw = map.CaveDraw,
                     Caverns = caverns, Tunnels = tunnels, Sinks = sinks,
                 }.Schedule().Complete();
             }
@@ -179,7 +179,7 @@ namespace Hearth.Voxels
                     int c = map.Index(new int2(x, z));
                     dry = map.LakeAt[c] < 0 && !map.IsRiver(c) && !map.IsSea(c);
                 }
-                if (dry) return true;
+                if (dry && !(map.Blocks.Made && map.Blocks.Wet(at, WayClear))) return true;
             }
             return false;
         }
@@ -216,6 +216,7 @@ namespace Hearth.Voxels
             // By a lake nothing opens to the sky (its water would hang over the opening).
             bool shut = map.LakeAt.IsCreated && map.LakeAt.Length > key && map.LakeAt[key] >= 0
                         && TerrainGenerator.LakeEdge(c, map.Lakes[map.LakeAt[key]], ctx.SeedOffset) < 6f;
+            if (map.Blocks.Made) shut = waterTop > surface || map.Blocks.Wet(c, 5f);
             if (map.KarstAt.TryGetFirstValue(key, out int id, out NativeParallelMultiHashMapIterator<int> it))
             {
                 do
@@ -362,6 +363,8 @@ namespace Hearth.Voxels
             public int Version;
             public byte Style;
             public float MinRiverFlow;
+            [ReadOnly] public Geo.GeoBlocks Blocks;
+            public uint CaveDraw;
             public NativeList<Cavern> Caverns;
             public NativeList<CaveTunnel> Tunnels;
             public NativeList<Sinkhole> Sinks;
@@ -372,11 +375,11 @@ namespace Hearth.Voxels
                 {
                     Height = Height, Flow = Flow, Downstream = Downstream, RiverNear = RiverNear,
                     RiverIn = RiverIn, RiverOut = RiverOut, RiverDrop = RiverDrop, Size = Size,
-                    CoastSide = CoastSide, Version = Version, Style = Style, MinRiverFlow = MinRiverFlow,
+                    CoastSide = CoastSide, Version = Version, Style = Style, MinRiverFlow = MinRiverFlow, Blocks = Blocks,
                 };
                 var ctx = new TerrainContext { SeedOffset = SeedOffset, Map = map };
                 float2 world = Size * WorldMap.CellSize;
-                uint salt = math.hash(math.asuint(SeedOffset)) ^ 0x4B415253u;
+                uint salt = math.hash(math.asuint(SeedOffset)) ^ 0x4B415253u ^ (CaveDraw * 0x9E3779B9u);
                 int2 squares = Size * WorldMap.CellSize / Grid;
 
                 // The caverns.
@@ -420,6 +423,7 @@ namespace Hearth.Voxels
                         // No fallen roof by a lake's water or against a river's bed (the water would
                         // hang over the hole); a river's arm into it is made on purpose further on.
                         float clear = cv.SkyRadius + 6f;
+                        if (Blocks.Made && Blocks.Wet(cv.Skylight, clear + 4f)) cv.SkyRadius = 0f;
                         int2 a0 = math.max(WorldMap.CellOf(cv.Skylight - clear), 0), a1 = math.min(WorldMap.CellOf(cv.Skylight + clear), Size - 1);
                         for (int z = a0.y; z <= a1.y && cv.SkyRadius > 0f; z++)
                         for (int x = a0.x; x <= a1.x; x++)
@@ -472,7 +476,7 @@ namespace Hearth.Voxels
                 for (int i = 0; i < Caverns.Length; i++)
                 {
                     Cavern cv = Caverns[i];
-                    if (cv.SkyRadius <= 0f) continue;
+                    if (cv.SkyRadius <= 0f || Blocks.Made) continue; // no mundo novo a água toda já está desenhada
                     float best = 80f;
                     bool found = false;
                     Sinkhole sink = default;

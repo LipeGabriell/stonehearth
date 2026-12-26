@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Collections.Generic;
 using Unity.Burst;
 using Unity.Collections;
 using Unity.Jobs;
@@ -12,9 +13,25 @@ namespace Hearth.Voxels.Geo
     /// </summary>
     public static class GeoBridge
     {
-        public static void Fill(ref WorldMap map, ulong seed, Allocator allocator)
+        /// <summary>Preenche o mapa com o mundo da semente, a partir da tentativa dada; devolve a que ficou e quantas faltas ela tem.</summary>
+        public static int Fill(ref WorldMap map, ulong seed, int first, Allocator allocator, out int lacks)
         {
-            using GeoWorld w = GeoDraft.Make(seed, map.Size.x * WorldMap.CellSize, allocator, out map.Blocks, out _, out int tries);
+            using GeoWorld w = GeoDraft.Make(seed, map.Size.x * WorldMap.CellSize, allocator, out map.Blocks, out List<string> missing, out int tries, first);
+            lacks = missing.Count;
+            // A planta, as estradas até as vilas e as trilhas que faltam até os lugares.
+            List<PlanPlace> places;
+            using (NativeArray<byte> seen = Walk(map.Blocks, w.Plan.Cradle))
+            {
+                places = GeoLayout.Lay(w, map.Blocks, seen);
+                var targets = new List<GeoTarget>();
+                foreach (PlanPlace q in places)
+                {
+                    if (q.IsTown) targets.Add(new GeoTarget { At = q.Centre, Road = 1 });
+                    else if (q.Kind == PlaceKind.Volcano) targets.Add(new GeoTarget { At = q.Shape.Toward(math.normalizesafe(w.Plan.Cradle - q.Centre), 1.05f) });
+                    else if (q.Kind != PlaceKind.Cradle) targets.Add(new GeoTarget { At = q.Centre });
+                }
+                Open(w.Plan, map.Blocks, targets, seen, default);
+            }
             var lakes = new NativeList<Lake>(32, Allocator.TempJob);
             map.LakeAt = new NativeArray<short>(map.Height.Length, allocator);
             new CoarseJob
@@ -22,14 +39,111 @@ namespace Hearth.Voxels.Geo
                 Size = w.Size, Coarse = map.Size.x, MinRiverFlow = map.MinRiverFlow,
                 HeightOf = w.Height, WaterOf = w.Water, River = w.River, FlowOf = w.Flow, DownOf = w.Down, Line = w.Line, Blocks = map.Blocks,
                 Height = map.Height, Flow = map.Flow, Downstream = map.Downstream, RiverIn = map.RiverIn, RiverOut = map.RiverOut, RiverDrop = map.RiverDrop,
-                RiverNear = map.RiverNear, LakeAt = map.LakeAt, Lakes = lakes,
+                RiverNear = map.RiverNear, RiverAt = map.RiverAt, LakeAt = map.LakeAt, Lakes = lakes,
             }.Schedule().Complete();
             map.Lakes = new NativeArray<Lake>(lakes.AsArray(), allocator);
             lakes.Dispose();
             if (map.Plan.IsCreated) map.Plan.Dispose();
-            map.Plan = new NativeArray<PlanPlace>(new[] { new PlanPlace { Centre = w.Plan.Cradle, Radius = w.Plan.CradleRadius, Kind = PlaceKind.Cradle, Sector = -1 } }, allocator);
+            map.Plan = new NativeArray<PlanPlace>(places.ToArray(), allocator);
             map.PlanAttempts = tries;
             map.PlanFailures = 0;
+            map.CoastSide = -1; // o mar pode estar em qualquer lado
+            map.GeoPlan = w.Plan;
+            return tries;
+        }
+
+        /// <summary>1 em cada coluna a que se chega a pé do berço.</summary>
+        public static NativeArray<byte> Walk(in GeoBlocks blocks, float2 from)
+        {
+            var seen = new NativeArray<byte>(blocks.Side * blocks.Side, Allocator.TempJob);
+            new ReachJob { Blocks = blocks, From = (int2)from, Seen = seen }.Schedule().Complete();
+            return seen;
+        }
+
+        static void Open(in GeoPlan plan, in GeoBlocks blocks, List<GeoTarget> targets, NativeArray<byte> seen, NativeHashSet<int2> keep)
+        {
+            using var list = new NativeArray<GeoTarget>(targets.ToArray(), Allocator.TempJob);
+            bool none = !keep.IsCreated;
+            if (none) keep = new NativeHashSet<int2>(1, Allocator.TempJob);
+            new RoadJob { Plan = plan, Side = blocks.Side, Ground = blocks.Ground, Water = blocks.Water, Cover = blocks.Cover, Targets = list, Seen = seen, Keep = keep }.Schedule().Complete();
+            if (none) keep.Dispose();
+        }
+
+        /// <summary>Depois que os lugares ganharam o que têm dentro: trilhas até a toca, a mesa do troll, a boca do ninho do
+        /// dragão, o coração e a palafita do pântano e o espírito da floresta, se a pé ainda não se chega.</summary>
+        public static void Trails(ref WorldMap map)
+        {
+            var targets = new List<GeoTarget>();
+            foreach (float2 at in Goals(map)) targets.Add(new GeoTarget { At = at });
+            // Uma trilha pode cortar outra: repete enquanto algum destino ficar sem caminho.
+            for (int pass = 0; pass < TrailPasses && Unreached(map) > 0; pass++)
+            {
+                using NativeArray<byte> seen = Walk(map.Blocks, map.GeoPlan.Cradle);
+                Open(map.GeoPlan, map.Blocks, targets, seen, map.DeepPropColumns);
+            }
+        }
+
+        const int TrailPasses = 4;
+
+        /// <summary>Os pontos a que todo mundo tem de deixar chegar a pé.</summary>
+        public static List<float2> Goals(in WorldMap map)
+        {
+            var goals = new List<float2>();
+            foreach (PlanPlace q in map.Plan) if (q.IsTown || q.Kind == PlaceKind.Desert) goals.Add(q.Centre);
+            if (map.Massif.Has)
+            {
+                goals.Add((float2)map.Massif.DenMouth.xz + 0.5f);
+                goals.Add((float2)map.Massif.Table.xz + 0.5f);
+            }
+            if (map.Volcano.Has && map.Volcano.Tunnels.Length > 0)
+            {
+                VolcanoTunnel nest = map.Volcano.Tunnels[0];
+                goals.Add(nest.A.xz + math.normalizesafe(nest.A.xz - nest.B.xz) * (nest.Radius + 1f));
+            }
+            if (map.Swamp.Exists)
+            {
+                goals.Add(map.Swamp.HeartCentre + new float2(0f, -4f));
+                goals.Add((float2)Swamp.HutDoor(map.Swamp).xz + 0.5f);
+            }
+            if (map.Forest.Exists) goals.Add((float2)map.Forest.Spirit.xz + 0.5f);
+            return goals;
+        }
+
+        /// <summary>Os destinos (Goals) a que não se chega a pé.</summary>
+        public static int Unreached(in WorldMap map)
+        {
+            int lost = 0;
+            using NativeArray<byte> seen = Walk(map.Blocks, map.GeoPlan.Cradle);
+            foreach (float2 at in Goals(map))
+            {
+                bool near = false;
+                for (int k = 0; k < 169 && !near; k++) near = seen[map.Blocks.Index((int2)at + new int2(k % 13 - 6, k / 13 - 6))] != 0;
+                if (!near) lost++;
+            }
+            return lost;
+        }
+
+        /// <summary>Por onde se entra no mundo de um lado: a borda, ou a primeira praia para dentro dela (quem vem de fora
+        /// desembarca). Falso se dali só há mar.</summary>
+        public static bool Landing(in WorldMap map, int side, float along, out float2 at)
+        {
+            float2 extent = (float2)map.Size * WorldMap.CellSize;
+            float2 way = side switch { 0 => new float2(1f, 0f), 1 => new float2(-1f, 0f), 2 => new float2(0f, 1f), _ => new float2(0f, -1f) };
+            at = side switch
+            {
+                0 => new float2(6f, along * extent.y),
+                1 => new float2(extent.x - 7f, along * extent.y),
+                2 => new float2(along * extent.x, 6f),
+                _ => new float2(along * extent.x, extent.y - 7f),
+            };
+            for (float r = 0f; r < extent.x * 0.45f; r += 4f)
+            {
+                int i = map.Blocks.Index((int2)(at + way * r));
+                if (map.Blocks.Ground[i] <= WorldMap.SeaLevel || map.Blocks.Water[i] > map.Blocks.Ground[i]) continue;
+                at += way * r;
+                return true;
+            }
+            return false;
         }
     }
 
@@ -46,13 +160,22 @@ namespace Hearth.Voxels.Geo
         public NativeArray<float> Height, Flow, RiverDrop;
         public NativeArray<int> Downstream, RiverIn, RiverOut;
         public NativeArray<byte> RiverNear;
+        public NativeArray<float2> RiverAt;
         public NativeArray<short> LakeAt;
         public NativeList<Lake> Lakes;
 
         int CoarseOf(int fine) => fine % Size / 2 + fine / Size / 2 * Coarse;
 
+        struct LeastFirst : IComparer<int>
+        {
+            [ReadOnly] public NativeArray<float> Flow;
+            public int Compare(int a, int b) { int c = Flow[a].CompareTo(Flow[b]); return c != 0 ? c : a.CompareTo(b); }
+        }
+
         public void Execute()
         {
+            var rivers = new NativeList<int>(4096, Allocator.Temp);
+            var mouths = new NativeList<int>(64, Allocator.Temp);
             for (int c = 0; c < Height.Length; c++)
             {
                 int2 at = new int2(c % Coarse, c / Coarse) * 2;
@@ -62,22 +185,38 @@ namespace Hearth.Voxels.Geo
                 {
                     int i = at.x + (k & 1) + (at.y + (k >> 1)) * Size;
                     sum += HeightOf[i];
-                    if (Line[i] != 0 && River[i] > 0f && (main < 0 || FlowOf[i] > FlowOf[main])) main = i;
+                    if (Line[i] != 0 && HeightOf[i] >= 0f && (main < 0 || FlowOf[i] > FlowOf[main])) main = i;
                     if (wettest < 0 || FlowOf[i] > FlowOf[wettest]) wettest = i;
                 }
                 Height[c] = WorldMap.SeaLevel + sum * 0.25f;
                 RiverDrop[c] = 2f;
+                RiverAt[c] = 0f;
                 RiverIn[c] = RiverOut[c] = int.MaxValue;
                 // Para onde a água desta célula sai: sempre pela célula fina de mais água, e assim o caminho nunca fecha em roda.
-                int go = wettest;
+                int go = main >= 0 ? main : wettest;
                 for (int steps = 0; go >= 0 && CoarseOf(go) == c && steps < 16; steps++) go = DownOf[go];
                 Downstream[c] = go >= 0 ? CoarseOf(go) : -1;
                 if (main < 0) { Flow[c] = math.min(FlowOf[wettest] / 64f, MinRiverFlow * 0.9f); continue; }
                 Flow[c] = math.max(MinRiverFlow, FlowOf[main] / 64f);
-                RiverIn[c] = Level(main);
-                RiverOut[c] = go >= 0 && HeightOf[go] >= 0f && Line[go] != 0 ? math.min(RiverIn[c], Level(go)) : RiverIn[c];
+                RiverAt[c] = Stream(c);
+                RiverIn[c] = RiverOut[c] = Level(main);
+                // A foz: a célula grossa em que ele entra no mar é mar.
+                if (go >= 0 && HeightOf[go] < 0f) mouths.Add(CoarseOf(go));
+                rivers.Add(c);
+            }
+            for (int k = 0; k < mouths.Length; k++) if (RiverIn[mouths[k]] == int.MaxValue) Height[mouths[k]] = math.min(Height[mouths[k]], WorldMap.SeaLevel - 1f);
+            // Rio abaixo o nível só desce e a água só cresce, também nesta grade (da menor vazão para a maior).
+            rivers.Sort(new LeastFirst { Flow = Flow });
+            for (int k = 0; k < rivers.Length; k++)
+            {
+                int c = rivers[k], d = Downstream[c];
+                if (d >= 0 && RiverIn[d] != int.MaxValue)
+                {
+                    if (Flow[d] > Flow[c]) RiverIn[d] = math.min(RiverIn[d], RiverIn[c]);
+                    RiverOut[c] = math.min(RiverIn[c], RiverIn[d]);
+                }
                 if (RiverOut[c] < RiverIn[c]) RiverDrop[c] = 0.5f;
-                Height[c] = math.max(WorldMap.SeaLevel, math.min(Height[c], RiverIn[c]));
+                Height[c] = math.max(WorldMap.SeaLevel, RiverIn[c]);
             }
             // A distância até a beira do rio, dos blocos (7 é na beira, 0 a 16 dela).
             for (int c = 0; c < Height.Length; c++)
@@ -88,6 +227,30 @@ namespace Hearth.Voxels.Geo
                 LakeAt[c] = -1;
             }
             FindLakes();
+        }
+
+        /// <summary>A coluna de água mais perto do meio da água desta célula.</summary>
+        float2 Stream(int c)
+        {
+            int2 corner = new int2(c % Coarse, c / Coarse) * WorldMap.CellSize;
+            float2 middle = 0f, best = (float2)corner + WorldMap.CellSize * 0.5f;
+            int wet = 0;
+            for (int pass = 0; pass < 2; pass++)
+            {
+                float least = float.MaxValue;
+                for (int k = 0; k < WorldMap.CellSize * WorldMap.CellSize; k++)
+                {
+                    int2 p = corner + new int2(k % WorldMap.CellSize, k / WorldMap.CellSize);
+                    int i = Blocks.Index(p);
+                    if (Blocks.Water[i] <= Blocks.Ground[i]) continue;
+                    float2 at = (float2)p + 0.5f;
+                    if (pass == 0) { middle += at; wet++; continue; }
+                    float d = math.distancesq(at, middle / wet);
+                    if (d < least) { least = d; best = at; }
+                }
+                if (wet == 0) break;
+            }
+            return best;
         }
 
         int Level(int i) => WorldMap.SeaLevel + GeoTerraces.River(WaterOf[i]);

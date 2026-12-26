@@ -22,6 +22,8 @@ namespace Hearth.Voxels
     public struct VolcanoSite
     {
         public bool Has;
+        /// <summary>No mundo novo a encosta já está no terreno, gasta pela água: aqui só a cratera, a borda e a vala da lava.</summary>
+        public bool Baked;
         /// <summary>O contorno: quem pergunta se um ponto está dentro pergunta a ele.</summary>
         public PlaceShape Shape;
         public float2 Centre { get => Shape.Centre; set => Shape.Centre = value; }
@@ -89,8 +91,9 @@ namespace Hearth.Voxels
         public static byte ZoneAt(in VolcanoSite s, float2 p)
         {
             if (!s.Has) return None;
+            // A cratera é redonda; o pé do cone segue o contorno.
+            if (math.distance(p, s.Centre) < s.CraterRadius) return Crater;
             float d = s.Shape.Far(p);
-            if (d < s.CraterRadius) return Crater;
             if (d < s.BaseRadius) return Cone;
             if (d < s.BaseRadius + VolcanoRules.AshRing) return Ring;
             return None;
@@ -107,7 +110,7 @@ namespace Hearth.Voxels
         /// <summary>A altura do chão do cone num ponto (sem o terreno): a bacia da cratera, a borda, a encosta.</summary>
         public static int ConeSurface(in VolcanoSite s, float2 p)
         {
-            float d = s.Shape.Far(p);
+            float d = math.distance(p, s.Centre);
             float rim = math.lerp(s.PeakY, s.RimLow, NotchWeight(s, p));
             if (d < s.CraterRadius)
             {
@@ -115,10 +118,12 @@ namespace Hearth.Voxels
                 return (int)math.floor(math.lerp(s.CraterFloor, s.RimLow, t * t));
             }
             if (d < s.RimRadius) return (int)math.floor(rim);
+            float along = d;
+            d = math.max(s.RimRadius, s.Shape.Far(p));
             float u = math.saturate((d - s.RimRadius) / math.max(1f, s.BaseRadius - s.RimRadius));
             float h = s.BaseY + (rim - s.BaseY) * math.pow(1f - u, VolcanoRules.ProfilePower);
             // A vala do rio de lava, pelo lado baixo.
-            if (InRiverBand(s, p, d, out float lateral))
+            if (InRiverBand(s, p, along, out float lateral))
                 h -= lateral <= VolcanoRules.TroughHalf ? VolcanoRules.TroughDepth : VolcanoRules.TroughDepth * 0.5f;
             return (int)math.floor(h);
         }
@@ -136,9 +141,18 @@ namespace Hearth.Voxels
         {
             zone = ZoneAt(s, p);
             if (zone < Cone) return;
+            if (s.Baked && math.distance(p, s.Centre) >= s.RimRadius)
+            {
+                // A encosta é a do terreno; só a vala do rio de lava entra nela.
+                if (InRiverBand(s, p, math.distance(p, s.Centre), out float side) && side <= VolcanoRules.TroughHalf + 0.5f) surface -= VolcanoRules.TroughDepth;
+                waterTop = math.min(waterTop, surface);
+                caveHeight = 0;
+                caveKind = 0;
+                return;
+            }
             int cone = ConeSurface(s, p);
             // A cratera é escavada; a encosta cobre o terreno (o que for mais alto fica, perto da base).
-            surface = zone == Crater ? cone : math.max(surface, cone);
+            surface = zone == Crater || s.Baked ? cone : math.max(surface, cone);
             waterTop = math.min(waterTop, surface);
             caveHeight = 0;
             caveKind = 0;
@@ -310,7 +324,7 @@ namespace Hearth.Voxels
                 for (int t = 1; t < s.Tunnels.Length && free; t++)
                     free = math.dot(dir, math.normalizesafe(s.Tunnels[t].A.xz - s.Centre)) < math.cos(MouthApart);
                 if (!free) continue;
-                VolcanoTunnel turned = NestTunnel(s, dir);
+                VolcanoTunnel turned = NestTunnel(s, map, dir);
                 if (!VolcanoShape.TunnelOpen(turned, ctx)) continue;
                 s.Tunnels[0] = turned;
                 return;
@@ -321,12 +335,12 @@ namespace Hearth.Voxels
         }
 
         /// <summary>O túnel que leva ao ninho, com a boca para este lado.</summary>
-        static VolcanoTunnel NestTunnel(in VolcanoSite s, float2 dir)
+        static VolcanoTunnel NestTunnel(in VolcanoSite s, in WorldMap map, float2 dir)
         {
             float2 outside = s.Shape.Toward(dir, MouthAt), inside = s.Centre + dir * (s.NestRadius - 2f);
             return new VolcanoTunnel
             {
-                A = new float3(outside.x, VolcanoShape.ConeSurface(s, outside) - 1, outside.y),
+                A = new float3(outside.x, Slope(s, map, outside) - 1, outside.y),
                 B = new float3(inside.x, s.Nest.y, inside.y), Radius = VolcanoRules.TunnelRadius, ToNest = true,
             };
         }
@@ -353,6 +367,7 @@ namespace Hearth.Voxels
             s.CraterFloor = s.PeakY - VolcanoRules.CraterDepth;
             s.RimLow = s.PeakY - VolcanoRules.NotchDepth;
             s.LakeTop = s.RimLow - 1;
+            if (map.Blocks.Made) Seat(ref s, map);
             float notch = random.NextFloat(0f, 2f * math.PI);
             s.Notch = new float2(math.cos(notch), math.sin(notch));
             s.Vent = new int3((int)math.floor(s.Centre.x), s.CraterFloor + 1, (int)math.floor(s.Centre.y));
@@ -371,8 +386,8 @@ namespace Hearth.Voxels
                 float2 dir = new float2(math.cos(a), math.sin(a));
                 if (math.dot(dir, s.Notch) > MouthNotch) { a += 0.6f; dir = new float2(math.cos(a), math.sin(a)); } // longe do rio
                 float2 outside = s.Shape.Toward(dir, MouthAt);
-                var A = new float3(outside.x, VolcanoShape.ConeSurface(s, outside) - 1, outside.y);
-                if (t == 0) { s.Tunnels.Add(NestTunnel(s, dir)); continue; }
+                var A = new float3(outside.x, Slope(s, map, outside) - 1, outside.y);
+                if (t == 0) { s.Tunnels.Add(NestTunnel(s, map, dir)); continue; }
                 float2 n = s.Centre + dir * (s.CraterRadius + 6f);
                 var B = new float3(n.x, math.max(s.Nest.y + 4, A.y - 10), n.y);
                 s.Tunnels.Add(new VolcanoTunnel { A = A, B = B, Radius = VolcanoRules.TunnelRadius });
@@ -419,28 +434,48 @@ namespace Hearth.Voxels
             for (int v = 0; v < VolcanoRules.ObsidianVeins; v++)
             {
                 int2 col = SlopePoint(ref random, s, 0.35f, 0.9f);
-                int top = VolcanoShape.ConeSurface(s, (float2)col + 0.5f);
+                int top = Slope(s, map, (float2)col + 0.5f);
                 for (int k = 0; k < VolcanoRules.VeinSize; k++) Put(ref map, new int3(col.x, top - k, col.y), BlockIds.Obsidian);
             }
             int fumaroles = random.NextInt(VolcanoRules.FumarolesMin, VolcanoRules.FumarolesMax + 1);
             for (int f = 0; f < fumaroles; f++)
             {
                 int2 col = SlopePoint(ref random, s, 0.3f, 0.85f);
-                int top = VolcanoShape.ConeSurface(s, (float2)col + 0.5f);
+                int top = Slope(s, map, (float2)col + 0.5f);
                 s.Fumaroles.Add(new int3(col.x, top, col.y));
                 for (int d = 0; d < 4; d++)
                 {
                     int2 n = col + (d == 0 ? new int2(1, 0) : d == 1 ? new int2(-1, 0) : d == 2 ? new int2(0, 1) : new int2(0, -1));
-                    Put(ref map, new int3(n.x, VolcanoShape.ConeSurface(s, (float2)n + 0.5f), n.y), BlockIds.Sulfur);
+                    Put(ref map, new int3(n.x, Slope(s, map, (float2)n + 0.5f), n.y), BlockIds.Sulfur);
                 }
             }
             for (int v = 0; v < VolcanoRules.SlopeVents; v++)
             {
                 int2 col = SlopePoint(ref random, s, 0.45f, 0.6f);
-                s.SlopeVents.Add(new int3(col.x, VolcanoShape.ConeSurface(s, (float2)col + 0.5f) + 1, col.y));
+                s.SlopeVents.Add(new int3(col.x, Slope(s, map, (float2)col + 0.5f) + 1, col.y));
             }
             map.Volcano = s;
         }
+
+        /// <summary>O vulcão do mundo novo: a borda fica na altura que o cone tem ali.</summary>
+        static void Seat(ref VolcanoSite s, in WorldMap map)
+        {
+            s.Baked = true;
+            int top = int.MinValue;
+            for (int k = 0; k < 48; k++)
+            {
+                float a = k * 2f * math.PI / 48f;
+                top = math.max(top, map.Blocks.Ground[map.Blocks.Index((int2)math.floor(s.Centre + new float2(math.cos(a), math.sin(a)) * (s.RimRadius + 1.5f)))]);
+            }
+            s.PeakY = top + 1;
+            s.CraterFloor = s.PeakY - VolcanoRules.CraterDepth;
+            s.RimLow = s.PeakY - VolcanoRules.NotchDepth;
+            s.LakeTop = s.RimLow - 1;
+        }
+
+        /// <summary>O chão da encosta num ponto (no mundo novo, o do terreno).</summary>
+        static int Slope(in VolcanoSite s, in WorldMap map, float2 p) =>
+            s.Baked && math.distance(p, s.Centre) >= s.RimRadius ? map.Blocks.Ground[map.Blocks.Index((int2)math.floor(p))] : VolcanoShape.ConeSurface(s, p);
 
         static int3 Cell(float2 p) => new int3((int)math.floor(p.x), 0, (int)math.floor(p.y));
 

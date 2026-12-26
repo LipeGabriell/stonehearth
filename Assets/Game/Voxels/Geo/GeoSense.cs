@@ -32,7 +32,7 @@ namespace Hearth.Voxels.Geo
         public const int LeastFlat = 16000;
 
         /// <summary>A neve eterna começa a tantos blocos do mar (e só onde é Frio).</summary>
-        public const float SnowFrom = 78f;
+        public const float SnowFrom = 73f;
 
         /// <summary>Tudo o que está fora do lugar, uma linha por item.</summary>
         public static List<string> Problems(GeoWorld w)
@@ -101,6 +101,8 @@ namespace Hearth.Voxels.Geo
             if (rivers < 3) list.Add($"rios de menos: {rivers}");
             if (dry > 0 && wet * 100 / dry > 5) list.Add($"deserto na beira da água (%): {wet * 100 / dry}");
             if (dry * w.Cell * w.Cell < 30000f) list.Add($"deserto pequeno: {dry * w.Cell * w.Cell:F0}");
+            int middle = (int)(w.Plan.Cradle.x / w.Cell) + (int)(w.Plan.Cradle.y / w.Cell) * w.Size;
+            if (w.Biome[middle] == (byte)GeoBiome.Sea) list.Add("meio do berço no mar");
             Home home = Cradle(w);
             if (home.Flat < LeastFlat) list.Add($"berço com pouco chão plano: {home.Flat}");
             if (home.Landmark < 10f) list.Add($"berço sem marco: {home.Landmark:F0}");

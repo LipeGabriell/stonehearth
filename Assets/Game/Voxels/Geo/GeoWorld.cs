@@ -100,7 +100,7 @@ namespace Hearth.Voxels.Geo
             world.Bare = new NativeArray<float>(n, allocator);
 
             // O teto do mundo: o que passa dele é comprimido (sempre crescente: a água continua descendo pelo mesmo caminho).
-            new CeilingJob { Height = grid.Height }.Schedule().Complete();
+            new CeilingJob { Plan = plan, Size = fine, Cell = grid.Cell, Height = grid.Height }.Schedule().Complete();
             // O serpentear final: rio de planície não corre em linha reta, nem a costa.
             grid.Scratch.CopyFrom(grid.Height);
             new WindJob { Plan = plan, Size = fine, Cell = grid.Cell, From = grid.Scratch, To = grid.Height }.Schedule(fine * fine, 256).Complete();
@@ -168,10 +168,13 @@ namespace Hearth.Voxels.Geo
         public static void StartForTests(in GeoPlan plan, GeoGrid grid) =>
             new PlanJob { Plan = plan, Grid = grid.Size, Cell = grid.Cell, Uplift = grid.Uplift, Cut = grid.Cut, Height = grid.Height, Rain = grid.Rain, First = true }.Schedule(grid.Size * grid.Size, 128).Complete();
 
-        /// <summary>A distância mínima da tabela de vizinhanças, com uma célula de folga.</summary>
+        /// <summary>Até onde a borda de um bioma se mistura com a do vizinho, nos blocos.</summary>
+        const float MixReach = 16f;
+
+        /// <summary>A distância mínima da tabela de vizinhanças, com a folga da mistura das bordas.</summary>
         static float Least(LandKind a, LandKind b, WorldSize size)
         {
-            foreach (WorldSense.Rule rule in WorldSense.Rules) if (rule.A == a && rule.B == b) return rule.Least(size) + GeoRules.Cell * 1.5f;
+            foreach (WorldSense.Rule rule in WorldSense.Rules) if (rule.A == a && rule.B == b) return rule.Least(size) + MixReach;
             return 0f;
         }
 
@@ -306,12 +309,39 @@ namespace Hearth.Voxels.Geo
     [BurstCompile]
     struct CeilingJob : IJob
     {
+        public GeoPlan Plan;
+        public int Size;
+        public float Cell;
         public NativeArray<float> Height;
 
         const float From = 80f, Room = 40f;
+        /// <summary>O pico do maciço tem pelo menos esta altura antes do teto (a neve eterna e o cristal pedem); se a erosão
+        /// o deixou menor, tudo o que passa de Hills cresce na mesma proporção (sempre crescente: a água não muda de
+        /// caminho).</summary>
+        const float Peak = 140f, Hills = 42f, Most = 3f;
+        /// <summary>E pelo menos esta área dele (blocos quadrados) passa da linha da neve.</summary>
+        /// <summary>Até onde do ponto do plano se procura o pico do maciço (parte do lado do mundo).</summary>
+        public const float Around = 0.13f;
+        const float SnowArea = 7000f, SnowHeight = 80f;
 
         public void Execute()
         {
+            float top = 0f;
+            var tops = new NativeList<float>(4096, Allocator.Temp);
+            for (int i = 0; i < Height.Length; i++)
+            {
+                if (Height[i] <= Hills || math.distance((new float2(i % Size, i / Size) + 0.5f) * Cell, Plan.Massif) >= Plan.Side * Around) continue;
+                top = math.max(top, Height[i]);
+                tops.Add(Height[i]);
+            }
+            tops.Sort();
+            int rank = tops.Length - 1 - (int)(SnowArea / (Cell * Cell));
+            float white = rank >= 0 ? tops[rank] : Hills + 5f;
+            if (top > Hills && (top < Peak || white < SnowHeight))
+            {
+                float grow = math.min(Most, math.max((Peak - Hills) / (top - Hills), (SnowHeight - Hills) / math.max(white - Hills, 1f)));
+                for (int i = 0; i < Height.Length; i++) if (Height[i] > Hills) Height[i] = Hills + (Height[i] - Hills) * grow;
+            }
             for (int i = 0; i < Height.Length; i++)
                 if (Height[i] > From) Height[i] = From + Room * math.tanh((Height[i] - From) / Room);
         }

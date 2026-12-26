@@ -24,12 +24,12 @@ namespace Hearth.Voxels.Tests
         /// <summary>HEARTH_GUARANTEE_SEEDS muda quantas sementes por combinação (rodada curta ou longa).</summary>
         static int SeedCount => int.TryParse(Environment.GetEnvironmentVariable("HEARTH_GUARANTEE_SEEDS"), out int n) ? n : Seeds;
 
-        static string Relief(byte style) => style == TerrainStyles.Highlands ? "Platôs amplos" : "Natural";
+        static string Relief(byte style) => style == TerrainStyles.Highlands ? "Platôs amplos" : style == TerrainStyles.Geo ? "geração nova" : "Natural";
 
         [Test, Timeout(LongTest)]
         public void EveryGoal_CanBeCompleted_InEveryWorld(
             [Values(WorldSize.Small, WorldSize.Medium, WorldSize.Large)] WorldSize size,
-            [Values(TerrainStyles.Highlands, TerrainStyles.Natural)] byte style)
+            [Values(TerrainStyles.Highlands, TerrainStyles.Natural, TerrainStyles.Geo)] byte style)
         {
             var missing = new Dictionary<string, List<string>>();
             var impossible = new Dictionary<WorldGoal, int>();
@@ -49,6 +49,12 @@ namespace Hearth.Voxels.Tests
                 slowest = math.max(slowest, WorldMapTimes.Last.Total);
                 if (map.PlanAttempts > 1) retried++;
                 if (map.PlanFailures != 0) { planFailed++; Lacks("a conferência da planta", $"{seed}:{map.PlanFailures}"); }
+                // Na geração nova, todo destino tem caminho a pé, e quase toda a terra: os orcs sempre chegam à vila.
+                if (style == TerrainStyles.Geo)
+                {
+                    int lost = Geo.GeoBridge.Unreached(map);
+                    if (lost > 0) { Lacks("caminho a pé até um destino", $"{seed}:{lost}"); planFailed++; }
+                }
                 var clock = System.Diagnostics.Stopwatch.StartNew();
                 int[] found = WorldGuarantees.Measure(map, TerrainGenerator.SeedOffset(seed));
                 measured += clock.Elapsed.TotalMilliseconds;

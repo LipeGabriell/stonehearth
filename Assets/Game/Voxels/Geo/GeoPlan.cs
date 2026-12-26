@@ -467,7 +467,7 @@ namespace Hearth.Voxels.Geo
         const float RiverArea = 15000f;
         public static float RiverFrom(float side) => RiverArea * side / 2304f;
         /// <summary>A neve eterna, onde é Frio: desta altura do mundo para cima.</summary>
-        public const int SnowFrom = 64;
+        public const int SnowFrom = 60;
         /// <summary>O vulcão: raio da base e altura do cone, e passos de erosão que ele ainda leva.</summary>
         public const float ConeRadius = 118f, ConeHeight = 88f;
         public const int ConeSteps = 7;

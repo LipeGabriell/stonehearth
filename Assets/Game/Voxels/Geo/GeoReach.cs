@@ -7,7 +7,7 @@ namespace Hearth.Voxels.Geo
 {
     /// <summary>
     /// Até onde se anda a pé a partir de um ponto, no mundo em blocos: como os aldeões, os orcs e os bichos (sobe e desce
-    /// dois blocos; atravessa rio e lago rasos; o mar não). 1 em cada coluna alcançada.
+    /// dois blocos; atravessa água de até um bloco de fundo; a funda e o mar não). 1 em cada coluna alcançada.
     /// </summary>
     [BurstCompile]
     public struct ReachJob : IJob
@@ -32,14 +32,15 @@ namespace Hearth.Voxels.Geo
                     int ox = x + (k == 0 ? 1 : k == 1 ? -1 : 0), oz = z + (k == 2 ? 1 : k == 3 ? -1 : 0);
                     if (ox < 0 || oz < 0 || ox >= side || oz >= side) continue;
                     int j = ox + oz * side;
-                    if (Seen[j] != 0 || Blocks.Ground[j] < WorldMap.SeaLevel || math.abs(Blocks.Ground[j] - Blocks.Ground[i]) > CharacterScaleClimb) continue;
+                    if (Seen[j] != 0 || Blocks.Water[j] - Blocks.Ground[j] > Wade || math.abs(Blocks.Ground[j] - Blocks.Ground[i]) > CharacterScaleClimb) continue;
                     Seen[j] = 1;
                     queue.Add(j);
                 }
             }
         }
 
-        public const int CharacterScaleClimb = 2;
+        /// <summary>O que se sobe num passo, e a água em que se anda.</summary>
+        public const int CharacterScaleClimb = 2, Wade = 1;
 
         /// <summary>A coluna seca mais perto de um ponto.</summary>
         int Dry(int2 from)

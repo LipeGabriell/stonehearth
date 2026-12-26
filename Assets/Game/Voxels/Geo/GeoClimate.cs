@@ -219,7 +219,7 @@ namespace Hearth.Voxels.Geo
             float scale = Plan.Side <= 1536f ? 0f : Plan.Side <= 2304f ? 1f : 2f;
             Grow(GeoPlace.Massif, Plan.Massif, 120f + 35f * scale);
             Grow(GeoPlace.Swamp, Plan.Swamp, 110f + 30f * scale);
-            Grow(GeoPlace.Forest, Plan.Forest, 130f + 40f * scale);
+            Grow(GeoPlace.Forest, Plan.Forest, 142f + 40f * scale);
             // A boca da cratera, por último (o chão de lá não conta para nada acima).
             float rim = 0f;
             for (int i = 0; i < n; i++) if (Place[i] == (byte)GeoPlace.Volcano) rim = math.max(rim, Height[i]);
@@ -267,7 +267,7 @@ namespace Hearth.Voxels.Geo
         {
             int target = (int)(math.PI * radius * radius / (Cell * Cell));
             // A nota média num disco em volta, para o começo não ser um acaso de uma célula.
-            float search = Plan.Side * 0.2f, best = float.MaxValue, top = 0f;
+            float search = Plan.Side * (kind == GeoPlace.Massif ? CeilingJob.Around : 0.2f), best = float.MaxValue, top = 0f;
             int start = -1;
             if (kind == GeoPlace.Massif)
                 for (int i = 0; i < Height.Length; i++)
@@ -289,7 +289,8 @@ namespace Hearth.Voxels.Geo
                 }
                 float here = Cost(kind, x + z * Size, top);
                 if (float.IsInfinity(here)) continue;
-                float score = sum / all + here + d / search * 1.2f;
+                // O maciço começa no pico; os outros, no melhor chão perto do que o plano marcou.
+                float score = kind == GeoPlace.Massif ? here * 3f + sum / all * 0.3f + d / search * 0.4f : sum / all + here + d / search * 1.2f;
                 if (score < best) { best = score; start = x + z * Size; }
             }
             if (start < 0) return;

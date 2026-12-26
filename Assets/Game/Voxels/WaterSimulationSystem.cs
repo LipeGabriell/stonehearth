@@ -170,6 +170,7 @@ namespace Hearth.Voxels
             {
                 if (!map.IsRiver(i) || hasUpstream[i]) continue;
                 var p = (int2)math.floor(TerrainGenerator.RiverPoint(map.CellOfIndex(i), ctx.SeedOffset));
+                if (map.Blocks.Made) p = (int2)math.floor(map.RiverAt[i]);
                 TerrainColumn column = TerrainGenerator.Column(p.x, p.y, ctx);
                 // Na geração nova o canal não passa pelo ponto sorteado da célula: a primeira coluna de água dela.
                 if (!column.HasWater && map.Blocks.Made)

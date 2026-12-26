@@ -10,15 +10,15 @@ namespace Hearth.Voxels.Geo
     /// </summary>
     public static class GeoDraft
     {
-        public const int Most = 6;
+        public const int Most = 10;
 
-        public static GeoWorld Make(ulong seed, int side, Allocator allocator, out GeoBlocks blocks, out List<string> lacks, out int tries)
+        public static GeoWorld Make(ulong seed, int side, Allocator allocator, out GeoBlocks blocks, out List<string> lacks, out int tries, int first = 1)
         {
             GeoWorld best = null;
             blocks = default;
             lacks = null;
             GeoType type = GeoPlan.TypeOf(seed);
-            for (tries = 1; ; tries++)
+            for (tries = first; ; tries++)
             {
                 GeoWorld world = GeoWorld.Make(GeoPlan.Draw(seed, side, type, tries - 1), side, allocator);
                 GeoBlocks made = GeoBlocks.Bake(world, allocator);
@@ -30,7 +30,7 @@ namespace Hearth.Voxels.Geo
                     (best, blocks, lacks) = (world, made, now);
                 }
                 else { world.Dispose(); made.Dispose(); }
-                if (lacks.Count == 0 || tries == Most) return best;
+                if (lacks.Count == 0 || tries >= Most) return best;
             }
         }
 

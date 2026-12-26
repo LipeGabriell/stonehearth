@@ -184,13 +184,17 @@ namespace Hearth.Voxels
             bool ancient = ctx.Map.Forest.Exists && AncientGrove.InForest(ctx.Map, fp);
             if (ancient) r.Forest = math.max(r.Forest, 0.45f);
             float glade = noise.snoise(fp * 0.05f + ctx.SeedOffset * 1.7f - 33.1f);
-            float chance = r.Forest > 0.3f ? 0.75f : r.Forest > 0f ? 0.2f : 0.025f;
+            float chance = r.Forest > 0.3f ? 0.75f : r.Forest > 0f ? 0.2f : ctx.Map.Blocks.Made ? 0.045f : 0.025f;
             // Generator 17: woods line the rivers (the riparian strip), thick near the water.
             float riparian = ctx.Map.RiparianAt(fp);
             // No mundo novo a mata da margem já está no mapa, com as clareiras por onde a água aparece.
             if (ctx.Map.Blocks.Made) riparian = r.Forest > 0f ? riparian * 0.6f : 0f;
             if (r.Forest > 0f && glade > 0.6f && riparian < 0.35f) chance = 0f; // a clearing
             if (riparian > 0f) chance = math.max(chance, 0.2f + 0.65f * riparian);
+            // Nada nasce na estrada nem encostado nela.
+            if (ctx.Map.Blocks.Made && chance > 0f)
+                for (int k = 0; k < 9; k++)
+                    if (ctx.Map.Blocks.IsRoad(ctx.Map.Blocks.Index(r.P + new int2(k % 3, k / 3) * 3 - 2))) { chance = 0f; break; }
             r.S = math.hash(new int2((int)r.H, 0x5EED));
             float roll = Unit(r.S);
             // Deep in the woods the trees are older and bigger (the young ones shaded out); at the

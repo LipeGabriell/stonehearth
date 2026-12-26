@@ -445,8 +445,9 @@ namespace Hearth.Voxels
                 {
                     PlanPlace b = plan[j];
                     float d = math.distance(a.Centre, b.Centre);
-                    // Nenhum disco em cima de outro; vila nenhuma no território do dragão.
-                    float least = a.Radius + b.Radius;
+                    // Nenhum contorno em cima de outro; vila nenhuma no território do dragão.
+                    float2 to = b.Centre - a.Centre;
+                    float least = a.Shape.Rim(to) + b.Shape.Rim(-to);
                     if (a.IsTown || b.IsTown) least = math.max(least, a.Keep + b.Keep);
                     if (d < least - 1f) apart = false;
                 }
@@ -501,6 +502,7 @@ namespace Hearth.Voxels
                         _ => new float2(u * extent.x, extent.y - 7f),
                     };
                     edges++;
+                    if (Ctx.Map.Blocks.Made && !Geo.GeoBridge.Landing(Ctx.Map, side, u, out p)) continue;
                     if (Reach(p) && Col((int2)math.floor(p)).Surface > WorldMap.SeaLevel) edge++;
                 }
             }
@@ -685,7 +687,7 @@ namespace Hearth.Voxels
                 if (!s.Shape.Contains(p)) continue;
                 TerrainColumn c = Col((int2)math.floor(p));
                 if (c.HasWater || !Reach(p)) continue;
-                if (c.Surface >= TerrainGenerator.SnowCapFrom) snow++;
+                if (c.SnowCap) snow++;
                 if (!c.Boulder) goats++;
             }
             Set(WorldNeed.Snow, snow * area);

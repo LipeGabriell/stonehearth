@@ -193,6 +193,7 @@ namespace Hearth.Village
                     2 => new float2(u * world.x, 6f),
                     _ => new float2(u * world.x, world.y - 7f),
                 };
+                if (map.Blocks.Made && !Hearth.Voxels.Geo.GeoBridge.Landing(map, side, u, out p)) continue; // sem terra na borda, desembarcam
                 if (TerrainGenerator.SurfaceHeight((int)p.x, (int)p.y, ctx) <= WorldMap.SeaLevel) continue;
                 edge = (int2)math.floor(p);
                 found = true;
