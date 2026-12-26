@@ -6,7 +6,7 @@ Fontes: `specs/README.md` (o índice), `specs/PENDENCIAS-TELA-E-ARTE.md`, `MECAN
 
 ## Resumo
 
-**Contagem por categoria** (239 abertas: 251 no levantamento, 13 fechadas, 10 em 22/12 e 3 no lote 2 da interface, na seção "Fechadas" no fim, e F-023 acrescentada):
+**Contagem por categoria** (240 abertas: 251 no levantamento, 13 fechadas, 10 em 22/12 e 3 no lote 2 da interface, na seção "Fechadas" no fim, I-038 e F-023 acrescentada):
 
 | Categoria | Linhas |
 |---|---|
@@ -14,7 +14,7 @@ Fontes: `specs/README.md` (o índice), `specs/PENDENCIAS-TELA-E-ARTE.md`, `MECAN
 | 2. Divergências e leituras assumidas | 37 |
 | 3. Sem teste ou não verificado | 32 |
 | 4. Defeitos conhecidos | 5 |
-| 5. Telas | 33 |
+| 5. Telas | 34 |
 | 6. Arte e animações | 39 |
 | 7. Som | 3 |
 | 8. Decisões abertas | 23 |
@@ -236,6 +236,7 @@ Tudo aqui é provisório e espera mockup ou o lote de interface do guia (`specs/
 | I-033 | Início | Barra de progresso ao criar o mundo e a planta do mundo no painel de desenvolvedor. | P | lote de interface 2 | README BASE-4; PENDENCIAS, BASE-4 |
 | I-035 | Pranchas | ~~"Caminho por pontos"~~ (feita em 22/12, EXTRA-2) e "Avisos" foram publicadas e esperam a reação do Felipe. | P | decisão do Felipe | PENDENCIAS, "Escolhidas em 20/12" |
 | I-037 | H4-6 | O dragão tem um modelo só em terra: pousado, dormindo e caído usam a mesma pose. Faltam modelos próprios para dormir e para caído. | M | arte (Astra) | CENAS-relatorio, defeito 10 |
+| I-038 | Ofícios | 77 das 123 peças que as receitas fazem não têm miniatura própria (`Resources/Sprites/itemicons`): a grade da oficina mostra ícones repetidos (martelo, coração, saco), como nas poções, no aço negro, na besta e nas oficinas. A prancha tem uma miniatura voxel por peça. | M | arte (Astra) | lote 2 da interface, `OficiosTelas.Telas` |
 
 ## 6. Arte e animações
 
