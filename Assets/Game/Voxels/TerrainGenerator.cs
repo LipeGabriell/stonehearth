@@ -1410,6 +1410,13 @@ namespace Hearth.Voxels
                 out int caveWater, out byte caveKind);
             // H4-6: o cone do vulcão cobre o terreno (depois da erosão; só no lugar dele).
             byte volcano = 0;
+            // No mundo novo o cone já está no terreno: nenhuma caverna de cima se abre nele.
+            if (ctx.Map.Blocks.Made)
+            {
+                int here = ctx.Map.Blocks.Index(new int2(x, z));
+                Geo.GeoPlace on = Geo.GeoBlocks.PlaceOf(ctx.Map.Blocks.Cover[here]);
+                if (on == Geo.GeoPlace.Volcano || on == Geo.GeoPlace.Crater) { surface = ctx.Map.Blocks.Ground[here]; caveHeight = 0; caveKind = 0; }
+            }
             if (ctx.Map.Volcano.Has) VolcanoShape.Column(ctx.Map.Volcano, p + 0.5f, ref surface, ref waterTop, ref caveHeight, ref caveKind, out volcano);
             bool baked = ctx.Map.Blocks.Made;
             ushort cover = baked ? ctx.Map.Blocks.Cover[ctx.Map.Blocks.Index(new int2(x, z))] : (ushort)0;
