@@ -53,14 +53,11 @@ namespace Hearth.Village
         public const float EnterCampReach = 4f;
 
         /// <summary>
-        /// F-001 (22/12): os orcs sobem só 2 blocos, como os aldeões, e não escalam paredão. Sem
-        /// caminho até a vila (muralha sem abertura), o bando vai até onde a caminhada chega mais
-        /// perto, se for a até tantos blocos do chão junto ao estandarte (dentro da área viva da
-        /// vila, StreamRules.BannerRadius), e de lá entra a pé: força portão e porta, derruba a
-        /// muralha, o escalador põe escada (RaidSystem.BreakIn). Mais longe que isso (um paredão
-        /// natural, ou a muralha longe demais), o bando não se reúne e o log de desenvolvimento diz.
+        /// F-001 (22/12): os orcs sobem só 2 blocos, como os aldeões, e não escalam paredão. Sem caminho
+        /// até a vila, o bando vai até onde a caminhada chega mais perto, a qualquer distância, e de lá
+        /// abre caminho no mundo (RaidSystem.Besiege): nenhuma construção do jogador a deixa fora de alcance.
         /// </summary>
-        public const float WallReach = 48f;
+        public const float AnyDistance = float.MaxValue;
 
         // ------------------------------------------------------------------ the ground
 

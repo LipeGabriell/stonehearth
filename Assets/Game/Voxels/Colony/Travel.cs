@@ -173,6 +173,8 @@ namespace Hearth.Village
         /// 19/12 on 32 lines of 300 blocks: 60 000 found 5 (every other failed on this budget, none
         /// on the ground's reading), 600 000 found all 32, in 0.1 to 1 s on the Natural relief.</summary>
         public const int WalkSearchBudget = 600000;
+        /// <summary>Quem vai até onde der (o bando orc): trechos tentados antes da busca inteira, e as células dela.</summary>
+        public const int NearLegTries = 4, NearSearchBudget = 2000000;
         /// <summary>Cells one route of the cart's planner holds (a walk in two levels has no such limit).</summary>
         public const int OneRouteCells = CartRouteJob.MaxRoute;
         /// <summary>A route this long or shorter (blocks, straight) is one search; longer ones go in two levels (WalkPlanJob).</summary>
@@ -213,10 +215,10 @@ namespace Hearth.Village
         public static bool BuildsLadders(TravelFaction f) => f != TravelFaction.Orcs;
 
         /// <summary>Uma rota de bando orc que não chega (F-001: muralha sem abertura) vai até onde a
-        /// caminhada chega mais perto, se for a até CampRules.WallReach do alvo; de lá o bando entra
-        /// a pé no mundo (portão, muralha: RaidSystem.BreakIn). 0 para os outros grupos.</summary>
+        /// caminhada chega mais perto, a qualquer distância do alvo; de lá o bando entra
+        /// a pé no mundo (portão, muralha, fosso: RaidSystem.Besiege). 0 para os outros grupos.</summary>
         public static float NearWithin(in TravelGroup t) =>
-            t.Faction == TravelFaction.Orcs && !t.Homeward && t.Errand is TravelErrand.Raid or TravelErrand.WarBand ? CampRules.WallReach : 0f;
+            t.Faction == TravelFaction.Orcs && !t.Homeward && t.Errand is TravelErrand.Raid or TravelErrand.WarBand ? CampRules.AnyDistance : 0f;
 
         /// <summary>Each block climbed on a ladder takes as long as walking this many blocks.</summary>
         public const float LadderWalkPerBlock = 3f;
@@ -699,6 +701,8 @@ namespace Hearth.Village
             _orphans.Clear();
             foreach (Pending p in _queries.Values) p.Dispose();
             _queries.Clear();
+            foreach (Flood f in _floods.Values) f.Dispose();
+            _floods.Clear();
             DisposePreview(); // EXTRA-2
         }
 
@@ -846,7 +850,13 @@ namespace Hearth.Village
             // Com carroça (H2-2), a rota sai de onde ela está; o condutor anda até ela.
             int3 from = cart != Entity.Null ? em.GetComponentData<Cart>(cart).Cell
                 : (int3)math.floor(Travel.PositionOf(em, members[0]) + new float3(0f, 0.01f, 0f));
-            if (!Ground(to, out to)) { why = "sem caminho"; return false; }
+            // O bando orc vai mesmo sem chão de pé no alvo: chega perto e abre caminho (RaidSystem.Besiege).
+            int3 wanted = to;
+            if (!Ground(to, out to))
+            {
+                if (faction != TravelFaction.Orcs || errand != TravelErrand.Raid) { why = "sem caminho"; return false; }
+                to = wanted;
+            }
             LoadAnchors();
             VoxelWorldConfig config = _config.GetSingleton<VoxelWorldConfig>();
             if (cart == Entity.Null && errand == TravelErrand.None && SameArea(from, to, config))
@@ -964,7 +974,7 @@ namespace Hearth.Village
         }
 
         /// <summary>Uma busca em segundo plano (a pé ou de carroça) sobre uma cópia das edições.</summary>
-        Pending Start(int3 from, int3 to, bool ladders, bool cart, int tail, float nearWithin = 0f, List<int3> via = null, bool stats = false)
+        Pending Start(int3 from, int3 to, bool ladders, bool cart, int tail, float nearWithin = 0f, List<int3> via = null, bool stats = false, bool natural = false)
         {
             EntityManager.CompleteAllTrackedJobs();
             int points = via?.Count ?? 0;
@@ -978,10 +988,10 @@ namespace Hearth.Village
             };
             for (int i = 0; i < points; i++) p.Via[i] = via[i];
             CartSurface surface = Surface();
-            if (!PlanAtOnce)
+            if (!PlanAtOnce || natural)
             {
                 p.Edits = new NativeHashMap<VoxelDeltaKey, ushort>(math.max(16, surface.Edits.Count), Allocator.Persistent);
-                foreach (var pair in surface.Edits) p.Edits.TryAdd(pair.Key, pair.Value);
+                if (!natural) foreach (var pair in surface.Edits) p.Edits.TryAdd(pair.Key, pair.Value);
                 p.Water = new NativeHashMap<VoxelDeltaKey, byte>(math.max(16, surface.WaterKept.Count), Allocator.Persistent);
                 foreach (var pair in surface.WaterKept) p.Water.TryAdd(pair.Key, pair.Value);
                 p.Loaded = new NativeHashMap<int3, Entity>(1, Allocator.Persistent);
@@ -1003,15 +1013,16 @@ namespace Hearth.Village
         /// quadros seguintes, com o mesmo asker), depois Found (com a rota) ou None. Uma pergunta
         /// por asker; a resposta é a da busca começada na primeira pergunta. Com PlanAtOnce
         /// (testes), responde já. Com nearWithin, sem caminho até to vale a rota até onde a caminhada
-        /// chega mais perto, a até tantos blocos de to (WalkPlanJob.NearWithin).
+        /// chega mais perto, a até tantos blocos de to (WalkPlanJob.NearWithin). Com natural, o terreno
+        /// gerado, sem as obras de ninguém.
         /// </summary>
-        public RouteAnswer RouteLater(Entity asker, int3 from, int3 to, List<int3> route, bool ladders = false, bool cart = false, float nearWithin = 0f)
+        public RouteAnswer RouteLater(Entity asker, int3 from, int3 to, List<int3> route, bool ladders = false, bool cart = false, float nearWithin = 0f, bool natural = false)
         {
             route.Clear();
             if (!_queries.TryGetValue(asker, out Pending p))
             {
                 if (!CanPlan) return RouteAnswer.None;
-                p = Start(from, to, ladders, cart, -1, nearWithin);
+                p = Start(from, to, ladders, cart, -1, nearWithin, natural: natural);
                 _queries[asker] = p;
             }
             if (!p.Handle.IsCompleted) return RouteAnswer.Waiting;

@@ -17,6 +17,8 @@ namespace Hearth.Village
         Encounter,
         /// <summary>Uma frente de obra trabalhando fora da vila (H2-2), enquanto dura.</summary>
         Works,
+        /// <summary>Invasores a pé no mundo longe do estandarte (o cerco a uma muralha distante).</summary>
+        Raiders,
     }
 
     /// <summary>
@@ -58,6 +60,8 @@ namespace Hearth.Village
         public const int MaxOutposts = 3;
         /// <summary>A meeting on the road (BASE-2), for as long as it lasts.</summary>
         public const int EncounterRadius = 1;
+        /// <summary>Colunas em volta de invasores a pé no mundo, onde nenhuma outra âncora segura.</summary>
+        public const int RaidersRadius = 2;
         /// <summary>Columns past the camera's radius that stay loaded (and drawn) before they go.</summary>
         public const int CameraUnloadMargin = 3;
         /// <summary>Columns the camera asks for a frame, in rings from its centre.</summary>
@@ -75,6 +79,7 @@ namespace Hearth.Village
             AnchorKind.Outpost => OutpostRadius,
             AnchorKind.Encounter => EncounterRadius,
             AnchorKind.Works => EncounterRadius,
+            AnchorKind.Raiders => RaidersRadius,
             _ => 0,
         };
     }
@@ -185,11 +190,11 @@ namespace Hearth.Village
         NativeList<int2> _drop;
         NativeList<StreamAnchor> _last;
         bool _pending;
-        EntityQuery _villagers, _banners, _camps;
+        EntityQuery _villagers, _banners, _camps, _raiders;
 
         /// <summary>Anchors this system puts down itself every frame.</summary>
         public static bool Derived(AnchorKind kind) =>
-            kind == AnchorKind.Camera || kind == AnchorKind.Banner || kind == AnchorKind.Villager || kind == AnchorKind.OrcCamp;
+            kind == AnchorKind.Camera || kind == AnchorKind.Banner || kind == AnchorKind.Villager || kind == AnchorKind.OrcCamp || kind == AnchorKind.Raiders;
 
         protected override void OnCreate()
         {
@@ -205,6 +210,12 @@ namespace Hearth.Village
                 ComponentType.Exclude<Travelling>(), ComponentType.Exclude<TownFigurant>()); // H3-2: o figurante não segura a área da vila dele
             _banners = GetEntityQuery(ComponentType.ReadOnly<ColonyBanner>());
             _camps = GetEntityQuery(ComponentType.ReadOnly<OrcCamp>());
+            _raiders = GetEntityQuery(new EntityQueryDesc
+            {
+                All = new[] { ComponentType.ReadOnly<Raider>() },
+                Any = new[] { ComponentType.ReadOnly<Warband>(), ComponentType.ReadOnly<NeighbourSoldier>(), ComponentType.ReadOnly<ClanRaider>() },
+                None = new[] { ComponentType.ReadOnly<Travelling>(), ComponentType.ReadOnly<AtCamp>() },
+            });
             _entity = StreamAnchors.Ensure(EntityManager);
             EntityManager.AddComponentData(_entity, new DataOnlyColumns { Columns = _dataOnly });
         }
@@ -236,7 +247,7 @@ namespace Hearth.Village
                     columns.Dispose();
                 }
             }
-            var byKind = new int[6];
+            var byKind = new int[8];
             if (em.Exists(_entity))
                 foreach (StreamAnchor a in em.GetBuffer<StreamAnchor>(_entity, true)) byKind[(int)a.Kind]++;
             anchors = $"câmera {byKind[0]}, estandarte {byKind[1]}, aldeões {byKind[2]}, acampamento {byKind[3]}, postos {byKind[4]}, encontros {byKind[5]}";
@@ -364,6 +375,19 @@ namespace Hearth.Village
                     Column = StreamAnchors.ColumnOf(bodies[i].Position, config), Radius = StreamRules.VillagerRadius,
                     Kind = AnchorKind.Villager, Owner = villagers[i],
                 });
+            // Os invasores a pé: uma âncora por coluna que nada mais segura inteira.
+            using var raiders = _raiders.ToEntityArray(Allocator.Temp);
+            using var orcs = _raiders.ToComponentDataArray<Raider>(Allocator.Temp);
+            for (int i = 0; i < orcs.Length; i++)
+            {
+                if (em.HasComponent<NeighbourSoldier>(raiders[i]) && em.GetComponentData<NeighbourSoldier>(raiders[i]).AtHome) continue;
+                int2 column = StreamAnchors.ColumnOf(orcs[i].Position, config);
+                bool held = false;
+                for (int k = 0; k < anchors.Length && !held; k++)
+                    held = !anchors[k].Draws && math.cmax(math.abs(anchors[k].Column - column)) <= anchors[k].Radius - (anchors[k].Kind == AnchorKind.Raiders ? StreamRules.RaidersRadius : 1);
+                if (!held)
+                    anchors.Add(new StreamAnchor { Column = column, Radius = StreamRules.RaidersRadius, Kind = AnchorKind.Raiders, Owner = raiders[i] });
+            }
         }
 
         bool Same(DynamicBuffer<StreamAnchor> anchors)

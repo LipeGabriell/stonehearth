@@ -202,7 +202,9 @@ namespace Hearth.Village
                 int aim = math.min(at + step, cells.Length - 1);
                 bool done = false;
                 // The aimed cell first, then the ones either side of it along the coarse route.
-                for (int k = 0; k <= 2 * step && !done; k++)
+                // (Quem vale ir até perto não insiste: a busca inteira, abaixo, resolve de uma vez.)
+                int tries = NearWithin > 0f && Via.Length == 0 ? math.min(TravelRules.NearLegTries, 2 * step) : 2 * step;
+                for (int k = 0; k <= tries && !done; k++)
                 {
                     int off = (k + 1) / 2 * ((k & 1) == 0 ? 1 : -1);
                     int c = aim + off;
@@ -216,11 +218,12 @@ namespace Hearth.Village
                     legs++;
                     done = true;
                 }
-                if (!done && Closest(ref surface, here, to, leg))
+                if (!done && Closest(ref surface, from, to, leg))
                 {
-                    // Sem caminho até o fim: a rota para onde a caminhada chega mais perto dele.
-                    for (int i = 1; i < leg.Length; i++) into.Add(leg[i]);
-                    legs++;
+                    // Os trechos não fecham: a busca inteira, até o fim ou até onde a caminhada chega mais perto dele.
+                    into.Clear();
+                    into.AddRange(leg.AsArray());
+                    legs = 1;
                     Result[Legs] = legs;
                     return true;
                 }
@@ -339,23 +342,22 @@ namespace Hearth.Village
         }
 
         /// <summary>
-        /// No way to To from a spot: the way (on foot, no new ladder) to the cell nearest To that the
-        /// walk reaches, when that cell is within NearWithin of To. The spot itself, when it is
-        /// already that near and nothing nearer is reached.
+        /// Uma busca só, a pé e sem escada nova, sem limite de desvio: o caminho até o fim ou, sem
+        /// caminho, até a célula mais perto dele aonde a caminhada chega, se for a até NearWithin.
         /// </summary>
         bool Closest(ref CartSurface surface, int3 from, int3 to, NativeList<int3> path)
         {
             if (NearWithin <= 0f || Cart || Via.Length > 0) return false;
-            int most = (int)math.ceil(TravelRules.LadderDetour * math.distance((float2)from.xz, (float2)to.xz)) + TravelRules.LegSlack;
-            var req = new CartRouteRequest { Start = from, End = to, Walk = true, Nearest = true, MostSteps = most, Budget = TravelRules.WalkSearchBudget };
+            var req = new CartRouteRequest { Start = from, End = to, Walk = true, Nearest = true, AnyEnd = true, Budget = TravelRules.NearSearchBudget };
             if (!CartRouteJob.Search(ref surface, req, path, out int expanded, out _, out _) || path.Length == 0)
             {
                 path.Clear();
                 path.Add(from);
             }
             Result[Expanded] += expanded;
-            if (math.distance((float3)path[path.Length - 1], (float3)to) > NearWithin) { path.Clear(); return false; }
-            Result[Short] = 1;
+            int3 end = path[path.Length - 1];
+            if (math.distance((float3)end, (float3)to) > NearWithin) { path.Clear(); return false; }
+            Result[Short] = end.Equals(to) ? 0 : 1;
             return true;
         }
 

@@ -138,6 +138,45 @@ namespace Hearth.Voxels.Tests
                     $"column {c} between the camp and the village was loaded (tick {tick})");
         }
 
+        /// <summary>22/12, o princípio do Felipe: uma muralha a qualquer distância (aqui a uns 100 blocos do
+        /// estandarte, muito além dos 48 de antes) não deixa a vila fora de alcance. O bando se reúne, vai
+        /// até ela, abre e segue até o estandarte, com o plano feito fora do quadro.</summary>
+        [Test]
+        public void AWallFarFromTheBanner_IsReached_Opened_AndTheBandGoesOn()
+        {
+            Camp();
+            int2 size = _w.Config.WorldSizeInColumns * _w.Config.SubchunkSize.xz;
+            for (int z = -101; z <= 101; z++)
+            for (int x = -101; x <= 101; x++)
+            {
+                if (math.max(math.abs(x), math.abs(z)) < 100) continue;
+                int2 c = _w.Banner.xz + new int2(x, z);
+                if (math.any(c < 1) || math.any(c >= size - 1)) continue;
+                int top = _w.Top(c);
+                for (int y = 1; y <= 7; y++) VoxelWorldBootstrap.RequestEdit(Em, new int3(c.x, top + y, c.y), BlockIds.StoneBrick);
+            }
+            _w.Tick(4);
+            List<Entity> band = Gather(4, 8);
+            Leave();
+            _w.Travel.PlanAtOnce = false;
+            float nearest = float.MaxValue;
+            double opened = 0;
+            for (int i = 0; i < 6000 && nearest > 6f; i++)
+            {
+                _w.Tick();
+                foreach (Entity e in band)
+                {
+                    if (!Em.Exists(e) || Em.HasComponent<Travelling>(e)) continue;
+                    float d = math.distance(Em.GetComponentData<Raider>(e).Position.xz, VillagerBody.Centre(_w.Banner).xz);
+                    if (opened == 0 && d < 98f) opened = _w.Now;
+                    nearest = math.min(nearest, d);
+                }
+                if ((i & 7) == 0) System.Threading.Thread.Sleep(1); // o plano corre em segundo plano
+            }
+            Debug.Log($"[Cerco] muralha a 100 blocos: dentro aos {opened:0} s, mais perto {nearest:0}, planos {_w.Raids.SiegePlans}, a cópia segurou {_w.Raids.SiegeCopyMs:0.0} ms, {_w.Raids.SiegeExpanded} células no último");
+            Assert.LessOrEqual(nearest, 6f, "o bando passou a muralha e chegou ao estandarte");
+        }
+
         /// <summary>
         /// Acceptance 1 (and the peaceful world): with nobody doing anything the first band gathers
         /// between day 2 and day 4, the village warned as it does; it leaves from the totem (every

@@ -61,7 +61,9 @@ namespace Hearth.Village
         public List<RegionSave> wRegions = new List<RegionSave>();
         // Migração e o segundo acampamento.
         public bool migration, mDeparted, mArrived, mDispersed, mNumbers, mHeld, mPlanned;
-        public int mClan, mEdgeX, mEdgeZ, mDestX, mDestZ, mStart, mFallen, mCarts, mTries;
+        public int mClan, mEdgeX, mEdgeZ, mDestX, mDestZ, mStart, mFallen, mCarts, mTries, mSpareEdgeX, mSpareEdgeZ, mSpareX, mSpareZ;
+        public float mSpareGap;
+        public bool mLastResort;
         public float mDays, mSpeed, mLength;
         public double mDepartAt, mQuiet, mHeldSince;
         public List<GameSave.V3> route = new List<GameSave.V3>();
@@ -147,7 +149,9 @@ namespace Hearth.Village
                 MigrationState m = em.GetComponentData<MigrationState>(colony);
                 save.migration = true; save.mClan = m.Clan; save.mEdgeX = m.Edge.x; save.mEdgeZ = m.Edge.y; save.mDestX = m.Destination.x; save.mDestZ = m.Destination.y;
                 save.mStart = m.Start; save.mFallen = m.Fallen; save.mCarts = m.Carts; save.mDays = m.Days; save.mSpeed = m.Speed; save.mLength = m.Length;
-                save.mDepartAt = m.DepartAt; save.mDeparted = m.Departed; save.mArrived = m.Arrived; save.mDispersed = m.Dispersed; save.mNumbers = m.Numbers; save.mPlanned = m.Planned; save.mTries = m.Tries; save.mQuiet = m.QuietSince;
+                save.mDepartAt = m.DepartAt; save.mDeparted = m.Departed; save.mArrived = m.Arrived; save.mDispersed = m.Dispersed; save.mNumbers = m.Numbers; save.mPlanned = m.Planned; save.mTries = m.Tries;
+                save.mSpareEdgeX = m.SpareEdge.x; save.mSpareEdgeZ = m.SpareEdge.y; save.mSpareX = m.SpareDestination.x; save.mSpareZ = m.SpareDestination.y; save.mSpareGap = m.SpareGap; save.mLastResort = m.LastResort;
+                save.mQuiet = m.QuietSince;
                 save.mHeld = m.Group != Entity.Null && em.Exists(m.Group) && em.HasComponent<GroupHeld>(m.Group);
                 if (save.mHeld) save.mHeldSince = em.GetComponentData<GroupHeld>(m.Group).Since;
                 foreach (ClanRoute c in Migration.Route(em)) save.route.Add(new GameSave.V3(c.Cell));
@@ -278,6 +282,7 @@ namespace Hearth.Village
                     Carts = save.mCarts, Days = save.mDays, Speed = save.mSpeed, Length = save.mLength, DepartAt = save.mDepartAt, Group = group,
                     Departed = save.mDeparted, Arrived = save.mArrived, Dispersed = save.mDispersed, Numbers = save.mNumbers || (save.mDeparted && !save.mArrived && !save.mDispersed && group == Entity.Null && !AnyClanOrc(save)),
                     QuietSince = save.mQuiet, Planned = save.mPlanned, Tries = save.mTries,
+                    SpareEdge = new int2(save.mSpareEdgeX, save.mSpareEdgeZ), SpareDestination = new int2(save.mSpareX, save.mSpareZ), SpareGap = save.mSpareGap, LastResort = save.mLastResort,
                 });
                 DynamicBuffer<ClanRoute> route = Migration.Route(em);
                 route.Clear();

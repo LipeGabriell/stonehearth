@@ -20,6 +20,8 @@ namespace Hearth.Village
         /// <summary>When End cannot be reached: the way to the cell found nearest it instead (never
         /// a way that gets no nearer).</summary>
         [MarshalAs(UnmanagedType.U1)] public bool Nearest;
+        /// <summary>Com Nearest, a pé: End nem precisa ter chão de pé (um estandarte fechado em pedra).</summary>
+        [MarshalAs(UnmanagedType.U1)] public bool AnyEnd;
         /// <summary>On foot (BASE-2): up and down MaxClimb, wading at most one block deep. With
         /// Nearest too: the way to the cell reached nearest End when End cannot be reached.</summary>
         [MarshalAs(UnmanagedType.U1)] public bool Walk;
@@ -287,6 +289,18 @@ namespace Hearth.Village
         public float CartSeconds(int3 from, int3 to, int kind) =>
             CartSeconds(from, to, kind, TerrainGenerator.Column(to.x, to.z, TerrainContext.For(Config.Seed, Map)));
 
+        /// <summary>A água gerada ou guardada numa célula (a das áreas carregadas, só com Loaded).</summary>
+        public byte WaterAmount(int3 at, in TerrainColumn column)
+        {
+            var key = Key(at);
+            if (Loaded.TryGetValue(key.Subchunk, out Entity e) && Water.HasBuffer(e))
+            {
+                DynamicBuffer<WaterCell> water = Water[e];
+                return key.LocalIndex < water.Length ? water[key.LocalIndex].Amount : (byte)0;
+            }
+            return WaterKept.TryGetValue(key, out byte amount) ? amount : (byte)TerrainGenerator.WaterAt(at.y, column);
+        }
+
         bool Clear(int3 at, in TerrainColumn column)
         {
             if (Solid(at, column)) return false;
@@ -300,7 +314,7 @@ namespace Hearth.Village
             return TerrainGenerator.WaterAt(at.y, column) == 0;
         }
 
-        bool Solid(int3 at, in TerrainColumn column)
+        public bool Solid(int3 at, in TerrainColumn column)
         {
             var key = Key(at);
             ushort block;
@@ -381,7 +395,7 @@ namespace Hearth.Village
             nearestCell = req.Start;
             if (req.Walk || req.Cart)
             {
-                bool startStands = Surface.StandableOnFoot(req.Start), endStands = Surface.StandableOnFoot(req.End);
+                bool startStands = Surface.StandableOnFoot(req.Start), endStands = req.AnyEnd || Surface.StandableOnFoot(req.End);
                 if (!startStands || !endStands)
                 {
                     reason = (startStands ? 0 : StartFails) | (endStands ? 0 : EndFails);

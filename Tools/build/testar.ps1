@@ -159,6 +159,8 @@ $Cases = switch ($Grupo) {
         'RouteTests'
         # H4-7: eventos mundiais (erupção, surto e semente, dragão errante, migração, meteoros, astrolábio, save em cada fase).
         'WorldEventTests'
+        # 22/12: nenhuma construcao deixa a vila fora de alcance (muros, fossos, pilar, enterrado, pecas).
+        'SiegeTests'
     }
     # Interface: a rodada curta do HUD B (estandartes, tecido, alertas) e do menu de Ofícios.
     'hud' {
@@ -188,6 +190,8 @@ $Cases = switch ($Grupo) {
         'VelocidadeTests'
         # EXTRA-2: a ficha do caminho (prancha Caminho-B).
         'GameDemoCapture.RouteSheet'
+        # F-016: a ruina com o que sobrou, Buscar ou Ignorar.
+        'GameDemoCapture.RuinChoiceWindow'
     }
     'desempenho' {
         'GameScenarioTests.TwelveVillagers_StayWithinTheFrameBudget'

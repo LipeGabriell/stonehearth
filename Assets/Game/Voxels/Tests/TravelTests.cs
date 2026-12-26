@@ -769,7 +769,7 @@ namespace Hearth.Voxels.Tests
         /// <summary>
         /// F-001 (22/12): os orcs sobem só 2 blocos, como os aldeões, e não põem escada. O paredão de
         /// 6 sem volta barra o caminho deles (o aldeão passaria pondo escada); o bando diante dele vai
-        /// até onde a caminhada chega mais perto (CampRules.WallReach) e para ao pé do paredão.
+        /// até onde a caminhada chega mais perto (CampRules.AnyDistance) e para ao pé do paredão.
         /// </summary>
         [Test]
         public void AnOrcBand_DoesNotClimbAWallSixHigh_AndGoesOnlyAsNearAsItWalks()
@@ -783,13 +783,12 @@ namespace Hearth.Voxels.Tests
             Assert.IsTrue(hall.Travel.RouteOnFoot(Below, Above, route, ladders: true), "quem põe escada passa");
 
             Entity band = hall.Em.CreateEntity();
-            Assert.AreEqual(RouteAnswer.Found, hall.Travel.RouteLater(band, Below, Above, route, nearWithin: CampRules.WallReach), "até onde chega mais perto");
+            Assert.AreEqual(RouteAnswer.Found, hall.Travel.RouteLater(band, Below, Above, route, nearWithin: CampRules.AnyDistance), "até onde chega mais perto");
             for (int i = 0; i + 1 < route.Count; i++)
                 Assert.LessOrEqual(math.abs(route[i + 1].y - route[i].y), CharacterScale.MaxClimb, "nenhum passo de mais de 2");
             int3 end = route[route.Count - 1];
             Assert.AreEqual(Hall.Floor, end.y, "fica embaixo");
             Assert.AreEqual(Hall.LedgeX - 1, end.x, "ao pé do paredão");
-            Assert.LessOrEqual(math.distance((float3)end, (float3)Above), CampRules.WallReach);
 
             Entity far = hall.Em.CreateEntity();
             Assert.AreEqual(RouteAnswer.None, hall.Travel.RouteLater(far, Below, Above, route, nearWithin: 4f), "longe demais do alvo: nada");
@@ -1163,32 +1162,64 @@ namespace Hearth.Voxels.Tests
         }
 
         /// <summary>
-        /// F-001 (22/12): sem escalar, de quantos dos lugares onde o acampamento pode nascer (24 em
-        /// volta do berço, a 74 blocos) o bando chega à vila a pé, chega só perto (WallReach) ou não
-        /// se reúne, nos dois relevos do menu.
+        /// 22/12: o acampamento orc só nasce de onde um bando chega a pé ao estandarte. Nos três tamanhos
+        /// e nos dois relevos, com três estandartes no berço de cada semente: quantos alcançam, quantos
+        /// caíram no último caso e quanto a escolha custa (tempo até a resposta, e o que prende o quadro).
+        /// E o lugar do clã que migra, pela mesma regra.
         /// </summary>
-        [Test, Timeout(3600000)]
-        public void Measure_OrcReach([Values(TerrainStyles.Highlands, TerrainStyles.Natural)] byte style, [Values(12345u, 7u, 2024u, 99u)] uint seed)
+        [Test, Timeout(1800000)]
+        public void Measure_CampSites([Values(WorldSize.Small, WorldSize.Medium, WorldSize.Large)] WorldSize size,
+            [Values(TerrainStyles.Highlands, TerrainStyles.Natural)] byte style, [Values(12345u, 7u, 2024u, 99u)] uint seed)
         {
-            VoxelWorldConfig config = VoxelWorldBootstrap.ConfigFor(seed, WorldSize.Small);
+            VoxelWorldConfig config = VoxelWorldBootstrap.ConfigFor(seed, size);
             config.TerrainStyle = style;
-            using var w = new TravelWorld("TravelMeasures.OrcReach", road: false, config: config);
+            int reach = 0, last = 0, routes = 0;
+            double worst = 0, frame = 0, total = 0;
+            var gaps = new System.Text.StringBuilder();
+            using var w = new TravelWorld("TravelMeasures.CampSites", road: false, config: config);
             Assert.IsTrue(WorldPlan.TryFind(w.Context.Map.Plan, PlaceKind.Cradle, out PlanPlace cradle), "a cradle");
             int2 middle = (int2)math.round(cradle.Centre);
-            int3 home = Stand(w, middle, middle + new int2(64, 0));
+            Entity colony = Colony.Ensure(w.Em);
+            w.Em.AddComponentData(colony, new ColonyBanner());
+            Defense.SetRules(w.Em, new DefenseRules { Difficulty = Difficulty.Normal });
+            w.Raids = w.World.CreateSystemManaged<RaidSystem>();
             var route = new List<int3>();
-            int whole = 0, near = 0, none = 0, wet = 0;
-            for (int i = 0; i < 24; i++)
+            foreach (int2 off in new[] { new int2(0, 0), new int2(40, 24), new int2(-32, 40) })
             {
-                float a = i * 2f * math.PI / 24f;
-                int2 at = home.xz + (int2)math.round(new float2(math.cos(a), math.sin(a)) * 74f);
-                if (TerrainGenerator.Column(at.x, at.y, w.Context).HasWater) { wet++; continue; }
-                int3 camp = w.Travel.GroundAt(w.Feet(at), out int3 ground) ? ground : w.Feet(at);
-                if (w.Travel.RouteLater(w.Em.CreateEntity(), camp, home, route) == RouteAnswer.Found) whole++;
-                else if (w.Travel.RouteLater(w.Em.CreateEntity(), camp, home, route, nearWithin: CampRules.WallReach) == RouteAnswer.Found) near++;
-                else none++;
+                int3 home = Stand(w, middle + off, middle + new int2(64, 0));
+                w.Em.SetComponentData(colony, new ColonyBanner { Cell = home });
+                if (w.Em.HasComponent<OrcCamp>(colony)) w.Em.RemoveComponent<OrcCamp>(colony);
+                w.Travel.PlanAtOnce = false;
+                for (int i = 0; i < 60000 && !w.Em.HasComponent<OrcCamp>(colony); i++)
+                {
+                    var clock = System.Diagnostics.Stopwatch.StartNew();
+                    w.Raids.Update();
+                    frame = math.max(frame, clock.Elapsed.TotalMilliseconds);
+                    if (!w.Em.HasComponent<OrcCamp>(colony)) System.Threading.Thread.Sleep(1);
+                }
+                Assert.IsTrue(w.Em.HasComponent<OrcCamp>(colony), "um acampamento");
+                w.Travel.PlanAtOnce = true;
+                int2 at = w.Em.GetComponentData<OrcCamp>(colony).Location;
+                Assert.IsTrue(w.Travel.GroundAt(w.Feet(at), out int3 camp));
+                w.Travel.GroundAt(home, out int3 goal);
+                bool walks = w.Travel.RouteLater(w.Em.CreateEntity(), camp, goal, route) == RouteAnswer.Found;
+                Assert.AreEqual(w.Raids.SiteGap <= 0f, walks, "o que a escolha diz é o que a viagem acha");
+                if (walks) reach++;
+                else { last++; gaps.Append($" {w.Raids.SiteGap:0}"); }
+                routes += w.Raids.SiteRoutes;
+                total += w.Raids.SiteMs;
+                worst = math.max(worst, w.Raids.SiteMs);
             }
-            Debug.Log($"[MedidaOrc] {TerrainStyles.Name(style)} semente {seed}: chega {whole}, só perto {near}, não se reúne {none}, água {wet}");
+            Debug.Log($"[MedidaAcampamento] {size} {TerrainStyles.Name(style)} semente {seed}: alcança {reach}, último caso {last}{(last > 0 ? " (faltam" + gaps + ")" : "")}, "
+                + $"rotas {routes}, em segundo plano {total / 3:0} ms em média e {worst:0} no pior, maior quadro {frame:0.0} ms");
+
+            // O clã: a borda, o lugar e a volta do lugar à vila.
+            if (!WorldEvents.Force(w.Em, WorldEventKind.Migration, w.Now)) { Debug.Log($"[MedidaClã] {size} {TerrainStyles.Name(style)} semente {seed}: o evento não coube"); return; }
+            var time = System.Diagnostics.Stopwatch.StartNew();
+            for (int i = 0; i < 400 && !Migration.Of(w.Em).Planned && Migration.Of(w.Em).Tries < WorldEventRules.ClanMostTries; i++) WorldEvents.Second(w.Em, w.Now);
+            MigrationState m = Migration.Of(w.Em);
+            Debug.Log($"[MedidaClã] {size} {TerrainStyles.Name(style)} semente {seed}: {(m.Planned ? m.LastResort ? $"último caso, faltam {m.SpareGap:0}" : "alcança" : "sem lugar, o clã não vem")}, "
+                + $"tentativa {m.Tries + 1}, {m.Length:0} blocos, {time.ElapsedMilliseconds} ms em segundo plano");
         }
 
         /// <summary>Ground to stand on at a spot, or the nearest towards another (every 8 blocks).</summary>

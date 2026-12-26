@@ -116,10 +116,12 @@ namespace Hearth.Voxels.Tests
             for (int n = 0; n <= MilitiaRules.RackSlots; n++)
             {
                 Assert.AreEqual(PlaceError.None, MechanicsApi.TryPlace(em, PartKind.WeaponRack, o + new int3(14 + n * 4, 0, 2), 0, out Entity rack, built: true));
-                Militia.SetRack(em, rack, new WeaponRack { Spears = (byte)n });
+                // F-004: com 3 e 4 armas, uma e duas são fundas penduradas.
+                int slings = math.max(0, n - 2);
+                Militia.SetRack(em, rack, new WeaponRack { Spears = (byte)(n - slings), Slings = (byte)slings });
             }
             // O poço, que ocupa 2 x 2 (F-003, 22/12), num espaço livre.
-            Assert.AreEqual(PlaceError.None, MechanicsApi.TryPlace(em, PartKind.Well, o + new int3(16, 0, 12), 0, out _, built: true));
+            Assert.AreEqual(PlaceError.None, MechanicsApi.TryPlace(em, PartKind.Well, o + new int3(16, 0, 12), 0, out Entity well, built: true));
             // Lanças deitadas numa pilha no chão (o item, reduzido).
             StockpileOps.Drop(em, Item.MilitiaSpear, 3, o + new int3(24, 0, 12));
 
@@ -130,7 +132,14 @@ namespace Hearth.Voxels.Tests
             poses.Add((spearman, o + new float3(30.5f, 0, 6.5f), math.PI / 2f, true));
             poses.Add((ColonySetup.SpawnVillager(em, "Lavrador", o, Profession.Farmer, 7u), o + new float3(-1.5f, 0, 6.5f), math.PI / 2f, false));
             poses.Add((ColonySetup.SpawnVillager(em, "Suporte", o, Profession.Worker, 9u), o + new float3(12.5f, 0, 2.5f), 0f, false));
-            poses.Add((ColonySetup.SpawnVillager(em, "Poco", o, Profession.Worker, 11u), o + new float3(14.5f, 0, 12.5f), 0f, false));
+            // Quem tira água, onde o jogo o põe (F-003a): à frente do poço, virado para ele.
+            var wellSpots = new List<int3>();
+            VoxelReader ground = VoxelReader.Create(em);
+            Workplaces.Spots(em, ref ground, well, wellSpots);
+            Assert.Greater(wellSpots.Count, 0, "um lugar de onde se tira água");
+            int3 faced = Workplaces.Facing(em, well, wellSpots[0]);
+            poses.Add((ColonySetup.SpawnVillager(em, "Poco", o, Profession.Worker, 11u), Workplaces.WellStandPoint(wellSpots[0], faced),
+                math.atan2(faced.x - wellSpots[0].x, faced.z - wellSpots[0].z), true));
             void Pose()
             {
                 Grow();
@@ -172,7 +181,9 @@ namespace Hearth.Voxels.Tests
             yield return Shot(At(2f, 0.5f, 11.5f), 20f, 32f, 7f, "arte-a-lavoura-perto-3.png");
             yield return Shot(At(7.5f, 0.2f, 0.5f), 15f, 45f, 5f, "arte-a-terra-umidade.png");
             yield return Shot(At(22.5f, 1.2f, 2.5f), 195f, 25f, 16f, "arte-a-suporte.png");
+            yield return Shot(At(28.5f, 1.4f, 2.5f), 195f, 15f, 9f, "arte-a-suporte-fundas.png");
             yield return Shot(At(16.5f, 1.2f, 12.5f), 210f, 25f, 8f, "arte-a-poco.png");
+            yield return Shot(At(16.5f, 1.4f, 12.5f), 100f, 12f, 8f, "arte-a-poco-lado.png");
             yield return Shot(At(24.5f, 0.2f, 12.5f), 30f, 45f, 4f, "arte-a-lancas-no-chao.png");
             // A estocada em três momentos (a cada 0,25 s de jogo: o golpe leva 0,77 s).
             for (int k = 0; k < 3; k++)
@@ -180,6 +191,79 @@ namespace Hearth.Voxels.Tests
                 yield return Shot(At(32.5f, 1f, 6.5f), 200f, 15f, 8f, $"arte-a-estocada-{k + 1}.png");
                 for (int i = 0; i < 4; i++) { Pose(); yield return null; }
             }
+        }
+
+        /// <summary>22/12, o cerco: um bando diante de uma muralha de tábuas, abrindo caminho; e a passagem de
+        /// toras sobre um fosso de água.</summary>
+        [UnityTest, Timeout(900000)]
+        public IEnumerator Cerco()
+        {
+            GameBootstrap.AutoStartSeed = 12345;
+            SceneManager.LoadScene("Game");
+            for (int i = 0; i < 4000 && !GameBootstrap.Playing; i++) yield return null;
+            Assert.IsTrue(GameBootstrap.Playing, "the game started");
+            EntityManager em = World.DefaultGameObjectInjectionWorld.EntityManager;
+            Entity colony = Colony.Ensure(em);
+            WorldTime noon = em.GetComponentData<WorldTime>(colony);
+            noon.Seconds = (noon.Day - 1) * WorldTime.DayLength + WorldTime.DayLength * 12.5 / 24.0;
+            em.SetComponentData(colony, noon);
+            int3 o = UnityEngine.Object.FindAnyObjectByType<GameBootstrap>().Banner + new int3(0, 12, 26);
+            void Put(int3 min, int3 max, ushort block)
+            {
+                for (int x = min.x; x <= max.x; x++)
+                for (int y = min.y; y <= max.y; y++)
+                for (int z = min.z; z <= max.z; z++) VoxelWorldBootstrap.RequestEdit(em, o + new int3(x, y, z), block);
+            }
+            Put(new int3(0, 0, 0), new int3(40, 9, 18), BlockIds.Air);
+            Put(new int3(0, -5, 0), new int3(40, -1, 18), BlockIds.Dirt);
+            Put(new int3(0, -1, 0), new int3(40, -1, 18), BlockIds.Grass);
+            Put(new int3(0, 0, -1), new int3(40, 6, -1), BlockIds.StoneBrick); // os lados fechados: só pela frente
+            Put(new int3(0, 0, 19), new int3(40, 6, 19), BlockIds.StoneBrick);
+            Put(new int3(16, 0, 0), new int3(16, 4, 18), BlockIds.Planks);
+            Put(new int3(24, -4, 0), new int3(28, -1, 18), BlockIds.Air);
+            for (int i = 0; i < 60; i++) yield return null;
+            for (int x = 24; x <= 28; x++)
+            for (int z = 0; z <= 18; z++)
+            for (int y = -4; y <= -1; y++) VoxelWorldBootstrap.RequestWater(em, o + new int3(x, y, z), Water.Max);
+            Entity pile = StockpileOps.Create(em, o + new int3(35, 0, 8), new int2(2, 2));
+            StockpileOps.Deposit(em.GetBuffer<StockpileSlot>(pile), Item.IronBar, 20);
+            RaidSystem raids = World.DefaultGameObjectInjectionWorld.GetExistingSystemManaged<RaidSystem>();
+            var band = new List<Entity>();
+            RaiderKind[] kinds = { RaiderKind.Raider, RaiderKind.Climber, RaiderKind.Captor, RaiderKind.Raider };
+            for (int i = 0; i < 4; i++) band.Add(raids.Spawn(o + new int3(6, 0, 6 + 2 * i), kinds[i]));
+
+            Camera main = Camera.main;
+            _scene = new RenderTexture(1600, 900, 24, RenderTextureFormat.ARGB32);
+            _camera = UnityEngine.Object.Instantiate(main.gameObject);
+            foreach (MonoBehaviour mb in _camera.GetComponents<MonoBehaviour>())
+                if (!(mb is UnityEngine.Rendering.Universal.UniversalAdditionalCameraData)) mb.enabled = false;
+            if (_camera.GetComponent<AudioListener>() != null) UnityEngine.Object.Destroy(_camera.GetComponent<AudioListener>());
+            Camera cam = _camera.GetComponent<Camera>();
+            cam.targetTexture = _scene;
+            cam.fieldOfView = 40f;
+            main.enabled = false;
+            void Look(float x, float y, float yaw, float pitch, float distance)
+            {
+                Quaternion turn = Quaternion.Euler(pitch, yaw, 0f);
+                _camera.transform.SetPositionAndRotation(new Vector3(o.x + x, o.y + y, o.z + 9f) - turn * Vector3.forward * distance, turn);
+            }
+            float Front()
+            {
+                float most = -99f;
+                foreach (Entity e in band) if (em.Exists(e)) most = math.max(most, em.GetComponentData<Raider>(e).Position.x - o.x);
+                return most;
+            }
+            Time.captureFramerate = 15;
+            Look(13f, 1.5f, 50f, 28f, 17f);
+            for (int i = 0; i < 3000 && Front() < 14f; i++) yield return null;
+            for (int i = 0; i < 40; i++) yield return null;
+            yield return Capture("cerco-muralha.png");
+            Look(22f, 0f, 40f, 35f, 19f);
+            for (int i = 0; i < 6000 && Front() < 25.5f; i++) yield return null;
+            Assert.GreaterOrEqual(Front(), 25.5f, "passaram a muralha e estão sobre a água");
+            yield return Capture("cerco-passagem.png");
+            for (int i = 0; i < 6000 && Front() < 30f; i++) yield return null;
+            yield return Capture("cerco-dentro.png");
         }
 
         /// <summary>Desenha, a cada quadro antes de a imagem sair, o que não vem do mundo (as criaturas
