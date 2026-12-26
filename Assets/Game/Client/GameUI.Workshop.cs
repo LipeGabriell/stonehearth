@@ -35,7 +35,7 @@ namespace Hearth.Client
         bool _recipesStocked;
 
         const string RecipesView = "Receitas", GuideView = "Como fazer", QueueView = "Pedidos";
-        const string ArtisanList = "lista-artesaos", FilterList = "lista-filtro";
+        const string ArtisanList = "lista-artesaos", FilterList = "lista-filtro", StationList = "lista-estacao";
 
         /// <summary>Is the workshop window open on this trade's recipes?</summary>
         public bool CraftListed(Profession job) => WindowOpen && _windowKind == "oficina" && _craftFilter == job;
@@ -207,12 +207,12 @@ namespace Hearth.Client
         void RecipesTab()
         {
             EntityManager em = Em;
-            float taken = StationBand(em);
             var columns = Cozy.Row(0);
             columns.name = "oficina-colunas";
             columns.style.marginBottom = 0;
             columns.style.alignItems = Align.Stretch;
-            columns.style.height = WorkshopHeight(taken);
+            columns.style.height = WorkshopHeight();
+            StationControls(em, columns);
 
             VisualElement left = RecipeGrid(em, columns);
             left.style.width = 360;
@@ -240,48 +240,64 @@ namespace Hearth.Client
             Add(WorkshopFoot(foot, "Ver estoque", "ver-estoque", () => SelectTab("Estoque")));
         }
 
-        /// <summary>Aberta de uma oficina do mundo: mover, guardar, excluir e de quem ela é. Devolve a altura que tomou.</summary>
-        float StationBand(EntityManager em)
+        /// <summary>Aberta de uma oficina do mundo: mover, guardar, excluir e de quem ela é, no cabeçalho.</summary>
+        void StationControls(EntityManager em, VisualElement root)
         {
-            if (!_stationFilter.HasValue || !em.HasComponent<MechanicalPart>(_workshopPart)) return 0f;
-            const float height = 36f;
+            if (!_stationFilter.HasValue || !em.HasComponent<MechanicalPart>(_workshopPart)) return;
             int before = _windowBody.contentContainer.childCount;
             PartActions(_workshopPart);
-            if (_windowBody.contentContainer.childCount == before) return 0f;
+            if (_windowBody.contentContainer.childCount == before) return;
             VisualElement band = _windowBody.contentContainer[before];
             band.name = "oficina-estacao";
-            band.style.height = height;
-            band.style.marginBottom = 6;
+            band.style.marginBottom = 0;
+            band.style.marginRight = 18;
             band.style.flexWrap = Wrap.NoWrap;
+            _windowExtra.Insert(0, band);
             Entity station = _workshopPart;
             MechanicalPart part = em.GetComponentData<MechanicalPart>(station);
-            var ids = new List<int> { 0 };
-            var names = new List<string> { "Livre" };
+            if (!MechanicsSystem.IsBuilt(em, station)) return;
+            var who = new List<(int Id, string Name)> { (0, "Livre") };
             using (var q = em.CreateEntityQuery(typeof(Villager)))
             using (var residents = q.ToComponentDataArray<Villager>(Allocator.Temp))
                 foreach (Villager person in residents)
                     if (!person.IsTrader && !person.Retired && System.Array.Exists(Recipes.All, r => r.Station == part.Kind && r.Profession == person.Profession))
-                    {
-                        ids.Add(person.Id);
-                        names.Add(person.Name.ToString());
-                    }
-            band.Add(Cozy.Grow());
-            Label use = Cozy.Txt("Quem usa", 15f, Cozy.CremeSuave);
-            use.style.marginRight = 8;
+                        who.Add((person.Id, person.Name.ToString()));
+            int now = Mathf.Max(0, who.FindIndex(w => w.Id == part.OwnerId));
+            bool open = Kept(StationList, false);
+            Label use = Cozy.Txt("Quem usa", 14f, Cozy.CremeSuave);
+            use.style.marginLeft = 14;
+            use.style.marginRight = 7;
             band.Add(use);
-            var pick = new ScrollView(ScrollViewMode.Horizontal) { name = "estacao-uso" };
-            pick.horizontalScrollerVisibility = pick.verticalScrollerVisibility = ScrollerVisibility.Hidden;
-            pick.style.maxWidth = 760;
-            pick.style.flexShrink = 1;
-            VisualElement who = Cozy.Seletor(names.ToArray(), Mathf.Max(0, ids.IndexOf(part.OwnerId)), i =>
-            {
-                Recipes.AssignStation(Em, station, ids[i]);
-                RenderWindow();
-            });
-            foreach (VisualElement choice in who.Children()) choice.style.height = 34;
-            pick.Add(who);
+            Button pick = Cozy.BotaoGuia(who[now].Name, () => { Keep(StationList, !Kept(StationList, false)); RenderWindow(); }, depois: open ? Cozy.Sinal.Cima : Cozy.Sinal.Baixo, altura: 34f, tamanho: 14f);
+            pick.name = "estacao-uso";
             band.Add(pick);
-            return height + 6f;
+            if (!open) return;
+            // Por cima da janela inteira: o corpo cobriria uma lista que descesse do cabeçalho.
+            ScrollView list = Cozy.ListaEscolha(false, 320f);
+            list.name = "estacao-lista";
+            list.style.right = StyleKeyword.Auto;
+            list.style.width = 230;
+            list.style.visibility = Visibility.Hidden;
+            foreach ((int id, string name) in who)
+            {
+                VisualElement option = Cozy.Opcao(new VisualElement(), name, null, id == part.OwnerId ? Cozy.Simbolo(Cozy.Sinal.Certo, Cozy.Ganho, 16f) : null, id == part.OwnerId, () =>
+                {
+                    Recipes.AssignStation(Em, station, id);
+                    Keep(StationList, false);
+                    RenderWindow();
+                });
+                option.name = "estacao-de-" + id;
+                list.Add(option);
+            }
+            _windowOverlay.Add(list);
+            pick.RegisterCallback<GeometryChangedEvent>(_ =>
+            {
+                Rect at = _windowOverlay.WorldToLocal(pick.worldBound);
+                list.style.left = at.xMin;
+                list.style.top = at.yMax + 3f;
+                list.style.visibility = Visibility.Visible;
+            });
+            CloseOutside(root, list, pick, StationList);
         }
 
         /// <summary>Os grupos da grade: os do estoque, com as armas e proteções juntas, como na prancha.</summary>
@@ -570,8 +586,14 @@ namespace Hearth.Client
                 int batches = BatchesFor(def, _orderMode, _orderAmount, now);
                 List<(Item Item, int Each)> inputs = InputsOf(def);
                 ingredients.Clear();
+                bool side = inputs.Count > 2; // três cabem lado a lado, sem rolar
+                ingredients.style.flexDirection = side ? FlexDirection.Row : FlexDirection.Column;
+                ingredients.style.marginTop = side ? 8 : 0;
                 foreach ((Item item, int each) in inputs)
-                    ingredients.Add(Cozy.LinhaIngrediente(item, $"{each} por {(def.OutCount > 1 ? "lote" : ShortName(def.Out))}", each * batches, now.Get(item), inputs.Count > 2));
+                {
+                    string per = $"{each} por {(def.OutCount > 1 ? "lote" : ShortName(def.Out))}";
+                    ingredients.Add(side ? Cozy.CelulaIngrediente(item, per, each * batches, now.Get(item)) : Cozy.LinhaIngrediente(item, per, each * batches, now.Get(item)));
+                }
                 orderText.text = _orderMode switch
                 {
                     OrderMode.Once => $"Pedir {ShortCount(def.Out, _orderAmount * def.OutCount)}",
@@ -693,7 +715,10 @@ namespace Hearth.Client
                     high = Mathf.Max(high, pct);
                 }
                 var quality = (CraftQuality)q;
-                row.Add(Cozy.Txt($"{Cozy.NomeQualidade(quality)} {(low == high ? low.ToString() : $"{low} a {high}")}%", 14f, Cozy.CorQualidade(quality)));
+                var one = Cozy.Column();
+                one.Add(Cozy.Txt(Cozy.NomeQualidade(quality), 14f, Cozy.CorQualidade(quality)));
+                one.Add(Cozy.Txt($"{(low == high ? low.ToString() : $"{low} a {high}")}%", 14f, Cozy.CorQualidade(quality)));
+                row.Add(one);
             }
             return row;
         }
@@ -750,7 +775,7 @@ namespace Hearth.Client
                 face = GearFace(48f);
                 title = "Automático";
                 note = able.Count > 0 ? $"Primeiro {trade} disponível"
-                    : all.Count > 0 ? $"Nenhum {trade} {TradeLevels.Name(r.MinLevel)}" : $"Nenhum {trade} na vila";
+                    : all.Count > 0 ? $"Nenhum {trade} {TradeLevels.Name(r.MinLevel)}" : $"Nenhum {trade}";
                 if (able.Count == 0) noteColor = Cozy.Falta;
             }
             face.style.marginRight = 12;
@@ -783,7 +808,7 @@ namespace Hearth.Client
             if (CraftQualities.Applies(r) && able.Count > 0 && (at >= 0 || chosen == 0))
             {
                 VisualElement odds = at >= 0 ? Cozy.Chances(able[at].Chances) : able.Count == 1 ? Cozy.Chances(able[0].Chances) : ChanceRange(able);
-                odds.style.marginTop = 8;
+                odds.style.marginTop = 6;
                 box.Add(odds);
             }
             if (!open) return box;

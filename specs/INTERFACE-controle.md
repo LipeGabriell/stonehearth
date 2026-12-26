@@ -69,7 +69,7 @@ Família = família do guia; Prancha = referência (ou "sem prancha: padrão X")
 | GameUI.Workshop.cs | Artesão reservado: nível e chance de cada qualidade | Ofícios | oficios-mestre | portada | oficios-mestre-*.png |
 | GameUI.WorkshopQueue.cs | Fila inteira: arrastar, pausar, cancelar, todos/parados, pedido escolhido com fase, artesão, melhor peça do estoque (autoria), urgência e quantidade | Ofícios | oficios-fila (sem o seletor de ofícios) | portada | oficios-fila-*.png, oficios-fila-escolha-*.png |
 | GameUI.Workshop.cs | Estados vazios: sem profissional, sem oficina, sem material, busca sem resultado, fila vazia | Ofícios | sem prancha: padrão da oficios-auto | portada | oficios-vazio-1600.png, oficios-fila-vazia-1600.png, oficios-busca-vazia-1600.png |
-| GameUI.Workshop.cs | Aberta de uma oficina do mundo: mover, guardar, excluir e quem usa, numa faixa acima das colunas | Ofícios | sem prancha: padrão da oficios-auto | portada | oficios-estacao-1600.png |
+| GameUI.Workshop.cs | Aberta de uma oficina do mundo: mover, guardar, excluir e quem usa, no cabeçalho | Ofícios | sem prancha: padrão da oficios-auto | portada | oficios-estacao-1600.png, oficios-estacao-uso-1600.png, oficios-estacao-cantaria-1600.png |
 | GameUI.WorkshopQueue.cs | Fila de todas as oficinas (do painel Travando), com uma aba por oficina | Ofícios | oficios-fila (abas) | portada | oficios-parados-1600.png |
 | GameUI.Workshop.cs | PotionUse: efeito, uso e reserva no pedido de poção | Mundo/oficinas | oficios-mestre (Alquimia B: os cartões por poção ficam para o lote de Mundo) | só tema | oficios-alchemist-healingpotion-1600.png |
 | GameUI.Hud.cs | kind "cidade" aba Diário (+ vazio) | Diário | diario-dias, diario-livro | só tema | game-night.png |

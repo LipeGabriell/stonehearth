@@ -264,7 +264,7 @@ namespace Hearth.Client
             {
                 hint = Cozy.Row(0);
                 hint.style.marginBottom = 0;
-                VisualElement grip = Cozy.Simbolo(Cozy.Sinal.Pegador, Cozy.Rotulo, 10f);
+                VisualElement grip = Cozy.Simbolo(Cozy.Sinal.Pegador, Cozy.Rotulo, 16f);
                 grip.style.marginRight = 11;
                 hint.Add(grip);
                 hint.Add(Cozy.Txt("Arraste para mudar a prioridade", 15f, Cozy.Rotulo));
@@ -377,7 +377,7 @@ namespace Hearth.Client
                 grip.style.height = 46;
                 grip.style.flexShrink = 0;
                 grip.style.justifyContent = Justify.Center;
-                grip.Add(Cozy.Simbolo(Cozy.Sinal.Pegador, Cozy.CremeSuave, 10f));
+                grip.Add(Cozy.Simbolo(Cozy.Sinal.Pegador, Cozy.CremeSuave, 16f));
                 row.Insert(0, grip);
             }
             else row.Insert(0, Cozy.Space(30f));

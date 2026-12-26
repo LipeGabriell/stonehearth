@@ -608,6 +608,19 @@ namespace Hearth.Client
 
         // ------------------------------------------------------------------ the trade
 
+        /// <summary>Um nome comprido ("Colocar bancada do artesão de pedra") quebra em duas linhas dentro do botão.</summary>
+        static void WrapButton(Button b)
+        {
+            Label l = b.Q<Label>();
+            if (l == null) return;
+            b.style.height = StyleKeyword.Auto;
+            b.style.minHeight = 36;
+            b.style.paddingTop = b.style.paddingBottom = 4;
+            l.style.whiteSpace = WhiteSpace.Normal;
+            l.style.flexShrink = 1;
+            l.style.unityTextAlign = TextAnchor.MiddleCenter;
+        }
+
         VisualElement SheetTrade(EntityManager em, Entity v, in Villager villager)
         {
             var column = Cozy.Column();
@@ -631,6 +644,9 @@ namespace Hearth.Client
             now.Add(tile);
             var side = Cozy.Column();
             side.style.flexGrow = 1;
+            side.style.flexShrink = 1;
+            side.style.flexBasis = 0;
+            side.style.minWidth = 0;
             Button change = Cozy.Btn("Trocar de ofício ▼", () => { _jobGrid = !_jobGrid; _jobPick = Em.Exists(self) ? Em.GetComponentData<Villager>(self).Profession : Profession.Worker; RenderWindow(); });
             change.style.marginBottom = 6;
             side.Add(change);
@@ -646,6 +662,7 @@ namespace Hearth.Client
                     bool own = em.GetComponentData<MechanicalPart>(bench).OwnerId > 0;
                     var open = Cozy.Btn(stationName + (own ? " · Pessoal" : " · Livre"), () => OpenWorkshop(bench));
                     open.style.marginBottom = 6;
+                    WrapButton(open);
                     side.Add(open);
                     continue;
                 }
@@ -659,6 +676,7 @@ namespace Hearth.Client
                     ToolController.Instance.SetTool(Tool.Place);
                 });
                 shop.style.marginBottom = 6;
+                WrapButton(shop);
                 side.Add(shop);
             }
             ProfessionRequest request = em.GetComponentData<ProfessionRequest>(v);

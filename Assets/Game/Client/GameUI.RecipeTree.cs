@@ -197,7 +197,7 @@ namespace Hearth.Client
             columns.Add(side);
             ScrollView work = InnerScroll("rolagem-guia-quem");
             side.Add(work);
-            void Check(string title, bool ok)
+            void Check(string title, bool ok, Button act = null)
             {
                 var row = Cozy.Row(0);
                 row.style.marginTop = 6;
@@ -208,6 +208,7 @@ namespace Hearth.Client
                 row.Add(what);
                 VisualElement state = ok ? Cozy.Simbolo(Cozy.Sinal.Certo, Cozy.Ganho, 16f) : Cozy.Txt("Falta", 16f, Cozy.Falta);
                 state.style.marginLeft = 10;
+                if (act != null) row.Add(act);
                 row.Add(state);
                 work.Add(row);
             }
@@ -229,15 +230,11 @@ namespace Hearth.Client
                 }
                 if (Professions.Tool(job, out Item tool))
                 {
-                    Check(Capital(ItemCatalog.Name(tool)), stock.Get(tool) > 0);
                     int source = Recipes.Making(tool);
-                    if (source >= 0 && source != index)
-                    {
-                        Button how = Link("Como fazer", source);
-                        how.style.alignSelf = Align.FlexStart;
-                        work.Add(how);
-                    }
-                    else if (source == index && ItemSources.FirstTool(tool, stock.Get(tool)) is string gone) work.Add(Cozy.Txt(gone, 14f, Cozy.Falta, wrap: true));
+                    Button how = source >= 0 && source != index ? Link("Como fazer", source) : null;
+                    if (how != null) how.style.marginLeft = 8;
+                    Check(Capital(ItemCatalog.Name(tool)), stock.Get(tool) > 0, how);
+                    if (source == index && ItemSources.FirstTool(tool, stock.Get(tool)) is string gone) work.Add(Cozy.Txt(gone, 14f, Cozy.Falta, wrap: true));
                 }
             }
             if (!qualified)
@@ -280,12 +277,10 @@ namespace Hearth.Client
             work.Add(Cozy.SectionHead("Onde fazer"));
             void Station(PartKind kind, bool ready)
             {
-                Check(Capital(PartCatalog.Name(kind)), ready);
-                if (ready) return;
+                if (ready) { Check(Capital(PartCatalog.Name(kind)), true); return; }
                 var cost = ObjectCosts.For(kind);
                 string price = ItemCatalog.CountName(cost.Cost1, cost.Need1);
                 if (cost.Need2 > 0) price += " + " + ItemCatalog.CountName(cost.Cost2, cost.Need2);
-                work.Add(Cozy.Txt("Custa " + price, 14f, Cozy.CremeSuave, wrap: true));
                 Button place = Cozy.BotaoGuia("Colocar", () =>
                 {
                     var tools = ToolController.Instance;
@@ -294,11 +289,11 @@ namespace Hearth.Client
                     tools.PlaceKind = kind;
                     tools.Orientation = 0;
                     tools.SetTool(Tool.Place);
-                }, altura: 34f, tamanho: 15f);
+                }, altura: 30f, tamanho: 14f);
                 place.tooltip = "Colocar " + PartCatalog.Name(kind);
-                place.style.alignSelf = Align.FlexStart;
-                place.style.marginTop = 6;
-                work.Add(place);
+                place.style.marginLeft = 8;
+                Check(Capital(PartCatalog.Name(kind)), false, place);
+                work.Add(Cozy.Txt("Custa " + price, 14f, Cozy.CremeSuave, wrap: true));
             }
             Station(root.Station, built.Contains(root.Station));
             if (root.Forged)

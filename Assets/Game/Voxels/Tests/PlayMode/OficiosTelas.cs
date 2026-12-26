@@ -190,7 +190,7 @@ namespace Hearth.Voxels.Tests
         void NothingCut(string screen, List<string> wrong)
         {
             VisualElement window = Get<VisualElement>("_window");
-            VisualElement list = _root.Q("artesao-lista") ?? _root.Q("lista-receitas");
+            VisualElement list = _root.Q("artesao-lista") ?? _root.Q("lista-receitas") ?? _root.Q("estacao-lista");
             var seen = new List<(string Text, Rect At, bool InList)>();
             window.Query<TextElement>().ForEach(l =>
             {
@@ -199,10 +199,12 @@ namespace Hearth.Voxels.Tests
                 Rect at = l.worldBound;
                 if (at.width < 1f || at.height < 1f) { wrong.Add($"{screen}: \"{l.text}\" sem espaço"); return; }
                 // Fora do que a rolagem mostra: não se vê.
+                Rect seenAt = at;
                 for (ScrollView s = l.GetFirstAncestorOfType<ScrollView>(); s != null; s = s.GetFirstAncestorOfType<ScrollView>())
                 {
                     Rect port = s.contentViewport.worldBound;
                     if (at.yMax <= port.yMin + 1f || at.yMin >= port.yMax - 1f) return;
+                    seenAt = Rect.MinMaxRect(at.xMin, Mathf.Max(seenAt.yMin, port.yMin), at.xMax, Mathf.Min(seenAt.yMax, port.yMax)); // só a parte que se vê
                 }
                 if (l.resolvedStyle.whiteSpace == WhiteSpace.NoWrap)
                 {
@@ -211,7 +213,7 @@ namespace Hearth.Voxels.Tests
                 }
                 Rect frame = window.worldBound;
                 if (at.xMin < frame.xMin - 1f || at.xMax > frame.xMax + 1f || at.yMax > frame.yMax + 1f) wrong.Add($"{screen}: \"{l.text}\" fora da janela");
-                seen.Add((l.text, at, list != null && list.Contains(l)));
+                seen.Add((l.text, seenAt, list != null && list.Contains(l)));
             });
             for (int i = 0; i < seen.Count; i++)
                 for (int j = i + 1; j < seen.Count; j++)
@@ -221,6 +223,10 @@ namespace Hearth.Voxels.Tests
                     float h = math.min(seen[i].At.yMax, seen[j].At.yMax) - math.max(seen[i].At.yMin, seen[j].At.yMin);
                     if (w > 2f && h > 6f) wrong.Add($"{screen}: \"{seen[i].Text}\" sobre \"{seen[j].Text}\"");
                 }
+            // O pedido cabe sem rolar.
+            ScrollView orderCard = _root.Q<ScrollView>("rolagem-pedido");
+            if (orderCard != null && orderCard.contentContainer.layout.height > orderCard.contentViewport.layout.height + 1.5f)
+                wrong.Add($"{screen}: o pedido rola ({orderCard.contentContainer.layout.height:0} em {orderCard.contentViewport.layout.height:0})");
             Rect all = window.worldBound;
             if (all.yMin < GameUI.TopoLivre - 2f) wrong.Add($"{screen}: a janela entra no HUD de cima ({all.yMin:0})");
             Rect bar = _root.Q("bar-cidade").worldBound;
@@ -368,6 +374,17 @@ namespace Hearth.Voxels.Tests
             GameUI.Instance.CloseWindow();
             GameUI.Instance.OpenWorkshop(anvil);
             yield return Shot("oficios-estacao-1600", wrong);
+            yield return Press("estacao-uso");
+            yield return Shot("oficios-estacao-uso-1600", wrong);
+            yield return Press("estacao-de-" + IdOf(_master));
+            Assert.AreEqual(IdOf(_master), _em.GetComponentData<MechanicalPart>(anvil).OwnerId, "a bigorna fica com o mestre");
+            Recipes.AssignStation(_em, anvil, 0);
+            GameUI.Instance.CloseWindow();
+            // O nome de oficina mais comprido.
+            Entity mason = Station(PartKind.MasonBench, _em.GetComponentData<MechanicalPart>(anvil).Anchor + new int3(-6, 0, 0));
+            yield return Frames(4);
+            GameUI.Instance.OpenWorkshop(mason);
+            yield return Shot("oficios-estacao-cantaria-1600", wrong);
             GameUI.Instance.CloseWindow();
             OpenTrade(Profession.Smith, Item.Sword);
             Set("_recipeSearch", "zzz");
@@ -416,6 +433,8 @@ namespace Hearth.Voxels.Tests
                     if (l.worldBound.yMax > tile.worldBound.yMax - 3f || l.worldBound.xMax > tile.worldBound.xMax - 2f || l.worldBound.xMin < tile.worldBound.xMin + 2f)
                         wrong.Add($"ficha: \"{l.text}\" passa do quadro ({l.worldBound} em {tile.worldBound})");
                 });
+                foreach (Button b in tile.parent.Query<Button>().ToList())
+                    b.Query<Label>().ForEach(l => { if (l.worldBound.xMax > b.worldBound.xMax || l.worldBound.yMax > b.worldBound.yMax) wrong.Add($"ficha: \"{l.text}\" passa do botão"); });
                 yield return Capture($"ficha-oficio-{trade}".ToLowerInvariant());
             }
             Assert.IsEmpty(wrong, string.Join("\n", wrong));

@@ -48,8 +48,8 @@ namespace Hearth.Client
             new[] { "....#...", ".....#..", "......#.", "########", "......#.", ".....#..", "....#..." },
             new[] { "...#....", "..#.....", ".#......", "########", ".#......", "..#.....", "...#...." },
             new[] { "##.##", "##.##", "##.##", "##.##", "##.##" },
-            new[] { "##....", "####..", "######", "####..", "##...." },
-            new[] { "#...#", ".#.#.", "..#..", ".#.#.", "#...#" },
+            new[] { "#....", "##...", "####.", "#####", "####.", "##...", "#...." },
+            new[] { "##...##", "###.###", ".#####.", "..###..", ".#####.", "###.###", "##...##" },
             new[] { "......##", ".....##.", "##..##..", ".####...", "..##...." },
             new[] { "##.##", "##.##", ".....", "##.##", "##.##", ".....", "##.##", "##.##" },
             new[] { "#######", ".......", "...#...", "..###..", ".#####." },
@@ -60,7 +60,7 @@ namespace Hearth.Client
         {
             string[] grade = s_sinais[(int)sinal];
             int colunas = grade[0].Length, linhas = grade.Length;
-            float passo = Mathf.Max(1f, Mathf.Round(largura / colunas));
+            float passo = Mathf.Max(1f, Mathf.Round(largura / Mathf.Max(colunas, linhas)));
             var e = new VisualElement { pickingMode = PickingMode.Ignore };
             e.style.width = passo * colunas;
             e.style.height = passo * linhas;
@@ -222,6 +222,30 @@ namespace Hearth.Client
             linha.tooltip = tem >= precisa ? $"{tem} no estoque" : $"{tem} no estoque, {(precisa - tem == 1 ? "falta" : "faltam")} {precisa - tem}";
             linha.pickingMode = PickingMode.Position;
             return linha;
+        }
+
+        /// <summary>Vários ingredientes lado a lado (três ou mais): miniatura, nome e "tem / precisa".</summary>
+        public static VisualElement CelulaIngrediente(Item item, string porPeca, int precisa, int tem)
+        {
+            string nome = ItemCatalog.Plural(item);
+            var celula = Row(0);
+            celula.name = "ingrediente-" + item;
+            celula.style.marginBottom = 0;
+            celula.style.flexGrow = 1;
+            celula.style.flexBasis = 0;
+            celula.style.minWidth = 0;
+            celula.tooltip = $"{porPeca}; {tem} no estoque";
+            celula.pickingMode = PickingMode.Position;
+            VisualElement icone = ItemIcon(item, 36f);
+            icone.style.marginRight = 7;
+            celula.Add(icone);
+            var texto = Column();
+            texto.style.flexShrink = 1;
+            texto.style.minWidth = 0;
+            texto.Add(Txt(char.ToUpperInvariant(nome[0]) + nome.Substring(1), 14f, wrap: true));
+            texto.Add(Parcial(precisa, tem, 16f));
+            celula.Add(texto);
+            return celula;
         }
 
         // ------------------------------------------------------------------ qualidade
