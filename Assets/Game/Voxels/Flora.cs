@@ -187,6 +187,8 @@ namespace Hearth.Voxels
             float chance = r.Forest > 0.3f ? 0.75f : r.Forest > 0f ? 0.2f : 0.025f;
             // Generator 17: woods line the rivers (the riparian strip), thick near the water.
             float riparian = ctx.Map.RiparianAt(fp);
+            // No mundo novo a mata da margem já está no mapa, com as clareiras por onde a água aparece.
+            if (ctx.Map.Blocks.Made) riparian = r.Forest > 0f ? riparian * 0.6f : 0f;
             if (r.Forest > 0f && glade > 0.6f && riparian < 0.35f) chance = 0f; // a clearing
             if (riparian > 0f) chance = math.max(chance, 0.2f + 0.65f * riparian);
             r.S = math.hash(new int2((int)r.H, 0x5EED));

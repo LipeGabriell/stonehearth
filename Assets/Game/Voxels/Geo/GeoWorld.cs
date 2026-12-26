@@ -27,6 +27,10 @@ namespace Hearth.Voxels.Geo
         public NativeArray<byte> Line;
         /// <summary>A mata (densidade) e a pedra à mostra, de 0 a 255.</summary>
         public NativeArray<byte> Woods, Rock;
+        /// <summary>Os platôs; em cada célula o de perto (1 em diante; 0: nenhum); e o chão sem eles.</summary>
+        public NativeArray<GeoTable> Tables;
+        public NativeArray<byte> Table;
+        public NativeArray<float> Bare;
         /// <summary>Quanto cada etapa levou (ms).</summary>
         public string Times = "";
 
@@ -36,6 +40,7 @@ namespace Hearth.Voxels.Geo
         {
             Height.Dispose(); Water.Dispose(); Flow.Dispose(); River.Dispose(); Down.Dispose(); Temperature.Dispose();
             Rain.Dispose(); Humidity.Dispose(); Biome.Dispose(); Place.Dispose(); Line.Dispose(); Woods.Dispose(); Rock.Dispose();
+            Tables.Dispose(); Table.Dispose(); Bare.Dispose();
         }
 
         public static GeoWorld Make(ulong seed, int side, Allocator allocator) => Make(GeoPlan.Draw(seed, side), side, allocator);
@@ -91,6 +96,8 @@ namespace Hearth.Voxels.Geo
             world.Line = new NativeArray<byte>(n, allocator);
             world.Woods = new NativeArray<byte>(n, allocator);
             world.Rock = new NativeArray<byte>(n, allocator);
+            world.Table = new NativeArray<byte>(n, allocator);
+            world.Bare = new NativeArray<float>(n, allocator);
 
             // O teto do mundo: o que passa dele é comprimido (sempre crescente: a água continua descendo pelo mesmo caminho).
             new CeilingJob { Height = grid.Height }.Schedule().Complete();
@@ -106,12 +113,28 @@ namespace Hearth.Voxels.Geo
             JobHandle water = grid.Water(plan.Seed);
             water = new ValleyJob { Plan = plan, Size = fine, Cell = grid.Cell, Channel = channel, Height = grid.Height, Filled = grid.Filled, Flow = grid.Flow, Down = grid.Down }.Schedule(water);
             grid.Water(plan.Seed, water).Complete();
+            // Os platôs e as grandes quedas; depois deles a água é traçada de novo.
+            var tables = new NativeList<GeoTable>(32, Allocator.TempJob);
+            new TableJob
+            {
+                Plan = plan, Size = fine, Cell = grid.Cell, Channel = channel, Height = grid.Height, Basin = basin, Table = world.Table, Bare = world.Bare, Filled = grid.Filled, Flow = grid.Flow,
+                Rain = grid.Rain, Down = grid.Down, Tables = tables,
+            }.Schedule().Complete();
+            world.Tables = new NativeArray<GeoTable>(tables.AsArray(), allocator);
+            tables.Dispose();
+            grid.Water(plan.Seed).Complete();
             new RiverJob
             {
                 Size = fine, Cell = grid.Cell, Channel = channel, Line = world.Line, Plan = plan, Rain = grid.Rain, Basin = basin, Ground = grid.Height, Filled = grid.Filled, Flow = grid.Flow, Down = grid.Down, Order = grid.Order,
                 Height = world.Height, Water = world.Water, River = world.River,
             }.Schedule().Complete();
             basin.Dispose();
+            // O chão sem os platôs acompanha o que os rios cavaram fora deles.
+            for (int i = 0; i < n; i++)
+            {
+                int t = world.Table[i];
+                if (t == 0 || world.Tables[t - 1].Depth(plan, world.Centre(i)) <= 0f) world.Bare[i] = world.Height[i];
+            }
             world.Flow.CopyFrom(grid.Flow);
             world.Down.CopyFrom(grid.Down);
             Mark("água");
@@ -132,7 +155,7 @@ namespace Hearth.Voxels.Geo
             }.Schedule().Complete();
             new CoverJob
             {
-                Plan = plan, Size = fine, Cell = grid.Cell, Height = world.Height, Water = world.Water, Humidity = world.Humidity, Temperature = world.Temperature,
+                Plan = plan, Size = fine, Cell = grid.Cell, Height = world.Height, Bare = world.Bare, Water = world.Water, Humidity = world.Humidity, Temperature = world.Temperature,
                 Biome = world.Biome, Place = world.Place, Woods = world.Woods, Rock = world.Rock,
             }.Schedule(n, 256).Complete();
             Mark("lugares");

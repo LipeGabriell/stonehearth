@@ -125,11 +125,12 @@ namespace Hearth.Voxels.Geo
         public GeoPlan Plan;
         public int Size;
         public float Cell;
-        [ReadOnly] public NativeArray<float> Height, Water, Humidity, Temperature;
+        /// <summary>Bare: o chão sem os platôs (a parede deles já é de pedra).</summary>
+        [ReadOnly] public NativeArray<float> Height, Bare, Water, Humidity, Temperature;
         [ReadOnly] public NativeArray<byte> Biome, Place;
         [WriteOnly] public NativeArray<byte> Woods, Rock;
 
-        float H(int x, int z) => math.max(0f, Height[math.clamp(x, 0, Size - 1) + math.clamp(z, 0, Size - 1) * Size]);
+        float H(int x, int z) => math.max(0f, Bare[math.clamp(x, 0, Size - 1) + math.clamp(z, 0, Size - 1) * Size]);
 
         public void Execute(int i)
         {

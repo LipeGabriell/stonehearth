@@ -97,6 +97,27 @@ namespace Hearth.Voxels.Tests
             Assert.IsEmpty(bad);
         }
 
+        /// <summary>O que todo mundo tem, depois do sorteio: a grande queda perto do berço com caminho até o pé dela, um platô
+        /// no berço, subida a pé em todos, e um berço plano, com água e de duas a cinco passagens.</summary>
+        [Test, Timeout(LongTest)]
+        public void EveryWorld_HasItsFallItsPlateausAndAGoodHome([Values(WorldSize.Small, WorldSize.Medium, WorldSize.Large)] WorldSize size)
+        {
+            var bad = new List<string>();
+            int seeds = size == WorldSize.Small ? 30 : size == WorldSize.Medium ? 20 : 10, all = 0, most = 0;
+            var clock = System.Diagnostics.Stopwatch.StartNew();
+            for (ulong seed = 1; seed <= (ulong)seeds; seed++)
+            {
+                using GeoWorld w = GeoDraft.Make(seed, WorldSizes.Side(size), Allocator.TempJob, out GeoBlocks blocks, out List<string> lacks, out int tries);
+                Debug.Log($"[Geo] {size} {seed} {w.Plan.Type}, {tries} sorteio(s): {GeoSense.Cradle(w)}; {GeoSense.Measure(w, blocks)}");
+                blocks.Dispose();
+                all += tries;
+                most = math.max(most, tries);
+                if (lacks.Count > 0) bad.Add($"{seed}: {string.Join("; ", lacks)}");
+            }
+            Debug.Log($"[Geo] {size}: {clock.Elapsed.TotalSeconds / seeds:F1} s por mundo pronto, {all / (float)seeds:F2} sorteios em média, {most} no pior");
+            Assert.IsEmpty(bad);
+        }
+
         [Test]
         public void TheSameSeed_MakesTheSameWorld()
         {

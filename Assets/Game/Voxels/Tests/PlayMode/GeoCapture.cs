@@ -171,15 +171,24 @@ namespace Hearth.Voxels.Tests
                         int2 way = k == 0 ? new int2(1, 0) : k == 1 ? new int2(-1, 0) : k == 2 ? new int2(0, 1) : new int2(0, -1);
                         int j = i + way.x + way.y * b.Side;
                         if (b.Water[j] <= b.Ground[j]) continue;
-                        float value = (b.Water[i] - b.Water[j]) - math.distance(new float2(x, z), home) / 150f;
-                        if (b.Water[i] - b.Water[j] < 4 || value + 100f <= score) continue;
+                        if (b.Water[i] - b.Water[j] < 8) continue;
+                        // Larga e alta, e das mais perto do berço.
+                        int wide = 0;
+                        for (int n = -8; n <= 8; n++)
+                        for (int m = -3; m <= 3; m++)
+                        {
+                            int o = i + way.y * n + way.x * n * b.Side + (way.x + way.y * b.Side) * m, q = o + way.x + way.y * b.Side;
+                            if (b.Water[o] > b.Ground[o] && b.Water[q] > b.Ground[q] && b.Water[o] - b.Water[q] >= 8) wide++;
+                        }
+                        float value = math.min(20, b.Water[i] - b.Water[j]) + 3f * math.min(8, wide) - math.distance(new float2(x, z), home) / 50f;
+                        if (value + 100f <= score) continue;
                         score = value + 100f;
                         at = new float2(x, z);
                         to = -(float2)way; // olhando rio acima, de frente para a queda
                     }
                 }
                 spots.RemoveAll(s => s.Name == "5-cachoeira");
-                if (score > 0f) spots.Add(new Spot { Name = "5-cachoeira", At = at, Yaw = math.degrees(math.atan2(to.x, to.y)) + 20f, Pitch = 28f, Distance = 55f });
+                if (score > 0f) spots.Add(new Spot { Name = "5-cachoeira", At = at, Yaw = math.degrees(math.atan2(to.x, to.y)) + 20f, Pitch = 20f, Distance = 70f });
             }
             Nearest("6-rio-e-vau", (x, z) =>
             {
@@ -189,6 +198,17 @@ namespace Hearth.Voxels.Tests
             }, 30f, 60f, Along);
             Nearest("7-borda-frio", (x, z) => Edge(x, z, c => c.Biome == Biome.Cold && !c.HasWater, c => c.Biome == Biome.Temperate && !c.HasWater), 28f, 120f, (x, z) => Toward(x, z, c => c.Biome == Biome.Cold));
             Nearest("8-borda-deserto", (x, z) => Edge(x, z, c => c.Biome == Biome.Desert && !c.HasWater, c => c.Biome == Biome.Temperate && !c.HasWater), 28f, 120f, (x, z) => Toward(x, z, c => c.Biome == Biome.Desert));
+            // Um paredão verde com topo largo, visto de baixo.
+            Nearest("13-plato", (x, z) =>
+            {
+                TerrainColumn c = At(x, z);
+                if (c.HasWater || c.Biome != Biome.Temperate) return false;
+                float2 u = Uphill(x, z);
+                int2 w = (int2)math.round(u * 2f);
+                TerrainColumn top = At(x + w.x, z + w.y);
+                return !top.HasWater && top.Surface - c.Surface >= 9 && top.Surface - c.Surface <= 26 && At(x + w.x * 4, z + w.y * 4).Surface == top.Surface && At(x + w.x * 6, z + w.y * 6).Surface == top.Surface
+                    && At(x - w.x * 4, z - w.y * 4).Surface == c.Surface;
+            }, 24f, 95f, Uphill, 140f);
             Nearest("9-deserto", (x, z) => Edge(x, z, c => c.Biome == Biome.Desert && c.Volcano == 0 && !c.HasWater, c => c.Biome == Biome.Desert) && At(x + 14, z).Biome == Biome.Desert && At(x - 14, z).Biome == Biome.Desert && At(x, z + 14).Biome == Biome.Desert && At(x, z - 14).Biome == Biome.Desert, 22f, 90f, Along);
             Nearest("10-borda-pantano", (x, z) => Edge(x, z, c => c.Swamp != 0, c => c.Swamp == 0 && !c.HasWater), 30f, 100f, (x, z) => Toward(x, z, c => c.Swamp != 0));
             Nearest("11-borda-floresta", (x, z) => Edge(x, z, c => c.Mossy, c => !c.Mossy && !c.HasWater), 30f, 110f, (x, z) => Toward(x, z, c => c.Mossy));

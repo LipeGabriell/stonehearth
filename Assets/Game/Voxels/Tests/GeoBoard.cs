@@ -163,7 +163,7 @@ namespace Hearth.Voxels.Tests
                     if (biome == Biome.Cold && g >= 62) k = new float3(.97f, .98f, 1f);
                     uint tree = math.hash(c / 5);
                     if ((tree & 255u) < GeoBlocks.WoodsOf(cover) * 26u && math.all(math.abs(c % 5 - 2) <= 1)) k = new float3(.13f, .34f, .14f);
-                    k *= 0.86f + 0.003f * math.min(70, g + 13);
+                    k *= 0.62f + 0.012f * math.min(45, g + 13);
                     int rise = Top(b, c + new int2(-1, 1)) - g, fall = g - Top(b, c + new int2(1, -1));
                     k *= math.clamp(1f - 0.11f * math.max(0, fall) + 0.05f * math.max(0, rise), 0.35f, 1.3f);
                     k *= math.clamp(1f - 0.09f * math.max(0, rise), 0.4f, 1f);

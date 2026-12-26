@@ -14,8 +14,7 @@ namespace Hearth.Voxels.Geo
     {
         public static void Fill(ref WorldMap map, ulong seed, Allocator allocator)
         {
-            using GeoWorld w = GeoWorld.Make(seed, map.Size.x * WorldMap.CellSize, Allocator.TempJob);
-            map.Blocks = GeoBlocks.Bake(w, allocator);
+            using GeoWorld w = GeoDraft.Make(seed, map.Size.x * WorldMap.CellSize, allocator, out map.Blocks, out _, out int tries);
             var lakes = new NativeList<Lake>(32, Allocator.TempJob);
             map.LakeAt = new NativeArray<short>(map.Height.Length, allocator);
             new CoarseJob
@@ -29,7 +28,7 @@ namespace Hearth.Voxels.Geo
             lakes.Dispose();
             if (map.Plan.IsCreated) map.Plan.Dispose();
             map.Plan = new NativeArray<PlanPlace>(new[] { new PlanPlace { Centre = w.Plan.Cradle, Radius = w.Plan.CradleRadius, Kind = PlaceKind.Cradle, Sector = -1 } }, allocator);
-            map.PlanAttempts = 1;
+            map.PlanAttempts = tries;
             map.PlanFailures = 0;
         }
     }

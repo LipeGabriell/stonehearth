@@ -274,7 +274,7 @@ namespace Hearth.Voxels.Geo
                 {
                     int i = queue[head];
                     deep = math.max(deep, Filled[i] - Ground[i]);
-                    dug += Basin[i];
+                    dug += Basin[i] == 1 ? 1 : 0;
                     level = math.min(level, Filled[i]); // a beira por onde sai
                     for (int k = 0; k < 4; k++)
                     {
@@ -305,7 +305,7 @@ namespace Hearth.Voxels.Geo
                 if (Ground[i] < 0f || d < 0) continue;
                 // De onde vem mais água a cada célula: o braço principal, rio acima.
                 if (main[d] < 0 || Flow[i] > Flow[main[d]]) main[d] = i;
-                if (!runs[i]) runs[i] = Flow[i] >= Channel * math.lerp(5f, 1f, math.smoothstep(4f, 18f, Ground[i]))
+                if (!runs[i]) runs[i] = Basin[i] == TableJob.Spring || Flow[i] >= Channel * math.lerp(5f, 1f, math.smoothstep(4f, 18f, Ground[i]))
                     * Thirst((new float2(i % Size, i / Size) + 0.5f) * Cell, Rain[i]);
                 if (runs[i]) runs[d] = true;
             }
@@ -316,7 +316,7 @@ namespace Hearth.Voxels.Geo
             for (int k = n - 1; k >= 0; k--)
             {
                 int i = Order[k];
-                if (!runs[i] || fed[i] || Ground[i] < 0f || Ground[i] >= SourceFrom || lake[i] > 0) continue;
+                if (!runs[i] || fed[i] || Ground[i] < 0f || Ground[i] >= SourceFrom || lake[i] > 0 || Basin[i] == TableJob.Spring) continue;
                 int up = i;
                 while (main[up] >= 0 && !OnCone(main[up]) && Ground[up] < SourceFrom && Flow[main[up]] > Channel * 0.08f && lake[up] <= 0) up = main[up];
                 if (Ground[up] >= SourceFrom || lake[up] > 0)

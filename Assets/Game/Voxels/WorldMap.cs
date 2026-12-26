@@ -200,7 +200,6 @@ namespace Hearth.Voxels
                 times.Erosion += clock.Elapsed.TotalMilliseconds;
                 yield return Stages[3];
                 Contents(ref map, seedOffset, allocator, ref times);
-                map.PlanAttempts = 1;
                 Finish(ref map, ref times, into);
                 yield break;
             }

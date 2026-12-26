@@ -245,6 +245,11 @@ Cada lugar é uma causa posta antes da erosão, nunca um carimbo depois. A ordem
 7. **Lugares**: pântano, floresta ancestral e maciço crescem a partir do melhor ponto perto do que o plano marcou, pelo chão que combina com cada um, até a área de antes, respeitando as distâncias de `WorldSense.Rules`. Nenhum entra no berço.
 8. **Blocos** (`GeoBlocks`): altura do chão, alto da água e cobertura de cada coluna, gravados uma vez (6 bytes por coluna). Primeiro os rios, com nível inteiro que só desce: um bloco é corredeira, mais é cachoeira, e há vaus rasos com cascalho. Depois a terra em patamares (`GeoTerraces`), baixos na planície e altos na serra. Por fim dunas atravessadas no vento, praia onde a costa é mansa, mistura dos biomas na borda e a vedação da água. O meio dos rios largos tem 2 blocos de fundo, não mais: a navegação não conhece água funda.
 
+9. **Platôs e grandes quedas** (`GeoTables`): entram antes do traçado final da água, como rocha dura que ela não gastou. O das quedas pega um trecho de rio que descia depressa e o faz descer de uma vez, na frente do platô, com poço embaixo e a frente sem árvores. Os outros ficam no berço (fora do miolo), na planície e no deserto, com topo largo, contorno em lobos e duas rampas a pé. Os patamares da planície têm paredes de 5 a 9 blocos com trechos de escada, em vez de degraus soltos.
+10. **Sorteio** (`GeoDraft`): se falta alguma garantia, sorteia outro mundo do mesmo tipo, até 6 vezes. A semente dá sempre o mesmo mundo.
+
+O que todo mundo tem: uma queda de 10 blocos ou mais, com 5 de largura, a até 1,8 raio do berço e com caminho; um platô no berço; subida a pé em todos os platôs; 90% da terra ao alcance a pé.
+
 Medidas: `GeoSense` (vizinhanças, rios, berço, semelhança entre mundos, vazamentos) e `GeoWorldTests`. Capturas no jogo: `GeoCapture`.
 
 Fases: F1 só mapa (feita); F2 patamares e altura por bloco (à espera do Felipe); F3 lugares, recursos, vilas, cavernas e garantias; F4 rascunhos, notas e correção. A geração antiga sai quando a F3 passar.

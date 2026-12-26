@@ -62,11 +62,11 @@ namespace Hearth.Voxels.Geo
             var level = new NativeArray<short>(n, Allocator.TempJob);
             var edge = new NativeArray<sbyte>(side * side, Allocator.TempJob);
             var river = new NativeArray<short>(side * side, Allocator.TempJob);
-            JobHandle h = new LevelJob { Size = w.Size, Cell = w.Cell, Height = w.Height, Water = w.Water, River = w.River, Flow = w.Flow, Down = w.Down, Line = w.Line, Level = level, Salt = salt }.Schedule();
-            h = new StampJob { Size = w.Size, Side = side, Cell = w.Cell, Seed = w.Plan.Seed, Height = w.Height, River = w.River, Down = w.Down, Line = w.Line, Level = level, Edge = edge, Surface = river, Plan = w.Plan }.Schedule(h);
+            JobHandle h = new LevelJob { Size = w.Size, Cell = w.Cell, Height = w.Height, Water = w.Water, River = w.River, Flow = w.Flow, Down = w.Down, Line = w.Line, Level = level, Salt = salt, Tables = w.Tables, Table = w.Table, Plan = w.Plan }.Schedule();
+            h = new StampJob { Size = w.Size, Side = side, Cell = w.Cell, Seed = w.Plan.Seed, Height = w.Height, River = w.River, Down = w.Down, Line = w.Line, Level = level, Edge = edge, Surface = river, Plan = w.Plan, Tables = w.Tables }.Schedule(h);
             h = new BlockJob
             {
-                Plan = w.Plan, Size = w.Size, Side = side, Cell = w.Cell, Height = w.Height, WaterOf = w.Water, River = w.River, Humidity = w.Humidity,
+                Plan = w.Plan, Size = w.Size, Side = side, Cell = w.Cell, Height = w.Height, Bare = w.Bare, Tables = w.Tables, Table = w.Table, WaterOf = w.Water, River = w.River, Humidity = w.Humidity,
                 BiomeAt = w.Biome, PlaceAt = w.Place, Woods = w.Woods, Rock = w.Rock, Level = level, Salt = salt, Edge = edge, Surface = river,
                 Ground = blocks.Ground, Water = blocks.Water, Cover = blocks.Cover,
             }.Schedule(side * side, side, h);
@@ -77,16 +77,16 @@ namespace Hearth.Voxels.Geo
     }
 
     /// <summary>
-    /// Os patamares: faixas de altura baixas na planície (3 a 6 blocos, que uma rampa de degraus de 2 vence) e altas na
-    /// serra (até 20, um paredão). Cada faixa é quase toda plana e sobe no fim dela.
+    /// Os patamares: faixas de 5 a 9 blocos na planície e até 19 na serra. Cada faixa é plana, e sobe no fim dela de uma
+    /// vez: uma parede, com trechos de escada (degraus de dois) por onde se sobe a pé. Nada de degraus soltos no campo.
     /// </summary>
     public static class GeoTerraces
     {
-        /// <summary>A parte plana de uma faixa; onde o rio começa a descer; o fundo de um degrau que dá para subir.</summary>
-        const float Flat = 0.72f, RiverFrom = 0.86f, Tread = 2f;
+        /// <summary>Onde a parede fica na faixa; o fundo de um degrau de escada; a parte da faixa que a escada pode tomar.</summary>
+        const float Wall = 0.9f, Tread = 2.6f, StairMost = 0.8f;
 
         /// <summary>O começo da faixa k, em blocos acima do mar.</summary>
-        public static int Band(int k) => k <= 0 ? 0 : k == 1 ? 3 : k == 2 ? 6 : k == 3 ? 10 : k == 4 ? 14 : k == 5 ? 19 : k == 6 ? 25 : k == 7 ? 33 : k == 8 ? 43 : k == 9 ? 55 : k == 10 ? 70 : k == 11 ? 87 : 87 + (k - 11) * 19;
+        public static int Band(int k) => k <= 0 ? 0 : k == 1 ? 5 : k == 2 ? 11 : k == 3 ? 18 : k == 4 ? 26 : k == 5 ? 35 : k == 6 ? 46 : k == 7 ? 59 : k == 8 ? 74 : k == 9 ? 91 : 91 + (k - 9) * 19;
 
         static int Find(float h)
         {
@@ -95,30 +95,28 @@ namespace Hearth.Voxels.Geo
             return k;
         }
 
-        /// <summary>O chão para uma altura lisa e a inclinação dela ali (blocos por bloco).</summary>
-        public static int Ground(float h, float slope)
+        /// <summary>O chão para uma altura lisa e a inclinação dela ali (blocos por bloco); com escada ou parede.</summary>
+        public static int Ground(float h, float slope, bool stairs)
         {
             if (h <= 0f) return 0;
             int k = Find(h), lo = Band(k), hi = Band(k + 1);
             float f = (h - lo) / (hi - lo);
-            if (f < Flat) return lo;
-            float g = (f - Flat) / (1f - Flat);
             int steps = math.max(1, (hi - lo + 1) / 2);
-            float riser = (1f - Flat) * (hi - lo) / math.max(slope, 1e-4f);
-            // Sem espaço para degraus onde se pisa, é uma parede só.
-            if (riser < steps * Tread) return g < 0.5f ? lo : hi;
-            return math.min(hi, lo + 2 * (int)math.floor(g * steps));
+            float share = steps * Tread * slope / (hi - lo);
+            if (!stairs || share > StairMost) return f < Wall ? lo : hi;
+            float from = Wall - share * 0.5f;
+            if (from + share > 1f) from = 1f - share;
+            return f < from ? lo : math.min(hi, lo + 2 * (1 + (int)math.floor((f - from) / math.max(share, 1e-4f) * steps)));
         }
 
-        /// <summary>O nível de um rio: corre no plano da faixa; na baixa, desce um bloco de cada vez (corredeira); na alta,
-        /// de uma vez (cachoeira). Nunca acima do chão da mesma altura.</summary>
+        /// <summary>O nível de um rio: corre no plano da faixa e desce de uma vez, na parede dela. Na foz, de um em um.</summary>
         public static int River(float h)
         {
             if (h <= 0f) return 0;
             int k = Find(h), lo = Band(k), hi = Band(k + 1);
             float f = (h - lo) / (hi - lo);
-            if (hi - lo > 3) return f < 0.93f ? lo : hi;
-            return f < RiverFrom ? lo : lo + (int)math.floor((f - RiverFrom) / (1f - RiverFrom) * (hi - lo));
+            if (k == 0) return (int)math.floor(math.saturate((f - 0.5f) / 0.45f) * hi);
+            return f < Wall ? lo : hi;
         }
     }
 
@@ -133,6 +131,10 @@ namespace Hearth.Voxels.Geo
         [ReadOnly] public NativeArray<byte> Line;
         public NativeArray<short> Level;
         public NativeArray<float> Salt;
+        /// <summary>Os platôs (o pé das quedas é acertado aqui) e o de cada célula.</summary>
+        public NativeArray<GeoTable> Tables;
+        [ReadOnly] public NativeArray<byte> Table;
+        public GeoPlan Plan;
 
         struct MostFirst : System.Collections.Generic.IComparer<int>
         {
@@ -159,6 +161,18 @@ namespace Hearth.Voxels.Geo
                 if (d >= 0 && Line[d] != 0 && Level[d] > Level[i]) Level[d] = Level[i];
             }
             order.Dispose();
+            // O rio corre no nível do pé da queda desde a parede.
+            const int Run = 5;
+            for (int t = 0; t < Tables.Length; t++)
+            {
+                GeoTable table = Tables[t];
+                if (table.Kind != GeoTable.Falls) continue;
+                int foot = table.Mouth;
+                for (int k = 0; k < Run && Down[foot] >= 0 && Height[Down[foot]] >= 0f; k++) foot = Down[foot];
+                table.Foot = Level[foot];
+                for (int i = Down[table.Mouth]; i >= 0 && i != foot; i = Down[i]) Level[i] = (short)math.min(Level[i], table.Foot);
+                Tables[t] = table;
+            }
             ClimateJob.Spread(Salt, Size, Cell);
         }
     }
@@ -180,6 +194,10 @@ namespace Hearth.Voxels.Geo
         [ReadOnly] public NativeArray<short> Level;
         public NativeArray<sbyte> Edge;
         public NativeArray<short> Surface;
+
+        [ReadOnly] public NativeArray<GeoTable> Tables;
+        /// <summary>Metade da largura da água em cima de uma grande queda e no pé dela; o raio do poço.</summary>
+        const float FallHalf = 3.6f, FootHalf = 5f, PoolRadius = 9f;
 
         public const int Reach = 18;
         public const sbyte Far = 100;
@@ -204,6 +222,25 @@ namespace Hearth.Voxels.Geo
                 Draw(a, b, ha, hb, Level[i], Height[d] < 0f ? (short)0 : Level[d]);
             }
             up.Dispose();
+            for (int t = 0; t < Tables.Length; t++) if (Tables[t].Kind == GeoTable.Falls) Pool(Tables[t]);
+        }
+
+        /// <summary>O poço que a água cavou no pé da queda.</summary>
+        void Pool(in GeoTable t)
+        {
+            float2 at = t.Fall + t.FallWay * (PoolRadius * 0.75f);
+            int2 lo = math.max((int2)(at - 32f), 0), hi = math.min((int2)(at + 32f), Side - 1);
+            for (int z = lo.y; z <= hi.y; z++)
+            for (int x = lo.x; x <= hi.x; x++)
+            {
+                float2 p = new float2(x, z) + 0.5f;
+                if (t.Depth(Plan, p) > 0f) continue;
+                float d = math.distance(p, at) - PoolRadius * (1f + 0.3f * Plan.Noise(p, 13f, 2, 96f));
+                int i = x + z * Side;
+                if (d >= Reach || d >= Edge[i]) continue;
+                Edge[i] = (sbyte)math.floor(d);
+                Surface[i] = (short)t.Foot;
+            }
         }
 
         float2 At(int i) => (new float2(i % Size, i / Size) + 0.5f) * Cell;
@@ -236,6 +273,12 @@ namespace Hearth.Voxels.Geo
                 float t = math.saturate(math.dot(p - a, ab) / len);
                 // A largura varia um pouco ao longo do rio.
                 float half = math.lerp(ha, hb, t) * (1f + 0.22f * Plan.Noise(p, 34f, 1, 81f));
+                for (int k = 0; k < Tables.Length; k++)
+                {
+                    if (Tables[k].Kind != GeoTable.Falls) continue;
+                    float near = 1f - math.smoothstep(16f, 40f, math.distance(p, Tables[k].Fall));
+                    if (near > 0f) half = math.max(half, near * (Tables[k].Depth(Plan, p) > 0f ? FallHalf : FootHalf));
+                }
                 float d = math.distance(p, a + ab * t) - math.max(1f, half);
                 if (d > Reach) continue;
                 int i = x + z * Side;
@@ -288,7 +331,9 @@ namespace Hearth.Voxels.Geo
         public GeoPlan Plan;
         public int Size, Side;
         public float Cell;
-        [ReadOnly] public NativeArray<float> Height, WaterOf, River, Humidity, Salt;
+        [ReadOnly] public NativeArray<float> Height, Bare, WaterOf, River, Humidity, Salt;
+        [ReadOnly] public NativeArray<GeoTable> Tables;
+        [ReadOnly] public NativeArray<byte> Table;
         [ReadOnly] public NativeArray<byte> BiomeAt, PlaceAt, Woods, Rock;
         [ReadOnly] public NativeArray<short> Level, Surface;
         [ReadOnly] public NativeArray<sbyte> Edge;
@@ -298,7 +343,9 @@ namespace Hearth.Voxels.Geo
         /// <summary>De altura acima do mar para a altura do mundo.</summary>
         const int Sea = WorldMap.SeaLevel;
         /// <summary>De que altura para cima a serra tem lascas, e até quantos blocos.</summary>
-        const float CragFrom = 12f, CragMost = 11f;
+        const float CragFrom = 20f, CragMost = 11f;
+        /// <summary>O ruído acima do qual a parede de um patamar é escada.</summary>
+        const float StairFrom = 0.05f;
 
         int Id(int2 c) { c = math.clamp(c, 0, Size - 1); return c.x + c.y * Size; }
 
@@ -312,7 +359,7 @@ namespace Hearth.Voxels.Geo
             float3 wz = new float3(0.5f * (0.5f - f.y) * (0.5f - f.y), 0.75f - f.y * f.y, 0.5f * (0.5f + f.y) * (0.5f + f.y));
             float sum = 0f;
             for (int dz = 0; dz < 3; dz++)
-            for (int dx = 0; dx < 3; dx++) sum += Height[Id(c + new int2(dx - 1, dz - 1))] * wx[dx] * wz[dz];
+            for (int dx = 0; dx < 3; dx++) sum += Bare[Id(c + new int2(dx - 1, dz - 1))] * wx[dx] * wz[dz];
             return sum;
         }
 
@@ -342,6 +389,16 @@ namespace Hearth.Voxels.Geo
             sbyte edge = Edge[i];
             // Lascas e contrafortes na serra: sem eles um pico liso vira uma pilha de discos.
             if (h > CragFrom && edge > 3) h += Plan.Noise(q, 30f, 3, 93f) * math.min(CragMost, (h - CragFrom) * 0.35f) * math.saturate((edge - 3) / 8f) * math.saturate(slope * 2.5f);
+            int own = Table[cell] - 1;
+            GeoTable table = own < 0 ? default : Tables[own];
+            float inside = own < 0 ? -100f : table.Depth(Plan, p);
+            // O nível do rio aqui: em cima do platô das quedas, o topo; na frente dele, o pé.
+            int flow = Surface[i];
+            if (own >= 0 && table.Kind == GeoTable.Falls && edge < 4)
+            {
+                if (inside > 0f) flow = math.max(flow, table.Top);
+                else if (math.dot(p - table.At, table.Way) > 0f) flow = math.min(flow, table.Foot);
+            }
             bool cone = (GeoPlace)PlaceAt[cell] == GeoPlace.Volcano || (GeoPlace)PlaceAt[cell] == GeoPlace.Crater;
 
             if (h < 0f)
@@ -354,10 +411,18 @@ namespace Hearth.Voxels.Geo
             {
                 float rough = h;
                 bool sand = biome == GeoBiome.Desert && place == GeoPlace.None;
-                ground = Sea + (cone ? (int)math.floor(h) : GeoTerraces.Ground(rough, slope));
+                ground = Sea + (cone ? (int)math.floor(h) : GeoTerraces.Ground(rough, slope, Plan.Noise(p, 46f, 1, 95f) > StairFrom));
+                bool ramp = false;
+                if (inside > 0f) ground = math.max(ground, Sea + table.Top);
+                else if (own >= 0)
+                {
+                    int step = Sea + table.Ramp(p, inside);
+                    ramp = step > ground && step > Sea;
+                    if (ramp) ground = step;
+                }
 
                 // Dunas: ondas de areia atravessadas no vento, de um bloco em um bloco, no deserto aberto e plano.
-                if (sand && slope < 0.12f && edge > 10)
+                if (sand && slope < 0.12f && edge > 10 && inside <= 0f && !ramp)
                 {
                     float along = math.dot(p + Plan.Warp(p, 90f, 16f, 2, 84f), Plan.Wind);
                     float ridge = math.abs(math.frac(along / 34f) - 0.28f);
@@ -384,7 +449,7 @@ namespace Hearth.Voxels.Geo
                 if (edge < 0 && water == GeoBlocks.Dry)
                 {
                     // O canal. O meio dos rios largos tem dois blocos de fundo; no vau, um, com cascalho e pedras.
-                    int level = Sea + Surface[i];
+                    int level = Sea + flow;
                     bool ford = Plan.Noise(p, 74f, 1, 87f) > 0.5f;
                     int depth = edge <= -3 && !ford ? 2 : 1;
                     water = level - 1;
@@ -396,18 +461,18 @@ namespace Hearth.Voxels.Geo
                 else if (edge < 2 && water == GeoBlocks.Dry)
                 {
                     // A margem, no nível do rio: a água nunca fica acima do chão ao lado.
-                    ground = Sea + Surface[i];
+                    ground = Sea + flow;
                     flags |= GeoBlocks.Clay;
                     if (Plan.Noise(p, 9f, 1, 88f) > 0.1f) flags |= GeoBlocks.Beach;
                 }
                 else if (water == GeoBlocks.Dry)
                 {
-                    if (edge < 4 && ground < Sea + Surface[i]) ground = Sea + Surface[i];
+                    if (edge < 4 && ground < Sea + flow) ground = Sea + flow;
                     if (edge < 6) flags |= GeoBlocks.Clay;
                     // Praia: chão baixo e manso junto do mar. Onde a terra chega alta é falésia, sem areia.
                     if (salt < 15f + 9f * Plan.Noise(p, 40f, 2, 89f) && ground <= Sea + 2 && slope < 0.25f) flags |= GeoBlocks.Beach;
                     // Pedra: afloramento na encosta e pedregulhos no campo.
-                    if (!cone && Rock[bare] > 110)
+                    if (!cone && !ramp && Rock[bare] > 110)
                     {
                         flags |= GeoBlocks.Rock;
                         if (slope < 0.35f && !sand && Plan.Noise(p, 9f, 1, 90f) > 0.3f) { ground += Plan.Noise(p, 9f, 1, 91f) > 0.25f ? 2 : 1; flags |= GeoBlocks.Stone; }
@@ -415,11 +480,27 @@ namespace Hearth.Voxels.Geo
                 }
             }
             int bank = edge >= 16 ? 0 : (int)math.round(7f * (1f - math.max(0, (int)edge) / 16f));
-            int woods = water != GeoBlocks.Dry ? 0 : (Woods[mixed] * 7 + 127) / 255;
+            int woods = water != GeoBlocks.Dry || Open(p, edge) ? 0 : (Woods[mixed] * 7 + 127) / 255;
             Biome kind = biome == GeoBiome.Desert ? Biome.Desert : biome == GeoBiome.Cold ? Biome.Cold : Biome.Temperate;
             Ground[i] = (short)ground;
             Water[i] = (short)water;
             Cover[i] = (ushort)((int)kind | ((int)place << GeoBlocks.PlaceAt) | flags | (woods << GeoBlocks.WoodsAt) | (bank << GeoBlocks.BankAt));
+        }
+
+        /// <summary>As clareiras da beira d'água: em trechos do rio, nos vaus e na frente das grandes quedas, para a água
+        /// aparecer de longe; entre elas a mata vai até a margem.</summary>
+        bool Open(float2 p, int edge)
+        {
+            for (int k = 0; k < Tables.Length; k++)
+            {
+                if (Tables[k].Kind != GeoTable.Falls) continue;
+                float2 d = p - Tables[k].Fall;
+                float ahead = math.dot(d, Tables[k].FallWay), aside = math.abs(d.x * Tables[k].FallWay.y - d.y * Tables[k].FallWay.x);
+                if (ahead > -10f && ahead < 70f && aside < 17f + math.max(0f, ahead) * 0.45f + 5f * Plan.Noise(p, 16f, 1, 97f)) return true;
+            }
+            if (edge > StampJob.Reach) return false;
+            float wide = 9f + 6f * Plan.Noise(p, 24f, 1, 98f);
+            return edge < wide && (Plan.Noise(p, 95f, 1, 99f) > -0.05f || Plan.Noise(p, 74f, 1, 87f) > 0.42f);
         }
 
         /// <summary>Quanto o ponto está dentro de um lago (positivo dentro, 0 na margem, até -1 longe), e o nível dele.</summary>

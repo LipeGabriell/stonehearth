@@ -118,8 +118,10 @@ namespace Hearth.Voxels.Geo
 
         public static GeoPlan Draw(ulong seed, float side) => Draw(seed, side, TypeOf(seed));
 
-        public static GeoPlan Draw(ulong seed, float side, GeoType type)
+        /// <summary>O plano de uma semente; `draft` é a tentativa (GeoDraft), do mesmo tipo de mundo.</summary>
+        public static GeoPlan Draw(ulong seed, float side, GeoType type, int draft = 0)
         {
+            seed ^= (ulong)draft * 0x9E3779B97F4A7C15ul;
             var r = Random.CreateFromIndex(math.hash(new uint3((uint)seed, (uint)(seed >> 32), 0x47454Fu)));
             var p = new GeoPlan { Seed = math.hash(new uint2((uint)seed, (uint)(seed >> 32) + 77u)), Side = side, Type = type, Ragged = 1.15f, Warmth = r.NextFloat(-0.06f, 0.06f) };
             p.NoiseOffset = r.NextFloat2(new float2(-400f), new float2(400f));

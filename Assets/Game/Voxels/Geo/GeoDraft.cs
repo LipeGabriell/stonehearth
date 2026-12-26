@@ -1,0 +1,52 @@
+using System.Collections.Generic;
+using Unity.Collections;
+using Unity.Mathematics;
+
+namespace Hearth.Voxels.Geo
+{
+    /// <summary>
+    /// O mundo de uma semente: se no primeiro sorteio falta alguma coisa que todo mundo tem de ter, sorteia outra vez (sempre
+    /// na mesma ordem: a semente dá sempre o mesmo mundo). Fica o primeiro inteiro, ou o de menos faltas.
+    /// </summary>
+    public static class GeoDraft
+    {
+        public const int Most = 6;
+
+        public static GeoWorld Make(ulong seed, int side, Allocator allocator, out GeoBlocks blocks, out List<string> lacks, out int tries)
+        {
+            GeoWorld best = null;
+            blocks = default;
+            lacks = null;
+            GeoType type = GeoPlan.TypeOf(seed);
+            for (tries = 1; ; tries++)
+            {
+                GeoWorld world = GeoWorld.Make(GeoPlan.Draw(seed, side, type, tries - 1), side, allocator);
+                GeoBlocks made = GeoBlocks.Bake(world, allocator);
+                List<string> now = Lacks(world, made);
+                if (best == null || now.Count < lacks.Count)
+                {
+                    best?.Dispose();
+                    blocks.Dispose();
+                    (best, blocks, lacks) = (world, made, now);
+                }
+                else { world.Dispose(); made.Dispose(); }
+                if (lacks.Count == 0 || tries == Most) return best;
+            }
+        }
+
+        /// <summary>O que falta num mundo.</summary>
+        public static List<string> Lacks(GeoWorld w, in GeoBlocks b)
+        {
+            List<string> list = GeoSense.Problems(w);
+            list.AddRange(GeoSense.Problems(b, out _));
+            GeoSense.Relief r = GeoSense.Measure(w, b);
+            if (r.Falls == 0) list.Add("sem grande queda");
+            else if (r.Near > GeoSense.FallNear) list.Add($"grande queda longe do berço: {r.Near:F1} raios");
+            else if (!r.Walk) list.Add("grande queda sem caminho");
+            if (r.HomeTables == 0) list.Add("berço sem platô");
+            if (r.Climbed < r.Tables) list.Add($"platôs sem subida: {r.Tables - r.Climbed}");
+            if (r.Walked < GeoSense.WalkedLeast) list.Add($"terra sem caminho: {100 - r.Walked}%");
+            return list;
+        }
+    }
+}

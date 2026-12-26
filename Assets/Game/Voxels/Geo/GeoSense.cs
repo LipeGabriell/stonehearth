@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using Unity.Collections;
+using Unity.Jobs;
 using Unity.Mathematics;
 
 namespace Hearth.Voxels.Geo
@@ -268,6 +269,86 @@ namespace Hearth.Voxels.Geo
             if (leaks > 0) list.Add($"água vazando: {leaks}");
             if (spikes > 40) list.Add($"colunas soltas: {spikes}");
             return list;
+        }
+
+        /// <summary>O que o relevo garante, nos blocos: a grande queda perto do berço (e quantas há), e um platô com subida.</summary>
+        public struct Relief
+        {
+            /// <summary>Quedas de 10 blocos ou mais, com 5 de largura; a mais perto do berço (em raios dele), a altura e a
+            /// largura dela; e se se chega a pé ao pé dela.</summary>
+            public int Falls, Drop, Width;
+            public float Near;
+            public bool Walk;
+            /// <summary>Platôs, os que têm subida a pé, os do berço com subida, e o topo do maior (blocos quadrados).</summary>
+            public int Tables, Climbed, HomeTables, Top;
+            /// <summary>A parte da terra a que se chega a pé (%).</summary>
+            public int Walked;
+
+            public override string ToString() =>
+                $"{Falls} quedas (a {Near:F1} raios, {Drop} de altura, {Width} de largura{(Walk ? "" : ", sem caminho")}), {Climbed} de {Tables} platôs com subida ({HomeTables} no berço, topo de até {Top}), a pé {Walked}% da terra";
+        }
+
+        public const int FallDrop = 10, FallWidth = 5;
+        /// <summary>A grande queda fica no máximo a tantos raios do meio do berço; e a parte da terra (%) a que se chega a pé.</summary>
+        public const float FallNear = 1.8f;
+        public const int WalkedLeast = 90;
+
+        public static Relief Measure(GeoWorld w, in GeoBlocks b)
+        {
+            var r = new Relief { Near = 99f };
+            var seen = new NativeArray<byte>(b.Side * b.Side, Allocator.TempJob);
+            new ReachJob { Blocks = b, From = (int2)w.Plan.Cradle, Seen = seen }.Schedule().Complete();
+            int land = 0, got = 0;
+            for (int i = 0; i < seen.Length; i++) if (b.Ground[i] >= WorldMap.SeaLevel) { land++; got += seen[i]; }
+            r.Walked = got * 100 / math.max(1, land);
+            for (int t = 0; t < w.Tables.Length; t++)
+            {
+                GeoTable table = w.Tables[t];
+                float far = math.distance(table.At, w.Plan.Cradle) / w.Plan.CradleRadius;
+                if (table.Kind == GeoTable.Falls)
+                {
+                    int width = 0, drop = 0;
+                    bool walk = false;
+                    var c = (int2)table.Fall;
+                    for (int z = -26; z <= 26; z++)
+                    for (int x = -26; x <= 26; x++)
+                    {
+                        int2 p = c + new int2(x, z);
+                        if (math.any(p < 1) || math.any(p >= b.Side - 1)) continue;
+                        int i = b.Index(p), most = 0;
+                        walk |= seen[i] != 0 && b.Ground[i] - WorldMap.SeaLevel <= table.Foot + 2;
+                        if (b.Water[i] <= b.Ground[i]) continue;
+                        for (int k = 0; k < 4; k++)
+                        {
+                            int j = k == 0 ? i + 1 : k == 1 ? i - 1 : k == 2 ? i + b.Side : i - b.Side;
+                            if (b.Water[j] > b.Ground[j]) most = math.max(most, b.Water[i] - b.Water[j]);
+                        }
+                        if (most >= FallDrop) { width++; drop = math.max(drop, most); }
+                    }
+                    if (width < FallWidth) continue;
+                    r.Falls++;
+                    far = math.distance(table.Fall, w.Plan.Cradle) / w.Plan.CradleRadius;
+                    if (far < r.Near) { r.Near = far; r.Drop = drop; r.Width = width; r.Walk = walk; }
+                }
+                r.Tables++;
+                int up = 0;
+                int2 at = (int2)table.At;
+                int reach = (int)(math.cmax(table.Radii) * 1.3f);
+                for (int z = -reach; z <= reach; z++)
+                for (int x = -reach; x <= reach; x++)
+                {
+                    int2 p = at + new int2(x, z);
+                    if (math.any(p < 0) || math.any(p >= b.Side)) continue;
+                    int i = b.Index(p);
+                    if (seen[i] != 0 && b.Ground[i] == WorldMap.SeaLevel + table.Top && table.Depth(w.Plan, (float2)p + 0.5f) > 0f) up++;
+                }
+                if (up < 400) continue;
+                r.Climbed++;
+                r.Top = math.max(r.Top, up);
+                if (far < 1.3f && table.Kind == GeoTable.Green) r.HomeTables++;
+            }
+            seen.Dispose();
+            return r;
         }
 
         // ------------------------------------------------------------------ um mundo e outro
