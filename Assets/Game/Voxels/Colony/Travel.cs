@@ -1918,20 +1918,23 @@ namespace Hearth.Village
                     float f = em.GetComponentData<VillagerNeeds>(v).Food;
                     if (f < least) { least = f; hungriest = v; }
                 }
-                if (hungriest == Entity.Null || !TakeFood(people, out Item item)) break;
+                if (hungriest == Entity.Null || !TakeFood(people, out Item item, out Entity from)) break;
                 VillagerNeeds n = em.GetComponentData<VillagerNeeds>(hungriest);
-                n.Food = math.min(1f, n.Food + ItemCatalog.FoodValue(item));
+                // Ofícios: a refeição de qualidade do farnel vale quando se come.
+                n.Food = math.min(1f, n.Food + ItemCatalog.FoodValue(item) * (from == Entity.Null ? 1f : CraftQualities.Effect(Pieces.Use(em, from, item))));
                 em.SetComponentData(hungriest, n);
                 ate = true;
             }
             return ate;
         }
 
-        bool TakeFood(List<Entity> people, out Item item)
+        bool TakeFood(List<Entity> people, out Item item, out Entity from)
         {
             EntityManager em = EntityManager;
+            from = Entity.Null;
             foreach (Entity v in people)
             {
+                from = v;
                 if (em.HasComponent<Lunch>(v))
                 {
                     Lunch lunch = em.GetComponentData<Lunch>(v);
@@ -1955,6 +1958,7 @@ namespace Hearth.Village
                     }
                 }
             }
+            from = Entity.Null;
             return TakeCartFood(people, out item); // a frente de obra come do que leva na carroça
         }
 

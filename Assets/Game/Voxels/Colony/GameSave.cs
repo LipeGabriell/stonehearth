@@ -19,7 +19,8 @@ namespace Hearth.Village
     /// </summary>
     public static class GameSave
     {
-        public const int Version = 2;
+        // 3: lote 1 de Ofícios (cinco níveis, qualidade, autoria, pedido reservado) e eventos mundiais (H4-7). Save anterior não carrega.
+        public const int Version = 3;
 
         [Serializable] public struct V3 { public int x, y, z; public V3(int3 v) { x = v.x; y = v.y; z = v.z; } public int3 I => new int3(x, y, z); }
 
@@ -184,7 +185,7 @@ namespace Hearth.Village
             public int role, profession, makes, house, level, bought, boughtVisit; public double levelAt, goneUntil;
         }
         [Serializable] public class LogDto { public string text; public double time; public int kind; public bool hasAt; public V3 at; public int who; }
-        [Serializable] public class OrderDto { public int recipe, mode, amount, made, sequence, settlement; public bool automatic, finished, paused, urgent; }
+        [Serializable] public class OrderDto { public int recipe, mode, amount, made, sequence, settlement; public bool automatic, finished, paused, urgent; public int artisanId; public string artisanName; public bool artisanWarned; }
         [Serializable] public class TownDto
         {
             public VisitingCart visitor;
@@ -346,6 +347,8 @@ namespace Hearth.Village
             public SwampSave swamp = new SwampSave();
             /// <summary>H3-3: governo, decreto, assembleia e promessa, contratos, tributo, feira e treino.</summary>
             public GovernmentSave government3 = new GovernmentSave();
+            /// <summary>Ofícios (lote 1): as peças notáveis (qualidade e autoria) com quem as guarda.</summary>
+            public PiecesSave pieces = new PiecesSave();
             /// <summary>H4-7: o relógio de eventos e o evento em curso (todas as fases), as crateras, o segundo acampamento.</summary>
             public WorldEventSave worldEvents = new WorldEventSave();
         }
@@ -466,6 +469,7 @@ namespace Hearth.Village
             dto.routes = Routes.Capture(em); // EXTRA-2
             dto.diplomacy = DiplomacySave.Capture(em, All(em, typeof(Raider))); // H3-2
             dto.government3 = GovernmentSave.Capture(em); // H3-3
+            dto.pieces = PiecesSave.Capture(em); // Ofícios
             using (var stateQuery = em.CreateEntityQuery(typeof(VoxelWorldState)))
             {
                 if (!stateQuery.IsEmpty)
@@ -813,7 +817,8 @@ namespace Hearth.Village
                 ProductionOrder o = em.GetComponentData<ProductionOrder>(e);
                 if (o.Finished && o.Automatic) continue;
                 dto.orders.Add(new OrderDto { recipe = o.Recipe, mode = (int)o.Mode, amount = o.Amount, made = o.Made, automatic = o.Automatic, finished = o.Finished, paused = o.Paused, urgent = o.Urgent, sequence = o.Sequence,
-                    settlement = o.Settlement == Entity.Null ? 0 : math.max(0, settlementOrder.IndexOf(o.Settlement)) });
+                    settlement = o.Settlement == Entity.Null ? 0 : math.max(0, settlementOrder.IndexOf(o.Settlement)),
+                    artisanId = o.ArtisanId, artisanName = o.ArtisanName.ToString(), artisanWarned = o.ArtisanWarned }); // Ofícios
             }
             foreach (Entity e in All(em, typeof(Town)))
             {
@@ -1466,11 +1471,14 @@ namespace Hearth.Village
                 order.Urgent = o.urgent;
                 if (o.sequence != 0) order.Sequence = o.sequence;
                 if (o.settlement > 0 && o.settlement < settlements.Count) order.Settlement = settlements[o.settlement];
+                order.ArtisanId = o.artisanId; // Ofícios: o pedido reservado continua reservado
+                order.ArtisanName.CopyFromTruncated(o.artisanName ?? "");
+                order.ArtisanWarned = o.artisanWarned;
                 em.SetComponentData(e, order);
             }
             foreach (TownDto t in dto.towns)
             {
-                Entity e = em.CreateEntity(typeof(Town));
+                Entity e = em.CreateEntity(typeof(Town), typeof(Piece));
                 em.SetName(e, t.name);
                 var town = new Town
                 {
@@ -1520,6 +1528,7 @@ namespace Hearth.Village
             H26Save.Restore(em, dto.h26); // H2-6: depois dos moradores, das peças e dos grupos de viagem
             DiplomacySave.Restore(em, dto.diplomacy, raiders); // H3-2: depois das vilas, dos moradores e dos grupos
             GovernmentSave.Restore(em, dto.government3); // H3-3: depois das vilas e dos moradores
+            PiecesSave.Restore(em, dto.pieces); // Ofícios: depois dos assentamentos, carroças, postos, moradores e pedidos
             WorldEventSave.Restore(em, dto.worldEvents, raiders); // H4-7: depois dos grupos em viagem (o clã) e das vilas
         }
         static List<RaiderDto> RaidersOf(EntityManager em)

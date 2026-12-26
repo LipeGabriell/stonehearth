@@ -56,8 +56,18 @@ namespace Hearth.Village
         {
             using var q = em.CreateEntityQuery(typeof(VoxelWorldConfig));
             if (q.IsEmpty) return 0;
-            return Regions.Rate(region, VoxelWorldBootstrap.TerrainContextOf(em), q.GetSingleton<VoxelWorldConfig>().Seed).Fauna;
+            // A nota só depende do mundo (semente, gerador, relevo, tamanho), nunca muda nele e custa caro
+            // (uma amostra do terreno da região inteira): a virada do dia a pede para toda região conhecida.
+            VoxelWorldConfig config = q.GetSingleton<VoxelWorldConfig>();
+            TerrainContext ctx = VoxelWorldBootstrap.TerrainContextOf(em);
+            var world = (config.Seed, config.GeneratorVersion, config.TerrainStyle, config.WorldSizeInColumns, ctx.Map.Height.IsCreated);
+            if (!world.Equals(s_ratedWorld)) { s_ratings.Clear(); s_ratedWorld = world; }
+            if (!s_ratings.TryGetValue(region, out int rating)) s_ratings[region] = rating = Regions.Rate(region, ctx, config.Seed).Fauna;
+            return rating;
         }
+
+        static readonly System.Collections.Generic.Dictionary<int2, int> s_ratings = new System.Collections.Generic.Dictionary<int2, int>();
+        static (ulong seed, int version, byte style, int2 size, bool map) s_ratedWorld;
 
         /// <summary>A day: each known region grows back toward its cap, by births in proportion to
         /// its females while there is a male for every eight of them (fewer males, fewer births;

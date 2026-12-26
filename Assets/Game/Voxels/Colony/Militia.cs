@@ -67,7 +67,7 @@ namespace Hearth.Village
         public const float PickUpSeconds = 2f, ReturnSeconds = 2f;
         /// <summary>Cada nível de Guarda guardado soma ao ataque, até três níveis.</summary>
         public const float AttackPerLevel = 0.25f;
-        public const int MostLevels = 3;
+        public const int MostLevels = 4; // Ofícios (22/12): o Mestre ganha o quarto degrau
         /// <summary>Experiência de Guarda por segundo batendo num inimigo.</summary>
         public const float PracticePerSecond = 1f;
         /// <summary>Horas convocada até a "Vigília longa" (renovada a cada hora).</summary>
@@ -174,8 +174,8 @@ namespace Hearth.Village
         public static float Reach(MilitiaWeapon w) => w == MilitiaWeapon.Sling ? MilitiaRules.SlingReach : MilitiaRules.SpearReach;
         public static bool Ranged(MilitiaWeapon w) => w == MilitiaWeapon.Sling;
 
-        /// <summary>Níveis de Guarda (0 a 3) para o bônus: experiente, especialista e mestre.</summary>
-        public static int Rank(int experience) => math.min(MilitiaRules.MostLevels, EngineerRules.Rank(experience));
+        /// <summary>Degraus de Guarda (0 a 4) para o bônus, pelos cinco níveis (TradeLevels).</summary>
+        public static int Rank(int experience) => math.min(MilitiaRules.MostLevels, TradeLevels.Militia(experience));
 
         public static int GuardExperience(EntityManager em, Entity v)
         {
@@ -218,10 +218,13 @@ namespace Hearth.Village
         {
             if (!em.HasComponent<Militiaman>(v)) return;
             Militiaman m = em.GetComponentData<Militiaman>(v);
-            if (m.Weapon != MilitiaWeapon.None) StockpileOps.Drop(em, ItemOf(m.Weapon), 1, at);
+            Item weapon = ItemOf(m.Weapon);
+            bool had = m.Weapon != MilitiaWeapon.None;
+            if (had) StockpileOps.Drop(em, weapon, 1, at);
             m.Weapon = MilitiaWeapon.None;
             m.Duty = MilitiaDuty.None;
             em.SetComponentData(v, m);
+            if (had) Pieces.Unequip(em, v, weapon); // Ofícios: a peça fica com a arma no chão
         }
 
         /// <summary>Morreu ou foi levado: a convocação do assentamento dele perde o "Defendeu a vila".</summary>

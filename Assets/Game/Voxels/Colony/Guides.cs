@@ -34,17 +34,17 @@ namespace Hearth.Village
             new Entry { Title = "Junte madeira", Text = "Marque árvores para cortar. As toras servem para erguer a primeira casa." },
             new Entry { Title = "Prepare a primeira safra", Text = "Marque um campo na terra. Perto da água, ele resiste melhor à seca." },
             new Entry { Title = "Termine o primeiro abrigo", Text = "Comece com um cômodo de 5 × 5. Confirme a planta e abasteça a obra com toras até o telhado ficar pronto." },
-            new Entry { Title = "Mapeie a fronteira", Text = "Dê uma bússola a um caçador experiente para torná-lo cartógrafo. Envie-o pelo mapa e aguarde a volta." },
+            new Entry { Title = "Mapeie a fronteira", Text = "Dê uma bússola a um caçador praticante para torná-lo cartógrafo. Envie-o pelo mapa e aguarde a volta." },
         };
 
         public static readonly Entry[] All =
         {
             new Entry { Title = "Debaixo da terra", Text = "Em Colher › Escavar, marque uma área. Qualquer morador autorizado a minerar pode abrir caminho; [ e ] mudam a camada visível." },
-            new Entry { Title = "Força das águas", Text = "Um carpinteiro experiente já monta uma roda d'água: sob água que cai, ela gira eixos que movem moinho e serraria." },
+            new Entry { Title = "Força das águas", Text = "Um carpinteiro praticante já monta uma roda d'água: sob água que cai, ela gira eixos que movem moinho e serraria." },
             new Entry { Title = "O ferreiro", Text = "O ferreiro usa minério e toras na fornalha de fundição. Para forjar ferramentas, coloque uma bigorna perto da forja." },
             new Entry { Title = "Viajantes", Text = "Viajantes visitam vilas bonitas. Eles compram o que estiver na barraca de venda e passam a noite se houver uma cama marcada \"para viajantes\"." },
             new Entry { Title = "Onde gastar o ouro", Text = "Com moedas sobrando, você pode dar uma festa da colheita, chamar um mestre para ensinar um ofício em dobro ou encomendar itens raros a uma cidade amiga." },
-            new Entry { Title = "Treinar", Text = "Quem está sem trabalho pratica o ofício num boneco de treino ou numa bancada de aprendiz, até ficar experiente." },
+            new Entry { Title = "Treinar", Text = "Quem está sem trabalho pratica o ofício num boneco de treino ou numa bancada de aprendiz, até quase ficar experiente." },
         };
 
         static bool Any<T>(EntityManager em) where T : unmanaged, IComponentData

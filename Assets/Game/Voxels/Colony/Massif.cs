@@ -614,7 +614,7 @@ namespace Hearth.Village
                 if (!Professions.Fights(who.Profession) || who.Retired) continue;
                 float reach = Combat.Reach(who.Profession, who.IronSword) + (c.Kind == MassifCreatureKind.Troll ? 0.6f : 0f);
                 if (math.distance(em.GetComponentData<VillagerBody>(v).Position, c.Position) > reach) continue;
-                float attack = Combat.Attack(who.Profession, who.IronSword) + Alchemy.AttackBonus(em, v, living: c.Kind == MassifCreatureKind.Troll);
+                float attack = Combat.Attack(who.Profession, who.IronSword) * Pieces.GearFactor(em, v, weapon: true) + Alchemy.AttackBonus(em, v, living: c.Kind == MassifCreatureKind.Troll);
                 c.Health -= Combat.Hit(attack, Massif.DefenseOf(c.Kind)) * dt;
                 c.LastHit = now;
             }
@@ -626,7 +626,7 @@ namespace Hearth.Village
             if (!em.Exists(v) || em.HasComponent<KnockedOut>(v)) return;
             Villager who = em.GetComponentData<Villager>(v);
             Equipment gear = em.HasComponent<Equipment>(v) ? em.GetComponentData<Equipment>(v) : default;
-            float defense = Combat.Defense(who.Profession, gear) + Alchemy.DefenseBonus(em, v);
+            float defense = Combat.Defense(who.Profession, gear) * Pieces.GearFactor(em, v, weapon: false) + Alchemy.DefenseBonus(em, v);
             VillagerNeeds n = em.GetComponentData<VillagerNeeds>(v);
             n.Health = math.max(0.1f, n.Health - Combat.WoundRate(attack, defense, who.Stats.MaxHealth) * seconds);
             em.SetComponentData(v, n);

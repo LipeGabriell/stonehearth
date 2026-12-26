@@ -609,7 +609,7 @@ namespace Hearth.Voxels.Tests
             Stock(Item.Meat, 3);
             Entity wolf = Wild(WildAnimalKind.Wolf, Cell(46, 30), FaunaRules.WolfHealth);
             Tick(2);
-            Assert.AreEqual("O Caçador precisa ser especialista.", Pets.AdoptBlocked(_em, trapper, PetSpeciesId.Wolf, out _));
+            Assert.AreEqual("O Caçador precisa ser experiente.", Pets.AdoptBlocked(_em, trapper, PetSpeciesId.Wolf, out _));
             Assert.AreEqual("Só um Caçador pode adotar um lobo.", Pets.AdoptBlocked(_em, shepherd, PetSpeciesId.Wolf, out _));
             who.Experience = 600;
             _em.SetComponentData(trapper, who);

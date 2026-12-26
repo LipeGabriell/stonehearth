@@ -109,25 +109,34 @@ namespace Hearth.Client
         /// <summary>O chão sob o dragão (no ar, 8 abaixo dele).</summary>
         static float Ground(float3 at, in DragonData d) => d.InAir ? d.Target.y : at.y;
 
-        static Vector3 Head(in DragonData d)
+        static Vector3 Head(in DragonData d) => VolcanoRenderSystem.DragonPoint(d.Position, d.Heading, VolcanoRenderSystem.Mouth);
+
+        /// <summary>Onde o fogo sai do Rubro (voxels do estudo, medidos no modelo): sete pontos na linha
+        /// do dorso e um de cada lado, alternados, na pele do flanco. No chão a asa dobrada cobre o
+        /// segundo, que sai por fora dela.</summary>
+        static readonly Vector3[] Back =
         {
-            Quaternion turn = Quaternion.Euler(0f, d.Heading * Mathf.Rad2Deg, 0f);
-            return (Vector3)d.Position + Vector3.up * 3.5f + turn * Vector3.forward * 6.5f;
-        }
+            new Vector3(0f, 26f, -26f), new Vector3(0f, 28f, -17f), new Vector3(0f, 28f, -8f), new Vector3(0f, 28f, 1f),
+            new Vector3(0f, 32f, 10f), new Vector3(0f, 36f, 19f), new Vector3(0f, 47f, 28f),
+        };
+        static readonly Vector3[] Flank =
+        {
+            new Vector3(9f, 16f, -26f), new Vector3(-11f, 16f, -17f), new Vector3(17f, 16f, -8f), new Vector3(-13f, 16f, 1f),
+            new Vector3(17f, 16f, 10f), new Vector3(-7f, 16f, 19f), new Vector3(8f, 24f, 28f),
+        };
+        const float FoldedWing = -22f;
+        /// <summary>O tamanho das chamas (blocos): o Rubro tem uns 15 de comprido, e a fase tem de se ler de longe.</summary>
+        const float BackFire = 1.5f, FlankFire = 0.9f;
 
         /// <summary>O fogo pelas frestas: brasas no dorso e nos flancos, ao longo do corpo.</summary>
-        static void ScaleFire(in DragonData d, float t)
+        public static void ScaleFire(in DragonData d, float t)
         {
-            Quaternion turn = Quaternion.Euler(0f, d.Heading * Mathf.Rad2Deg, 0f);
-            Vector3 c = (Vector3)d.Position + Vector3.up * 2.4f;
-            Vector3 f = turn * Vector3.forward, r = turn * Vector3.right;
-            for (int k = 0; k < 7; k++)
+            for (int k = 0; k < Back.Length; k++)
             {
-                float u = -4f + k * 1.4f;
-                Vector3 back = c + f * u + Vector3.up * 1.1f;
-                CubeFx.Fire(back, 0.35f, t, 700 + k, 6, 3);
-                Vector3 side = c + f * u + r * ((k & 1) == 0 ? 1.6f : -1.6f);
-                CubeFx.Add(side, 0.22f, CubeFx.FlameSteps[(k + Mathf.FloorToInt(t * 6f)) % 5], true);
+                CubeFx.Fire(VolcanoRenderSystem.DragonPoint(d.Position, d.Heading, Back[k]), BackFire, t, 700 + k, 12, 5);
+                Vector3 side = Flank[k];
+                if (k == 1 && !d.InAir) side.x = FoldedWing;
+                CubeFx.Fire(VolcanoRenderSystem.DragonPoint(d.Position, d.Heading, side), FlankFire, t, 720 + k, 8, 2);
             }
         }
 

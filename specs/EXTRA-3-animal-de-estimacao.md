@@ -11,7 +11,7 @@ Origem: comentário do Felipe ("inclusive rever a mecânica de pet… bem tosco"
 3. **O mascote pode morrer** (lobo, urso, javali, orc, dragão, lava). A fome não mata: ele vai embora.
 4. **Morto o dono:** passa ao parceiro, senão ao filho mais velho sem mascote, senão espera 3 dias e volta ao mato.
 5. **Bichos:** só os que têm arte hoje ficam ligados (coelho, lebre-das-neves e o lobo do Caçador); os outros ficam na tabela, desligados, esperando a arte do Astra (raposa, gato-do-mato).
-6. **A política "Mascote" do Caçador sai** (o laço solta ou dá carne). Regra nova: **o lobo como mascote é só do Caçador, até 3 lobos.** É a linha "lobo" da tabela (quem adota = Caçador de nível 2, 3 por dono), adotado pelo caminho de domar que já existe (`TaskKind.Tame`, 1 carne na mão, o lobo manso enquanto a carne está perto). O lobo de guarda do pasto (EXTRA-1 D) continua igual: são dois papéis do mesmo bicho domado (`WildAnimal.Pet` 0 = guarda, 3 = mascote do Caçador).
+6. **A política "Mascote" do Caçador sai** (o laço solta ou dá carne). Regra nova: **o lobo como mascote é só do Caçador, até 3 lobos.** É a linha "lobo" da tabela (quem adota = Caçador Experiente, 3 por dono), adotado pelo caminho de domar que já existe (`TaskKind.Tame`, 1 carne na mão, o lobo manso enquanto a carne está perto). O lobo de guarda do pasto (EXTRA-1 D) continua igual: são dois papéis do mesmo bicho domado (`WildAnimal.Pet` 0 = guarda, 3 = mascote do Caçador).
 7. **O lobo do Caçador vai junto na caça** ("depois vemos os números"): os lobos-mascote do Caçador o acompanham quando ele sai a caçar (a pé, sem salto), ficam junto dele e voltam com ele; fora da caça são mascotes como os outros. Cada lobo junto dele (a até 8 blocos, até 3) dá **+2 blocos de alcance do arco e −10% no tempo de mira** (VALORES DE TESTE; a ficha do lobo e a do Caçador mostram o bônus). Na presa que revida (lobo selvagem) ele luta pela regra do lobo domado (`GuardWolves.Fight`) e pode se ferir e morrer. Come carne a cada dia, levada pelo Caçador, ou da presa que o Caçador abateu (cada lobo que não comeu tira 1 carne dela).
 
 ## O que existe hoje (lido no código em 22/12)
@@ -86,7 +86,7 @@ Ficaram de fora em 22/12: **(b) Animal útil** (cão e gato com uma função cad
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | coelho | sim | `Rabbit` normal | vegetal a cada 2 dias | 2,6 b/s, 1,5 | +6, +10%, −1 dia | 10, 0,5, 3 | qualquer adulto, 1 | sim, sim, não, não, não | `rabbit` |
 | lebre-das-neves | sim | `Rabbit` `Snow` (maciço) | vegetal a cada 2 dias | 2,8, 1,5 | +6, +10%, −1 | 10, 0,4, 3 | qualquer adulto, 1 | sim, sim, não, não, não | `rabbit` (provisória, como no mato) |
-| lobo | sim | `Wolf` (qualquer variante) | carne a cada 1 dia | 3, 2 | +6, +10%, −1 | 6, 1, 1 (o domar) | Caçador nível 2, 3 | não, não, sim, sim, sim | `wolf` |
+| lobo | sim | `Wolf` (qualquer variante) | carne a cada 1 dia | 3, 2 | +6, +10%, −1 | 6, 1, 1 (o domar) | Caçador Experiente, 3 | não, não, sim, sim, sim | `wolf` |
 | raposa | **não** (espera arte e bicho do Astra) | (WildAnimalKind novo) | carne a cada 2 dias | 3, 1,5 | +6, +10%, −1 | 10, 0,35, 3 | qualquer adulto, 1 | sim, sim, não, não, não | `fox` |
 | gato-do-mato | **não** (idem) | (WildAnimalKind novo) | carne a cada 2 dias | 2,8, 1,5 | +6, +10%, −1 | 10, 0,3, 3 | qualquer adulto, 1 | sim, sim, não, não, não | `wildcat` |
 

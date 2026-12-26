@@ -68,6 +68,8 @@ $Cases = switch ($Grupo) {
     # BASE-4: tamanhos e planta do mundo (lento: 30 sementes de cada tamanho).
     'mundo' {
         'WorldPlanTests'
+        # Garantias (22/12): todo objetivo possivel em toda semente, tamanho e relevo.
+        'WorldGuaranteesTests'
         # H4-1: a camada profunda gerada.
         'DeepCaveGenerationTests'
         # H4-5: a floresta ancestral gerada.
@@ -171,6 +173,8 @@ $Cases = switch ($Grupo) {
         'PetTravelTests'
         # EXTRA-2: rota por pontos (trechos, ponto inalcançável, linha guardada, volta, corte, mudar na estrada, save).
         'RouteTests'
+        # Lote 1 de Ofícios: cinco níveis, qualidade, autoria, pedido Automático ou de um artesão.
+        'OficiosTests'
         # H4-7: eventos mundiais (erupção, surto e semente, dragão errante, migração, meteoros, astrolábio, save em cada fase).
         'WorldEventTests'
     }

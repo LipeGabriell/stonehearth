@@ -917,7 +917,8 @@ namespace Hearth.Village
             SetCarried(v, c.Item, c.Count - 1);
             // Eaten there, in bed.
             VillagerNeeds needs = em.GetComponentData<VillagerNeeds>(task.Entity);
-            needs.Food = math.min(1f, needs.Food + ItemCatalog.FoodValue(task.Item) * Governance.MealFactor(_rationing)); // H3-3: Racionamento
+            needs.Food = math.min(1f, needs.Food + ItemCatalog.FoodValue(task.Item) * Governance.MealFactor(_rationing) // H3-3: Racionamento
+                * CraftQualities.Effect(Pieces.Use(em, HomeOf(task.Entity), task.Item))); // Ofícios: a qualidade da refeição
             em.SetComponentData(task.Entity, needs);
             if (em.HasBuffer<MealMemory>(task.Entity)) Meals.Remember(em.GetBuffer<MealMemory>(task.Entity), task.Item);
             Finish(v);
@@ -1596,6 +1597,7 @@ namespace Hearth.Village
             else if (PutOnSwampGear(em, v, task.Item, ref gear)) { } // H4-4: a máscara de ervas e o colete de escamas
             else if (!gear.Coat && !gear.Suit && !gear.Scales && !gear.ScaleVest) gear.Vest = true;
             if (em.HasComponent<Equipment>(v)) em.SetComponentData(v, gear); else em.AddComponentData(v, gear);
+            WornChanged(v, task.Item); // Ofícios: a peça vestida vai com ele; a tirada volta
             Finish(v);
         }
 
@@ -1726,7 +1728,7 @@ namespace Hearth.Village
             {
                 if (o == v) continue;
                 Villager other = em.GetComponentData<Villager>(o);
-                if (other.Profession != p || other.Retired || Professions.Level(other.Experience) < 2) continue;
+                if (other.Profession != p || other.Retired || Professions.Level(other.Experience) < TradeLevels.SeniorLevel) continue;
                 if (em.GetComponentData<VillagerTask>(o).Kind == TaskKind.None || em.GetComponentData<VillagerTask>(o).Kind == TaskKind.Wander) continue;
                 if (math.distance(at, em.GetComponentData<VillagerBody>(o).Position) <= Training.MentorReach) return true;
             }
@@ -2227,6 +2229,7 @@ namespace Hearth.Village
             Carrying c = Carried(v);
             SetCarried(v, c.Item, c.Count - 1);
             EntityManager.SetComponentData(v, new Lunch { Food = task.Item, Count = 1 });
+            Pieces.Pack(EntityManager, v, task.Item, 1); // Ofícios: a refeição de qualidade vai no farnel
             Finish(v);
         }
 
@@ -2305,7 +2308,8 @@ namespace Hearth.Village
                 if (c.Item == task.Item && c.Count > 0) SetCarried(v, c.Item, c.Count - 1);
             }
             VillagerNeeds needs = em.GetComponentData<VillagerNeeds>(v);
-            needs.Food = math.min(1f, needs.Food + ItemCatalog.FoodValue(task.Item));
+            // Ofícios: a refeição de qualidade sustenta mais (a melhor do estoque vai primeiro).
+            needs.Food = math.min(1f, needs.Food + ItemCatalog.FoodValue(task.Item) * CraftQualities.Effect(Pieces.Use(em, task.Block == 1 ? v : HomeOf(v), task.Item)));
             em.SetComponentData(v, needs);
             // Tastes: a favourite is a treat; a food they dislike just takes the meal's good thoughts away.
             Tastes tastes = em.GetComponentData<Tastes>(v);
@@ -2580,6 +2584,7 @@ namespace Hearth.Village
                 if (em.HasComponent<TradeExperience>(v)) em.SetComponentData(v, kept);
                 em.SetComponentData(v, villager);
                 em.SetComponentData(v, new ProfessionRequest());
+                WornChanged(v, default);
                 return returningTool;
             }
             if (!Available(v, tool, 1))
@@ -2700,7 +2705,17 @@ namespace Hearth.Village
             }
             if (Carried(v).Count == 0) SetCarried(v, oldTool, 1);
             else StockpileOps.Drop(EntityManager, oldTool, 1, EntityManager.GetComponentData<VillagerBody>(v).Feet);
+            WornChanged(v, default);
             return true;
+        }
+
+        /// <summary>Ofícios: o que ele usa mudou. As peças que ele não usa mais voltam ao assentamento;
+        /// a que passou a usar (put) vem de lá, a melhor que houver.</summary>
+        void WornChanged(Entity v, Item put)
+        {
+            EntityManager em = EntityManager;
+            foreach (Piece p in Pieces.Of(em, v)) Pieces.Unequip(em, v, p.Item);
+            if (put != default && CraftQualities.IsGear(put)) Pieces.Equip(em, v, put);
         }
 
         /// <summary>H4-1: buscar a relíquia, ir ao pedestal e expô-la.</summary>
@@ -2766,6 +2781,7 @@ namespace Hearth.Village
                     guard.IronSword = true;
                     em.SetComponentData(v, guard);
                     SetCarried(v, plain, 1);
+                    WornChanged(v, better);
                 }
                 Finish(v);
                 return;
@@ -2789,6 +2805,7 @@ namespace Hearth.Village
                 tools.IronPickaxe |= task.Item == Item.IronPickaxe;
                 tools.IronAxe |= task.Item == Item.IronAxe;
                 em.SetComponentData(v, tools);
+                WornChanged(v, task.Item);
                 Carrying held = Carried(v);
                 SetCarried(v, held.Item, held.Count - 1);
                 ColonyLog.Post(em, $"{owner.Name} agora trabalha com {ItemCatalog.Name(task.Item).ToLowerInvariant()}.", MessageKind.Villager, null, v);
@@ -2807,6 +2824,7 @@ namespace Hearth.Village
             Carrying c = Carried(v);
             SetCarried(v, c.Item, c.Count - 1);
             ReturnProfessionTool(v, previous);
+            if (Professions.Tool(villager.Profession, out Item newTool)) WornChanged(v, newTool);
             ColonyLog.Post(em, $"{villager.Name} agora é {Professions.Name(villager.Profession).ToLowerInvariant()}.", MessageKind.Villager, null, v);
             Finish(v);
         }
@@ -4721,6 +4739,9 @@ namespace Hearth.Village
                 if (em.GetComponentData<Villager>(v).Profession != r.Profession) { queue.RemoveAt(i); i--; CraftReleased(job.Order); continue; }
                 if (!CanUseStation(r.Station, em.GetComponentData<Villager>(v).Id))
                 { queue.RemoveAt(i--); CraftReleased(job.Order); continue; }
+                // Ofícios: o pedido reservado a outro artesão não é deste.
+                int reservedTo = em.GetComponentData<ProductionOrder>(job.Order).ArtisanId;
+                if (reservedTo != 0 && reservedTo != em.GetComponentData<Villager>(v).Id) { queue.RemoveAt(i--); CraftReleased(job.Order); continue; }
                 if (urgentOnly && !em.GetComponentData<ProductionOrder>(job.Order).Urgent) continue;
                 if (em.GetComponentData<ProductionOrder>(job.Order).Paused) continue; // held by the player: keeps its place
                 Entity station = r.Forged ? ForgedAnvil(v) : Station(r.Station, v);
@@ -4856,11 +4877,12 @@ namespace Hearth.Village
             if (c.Count > 0 && c.Item != r.Out)
                 StockpileOps.Drop(em, c.Item, c.Count, em.GetComponentData<VillagerBody>(v).Feet);
             int oldCount = c.Item == r.Out ? c.Count : 0;
-            // H4-2: o alquimista especialista tira uma dose a mais (e gastou um frasco a mais).
+            // H4-2: o alquimista Experiente tira uma dose a mais (e gastou um frasco a mais).
             int made = r.Alchemy ? math.max(1, math.min(Recipes.Doses(r, em.GetComponentData<Villager>(v).Experience), bag.NC)) : r.OutCount;
             float materialCost = (MarketExchange.Price(em, r.In1) * r.N1 + (r.N2 > 0 ? MarketExchange.Price(em, r.In2) * r.N2 : 0f)) / made;
             float unitCost = oldCount > 0 ? (c.UnitCost * oldCount + materialCost * made) / (oldCount + made) : materialCost;
             SetCarried(v, r.Out, oldCount + made, unitCost);
+            MakePieces(v, r, made); // Ofícios: a qualidade e a autoria de cada peça
             if (Qualities.Applies(r.Out))
             {
                 // Each piece comes out common or better, by the maker's skill.
@@ -4868,7 +4890,7 @@ namespace Hearth.Village
                 DynamicBuffer<FineGoods> fine = FineStock.Of(em);
                 for (int n = 0; n < r.OutCount; n++)
                 {
-                    int band = Professions.Level(maker.Experience) + (_craftPath ? 1 : 0) + VillagerTraits.QualityBands(maker); // the path of Ofício, the title
+                    int band = TradeLevels.Furniture(Professions.Level(maker.Experience)) + (_craftPath ? 1 : 0) + VillagerTraits.QualityBands(maker); // the path of Ofício, the title
                     Quality q = Qualities.Roll(math.min(2, band), _random.NextFloat());
                     if (q == Quality.Common) continue;
                     FineStock.Add(fine, r.Out, q);
@@ -4887,6 +4909,30 @@ namespace Hearth.Village
             GainExperience(v);
             ReleaseAll(v);
             Begin(v, new VillagerTask { Kind = TaskKind.Haul, Step = 2 }, "guardando " + ItemCatalog.Name(r.Out).ToLowerInvariant());
+        }
+
+        /// <summary>Ofícios (lote 1): cada peça feita sorteia a qualidade pelo nível de quem fez
+        /// (hash de quem, do dia e da contagem de peças dele: não mexe no sorteio de ninguém) e,
+        /// sendo notável, vira registro com a autoria no estoque do assentamento de quem fez.</summary>
+        void MakePieces(Entity v, in RecipeDef r, int made)
+        {
+            EntityManager em = EntityManager;
+            if (!CraftQualities.Applies(r)) return;
+            Villager maker = em.GetComponentData<Villager>(v);
+            Entity home = HomeOf(v);
+            if (home == Entity.Null) home = Settlements.Village(em);
+            int level = Professions.Level(maker.Experience);
+            int day = (int)(_now / WorldTime.DayLength) + 1;
+            int crafted = Deeds.Count(em, v, DeedKind.Crafted);
+            for (int n = 0; n < made; n++)
+            {
+                CraftQuality q = CraftQualities.Roll(level, CraftQualities.RollOf(maker.Id, day, crafted * 16 + n));
+                if (!CraftQualities.Notable(r.Out, q)) continue;
+                Piece piece = Pieces.Made(maker, r.Out, q);
+                Pieces.Add(em, home, piece);
+                if (q >= CraftQuality.Rare)
+                    ColonyLog.Post(em, $"{maker.Name} fez {Pieces.Describe(piece)}!", MessageKind.Work, null, v);
+            }
         }
 
         void CraftDone(Entity order, int recipe)
@@ -4972,6 +5018,21 @@ namespace Hearth.Village
                     em.SetComponentData(e, o);
                     continue;
                 }
+                // Ofícios: o pedido reservado espera o escolhido; se ele não pode mais, para com o motivo.
+                string unavailable = OrderArtisans.Unavailable(em, o, place, _places.Single);
+                if (unavailable != null)
+                {
+                    if (!o.ArtisanWarned)
+                    {
+                        o.ArtisanWarned = true;
+                        ColonyLog.Post(em, $"Pedido de {r.Name.ToLowerInvariant()} parado: {unavailable}.", MessageKind.Work);
+                    }
+                    o.Blocked = default;
+                    o.Blocked.CopyFromTruncated(unavailable);
+                    em.SetComponentData(e, o);
+                    continue;
+                }
+                o.ArtisanWarned = false;
                 string blocked = "";
                 Entity worker = Entity.Null;
                 int shortest = int.MaxValue;
@@ -4979,6 +5040,7 @@ namespace Hearth.Village
                 foreach (Entity v in villagers)
                 {
                     Villager villager = em.GetComponentData<Villager>(v);
+                    if (o.ArtisanId != 0 && villager.Id != o.ArtisanId) continue; // reservado: só ele
                     if (villager.IsTrader || villager.Retired || villager.Profession != r.Profession) continue;
                     if (!_places.Single && HomeOf(v) != place) continue;
                     if (Professions.Level(villager.Experience) < r.MinLevel) continue; // not skilled enough yet

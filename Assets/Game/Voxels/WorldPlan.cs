@@ -17,6 +17,8 @@ namespace Hearth.Voxels
         /// <summary>A neighbouring town of the near ring (found first) or the far one.</summary>
         NearTown = 5,
         FarTown = 6,
+        /// <summary>O deserto do mundo (garantias de 22/12): só clima e chão baixo, sem conteúdo próprio.</summary>
+        Desert = 7,
     }
 
     /// <summary>One place of the plan: a centre, a radius and what it is.</summary>
@@ -50,6 +52,7 @@ namespace Hearth.Voxels
         static readonly float[] s_massifRadius = { 120f, 160f, 190f };
         static readonly float[] s_forestRadius = { 130f, 170f, 210f };
         static readonly float[] s_volcanoRadius = { 110f, 130f, 150f };
+        static readonly float[] s_desertRadius = { 90f, 120f, 150f };
         static readonly float[] s_dragonTerritory = { 220f, 280f, 340f };
         static readonly float2[] s_middleRing = { new float2(480f, 640f), new float2(650f, 900f), new float2(800f, 1100f) };
         static readonly float2[] s_forestRing = { new float2(600f, 800f), new float2(900f, 1250f), new float2(1200f, 1650f) };
@@ -73,6 +76,7 @@ namespace Hearth.Voxels
             PlaceKind.FrozenMassif => s_massifRadius[I(size)],
             PlaceKind.AncientForest => s_forestRadius[I(size)],
             PlaceKind.Volcano => s_volcanoRadius[I(size)],
+            PlaceKind.Desert => s_desertRadius[I(size)],
             _ => TownRadius,
         };
 
@@ -97,6 +101,18 @@ namespace Hearth.Voxels
         /// <summary>A place's push is whole inside its radius and fades out by this many radii.</summary>
         public const float PushReach = 1.5f;
         public const int MaxAttempts = 8;
+        /// <summary>Plantas sorteadas numa tentativa até todos os lugares caberem.</summary>
+        public const int LayTries = 40;
+
+        // O conserto (garantias, 22/12): quando as tentativas se esgotam, a melhor é refeita e consertada.
+        /// <summary>Vezes que o relevo é consertado e a água corre de novo por cima dele.</summary>
+        public const int MendPasses = 3;
+        /// <summary>A terra que faltava fica tanto acima do mar.</summary>
+        public const float MendLand = 2f;
+        /// <summary>O pico do maciço: a altura no meio, quanto cai por bloco para fora, e a aspereza dele.</summary>
+        public const float MendPeak = 116f, MendPeakSlope = 0.4f, MendPeakRough = 6f;
+        /// <summary>O riacho do berço engrossa tanto por célula.</summary>
+        public const float MendRiverGrowth = 0.5f;
 
         // The check after erosion.
         /// <summary>Share of every place's disc that must be dry land.</summary>
@@ -114,6 +130,15 @@ namespace Hearth.Voxels
         public const float MassifTemperature = -0.5f;
         public const float ForestTemperature = 0.5f, ForestHumidity = 0.3f;
         public const float VolcanoTemperature = 0.2f, VolcanoHumidity = -0.3f;
+        /// <summary>O pântano nunca fica mais seco que isto no meio (o bioma pede 0,72), nem a floresta
+        /// ancestral (o musgo não nasce no deserto).</summary>
+        public const float SwampWet = 0.9f, ForestWet = 0.6f;
+        /// <summary>O deserto: pelo menos esta temperatura e no máximo esta umidade (o bioma pede acima de 0,45
+        /// e abaixo de 0,38). Onde o clima já é assim, o empurrão não muda nada.</summary>
+        public const float DesertTemperature = 0.62f, DesertHumidity = 0.24f;
+        /// <summary>O frio em volta do maciço: no máximo esta temperatura (o bioma pede abaixo de 0,24), inteiro
+        /// até tantos raios e sumindo até tantos, para sobrar encosta baixa de bioma Frio onde cabe um posto.</summary>
+        public const float ColdTemperature = 0.1f, ColdWhole = 1.25f, ColdReach = 1.6f;
 
         // Relief pushes, before erosion.
         /// <summary>The cradle's hills stay within this many blocks of its own height, which is the
@@ -132,6 +157,12 @@ namespace Hearth.Voxels
         public const float LeastDrop = 0.002f;
         /// <summary>The massif's range: its floor height and how far its ridges rise above it.</summary>
         public const float MassifBase = 70f, MassifRise = 55f;
+        /// <summary>Garantias (22/12): a serra do maciço é erguida para a crista mais alta dentro desta parte do
+        /// raio chegar inteira (a crista do ruído pode passar por fora do disco), no máximo tantas vezes.</summary>
+        public const float MassifCrestShare = 0.75f, MassifCrestMost = 4f;
+        /// <summary>O deserto fica baixo (sem rocha nua): o que passa de DesertHighest é amassado em
+        /// DesertHills, e nada desce de DesertLowest.</summary>
+        public const float DesertHighest = 34f, DesertHills = 10f, DesertLowest = WorldMap.SeaLevel + 6f;
 
         // Laying the places out.
         /// <summary>Kept clear of the world's land edges, in blocks.</summary>
@@ -144,6 +175,21 @@ namespace Hearth.Voxels
         public const int SectorAngles = 13, TownAngles = 72;
         /// <summary>Distances tried, this far apart.</summary>
         public const float DistanceStep = 16f;
+        /// <summary>O deserto: direções e distâncias tentadas em volta do berço, e as folgas (em raios dele) até o
+        /// berço e os lugares especiais, e (em blocos) até uma vila.</summary>
+        public const int DesertAngles = 60;
+        public const float DesertStep = 24f, DesertClear = 1.25f, DesertTownGap = 20f;
+        /// <summary>Sem espaço, o deserto encolhe até esta parte do raio e, por fim, entra no território do dragão
+        /// (nunca no anel de cinza).</summary>
+        public const float DesertSmallest = 0.8f;
+    }
+
+    /// <summary>Testes: quantas tentativas contam como falhas mesmo tendo passado (as 8 levam ao conserto), e a
+    /// planta sem empurrar o relevo (o conserto recebe um mundo quebrado de verdade). Só lido fora de Burst.</summary>
+    public static class WorldPlanTest
+    {
+        public static int FailTries;
+        public static bool NoPush;
     }
 
     /// <summary>
@@ -153,13 +199,17 @@ namespace Hearth.Voxels
     /// the gaps between them. The plan stamps nothing: it pushes the fields the generator already
     /// uses (relief before erosion, temperature and humidity), whole within each radius and fading
     /// out by 1.5 radii. After erosion it is checked (land, a river by the cradle, a way over land,
-    /// the massif and the swamp) and laid again with a sub-seed if it fails, up to 8 times.
+    /// the massif and the swamp), and the finished world counted against the table of guarantees
+    /// (WorldGuarantees); it is laid again with a sub-seed if it fails, up to 8 times, and then the
+    /// best try is mended.
     /// Test worlds (any width but the three sizes) have no plan.
     /// </summary>
     public static class WorldPlan
     {
         /// <summary>A check that failed (WorldMap.PlanFailures).</summary>
         public const int FailLand = 1, FailRiver = 2, FailPath = 4, FailMassif = 8, FailSwamp = 16, FailLayout = 32;
+        /// <summary>O mundo pronto não tem tudo o que a tabela de garantias pede (WorldGuarantees).</summary>
+        public const int FailGuarantee = 64;
 
         public static readonly PlaceKind[] Specials = { PlaceKind.Swamp, PlaceKind.FrozenMassif, PlaceKind.AncientForest, PlaceKind.Volcano };
 
@@ -262,6 +312,10 @@ namespace Hearth.Voxels
                 places.Add(town);
             }
 
+            // O deserto, no fim (não desloca ninguém): onde cabe e o clima já é mais perto de deserto.
+            if (PlaceDesert(out PlanPlace desert)) places.Add(desert);
+            else fitted = false;
+
             return new Layout { Places = places.ToArray(), SectorAngle = sectorAngle, Fitted = fitted };
 
             PlanPlace[] PlaceSpecials(int[] order, bool anyway)
@@ -354,6 +408,45 @@ namespace Hearth.Voxels
                 return false;
             }
 
+            bool PlaceDesert(out PlanPlace desert)
+            {
+                float2 seedOffset = TerrainGenerator.SeedOffset(seed);
+                float whole = WorldPlanRules.Radius(PlaceKind.Desert, size);
+                desert = default;
+                for (int pass = 0; pass < 4; pass++)
+                {
+                    float radius = (pass & 1) == 0 ? whole : whole * WorldPlanRules.DesertSmallest;
+                    float best = float.MaxValue;
+                    for (int j = 0; j < WorldPlanRules.DesertAngles; j++)
+                    for (float d = cradleRadius + radius * WorldPlanRules.DesertClear; d < extent.x; d += WorldPlanRules.DesertStep)
+                    {
+                        float2 c = cradle + Direction(townAngleOffset + j * 2f * math.PI / WorldPlanRules.DesertAngles) * d;
+                        if (!DesertFits(c, radius, pass >= 2)) continue;
+                        float cost = PlanPush.DesertCost(c, radius, seedOffset, coastSide, extent);
+                        if (cost >= best) continue;
+                        best = cost;
+                        desert = new PlanPlace { Centre = c, Radius = radius, Kind = PlaceKind.Desert, Sector = -1 };
+                    }
+                    if (best < float.MaxValue) return true;
+                }
+                return false;
+            }
+
+            bool DesertFits(float2 c, float radius, bool byTheDragon)
+            {
+                if (!InLand(c, radius, coastSide, extent)) return false;
+                foreach (PlanPlace q in places)
+                {
+                    float least = q.IsTown ? q.Radius + radius + WorldPlanRules.DesertTownGap
+                        : q.Kind == PlaceKind.Volcano ? (byTheDragon ? q.Radius + VolcanoRules.AshRing : q.Territory) + radius
+                        : q.Radius + radius * WorldPlanRules.DesertClear;
+                    // O frio do maciço passa do raio dele.
+                    if (q.Kind == PlaceKind.FrozenMassif) least = math.max(least, q.Radius * WorldPlanRules.ColdWhole + radius);
+                    if (math.distance(c, q.Centre) < least) return false;
+                }
+                return true;
+            }
+
             bool TownFits(float2 c, float radius)
             {
                 if (!InLand(c, radius, coastSide, extent)) return false;
@@ -436,6 +529,18 @@ namespace Hearth.Voxels
             return math.distance(p, cradle.Centre) <= cradle.Radius;
         }
 
+        /// <summary>Os lugares do mundo numa linha, para quem escolhe onde começar (sem dizer onde ficam).</summary>
+        public static string Summary(in NativeArray<PlanPlace> plan)
+        {
+            var names = new List<string>();
+            int towns = 0;
+            for (int i = 0; plan.IsCreated && i < plan.Length; i++)
+                if (plan[i].IsTown) towns++;
+                else if (plan[i].Kind != PlaceKind.Cradle) names.Add(Name(plan[i].Kind));
+            if (towns > 0) names.Add($"{towns} vilas");
+            return names.Count == 0 ? null : string.Join(" · ", names);
+        }
+
         public static string Name(PlaceKind kind) => kind switch
         {
             PlaceKind.Cradle => "Berço",
@@ -443,6 +548,7 @@ namespace Hearth.Voxels
             PlaceKind.FrozenMassif => "Maciço gelado",
             PlaceKind.AncientForest => "Floresta ancestral",
             PlaceKind.Volcano => "Vulcão",
+            PlaceKind.Desert => "Deserto",
             PlaceKind.NearTown => "Vila (perto)",
             _ => "Vila (longe)",
         };
@@ -458,7 +564,7 @@ namespace Hearth.Voxels
             1f - math.smoothstep(radius, radius * WorldPlanRules.PushReach, distance);
 
         /// <summary>The place whose push holds at a point: of those reaching it, the one with the
-        /// nearest centre (towns push nothing); -1 for none.</summary>
+        /// nearest centre (towns push nothing; the desert has its own push, below); -1 for none.</summary>
         public static int PushingAt(float2 p, in NativeArray<PlanPlace> plan, out float weight)
         {
             int best = -1;
@@ -467,7 +573,7 @@ namespace Hearth.Voxels
             for (int i = 0; i < plan.Length; i++)
             {
                 PlanPlace q = plan[i];
-                if (q.IsTown) continue;
+                if (q.IsTown || q.Kind == PlaceKind.Desert) continue;
                 float d = math.distance(p, q.Centre);
                 if (d >= q.Radius * WorldPlanRules.PushReach || d >= nearest) continue;
                 nearest = d;
@@ -477,14 +583,69 @@ namespace Hearth.Voxels
             return best;
         }
 
+        /// <summary>A crista da serra do maciço num ponto (0..1).</summary>
+        static float Ridge(float2 p, float2 seedOffset)
+        {
+            float2 warp = new float2(noise.snoise(p * 0.004f + seedOffset * 2.9f + 3.1f), noise.snoise(p * 0.004f + seedOffset * 3.3f + 8.7f)) * 30f;
+            float ridge = 1f - math.abs(noise.snoise((p + warp) * 0.0034f + seedOffset * 1.53f + 23.9f));
+            return math.pow(math.saturate(ridge), 1.4f);
+        }
+
+        /// <summary>Quanto a serra é multiplicada para a crista mais alta de dentro do maciço chegar a 1.</summary>
+        public static float MassifCrest(in PlanPlace massif, float2 seedOffset)
+        {
+            float most = 0f, r = massif.Radius * WorldPlanRules.MassifCrestShare;
+            for (float z = -r; z <= r; z += WorldMap.CellSize)
+            for (float x = -r; x <= r; x += WorldMap.CellSize)
+                if (x * x + z * z <= r * r) most = math.max(most, Ridge(massif.Centre + new float2(x, z), seedOffset));
+            return math.clamp(1f / math.max(most, 0.01f), 1f, WorldPlanRules.MassifCrestMost);
+        }
+
+        /// <summary>Quanto do deserto chega a um ponto: o peso dele, menos o que outro lugar já empurra ali.</summary>
+        static float DesertWeight(float2 p, in NativeArray<PlanPlace> plan, float taken)
+        {
+            for (int i = 0; i < plan.Length; i++)
+                if (plan[i].Kind == PlaceKind.Desert) return Weight(math.distance(p, plan[i].Centre), plan[i].Radius) * (1f - math.saturate(taken));
+            return 0f;
+        }
+
+        /// <summary>O quanto o clima e o chão de um lugar estão longe de um deserto (0: já é um).</summary>
+        public static float DesertCost(float2 c, float radius, float2 seedOffset, int coastSide, float2 extent)
+        {
+            float cost = 0f;
+            for (int i = 0; i < 5; i++)
+            {
+                float2 p = c + (i == 0 ? float2.zero : i == 1 ? new float2(1f, 0f) : i == 2 ? new float2(-1f, 0f) : i == 3 ? new float2(0f, 1f) : new float2(0f, -1f)) * radius * 0.6f;
+                float h = BuildWorldMapJob.MacroHeight(p, extent, coastSide, seedOffset);
+                TerrainGenerator.Climate(p, math.max(0f, h), seedOffset, out float temperature, out float humidity);
+                cost += math.max(0f, WorldPlanRules.DesertTemperature - temperature) + math.max(0f, humidity - WorldPlanRules.DesertHumidity)
+                        + math.max(0f, h - WorldPlanRules.DesertHighest) * 0.01f;
+            }
+            return cost;
+        }
+
+        /// <summary>
+        /// The relief's push at a point (before erosion): the places' own, then the desert's (kept low,
+        /// with no bare rock).
+        /// </summary>
+        public static float PushRelief(float2 p, float h, in NativeArray<PlanPlace> plan, float2 seedOffset, float cradleAnchor, float forestAnchor, float massifCrest)
+        {
+            float pushed = PushPlaces(p, h, plan, seedOffset, cradleAnchor, forestAnchor, massifCrest, out float taken);
+            float dry = DesertWeight(p, plan, taken);
+            if (dry <= 0f) return pushed;
+            float low = pushed <= WorldPlanRules.DesertHighest ? pushed
+                : WorldPlanRules.DesertHighest + WorldPlanRules.DesertHills * math.tanh((pushed - WorldPlanRules.DesertHighest) / WorldPlanRules.DesertHills);
+            return math.lerp(pushed, math.max(low, WorldPlanRules.DesertLowest), dry);
+        }
+
         /// <summary>
         /// The relief's push at a point (before erosion): the cradle and the ancient forest pressed
         /// into low hills round their own height (no walls), the swamp flattened just above the sea,
         /// the massif lifted into a range. The volcano's cone is not this push (H4-6, after erosion).
         /// </summary>
-        public static float PushRelief(float2 p, float h, in NativeArray<PlanPlace> plan, float2 seedOffset, float cradleAnchor, float forestAnchor)
+        static float PushPlaces(float2 p, float h, in NativeArray<PlanPlace> plan, float2 seedOffset, float cradleAnchor, float forestAnchor, float massifCrest, out float w)
         {
-            int at = PushingAt(p, plan, out float w);
+            int at = PushingAt(p, plan, out w);
             if (at < 0 || w <= 0f) return h;
             switch (plan[at].Kind)
             {
@@ -503,9 +664,7 @@ namespace Hearth.Voxels
                 }
                 case PlaceKind.FrozenMassif:
                 {
-                    float2 warp = new float2(noise.snoise(p * 0.004f + seedOffset * 2.9f + 3.1f), noise.snoise(p * 0.004f + seedOffset * 3.3f + 8.7f)) * 30f;
-                    float ridge = 1f - math.abs(noise.snoise((p + warp) * 0.0034f + seedOffset * 1.53f + 23.9f));
-                    float range = WorldPlanRules.MassifBase + WorldPlanRules.MassifRise * math.pow(math.saturate(ridge), 1.4f);
+                    float range = WorldPlanRules.MassifBase + WorldPlanRules.MassifRise * math.min(1f, Ridge(p, seedOffset) * massifCrest);
                     return math.max(h, math.lerp(h, range, w));
                 }
                 default:
@@ -527,6 +686,19 @@ namespace Hearth.Voxels
                 return;
             }
             int at = PushingAt(p, plan, out float w);
+            // As garantias (22/12): o deserto, e o frio do maciço até a encosta baixa dele.
+            float dry = DesertWeight(p, plan, w);
+            if (dry > 0f)
+            {
+                temperature = math.lerp(temperature, math.max(temperature, WorldPlanRules.DesertTemperature), dry);
+                humidity = math.lerp(humidity, math.min(humidity, WorldPlanRules.DesertHumidity), dry);
+            }
+            for (int i = 0; i < plan.Length; i++)
+            {
+                if (plan[i].Kind != PlaceKind.FrozenMassif) continue;
+                float cold = 1f - math.smoothstep(plan[i].Radius * WorldPlanRules.ColdWhole, plan[i].Radius * WorldPlanRules.ColdReach, math.distance(p, plan[i].Centre));
+                if (cold > 0f) temperature = math.lerp(temperature, math.min(temperature, WorldPlanRules.ColdTemperature), cold);
+            }
             if (at < 0 || w <= 0f) return;
             switch (plan[at].Kind)
             {
@@ -535,14 +707,14 @@ namespace Hearth.Voxels
                     humidity = math.lerp(humidity, WorldPlanRules.CradleHumidity, w);
                     break;
                 case PlaceKind.Swamp:
-                    humidity += WorldPlanRules.SwampHumidity * w;
+                    humidity = math.max(humidity + WorldPlanRules.SwampHumidity * w, math.lerp(humidity, WorldPlanRules.SwampWet, w));
                     break;
                 case PlaceKind.FrozenMassif:
                     temperature += WorldPlanRules.MassifTemperature * w;
                     break;
                 case PlaceKind.AncientForest:
                     temperature = math.lerp(temperature, WorldPlanRules.ForestTemperature, w);
-                    humidity += WorldPlanRules.ForestHumidity * w;
+                    humidity = math.max(humidity + WorldPlanRules.ForestHumidity * w, math.lerp(humidity, WorldPlanRules.ForestWet, w));
                     break;
                 case PlaceKind.Volcano:
                     temperature += WorldPlanRules.VolcanoTemperature * w;

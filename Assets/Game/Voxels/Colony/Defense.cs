@@ -1602,7 +1602,7 @@ namespace Hearth.Village
                     float d = math.distance(f.at, r.Position);
                     if (!_rangedFighter[fi] && d <= Combat.HoldReach && !presses) engaged = true; // held by the guard coming at it
                     if (_aim[fi] != index) continue;
-                    r.Health -= Combat.Hit(Combat.AttackOf(em, f.v, f.p, _better[fi]) + VillagerTraits.OrcAttack(em.GetComponentData<Villager>(f.v)) + Alchemy.AttackBonus(em, f.v, living: true), War.RaiderDefense(em, e, r.Kind)) * dt;
+                    r.Health -= Combat.Hit(Combat.AttackOf(em, f.v, f.p, _better[fi]) * Pieces.GearFactor(em, f.v, weapon: true) + VillagerTraits.OrcAttack(em.GetComponentData<Villager>(f.v)) + Alchemy.AttackBonus(em, f.v, living: true), War.RaiderDefense(em, e, r.Kind)) * dt;
                     if (!Professions.Fights(f.p) && Militia.Fights(em, f.v)) Militia.Practise(em, f.v, dt, Settlements.HomeOf(em, f.v)); // H2-6: aprende como guarda
                     r.StruckBy = f.v;
                     hurt = true;
@@ -1615,7 +1615,7 @@ namespace Hearth.Village
                     engaged = true; // a fighter on it in melee: it stands and fights
                     VillagerNeeds n = em.GetComponentData<VillagerNeeds>(f.v);
                     Villager fv = em.GetComponentData<Villager>(f.v);
-                    n.Health -= Combat.WoundRate(War.RaiderAttack(em, e, r.Kind), Druids.DefenseOf(em, f.v, f.p, f.gear) + VillagerTraits.DefenseBonus(fv) + Alchemy.DefenseBonus(em, f.v), fv.Stats.MaxHealth) / Druids.HealthFactor(em, f.v) * dt;
+                    n.Health -= Combat.WoundRate(War.RaiderAttack(em, e, r.Kind), Druids.DefenseOf(em, f.v, f.p, f.gear) * Pieces.GearFactor(em, f.v, weapon: false) + VillagerTraits.DefenseBonus(fv) + Alchemy.DefenseBonus(em, f.v), fv.Stats.MaxHealth) / Druids.HealthFactor(em, f.v) * dt;
                     if (n.Health <= 0.1f) { n.Health = 0.1f; em.SetComponentData(f.v, n); Defense.KnockDown(em, f.v, now); }
                     else em.SetComponentData(f.v, n);
                 }
@@ -1643,6 +1643,7 @@ namespace Hearth.Village
                 {
                     // Too hurt to hold on to what it stole: it drops it and runs.
                     StockpileOps.Drop(em, r.Loot, r.LootCount, r.Feet);
+                    Pieces.Recovered(em, r.Loot, r.LootCount, Settlements.Of(em, (float3)r.Feet)); // Ofícios: a peça cai com o saque
                     r.LootCount = 0;
                 }
 
@@ -1727,6 +1728,7 @@ namespace Hearth.Village
                         ColonyLog.Post(em, $"{(em.HasComponent<NeighbourSoldier>(e) ? "Um soldado inimigo" : "Um orc")} fugiu com {r.LootCount} {ItemCatalog.Name(r.Loot).ToLowerInvariant()}.", MessageKind.Danger);
                     if (r.Carrying != Entity.Null && em.Exists(r.Carrying)) TakenToTheCamp(r.Carrying, now);
                     em.DestroyEntity(e);
+                    if (r.LootCount > 0) Pieces.OrcsGone(em); // Ofícios: a peça some com quem fugiu do mapa
                     continue;
                 }
                 em.SetComponentData(e, r);
@@ -1932,7 +1934,11 @@ namespace Hearth.Village
         {
             EntityManager em = EntityManager;
             int3 at = r.Feet;
-            if (r.LootCount > 0) StockpileOps.Drop(em, r.Loot, r.LootCount, at);
+            if (r.LootCount > 0)
+            {
+                StockpileOps.Drop(em, r.Loot, r.LootCount, at);
+                Pieces.Recovered(em, r.Loot, r.LootCount, Settlements.Of(em, (float3)at)); // Ofícios: a peça cai com o saque
+            }
             Deeds.Add(em, r.StruckBy, DeedKind.Beaten);
             AncientForests.FoeKilled(em, r.Position); // H4-5: orc morto dentro da floresta, +3
             if (r.Carrying != Entity.Null && em.Exists(r.Carrying))
@@ -2232,6 +2238,7 @@ namespace Hearth.Village
                 int took = StockpileOps.Withdraw(slots, item, soldier ? OutpostRules.StackSize : r.Kind == RaiderKind.Chief ? 10 : 6);
                 r.Loot = item;
                 r.LootCount = took; // the stock's total is recounted from the piles
+                Pieces.Stolen(em, Settlements.Of(em, (float3)em.GetComponentData<Stockpile>(pile).Min), item, took); // Ofícios: a peça vai com o saque
             }
             r.State = RaiderState.Flee;
             r.HasPath = false;

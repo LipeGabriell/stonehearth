@@ -160,6 +160,14 @@ namespace Hearth.Client
                 _ui.ShowLoading($"Gerando o mundo: {WorldMap.Stages[stages.Current]} ({stages.Current + 1} de {WorldMap.Stages.Length})");
                 yield return null;
             }
+            if (made[0].PlanFailures != 0)
+            {
+                // Garantias (22/12): um mundo incompleto nunca chega ao jogador.
+                string lacks = WorldGuarantees.Describe(made[0], TerrainGenerator.SeedOffset(config.Seed));
+                made[0].Dispose();
+                _ui.ShowLoading($"A semente {seed} não fecha um mundo completo ({lacks}). Escolha outra.", ReturnToMenu);
+                yield break;
+            }
             VoxelWorldBootstrap.CreateWorld(em, config, made[0]);
             TerrainContext ctx = VoxelWorldBootstrap.TerrainContextOf(em);
             KeepCameraInWorld(config);
@@ -199,7 +207,7 @@ namespace Hearth.Client
                     map.SetView(view);
                     return DescribeRegion(config, ctx, view);
                 },
-                () => go = true, () => leave = true);
+                () => go = true, () => leave = true, WorldPlan.Summary(ctx.Map.Plan));
             while (!go && !leave)
             {
                 map.Refresh();

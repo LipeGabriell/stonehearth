@@ -93,7 +93,7 @@ namespace Hearth.Village
         public const float CalmSeconds = 60f, PowerReach = 6f, CastSeconds = 2f;
         public const float HealLandRadius = 6f, HealLandDays = 5f;
         /// <summary>Fora das formas, cura como um curandeiro de nível 2 (experiência).</summary>
-        public const int HealerLevelXp = Professions.ExpertAt;
+        public const int HealerLevelXp = TradeLevels.ExperiencedAt;
         public const float AutoGrowAbove = 80f;
         /// <summary>O bosque do druida: a pedra de pé com tantas árvores vivas a tantos blocos, uma delas a muda ancestral crescida.</summary>
         public const int GroveTrees = 6;
@@ -127,6 +127,8 @@ namespace Hearth.Village
         public bool SaplingGiven;
         public double NextSapling;
         public int WhiteDeer, Boars, BoarsOrigin, GuardiansOrigin;
+        /// <summary>O bicho do espírito desta floresta (SpiritKindOf), posto com os números de partida.</summary>
+        public ForestSpiritKind Spirit;
         public double NextGuardian, NextBoar;
         /// <summary>Villager.Id do Druida (0: nenhum) e a partir de quando outro pode surgir.</summary>
         public int DruidId;
@@ -237,6 +239,10 @@ namespace Hearth.Village
     /// <summary>O espírito, os guardiões com corpo: só onde o terreno está carregado.</summary>
     public enum ForestCreatureKind : byte { Guardian, Spirit }
 
+    /// <summary>O bicho que o espírito da floresta é (arte H4 aprovada): próprio de cada floresta e o
+    /// mesmo para sempre. Só a aparência; nenhuma regra muda com ele.</summary>
+    public enum ForestSpiritKind : byte { Deer, Bear, Wolf }
+
     public struct ForestCreature : IComponentData
     {
         public ForestCreatureKind Kind;
@@ -271,6 +277,25 @@ namespace Hearth.Village
         }
 
         public static bool Exists(EntityManager em) => AncientGrove.Any(Map(em));
+
+        /// <summary>O bicho do espírito de uma floresta: um hash da semente do mundo e do lugar da
+        /// floresta (centro e raio). Não sorteia nada (a sequência dos outros sorteios não muda) e o
+        /// mesmo mundo dá sempre o mesmo espírito.</summary>
+        public static ForestSpiritKind SpiritKindOf(ulong seed, float2 centre, float radius)
+        {
+            uint h = math.hash(new uint4((uint)seed, (uint)(seed >> 32), math.asuint(centre.x), math.asuint(centre.y)) ^ new uint4(math.asuint(radius), 0x5350u, 0x49u, 0x52u));
+            return (ForestSpiritKind)(h % 3u);
+        }
+
+        /// <summary>O bicho do espírito desta floresta: o guardado, ou (antes dos números de partida) o da semente.</summary>
+        public static ForestSpiritKind SpiritKind(EntityManager em)
+        {
+            ForestState s = Of(em);
+            if (s.Placed) return s.Spirit;
+            using var q = em.CreateEntityQuery(typeof(VoxelWorldConfig));
+            WorldMap map = Map(em);
+            return q.IsEmpty || !AncientGrove.Any(map) ? ForestSpiritKind.Deer : SpiritKindOf(q.GetSingleton<VoxelWorldConfig>().Seed, map.Forest.Centre, map.Forest.Radius);
+        }
 
         public static bool Inside(EntityManager em, float3 at) => Map(em).Forest.Contains(at.xz);
 
@@ -330,6 +355,8 @@ namespace Hearth.Village
             Entity colony = Colony.Ensure(em);
             uint h = math.hash(new float3(map.Forest.Centre, map.Forest.Radius));
             s.Placed = true;
+            using (var config = em.CreateEntityQuery(typeof(VoxelWorldConfig)))
+                s.Spirit = SpiritKindOf(config.GetSingleton<VoxelWorldConfig>().Seed, map.Forest.Centre, map.Forest.Radius);
             s.GuardiansOrigin = ForestRules.GuardiansMin + (int)(h % (uint)(ForestRules.GuardiansMax - ForestRules.GuardiansMin + 1));
             s.WhiteDeer = ForestRules.WhiteDeerMin + (int)((h >> 8) % (uint)(ForestRules.WhiteDeerMax - ForestRules.WhiteDeerMin + 1));
             s.Boars = s.BoarsOrigin = ForestRules.BoarsMin + (int)((h >> 16) % (uint)(ForestRules.BoarsMax - ForestRules.BoarsMin + 1));
@@ -704,7 +731,7 @@ namespace Hearth.Village
         [System.Serializable] public class CellSave { public int x, y, z; public double at; public float days; public int stage; public bool standing; }
 
         public bool placed;
-        public int favor, lastDay, plantDay, plantedToday, offerDay, branchMisses, whiteDeer, boars, boarsOrigin, guardiansOrigin, druidId, riteId, riteFood, lavaDay, mood, taught;
+        public int favor, lastDay, plantDay, plantedToday, offerDay, branchMisses, whiteDeer, boars, boarsOrigin, guardiansOrigin, druidId, riteId, riteFood, lavaDay, mood, taught, spirit;
         public bool known, found, pactGuard, pactBranches, saplingGiven, heartKilled;
         public double branchesDue, nextSapling, nextGuardian, nextBoar, druidAgainFrom, riteStart, riteRetryFrom;
         public List<TreeSave> trees = new List<TreeSave>();
@@ -726,7 +753,7 @@ namespace Hearth.Village
                 save.whiteDeer = s.WhiteDeer; save.boars = s.Boars; save.boarsOrigin = s.BoarsOrigin; save.guardiansOrigin = s.GuardiansOrigin;
                 save.nextGuardian = s.NextGuardian; save.nextBoar = s.NextBoar; save.druidId = s.DruidId; save.druidAgainFrom = s.DruidAgainFrom;
                 save.riteId = s.RiteId; save.riteStart = s.RiteStart; save.riteRetryFrom = s.RiteRetryFrom; save.riteFood = s.RiteFood;
-                save.lavaDay = s.LavaDay; save.heartKilled = s.HeartKilled;
+                save.lavaDay = s.LavaDay; save.heartKilled = s.HeartKilled; save.spirit = (int)s.Spirit;
             }
             if (em.HasBuffer<AncientTreeState>(colony))
                 foreach (AncientTreeState t in em.GetBuffer<AncientTreeState>(colony)) save.trees.Add(new TreeSave { tree = t.Tree, felled = t.Felled, lastSap = t.LastSap });
@@ -774,7 +801,7 @@ namespace Hearth.Village
                     WhiteDeer = save.whiteDeer, Boars = save.boars, BoarsOrigin = save.boarsOrigin, GuardiansOrigin = save.guardiansOrigin,
                     NextGuardian = save.nextGuardian, NextBoar = save.nextBoar, DruidId = save.druidId, DruidAgainFrom = save.druidAgainFrom,
                     RiteId = save.riteId, RiteStart = save.riteStart, RiteRetryFrom = save.riteRetryFrom, RiteFood = save.riteFood,
-                    LavaDay = save.lavaDay, HeartKilled = save.heartKilled,
+                    LavaDay = save.lavaDay, HeartKilled = save.heartKilled, Spirit = (ForestSpiritKind)save.spirit,
                 });
             DynamicBuffer<AncientTreeState> trees = em.AddBuffer<AncientTreeState>(colony);
             foreach (TreeSave t in save.trees) trees.Add(new AncientTreeState { Tree = t.tree, Felled = t.felled, LastSap = t.lastSap });

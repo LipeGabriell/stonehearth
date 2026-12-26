@@ -314,20 +314,22 @@ namespace Hearth.Client
             if (villager.Profession is Profession.Guard or Profession.Archer && Professions.Tool(villager.Profession, out Item plainWeapon))
             {
                 Professions.BetterWeapon(villager.Profession, int.MaxValue, out Item betterWeapon);
-                chips.Add(Cozy.Txt(ItemCatalog.Name(villager.IronSword ? betterWeapon : plainWeapon), 12f, Cozy.Creme));
+                Label weapon = Cozy.Txt(ItemCatalog.Name(villager.IronSword ? betterWeapon : plainWeapon), 12f, Cozy.Creme);
+                weapon.tooltip = PiecesNote(em, v, villager.IronSword ? betterWeapon : plainWeapon).TrimStart('\n'); // Ofícios
+                chips.Add(weapon);
             }
             who.Add(chips);
             // Experience in the trade, to the next level.
             int xp = villager.Experience;
             int lvl = Professions.Level(xp);
-            int next = lvl == 0 ? Professions.ExperiencedAt : lvl == 1 ? Professions.ExpertAt : 0;
+            int next = TradeLevels.Next(xp);
             var xpRow = Cozy.Row(0);
             xpRow.style.marginBottom = 0;
             VisualElement bar = Cozy.Meter(next > 0 ? xp / (float)next : 1f, Cozy.Broto, 10f);
             bar.style.marginRight = 10;
             xpRow.Add(bar);
             xpRow.Add(Cozy.Txt(next > 0 ? $"{xp}/{next} xp" : $"{xp} xp", 12f, Cozy.CremeSuave));
-            xpRow.tooltip = next > 0 ? $"Faltam {next - xp} XP em {Professions.Name(villager.Profession).ToLowerInvariant()} para chegar a {(lvl == 0 ? "experiente" : "especialista")}."
+            xpRow.tooltip = next > 0 ? $"Faltam {next - xp} XP em {Professions.Name(villager.Profession).ToLowerInvariant()} para chegar a {TradeLevels.Name(lvl + 1)}."
                                      : $"Nível máximo de experiência em {Professions.Name(villager.Profession).ToLowerInvariant()}.";
             who.Add(xpRow);
 

@@ -118,8 +118,34 @@ namespace Hearth.Village
                     Far = place.Kind == PlaceKind.FarTown,
                 });
             }
+            KeepHerders(towns, ctx);
             return towns;
         }
+
+        /// <summary>Garantias (22/12): todo mundo tem uma vila de pastores (dela vem o gado). Se o terreno não deu
+        /// nenhuma, vira de pastores a que repete o tipo de outra ou, sem repetida, a que menos combina com o seu.</summary>
+        static void KeepHerders(List<Planned> towns, in TerrainContext ctx)
+        {
+            int pick = -1;
+            float least = float.MaxValue;
+            for (int i = 0; i < towns.Count; i++)
+            {
+                if (towns[i].Kind == TownKind.Herders) return;
+                bool twice = false;
+                for (int j = 0; j < towns.Count; j++) twice |= j != i && towns[j].Kind == towns[i].Kind;
+                float fit = (twice ? 0f : UniqueKind) + Scores((float2)towns[i].Location, ctx)[(int)towns[i].Kind];
+                if (fit >= least) continue;
+                least = fit;
+                pick = i;
+            }
+            if (pick < 0) return;
+            Planned town = towns[pick];
+            town.Kind = TownKind.Herders;
+            towns[pick] = town;
+        }
+
+        /// <summary>Quanto pesa uma vila ser a única do tipo dela (mais que qualquer nota de terreno).</summary>
+        const float UniqueKind = 100f;
 
         /// <summary>The kind of a town standing here, given the kinds already taken.</summary>
         public static TownKind Choose(float2 at, in TerrainContext ctx, ICollection<TownKind> taken)

@@ -500,7 +500,7 @@ namespace Hearth.Voxels.Tests
             rim.Stock(Item.IronOre, 2);
             Entity smith = rim.Villager(new int3(30, Floor, 26), Profession.Smith);
             Villager s = em.GetComponentData<Villager>(smith);
-            s.Experience = Professions.ExperiencedAt;
+            s.Experience = TradeLevels.PractitionerAt;
             em.SetComponentData(smith, s);
             em.AddComponentData(smith, new Equipment { Suit = true });
             Entity order = ProductionApi.AddOrder(em, bar, OrderMode.Once, 1);

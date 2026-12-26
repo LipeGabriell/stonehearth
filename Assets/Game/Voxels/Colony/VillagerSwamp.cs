@@ -60,14 +60,17 @@ namespace Hearth.Village
                 m.Value = math.clamp(m.Value + Swamps.PerHour(true, gear.Mask, gear.ScaleVest) * (float)hours, 0f, SwampRules.MiasmaMax);
                 if (gear.Mask)
                 {
+                    bool worn = false;
                     gear.MaskLeft -= (float)(hours / 24.0);
                     if (gear.MaskLeft <= 0f)
                     {
                         gear.Mask = false;
                         gear.MaskLeft = 0f;
+                        worn = true;
                         ColonyLog.Post(em, $"A máscara de ervas de {em.GetComponentData<Villager>(v).Name} se gastou.", MessageKind.Villager, null, v);
                     }
                     em.SetComponentData(v, gear);
+                    if (worn) Pieces.Trim(em, v, Item.HerbMask); // Ofícios: a máscara gasta sai com o registro
                 }
             }
             else if (!fresh) m.Value = math.max(0f, m.Value + SwampRules.MiasmaOutside * (float)hours);
@@ -445,6 +448,7 @@ namespace Hearth.Village
             if (!Work(v, ref task, task.Target)) return;
             if (UseCarriedDose(v, Item.RepellentIncense))
             {
+                Pieces.Spent(em, v, Item.RepellentIncense); // Ofícios
                 Incense.Light(em, task.Entity, _now);
                 StockpileOps.Drop(em, Item.Flask, 1, em.GetComponentData<VillagerBody>(v).Feet);
             }

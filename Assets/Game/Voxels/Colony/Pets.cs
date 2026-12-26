@@ -87,7 +87,7 @@ namespace Hearth.Village
                 Id = PetSpeciesId.Wolf, Name = "lobo", OneOf = "um lobo", On = true, From = WildAnimalKind.Wolf, AnyVariant = true,
                 Food = PetFood.Meat, EatEveryDays = 1, Speed = 3f, Gap = 2f,
                 PlayMood = PetRules.PlayMood, SleepBonus = 0.10f, MourningCutDays = 1f,
-                AdoptSeconds = 6f, AdoptChance = 1f, AdoptTries = 1, Adopter = PetAdopter.Trapper, AdopterLevel = 2, PerOwner = 3,
+                AdoptSeconds = 6f, AdoptChance = 1f, AdoptTries = 1, Adopter = PetAdopter.Trapper, AdopterLevel = TradeLevels.Experienced, PerOwner = 3,
                 Fights = true, JoinsHunt = true, EatsKill = true, Art = "wolf",
             },
             new PetSpecies
@@ -319,7 +319,7 @@ namespace Hearth.Village
             if (s.Adopter == PetAdopter.Trapper)
             {
                 if (who.Profession != Profession.Trapper) return $"Só um Caçador pode adotar {s.OneOf}.";
-                if (Professions.Level(who.Experience) < s.AdopterLevel) return "O Caçador precisa ser especialista.";
+                if (Professions.Level(who.Experience) < s.AdopterLevel) return $"O Caçador precisa ser {TradeLevels.Name(s.AdopterLevel)}.";
             }
             int have = Count(em, who.Id, species);
             if (have >= s.PerOwner) return s.PerOwner == 1 ? $"{who.Name} já tem um mascote." : $"{who.Name} já tem {s.PerOwner} mascotes, o máximo.";

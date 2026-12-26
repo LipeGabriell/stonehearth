@@ -106,7 +106,7 @@ namespace Hearth.Client
                 $"Arraste uma caixa: os mineradores escavam (rocha dá 1 pedra a cada {BuildCredit.RockPerStone} blocos).", KeyBindings.Label(GameAction.Mine)));
             strip.Add(StripGap());
             strip.Add(StripTool("Plantar", Cozy.Icon("icons/sapling", Color.white, 24f), now == Tool.PlantTree, () => PickHarvest(Tool.PlantTree),
-                "Clique no chão: um fazendeiro experiente planta uma muda do estoque."));
+                "Clique no chão: um fazendeiro praticante planta uma muda do estoque."));
             panel.Add(strip);
 
             string tip = now switch

@@ -228,7 +228,7 @@ namespace Hearth.Village
         {
             Villager villager = em.GetComponentData<Villager>(v);
             if (villager.Profession == Profession.Worker || Has(villager, VillagerMark.Master)) return;
-            if (Professions.Level(villager.Experience) >= Professions.Level(Professions.ExpertAt)) Give(em, v, VillagerMark.Master);
+            if (Professions.Level(villager.Experience) >= TradeLevels.SeniorLevel) Give(em, v, VillagerMark.Master);
         }
     }
 }

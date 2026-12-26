@@ -46,6 +46,8 @@ namespace Hearth.Village
         float _dt;
         float _dayFraction;
         double _now;
+        /// <summary>Ofícios: o dia da última conferência das peças notáveis.</summary>
+        int _piecesDay;
         int _mayorId;
         bool _festival, _cozyPath, _craftPath, _storm, _snowing, _raining, _anyKnockedOut, _raid, _anyAway, _anyCaptive;
         DefenseRules _defense;
@@ -181,6 +183,12 @@ namespace Hearth.Village
             _mayorId = Mayors.MayorId(EntityManager);
             CityFrame(); // H3-1
             GovernFrame(); // H3-3
+            if (_time.Day != _piecesDay)
+            {
+                // Ofícios: na virada do dia, registro de peça sem unidade que o sustente sai.
+                if (_piecesDay > 0) Pieces.Reconcile(em);
+                _piecesDay = _time.Day;
+            }
             _surfaceReveals = 0;
             _storm = WeatherSystem.IsHeavy(EntityManager);
             _snowing = WeatherSystem.KindNow(EntityManager) is WeatherKind.Snow or WeatherKind.Blizzard;
@@ -510,6 +518,8 @@ namespace Hearth.Village
                 * Swamps.WorkFactor(EntityManager, v); // H4-4: enjoado (Miasma 50 a 99), 20% mais lento
             float cold = EntityManager.HasComponent<Illness>(v) && EntityManager.GetComponentData<Illness>(v).Kind == IllnessKind.Cold ? Colds.WorkFactor : 1f;
             float decree = Governance.WorkFactor(EntityManager, v, _now); // H3-3: o cansaço depois do Recrutamento
+            decree *= Pieces.ToolFactor(EntityManager, v, task.Kind) // Ofícios: a ferramenta de qualidade
+                * TradeLevels.WorkFactor(villager.Profession, villager.Experience); // Ofícios (22/12): Especialista e Mestre de quem não fabrica
             return (0.8f + 0.4f * mood) * trait * VillagerTraits.WorkFactor(villager, task.Kind) * villager.Stats.ForTask(task.Kind) * weak * dish * elders * iron * dark * cold * potion * decree;
         }
 

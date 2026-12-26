@@ -300,6 +300,7 @@ namespace Hearth.Village
                 em.SetComponentData(Colony.Ensure(em), after);
                 if (em.HasComponent<Lunch>(m)) em.SetComponentData(m, new Lunch { Food = best, Count = (byte)math.min(255, take) });
                 else em.AddComponentData(m, new Lunch { Food = best, Count = (byte)math.min(255, take) });
+                Pieces.Pack(em, m, best, take); // Ofícios: as melhores peças vão no farnel
                 left -= take;
             }
         }

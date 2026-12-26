@@ -239,7 +239,7 @@ namespace Hearth.Voxels
     {
         /// <summary>21: the world plan (BASE-4) for the three sizes of 1 536 to 3 072 blocks; test
         /// worlds (any other width) come out as under 20. 23: a floresta ancestral (H4-5). 24: o maciço gelado (H4-3), o vulcão (H4-6) e a floresta juntos. 25: o pântano corrompido (H4-4).</summary>
-        public const int CurrentVersion = 26; // H4-7: a madeira morta do surto, a semente da corrupção e o coração que nasce dela
+        public const int CurrentVersion = 27; // garantias (22/12): deserto e frio postos pela planta, conta de tudo o que cada objetivo pede, conserto no lugar do "menos pior"
 
         /// <summary>Only the current generator: worlds saved by an older one are not kept (the
         /// game is not out yet; a world is made again).</summary>
@@ -1340,6 +1340,14 @@ namespace Hearth.Voxels
             return true;
         }
 
+        /// <summary>The climate's own fields at a point (0..1), before the plan's push: temperature,
+        /// falling with the ground's height, and humidity.</summary>
+        public static void Climate(float2 p, float height, float2 seedOffset, out float temperature, out float humidity)
+        {
+            temperature = noise.snoise(p * 0.0011f + seedOffset * 0.37f + 7.1f) * 0.5f + 0.5f - height * 0.004f;
+            humidity = noise.snoise(p * 0.0011f + seedOffset * 0.53f + 53.9f) * 0.5f + 0.5f;
+        }
+
         /// <summary>One column. Without a feature-site table in the context, sites are computed on
         /// the spot: fine for a few columns, slow in bulk.</summary>
         public static TerrainColumn Column(int x, int z, in TerrainContext ctx)
@@ -1356,9 +1364,9 @@ namespace Hearth.Voxels
             // Climate fields vary over hundreds of voxels; a little fine noise breaks up the
             // borders so biomes meet along a ragged edge instead of a smooth curve.
             float jitter = noise.snoise(p * 0.06f + seedOffset * 3.1f) * 0.025f;
-            float temperature = noise.snoise(p * 0.0011f + seedOffset * 0.37f + 7.1f) * 0.5f + 0.5f
-                                - math.max(0, surface) * 0.004f + jitter;
-            float humidity = noise.snoise(p * 0.0011f + seedOffset * 0.53f + 53.9f) * 0.5f + 0.5f + jitter;
+            Climate(p, math.max(0, surface), seedOffset, out float temperature, out float humidity);
+            temperature += jitter;
+            humidity += jitter;
             // BASE-4: the plan's places push both fields; inside the cradle nothing is cold or desert.
             bool cradle = false;
             if (ctx.Map.Plan.IsCreated && ctx.Map.Plan.Length > 0)

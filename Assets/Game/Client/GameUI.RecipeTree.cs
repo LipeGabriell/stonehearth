@@ -186,7 +186,7 @@ namespace Hearth.Client
             work.Add(Cozy.SectionHead("Quem faz"));
             Profession job = root.Profession;
             bool qualified = skills.TryGetValue(job, out int level) && level >= root.MinLevel;
-            string rank = root.MinLevel == 0 ? "" : root.MinLevel == 1 ? " experiente" : " especialista";
+            string rank = root.MinLevel == 0 ? "" : " " + TradeLevels.Name(root.MinLevel);
             Check(Professions.Name(job) + rank, qualified);
             if (!qualified && skills.ContainsKey(job))
                 work.Add(Cozy.Txt("Ganhe experiência com receitas mais simples.", 12f, Cozy.CremeSuave, wrap: true));
@@ -197,7 +197,7 @@ namespace Hearth.Client
                 {
                     string parent = Professions.Name(Professions.Parent(job));
                     if (Professions.AltParent(job, out Profession other)) parent += " ou " + Professions.Name(other);
-                    work.Add(Cozy.Txt("Antes · " + parent + (required == 1 ? " (experiente)" : " (especialista)"), 12f, Cozy.CremeSuave, wrap: true));
+                    work.Add(Cozy.Txt("Antes · " + parent + $" ({TradeLevels.Name(required)})", 12f, Cozy.CremeSuave, wrap: true));
                 }
                 if (Professions.Tool(job, out Item tool))
                 {

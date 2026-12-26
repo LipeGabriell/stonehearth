@@ -92,7 +92,7 @@ A planta não carimba nada. Ela soma um **empurrão** aos campos que o gerador j
 
 Os empurrões de relevo entram **antes** da erosão (menos o cone), para que rios e vales se formem em volta deles.
 
-Dentro do berço não nasce bioma Frio nem Deserto. O Deserto continua saindo do ruído, sem garantia: hoje ele não tem conteúdo próprio.
+Dentro do berço não nasce bioma Frio nem Deserto. O Deserto é um lugar próprio da planta desde 22/12 (adendo no fim).
 
 ### Conferir e refazer
 
@@ -103,7 +103,7 @@ Depois da erosão, a planta é conferida:
 3. Do centro do berço há caminho por terra até a borda de cada lugar especial e de cada vila vizinha, sem atravessar mar. Rio no caminho é aceito: há vau, ponte ou passadiço para isso.
 4. O maciço tem altura acima de 81; o pântano, 60% da área abaixo de 4 acima do mar.
 
-Se algo falha, a planta é refeita com uma subsemente (semente, tentativa), até 8 vezes. O resultado é sempre o mesmo para a mesma semente. Falhando as 8, o mundo é criado assim mesmo com o que passou, e o relato do teste lista a semente: isso é um defeito a corrigir, não um caso normal.
+Se algo falha, a planta é refeita com uma subsemente (semente, tentativa), até 8 vezes. O resultado é sempre o mesmo para a mesma semente. Falhando as 8, a melhor é consertada até valer a tabela de garantias (adendo de 22/12, no fim).
 
 ### Quem lê a planta
 
@@ -172,4 +172,60 @@ Roteiro manual (15 min): criar um mundo de cada tamanho com a mesma semente; no 
 
 ## Fora
 
-Mundo sem fim, continentes separados por mar e navegação, mundo redondo, o jogador escolher onde ficam as regiões, mais de um lugar de cada tipo por mundo, Deserto com conteúdo próprio, borda do mundo como muralha de montanhas ou mar em toda a volta, mudar o tamanho de um mundo já criado.
+Mundo sem fim, continentes separados por mar e navegação, mundo redondo, o jogador escolher onde ficam as regiões, mais de um lugar de cada tipo por mundo, Deserto com conteúdo próprio (o bioma é garantido, o conteúdo não existe), borda do mundo como muralha de montanhas ou mar em toda a volta, mudar o tamanho de um mundo já criado.
+
+## Adendo: garantias, 22/12
+
+Decidido pelo Felipe em 22/12: "a ideia é que jogar em qualquer mundo dê a possibilidade de fazer o druida, enfrentar o pântano, fazer o mago de fogo, etc.". A garantia é de **progressão**: em qualquer semente, nos três tamanhos e nos dois relevos de jogo (Platôs amplos e Natural), todo objetivo tem no mundo, alcançável por terra desde o berço, tudo o que ele pede.
+
+| Objetivo | O que todo mundo tem, no mínimo (Pequeno / Médio / Grande quando muda) |
+| --- | --- |
+| **Base** | berço temperado e seco (% do disco): 40; rio perto do berço (peixe, barro): 1; costa alcançável (células de praia): 20; deserto (área): 12 000 / 20 000 / 30 000; deserto: lugar para um posto: 1; bioma Frio (área): 20 000 / 30 000 / 40 000; bioma Frio: lugar para um posto: 1; carvão no berço (blocos): 200; cobre no berço (blocos): 200; estanho no berço (blocos): 100; ferro no berço (blocos): 200; ouro no berço (blocos): 40; prata no berço (blocos): 40; argila no berço (colunas): 60; árvores no berço: 200; árvores de fruta no berço: 5; arbustos (frutinhas e ervas) no berço: 20; cavernas comuns com entrada aberta: 3 / 5 / 8; vilas vizinhas em terra alcançável: 3 / 5 / 7; nenhum lugar em cima de outro: 1 |
+| **Pântano** | lama e turfa (área): 6 000 / 10 000 / 15 000; coração: 1; raízes alcançáveis: 3; beiras da palafita da bruxa: 2; salgueiros (resina): 15; poças (área): 1 000; flores-do-brejo: 20; fungos tóxicos: 10; ervas-de-bruxa: 10 |
+| **Druida** | árvores ancestrais: 25; árvore-mãe em chão firme: 1; pedras de pé no seco: 7; o lugar do espírito: 1; flores-da-lua: 20 |
+| **Mago de Fogo e dragão** | vulcão alcançável: 1; túnel do ninho aberto na encosta: 1; lugares para o altar junto à lava: 1; cristais ígneos: 8; obsidiana (blocos): 12; ferro negro (blocos): 8; enxofre à mostra (blocos): 12 |
+| **Montanhas** | neve eterna (área): 1 500; gelo (blocos da toca): 12; cristal glacial (blocos): 4; flores-da-neve: 10; toca (urso-gigante e lobos: pele grossa): 1; mesa do troll: 1; prata rasa (blocos): 20; chão de cabra-montês e lebre (área): 6 000 |
+| **Cavernas e alquimia** | ruínas (uma tábua cada; são 6 tábuas): 6 / 8 / 10; ruínas com descida a pé desde a superfície: 6; cristal (blocos): 60; cogumelos luminosos: 20; ninhos de rastejante (glândula): 2; lagos profundos (peixe cego): 2 |
+| **Eventos mundiais** | chão para as crateras (% do mundo): 25; chão para o acampamento do clã (% do anel): 8; borda de terra para o clã entrar (%): 20; chão para a semente da corrupção (% do anel): 15 |
+
+Todo insumo de receita que nenhuma receita faz tem uma linha nesta tabela; o teste `EveryIngredientThatOnlyTheWorldGives_HasAGuarantee` varre `Recipes.All` e cai se uma receita nova pedir algo sem garantia.
+
+### O que mudou na geração (versão 27)
+
+- **Deserto**: o quinto lugar da planta, posto por último, no lugar que cabe e já é mais perto de deserto. Escolhido no lugar da faixa em volta do vulcão porque aquela faixa é estreita, tem cinza e fica no território do dragão, onde um posto o enfurece.
+- **Frio**: o empurrão do maciço passa do disco dele e pega a encosta baixa.
+- **A planta** é sorteada de novo até 40 vezes por tentativa enquanto algum lugar não couber (é barato: só contas, sem relevo).
+- **A conferência** passa a ser do mundo pronto, pela tabela inteira. Acabou o "fica a que falhou menos": esgotadas as 8 tentativas, a melhor é consertada sem sorteio (relevo, ligação por terra, riacho, pico) e conferida de novo.
+- Os detalhes e números estão em `MECANICAS.md`, seção Geração.
+
+### Antes (versão 26): em quantos mundos cada coisa faltava
+
+40 sementes (1 a 40) por combinação, 240 mundos, contados no Unity com a mesma tabela. Em **167 de 240** havia objetivo impossível. Deserto, frio e lugar inválido da planta: **0 de 240**; o deserto e o frio saíam sempre, mas por sorte do ruído, sem nada que os garantisse. "Ruínas" quer dizer menos de seis (uma por tábua) com descida a pé: as outras, só cavando até elas.
+
+| Objetivo impossível por falta de | Pequeno, Platôs | Pequeno, Natural | Médio, Platôs | Médio, Natural | Grande, Platôs | Grande, Natural |
+| --- | --- | --- | --- | --- | --- | --- |
+| Base: vila de pastores (a única fonte de gado) | 33 | 28 | 23 | 19 | 17 | 14 |
+| Cavernas: 6 ruínas com descida a pé | 20 | 20 | 2 | 4 | 1 | 1 |
+| Pântano: nenhum fungo tóxico nem erva-de-bruxa | 6 | 6 | 4 | 4 | 0 | 0 |
+| Mago de Fogo e dragão: túnel do ninho enterrado | 2 | 5 | 5 | 6 | 7 | 9 |
+| Druida: o espírito sem lugar | 1 | 1 | 1 | 1 | 1 | 2 |
+| Montanhas: nenhuma flor-da-neve | 0 | 0 | 0 | 0 | 1 | 1 |
+| **Mundos com algum objetivo impossível, de 40** | **36** | **36** | **28** | **25** | **21** | **21** |
+| Os mesmos, sem contar a vila de pastores | 22 | 26 | 11 | 14 | 9 | 12 |
+| Defeito menor: pedra de pé dentro da água | 10 | 11 | 7 | 11 | 11 | 12 |
+
+Defeito menor também: cabra-montês quase nenhuma no maciço (0 ou 1) nas 5 sementes olhadas de cada combinação; a pele grossa ainda vinha do urso e dos lobos.
+
+### Depois (versão 27)
+
+Nas mesmas 240 sementes, **0** incompletos, com o mesmo número de plantas refeitas de antes (10 a 12 no Pequeno e no Médio, 5 no Grande). Com as 8 tentativas falhando de propósito, o conserto entregou o mundo inteiro nas 24 combinações do teste (sementes 7 e 42, com e sem os empurrões da planta).
+
+Tempo do mapa (média de 40 sementes, em ms, com a máquina dividida com outras rodadas, por isso a variação para os dois lados):
+
+| | Pequeno, Platôs | Pequeno, Natural | Médio, Platôs | Médio, Natural | Grande, Platôs | Grande, Natural |
+| --- | --- | --- | --- | --- | --- | --- |
+| Versão 26 | 1001 | 938 | 2804 | 2108 | 3899 | 3668 |
+| Versão 27 | 887 | 1186 | 2506 | 2457 | 4185 | 4790 |
+| Dos quais uma conta das garantias | 106 | 147 | 205 | 204 | 342 | 428 |
+
+O conserto, quando é preciso, custa as 8 tentativas e mais uma: 6 a 9 s no Pequeno, 12 a 26 s no Médio e 23 a 39 s no Grande.
