@@ -216,6 +216,7 @@ namespace Hearth.Client
             var head = Cozy.Row(6);
             head.style.alignItems = Align.Center;
             head.style.marginBottom = 6;
+            head.style.flexShrink = 0;
             var search = SearchBox(_placeSearch, "Buscar objeto", 172f, null);
             search.style.flexGrow = 1;
             search.tooltip = "Procurar pelo nome";
@@ -228,6 +229,9 @@ namespace Hearth.Client
 
             var scroll = new ScrollView(ScrollViewMode.Vertical);
             scroll.style.flexGrow = 1;
+            scroll.style.flexShrink = 1; // a grade cede o lugar; o cartão da peça fica inteiro
+            scroll.style.flexBasis = 0;
+            scroll.style.minHeight = 0;
             scroll.horizontalScrollerVisibility = ScrollerVisibility.Hidden;
             Cozy.StyleScroll(scroll);
             var grid = Cozy.Row(0);
@@ -237,6 +241,8 @@ namespace Hearth.Client
             right.Add(scroll);
 
             var card = Cozy.Inset(8f);
+            card.name = "place-card";
+            card.style.flexShrink = 0;
             card.style.marginTop = 8;
             right.Add(card);
 
@@ -314,6 +320,7 @@ namespace Hearth.Client
             ObjectBuild c2 = ObjectCosts.For(k2, tools.StyleInHand);
             var line = Cozy.Row(8);
             line.style.alignItems = Align.Center;
+            line.style.flexWrap = Wrap.Wrap;
             line.Add(Cozy.Icon(PlaceIcon(k2), Cozy.Mel, 22f));
             line.Add(Cozy.Txt(Capital(PartCatalog.Name(k2)), 14f, Cozy.Mel));
             MaterialCost(line, c2.Cost1, c2.Need1, stock.Get(c2.Cost1));
@@ -331,6 +338,8 @@ namespace Hearth.Client
             string no = PlaceCatalog.Blocked(Em, k2);
             if (no != null) card.Add(Cozy.Txt(Capital(no) + ".", 11f, Cozy.Telha, wrap: true));
             if (PlaceCatalog.AncientChoice(k2)) card.Add(AncientRow(tools, () => FillPlaceGrid(grid, card)));
+            foreach (VisualElement part in line.Children()) part.style.flexShrink = 0;
+            foreach (VisualElement part in card.Children()) part.style.flexShrink = 0;
         }
 
         /// <summary>H4-5: a madeira da porta e do portão: comum, ou ancestral (com o que custa e o que dá).</summary>
@@ -537,7 +546,8 @@ namespace Hearth.Client
             else if (current.HasValue)
             {
                 var options = new ScrollView(ScrollViewMode.Vertical);
-                options.style.maxHeight = 158;
+                options.style.maxHeight = 210;
+                options.horizontalScrollerVisibility = ScrollerVisibility.Hidden;
                 Cozy.StyleScroll(options);
                 options.Add(BuildPalette(current.Value, tools, Colony.Stock(Em)));
                 palette.Add(options);
@@ -653,7 +663,10 @@ namespace Hearth.Client
                 tile.name = "material-" + block;
                 tile.style.marginRight = 4;
                 tile.style.marginBottom = 2;
-                VisualElement pic = remove ? Cozy.Icon("icons/lixeira", Color.white, 22f) : Cozy.ItemIcon(picture, 24f);
+                VisualElement pic = remove ? Cozy.Icon("icons/lixeira", Color.white, 22f)
+                    // Sem ícone próprio, um bloco na cor do material (o genérico é uma picareta ou um machado).
+                    : Cozy.Sprite("itemicons/" + picture.ToString().ToLowerInvariant()) == null ? Cozy.Icon("uiicons/bloco", Color.Lerp(ItemCatalog.Color(picture), Color.white, 0.35f), 24f)
+                    : Cozy.ItemIcon(picture, 24f);
                 pic.pickingMode = PickingMode.Ignore;
                 tile.Add(pic);
                 Item cost = block == 0 ? Item.Log : Colony.CostOf(block, out Item c) ? c : Item.Log;
