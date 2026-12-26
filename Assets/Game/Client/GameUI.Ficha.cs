@@ -311,6 +311,22 @@ namespace Hearth.Client
                 int3 tail = em.GetBuffer<TravelStep>(journey)[TravelSystem.TailOf(em, journey)].Cell;
                 chips.Add(WayButton("grupo", trip.Destination.ToString(), tail, trip.To, em.HasComponent<TravelCart>(journey), null, group: journey));
             }
+            // EXTRA-4: a ficha do grupo com quem viaja, e chamar de volta (com o que se perde na dica).
+            if (journey != Entity.Null && trip.Faction == TravelFaction.Village)
+            {
+                Button group = Cozy.Btn("Ver grupo", () => { CloseWindow(); AbrirGrupo(journey); }, Cozy.BtnKind.Secondary, "icons/people", small: true);
+                group.name = "ver-grupo";
+                group.style.marginRight = 6;
+                chips.Add(group);
+                RecallBlock block = Recalls.Blocked(em, journey);
+                if (block is RecallBlock.None or RecallBlock.Returning or RecallBlock.NobodyStanding)
+                {
+                    Button back = Cozy.Btn("Chamar de volta", () => { CloseWindow(); AbrirGrupo(journey, chamar: true); }, Cozy.BtnKind.Secondary, small: true);
+                    back.SetEnabled(block == RecallBlock.None);
+                    back.tooltip = block == RecallBlock.None ? Capital(Recalls.LossText(Recalls.Loss(em, journey, out float relation), relation)) : Capital(Recalls.Why(block));
+                    chips.Add(back);
+                }
+            }
             if (villager.Profession is Profession.Guard or Profession.Archer && Professions.Tool(villager.Profession, out Item plainWeapon))
             {
                 Professions.BetterWeapon(villager.Profession, int.MaxValue, out Item betterWeapon);
@@ -356,7 +372,7 @@ namespace Hearth.Client
             actions.style.marginLeft = 16;
             actions.style.alignItems = Align.Stretch;
             Entity self = v;
-            Button follow = Cozy.Btn("Seguir", () => { CloseWindow(); if (_followed != self) ToggleFollow(self); Focus(self); }, Cozy.BtnKind.Secondary, "icons/person", small: true);
+            Button follow = Cozy.Btn("Seguir", () => { CloseWindow(); Focus(self); if (_followed != self) ToggleFollow(self); }, Cozy.BtnKind.Secondary, "icons/person", small: true);
             follow.tooltip = $"A câmera acompanha este morador. Atalho: {KeyBindings.Label(GameAction.Follow)}.";
             follow.style.marginBottom = 6;
             actions.Add(follow);

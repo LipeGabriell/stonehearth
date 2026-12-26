@@ -1030,6 +1030,7 @@ namespace Hearth.Client
                     $"Nomes: passe o mouse num aldeão para ver o nome dele. Segure Alt para ver todos, ou aperte {K(GameAction.Names)} para deixar todos sempre à vista.",
                     $"Casas: {K(GameAction.BuildingView)} esconde os telhados das casas prontas. Aperte outra vez para baixar as paredes e mais uma para voltar ao normal.",
                     $"Seguir: {K(GameAction.Follow)} acompanha o aldeão selecionado, e o duplo clique no rosto dele na lista de Moradores faz o mesmo. Mova a câmera para soltar.",
+                    $"Minimapa: {K(GameAction.Minimap)} recolhe e abre, e a roda do mouse sobre ele troca a escala. Um clique leva a câmera até lá, dois abrem o mapa grande.",
                     "Andares: na superfície, Page Up corta a vista acima do térreo. Com Shift, a vista sobe um andar inteiro.",
                     "Ofícios precisam da ferramenta correspondente no estoque: enxada (fazendeiro), serrote (carpinteiro), concha (cozinheiro), martelo (ferreiro). Qualquer morador pode cortar árvores e minerar quando autorizado.",
                     "Estoque: arraste no chão. Os aldeões guardam ali o que colhem e buscam ali o que precisam.",
@@ -1270,6 +1271,7 @@ namespace Hearth.Client
             UpdateDraftHandles();
             UpdatePatrolMap();
             UpdateWay(); // EXTRA-2: a ficha do caminho
+            using (s_mapMarker.Auto()) UpdateMapa(); // EXTRA-4: o minimapa, os pinos, a ficha do grupo
             UpdateCaptiveBalloons();
             UpdateMeasure(mouse);
             UpdateBulletins();
@@ -1458,6 +1460,7 @@ namespace Hearth.Client
         static readonly Unity.Profiling.ProfilerMarker s_tagsMarker = new Unity.Profiling.ProfilerMarker("GameUI.NameTags");
         static readonly Unity.Profiling.ProfilerMarker s_balloonsMarker = new Unity.Profiling.ProfilerMarker("GameUI.Balloons");
         static readonly Unity.Profiling.ProfilerMarker s_marksMarker = new Unity.Profiling.ProfilerMarker("GameUI.TaskMarks");
+        static readonly Unity.Profiling.ProfilerMarker s_mapMarker = new Unity.Profiling.ProfilerMarker("GameUI.Mapa");
         static readonly Unity.Profiling.ProfilerMarker s_hudMarker = new Unity.Profiling.ProfilerMarker("GameUI.RefreshHud");
 
         // ------------------------------------------------------------------ name tags

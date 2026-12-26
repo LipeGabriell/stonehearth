@@ -734,7 +734,16 @@ namespace Hearth.Client
                 else if (t.RoadBlocked)
                     deals.Add(Line("Caminho bloqueado", "A carroça espera e volta em até 1 dia", Cozy.Telha));
                 else deals.Add(Line("Caravana a caminho", $"{ItemCatalog.CountName(t.RequestItem, t.RequestCount)} · {t.RequestReward} moedas", Cozy.Broto));
-                deals.Add(Cozy.Button("Chamar de volta", () => { if (Trade.RecallCart(Em, town)) RenderWindow(); }, Cozy.CreamDark, 11f));
+                // EXTRA-4: chamar de volta é na ficha do grupo, com o que se perde e o caminho da volta.
+                Entity onRoad = deliveryCart != Entity.Null ? Em.GetComponentData<Cart>(deliveryCart).Group : Entity.Null;
+                if (onRoad != Entity.Null && Em.Exists(onRoad))
+                {
+                    Button recall = Cozy.Button("Chamar de volta", () => { CloseWindow(); AbrirGrupo(onRoad, chamar: true); }, Cozy.CreamDark, 11f);
+                    RecallBlock block = Recalls.Blocked(Em, onRoad);
+                    recall.SetEnabled(block == RecallBlock.None);
+                    if (block != RecallBlock.None) recall.tooltip = Capital(Recalls.Why(block));
+                    deals.Add(recall);
+                }
                 {
                     int3 location = t.CartCell;
                     if (ambush != Entity.Null) deals.Add(HelpRow(Em.GetComponentData<TravelMeeting>(ambush).Cell));

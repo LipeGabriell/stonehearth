@@ -76,6 +76,7 @@ namespace Hearth.Client
             BuildCommandBar();
             BuildUnitFrame();
             BuildViewControls();
+            BuildMinimapa(); // EXTRA-4: embaixo à direita, por baixo das janelas
             BuildBulletins();
             BuildWindow();
 
@@ -720,6 +721,7 @@ namespace Hearth.Client
                 Sounds.Ui("close", 0.35f);
                 closed = true;
             }
+            else if (!closed && FecharGrupo()) closed = true; // EXTRA-4: sem janela aberta, a ficha do grupo
             return closed;
         }
 
@@ -1607,229 +1609,6 @@ namespace Hearth.Client
             if (listed == 0) Add(Cozy.Text(log.Length == 0 ? "Nada ainda." : "Nada nestas categorias.", 12f, Cozy.InkSoft));
         }
 
-        void MapTab()
-        {
-            EntityManager em = Em;
-            Entity colony = Colony.Ensure(em);
-            using var configQuery = em.CreateEntityQuery(typeof(VoxelWorldConfig));
-            if (configQuery.IsEmpty)
-            {
-                Add(Cozy.Text("O mapa ainda não está disponível.", 13f, Cozy.InkSoft));
-                return;
-            }
-
-            VoxelWorldConfig config = configQuery.GetSingleton<VoxelWorldConfig>();
-            int2 worldSize = config.WorldSizeInColumns * config.SubchunkSize.xz;
-            int2 regionCount = (worldSize + Regions.Size - 1) / Regions.Size;
-            int3 banner = em.GetComponentData<ColonyBanner>(colony).Cell;
-            int2 home = Regions.Of(banner.xz);
-            int count = math.max(regionCount.x, regionCount.y);
-            float tile = math.min(36f, (420f - (count - 1) * 2f) / count);
-            tile = math.max(18f, tile);
-
-            var knownTowns = new List<(Entity Entity, Town Town)>();
-            using (var townQuery = em.CreateEntityQuery(typeof(Town)))
-            using (var towns = townQuery.ToEntityArray(Allocator.Temp))
-                foreach (Entity e in towns)
-                {
-                    Town t = em.GetComponentData<Town>(e);
-                    if (t.Known) knownTowns.Add((e, t));
-                }
-
-            int mapped = 0;
-            for (int z = 0; z < regionCount.y; z++)
-            for (int x = 0; x < regionCount.x; x++)
-                if (Journeys.Known(em, colony, new int2(x, z))) mapped++;
-
-            var outer = Cozy.Panel(Cozy.Column(), 12f);
-            outer.Add(Cozy.Text("O mundo conhecido", 17f, Cozy.WoodDark, bold: true));
-            outer.Add(Cozy.Text($"{mapped} {(mapped == 1 ? "região mapeada" : "regiões mapeadas")} · {knownTowns.Count} {(knownTowns.Count == 1 ? "povo conhecido" : "povos conhecidos")}", 12f, Cozy.InkSoft));
-
-            var content = Cozy.Row(12f);
-            content.style.alignItems = Align.FlexStart;
-            content.style.marginTop = 10;
-
-            var map = Cozy.Column();
-            map.style.flexShrink = 0;
-            map.style.paddingLeft = map.style.paddingRight = map.style.paddingTop = map.style.paddingBottom = 8;
-            map.style.backgroundColor = Cozy.Barra;
-            Cozy.Border(map, Cozy.Moldura, 2f, 5f);
-            var north = Cozy.Text("Norte ↑", 11f, Cozy.InkSoft, bold: true);
-            north.style.unityTextAlign = TextAnchor.MiddleCenter;
-            north.style.marginBottom = 5;
-            map.Add(north);
-
-            var settlements = new Dictionary<int2, Outpost>();
-            using (var posts = em.CreateEntityQuery(ComponentType.ReadOnly<Outpost>()))
-            using (var data = posts.ToComponentDataArray<Outpost>(Allocator.Temp))
-                foreach (Outpost item in data) settlements[Outposts.Region(item)] = item;
-            var foundDens = new List<PredatorLair>();
-            if (em.HasBuffer<PredatorLair>(colony))
-                foreach (PredatorLair den in em.GetBuffer<PredatorLair>(colony))
-                    if (den.Found) foundDens.Add(den);
-            var grid = Cozy.Column();
-            for (int z = regionCount.y - 1; z >= 0; z--)
-            {
-                var row = Cozy.Row(0);
-                for (int x = 0; x < regionCount.x; x++)
-                {
-                    int2 region = new int2(x, z);
-                    bool isHome = region.Equals(home);
-                    bool explored = Journeys.Known(em, colony, region);
-                    var cell = new VisualElement();
-                    cell.style.width = tile;
-                    cell.style.height = tile;
-                    cell.style.marginRight = 2;
-                    cell.style.marginBottom = 2;
-                    cell.style.alignItems = Align.Center;
-                    cell.style.justifyContent = Justify.Center;
-                    cell.style.backgroundColor = isHome ? Cozy.Musgo : explored ? Cozy.MadeiraClara : Cozy.Fundo;
-                    Cozy.Border(cell, explored || isHome ? Cozy.MadeiraClara : Cozy.Moldura, 1f, 3f);
-
-                    string markerTip = null;
-                    if (isHome)
-                    {
-                        cell.Add(Cozy.Icon("icons/flag", Cozy.Mel, 18f));
-                        markerTip = "A vila fica aqui.";
-                    }
-                    foreach ((Entity townEntity, Town town) in knownTowns)
-                    {
-                        if (!Regions.Of(town.Location).Equals(region)) continue;
-                        cell.Add(Cozy.Icon("icons/church", Cozy.Creme, 16f));
-                        int2 place = town.Location;
-                        cell.RegisterCallback<ClickEvent>(_ =>
-                        {
-                            int height = TerrainGenerator.SurfaceHeight(place.x, place.y, VoxelWorldBootstrap.TerrainContextOf(Em));
-                            Rig?.JumpTo(new Vector3(place.x + 0.5f, height + 1, place.y + 0.5f));
-                            CloseWindow();
-                        });
-                        markerTip = markerTip == null ? $"{town.Name}: {town.Description}." : markerTip + $" {town.Name}: {town.Description}.";
-                    }
-
-                    if (settlements.TryGetValue(region, out Outpost post))
-                    {
-                        bool satellite = Cities.IsCityPlace(em, post.Place); // H3-1
-                        int3 site = post.Site;
-                        cell.RegisterCallback<ClickEvent>(_ =>
-                        {
-                            Rig?.JumpTo(new Vector3(site.x + 0.5f, site.y, site.z + 0.5f));
-                            CloseWindow();
-                        });
-                        if (post.Phase == OutpostPhase.Taken)
-                        {
-                            // H2-4: a marca dos orcs e os dias que faltam para esvaziarem o posto.
-                            Entity taken = PostRaids.PostAt(em, site);
-                            int left = taken == Entity.Null ? 0 : PostRaids.DaysLeft(em, taken, em.GetComponentData<WorldTime>(colony).Seconds);
-                            cell.Add(Cozy.Text($"O{left}", 13f, Cozy.Telha, bold: true));
-                            markerTip = (markerTip == null ? "" : markerTip + " ") + $"Posto tomado pelos orcs: esvaziam em {left} {(left == 1 ? "dia" : "dias")}.";
-                        }
-                        else
-                        {
-                            cell.Add(Cozy.Text(satellite ? "C" : "P", 13f, Cozy.Creme, bold: true));
-                            markerTip = (markerTip == null ? "" : markerTip + " ") + (satellite ? "Cidade." : "Posto avançado.");
-                        }
-                    }
-                    // H4-5 (provisório até o mockup do mapa): o círculo de pedras, achada a floresta, na cor da faixa.
-                    if (AncientForests.Has(em) && AncientForests.Of(em).Found && AncientForests.Exists(em)
-                        && Regions.Of((int2)math.floor(((float3)AncientForests.Map(em).Forest.Spirit).xz)).Equals(region))
-                    {
-                        ForestState fs = AncientForests.Of(em);
-                        ForestMood mood = AncientForests.MoodOf(fs.Favor);
-                        cell.Add(Cozy.Text("F", 13f, !fs.Known ? Cozy.Creme : mood <= ForestMood.Wary ? Cozy.Telha : mood >= ForestMood.Friendly ? Cozy.Broto : Cozy.Mel, bold: true));
-                        markerTip = (markerTip == null ? "" : markerTip + " ") + (fs.Known ? $"Floresta ancestral: {AncientForests.MoodName(mood).ToLowerInvariant()}." : "Floresta ancestral.");
-                    }
-                    foreach (PredatorLair den in foundDens)
-                    {
-                        if (!Regions.Of(den.At.xz).Equals(region)) continue;
-                        bool bear = den.Kind == WildAnimalKind.Bear;
-                        cell.Add(Cozy.Text(bear ? "U" : "L", 13f, Cozy.Telha, bold: true));
-                        markerTip = (markerTip == null ? "" : markerTip + " ") + (bear ? "Toca de urso." : "Toca de lobos.");
-                    }
-                    cell.tooltip = markerTip ?? (explored
-                        ? $"Região {x + 1}, {z + 1}. Mapeada pelo cartógrafo."
-                        : "Área ainda não mapeada. Uma expedição pode revelar esta região.");
-                    row.Add(cell);
-                }
-                grid.Add(row);
-            }
-            map.Add(grid);
-            var south = Cozy.Text("Sul ↓", 11f, Cozy.InkSoft, bold: true);
-            south.style.unityTextAlign = TextAnchor.MiddleCenter;
-            south.style.marginTop = 3;
-            map.Add(south);
-            content.Add(map);
-
-            var side = Cozy.Column();
-            side.style.flexGrow = 1;
-            side.style.minWidth = 230;
-            side.Add(Cozy.Text("Como ler", 14f, Cozy.WoodDark, bold: true));
-            side.Add(MapLegend(Cozy.Musgo, "Sua vila"));
-            side.Add(MapLegend(Cozy.MadeiraClara, "Região mapeada"));
-            side.Add(MapLegend(Cozy.Fundo, "Ainda não explorada"));
-            var townLegend = Cozy.Row(6f);
-            townLegend.Add(Cozy.Icon("icons/church", Cozy.Creme, 16f));
-            townLegend.Add(Cozy.Text("Povo conhecido", 11f, Cozy.InkSoft));
-            side.Add(townLegend);
-            side.Add(Cozy.Text("Clique em um povoado para visitá-lo.", 11f, Cozy.InkSoft));
-
-            var explore = Cozy.Panel(Cozy.Column(), 10f);
-            explore.style.marginTop = 10;
-            explore.Add(Cozy.Text("Escolha um rumo", 13f, Cozy.WoodDark, bold: true));
-            explore.Add(Cozy.Text("A viagem dura 2 dias. Ao voltar, o cartógrafo mapeia a área e traz recursos.", 11f, Cozy.InkSoft));
-
-            Entity cartographer = FindAvailableCartographer(em);
-            if (cartographer == Entity.Null)
-            {
-                explore.Add(Cozy.Text(HasCartographer(em)
-                    ? "Seu cartógrafo está em expedição. Você pode esperar a volta ou designar outra pessoa."
-                    : "Para explorar, designe um morador como cartógrafo.", 11f, Cozy.InkSoft));
-                Button citizens = Cozy.Button("Ver moradores", () => OpenWindow("moradores"), Cozy.Sage, 11f);
-                explore.Add(citizens);
-            }
-            else
-            {
-                var compass = Cozy.Column();
-                compass.style.alignItems = Align.Center;
-                compass.style.marginTop = 5;
-                AddCompassRow(compass, em, cartographer,
-                    ("NO", new int2(-1, 1)), ("N", new int2(0, 1)), ("NE", new int2(1, 1)));
-                AddCompassRow(compass, em, cartographer,
-                    ("O", new int2(-1, 0)), ("Vila", int2.zero), ("L", new int2(1, 0)));
-                AddCompassRow(compass, em, cartographer,
-                    ("SO", new int2(-1, -1)), ("S", new int2(0, -1)), ("SE", new int2(1, -1)));
-                explore.Add(compass);
-                // EXTRA-2: traçar o caminho da expedição (o rumo do último ponto vale para o destino de prévia).
-                int3 at = em.GetComponentData<VillagerBody>(cartographer).Feet;
-                IReadOnlyList<int3> drawn = WayDraft("expedicao");
-                int2 toward = drawn == null ? int2.zero : (int2)math.sign(drawn[drawn.Count - 1].xz - at.xz);
-                explore.Add(WayButton("expedicao", "a expedição", at, Journeys.DestinationFor(em, cartographer, toward), false, () => OpenWindow("cidade", "Mapa")));
-            }
-            side.Add(explore);
-            AddRegionalDiscoveryPanel(side);
-
-            if (knownTowns.Count > 0)
-            {
-                side.Add(Cozy.Text("Na aba Vizinhos, veja amizade, pedidos e comércio.", 11f, Cozy.InkSoft));
-                Button neighbors = Cozy.Button("Ver vizinhos", () => SelectTab("Vizinhos"), Cozy.CreamDark, 11f);
-                neighbors.style.marginTop = 4;
-                side.Add(neighbors);
-            }
-            content.Add(side);
-            outer.Add(content);
-            Add(outer);
-        }
-
-        static VisualElement MapLegend(Color color, string label)
-        {
-            var row = Cozy.Row(6f);
-            var swatch = Cozy.Swatch(color, 14f);
-            swatch.style.borderTopWidth = swatch.style.borderBottomWidth = swatch.style.borderLeftWidth = swatch.style.borderRightWidth = 1;
-            swatch.style.borderTopColor = swatch.style.borderBottomColor = swatch.style.borderLeftColor = swatch.style.borderRightColor = Cozy.Moldura;
-            row.Add(swatch);
-            row.Add(Cozy.Text(label, 11f, Cozy.InkSoft));
-            return row;
-        }
-
         static Entity FindAvailableCartographer(EntityManager em)
         {
             using var q = em.CreateEntityQuery(typeof(Hearth.Village.Villager));
@@ -2214,6 +1993,7 @@ namespace Hearth.Client
             string text = !ViewSlice.Active ? "Superfície" : Rig != null ? Rig.LayerName() : $"Camada {ViewSlice.Level}";
             if (_followed != Entity.Null && Em.Exists(_followed) && Em.HasComponent<Hearth.Village.Villager>(_followed))
                 text += " · seguindo " + Em.GetComponentData<Hearth.Village.Villager>(_followed).Name;
+            else if (GrupoSeguido() != Entity.Null) text += " · seguindo o grupo"; // EXTRA-4
             if (_layerLabel.text != text) _layerLabel.text = text;
         }
 
@@ -2415,6 +2195,7 @@ namespace Hearth.Client
             if (KeyBindings.Pressed(GameAction.Diary)) OnCommand("diario");
             if (KeyBindings.Pressed(GameAction.Defense)) OnCommand("defesa");
             if (KeyBindings.Pressed(GameAction.OutpostCamera)) CycleOutpostCamera();
+            if (KeyBindings.Pressed(GameAction.Minimap)) RecolherMinimapa();
             if (KeyBindings.Pressed(GameAction.Chop)) UseTool(Tool.Chop);
             if (KeyBindings.Pressed(GameAction.Mine)) UseTool(Tool.Mine);
             if (KeyBindings.Pressed(GameAction.Stockpile)) UseTool(Tool.Stockpile);

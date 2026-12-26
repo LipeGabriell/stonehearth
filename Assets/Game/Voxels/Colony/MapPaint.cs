@@ -254,6 +254,43 @@ namespace Hearth.Village
             }
         }
 
+        // ------------------------------------------------------------------ o desenho
+
+        /// <summary>
+        /// Desenha um recorte do mapa: o canto de baixo à esquerda em blocos, tantos blocos por ponto; o que
+        /// ninguém viu, nas duas cores de coberto (xadrez de regiões). Falso antes de haver mundo.
+        /// </summary>
+        public bool Draw(NativeArray<Color32> into, int width, int height, float2 origin, float blocksPerPoint, Color32 covered, Color32 other, Color32 outside)
+        {
+            if (!Ready()) return false;
+            ref BlockDefinitionsBlob blocks = ref _blocks.GetSingleton<BlockRegistry>().Value.Value;
+            using var colours = new NativeArray<float3>(blocks.Blocks.Length, Allocator.TempJob);
+            NativeArray<float3> write = colours;
+            for (int b = 0; b < colours.Length; b++)
+            {
+                Color32 c = blocks.Blocks[b].Top;
+                write[b] = new float3(c.r, c.g, c.b) / 255f;
+            }
+            new MapPictureJob
+            {
+                Cells = _cells, Size = _size, Colours = colours, Origin = origin, BlocksPerPoint = blocksPerPoint, Width = width, Height = height,
+                Covered = covered, CoveredOther = other, Outside = outside, Picture = into,
+            }.Run();
+            return true;
+        }
+
+        /// <summary>Desenha a grade de regiões (a visão mais afastada): conhecida, de casa ou ainda não vista.</summary>
+        /// <param name="regions">Uma por região, linha a linha: 0 não vista, 1 conhecida, 2 a da vila.</param>
+        public static void DrawRegions(NativeArray<Color32> into, int width, int height, float2 origin, float blocksPerPoint, NativeArray<byte> regions, int2 count,
+            Color32 unknown, Color32 known, Color32 home, Color32 line)
+        {
+            new MapRegionsJob
+            {
+                Regions = regions, Count = count, Origin = origin, BlocksPerPoint = blocksPerPoint, Width = width, Height = height,
+                Unknown = unknown, Known = known, Home = home, Line = line, Picture = into,
+            }.Run();
+        }
+
         // ------------------------------------------------------------------ save
 
         /// <summary>As colunas vistas e, na mesma ordem, as células de cada uma: comprimidas, em base 64.</summary>
@@ -325,6 +362,37 @@ namespace Hearth.Village
         /// <summary>O tamanho do mundo em colunas (a pintura de outro tamanho não serve).</summary>
         public int width, depth;
         public string columns, cells;
+    }
+
+    /// <summary>A grade de regiões, cada uma um quadrado com um fio em volta.</summary>
+    [BurstCompile]
+    struct MapRegionsJob : IJob
+    {
+        [ReadOnly] public NativeArray<byte> Regions;
+        public int2 Count;
+        public float2 Origin;
+        public float BlocksPerPoint;
+        public int Width, Height;
+        public Color32 Unknown, Known, Home, Line;
+        [WriteOnly] public NativeArray<Color32> Picture;
+
+        public void Execute()
+        {
+            for (int y = 0; y < Height; y++)
+            for (int x = 0; x < Width; x++)
+            {
+                float2 at = (Origin + new float2(x, y) * BlocksPerPoint) / Hearth.Voxels.Regions.Size;
+                float2 next = (Origin + new float2(x + 1, y + 1) * BlocksPerPoint) / Hearth.Voxels.Regions.Size;
+                int2 region = (int2)math.floor(at);
+                Color32 colour = Line;
+                if (math.all(region >= 0) && math.all(region < Count) && math.all((int2)math.floor(next) == region))
+                {
+                    byte kind = Regions[region.x + region.y * Count.x];
+                    colour = kind == 2 ? Home : kind == 1 ? Known : Unknown;
+                }
+                Picture[x + y * Width] = colour;
+            }
+        }
     }
 
     /// <summary>
