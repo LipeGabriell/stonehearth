@@ -79,6 +79,17 @@ namespace Hearth.Client
         Label _waitingCount;
         readonly HashSet<VisualElement> _tucked = new HashSet<VisualElement>();
         float _tuckedAt;
+        bool _tuckWatched;
+
+        /// <summary>Um cartão que nasce, cresce ou muda de lugar (e a janela também) se recolhe no mesmo quadro,
+        /// sem esperar a próxima atualização do HUD.</summary>
+        void WatchTucked()
+        {
+            if (_tuckWatched || _window == null || _bulletins == null || _unitFrame == null) return;
+            _tuckWatched = true;
+            foreach (VisualElement e in new[] { _window, _bulletins, _unitFrame, _alertas })
+                e?.RegisterCallback<GeometryChangedEvent>(_ => TuckBehindWindow());
+        }
 
         /// <summary>Recolhido atrás da janela agora? (testes)</summary>
         public bool Tucked(VisualElement e) => _tucked.Contains(e);
@@ -86,6 +97,7 @@ namespace Hearth.Client
         /// <summary>A cada quadro do HUD: recolhe o que a janela cortaria, devolve o que ela não cobre mais.</summary>
         void TuckBehindWindow()
         {
+            WatchTucked();
             float now = Time.unscaledTime;
             float dt = Mathf.Min(1f, now - _tuckedAt);
             _tuckedAt = now;

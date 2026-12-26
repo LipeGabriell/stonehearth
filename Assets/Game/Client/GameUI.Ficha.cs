@@ -40,7 +40,7 @@ namespace Hearth.Client
         /// <summary>Captures: one of the sheet's tabs.</summary>
         void ShowSheetTab(string tab)
         {
-            s_sheetTab = tab == SheetLife ? SheetLife : SheetNow;
+            s_sheetTab = tab == SheetLife || tab == SheetDeeds ? tab : SheetNow;
             RenderWindow();
         }
 
@@ -569,7 +569,7 @@ namespace Hearth.Client
             for (int i = 0; i < shown; i++)
             {
                 float hours = Thoughts.HoursLeft(list[i], clock);
-                Line(Thoughts.Name(list[i].Kind), hours < 0f ? null : hours >= 48f ? $"{Mathf.RoundToInt(hours / 24f)} dias" : $"{Mathf.CeilToInt(hours)} h", list[i].Value, null);
+                Line(Thoughts.Name(list[i].Kind), hours <= 0f ? null : hours >= 48f ? $"{Mathf.RoundToInt(hours / 24f)} dias" : $"{Mathf.CeilToInt(hours)} h", list[i].Value, null);
             }
             if (shown >= list.Count || lines <= 0) return;
             int rest = 0;

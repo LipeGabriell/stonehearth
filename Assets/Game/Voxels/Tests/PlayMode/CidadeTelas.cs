@@ -230,6 +230,25 @@ namespace Hearth.Voxels.Tests
             Assert.IsFalse(GameUI.Instance.Tucked(notices), "e os cartões voltam");
             Assert.Greater(notices.worldBound.xMin, 0f);
             Assert.AreEqual(DisplayStyle.None, _root.Q("avisos-esperando").resolvedStyle.display);
+
+            // Escolher alguém traz o cartão dele no HUD: com a ficha aberta, ele se recolhe no mesmo quadro.
+            using (var q = _em.CreateEntityQuery(typeof(Hearth.Village.Villager)))
+            using (var all = q.ToEntityArray(Allocator.Temp)) GameUI.Instance.OpenSheet(all[0]);
+            VisualElement card = _root.Q("cartao-do-aldeao");
+            int seen = 0;
+            for (int i = 0; i < 30; i++)
+            {
+                yield return null;
+                if (card.resolvedStyle.display == DisplayStyle.None || !(card.worldBound.width > 1f)) continue;
+                seen++;
+                if (i > 1) Assert.IsFalse(card.worldBound.Overlaps(window.worldBound), $"o cartão da pessoa cortado atrás da ficha ({i})");
+            }
+            Assert.Greater(seen, 0, "o cartão existe, recolhido");
+            yield return Capture("hud-atras-da-ficha");
+            GameUI.Instance.CloseWindow();
+            yield return Frames(6);
+            Assert.IsFalse(GameUI.Instance.Tucked(card));
+            Assert.Greater(card.worldBound.xMin, 0f, "e volta quando ela fecha");
         }
     }
 }

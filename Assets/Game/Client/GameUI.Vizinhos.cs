@@ -295,7 +295,7 @@ namespace Hearth.Client
                 Button sell = Cozy.BotaoGuia("Vender", () => { Trade.Sell(Em, town, it, quantity); RenderWindow(); }, altura: 34f, tamanho: 15f);
                 buy.name = "trade-buy-" + it;
                 sell.name = "trade-sell-" + it;
-                buy.style.width = sell.style.width = 132;
+                buy.style.width = sell.style.width = 146;
                 buy.style.marginRight = 7;
                 Label buyText = buy.Q<Label>(), sellText = sell.Q<Label>();
                 void Quote()
