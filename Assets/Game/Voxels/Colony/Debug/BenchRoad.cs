@@ -44,8 +44,8 @@ namespace Hearth.Village
         }
 
         /// <summary>
-        /// O perfil da estrada: a altura do chão, amaciada para subir no máximo 1 a cada CartRules.RampRun
-        /// blocos (a média entre o maior perfil que passa por baixo do chão e o menor que passa por cima:
+        /// O perfil da estrada: a altura do chão, amaciada para subir no máximo 1 a cada
+        /// bloco (a média entre o maior perfil que passa por baixo do chão e o menor que passa por cima:
         /// metade corte, metade aterro), presa ao chão nas duas pontas.
         /// </summary>
         static int[] Grade(List<int> ground)
@@ -53,7 +53,7 @@ namespace Hearth.Village
             int n = ground.Count;
             var low = new float[n];
             var high = new float[n];
-            const float slope = 1f / CartRules.RampRun;
+            const float slope = 1f; // um degrau de 1 por passo: a carroça sobe, e a vala fica curta
             for (int i = 0; i < n; i++) low[i] = high[i] = ground[i];
             for (int i = 1; i < n; i++) { low[i] = math.min(low[i], low[i - 1] + slope); high[i] = math.max(high[i], high[i - 1] - slope); }
             for (int i = n - 2; i >= 0; i--) { low[i] = math.min(low[i], low[i + 1] + slope); high[i] = math.max(high[i], high[i + 1] - slope); }

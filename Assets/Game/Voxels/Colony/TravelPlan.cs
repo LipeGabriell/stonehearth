@@ -213,6 +213,16 @@ namespace Hearth.Village
                 }
                 if (!done)
                 {
+                    // De carroça, o mapa grosso não vê a rampa nem a estrada de 3 de largura: ele mira um ponto a que ela
+                    // não chega, embora haja estrada. Antes de dizer que falta rampa, uma busca só, de ponta a ponta (o
+                    // relevo em degraus cerca a carroça: o que ela alcança é pouco além da estrada).
+                    if (Cart && Leg(ref surface, from, to, leg))
+                    {
+                        into.Clear();
+                        into.AddRange(leg.AsArray());
+                        Result[Legs] = legs + 1;
+                        return true;
+                    }
                     Result[Legs] = legs;
                     into.Clear();
                     return false;

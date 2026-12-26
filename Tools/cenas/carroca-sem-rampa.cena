@@ -5,18 +5,20 @@ vila aldeoes=8 comida=100
 hora h=8
 revelar
 enviar carroca vila=acampamento
-esperar 6s
+esperar ate=sem-rampa max=90s
+esperar 2s
 enviar carroca vila=acampamento
-esperar 6s
+esperar 20s
 capturar aviso.png
 clicar alerta-botao-carroca
 esperar 3s
 capturar lugar-da-rampa.png
 despejar parada.txt
 estrada vila=acampamento
-esperar 12s
+esperar 40s
+capturar aviso-saiu.png
 enviar carroca vila=acampamento
-esperar 6s
+esperar 40s
 camera olhar=carroca distancia=30
 esperar 2s
 capturar partiu.png

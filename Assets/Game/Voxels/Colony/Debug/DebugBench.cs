@@ -267,6 +267,7 @@ namespace Hearth.Village
             {
                 case "combate": return Count<Raider>(em) > 0 && (Defense.RaidersAround(em) || Count<KnockedOut>(em) > 0 || AnyRaiderNear(em, 50f));
                 case "assalto": return CampAssaults.Has(em, out _, out CampAssault assault) && assault.Phase == AssaultPhase.Fighting;
+                case "sem-rampa": return Count<CartBarrier>(em) > 0;
                 case "encontro": return Count<TravelMeeting>(em) > 0;
                 case "orcs": return Count<Raider>(em) > 0;
                 case "sem-orcs": return Count<Raider>(em) == 0 || !AnyRaiderNear(em, 80f);

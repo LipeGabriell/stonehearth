@@ -23,7 +23,7 @@ camera olhar=carroca distancia=30
 esperar 2s
 capturar carroca.png
 camera olhar=ultimo distancia=36 inclinacao=52
-esperar ate=encontro max=150s
+esperar ate=encontro max=240s
 esperar 2s
 capturar trecho.png
 esperar 8s
