@@ -29,6 +29,9 @@ namespace Hearth.Client
         public bool InputEnabled = true;
         /// <summary>When set, the camera keeps the target (a villager) in view; moving it lets go.</summary>
         public System.Func<Vector3?> Follow;
+        /// <summary>Bancada (cenas): a câmera fica na altura do foco pedido, em vez de descer à do gerador
+        /// (que não conhece o cone do vulcão).</summary>
+        public bool HoldHeight;
         /// <summary>When set, the focus stays inside this rectangle of the world (x and z).</summary>
         public Rect? Bounds;
 
@@ -162,6 +165,7 @@ namespace Hearth.Client
             // With a tool in hand the view keeps its height: going over a hill or a cliff while
             // marking or building, the camera does not rise and fall under the mouse.
             else if (ToolController.Instance != null && ToolController.Instance.Current != Tool.Select) { }
+            else if (HoldHeight) { if (followHeight.HasValue) _groundY = followHeight.Value; }
             else if (TryGround(_targetFocus, out float ground))
                 _groundY = Mathf.Lerp(_groundY, ground, 1f - Mathf.Exp(-dt * 4f));
             _targetFocus.y = _groundY;

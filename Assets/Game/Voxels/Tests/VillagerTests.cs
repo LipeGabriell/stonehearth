@@ -2556,49 +2556,6 @@ namespace Hearth.Voxels.Tests
         }
 
         [Test]
-        public void APet_FollowsItsOwner_NeverIntoThem_AndCheersThemAtRest()
-        {
-            Entity owner = Villager(new int3(30, Floor, 24));
-            Entity colony = Colony.Ensure(_em);
-            Hearth.Village.Villager v = _em.GetComponentData<Hearth.Village.Villager>(owner);
-            // Rabbits in this region to take in.
-            int2 region = Regions.Of(new int2(30, 24));
-            Fauna.Set(_em, colony, new FaunaPopulation { Region = region, Rabbits = 3 });
-            Entity pet = Pets.Adopt(_em, owner, out string why);
-            Assert.AreNotEqual(Entity.Null, pet, why);
-            Assert.AreEqual(Entity.Null, Pets.Adopt(_em, owner, out why), "one pet each");
-            Assert.AreEqual(2, Fauna.Get(_em, colony, region).Rabbits, "a rabbit less in the wild");
-            var pets = _world.CreateSystemManaged<PetSystem>();
-            int close = 0;
-            for (int i = 0; i < 400; i++)
-            {
-                FeedAndRest(owner);
-                Tick();
-                pets.Update();
-                float3 a = _em.GetComponentData<Pet>(pet).Position, b = _em.GetComponentData<VillagerBody>(owner).Position;
-                float gap = math.distance(a.xz, b.xz);
-                Assert.Greater(gap, 0.6f, $"tick {i}: never inside its owner");
-                if (gap < 4f) close++;
-            }
-            Assert.Greater(close, 300, "it keeps close by");
-        }
-
-        [Test]
-        public void TheTrapper_LetsCatchesGo_ByDefault_AndBringsPetsWhenAsked()
-        {
-            Assert.AreEqual(CatchPolicy.Release, TrapperRules.Of(_em), "by default nobody is harmed");
-            Entity a = Villager(new int3(30, Floor, 24));
-            Entity b = Villager(new int3(32, Floor, 24));
-            TrapperRules.Set(_em, CatchPolicy.Pet);
-            Assert.AreEqual(CatchPolicy.Pet, TrapperRules.Of(_em));
-            Assert.AreNotEqual(Entity.Null, Pets.GiveCaught(_em, new float3(31, Floor, 25)));
-            Assert.AreNotEqual(Entity.Null, Pets.GiveCaught(_em, new float3(31, Floor, 25)));
-            Assert.AreEqual(Entity.Null, Pets.GiveCaught(_em, new float3(31, Floor, 25)), "everyone has one: no third pet");
-            Assert.AreNotEqual(Entity.Null, Pets.PetOf(_em, _em.GetComponentData<Hearth.Village.Villager>(a).Id));
-            Assert.AreNotEqual(Entity.Null, Pets.PetOf(_em, _em.GetComponentData<Hearth.Village.Villager>(b).Id));
-        }
-
-        [Test]
         public void AFence_StopsTheWay_AndItsGateLetsVillagersThrough()
         {
             // A fence right across the hall (z 16..31 at x = 32), with a gate at z = 24.

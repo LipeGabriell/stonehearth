@@ -57,8 +57,8 @@ namespace Hearth.Client
                 SelectOrderRecipe(next);
                 _stationFilter = null; _craftFilter = null;
                 _recipeSearch = "";
+                _scrollOf = null; // outra receita: do topo
                 RenderWindow();
-                _windowBody.schedule.Execute(() => _windowBody.scrollOffset = Vector2.zero);
             }
             Button Link(string label, int next)
             {

@@ -57,13 +57,13 @@ namespace Hearth.Voxels.Mechanics
         TrainingDummy,
         /// <summary>A small bench where crafters practise their trade.</summary>
         ApprenticeBench,
-        /// <summary>The village's stone hearth: the landmark a camp builds to become a hamlet.</summary>
+        /// <summary>EXTRA-10: o lugar da fogueira da vila (3 × 3), guardado desde o primeiro pedido de
+        /// melhoria; o nível vai no estilo da peça. Não se coloca pelo menu (VillageFires).</summary>
         VillageHearth,
-        /// <summary>A shrine: the landmark a hamlet builds to become a village, and a village a town.</summary>
-        Shrine,
+        // 26: reservado (era o santuário, que saiu do jogo na EXTRA-10). Não reutilizar.
         /// <summary>A lamp post: a candle lantern on a pole, lit from nine at night to six in the
         /// morning; work near it goes at the day's pace.</summary>
-        LampPost,
+        LampPost = 27,
         /// <summary>A beehive: honey and wax by the flowers around it; a farmer gathers them.</summary>
         Beehive,
         /// <summary>One block of low fence: nobody walks through it.</summary>
@@ -140,6 +140,8 @@ namespace Hearth.Voxels.Mechanics
         ContainmentMarker,
         /// <summary>H4-7: o astrolábio (2 × 2, a céu aberto): os sinais dos eventos chegam 2 dias antes, previsão de 3 dias.</summary>
         Astrolabe,
+        /// <summary>EXTRA-10: a galhada branca num escudo de madeira, presa numa parede (2 × 2 na face dela).</summary>
+        AntlerTrophy = 65,
     }
 
     /// <summary>A connection point: a voxel of the part and the direction it faces. Two parts are
@@ -288,7 +290,6 @@ namespace Hearth.Voxels.Mechanics
             PartKind.TrainingDummy => "boneco de treino",
             PartKind.ApprenticeBench => "bancada de aprendiz",
             PartKind.VillageHearth => "fogueira da vila",
-            PartKind.Shrine => "santuário",
             PartKind.LampPost => "poste de luz",
             PartKind.Beehive => "colmeia",
             PartKind.Fence => "cerca",
@@ -319,6 +320,7 @@ namespace Hearth.Voxels.Mechanics
             PartKind.OfferingPost => "poste de oferenda",
             PartKind.IgneousAltar => "altar ígneo",
             PartKind.DragonSkull => "crânio do dragão",
+            PartKind.AntlerTrophy => "troféu da galhada branca",
             PartKind.StandingStone => "pedra de pé",
             PartKind.ContainmentMarker => "marco de contenção",
             PartKind.Astrolabe => "astrolábio",
@@ -426,7 +428,6 @@ namespace Hearth.Voxels.Mechanics
                     break;
                 case PartKind.Chair: // the back
                 case PartKind.TrainingDummy: // a straw figure as tall as a villager
-                case PartKind.Shrine: // a little roofed shrine
                 case PartKind.TrophyStand: // a banner on a pole
                 case PartKind.LampPost: // the pole and its lantern
                 case PartKind.CrystalLamp: // o poste e o cristal no alto
@@ -482,10 +483,16 @@ namespace Hearth.Voxels.Mechanics
                     for (int x = 0; x <= 6; x++)
                         cells.Add(new int3(x, y, z));
                     break;
-                case PartKind.VillageHearth: // two by two: a square pit of stone round the fire
-                    for (int z = 0; z <= 1; z++)
+                case PartKind.VillageHearth: // EXTRA-10: três por três, o fogo na célula do meio (a âncora)
+                    for (int y = 0; y < Hearth.Village.FireRules.Height; y++)
+                    for (int z = -Hearth.Village.FireRules.Half; z <= Hearth.Village.FireRules.Half; z++)
+                    for (int x = -Hearth.Village.FireRules.Half; x <= Hearth.Village.FireRules.Half; x++)
+                        cells.Add(new int3(x, y, z));
+                    break;
+                case PartKind.AntlerTrophy: // EXTRA-10: dois por dois na face da parede (que fica no −z)
+                    for (int y = 0; y <= 1; y++)
                     for (int x = 0; x <= 1; x++)
-                        cells.Add(new int3(x, 0, z));
+                        cells.Add(new int3(x, y, 0));
                     break;
                 default:
                     cells.Add(int3.zero);
@@ -587,9 +594,13 @@ namespace Hearth.Voxels.Mechanics
         public static float ForceSeconds(PartKind kind, byte style) => ForceSeconds(kind) * (PartStyles.Reinforced(kind, style) ? 2f : 1f)
             * (PartStyles.IsAncient(kind, style) ? 2f : 1f); // H4-5: a madeira ancestral, acumulando com a reforçada
 
-        /// <summary>Beauty of a piece of a given design: a rough one half, a fine one double.</summary>
+        /// <summary>EXTRA-10: presa numa parede (a que fica no −z da peça); ver WallPieces.</summary>
+        public static bool OnWall(PartKind kind) => kind == PartKind.AntlerTrophy;
+
+        /// <summary>Beauty of a piece of a given design: a rough one half, a fine one double (the
+        /// village's fire: only once it is of stone).</summary>
         public static float Beauty(PartKind kind, byte style) =>
-            Beauty(kind) * (!PartStyles.HasTiers(kind) ? 1f : style == PartStyles.Rough ? 0.5f : style == PartStyles.Fine ? 2f : 1f);
+            kind == PartKind.VillageHearth && style < Hearth.Village.FireRules.Stone ? 0f : Beauty(kind) * (!PartStyles.HasTiers(kind) ? 1f : style == PartStyles.Rough ? 0.5f : style == PartStyles.Fine ? 2f : 1f);
 
         /// <summary>How much a placed object adds to the beauty of the room it stands in.</summary>
         public static float Beauty(PartKind kind) => kind switch
@@ -603,12 +614,13 @@ namespace Hearth.Voxels.Mechanics
             PartKind.CrystalLamp => 1f,
             PartKind.Pedestal => 1f,
             PartKind.StandingStone => 1f,
-            PartKind.VillageHearth or PartKind.Shrine or PartKind.TrophyStand => 2f,
+            PartKind.VillageHearth or PartKind.TrophyStand => 2f,
             PartKind.Fountain => 3f,
             PartKind.Vase => 2f,
             PartKind.ClothBanner => 1.5f,
             PartKind.Statue => 4f,
             PartKind.DragonSkull => 4f,
+            PartKind.AntlerTrophy => 4f,
             _ => 0f,
         };
 

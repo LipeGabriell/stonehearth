@@ -134,6 +134,8 @@ namespace Hearth.Client
         public static int ViewDistance { get { Load(); return s_viewDistance; } set { Load(); s_viewDistance = Mathf.Clamp(value, 0, 3); SaveAll(); } }
         /// <summary>The view distance in columns of chunks (16 blocks) around the camera.</summary>
         public static int ViewRadius => ViewDistance switch { 0 => 4, 1 => 6, 2 => 9, _ => 12 };
+        /// <summary>A bancada de depuração (F10, Tools/cenas/LEIA-ME.md): desligada por padrão.</summary>
+        public static bool Bench { get => PlayerPrefs.GetInt(Prefix + "bancada", 0) != 0; set { PlayerPrefs.SetInt(Prefix + "bancada", value ? 1 : 0); PlayerPrefs.Save(); Hearth.Village.DebugBench.Enabled = value || Hearth.Village.DebugBench.ReadCommandLine(); } }
         /// <summary>The frames a second and the slowest frame, in a corner (F3).</summary>
         public static bool ShowFps { get { Load(); return s_showFps; } set { Load(); s_showFps = value; SaveAll(); } }
         /// <summary>Frames a second at most (0: no cap).</summary>

@@ -259,8 +259,8 @@ Tamanho em voxels (1 bloco = 10): largura em x × profundidade em z × altura em
 | E40 | Chafariz: cascata em taças (C) e jatos em arco (A) com o pássaro de bronze (B) no centro | 13 | 5 × 5 e 7 × 7 (`lote13-agua-v2-*.gif`, `lote13-centros.png`) | furniture/fountain (7 × 7 hoje) | a integrar (o 5 × 5 pede ocupação nova: decisão) |
 | E41 | Chafarizes da 1ª e 2ª rodadas, 3 × 3, centro anterior | 13 | — | — | rejeitado |
 | E42 | Fonte de parede (B) | 13 | uma, três e cinco bicas | — | em aberto |
-| E43 | Fogueira da vila | 13 | A, pedras baixas (2ª rodada); fogo em partícula | furniture/villagehearth | a integrar |
-| E44 | Santuário | 13 | remover do jogo | `PartKind.Shrine` | a integrar (remoção) |
+| E43 | Fogueira da vila | 13 | A, pedras baixas (2ª rodada); fogo em partícula | furniture/fire_stone (nível 2 da EXTRA-10) | **integrado** (EXTRA-10, 25/12) |
+| E44 | Santuário | 13 | remover do jogo | `PartKind` 26, reservado | **removido** (EXTRA-10, 25/12) |
 | E45 | Troféus A/B da 1ª rodada | 13 | — | — | rejeitado |
 | E46 | Cervo de outono C (110 %), urso macho C (124 %), filhote de guarda C (110 %, medalhão) | 14 | `lote14-portes.png` | fauna | a integrar |
 | E47 | Carroças estacionadas inclinadas (vila e mercadores) e mochila de couro com manta | 14 | A/A e B (`lote14-apoios.png`, `lote14-trouxas.png`) | carroças, viagem | a integrar |
@@ -369,7 +369,7 @@ Cada lote é independente dos outros (gerador próprio, sem mexer em regra de jo
 | **C** | Móveis da casa: camas, cadeiras, mesas, mesas laterais, baú, caixote, cofre, lampião, tapetes, vasos de flores | 22 VOX | Tapetes que se juntam e as partes móveis (tampas do baú e do cofre) |
 | **D** | Oficinas em repouso e em uso, mó lateral, tecido do tear pela produção | 10 VOX + E34, E35, E36 | Conferir a ocupação da fundição (27 de fundo) e do tear (21 de largura) |
 | **E** | Construção: folhas, batentes, janelas 1 × 1 e 2 × 2 abertas e fechadas, portão e cerca | 72 VOX | Portas 2/3/4 ficam para a frente de construção (8 VOX) |
-| **F** | Praça e vila: estátuas, barracas, vasos pintados, postes, estandartes, colmeia, troféu, fogueira A, chafarizes, retirada do santuário | 17 VOX + E40, E43, E44 | Chafariz 5 × 5 pede decisão de ocupação |
+| **F** | Praça e vila: estátuas, barracas, vasos pintados, postes, estandartes, colmeia, troféu, chafarizes (a fogueira A e a retirada do santuário já entraram, na EXTRA-10) | 17 VOX + E40 | Chafariz 5 × 5 pede decisão de ocupação |
 | **G** | Fauna selvagem: cervos, coelhos, lobos, ursos, ártico, peixes, filhotes, lobo de guarda, portes do lote 14 | 0 VOX (E46, E50, E51) | — |
 | **H** | Orcs e defesa: saque, batedores, rastros, posto tomado, ruínas queimadas, orcs por função, vizinhos, resgate e estandarte, avisos da carroça, carroças estacionadas e mochila | 0 VOX (E7–E12, E27–E29, E47) | — |
 | **I** | Cavernas e alquimia: criaturas com os movimentos do lote 14, gruta, ruínas, relíquias, bancada, frascos, gesto de beber, lampião de cristal e peças do lote 4 | 0 VOX (E14–E24, E48) | — |

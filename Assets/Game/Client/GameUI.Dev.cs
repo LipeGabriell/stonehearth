@@ -41,7 +41,8 @@ namespace Hearth.Client
             }
             Button Small(VisualElement row, string text, System.Action action)
             {
-                Button b = Cozy.Button(text, action, Cozy.CreamDark, 12f);
+                // Usado o painel, o mundo fica marcado como de testes no save, como na bancada (DebugBench).
+                Button b = Cozy.Button(text, () => { DebugBench.Mark(Em); action(); }, Cozy.CreamDark, 12f);
                 b.style.marginBottom = 3;
                 row.Add(b);
                 return b;

@@ -179,6 +179,7 @@ namespace Hearth.Client
                     var name = Cozy.Text(save.Village ?? save.Name, 17f, Cozy.WoodDark, bold: true);
                     name.style.marginTop = 8;
                     tile.Add(name);
+                    if (save.Test) tile.Add(Cozy.Chip("mundo de testes", Cozy.ChipKind.Outline)); // a bancada foi usada nele
                     if (save.Day > 0)
                         tile.Add(Cozy.Text($"Dia {save.Day} · {save.People} moradores", 12f, Cozy.InkSoft));
                     if (save.Saved != System.DateTime.MinValue)
@@ -527,6 +528,7 @@ namespace Hearth.Client
                 i => GameSettings.FrameCap = i switch { 1 => 30, 2 => 60, 3 => 120, _ => 0 });
             OnOff("Sincronia vertical", "Sincroniza os quadros com o monitor para evitar cortes na imagem.", GameSettings.VSync, on => GameSettings.VSync = on);
             OnOff("Mostrar FPS", "Atalho: F3", GameSettings.ShowFps, on => GameSettings.ShowFps = on);
+            OnOff("Bancada de testes", "Atalho: F10. Os mundos em que for usada ficam marcados como mundo de testes.", GameSettings.Bench, on => GameSettings.Bench = on);
 
             Section("Ambiente");
             OnOff("Plantas ao vento", null, GameSettings.PlantSway, on => GameSettings.PlantSway = on);

@@ -1982,28 +1982,116 @@ def hearth_pit(m, x0, z0):
                 m.paint(x, y + 1, a0 - 1, x + 1, y + 1, a1, "BARK")
 
 
-def villagehearth():
-    """The village's hearth, the landmark of a hamlet, two blocks by two: logs stacked like a
-    little cabin on embers in a square pit of stone; its fire is drawn in glowing cubes."""
-    m = Model("villagehearth")
-    hearth_pit(m, -4, -4)
+# EXTRA-10: a fogueira da vila em níveis. O primeiro é props/campfire (world.py). Todos têm o meio
+# no pivô e cabem em 3 x 3 blocos com folga (27 voxels), para quem trabalha ao lado não encostar.
+# O fogo nunca entra no modelo: o jogo o desenha em cubinhos por cima (Ambience.DrawCampfire).
+
+def _slab(m, color, x, y, z, w, h, d, cut=0):
+    """Um bloco com o meio em (x, z), os cantos cortados em `cut` passos (o Shape.b dos estudos)."""
+    for a in range(w):
+        for t in range(d):
+            if min(a, w - 1 - a) + min(t, d - 1 - t) < cut:
+                continue
+            m.box(x + a - w // 2, y, z + t - d // 2, x + a - w // 2, y + h - 1, z + t - d // 2, color)
+
+
+def _ember_logs(m, y, reach=13):
+    """As brasas e a lenha cruzada da fogueira A aprovada."""
+    for x in (-4, 0, 4):
+        _slab(m, "APPLE_RED", x, y, 0, 3, 1, 8, 1)
+    for s in (-1, 1):
+        _slab(m, "BARK_DARK", s * 3, y, 0, 3, 3, reach)
+        _slab(m, "CRUST", s * 3, y, reach // 2, 3, 3, 1)
+        _slab(m, "STRAP", 0, y + 2, s * 3, reach, 3, 3)
+        _slab(m, "CRUST_DARK", -(reach // 2), y + 2, s * 3, 1, 3, 3)
+        _slab(m, "CRUST_DARK", reach // 2, y + 2, s * 3, 1, 3, 3)
+
+
+def fire_stone():
+    """Nível 2, Fogueira de pedra: a fogueira A aprovada (lote 13, 2a rodada, pedras baixas), de
+    Captures/Arte/Modelos-Astra, preview_lote13_v2.hearth(0), sem as chamas."""
+    m = Model("fire_stone")
+    _slab(m, "SLATE", 0, 0, 0, 19, 1, 19, 5)
+    _slab(m, "COAL", 0, 1, 0, 16, 2, 16, 5)
+    ring = [(0, 8), (5, 7), (8, 4), (8, -1), (7, -6), (3, -8), (-2, -8), (-6, -7), (-8, -3), (-8, 2), (-6, 6), (-3, 8)]
+    for j, (x, z) in enumerate(ring):
+        h = 3 + j % 2
+        _slab(m, "IRON_DARK", x, 0, z, 5, h, 5, 1)
+        _slab(m, "STONE_SOFT_LIGHT", x, h - 1, z, 5, 1, 5, 1)
+    _ember_logs(m, 3)
     m.set_pivot(0, 0, 0)
-    return _within_block(m)
+    return m
 
 
-def shrine():
-    """A little shrine: a stone plinth, a brick niche with a honey-coloured lamp, a stepped
-    tiled roof, two blocks tall."""
-    m = Model("shrine")
-    m.box(-5, 0, -5, 4, 2, 4, "STONE")                      # plinth
-    m.bevel(only={"STONE"})
-    m.box(-4, 3, -4, 3, 12, 3, "STONE_LIGHT")               # the body
-    m.clear(-2, 5, 2, 1, 10, 3)                             # the niche, open at the front
-    m.box(-1, 5, 1, 0, 6, 1, "HONEY")                       # a lamp in it
-    m.box(-1, 7, 1, 0, 7, 1, "FLAME_1")
-    for i, y in enumerate(range(13, 18)):                   # a stepped roof
-        m.box(-5 + i, y, -5 + i, 4 - i, y, 4 - i, "TERRACOTTA_DARK" if i % 2 == 0 else "TERRACOTTA")
-    m.box(-1, 18, -1, 0, 19, 0, "HONEY")                    # a finial
+def fire_square():
+    """Nível 3, Lareira da praça (provisório): um degrau largo de pedra, a mureta de tijolo com a
+    borda clara e quatro pilares baixos de cabeça de bronze."""
+    m = Model("fire_square")
+    _slab(m, "STONE_DARK", 0, 0, 0, 27, 2, 27, 3)
+    _slab(m, "STONE", 0, 1, 0, 25, 1, 25, 3)
+    _slab(m, "TERRACOTTA_DARK", 0, 2, 0, 21, 4, 21, 2)       # a mureta de tijolo
+    for y in (3, 5):                                         # fiadas largas de dois tons
+        for x, z, w, d in ((0, 10, 17, 1), (0, -10, 17, 1), (10, 0, 1, 17), (-10, 0, 1, 17)):
+            _slab(m, "CLAY_DARK", x, y, z, w, 1, d)
+    _slab(m, "STONE_LIGHT", 0, 6, 0, 21, 1, 21, 2)
+    m.clear(-7, 4, -7, 7, 6, 7)                              # o vão do fogo
+    _slab(m, "COAL", 0, 3, 0, 15, 1, 15)
+    for sx in (-1, 1):
+        for sz in (-1, 1):
+            _slab(m, "STONE", sx * 9, 2, sz * 9, 5, 7, 5)    # os pilares
+            _slab(m, "BRONZE_DARK", sx * 9, 9, sz * 9, 5, 1, 5)
+            _slab(m, "BRONZE", sx * 9, 10, sz * 9, 3, 2, 3)
+    _ember_logs(m, 4, 11)
+    m.set_pivot(0, 0, 0)
+    return m
+
+
+def fire_capital():
+    """Nível 4, Chama da capital (provisório): dois degraus de pedra clara, um pedestal com faixa
+    de ouro, a bacia de bronze com as brasas e um cristal em cada canto."""
+    m = Model("fire_capital")
+    _slab(m, "STONE", 0, 0, 0, 27, 2, 27, 3)
+    _slab(m, "STONE_LIGHT", 0, 2, 0, 21, 2, 21, 2)
+    _slab(m, "STONE", 0, 4, 0, 9, 7, 9, 1)                   # o pedestal
+    _slab(m, "GOLD_ORE", 0, 6, 0, 11, 2, 11, 1)
+    _slab(m, "BRONZE_DARK", 0, 11, 0, 13, 2, 13, 2)          # a bacia abre em degraus
+    _slab(m, "BRONZE", 0, 13, 0, 17, 3, 17, 3)
+    _slab(m, "GOLD_ORE", 0, 15, 0, 17, 1, 17, 3)
+    m.clear(-5, 15, -5, 5, 15, 5)
+    _slab(m, "COAL", 0, 14, 0, 11, 1, 11, 2)
+    _slab(m, "APPLE_RED_DARK", 0, 15, 0, 9, 1, 9, 2)         # as brasas
+    _slab(m, "APPLE_RED", 0, 15, 0, 5, 1, 5, 1)
+    for sx in (-1, 1):
+        for sz in (-1, 1):
+            _slab(m, "BRONZE_DARK", sx * 9, 2, sz * 9, 5, 2, 5)
+            _slab(m, "WATER_LIGHT", sx * 9, 4, sz * 9, 3, 5, 3)
+            _slab(m, "SKY", sx * 9, 4, sz * 9, 3, 2, 3)
+            _slab(m, "WATER_LIGHT", sx * 9, 9, sz * 9, 1, 2, 1)
+    m.set_pivot(0, 0, 0)
+    return m
+
+
+def antlertrophy():
+    """A galhada branca num escudo de madeira (provisório), 2 x 2 blocos na parede (atrás, no -z):
+    o escudo de tábuas com moldura escura e os dois galhos abrindo para os lados e para cima."""
+    m = Model("antlertrophy")
+    m.box(-1, 3, -5, 10, 13, -5, "WOOD_DEEP")                # a moldura
+    m.box(0, 2, -5, 9, 2, -5, "WOOD_DEEP"); m.box(2, 1, -5, 7, 1, -5, "WOOD_DEEP")
+    m.box(0, 4, -4, 9, 12, -4, "WOOD"); m.box(1, 3, -4, 8, 3, -4, "WOOD")
+    m.box(3, 2, -4, 6, 2, -4, "WOOD")
+    m.paint(3, 2, -4, 6, 12, -4, "WOOD_LIGHT")               # a tábua do meio
+    m.box(2, 7, -3, 7, 10, -2, "FUR_CREAM")                  # a base dos galhos
+    m.box(3, 8, -1, 6, 9, -1, "WHITE_SHADE")
+    def both(x0, y0, z0, x1, y1, z1, color):
+        m.box(x0, y0, z0, x1, y1, z1, color)
+        m.box(9 - x1, y0, z0, 9 - x0, y1, z1, color)
+    both(8, 9, -3, 11, 10, -2, "WHITE_SHADE")                # o galho sai para o lado,
+    both(11, 10, -3, 12, 17, -2, "WHITE")                    # sobe
+    both(13, 13, -3, 14, 14, -2, "WHITE")                    # e abre em pontas largas
+    both(13, 15, -3, 14, 18, -2, "WHITE")
+    both(9, 13, -3, 10, 14, -2, "WHITE")
+    both(9, 15, -3, 10, 19, -2, "WHITE")
+    both(8, 11, -2, 9, 12, 0, "WHITE_SHADE")                 # a ponta que vem para a frente
     m.set_pivot(0, 0, 0)
     return m
 
@@ -2574,7 +2662,7 @@ def well():
     return m
 
 
-FURNITURE = [workbench, oven, oven_fire, bed, bed_pillow, bed_blanket, bed_cross, table, chair, chair_fur, chair_fine, chest, chest_lid, chest_whole, chest_stone, chest_stone_lid, crate, strongbox, strongbox_lid, coins, rug, *[(lambda k: (lambda: rug(k)))(k) for k in range(1, 16)], flowerpot, lamp, walllamp, stall, stall_shelf, forge, anvil, masonbench, dummy, apprenticebench, villagehearth, shrine, lamppost, lamppost_2, beehive, beehive_wild, gate, trap, trophystand, ballista, catapult, weaponrack, weaponrack_spear, well, statue, fountain, loom, kiln, smelter, vase_part, clothbanner, clothbanner_2, clothbanner_pole, clothbanner_cloth, clothbanner_2_pole, clothbanner_2_cloth,
+FURNITURE = [workbench, oven, oven_fire, bed, bed_pillow, bed_blanket, bed_cross, table, chair, chair_fur, chair_fine, chest, chest_lid, chest_whole, chest_stone, chest_stone_lid, crate, strongbox, strongbox_lid, coins, rug, *[(lambda k: (lambda: rug(k)))(k) for k in range(1, 16)], flowerpot, lamp, walllamp, stall, stall_shelf, forge, anvil, masonbench, dummy, apprenticebench, fire_stone, fire_square, fire_capital, antlertrophy, lamppost, lamppost_2, beehive, beehive_wild, gate, trap, trophystand, ballista, catapult, weaponrack, weaponrack_spear, well, statue, fountain, loom, kiln, smelter, vase_part, clothbanner, clothbanner_2, clothbanner_pole, clothbanner_cloth, clothbanner_2_pole, clothbanner_2_cloth,
              window_frame, lambda: styled_window(False), lambda: styled_window(True), lambda: window_shutter(-1), lambda: window_shutter(1), window_small,
              lambda: door_leaf(-1), lambda: door_leaf(1), lambda: door_leaf(-1, True), lambda: door_leaf(1, True),
              lambda: door_jamb(-1), lambda: door_jamb(1),

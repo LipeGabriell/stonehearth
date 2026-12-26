@@ -900,25 +900,7 @@ namespace Hearth.Client
                 e.style.marginLeft = 8;
                 Foot(e);
             }
-            // A pet: theirs, or a rabbit from around here to take in.
-            Entity pet = Pets.PetOf(em, villager.Id);
-            if (pet != Entity.Null)
-            {
-                VisualElement chip = Cozy.Chip(em.GetComponentData<Pet>(pet).Name.ToString(), Cozy.ChipKind.Outline, "icons/coelho", Cozy.Creme);
-                chip.tooltip = "Segue o dono; quando descansam juntos, aumenta o ânimo dele.";
-                Action(chip);
-            }
-            else
-            {
-                Button adopt = Cozy.Btn("Adotar um coelho", () =>
-                {
-                    if (Pets.Adopt(Em, self, out string why) == Entity.Null && ToolController.Instance != null)
-                        ToolController.Instance.Message = "Não deu para adotar: " + why + ".";
-                    RenderWindow();
-                }, Cozy.BtnKind.Ghost, "icons/coelho", small: true, iconTint: Cozy.Creme);
-                adopt.tooltip = "Adota um coelho da região. Ele segue o dono e aumenta o ânimo dele quando descansam juntos.";
-                Action(adopt);
-            }
+            PetActions(em, self, villager, Action); // EXTRA-3: o mascote, o estado, adotar com o motivo
             // The mayor: one at a time.
             int mayor = Mayors.MayorId(em);
             if (mayor == villager.Id)

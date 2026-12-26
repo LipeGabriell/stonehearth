@@ -110,7 +110,7 @@ namespace Hearth.Village
         public double PromiseFrom, PromiseUntil;
         /// <summary>Vila segura: alguém morreu ou foi levado no prazo.</summary>
         public bool PromiseLost;
-        /// <summary>Obra de orgulho: monumentos e santuários prontos no começo.</summary>
+        /// <summary>Obra de orgulho: monumentos prontos no começo.</summary>
         public int PromiseBase;
         /// <summary>A última promessa e se foi cumprida (para o painel).</summary>
         public Pledge LastPromise;
@@ -429,7 +429,7 @@ namespace Hearth.Village
             {
                 case Decree.WorkParty: MoodAll(em, ThoughtKind.HardDecree, GovernmentRules.WorkPartyMood, g.DecreeUntil); break;
                 case Decree.Rationing: MoodAll(em, ThoughtKind.HardDecree, GovernmentRules.RationingMood, g.DecreeUntil); break;
-                case Decree.Feast: MoodAll(em, ThoughtKind.RoyalFeast, GovernmentRules.FeastMood, g.DecreeUntil); break;
+                case Decree.Feast: MoodAll(em, ThoughtKind.RoyalFeast, FeastMood(em), g.DecreeUntil); break;
             }
             ColonyLog.Post(em, $"Decreto proclamado: {DecreeName(d)} por {GovernmentRules.DecreeDays:0} dias ({DecreeGives(d)}).", MessageKind.Goal);
             return true;
@@ -490,7 +490,7 @@ namespace Hearth.Village
             Pledge.Table => $"comida para {GovernmentRules.PromiseFoodDays:0} dias, {GovernmentRules.PromiseFoodKinds} tipos",
             Pledge.Safety => "ninguém morto nem levado",
             Pledge.Party => "uma festa feita",
-            Pledge.Pride => "um monumento ou santuário pronto",
+            Pledge.Pride => "um monumento pronto",
             Pledge.Gear => "nenhum ofício sem ferramenta e ninguém no frio sem casaco",
             _ => "",
         };
@@ -525,7 +525,10 @@ namespace Hearth.Village
             return meals / eaters / VillagerRules.FoodPerDay;
         }
 
-        /// <summary>Monumentos e santuários prontos.</summary>
+        /// <summary>O ânimo da Festa do reino, com o da Lareira da praça (EXTRA-10).</summary>
+        public static int FeastMood(EntityManager em) => GovernmentRules.FeastMood + VillageFires.FestivalMood(em);
+
+        /// <summary>Monumentos prontos.</summary>
         public static int Monuments(EntityManager em)
         {
             int n = 0;
@@ -534,7 +537,7 @@ namespace Hearth.Village
             foreach (Entity e in all)
             {
                 PartKind kind = em.GetComponentData<MechanicalPart>(e).Kind;
-                if ((PartCatalog.IsMonument(kind) || kind == PartKind.Shrine) && MechanicsSystem.IsBuilt(em, e)) n++;
+                if (PartCatalog.IsMonument(kind) && MechanicsSystem.IsBuilt(em, e)) n++;
             }
             return n;
         }

@@ -28,6 +28,8 @@ namespace Hearth.Client
         public static long? ChooseBannerSeed;
         /// <summary>Tests: the relief of the worlds they start.</summary>
         public static byte AutoStartStyle = TerrainStyles.Natural;
+        /// <summary>Tests: the size of the worlds they start (null: the menu's, Medium).</summary>
+        public static WorldSize? AutoStartSize;
         public static GameBootstrap Instance { get; private set; }
 
         [SerializeField] int loadRadius = 4;
@@ -59,6 +61,7 @@ namespace Hearth.Client
             _rig = _camera.gameObject.AddComponent<CameraRig>();
             _rig.InputEnabled = false;
             _camera.gameObject.AddComponent<ToolController>();
+            GameUI.InstallBench(_rig); // a bancada de depuração: só ganchos, desligada por padrão
             _sun = FindAnyObjectByType<Light>();
             if (_sun == null)
             {
@@ -106,7 +109,7 @@ namespace Hearth.Client
                 _ui.ChosenStyle = style;
                 StartCoroutine(NewGame(seed, settlers));
             }
-            else if (AutoStartSeed.HasValue) StartCoroutine(NewGame(AutoStartSeed.Value, null));
+            else if (AutoStartSeed.HasValue) { if (AutoStartSize.HasValue) _ui.ChosenWorldSize = AutoStartSize.Value; StartCoroutine(NewGame(AutoStartSeed.Value, null)); }
             else if (ChooseBannerSeed.HasValue) StartCoroutine(NewGame(ChooseBannerSeed.Value, null));
             else
             {

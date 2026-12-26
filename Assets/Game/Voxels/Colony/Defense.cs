@@ -597,6 +597,7 @@ namespace Hearth.Village
             using (var beds = q.ToEntityArray(Allocator.Temp))
                 foreach (Entity bed in beds)
                     if (em.GetComponentData<BedOwner>(bed).OwnerId == me.Id) em.SetComponentData(bed, new BedOwner());
+            Rings.OnDeath(em, v, at); // EXTRA-10: antes de o casamento se desfazer
             if (em.HasComponent<Family>(v))
             {
                 Entity partner = ColonyLog.Find(em, em.GetComponentData<Family>(v).PartnerId);
