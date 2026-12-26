@@ -300,7 +300,7 @@ if ($Grupo -eq 'cena') {
     # Os roteiros vao junto na copia (ela so leva Assets, Packages e ProjectSettings).
     $SceneDir = Join-Path $Repo 'Tools\cenas'
     $Files = if ($Cena -eq 'todas') { Get-ChildItem -LiteralPath $SceneDir -Filter '*.cena' | Sort-Object Name | ForEach-Object { $_.FullName } }
-        else { $Cena.Split(',') | ForEach-Object { $n = $_.Trim(); if (Test-Path -LiteralPath $n) { (Resolve-Path -LiteralPath $n).Path } else { Join-Path $SceneDir ($n -replace '\.cena$','') + '.cena' } } }
+        else { $Cena.Split(',') | ForEach-Object { $n = $_.Trim(); if (Test-Path -LiteralPath $n) { (Resolve-Path -LiteralPath $n).Path } else { Join-Path $SceneDir (($n -replace '\.cena$','') + '.cena') } } }
     $Copied = @()
     New-Item -Path (Join-Path $Copy 'Cenas') -ItemType Directory | Out-Null
     foreach ($F in $Files) {
