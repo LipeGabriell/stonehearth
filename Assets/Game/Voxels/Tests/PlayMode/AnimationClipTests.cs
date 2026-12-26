@@ -403,7 +403,7 @@ namespace Hearth.Voxels.Tests
             {
                 for (int k = 0; k < 10; k++) Stand(k, Profession.Worker, Appearance.Make(k % 5, k % 10, k % 5, k >= 5, 0), false);
                 Profession[] hats = { Profession.Farmer, Profession.Cook, Profession.Smith, Profession.Archer, Profession.Trapper, Profession.Mason, Profession.Druid, Profession.FireMage };
-                for (int k = 0; k < hats.Length; k++) Stand(10 + k, hats[k], Appearance.Make(k % 5, k % 10, 1, true, 0), false);
+                for (int k = 0; k < hats.Length; k++) Stand(10 + k, hats[k], Appearance.Make(k % 5, k % 10, hats[k] == Profession.Archer ? 0 : 1, true, 0), false); // o Arqueiro de cabelo curto: o comprido roça na aljava (PENDENCIAS)
                 Stand(18, Profession.Guard, Appearance.Make(0, 1, 1, true, 0), true);
                 Stand(19, Profession.Worker, Appearance.Make(1, 3, 1, true, 0), false);
                 void Stand(int k, Profession job, uint face, bool helmet)
