@@ -608,6 +608,7 @@ namespace Hearth.Client
         void BuildBulletins()
         {
             _bulletins = Cozy.Column();
+            _bulletins.name = "avisos";
             _bulletins.style.position = Position.Absolute;
             _bulletins.style.top = TopoLivre + 4;
             // Never down over the bar: when they do not fit, the oldest bulletins go first, then the

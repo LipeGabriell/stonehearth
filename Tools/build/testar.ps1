@@ -210,6 +210,7 @@ $Cases = switch ($Grupo) {
     # Interface: a rodada curta do HUD B (estandartes, tecido, alertas) e do menu de Ofícios.
     'hud' {
         'GameDemoCapture.HudB'
+        'GameDemoCapture.AvisosInteiros'
         'GameDemoCapture.TradesMenu'
     }
     'interface' {
@@ -227,6 +228,8 @@ $Cases = switch ($Grupo) {
         'GameDemoCapture.CampSheet'
         'GameDemoCapture.BannerLands'
         'GameDemoCapture.StuckPanel'
+        # O que a bancada de cenas mostrou: cartões inteiros, o canto do tempo em dia, a carroça sem rampa.
+        'GameDemoCapture.AvisosInteiros'
         # Tetos altos: 100 na lista de Moradores e uma cidade de 40.
         'GameDemoCapture.CemMoradores'
         # Interface lote 1: HUD B e o menu de tecido (pranchas hud e oficios-menu).

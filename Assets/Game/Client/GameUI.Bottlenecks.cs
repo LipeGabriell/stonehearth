@@ -204,6 +204,9 @@ namespace Hearth.Client
                     OpenWindow("moradores");
                     return;
                 case BottleneckKind.CartStopped:
+                    // Falta rampa ou ponte: direto ao lugar, com a ferramenta na mão (como o alerta).
+                    if (b.Target != Entity.Null && em.Exists(b.Target) && em.HasComponent<Outpost>(b.Target)
+                        && BarrierOf(em, em.GetComponentData<Outpost>(b.Target).Cart, out CartBarrier barrier)) { GoToBarrier(barrier.Cell, barrier.Bridge); return; }
                     _outpostSelected = b.Target;
                     OpenWindow("postos");
                     return;

@@ -46,6 +46,15 @@ namespace Hearth.Client
             }
         }
 
+        static bool BarrierOf(EntityManager em, Entity cart, out CartBarrier barrier)
+        {
+            using var q = em.CreateEntityQuery(ComponentType.ReadOnly<CartBarrier>());
+            using var all = q.ToComponentDataArray<CartBarrier>(Allocator.Temp);
+            foreach (CartBarrier b in all) if (b.Cart == cart) { barrier = b; return true; }
+            barrier = default;
+            return false;
+        }
+
         /// <summary>A câmera no lugar, com a ferramenta da rampa (ou da ponte) na mão.</summary>
         public void GoToBarrier(int3 at, bool bridge)
         {
