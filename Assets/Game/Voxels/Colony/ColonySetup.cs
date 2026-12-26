@@ -53,6 +53,18 @@ namespace Hearth.Village
 
         public static string RandomName(ref Random random) => Names[random.NextInt(Names.Length)];
 
+        /// <summary>O nome seguinte da lista que ainda não é de ninguém ali (o mesmo, se nenhum sobra).</summary>
+        public static string NextFreeName(string name, System.Func<string, bool> taken)
+        {
+            int from = math.max(0, System.Array.IndexOf(Names, name));
+            for (int k = 0; k < Names.Length; k++)
+            {
+                string other = Names[(from + k) % Names.Length];
+                if (!taken(other)) return other;
+            }
+            return name;
+        }
+
         /// <summary>Mark the trees nearest the banner for chopping, so the first woodcutter has work:
         /// one order per standing tree, at its trunk's corner (however many log blocks it has), up
         /// to `count` trees or until they give about `logs` (a big tree gives 10 or 20: a few of

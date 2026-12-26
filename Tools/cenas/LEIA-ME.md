@@ -45,7 +45,7 @@ Todo comando que muda o mundo deixa nele a marca **mundo de testes**. A marca va
 - `macico`, `mesa` (a mesa do troll), `toca`;
 - `cavernaN`, `caverna-secaN` (o N-ésimo salão sem lago), `entradaN`;
 - `vizinhaN` (1 = a mais perto), `acampamento`, `postoN`;
-- `evento` (onde está o evento mundial), `meteoroN` (a N-ésima cratera já caída);
+- `evento` (onde está o evento mundial), `bocaN` (a N-ésima boca da erupção na encosta), `meteoroN` (a N-ésima cratera já caída);
 - `ultimo`: o último lugar que um comando marcou (orcs, posto, cidade, peça, trecho da emboscada, dragão...);
 - `rumoN-PP`: PP% do caminho em linha reta da vila até a vizinha N;
 - o mais perto do aqui: `orc`, `troll`, `elemental-gelo`, `rastejante`, `sentinela`, `guardiao`, `dragao`, `druida`, `carroca`, `mesa-prefeito`;
@@ -59,7 +59,7 @@ Para deslocar a posição, use `de=norte|sul|leste|oeste|nordeste... dist=40`. C
 
 ## Comandos
 
-Há 72 comandos em 7 famílias. A ajuda completa sai de `ajuda`.
+Há 73 comandos em 7 famílias. A ajuda completa sai de `ajuda`.
 
 **tempo** (9):
 
@@ -115,7 +115,7 @@ Há 72 comandos em 7 famílias. A ajuda completa sai de `ajuda`.
 
 **mundo** (9):
 
-- `camera [olhar=vila] [distancia=] [giro=] [inclinacao=] [seguir=nao]`: `seguir=sim` acompanha uma criatura (dragao, troll, orc, druida, carroca...).
+- `camera [olhar=vila] [distancia=] [giro=] [inclinacao=] [seguir=nao] [altura=chao]`: `seguir=sim` acompanha uma criatura (dragao, troll, orc, druida, carroca...); `altura=chao` deixa a câmera assentar sozinha no chão, como para o jogador.
 - `corte [em=aqui] [acima=4] [desligar=nao]`: corta a vista acima de um nível, para ver cavernas.
 - `ver-tudo [sim|nao]`: desenha orcs e predadores mesmo fora da vista dos aldeões. Só muda a tela; sem isso, um acampamento ou um posto longe de todos aparece vazio.
 - `revelar [em=aqui]`: as vizinhas ficam conhecidas, os salões profundos achados, e o subterrâneo em volta do ponto visto.
@@ -125,7 +125,7 @@ Há 72 comandos em 7 famílias. A ajuda completa sai de `ajuda`.
 - `lava [em=] [n=64]`
 - `fogo [em=] [raio=2]`
 
-**sistemas** (21):
+**sistemas** (22):
 
 - Atalhos de orcs: `ataque` (= orcs atacar), `emboscada` (= orcs estrada), `posto-atacado` (= orcs posto).
 - `seca [horas=72]`
@@ -141,7 +141,8 @@ Há 72 comandos em 7 famílias. A ajuda completa sai de `ajuda`.
 - `postura tipo=pacifica|mercante|fortaleza`
 - `caminho tipo=aconchego|oficio|comercio|bastiao|expansao`
 - `druida [quem=] [forma=humano|lobo|urso|cervo|coruja]`
-- `enviar carroca [vila=1|acampamento]`: `vila=acampamento` escolhe a vizinha cuja linha passa mais perto do acampamento orc.
+- `estrada [vila=1|acampamento] [para=posto1] [passando=ultimo]`: a estrada de carroça pronta, com rampa em cada desnível. Sem ela, num relevo com paredões a carroça não parte (é regra do jogo). Espere uns segundos antes de mandar a carroça.
+- `enviar carroca [vila=1|acampamento] [para=posto1]`: `vila=acampamento` escolhe a vizinha cuja linha passa mais perto do acampamento orc; `para=` manda a um lugar.
 - `enviar enviado [vila=1] [proposta=tratado|alianca|aluguel|partilha|romper|mediar|contrato] [quem=]`
 - `enviar expedicao [quem=] [de=norte]`: precisa de um cartógrafo.
 - `enviar caravana [vila=1]`
@@ -172,19 +173,20 @@ Um comando por linha. Linhas em branco e linhas que começam com `#` são ignora
   - `noite`, `dia`;
   - `evento`, `evento-depois`;
   - `dragao-voando`, `nevasca`, `seca`, `chuva`;
-  - `acampamento` (de pé), `meteoros` (há cratera).
+  - `acampamento` (de pé), `assalto` (o ataque ao acampamento chegou e luta), `encontro` (luta na estrada), `meteoros` (há cratera).
 - `capturar nome.png [ui=nao]`: a cena com a interface, 1600 × 900.
 - `janela <id> [aba=Nome]` / `janela fechar`: o mesmo que clicar no estandarte da barra. Os ids são cidade, moradores, construir, colocar, colher, zonas, oficios, defesa, vizinhos, diario. `aba=` abre a aba da janela da Cidade (Geral, Travando, Estoque, Metas, Diário, Vizinhos, Mapa).
 - `ficha [quem=]`: a ficha de um aldeão.
 - `console [linha]`: abre o console do F10 e roda a linha nele. `console` de novo fecha.
 - `tela-mundos`: a tela de mundos com um mundo limpo e um de testes, de mentira.
+- `clicar <nome>`: aperta o primeiro botão da tela cujo nome começa assim (por exemplo, `alerta-botao-carroca`, no alerta da carroça sem rampa).
 - `painel-f9 <botão>`: aperta um botão do painel F9 pelo texto (por exemplo, `12h`).
 - `pausa-de-perigo sim`: deixa o aviso de perigo pausar o jogo, como para o jogador. Sem isso, o corredor anota o aviso no log, tira o cartão e segue na velocidade do roteiro.
 
 Sobre a câmera:
 
-- Nas cenas, ela fica na altura do lugar pedido. No jogo, desce à altura do gerador, que não conhece o cone do vulcão.
-- As nuvens começam em y 122 e tapam a vista. Perto de um cume, use distância ou inclinação menores.
+- Nas cenas, ela fica na altura do lugar pedido. No jogo (e com `altura=chao`), assenta no chão de verdade.
+- As nuvens começam em y 122. Com a câmera olhando um cume, as que ficam entre ela e o chão somem.
 - O clima é sorteado quando o tempo pula. Se a cena precisa de céu limpo, ponha `clima tipo=limpo`.
 
 O "aqui" de cada linha é onde a câmera olha naquele momento. Um comando recusado não para a cena: a recusa fica anotada no log. Um erro do próprio jogo no log também não para a cena: ele vai para o `erros.txt` dela.
