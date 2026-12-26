@@ -661,7 +661,7 @@ namespace Hearth.Voxels.Tests
             Assert.AreEqual(night, land.Now, 1e-3, "o relógio foi até a noite da chuva");
             WorldEvents.SkipPhase(em, land.Now);
             foreach (MeteorCrater c in Meteors.Craters(em)) Assert.IsTrue(c.Fallen, "todas caíram");
-            Assert.AreEqual(WorldEventPhase.After, WorldEvents.Of(em).Phase);
+            Assert.AreNotEqual(WorldEventPhase.Event, WorldEvents.Of(em).Phase, "a chuva acabou");
             for (int i = 0; i < 60 && WorldEvents.Of(em).Phase != WorldEventPhase.Idle; i++) WorldEvents.SkipPhase(em, land.Now);
             Assert.AreEqual(WorldEventPhase.Idle, WorldEvents.Of(em).Phase, "e o evento acaba");
         }

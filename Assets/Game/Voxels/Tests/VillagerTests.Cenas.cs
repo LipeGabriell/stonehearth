@@ -121,9 +121,15 @@ namespace Hearth.Voxels.Tests
                 if (cells.Count == orcs.Count && apart < 0) apart = i;
             }
             Assert.That(apart, Is.InRange(0, 40), "each in a cell of their own on the way there");
-            var last = new HashSet<int3>();
-            foreach (Entity e in orcs) last.Add(_em.GetComponentData<Raider>(e).Feet);
-            Assert.AreEqual(orcs.Count, last.Count, "and they stay so");
+            // Chegados e parados (o batedor olha por um tempo), ninguém volta para dentro do outro.
+            for (int i = 0; i < 30; i++)
+            {
+                Tick();
+                raids.Update();
+                var last = new HashSet<int3>();
+                foreach (Entity e in orcs) last.Add(_em.GetComponentData<Raider>(e).Feet);
+                Assert.AreEqual(orcs.Count, last.Count, $"and they stay so ({i})");
+            }
         }
 
         /// <summary>Defeito 9 do relatório: a milícia (e a guarda) no ponto de reunião fica em fileiras, cada um a

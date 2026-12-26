@@ -20,6 +20,9 @@ namespace Hearth.Village
         /// <summary>Um lugar livre só serve se o caminho até ele tiver no máximo tantos passos.</summary>
         const int AsideSteps = 5;
 
+        /// <summary>Atravessa a célula de um parado só quem vai a mais de tantos blocos dali.</summary>
+        const float PassBy = 2.5f;
+
         struct Was
         {
             public Entity E;
@@ -100,8 +103,11 @@ namespace Hearth.Village
                 int owner = _taken[r.Feet];
                 if (walked)
                 {
-                    int steps = em.GetBuffer<RaiderStep>(was.E).Length;
-                    if (!_walked[owner] && r.HasPath && r.Next < steps - 1) continue; // só passa por ali
+                    // Só passa por ali: o caminho segue para longe de quem está parado. Perto do fim ele pararia
+                    // dentro do outro (quem chega para por distância, não na última célula) e sairia de novo, sem fim.
+                    DynamicBuffer<RaiderStep> steps = em.GetBuffer<RaiderStep>(was.E);
+                    if (!_walked[owner] && r.HasPath && r.Next < steps.Length - 1
+                        && math.distance((float2)steps[steps.Length - 1].Cell.xz, (float2)r.Feet.xz) > PassBy) continue;
                     // Espera na célula em que estava, com o mesmo passo à frente.
                     r.Position = was.Position;
                     if (r.RepathAt == was.RepathAt) r.Next = math.min(r.Next, was.Next);
