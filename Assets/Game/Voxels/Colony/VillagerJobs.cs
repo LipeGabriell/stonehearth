@@ -2859,7 +2859,9 @@ namespace Hearth.Village
                 SetCarried(v, held.Item, held.Count - 1);
                 if (old != default) StockpileOps.Drop(em, old, 1, em.GetComponentData<VillagerBody>(v).Feet);
                 WornChanged(v, task.Item); // Ofícios: a peça nova vai com ele; a antiga fica com a que largou
-                ColonyLog.Post(em, $"{owner.Name} agora trabalha com {ItemCatalog.Name(task.Item).ToLowerInvariant()}.", MessageKind.Villager, null, v);
+                // A comum é de todo dia: sem aviso (a ficha mostra).
+                if (Professions.ToolSpeed(task.Item) > Professions.CommonToolSpeed)
+                    ColonyLog.Post(em, $"{owner.Name} agora trabalha com {ItemCatalog.Name(task.Item).ToLowerInvariant()}.", MessageKind.Villager, null, v);
                 Finish(v);
                 return;
             }
