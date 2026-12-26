@@ -64,6 +64,17 @@ namespace Hearth.Village
             }
         }
 
+        /// <summary>Espera tudo o que esta viagem tem em segundo plano (o mundo vai embora).</summary>
+        internal void FinishPlans()
+        {
+            foreach (Pending p in _pending.Values) p.Handle.Complete();
+            foreach (Pending p in _orphans) p.Handle.Complete();
+            foreach (Pending p in _queries.Values) p.Handle.Complete();
+            foreach (Flood f in _floods.Values) f.Handle.Complete();
+            _preview?.Handle.Complete();
+            _previewFree?.Handle.Complete();
+        }
+
         readonly Dictionary<Entity, Flood> _floods = new Dictionary<Entity, Flood>();
 
         /// <summary>De onde se chega a pé a um ponto, para o mundo todo (WalkFloodJob): falso enquanto a conta

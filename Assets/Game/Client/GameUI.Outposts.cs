@@ -575,6 +575,7 @@ namespace Hearth.Client
                 RenderWindow();
             }, new[] { blocked, null }));
             float hours = Outposts.RuinTripHours(em, post);
+            choice.Add(Cozy.Space(8));
             choice.Add(Cozy.Chip($"ida e volta ~{math.max(1, (int)math.round(hours))} h", Cozy.ChipKind.Info));
             column.Add(choice);
         }

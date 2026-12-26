@@ -39,6 +39,8 @@ namespace Hearth.Village
         /// <summary>De lugar nenhum se chega a pé à vila (um planalto sem saída): vale o primeiro lugar com
         /// caminho desde a borda; de lá o bando abre caminho (RaidSystem.Besiege).</summary>
         public bool Isolated;
+        /// <summary>Quantas tentativas ao todo: com a mancha contada, quase todas custam nada; isolada, cada uma é uma busca.</summary>
+        public int MostTries => Isolated ? WorldEventRules.ClanIsolatedTries : WorldEventRules.ClanMostTries;
         /// <summary>A volta do lugar à vila sendo medida no terreno sem as obras (não salvo).</summary>
         public bool HomeNatural;
     }
@@ -259,14 +261,14 @@ namespace Hearth.Village
         /// F-001 (22/12): o clã também sobe só 2 blocos. Enquanto duram os sinais, a rota a pé da
         /// borda ao lugar (contornando o território do dragão) é procurada em segundo plano, um
         /// trecho por vez; sem caminho, outro lugar, e depois outra borda. True quando acabou:
-        /// rota pronta (Planned) ou nenhuma (Tries chegou a WorldEventRules.ClanMostTries).
+        /// rota pronta (Planned) ou nenhuma (Tries chegou a MostTries).
         /// Sem o sistema de viagem (testes) vale a linha traçada.
         /// </summary>
         static bool Plan(EntityManager em)
         {
             MigrationState m = Of(em);
             TravelSystem travel = em.World.GetExistingSystemManaged<TravelSystem>();
-            if (m.Planned || m.Tries >= WorldEventRules.ClanMostTries || travel == null) return true;
+            if (m.Planned || m.Tries >= m.MostTries || travel == null) return true;
             if (m.Planner == Entity.Null || !em.Exists(m.Planner))
             {
                 m.Planner = em.CreateEntity(typeof(ClanPlan));
@@ -275,10 +277,7 @@ namespace Hearth.Village
             }
             // Primeiro, de onde se chega a pé à vila (o mundo todo, uma vez); o que está fora nem tem a rota pedida.
             if (!travel.FloodLater(m.Planner, HomeGround(em, travel))) return false;
-            if (!m.LastResort && !m.Isolated && em.GetBuffer<ClanPlan>(m.Planner).Length == 0 && (!travel.Reaches(m.Planner, m.Edge) || !travel.Reaches(m.Planner, m.Destination)))
-            {
-                return Another(em, m);
-            }
+            if (!m.LastResort && !m.Isolated && em.GetBuffer<ClanPlan>(m.Planner).Length == 0 && !Walks(em, travel, m)) return Another(em, m);
             List<float2> points = Points((float2)m.Edge, (float2)m.Destination, Dragon.State(em));
             DynamicBuffer<ClanPlan> plan = em.GetBuffer<ClanPlan>(m.Planner);
             // Em que trecho está: o que já foi achado termina na coluna de um dos pontos.
@@ -334,6 +333,14 @@ namespace Hearth.Village
             return Settle(em, m);
         }
 
+        /// <summary>A borda, o desvio do dragão e o lugar estão todos na mancha de onde se chega à vila?</summary>
+        static bool Walks(EntityManager em, TravelSystem travel, in MigrationState m)
+        {
+            foreach (float2 p in Points((float2)m.Edge, (float2)m.Destination, Dragon.State(em)))
+                if (!travel.Reaches(m.Planner, (int2)math.floor(p))) return false;
+            return true;
+        }
+
         static int3 HomeGround(EntityManager em, TravelSystem travel) =>
             travel.GroundAt(Banners.HomeCell(em), out int3 ground) ? ground : Banners.HomeCell(em);
 
@@ -342,24 +349,24 @@ namespace Hearth.Village
         {
             em.GetBuffer<ClanPlan>(m.Planner).Clear();
             m.HomeNatural = false;
-            if (m.LastResort) { m.Tries = WorldEventRules.ClanMostTries; Forget(em, m); Set(em, m); return true; }
+            if (m.LastResort) { m.Tries = m.MostTries; Forget(em, m); Set(em, m); return true; }
             m.Tries++;
-            while (m.Tries < WorldEventRules.ClanMostTries && !TryNext(em, ref m))
+            while (m.Tries < m.MostTries && !TryNext(em, ref m))
             {
                 // Nem um lugar ou uma borda da mancha: a vila está isolada pelo próprio relevo.
                 if (!m.Isolated && m.SpareGap <= 0f) { m.Isolated = true; m.Tries = 0; }
                 else m.Tries++;
             }
-            if (m.Tries >= WorldEventRules.ClanMostTries && m.SpareGap > 0f)
+            if (m.Tries >= m.MostTries && m.SpareGap > 0f)
             {
                 UnityEngine.Debug.LogWarning($"[Orcs] no place for the clan walks all the way to the village: {m.SpareDestination} stops {m.SpareGap:0} blocks short");
                 m.LastResort = true;
-                m.Tries = WorldEventRules.ClanMostTries - 1;
+                m.Tries = m.MostTries - 1;
                 Head(em, ref m, m.SpareEdge, (float2)m.SpareDestination + 0.5f);
             }
-            if (m.Tries >= WorldEventRules.ClanMostTries) Forget(em, m);
+            if (m.Tries >= m.MostTries) Forget(em, m);
             Set(em, m);
-            return m.Tries >= WorldEventRules.ClanMostTries;
+            return m.Tries >= m.MostTries;
         }
 
         static void Forget(EntityManager em, in MigrationState m) => em.World.GetExistingSystemManaged<TravelSystem>()?.ForgetFlood(m.Planner);
