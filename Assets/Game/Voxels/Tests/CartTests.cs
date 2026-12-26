@@ -155,6 +155,46 @@ namespace Hearth.Voxels.Tests
             Assert.AreEqual(to.y, hall.Em.GetComponentData<Cart>(cart).Cell.y);
         }
 
+        /// <summary>Cenas, defeito 2: a mesma falta de rampa avisa uma vez só (com o que fazer), por mais que se tente;
+        /// feita a rampa, a marca sai sozinha e o diário diz que o caminho abriu.</summary>
+        [Test]
+        public void TheSameMissingRamp_IsToldOnce_AndTheMarkGoesWhenTheWayOpens()
+        {
+            using var hall = new CartHall("CartTests.Told");
+            hall.Fill(new int3(40, CartHall.Floor, CartHall.MinZ), new int3(CartHall.MaxX, CartHall.Floor + 3, CartHall.MaxZ), BlockIds.Stone);
+            int3 from = At(20), to = At(56, 4);
+            Entity cart = Hearth.Village.Carts.Make(hall.Em, from);
+            Entity driver = hall.Villager(from, 63);
+            int Said(string part)
+            {
+                int n = 0;
+                foreach (ColonyMessage m in hall.Em.GetBuffer<ColonyMessage>(Colony.Ensure(hall.Em))) if (m.Text.ToString().Contains(part)) n++;
+                return n;
+            }
+            int Marks()
+            {
+                using var q = hall.Em.CreateEntityQuery(typeof(CartBarrier));
+                return q.CalculateEntityCount();
+            }
+            for (int i = 0; i < 4; i++)
+            {
+                Assert.IsFalse(Hearth.Village.Carts.Go(hall.Em, cart, to, new List<Entity> { driver }, Entity.Null, TravelErrand.None, "a borda", out _, out string why));
+                Assert.AreEqual("falta rampa", why);
+                hall.Rest(driver);
+                hall.Tick(4);
+            }
+            Assert.AreEqual(1, Said("não partiu"), "one line, however often it tries");
+            Assert.AreEqual(1, Said("faça uma rampa ali"), "and what to do");
+            Assert.AreEqual(1, Marks());
+
+            var cells = new List<PlannedVoxel>();
+            Assert.IsTrue(hall.Travel.PlanRamp(At(40 - 4 * CartRules.RampRun - 1), At(44, 4), cells, out string no), no);
+            Apply(hall, cells);
+            for (int i = 0; i < 200 && Marks() > 0; i++) hall.Tick();
+            Assert.AreEqual(0, Marks(), "the mark goes by itself");
+            Assert.AreEqual(1, Said("está aberto"));
+        }
+
         /// <summary>Aceite 5 (e a recusa no cursor): um rio de 2 de fundo barra e marca "falta ponte"; a
         /// ponte com vão maior que 24 ou margens em níveis diferentes é recusada; feita a ponte, a carroça
         /// atravessa pelo tabuleiro.</summary>

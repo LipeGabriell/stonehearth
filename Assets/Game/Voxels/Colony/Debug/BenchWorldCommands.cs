@@ -15,7 +15,7 @@ namespace Hearth.Village
 
         public static void Register()
         {
-            DebugBench.Register(F, "camera", "[olhar=vila] [distancia=40] [giro=45] [inclinacao=52] [seguir=nao]", "Leva a câmera a um lugar (aqui, vila, vulcao, cratera, pantano, coracao, cabana, floresta, macico, mesa, caverna[N], vizinha[N], acampamento, posto[N], x,z).", Camera, changes: false);
+            DebugBench.Register(F, "camera", "[olhar=vila] [distancia=40] [giro=45] [inclinacao=52] [seguir=nao] [altura=chao]", "Leva a câmera a um lugar (aqui, vila, vulcao, cratera, pantano, coracao, cabana, floresta, macico, mesa, caverna[N], vizinha[N], acampamento, posto[N], x,z).", Camera, changes: false);
             DebugBench.Register(F, "corte", "[em=aqui] [acima=4] [desligar=nao]", "Corta a vista acima do ponto (para ver cavernas), como as teclas de camada; desligar=sim volta à superfície.", Cut, changes: false);
             DebugBench.Register(F, "ver-tudo", "[sim|nao]", "Desenha orcs e predadores mesmo fora da vista dos aldeões (só a tela; o jogo continua igual).", c =>
             {
@@ -24,7 +24,7 @@ namespace Hearth.Village
                 DebugBench.SeeAllHook(on);
                 return on ? "Vendo tudo." : "Só o que os aldeões veem.";
             }, changes: false);
-            DebugBench.Register(F, "revelar", "[em=aqui]", "Revela: as vilas vizinhas ficam conhecidas, as cavernas profundas achadas e o subterrâneo visto em volta do ponto.", Reveal);
+            DebugBench.Register(F, "revelar", "[em=aqui] [raio=7]", "Revela: as vilas vizinhas ficam conhecidas, as cavernas profundas achadas e o subterrâneo visto em volta do ponto.", Reveal);
             DebugBench.Register(F, "carregar", "[em=aqui] [raio=7] [camadas=1]", "Carrega o terreno em volta do ponto (raio em colunas de 16), como os testes de captura fazem longe da vila.", Load);
             DebugBench.Register(F, "bloco", "tipo=pedra [em=aqui] [n=1]", "Põe um bloco (ar tira). n= empilha. Tipos: nome de BlockIds ou ar, pedra, terra, grama, areia, neve, gelo, tabuas, tora, basalto, obsidiana, estrada.", Block);
             DebugBench.Register(F, "agua", "[em=aqui] [n=64]", "Água num ponto (64 = bloco cheio).", c => { int3 p = c.Pos("em", "aqui"); VoxelWorldBootstrap.RequestWater(c.Em, p, (byte)math.clamp(c.Int("n", 64), 1, 64)); return $"Água em {p}."; });
@@ -50,7 +50,11 @@ namespace Hearth.Village
                 });
                 return $"Câmera seguindo {what}, em {at}.";
             }
+            // altura=chao: a câmera assenta sozinha no chão, como para o jogador (nas cenas ela fica na altura pedida).
+            bool held = DebugBench.HoldCameraHeight;
+            if (DebugBench.Normalize(c.Str("altura", "")) == "chao") DebugBench.HoldCameraHeight = false;
             DebugBench.CameraHook(at, c.Float("giro", float.NaN), c.Float("inclinacao", float.NaN), c.Float("distancia", float.NaN));
+            DebugBench.HoldCameraHeight = held;
             return $"Câmera em {at}.";
         }
 
@@ -88,7 +92,7 @@ namespace Hearth.Village
             }
             int3 p = c.Pos("em", "aqui");
             VoxelReader reader = VoxelReader.Create(c.Em);
-            int regions = Exploration.Reveal(c.Em, ref reader, p);
+            int regions = Exploration.Reveal(c.Em, ref reader, p, math.clamp(c.Int("raio", Exploration.SightSteps), 1, 64));
             return $"{towns} vila(s) conhecida(s), {halls} salão(ões) achado(s), {regions} região(ões) vista(s) em volta de {p}.";
         }
 

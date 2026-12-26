@@ -452,6 +452,119 @@ namespace Hearth.Voxels.Tests
             yield return Capture("tempo-C.png");
         }
 
+        /// <summary>
+        /// Cenas (specs/CENAS-relatorio.md): com o tutorial, um pedido de morada, um encontro e o diário já cheio
+        /// recebendo linhas, nenhum cartão da esquerda é espremido e a linha nova aparece; a secura e o ícone
+        /// do tempo mudam em menos de um segundo; a carroça sem rampa vira um alerta só, com o botão que leva ao
+        /// lugar com a ferramenta Rampa na mão.
+        /// </summary>
+        [UnityTest, Timeout(900000)]
+        public IEnumerator AvisosInteiros()
+        {
+            GameBootstrap.AutoStartSeed = 12345;
+            SceneManager.LoadScene("Game");
+            for (int i = 0; i < 4000 && !GameBootstrap.Playing; i++) yield return null;
+            Assert.IsTrue(GameBootstrap.Playing, "the game started");
+            var em = World.DefaultGameObjectInjectionWorld.EntityManager;
+            Entity colony = Colony.Ensure(em);
+            _scene = new RenderTexture(1600, 900, 24, RenderTextureFormat.ARGB32);
+            _ui = new RenderTexture(1600, 900, 0, RenderTextureFormat.ARGB32);
+            Camera.main.targetTexture = _scene;
+            GameUI.Instance.RenderTo(_ui);
+            DevControls.SetHour(9.7f);
+            double now = em.GetComponentData<WorldTime>(colony).Seconds;
+            var asks = new PendingImmigrant { Active = true, Until = now + WorldTime.DayLength, Look = 7u, Person = -1 };
+            asks.Name.CopyFromTruncated("Simão");
+            if (em.HasComponent<PendingImmigrant>(colony)) em.SetComponentData(colony, asks);
+            else em.AddComponentData(colony, asks);
+            EncounterState met = Encounters.Of(em);
+            met.Pending = 1;
+            Encounters.Set(em, met);
+            for (int i = 0; i < ColonyLog.Capacity; i++) ColonyLog.Post(em, $"Linha antiga {i}.");
+            yield return new WaitForSecondsRealtime(1f);
+            var root = GameUI.Instance.GetComponent<UIDocument>().rootVisualElement;
+            VisualElement column = root.Q("avisos");
+            for (int turn = 0; turn < 3; turn++)
+            {
+                string line = $"Notícia {turn}: a vila cresceu e agora é uma Aldeia, e um arauto espera a escolha do caminho em Cidade, na aba Geral.";
+                ColonyLog.Post(em, line, MessageKind.Goal);
+                for (int i = 0; i < 12; i++) yield return null;
+                float limit = column.worldBound.yMax + 0.5f;
+                foreach (VisualElement card in column.Children())
+                {
+                    if (card.resolvedStyle.display == DisplayStyle.None) continue;
+                    Rect whole = card.worldBound;
+                    Assert.LessOrEqual(whole.yMax, limit, "the card ends inside the column");
+                    card.Query<VisualElement>().ForEach(e =>
+                    {
+                        if (e.resolvedStyle.display == DisplayStyle.None || !(e is Label || e is Button)) return;
+                        Assert.LessOrEqual(e.worldBound.yMax, whole.yMax + 1f, $"\"{(e as TextElement)?.text}\" inside its card");
+                        if (e is Button b) Assert.GreaterOrEqual(b.worldBound.height, 20f, $"the button \"{b.text}\" is whole");
+                    });
+                }
+                if (turn == 0) yield return Capture("avisos-inteiros.png");
+            }
+
+            // Com um aldeão selecionado, nenhum cartão cobre o dele; e a pausa tem as duas barras à vista.
+            using (var vq = em.CreateEntityQuery(typeof(Villager), typeof(VillagerBody)))
+            using (var all = vq.ToEntityArray(Allocator.Temp)) ColonyRenderSystem.Selected = all[0];
+            em.SetComponentData(colony, new PendingImmigrant { Person = -1 });
+            for (int turn = 0; turn < 3; turn++)
+            {
+                if (turn == 2) em.SetComponentData(colony, asks); // os dois pedidos juntos: o cartão do aldeão vai para o lado
+                ColonyLog.Post(em, $"Mais uma linha no diário, com texto bastante para ocupar duas linhas do cartão ({turn}).", MessageKind.Goal);
+                yield return new WaitForSecondsRealtime(1f);
+                VisualElement frame = root.Q("cartao-do-aldeao");
+                Assert.AreEqual(DisplayStyle.Flex, frame.resolvedStyle.display, "someone is selected");
+                foreach (VisualElement card in column.Children())
+                    if (card.resolvedStyle.display != DisplayStyle.None)
+                        Assert.IsFalse(card.worldBound.Overlaps(frame.worldBound), $"a card over the villager's ({turn}): {card.worldBound} and {frame.worldBound}");
+                yield return Capture($"avisos-e-aldeao-{turn}.png");
+            }
+            ColonyRenderSystem.Selected = Entity.Null;
+            GameSpeed.Set(em, 0f);
+            yield return new WaitForSecondsRealtime(0.8f);
+            VisualElement bars = root.Q("velocidade-0").Q("barras-da-pausa");
+            Assert.AreEqual(2, bars.childCount);
+            foreach (VisualElement bar in bars.Children())
+            {
+                Assert.Greater(bar.worldBound.height, 8f, "a bar to see");
+                Color ink = bar.resolvedStyle.backgroundColor, ground = root.Q("velocidade-0").resolvedStyle.backgroundColor;
+                Assert.Greater(Mathf.Abs(ink.grayscale - ground.grayscale), 0.25f, "over a button of another tone");
+            }
+            yield return Capture("avisos-pausa.png");
+            GameSpeed.Set(em, 1f);
+
+            // A secura e o tempo no canto, em menos de um segundo.
+            WeatherSystem.Set(em, WeatherKind.Drought, 72f);
+            yield return new WaitForSecondsRealtime(0.9f);
+            bool dry = false;
+            root.Query<Label>().ForEach(l => dry |= l.text == "100");
+            Assert.IsTrue(dry, "the dryness by the clock is the one now");
+            yield return Capture("avisos-seca.png");
+
+            // A carroça sem rampa.
+            Entity cart = Carts.Make(em, Carts.ParkingSpot(em));
+            Entity mark = em.CreateEntity(typeof(CartBarrier));
+            int3 at = Carts.ParkingSpot(em) + new int3(20, 0, 0);
+            em.SetComponentData(mark, new CartBarrier { Cell = at, Cart = cart, Destination = "Bosque Alto", To = at });
+            yield return new WaitForSecondsRealtime(1f);
+            var buttons = new System.Collections.Generic.List<Button>();
+            root.Query<Button>().ForEach(b => { if (b.name != null && b.name.StartsWith("alerta-botao-carroca")) buttons.Add(b); });
+            Assert.AreEqual(1, buttons.Count, "one alert, one button");
+            yield return Capture("avisos-carroca.png");
+            using (var press = NavigationSubmitEvent.GetPooled()) { press.target = buttons[0]; buttons[0].SendEvent(press); }
+            for (int i = 0; i < 4; i++) yield return null;
+            Assert.AreEqual(Tool.Ramp, ToolController.Instance.Current, "with the ramp tool in hand");
+            Assert.Less(Vector2.Distance(new Vector2(Camera.main.GetComponent<CameraRig>().Focus.x, Camera.main.GetComponent<CameraRig>().Focus.z), new Vector2(at.x, at.z)), 3f, "looking at the place");
+            ToolController.Instance.SetTool(Tool.Select);
+            em.DestroyEntity(mark);
+            yield return new WaitForSecondsRealtime(1f);
+            bool left = false;
+            root.Query<Button>().ForEach(b => left |= b.name != null && b.name.StartsWith("alerta-botao-carroca"));
+            Assert.IsFalse(left, "the alert goes with the mark");
+        }
+
         /// <summary>H1-1, Acampamento A (specs/mockups/Acampamento-A.png): the camp's sheet beside it.</summary>
         [UnityTest, Timeout(900000)]
         public IEnumerator CampSheet()

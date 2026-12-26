@@ -728,9 +728,9 @@ namespace Hearth.Village
             c.Seen = false;
             foreach (var p in _people)
             {
-                if (p.Down) continue;
                 float d = math.distance(p.At, c.Position);
-                if (d < SwampCreatureRules.SeenReach) c.Seen = true;
+                if (d < SwampCreatureRules.SeenReach) c.Seen = true; // quem caiu também vê
+                if (p.Down) continue;
                 bool druid = Druids.Fights(em, p.E);
                 // O caçador atira no lagarto e no sapo que chegam perto (como nos bichos selvagens).
                 bool hunter = p.Job == Profession.Trapper && c.Kind is SwampCreatureKind.Lizard or SwampCreatureKind.Frog;

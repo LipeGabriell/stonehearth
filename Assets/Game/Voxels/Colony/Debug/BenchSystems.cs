@@ -62,7 +62,8 @@ namespace Hearth.Village
             DebugBench.Register(F, "postura", "tipo=pacifica", "Postura: pacifica, mercante, fortaleza.", c => { ColonyPaths p = TownPaths.Of(c.Em); p.Stance = c.Pick("tipo", c.Word("tipo"), Stances); TownPaths.Set(c.Em, p); return $"Postura: {p.Stance}."; });
             DebugBench.Register(F, "caminho", "tipo=aconchego", "Soma um caminho da vila: aconchego, oficio, comercio, bastiao, expansao.", c => { TownPath t = c.Pick("tipo", c.Word("tipo"), Paths); ColonyPaths p = TownPaths.Of(c.Em); p.Chosen |= 1 << (int)t; TownPaths.Set(c.Em, p); return $"Caminho {t}."; });
             DebugBench.Register(F, "druida", "[quem=1] [forma=lobo]", "Faz do aldeão o Druida e, com forma=, muda a forma dele.", Druid);
-            DebugBench.Register(F, "enviar carroca", "[vila=1]", "Manda uma carroça (com um condutor) até a vila vizinha N.", SendCart);
+            DebugBench.Register(F, "estrada", "[vila=1] [para=posto1] [passando=ultimo]", "Faz pronta a estrada de carroça da vila até a vila vizinha N (ou para=lugar), com rampa em cada desnível; passando= obriga a passar por um ponto.", BenchRoad.Build);
+            DebugBench.Register(F, "enviar carroca", "[vila=1] [para=posto1]", "Manda uma carroça (com um condutor) até a vila vizinha N, ou até para=lugar.", SendCart);
             DebugBench.Register(F, "enviar enviado", "[vila=1] [proposta=tratado] [quem=]", "Manda um enviado com uma proposta: tratado, alianca, aluguel, partilha, romper, mediar, contrato.", SendEnvoy);
             DebugBench.Register(F, "enviar expedicao", "[quem=] [de=norte]", "Manda o cartógrafo explorar nessa direção.", SendJourney);
             DebugBench.Register(F, "enviar caravana", "[vila=1]", "A vila vizinha N manda a caravana dela agora.", c => { Entity t = c.Town("vila"); return NeighbourCaravans.Send(c.Em, t, c.Now) ? "Caravana a caminho." : throw new BenchError("A caravana não saiu (estrada da vila sem pontos?)."); });
@@ -217,14 +218,16 @@ namespace Hearth.Village
 
         static string SendCart(BenchCall c)
         {
-            Entity t = c.Town("vila");
-            Town town = c.Em.GetComponentData<Town>(t);
+            bool place = c.Has("para");
+            Town town = place ? default : c.Em.GetComponentData<Town>(c.Town("vila"));
+            int3 to = place ? c.Pos("para") : Trade.TownGate(c.Em, town);
+            string name = place ? c.Str("para") : town.Name.ToString();
             List<Entity> carts = BenchCall.All<Cart>(c.Em);
             Entity cart = carts.Count > 0 ? carts[0] : Carts.Make(c.Em, Carts.ParkingSpot(c.Em));
             Entity driver = Adult(c);
-            if (!Carts.Go(c.Em, cart, Trade.TownGate(c.Em, town), new List<Entity> { driver }, Entity.Null, TravelErrand.None, town.Name.ToString(), out _, out string why))
+            if (!Carts.Go(c.Em, cart, to, new List<Entity> { driver }, Entity.Null, TravelErrand.None, name, out _, out string why))
                 throw new BenchError($"A carroça não saiu: {why}");
-            return $"Carroça a caminho de {town.Name} com {c.Em.GetComponentData<Villager>(driver).Name}.";
+            return $"Carroça a caminho de {name} com {c.Em.GetComponentData<Villager>(driver).Name}.";
         }
 
         static string SendEnvoy(BenchCall c)

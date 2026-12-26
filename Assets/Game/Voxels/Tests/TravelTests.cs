@@ -571,6 +571,89 @@ namespace Hearth.Voxels.Tests
             Assert.IsFalse(Em.HasComponent<OnJourney>(v));
         }
 
+        /// <summary>
+        /// Cenas, defeito 1, no mundo em que apareceu (semente 12345, médio): o acampamento 13 blocos abaixo da
+        /// vila, a uns 70, tudo na área viva dela. Seis descem com a escada e chegam, sem parar por madeira.
+        /// </summary>
+        [Test]
+        public void TheScenesWorld_SixGoDownToTheCamp_WithTheirLadders()
+        {
+            using var w = new TravelWorld("Cenas.Mundo", road: false, config: VoxelWorldBootstrap.ConfigFor(12345, WorldSize.Medium));
+            EntityManager em = w.Em;
+            w.Banner = w.Feet(new int2(1340, 1295));
+            w.Village();
+            Entity colony = Colony.Ensure(em);
+            int3 camp = w.Feet(new int2(1290, 1338));
+            Entity place = em.CreateEntity(typeof(CampStructure));
+            StreamAnchors.Put(em, place, AnchorKind.OrcCamp, w.Column(camp.xz));
+            w.Tick(40);
+            using (var q = em.CreateEntityQuery(typeof(Stockpile), typeof(StockpileSlot)))
+            using (var piles = q.ToEntityArray(Allocator.Temp)) StockpileOps.Deposit(em.GetBuffer<StockpileSlot>(piles[0]), Item.Log, 20);
+            var party = new List<Entity>();
+            for (int i = 0; i < 6; i++) party.Add(ColonySetup.SpawnVillager(em, "Seis" + i, w.Feet(new int2(1337 + i % 3, 1290 + i / 3)), Profession.Guard, 90u + (uint)i));
+            w.Tick(4);
+            Assert.IsTrue(Hearth.Village.Travel.Send(em, party, camp, TravelFaction.Village, "o acampamento", TravelErrand.Home, out Entity g, out string why), why);
+            var route = new List<int3>();
+            foreach (TravelStep s in em.GetBuffer<TravelStep>(g)) route.Add(s.Cell);
+            Assert.Greater(w.Travel.LadderBlocks(route, 0, out _), 0, "it takes ladders to get there");
+            bool stopped = false;
+            for (int i = 0; i < 4000 && em.Exists(g); i++)
+            {
+                foreach (Entity v in party)
+                {
+                    VillagerNeeds n = em.GetComponentData<VillagerNeeds>(v);
+                    n.Food = n.Energy = 1f;
+                    em.SetComponentData(v, n);
+                }
+                w.Tick();
+                if (em.Exists(g) && em.GetComponentData<TravelGroup>(g).Blocked) stopped = true;
+            }
+            foreach (ColonyMessage m in em.GetBuffer<ColonyMessage>(colony)) UnityEngine.Debug.Log("[Cenas] " + m.Text);
+            Assert.IsFalse(stopped, "never short of wood nor cut");
+            Assert.IsFalse(em.Exists(g), "they arrived");
+            // Saídos da estrada, andam o que falta até o ponto (e depois, livres, voltam para casa pela mesma escada).
+            var nearest = new float[party.Count];
+            for (int i = 0; i < nearest.Length; i++)
+            {
+                VillagerBody b = em.GetComponentData<VillagerBody>(party[i]);
+                nearest[i] = math.distance(b.Position, VillagerBody.Centre(camp));
+                Assert.LessOrEqual(b.Feet.y, camp.y + 3, $"{i} off the road below the cliff, at {b.Feet}");
+            }
+            for (int t = 0; t < 200; t++)
+            {
+                w.Tick();
+                for (int i = 0; i < nearest.Length; i++)
+                    nearest[i] = math.min(nearest[i], math.distance(em.GetComponentData<VillagerBody>(party[i]).Position, VillagerBody.Centre(camp)));
+            }
+            for (int i = 0; i < nearest.Length; i++) Assert.Less(nearest[i], 8f, $"{i} got to the camp");
+        }
+
+        /// <summary>
+        /// Cenas, defeito 2, no mundo em que apareceu: a carroça para Bosque Alto (uns 900 blocos em linha reta)
+        /// não tem caminho no relevo em degraus, e a busca diz isso sem varrer a mesma terra dezenas de vezes;
+        /// com a estrada feita, a rota sai, e também depressa.
+        /// </summary>
+        [Test]
+        public void TheScenesWorld_ACartsFarSearch_IsShort_WithAndWithoutTheRoad()
+        {
+            using var w = new TravelWorld("Cenas.Carroça", road: false, config: VoxelWorldBootstrap.ConfigFor(12345, WorldSize.Medium));
+            w.Banner = w.Feet(new int2(1340, 1295));
+            w.Village();
+            int3 from = w.Feet(new int2(1337, 1292)), to = w.Feet(new int2(582, 1844));
+            var route = new List<int3>();
+            var clock = System.Diagnostics.Stopwatch.StartNew();
+            Assert.IsFalse(w.Travel.CartRouteNow(from, to, route), "no cart gets there over the steps");
+            UnityEngine.Debug.Log($"[Cenas] sem estrada: {w.Travel.CartSearchCells} células, {clock.ElapsedMilliseconds} ms");
+            Assert.Less(w.Travel.CartSearchCells, 2 * TravelRules.WalkSearchBudget, "it says so without going over the same land again and again");
+            int blocks = w.Travel.LayRoadNow(from, to);
+            Assert.Greater(blocks, 900, "the road was laid");
+            w.Tick(20);
+            clock.Restart();
+            Assert.IsTrue(w.Travel.CartRouteNow(from, to, route), "the road takes the cart there");
+            UnityEngine.Debug.Log($"[Cenas] com estrada de {blocks} blocos: {w.Travel.CartSearchCells} células, {clock.ElapsedMilliseconds} ms, rota de {route.Count}");
+            Assert.Less(w.Travel.CartSearchCells, 2 * TravelRules.WalkSearchBudget);
+        }
+
         // ------------------------------------------------------------------ ladders (BASE-2, paredões)
 
         /// <summary>

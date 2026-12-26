@@ -352,6 +352,34 @@ namespace Hearth.Village
             return true;
         }
 
+        /// <summary>
+        /// O painel de desenvolvedor: adianta o relógio até a próxima virada do evento em curso (o começo dele,
+        /// a última queda da chuva de meteoros, o fim) e roda as fases. Trazer a hora marcada para agora não
+        /// servia: o que os sinais planejaram para aquela noite, como as quedas, continuava marcado para depois.
+        /// Devolve para onde o relógio foi (now quando não há evento).
+        /// </summary>
+        public static double SkipPhase(EntityManager em, double now)
+        {
+            WorldEventState s = Of(em);
+            if (s.Phase == WorldEventPhase.Idle) return now;
+            double to = now + WorldTime.DayLength;
+            if (s.Phase == WorldEventPhase.Signs) to = math.max(now, s.EventAt);
+            else if (s.Phase == WorldEventPhase.Event)
+                switch (s.Kind)
+                {
+                    case WorldEventKind.Meteors:
+                        to = now;
+                        foreach (MeteorCrater c in Meteors.Craters(em)) if (!c.Fallen && c.FallAt > to) to = c.FallAt;
+                        break;
+                    case WorldEventKind.Eruption: to = math.max(now, s.EventAt + WorldEventRules.EruptionDays * WorldTime.DayLength); break;
+                    case WorldEventKind.WanderingDragon: to = math.max(now, s.EventAt + WorldEventRules.WandererDays * WorldTime.DayLength); break;
+                }
+            Entity colony = Colony.Ensure(em);
+            em.SetComponentData(colony, new WorldTime { Seconds = to });
+            Second(em, to);
+            return to;
+        }
+
         /// <summary>Começa os sinais de um evento: o lugar, o aviso com pausa e a linha no HUD.</summary>
         static void Begin(EntityManager em, WorldEventKind kind, double now, bool forced)
         {
@@ -549,7 +577,7 @@ namespace Hearth.Village
         public static int3 Cell(EntityManager em, float2 where)
         {
             int2 c = (int2)math.floor(where);
-            return new int3(c.x, TerrainGenerator.SurfaceHeight(c.x, c.y, VoxelWorldBootstrap.TerrainContextOf(em)) + 1, c.y);
+            return new int3(c.x, TerrainGenerator.Column(c.x, c.y, VoxelWorldBootstrap.TerrainContextOf(em)).Surface + 1, c.y); // com o cone do vulcão
         }
 
         public static int DaysTo(double now, double at) => (int)math.max(0.0, math.ceil((at - now) / WorldTime.DayLength - 0.001));

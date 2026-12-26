@@ -103,7 +103,7 @@ namespace Hearth.Client
             var pick = Cozy.Row(4);
             pick.style.alignItems = Align.Center;
             pick.Add(Cozy.Txt("Quem leva:", 11f, Cozy.CremeSuave));
-            pick.Add(Cozy.Button(carrier != Entity.Null ? em.GetComponentData<Hearth.Village.Villager>(carrier).Name.ToString() + " ▸" : "ninguém livre", () => { _emissary = NextCarrier(_emissary); RenderWindow(); }, Cozy.CreamDark, 11f));
+            pick.Add(Cozy.Button(carrier != Entity.Null ? em.GetComponentData<Hearth.Village.Villager>(carrier).Name.ToString() + " ▶" : "ninguém livre", () => { _emissary = NextCarrier(_emissary); RenderWindow(); }, Cozy.CreamDark, 11f));
             deal.Add(pick);
             foreach (Proposal p in new[] { Proposal.Treaty, Proposal.Alliance, Proposal.PayRent, Proposal.Share, Proposal.BreakTreaty, Proposal.Mediate })
             {

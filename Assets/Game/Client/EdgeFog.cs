@@ -13,6 +13,8 @@ namespace Hearth.Client
         public const float ClosedShare = 1f;
         /// <summary>A fog day: from the eye, the fog starts and closes at these distances (blocks).</summary>
         public const float WeatherStart = 25f, WeatherEnd = 130f;
+        /// <summary>Na nevasca a neve no ar fecha a vista antes ainda.</summary>
+        public const float BlizzardStart = 18f, BlizzardEnd = 105f;
         /// <summary>Where the weather's fog sits on a clear day when there is no camera to measure by.</summary>
         public const float WeatherClearReach = 900f;
 

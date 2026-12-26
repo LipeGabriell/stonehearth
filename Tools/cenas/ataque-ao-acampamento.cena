@@ -1,7 +1,8 @@
-# H2-5: o acampamento orc de pé (o do mundo, ou um novo) e o ataque da vila a ele (objetivo: o totem).
+# H2-5: o acampamento orc de pé (o do mundo) e o ataque da vila a ele (objetivo: o totem). O paredão
+# entre os dois fica dentro da área da vila: o grupo põe a escada, passa e luta lá.
 mundo semente=12345
-vila aldeoes=10 comida=100
-aldeoes n=4 oficio=guarda nivel=2
+vila aldeoes=10 comida=100 tora=20
+aldeoes n=6 oficio=guarda nivel=3
 ver-tudo sim
 hora h=9
 orcs acampamento em=vila de=leste dist=110
@@ -12,10 +13,16 @@ camera olhar=acampamento distancia=35 giro=40 inclinacao=50
 esperar 4s
 capturar acampamento.png
 velocidade x=3
-enviar assalto objetivo=totem n=4
-esperar horas=9 max=240s
+enviar assalto objetivo=totem n=6
+esperar horas=1 max=120s
+despejar a-caminho.txt
+camera olhar=vila distancia=70 giro=220 inclinacao=50
+esperar 2s
 capturar assalto-a-caminho.png
-camera olhar=acampamento distancia=30 giro=220
-esperar horas=6 max=240s
+camera olhar=acampamento distancia=32 giro=220
+esperar ate=assalto max=200s
+esperar 3s
 capturar assalto-no-acampamento.png
+esperar horas=3 max=120s
+capturar assalto-fim.png
 despejar estado.txt

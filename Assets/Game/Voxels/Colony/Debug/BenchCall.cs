@@ -217,8 +217,10 @@ namespace Hearth.Village
                 case "coracao":
                     if (!map.Swamp.Exists) throw new BenchError("Este mundo não tem pântano.");
                     return Ground(map.Swamp.Heart);
+                case "bruxa": // o pé da escada, onde ela fica e onde se fala com ela
+                    if (!map.Swamp.Exists) throw new BenchError("Este mundo não tem pântano.");
+                    return Swamp.HutDoor(map.Swamp);
                 case "cabana":
-                case "bruxa":
                     if (!map.Swamp.Exists) throw new BenchError("Este mundo não tem pântano.");
                     return Ground(map.Swamp.Hut);
                 case "floresta":
@@ -267,6 +269,12 @@ namespace Hearth.Village
                         WorldEventState ev = WorldEvents.Of(Em);
                         if (ev.Phase == WorldEventPhase.Idle) throw new BenchError("Nenhum evento em curso.");
                         return Ground((int2)math.round(ev.Where));
+                    }
+                case "boca":
+                    {
+                        DynamicBuffer<EruptionVent> vents = Eruption.Vents(Em);
+                        if (vents.Length == 0) throw new BenchError("Nenhuma boca de erupção (evento tipo=erupcao).");
+                        return vents[math.clamp(index - 1, 0, vents.Length - 1)].Cell;
                     }
                 case "meteoro":
                     {
@@ -361,7 +369,7 @@ namespace Hearth.Village
                 if (reader.IsSolid(below) && !reader.IsSolid(p) && !Tree(reader.Block(below))) return p;
             }
             TerrainContext ctx = VoxelWorldBootstrap.TerrainContextOf(Em);
-            return new int3(xz.x, TerrainGenerator.SurfaceHeight(xz.x, xz.y, ctx) + 1, xz.y);
+            return new int3(xz.x, TerrainGenerator.Column(xz.x, xz.y, ctx).Surface + 1, xz.y); // a coluna tem o cone do vulcão
         }
 
         // --------------------------------------------------------------- entidades

@@ -1,7 +1,7 @@
 # Testes de regressao em copia isolada. Pode rodar com o projeto aberto no editor.
 [CmdletBinding()]
 param(
-    [ValidateSet('construcao','interface','hud','desempenho','h2','arte','nevoa','mundo','medidas','vulcao','rota','eventos','fogueira','fogueira-telas','mascote','mascote-telas','bancada','cena','tudo')]
+    [ValidateSet('construcao','interface','hud','desempenho','h2','arte','nevoa','mundo','medidas','vulcao','rota','eventos','fogueira','fogueira-telas','mascote','mascote-telas','bancada','cena','defeitos','tudo')]
     [string]$Grupo = 'construcao',
     # Grupo cena: nome em Tools/cenas (sem .cena), caminho de um .cena, lista separada por virgula, ou 'todas'.
     [string]$Cena = 'todas',
@@ -41,6 +41,19 @@ $Cases = switch ($Grupo) {
     }
     # Bancada de depuracao: os comandos (ajuda, sem excecao, chave desligada, marca no save).
     'bancada' { 'DebugBenchTests' }
+    # O que as cenas mostraram (specs/CENAS-relatorio.md): a rodada curta dos consertos.
+    'defeitos' {
+        'VillagerTests.Cenas_'
+        'VillagerTests.Assault_'
+        'VillagerTests.WithoutGuards'
+        'VillagerTests.TwoGuards'
+        'VillagerTests.AnOrc'
+        'CartHallTests'
+        'TravelTests'
+        'OutpostRaidTests'
+        'WorldEventTests'
+        'DebugBenchTests'
+    }
     # Cenas roteirizadas da bancada (Tools/cenas/LEIA-ME.md): capturas e despejos para olhar.
     'cena' { 'SceneScriptRunner' }
     # H4-6: só o que a lava, o vulcão, o dragão e o Mago tocam (a rodada curta; o h2 inteiro os inclui).
@@ -142,6 +155,8 @@ $Cases = switch ($Grupo) {
         'SettlementTests'
         'OutpostLifeTests'
         'VillagerTests.Assault_'
+        # O que a bancada de cenas mostrou: escada dentro da área da vila, cada um na sua célula, o leitor do mundo.
+        'VillagerTests.Cenas_'
         'OrcCampTests'
         'LivesTests'
         'OrcPatrolTests'
@@ -195,6 +210,7 @@ $Cases = switch ($Grupo) {
     # Interface: a rodada curta do HUD B (estandartes, tecido, alertas) e do menu de Ofícios.
     'hud' {
         'GameDemoCapture.HudB'
+        'GameDemoCapture.AvisosInteiros'
         'GameDemoCapture.TradesMenu'
     }
     'interface' {
@@ -212,6 +228,8 @@ $Cases = switch ($Grupo) {
         'GameDemoCapture.CampSheet'
         'GameDemoCapture.BannerLands'
         'GameDemoCapture.StuckPanel'
+        # O que a bancada de cenas mostrou: cartões inteiros, o canto do tempo em dia, a carroça sem rampa.
+        'GameDemoCapture.AvisosInteiros'
         # Tetos altos: 100 na lista de Moradores e uma cidade de 40.
         'GameDemoCapture.CemMoradores'
         # Interface lote 1: HUD B e o menu de tecido (pranchas hud e oficios-menu).
@@ -282,7 +300,7 @@ if ($Grupo -eq 'cena') {
     # Os roteiros vao junto na copia (ela so leva Assets, Packages e ProjectSettings).
     $SceneDir = Join-Path $Repo 'Tools\cenas'
     $Files = if ($Cena -eq 'todas') { Get-ChildItem -LiteralPath $SceneDir -Filter '*.cena' | Sort-Object Name | ForEach-Object { $_.FullName } }
-        else { $Cena.Split(',') | ForEach-Object { $n = $_.Trim(); if (Test-Path -LiteralPath $n) { (Resolve-Path -LiteralPath $n).Path } else { Join-Path $SceneDir ($n -replace '\.cena$','') + '.cena' } } }
+        else { $Cena.Split(',') | ForEach-Object { $n = $_.Trim(); if (Test-Path -LiteralPath $n) { (Resolve-Path -LiteralPath $n).Path } else { Join-Path $SceneDir (($n -replace '\.cena$','') + '.cena') } } }
     $Copied = @()
     New-Item -Path (Join-Path $Copy 'Cenas') -ItemType Directory | Out-Null
     foreach ($F in $Files) {

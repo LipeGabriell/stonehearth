@@ -22,7 +22,10 @@ namespace Hearth.Client
         static readonly Color Spider = new Color(0.18f, 0.15f, 0.16f), SpiderEye = new Color(1.8f, 0.4f, 0.4f);
         static readonly Color Drowned = new Color(0.36f, 0.42f, 0.45f), DrownedRag = new Color(0.27f, 0.30f, 0.27f), DrownedEye = new Color(0.6f, 1.6f, 1.2f);
         static readonly Color Corrupt = new Color(1.1f, 0.4f, 1.4f), Wisp = new Color(1.4f, 2.0f, 1.6f), Spore = new Color(0.9f, 0.7f, 1.1f);
-        static readonly Color Witch = new Color(0.30f, 0.26f, 0.36f), WitchSkin = new Color(0.78f, 0.70f, 0.56f), Smoke = new Color(0.78f, 0.76f, 0.70f);
+        static readonly Color Smoke = new Color(0.78f, 0.76f, 0.70f);
+        static readonly Color WitchRobe = new Color(0.40f, 0.22f, 0.52f), WitchHem = new Color(0.27f, 0.14f, 0.36f), WitchHat = new Color(0.25f, 0.13f, 0.34f),
+            WitchBand = new Color(0.92f, 0.70f, 0.25f), WitchSkin = new Color(0.80f, 0.72f, 0.58f), WitchHair = new Color(0.90f, 0.89f, 0.84f), Staff = new Color(0.36f, 0.25f, 0.16f);
+        static readonly Color WitchGlow = new Color(0.7f, 2.6f, 1.1f), Candle = new Color(3.0f, 1.9f, 0.7f), Brew = new Color(0.62f, 0.80f, 0.55f);
 
         readonly List<int3> _flowers = new List<int3>();
         int2 _flowerCell;
@@ -45,7 +48,7 @@ namespace Hearth.Client
             using (var bodies = q.ToComponentDataArray<SwampCreature>(Allocator.Temp))
                 foreach (SwampCreature c in bodies)
                 {
-                    if (!c.Seen || ViewSlice.HidesThingAt(c.Position.y)) continue;
+                    if ((!c.Seen && !Sight.SeeAll) || ViewSlice.HidesThingAt(c.Position.y)) continue;
                     Draw(c, time);
                 }
             if (Camera.main == null) return;
@@ -64,16 +67,9 @@ namespace Hearth.Client
                     CubeFx.Add(new Vector3(core.x + 0.5f, core.y + 1f, core.z - 0.05f), 0.25f + 0.25f * pulse, Corrupt * (0.6f + 0.6f * pulse), true);
                 }
             }
-            // A bruxa na porta da palafita.
+            // A bruxa ao pé da escada da palafita, e os sinais de que alguém mora ali.
             int3 door = Swamp.HutDoor(s);
-            if (reader.IsLoaded(door) && (new Vector3(door.x, door.y, door.z) - eye).sqrMagnitude < 140f * 140f && !ViewSlice.HidesThingAt(door.y + SwampRules.HutFloor))
-            {
-                var at = new Vector3(s.Hut.x + 0.5f, s.HutBase + SwampRules.HutFloor + 1f, s.Hut.y + 0.5f);
-                CubeFx.Add(Matrix4x4.TRS(at + new Vector3(0f, 0.8f, 0f), Quaternion.identity, new Vector3(0.9f, 1.6f, 0.7f)), Witch, false);
-                CubeFx.Add(Matrix4x4.TRS(at + new Vector3(0f, 1.95f, 0f), Quaternion.identity, new Vector3(0.6f, 0.6f, 0.6f)), WitchSkin, false);
-                CubeFx.Add(Matrix4x4.TRS(at + new Vector3(0f, 2.4f, 0f), Quaternion.identity, new Vector3(0.9f, 0.25f, 0.9f)), Witch, false);
-                CubeFx.Add(Matrix4x4.TRS(at + new Vector3(0f, 2.7f, 0f), Quaternion.identity, new Vector3(0.3f, 0.5f, 0.3f)), Witch, false);
-            }
+            if (reader.IsLoaded(door) && (new Vector3(door.x, door.y, door.z) - eye).sqrMagnitude < 170f * 170f) DrawHut(ref reader, s, door, clock.IsNight, time);
             // Esporos em cubinhos sobre a mancha, perto da câmera.
             if (Swamp.Blighted(s, eyeXZ) || math.distance(eyeXZ, s.HeartCentre) < s.Blight + 40f)
                 for (int i = 0; i < 40; i++)
@@ -99,6 +95,66 @@ namespace Hearth.Client
                     }
                 }
             if (clock.IsNight) Wisps(ref reader, map, eye, time);
+        }
+
+        /// <summary>
+        /// A palafita habitada: a bruxa de pé no chão seco junto da escada (dentro dela, as paredes e o
+        /// telhado a escondiam de qualquer lado), a luz na porta, e a fumaça esverdeada do caldeirão
+        /// saindo pela palha. O telhado tem 2 de vão: ali dentro ela nem cabia de pé.
+        /// </summary>
+        static void DrawHut(ref VoxelReader reader, in SwampSite s, int3 door, bool night, float time)
+        {
+            float floor = s.HutBase + SwampRules.HutFloor + 1f;
+            if (!ViewSlice.HidesThingAt((int)floor))
+            {
+                // A luz na porta, no canto do vão, e a fumaça sobre o telhado.
+                float flicker = 0.85f + 0.15f * Mathf.Sin(time * 6.3f);
+                CubeFx.Add(new Vector3(s.Hut.x + 0.86f, floor + 1.6f, s.Hut.y - SwampRules.HutHalf + 0.5f), 0.24f, Candle * (night ? flicker : 0.7f * flicker), true);
+                for (int k = 0; k < 9; k++)
+                {
+                    float phase = (time * 0.12f + k / 9f) % 1f;
+                    CubeFx.Add(new Vector3(s.Hut.x + 0.5f + Mathf.Sin(time * 0.6f + k) * 0.4f * phase, floor + 4.2f + phase * 6f, s.Hut.y + 0.5f), 0.55f * (1f - phase * 0.55f), Brew, false);
+                }
+            }
+            // O chão seco mais perto da escada, do lado de fora: dois passos ao sul primeiro.
+            int3 spot = door;
+            bool found = false;
+            for (int ring = 1; ring <= 3 && !found; ring++)
+            for (int dx = -ring; dx <= ring && !found; dx++)
+            for (int dz = -ring; dz <= 0 && !found; dz++)
+            {
+                if (math.max(math.abs(dx), math.abs(dz)) != ring || (dx == 0 && ring == 1)) continue;
+                if (!Nav.TryStandNear(ref reader, door.xz + new int2(dx, dz), door.y, 2, out int3 at) || reader.Water(at) > 0) continue;
+                spot = at;
+                found = true;
+            }
+            if (ViewSlice.HidesThingAt(spot.y)) return;
+            float sway = Mathf.Sin(time * 1.4f) * 2f;
+            var root = Matrix4x4.TRS(new Vector3(spot.x + 0.5f, spot.y, spot.z + 0.5f), Quaternion.Euler(0f, 180f + sway * 4f, 0f), Vector3.one);
+            void Part(float x, float y, float z, float w, float h, float l, Color color, bool glow = false) =>
+                CubeFx.Add(root * Matrix4x4.TRS(new Vector3(x, y, z), Quaternion.identity, new Vector3(w, h, l)), color, glow);
+            Part(0f, 0.25f, 0f, 1.0f, 0.5f, 0.8f, WitchHem);
+            Part(0f, 0.95f, 0f, 0.8f, 0.9f, 0.62f, WitchRobe);
+            Part(0f, 1.05f, 0.33f, 0.62f, 0.12f, 0.06f, WitchBand);
+            Part(0.5f, 1.05f, 0.1f, 0.2f, 0.65f, 0.26f, WitchHem);
+            Part(-0.5f, 1.05f, 0.1f, 0.2f, 0.65f, 0.26f, WitchHem);
+            Part(0f, 1.72f, -0.12f, 0.8f, 0.72f, 0.42f, WitchHair);
+            Part(0f, 1.75f, 0.06f, 0.6f, 0.6f, 0.56f, WitchSkin);
+            Part(0.14f, 1.8f, 0.35f, 0.1f, 0.1f, 0.04f, WitchGlow, true);
+            Part(-0.14f, 1.8f, 0.35f, 0.1f, 0.1f, 0.04f, WitchGlow, true);
+            Part(0f, 2.1f, 0f, 1.25f, 0.12f, 1.25f, WitchHat);
+            Part(0f, 2.24f, 0f, 0.7f, 0.16f, 0.7f, WitchBand);
+            Part(0f, 2.46f, 0f, 0.62f, 0.3f, 0.62f, WitchHat);
+            Part(0.06f, 2.74f, -0.05f, 0.4f, 0.28f, 0.4f, WitchHat);
+            Part(0.15f, 2.98f, -0.12f, 0.2f, 0.24f, 0.2f, WitchHat);
+            // O cajado, com a brasa verde na ponta e os cubinhos que sobem dela.
+            Part(0.78f, 1.15f, 0.2f, 0.12f, 2.3f, 0.12f, Staff);
+            Part(0.78f, 2.4f, 0.2f, 0.28f, 0.28f, 0.28f, WitchGlow * (0.8f + 0.2f * Mathf.Sin(time * 3f)), true);
+            for (int k = 0; k < 3; k++)
+            {
+                float phase = (time * 0.4f + k / 3f) % 1f;
+                Part(0.78f + Mathf.Sin(time + k * 2f) * 0.2f, 2.6f + phase * 1.1f, 0.2f, 0.09f, 0.09f, 0.09f, WitchGlow * (1f - 0.5f * phase), true);
+            }
         }
 
         static int GroundAt(ref VoxelReader reader, float2 p)

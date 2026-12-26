@@ -307,17 +307,17 @@ namespace Hearth.Village
             int houses = math.max(1, TownLots.Houses(t));
             uint seed = math.max(1u, math.hash(t.Location));
             double now = Now(em);
-            if (list.Length == 0) list.Add(Make(seed, 0, ResidentRole.Merchant, Profession.Worker, default, houses, now));
-            if (!Has(list, ResidentRole.Artisan, t.Produces1)) list.Add(Make(seed, list.Length, ResidentRole.Artisan, MakerOf(t.Produces1), t.Produces1, houses, now));
+            if (list.Length == 0) list.Add(Make(list, seed, 0, ResidentRole.Merchant, Profession.Worker, default, houses, now));
+            if (!Has(list, ResidentRole.Artisan, t.Produces1)) list.Add(Make(list, seed, list.Length, ResidentRole.Artisan, MakerOf(t.Produces1), t.Produces1, houses, now));
             if (t.Produces2 != t.Produces1 && !Has(list, ResidentRole.Artisan, t.Produces2))
-                list.Add(Make(seed, list.Length, ResidentRole.Artisan, MakerOf(t.Produces2), t.Produces2, houses, now));
+                list.Add(Make(list, seed, list.Length, ResidentRole.Artisan, MakerOf(t.Produces2), t.Produces2, houses, now));
             int guards = NeighbourCaravans.Guards(t.Population);
             while (Count(list, ResidentRole.Guard) < guards && list.Length < DiplomacyRules.MostResidents)
-                list.Add(Make(seed, list.Length, ResidentRole.Guard, Profession.Guard, default, houses, now));
+                list.Add(Make(list, seed, list.Length, ResidentRole.Guard, Profession.Guard, default, houses, now));
             while (list.Length < wanted)
             {
                 var random = new Random(math.max(1u, seed ^ (uint)(list.Length * 7919)));
-                list.Add(Make(seed, list.Length, ResidentRole.Folk, FolkTrades[random.NextInt(FolkTrades.Length)], default, houses, now));
+                list.Add(Make(list, seed, list.Length, ResidentRole.Folk, FolkTrades[random.NextInt(FolkTrades.Length)], default, houses, now));
             }
         }
 
@@ -340,10 +340,11 @@ namespace Hearth.Village
             return n;
         }
 
-        static TownResident Make(uint seed, int index, ResidentRole role, Profession profession, Item makes, int houses, double now)
+        static TownResident Make(DynamicBuffer<TownResident> list, uint seed, int index, ResidentRole role, Profession profession, Item makes, int houses, double now)
         {
             var random = new Random(math.max(1u, math.hash(new uint2(seed, (uint)index * 2654435761u + 17u))));
             TownResident r = TownResident.Roll(ref random);
+            Unlike(ref r, list);
             r.Role = role;
             r.Profession = role == ResidentRole.Merchant ? Profession.Worker : profession;
             r.Makes = makes;
@@ -351,6 +352,16 @@ namespace Hearth.Village
             r.Level = random.NextInt(0, DiplomacyRules.MostLevel + 1);
             r.LevelAt = now + DiplomacyRules.LevelEveryDays * WorldTime.DayLength;
             return r;
+        }
+
+        /// <summary>Dois moradores conhecidos da mesma vila não têm o mesmo nome: o segundo leva o próximo livre
+        /// (o rosto e o resto do sorteio ficam). self: o lugar dele na lista, que não conta.</summary>
+        internal static void Unlike(ref TownResident r, DynamicBuffer<TownResident> list, int self = -1)
+        {
+            var used = new System.Collections.Generic.HashSet<string>();
+            for (int i = 0; i < list.Length; i++) if (i != self) used.Add(list[i].Name.ToString());
+            string name = r.Name.ToString();
+            if (used.Contains(name)) r.Name.CopyFromTruncated(ColonySetup.NextFreeName(name, used.Contains));
         }
 
         /// <summary>O aprendiz que assume o lugar de quem morreu ou se mudou: outro nome e rosto, nível 0, amizade 0.</summary>
@@ -476,6 +487,7 @@ namespace Hearth.Village
                 if (r.Gone && now >= r.GoneUntil)
                 {
                     r = Apprentice(r, math.hash(new int4(t.Location, i, (int)(now / 60.0))), now);
+                    Unlike(ref r, list, i);
                     if (r.Makes != default)
                         ColonyLog.Post(em, $"{r.Name}, aprendiz de {Professions.Name(r.Profession).ToLowerInvariant()} em {t.Name}, assumiu: {ItemCatalog.Name(r.Makes).ToLowerInvariant()} volta ao comércio.", MessageKind.Trade);
                 }

@@ -599,18 +599,18 @@ namespace Hearth.Client
             var now = Cozy.Row(0);
             now.style.alignItems = Align.FlexStart;
             now.style.marginBottom = 0;
-            VisualElement tile = Cozy.Tile(96f, 62f, null, chosen: true);
+            VisualElement tile = Cozy.Tile(96f, 74f, null, chosen: true); // o ícone, o ofício e o nível, inteiros
             tile.Add(Cozy.ProfessionIcon(villager.Profession, 28f));
             tile[tile.childCount - 1].style.marginRight = 0;
             Label job = Cozy.Txt(Professions.Name(villager.Profession), 12f);
-            job.style.marginTop = 4;
+            job.style.marginTop = 2;
             tile.Add(job);
             tile.Add(Cozy.Txt(Capital(Professions.LevelName(villager.Experience)), 11f, Cozy.CremeSuave));
             tile.style.marginRight = 10;
             now.Add(tile);
             var side = Cozy.Column();
             side.style.flexGrow = 1;
-            Button change = Cozy.Btn("Trocar de ofício ▾", () => { _jobGrid = !_jobGrid; _jobPick = Em.Exists(self) ? Em.GetComponentData<Villager>(self).Profession : Profession.Worker; RenderWindow(); });
+            Button change = Cozy.Btn("Trocar de ofício ▼", () => { _jobGrid = !_jobGrid; _jobPick = Em.Exists(self) ? Em.GetComponentData<Villager>(self).Profession : Profession.Worker; RenderWindow(); });
             change.style.marginBottom = 6;
             side.Add(change);
             var stations = new HashSet<PartKind>();
@@ -707,7 +707,8 @@ namespace Hearth.Client
                 icon.style.marginRight = 8;
                 row.Add(icon);
                 Label n = Cozy.Txt(Professions.Name(p), 13f);
-                n.style.width = 96;
+                n.style.width = 116;
+                n.style.flexShrink = 0;
                 row.Add(n);
                 row.Add(Cozy.Meter(stats.Aptitude(p) / 100f, i == 0 ? Cozy.Mel : Cozy.Ceu, 10f));
                 Label value = Cozy.Txt(Mathf.RoundToInt(stats.Aptitude(p)).ToString(), 13f);

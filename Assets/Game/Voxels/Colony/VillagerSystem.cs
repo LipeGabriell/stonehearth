@@ -120,16 +120,22 @@ namespace Hearth.Village
             _stepKind = nextKind;
         }
 
-        readonly Dictionary<Entity, (int3 Feet, bool Rescue)> _moveOrders = new();
+        readonly Dictionary<Entity, (int3 Feet, bool Rescue, bool Quiet)> _moveOrders = new();
+        /// <summary>Ordens de quem viaja que não acharam caminho (a viagem pergunta e resolve; nada vai ao diário).</summary>
+        readonly HashSet<Entity> _orderFailed = new();
+
+        /// <summary>A última ordem calada deste aldeão não achou caminho? (A resposta vale uma vez.)</summary>
+        public bool TookNoWay(Entity v) => _orderFailed.Remove(v);
 
         public static bool CanDirect(EntityManager em, Entity v) =>
             em.HasComponent<Villager>(v) && !em.GetComponentData<Villager>(v).IsTrader &&
             !em.HasComponent<Away>(v) && !em.HasComponent<KnockedOut>(v) && !em.HasComponent<Captive>(v) && !em.HasComponent<Travelling>(v);
 
-        public bool OrderMove(Entity v, int3 feet, bool rescue = false)
+        /// <param name="quiet">Ordem do próprio jogo (quem viaja): sem caminho, não vai ao diário (TookNoWay).</param>
+        public bool OrderMove(Entity v, int3 feet, bool rescue = false, bool quiet = false)
         {
             if (!CanDirect(EntityManager, v)) return false;
-            _moveOrders[v] = (feet, rescue);
+            _moveOrders[v] = (feet, rescue, quiet);
             return true;
         }
 
@@ -152,11 +158,13 @@ namespace Hearth.Village
                 string name = EntityManager.GetComponentData<Villager>(v).Name.ToString();
                 if (task.Kind is TaskKind.TendStall or TaskKind.Craft or TaskKind.Sleep or TaskKind.Eat or TaskKind.HelpUp)
                 {
+                    if (pair.Value.Quiet) continue;
                     ColonyLog.Post(EntityManager, $"{name} está ocupado e não pode sair agora.", MessageKind.Work, null, v);
                     continue;
                 }
                 if (!Nav.IsStandable(ref _w, pair.Value.Feet) || !StartWalk(v, pair.Value.Feet))
                 {
+                    if (pair.Value.Quiet) { _orderFailed.Add(v); continue; }
                     ColonyLog.Post(EntityManager, $"{name} não encontrou caminho até lá.", MessageKind.Work, pair.Value.Feet, v);
                     continue;
                 }

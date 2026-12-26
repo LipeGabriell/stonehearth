@@ -14,8 +14,12 @@ namespace Hearth.Client
     [UpdateInGroup(typeof(PresentationSystemGroup))]
     public partial class DeepCaveRenderSystem : SystemBase
     {
-        static readonly Color CrawlerBody = new Color(0.20f, 0.18f, 0.22f), CrawlerLeg = new Color(0.14f, 0.12f, 0.16f);
-        static readonly Color CrawlerEye = new Color(2.2f, 2.0f, 0.6f);
+        static readonly Color CrawlerBody = new Color(0.13f, 0.08f, 0.16f), CrawlerLeg = new Color(0.10f, 0.06f, 0.12f);
+        /// <summary>As placas claras do dorso: é por elas que ele se destaca de qualquer chão, claro ou escuro.</summary>
+        static readonly Color CrawlerPlate = new Color(0.90f, 0.80f, 0.60f), CrawlerPlateDark = new Color(0.72f, 0.42f, 0.30f);
+        static readonly Color CrawlerEye = new Color(4.2f, 1.5f, 0.35f);
+        /// <summary>O porte (blocos do desenho × isto): uns 2 de comprido, para se ver da altura da câmera.</summary>
+        const float CrawlerSize = 1.35f;
         static readonly Color Stone = new Color(0.46f, 0.45f, 0.50f), StoneDark = new Color(0.34f, 0.33f, 0.38f);
         static readonly Color SentinelEye = new Color(0.5f, 1.8f, 2.2f);
         static readonly Color CrystalGlow = new Color(0.9f, 2.1f, 2.4f), MushroomGlow = new Color(0.6f, 2.3f, 1.9f);
@@ -34,7 +38,7 @@ namespace Hearth.Client
             using (var bodies = q.ToComponentDataArray<DeepCreature>(Allocator.Temp))
                 foreach (DeepCreature c in bodies)
                 {
-                    if (!c.Seen || c.Health <= 0f || ViewSlice.HidesThingAt(c.Position.y)) continue;
+                    if ((!c.Seen && !Sight.SeeAll) || c.Health <= 0f || ViewSlice.HidesThingAt(c.Position.y)) continue;
                     if (c.Kind == DeepCreatureKind.Crawler) Crawler(c, time);
                     else Sentinel(c, time);
                 }
@@ -43,7 +47,7 @@ namespace Hearth.Client
 
         static void Crawler(in DeepCreature c, float time)
         {
-            var root = Matrix4x4.TRS(c.Position, Quaternion.Euler(0f, c.Heading * Mathf.Rad2Deg, 0f), Vector3.one);
+            var root = Matrix4x4.TRS(c.Position, Quaternion.Euler(0f, c.Heading * Mathf.Rad2Deg, 0f), Vector3.one * CrawlerSize);
             float step = c.Moving ? Mathf.Sin(c.Stride * 2f) : 0f;
             float crouch = c.Chasing ? 0.05f : 0.1f + 0.03f * Mathf.Sin(time * 3f);
             // Corpo baixo e comprido, seis patas, dois olhos acesos.
@@ -56,8 +60,16 @@ namespace Hearth.Client
                 float lift = (i % 2 == 0 ? step : -step) * 0.08f;
                 CubeFx.Add(root * Matrix4x4.TRS(new Vector3(side, 0.15f + Mathf.Max(0f, lift), z), Quaternion.identity, new Vector3(0.1f, 0.3f, 0.1f)), CrawlerLeg, false);
             }
-            CubeFx.Add(root * Matrix4x4.TRS(new Vector3(0.1f, 0.45f + crouch, 0.76f), Quaternion.identity, Vector3.one * 0.07f), CrawlerEye, true);
-            CubeFx.Add(root * Matrix4x4.TRS(new Vector3(-0.1f, 0.45f + crouch, 0.76f), Quaternion.identity, Vector3.one * 0.07f), CrawlerEye, true);
+            // As placas do dorso, uma por anel do corpo, e os olhos grandes: um par na frente e um em cima.
+            for (int i = 0; i < 3; i++)
+                CubeFx.Add(root * Matrix4x4.TRS(new Vector3(0f, 0.53f + crouch, -0.34f + i * 0.34f), Quaternion.identity, new Vector3(0.5f - 0.06f * Mathf.Abs(i - 1), 0.1f, 0.2f)), i == 1 ? CrawlerPlateDark : CrawlerPlate, false);
+            float glow = 0.85f + 0.15f * Mathf.Sin(time * 5f + c.Stride);
+            for (int i = 0; i < 2; i++)
+            {
+                float side = i == 0 ? 0.13f : -0.13f;
+                CubeFx.Add(root * Matrix4x4.TRS(new Vector3(side, 0.42f + crouch, 0.76f), Quaternion.identity, Vector3.one * 0.13f), CrawlerEye * glow, true);
+                CubeFx.Add(root * Matrix4x4.TRS(new Vector3(side, 0.54f + crouch, 0.6f), Quaternion.identity, Vector3.one * 0.1f), CrawlerEye * glow, true);
+            }
         }
 
         static void Sentinel(in DeepCreature c, float time)

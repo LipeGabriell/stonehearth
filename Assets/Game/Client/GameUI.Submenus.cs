@@ -553,7 +553,7 @@ namespace Hearth.Client
             spacer.style.flexGrow = 1;
             bar.Add(spacer);
 
-            Button mode = Cozy.Button(ToolController.PlanMode ? "✎ Projeto" : "⚒ Direto", () =>
+            Button mode = Cozy.Button(ToolController.PlanMode ? "Projeto" : "Direto", () =>
             {
                 ToolController.PlanMode = !ToolController.PlanMode;
                 OpenSubmenu("construir");

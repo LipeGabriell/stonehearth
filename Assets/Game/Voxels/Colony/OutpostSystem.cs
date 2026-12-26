@@ -56,6 +56,7 @@ namespace Hearth.Village
 
         CartSurface Surface()
         {
+            VoxelReader.Invalidate(); // como em TravelSystem.Surface
             _cells.Update(this);
             _water.Update(this);
             VoxelWorldState world = _state.GetSingleton<VoxelWorldState>();

@@ -682,6 +682,7 @@ namespace Hearth.Village
                             // O mercador: a vila acha outro para a estrada, já.
                             var random = new Random(math.max(1u, look ^ 0xA5A5A5u));
                             TownResident next = TownResident.Roll(ref random);
+                            Residents.Unlike(ref next, traders, p.Person);
                             next.Role = left.Role;
                             next.Profession = left.Profession;
                             next.House = left.House;
@@ -999,6 +1000,7 @@ namespace Hearth.Village
                 {
                     var roll = new Random(math.max(1u, traders[0].Look * 31u + 7u));
                     TownResident second = TownResident.Roll(ref roll);
+                    Residents.Unlike(ref second, traders);
                     second.Role = ResidentRole.Merchant;
                     traders.Add(second);
                 }

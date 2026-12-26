@@ -118,10 +118,7 @@ namespace Hearth.Village
             if (Patrols.MilitiaOnPatrol(em, v) && Patrols.OnShift(who, _time.IsNight) && Patrols.Next(em, v, who, out _)) return false;
             float3 at = em.GetComponentData<VillagerBody>(v).Position;
             int3 rally = Defense.RallyPoint(em, HomeOf(v));
-            if (math.distance(at, (float3)rally) > HoldRadius)
-            {
-                if (!Nav.TryStandNear(ref _w, rally.xz + new int2(1, 1), rally.y, 4, out int3 spot) || !StartWalk(v, spot)) return false;
-            }
+            if (!TakePost(v, at, rally, HoldRadius)) return false; // cada um no seu lugar, em fileiras
             Begin(v, new VillagerTask { Kind = TaskKind.Defend, Timer = 2f }, "milícia no ponto de reunião");
             return true;
         }

@@ -28,7 +28,9 @@ namespace Hearth.Client
         /// <summary>Four days in icons, as on the chosen mockup (Tempo C).</summary>
         readonly WeatherKind[] _forecastDays = new WeatherKind[4];
         readonly float[] _forecastDryness = new float[3];
-        float _forecastTimer;
+        /// <summary>A próxima conta da previsão (relógio de parede: o HUD só é refeito de vez em quando, e
+        /// descontar o tempo de um quadro por vez levava uns 10 s para fazer 1).</summary>
+        float _forecastAt;
         VisualElement _submenu, _unitFrame, _bulletins, _immigrant, _pause;
         readonly List<Button> _speedButtons = new List<Button>();
         readonly Dictionary<string, Button> _barButtons = new Dictionary<string, Button>();
@@ -52,14 +54,18 @@ namespace Hearth.Client
             public float Until;
         }
         readonly List<Bulletin> _bulletinCards = new List<Bulletin>();
-        int _lastMessageCount = -1;
+        /// <summary>Quantas linhas do diário já viraram cartão (ColonyLog.Posted; -1: ainda não se sabe).</summary>
+        int _lastPosted = -1;
+        /// <summary>O tutorial guardado por falta de espaço na coluna, e a altura que ele pede de volta.</summary>
+        bool _tutorialFolded;
+        float _tutorialHeight = 120f;
 
         /// <summary>Start counting bulletins from now (a new or loaded game).</summary>
         void ResetBulletins()
         {
             foreach (Bulletin b in _bulletinCards) b.Card.RemoveFromHierarchy();
             _bulletinCards.Clear();
-            _lastMessageCount = Em.GetBuffer<ColonyMessage>(Colony.Ensure(Em)).Length;
+            _lastPosted = ColonyLog.Posted;
         }
 
         // ------------------------------------------------------------------ building
@@ -92,6 +98,7 @@ namespace Hearth.Client
             WeatherKind.Rain => "icons/chuva",
             WeatherKind.Storm => "icons/tempestade",
             WeatherKind.Snow => "icons/neve",
+            WeatherKind.Blizzard => "icons/nevasca",
             WeatherKind.Fog or WeatherKind.Wind => "icons/nuvem",
             _ => night ? "icons/lua" : "icons/sol",
         };
@@ -587,6 +594,7 @@ namespace Hearth.Client
         void BuildUnitFrame()
         {
             _unitFrame = Cozy.Panel(Cozy.Row(0), 8f);
+            _unitFrame.name = "cartao-do-aldeao";
             _unitFrame.style.paddingTop = 22;
             _unitFrame.style.position = Position.Absolute;
             _unitFrame.style.left = 24;
@@ -601,9 +609,11 @@ namespace Hearth.Client
         void BuildBulletins()
         {
             _bulletins = Cozy.Column();
+            _bulletins.name = "avisos";
             _bulletins.style.position = Position.Absolute;
             _bulletins.style.top = TopoLivre + 4;
-            // Never down over the bar: what does not fit is cut (the oldest bulletins go first anyway).
+            // Never down over the bar: when they do not fit, the oldest bulletins go first, then the
+            // tutorial waits (FitBulletins); no card is squeezed.
             _bulletins.style.maxHeight = Length.Percent(100f * (900f - TopoLivre - 4f - BaseLivre) / 900f);
             _bulletins.style.overflow = Overflow.Hidden;
             _bulletins.style.left = 10;
@@ -612,15 +622,18 @@ namespace Hearth.Client
             _tutorial = Cozy.Panel(Cozy.Column(), 10f);
             _tutorial.style.display = DisplayStyle.None;
             _tutorial.style.marginBottom = 6;
+            _tutorial.style.flexShrink = 0;
             _tutorial.pickingMode = PickingMode.Position;
             _bulletins.Add(_tutorial);
             _immigrant = Cozy.Panel(Cozy.Column(), 10f);
             _immigrant.style.display = DisplayStyle.None;
             _immigrant.style.marginBottom = 6;
+            _immigrant.style.flexShrink = 0;
             _bulletins.Add(_immigrant);
             _encounter = Cozy.Panel(Cozy.Column(), 10f);
             _encounter.style.display = DisplayStyle.None;
             _encounter.style.marginBottom = 6;
+            _encounter.style.flexShrink = 0;
             _encounter.pickingMode = PickingMode.Position;
             _bulletins.Add(_encounter);
             _hud.Add(_bulletins);
@@ -730,6 +743,7 @@ namespace Hearth.Client
             _window.style.maxHeight = Length.Percent(100f * (900f - TopoLivre - BaseLivre) / 900f);
             if (changed) Sounds.Ui("open", 0.35f);
             if (changed) _stuckFresh = false;
+            if (changed) _capitalView = false;
             RenderWindow();
         }
 
@@ -873,7 +887,11 @@ namespace Hearth.Client
                     else OrdersTab();
                     break;
                 default:
-                    _windowTitle.text = "Cidade";
+                    // O que a barra chama por nome próprio abre com esse nome; o resto diz de que lugar é.
+                    Entity place = Settlements.Watched(Em);
+                    bool satellite = place != Colony.Ensure(Em);
+                    if (!satellite) _capitalView = false;
+                    _windowTitle.text = _windowTab is "Vizinhos" or "Diário" ? _windowTab : satellite && !_capitalView ? Settlements.Name(Em, place) : "Cidade";
                     if (_windowTab != "Travando") _stuckFresh = false; // back on the tab: worked out again at once
                     Tabs(new[] { "Geral", "Travando", "Estoque", "Metas", "Diário", "Vizinhos", "Mapa" });
                     switch (_windowTab)
@@ -1466,7 +1484,7 @@ namespace Hearth.Client
                     row.Add(Cozy.Button("▲", () => { ProductionApi.Move(Em, order, -1); RenderWindow(); }, Cozy.CreamDark, 11f));
                     row.Add(Cozy.Button("▼", () => { ProductionApi.Move(Em, order, +1); RenderWindow(); }, Cozy.CreamDark, 11f));
                     row.Add(Cozy.Button("Topo", () => { ProductionApi.Move(Em, order, int.MinValue); RenderWindow(); }, Cozy.CreamDark, 11f));
-                    Button urgent = Cozy.Button(o.Urgent ? "Urgente ✓" : "Urgente", () => { ProductionApi.SetUrgent(Em, order, !o.Urgent); RenderWindow(); },
+                    Button urgent = Cozy.Button(o.Urgent ? "É urgente" : "Urgente", () => { ProductionApi.SetUrgent(Em, order, !o.Urgent); RenderWindow(); },
                         o.Urgent ? Cozy.Terracotta : Cozy.CreamDark, 12f);
                     urgent.tooltip = "Passa na frente da fila de quem faz isto, sem apagar os outros pedidos.";
                     row.Add(urgent);
@@ -1941,7 +1959,7 @@ namespace Hearth.Client
             if (step == _tutorialShown) return;
             _tutorialShown = step;
             _tutorial.Clear();
-            _tutorial.style.display = step < 0 ? DisplayStyle.None : DisplayStyle.Flex;
+            _tutorial.style.display = step < 0 || _tutorialFolded ? DisplayStyle.None : DisplayStyle.Flex;
             if (step < 0) return;
             Guides.Entry e = Guides.Steps[step];
             _tutorial.Add(Cozy.Text($"{step + 1}/{Guides.Steps.Length}  ·  {e.Title}", 13f, Cozy.WoodDark, bold: true));
@@ -2018,6 +2036,7 @@ namespace Hearth.Client
             }
             // One banner raised at a time (HUD B), only when the open thing changes.
             AtualizarEstandartes(tools);
+            RefreshCartBarriers();
             VencerAlertas();
             // Windows rebuild less often than the frame, so clicks land on what was drawn.
             _windowAge += 1;
@@ -2031,7 +2050,8 @@ namespace Hearth.Client
 
         int _windowAge;
 
-        void CountPeople(out int people, out float mood)
+        /// <param name="place">Só quem mora neste assentamento (Null: todos).</param>
+        void CountPeople(out int people, out float mood, Entity place = default)
         {
             EntityManager em = Em;
             people = 0;
@@ -2041,6 +2061,7 @@ namespace Hearth.Client
             foreach (Entity v in all)
             {
                 if (em.GetComponentData<Hearth.Village.Villager>(v).IsTrader) continue;
+                if (place != Entity.Null && Settlements.HomeOf(em, v) != place) continue;
                 people++;
                 mood += em.GetComponentData<VillagerNeeds>(v).Mood;
             }
@@ -2075,10 +2096,9 @@ namespace Hearth.Client
             _clock.tooltip = $"{WorldTime.SeasonName(time.Season)}, dia {time.DayOfSeason} de {WorldTime.DaysPerSeason}; agora: {WeatherSystem.Name(kind)}."
                              + (time.Season == Season.Winter ? " No inverno nada cresce nem se planta." : "")
                              + (weather.Drought ? $" Seca: lavoura sem água a {Mathf.RoundToInt(WeatherSystem.DroughtGrowth * 100f)}%, rios a {Mathf.RoundToInt(WeatherRules.SpringFactor(weather.Dryness) * 100f)}%." : "");
-            _forecastTimer -= Time.unscaledDeltaTime;
-            if (_forecastTimer <= 0f)
+            if (Time.unscaledTime >= _forecastAt || _forecastAt > Time.unscaledTime + 1f)
             {
-                _forecastTimer = 1f;
+                _forecastAt = Time.unscaledTime + 0.35f; // cada vez que o HUD é refeito (0,4 s), no máximo
                 WeatherSystem.Forecast(weather, time.Seconds, _forecastDays);
                 int droughtOn = WeatherSystem.ForecastDryness(weather, time.Seconds, _forecastDryness);
                 // H4-7: a previsão mostra 1 dia além de hoje; com o astrolábio, 3.
@@ -2107,7 +2127,10 @@ namespace Hearth.Client
             }
             float[] scales = { 0f, 0.5f, 1f, 2f, 3f };
             for (int i = 0; i < _speedButtons.Count; i++) Cozy.SetActive(_speedButtons[i], Mathf.Approximately(scales[i], scale));
-            CountPeople(out int people, out float mood);
+            VisualElement bars = _speedButtons.Count > 0 ? _speedButtons[0].Q("barras-da-pausa") : null;
+            if (bars != null) foreach (VisualElement bar in bars.Children()) bar.style.backgroundColor = _speedButtons[0].style.color.value;
+            // Com a câmera num posto ou numa cidade, o resumo é de lá: o nome, a comida e quem mora lá.
+            CountPeople(out int people, out float mood, watched != colony ? watched : Entity.Null);
             _people.text = people.ToString();
             MoodLevel townLevel = MoodLevels.Of(mood);
             _mood.text = people > 0 ? $"{Mathf.RoundToInt(mood * 100f)}%" : "–";
@@ -2310,14 +2333,17 @@ namespace Hearth.Client
         void UpdateBulletins()
         {
             DynamicBuffer<ColonyMessage> log = Em.GetBuffer<ColonyMessage>(Colony.Ensure(Em));
-            if (_lastMessageCount < 0 || log.Length < _lastMessageCount) _lastMessageCount = log.Length;
+            // As linhas novas contadas pelo total recebido: o diário guarda só as últimas, e cheio ele não cresce.
+            if (_lastPosted < 0 || _lastPosted > ColonyLog.Posted) _lastPosted = ColonyLog.Posted;
             float now = Time.unscaledTime;
-            for (int i = _lastMessageCount; i < log.Length; i++)
+            for (int i = log.Length - Mathf.Min(log.Length, ColonyLog.Posted - _lastPosted); i < log.Length; i++)
             {
                 ColonyMessage message = log[i];
+                if (message.Quiet) continue; // um alerta já mostra isto, com o botão
                 (string icon, Color colour) = KindLook(message.Kind);
                 var card = Cozy.Panel(Cozy.Row(4), 8f);
                 card.style.marginBottom = 4;
+                card.style.flexShrink = 0;
                 card.style.borderLeftWidth = 5;
                 card.style.borderLeftColor = colour;
                 card.Add(Cozy.Icon(icon, colour, 16f));
@@ -2330,7 +2356,7 @@ namespace Hearth.Client
                 _bulletins.Add(card);
                 _bulletinCards.Add(new Bulletin { Card = card, Until = now + 7f });
             }
-            _lastMessageCount = log.Length;
+            _lastPosted = ColonyLog.Posted;
             for (int i = _bulletinCards.Count - 1; i >= 0; i--)
             {
                 Bulletin b = _bulletinCards[i];
@@ -2342,6 +2368,68 @@ namespace Hearth.Client
                     continue;
                 }
                 b.Card.style.opacity = Mathf.Clamp01(left / 1.2f);
+            }
+            FitBulletins();
+        }
+
+        /// <summary>
+        /// A coluna da esquerda cabe entre o resumo e a barra: sem espaço, saem os cartões do diário mais
+        /// velhos (a linha fica no diário), depois o tutorial espera a vez; os pedidos que pedem resposta
+        /// ficam sempre inteiros.
+        /// </summary>
+        void FitBulletins()
+        {
+            float whole = _bulletins.parent != null ? _bulletins.parent.resolvedStyle.height : 0f;
+            float room = whole * (900f - TopoLivre - 4f - BaseLivre) / 900f;
+            if (float.IsNaN(room) || room <= 0f) return;
+            // Com alguém selecionado, a coluna acaba acima do cartão dele.
+            float full = room, frame = _unitFrame.resolvedStyle.display == DisplayStyle.None ? 0f : _unitFrame.resolvedStyle.height;
+            if (frame > 0f) room = Mathf.Min(room, _unitFrame.layout.yMin - _bulletins.layout.yMin - 8f);
+            float used = 0f, asks = 0f;
+            foreach (VisualElement card in _bulletins.Children())
+            {
+                if (card.resolvedStyle.display == DisplayStyle.None) continue;
+                float h = card.resolvedStyle.height;
+                if (float.IsNaN(h) || h <= 0f) return; // um cartão novo ainda sem medida: no próximo quadro
+                used += h + card.resolvedStyle.marginBottom;
+                if (card == _tutorial) _tutorialHeight = h + card.resolvedStyle.marginBottom;
+                if (card == _immigrant || card == _encounter) asks += h + card.resolvedStyle.marginBottom;
+            }
+            // Os pedidos que esperam resposta não saem: se só eles já não cabem acima do cartão, ele vai para o lado.
+            bool aside = frame > 0f && asks > room;
+            _unitFrame.style.left = aside ? 10 + 330 + 12 : 24;
+            if (aside) room = full;
+            // O que ainda não coube não mostra só a beirada: espera sair o que está na frente.
+            float down = 0f;
+            foreach (VisualElement card in _bulletins.Children())
+            {
+                if (card.resolvedStyle.display == DisplayStyle.None) continue;
+                down += card.resolvedStyle.height + card.resolvedStyle.marginBottom;
+                bool fits = card == _immigrant || card == _encounter || down <= room + 1f;
+                card.style.visibility = fits ? Visibility.Visible : Visibility.Hidden;
+            }
+            if (used > room + 1f)
+            {
+                if (_bulletinCards.Count > 1)
+                {
+                    _bulletinCards[0].Card.RemoveFromHierarchy();
+                    _bulletinCards.RemoveAt(0);
+                }
+                else if (!_tutorialFolded && _tutorial.resolvedStyle.display != DisplayStyle.None)
+                {
+                    _tutorialFolded = true;
+                    _tutorial.style.display = DisplayStyle.None;
+                }
+                else if (_bulletinCards.Count == 1)
+                {
+                    _bulletinCards[0].Card.RemoveFromHierarchy();
+                    _bulletinCards.Clear();
+                }
+            }
+            else if (_tutorialFolded && _bulletinCards.Count == 0 && used + _tutorialHeight <= room)
+            {
+                _tutorialFolded = false;
+                _tutorialShown = -2; // redesenhado (e mostrado, se ainda houver passo)
             }
         }
 

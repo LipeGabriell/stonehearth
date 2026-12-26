@@ -158,6 +158,9 @@ namespace Hearth.Village
             Result[Legs] = allLegs;
         }
 
+        /// <summary>Alvos do mapa grosso que uma carroça tenta antes da busca de ponta a ponta.</summary>
+        const int CoarseMisses = 3;
+
         /// <summary>
         /// A rota de um ponto a outro, como sempre: até DirectBlocks uma busca só; mais longe, em dois
         /// níveis. Em <paramref name="into"/> (apagada antes). Falso quando não há.
@@ -192,8 +195,10 @@ namespace Hearth.Village
             int3 here = from;
             into.Add(from);
             int at = 0;
+            bool whole = !Cart; // de carroça: a busca de ponta a ponta, uma vez só
             while (!here.Equals(to))
             {
+                int misses = 0;
                 int aim = math.min(at + step, cells.Length - 1);
                 bool done = false;
                 // The aimed cell first, then the ones either side of it along the coarse route.
@@ -204,7 +209,26 @@ namespace Hearth.Village
                     if (c <= at || c >= cells.Length) continue;
                     int3 target = c == cells.Length - 1 ? to : Spot(ref surface, heights, cells[c]);
                     if (target.y == CartSurface.Blocked) continue;
-                    if (!Leg(ref surface, here, target, leg)) continue;
+                    if (!Leg(ref surface, here, target, leg))
+                    {
+                        // De carroça, o mapa grosso não vê a rampa nem a estrada de 3 de largura: ele mira pontos a que ela
+                        // não chega, e cada um custa varrer tudo o que ela alcança (até 2 × step vezes: 25 s ou mais). Depois
+                        // de uns poucos, uma busca só, de ponta a ponta: achou, é a rota; esgotou o que há, não há rota.
+                        if (whole || ++misses < CoarseMisses) continue;
+                        whole = true;
+                        int before = Result[Expanded];
+                        if (Leg(ref surface, from, to, leg))
+                        {
+                            into.Clear();
+                            into.AddRange(leg.AsArray());
+                            Result[Legs] = legs + 1;
+                            return true;
+                        }
+                        if (Result[Expanded] - before >= TravelRules.WalkSearchBudget) continue;
+                        Result[Legs] = legs;
+                        into.Clear();
+                        return false;
+                    }
                     for (int i = 1; i < leg.Length; i++) into.Add(leg[i]);
                     here = target;
                     at = c;
@@ -213,6 +237,13 @@ namespace Hearth.Village
                 }
                 if (!done)
                 {
+                    if (!whole && Leg(ref surface, from, to, leg)) // poucos alvos: a de ponta a ponta ainda não foi feita
+                    {
+                        into.Clear();
+                        into.AddRange(leg.AsArray());
+                        Result[Legs] = legs + 1;
+                        return true;
+                    }
                     Result[Legs] = legs;
                     into.Clear();
                     return false;

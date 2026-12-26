@@ -16,6 +16,22 @@ namespace Hearth.Village
         public bool Bridge;
         public Entity Cart;
         public double Since;
+        /// <summary>Para onde ela ia (o nome e a célula): o aviso diz, e a rota é tentada de novo quando o chão ali muda.</summary>
+        public FixedString64Bytes Destination;
+        public int3 To;
+        /// <summary>O chão perto mudou: tentar a rota de novo a partir desta hora (0: nada mudou).</summary>
+        public double RecheckAt;
+    }
+
+    public static partial class CartRules
+    {
+        /// <summary>Barrada a até tantos blocos do mesmo lugar, na mesma viagem: é o mesmo impedimento.</summary>
+        public const float SameBarrier = 6f;
+        /// <summary>Uma mudança no chão a até tantos blocos da marca faz a rota ser tentada de novo, tantos segundos depois da última.</summary>
+        public const int BarrierWatch = 32;
+        public const double BarrierRecheckSeconds = 5.0;
+        /// <summary>Uma mudança longe da marca (a estrada pode sair por outro lado) também faz tentar de novo, no máximo a cada tantos segundos.</summary>
+        public const double BarrierFarSeconds = 60.0;
     }
 
     /// <summary>
@@ -59,6 +75,9 @@ namespace Hearth.Village
             return Surface().CartStep(from, to);
         }
 
+        /// <summary>Quantas células a última CartRouteNow abriu (o custo da busca).</summary>
+        public int CartSearchCells { get; private set; }
+
         /// <summary>Uma rota de carroça (perfil H2-2, dois níveis), aqui e agora (testes e medidas).</summary>
         public bool CartRouteNow(int3 from, int3 to, List<int3> route)
         {
@@ -71,6 +90,7 @@ namespace Hearth.Village
             using var stretches = new NativeArray<RouteStretch>(0, Allocator.TempJob);
             new WalkPlanJob { Surface = Surface(), From = from, To = to, Cart = true, CartStepMs = CartStepMs(), Route = cells, Result = result,
                 Via = none, Stretches = stretches }.Schedule().Complete();
+            CartSearchCells = result[WalkPlanJob.Expanded];
             if (result[WalkPlanJob.Found] == 0) return false;
             for (int i = 0; i < cells.Length; i++) route.Add(cells[i]);
             return true;
@@ -131,13 +151,92 @@ namespace Hearth.Village
                 }
             }
             if (nearest.Equals(default)) nearest = t.From;
+            // O mesmo impedimento de antes (a carroça do posto tenta de hora em hora) é a mesma marca: o aviso é um só.
+            _barrierFresh = true;
             using (var q = em.CreateEntityQuery(typeof(CartBarrier)))
             using (var old = q.ToEntityArray(Allocator.Temp))
-                foreach (Entity b in old) if (em.GetComponentData<CartBarrier>(b).Cart == tc.Cart) em.DestroyEntity(b);
+                foreach (Entity b in old)
+                {
+                    CartBarrier was = em.GetComponentData<CartBarrier>(b);
+                    if (was.Cart != tc.Cart) continue;
+                    if (was.Bridge == bridge && was.To.Equals(t.To) && math.distance((float3)was.Cell, (float3)nearest) <= CartRules.SameBarrier) { _barrierFresh = false; continue; }
+                    em.DestroyEntity(b);
+                }
+            string missing = bridge ? "falta ponte" : "falta rampa";
+            if (!_barrierFresh) return missing;
             Entity e = em.CreateEntity(typeof(CartBarrier));
             em.SetName(e, "CartBarrier");
-            em.SetComponentData(e, new CartBarrier { Cell = nearest, Bridge = bridge, Cart = tc.Cart, Since = em.GetComponentData<WorldTime>(Colony.Ensure(em)).Seconds });
-            return bridge ? "falta ponte" : "falta rampa";
+            em.SetComponentData(e, new CartBarrier
+            {
+                Cell = nearest, Bridge = bridge, Cart = tc.Cart, Since = em.GetComponentData<WorldTime>(Colony.Ensure(em)).Seconds,
+                Destination = t.Destination, To = t.To,
+            });
+            return missing;
+        }
+
+        bool _barrierFresh;
+
+        /// <summary>
+        /// A carroça sem passagem: uma linha no diário por impedimento, com o lugar e o que fazer (o aviso
+        /// na tela, com o botão, é o do HUD: ele lê a CartBarrier). False quando o motivo é outro.
+        /// </summary>
+        bool CartStopTold(Entity g, in TravelGroup t, string why, double now)
+        {
+            bool bridge = why.EndsWith("falta ponte");
+            if (!bridge && !why.EndsWith("falta rampa")) return false;
+            if (!_barrierFresh) return true;
+            ColonyLog.PostQuiet(EntityManager, $"A carroça para {t.Destination} não partiu: {why}. " + (bridge
+                ? "Há água funda no caminho: faça uma ponte ali." : "Há um desnível que ela não sobe: faça uma rampa ali."),
+                MessageKind.Danger, CartBarrierCell(g, t.From));
+            return true;
+        }
+
+        /// <summary>A carroça partiu (ou acabou): a marca dela sai.</summary>
+        void ClearBarrier(Entity cart)
+        {
+            EntityManager em = EntityManager;
+            using var q = em.CreateEntityQuery(typeof(CartBarrier));
+            if (q.IsEmpty) return;
+            using var all = q.ToEntityArray(Allocator.Temp);
+            foreach (Entity b in all) if (em.GetComponentData<CartBarrier>(b).Cart == cart) em.DestroyEntity(b);
+        }
+
+        /// <summary>
+        /// Uma vez por segundo: a marca de uma carroça que não existe mais sai; quando o chão muda perto de
+        /// uma, a rota é procurada de novo em segundo plano e, achada, a marca sai e o diário diz que abriu.
+        /// </summary>
+        void WatchBarriers(double now, NativeHashSet<int2> changed)
+        {
+            EntityManager em = EntityManager;
+            using var q = em.CreateEntityQuery(typeof(CartBarrier));
+            if (q.IsEmpty) return;
+            using var all = q.ToEntityArray(Allocator.Temp);
+            foreach (Entity e in all)
+            {
+                CartBarrier b = em.GetComponentData<CartBarrier>(e);
+                if (!em.Exists(b.Cart) || !em.HasComponent<Cart>(b.Cart)) { em.DestroyEntity(e); continue; }
+                bool near = false;
+                foreach (int2 c in changed)
+                    if (math.cmax(math.abs(c - b.Cell.xz)) <= CartRules.BarrierWatch) { near = true; break; }
+                if (near)
+                {
+                    b.RecheckAt = now + CartRules.BarrierRecheckSeconds;
+                    em.SetComponentData(e, b);
+                }
+                else if (b.RecheckAt <= 0 && !changed.IsEmpty)
+                {
+                    b.RecheckAt = now + CartRules.BarrierFarSeconds;
+                    em.SetComponentData(e, b);
+                }
+                if (b.RecheckAt <= 0 || now < b.RecheckAt) continue;
+                RouteAnswer answer = RouteLater(e, em.GetComponentData<Cart>(b.Cart).Cell, b.To, _plan, cart: true);
+                if (answer == RouteAnswer.Waiting) continue;
+                b.RecheckAt = 0;
+                em.SetComponentData(e, b);
+                if (answer != RouteAnswer.Found) continue;
+                ColonyLog.Post(em, $"O caminho da carroça para {b.Destination} está aberto.", MessageKind.Goal, b.Cell);
+                em.DestroyEntity(e);
+            }
         }
 
         static bool DeepWater(ref CartSurface surface, int3 at)

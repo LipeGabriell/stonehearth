@@ -1579,6 +1579,7 @@ namespace Hearth.Village
                 }
             spots.Dispose();
 
+            MarkPlaces(raiders);
             for (int index = 0; index < raiders.Length; index++)
             {
                 Entity e = raiders[index];
@@ -1734,6 +1735,7 @@ namespace Hearth.Village
                 }
                 em.SetComponentData(e, r);
             }
+            KeepApart(dt, now); // cada um na sua célula
         }
 
         bool TrapAt(int3 cell)
@@ -2194,6 +2196,7 @@ namespace Hearth.Village
 
         bool FindPath(int3 from, ref VoxelReader world, DynamicBuffer<RaiderStep> steps, ref Raider r)
         {
+            LeaveTaken(from);
             if (!Nav.FindPath(ref world, from, _goals, _path)) return false;
             steps.Clear();
             foreach (int3 c in _path) steps.Add(new RaiderStep { Cell = c });
