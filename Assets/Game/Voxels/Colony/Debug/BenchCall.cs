@@ -100,10 +100,27 @@ namespace Hearth.Village
                 float dist = Float("dist", 40f);
                 float2 dir = Direction(from);
                 int2 xz = p.xz + (int2)math.round(dir * dist);
-                p = Ground(xz);
+                p = Under(p) && FloorNear(xz, p.y, out int3 floor) ? floor : Ground(xz);
             }
             if (Bool("livre", false)) p = OpenSpot(p, Int("lado", 9));
             return p;
+        }
+
+        /// <summary>O ponto está debaixo da terra (um salão, o ninho)? Quem se desloca dele fica no mesmo andar, não na superfície lá em cima.</summary>
+        bool Under(int3 p) => p.y + 8 < TerrainGenerator.Column(p.x, p.z, VoxelWorldBootstrap.TerrainContextOf(Em)).Surface;
+
+        /// <summary>O chão desta coluna a até 6 blocos da altura dada, num salão carregado.</summary>
+        bool FloorNear(int2 xz, int y, out int3 floor)
+        {
+            VoxelReader reader = VoxelReader.Create(Em);
+            for (int d = 6; d >= -6; d--)
+            {
+                floor = new int3(xz.x, y + d, xz.y);
+                int3 below = floor - new int3(0, 1, 0);
+                if (reader.IsLoaded(floor) && reader.IsLoaded(below) && !reader.IsSolid(floor) && reader.IsSolid(below)) return true;
+            }
+            floor = default;
+            return false;
         }
 
         /// <summary>Um chão aberto e plano perto do ponto (sem árvore nem bloco acima, desnível até 1
