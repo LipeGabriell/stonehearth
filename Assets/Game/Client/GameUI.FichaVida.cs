@@ -571,6 +571,25 @@ namespace Hearth.Client
             couple.Add(Person(me, null, self: true));
             if (hasPartner) Spaced(couple, Person(partner, "par"));
             tree.Add(couple);
+            // EXTRA-10: as alianças que usa.
+            FamilyRings rings = Rings.Of(em, v);
+            if (hasPartner || rings.Kept > 0)
+            {
+                var worn = Cozy.Row(0);
+                worn.name = "sheet-rings";
+                worn.style.flexWrap = Wrap.Wrap;
+                worn.style.justifyContent = Justify.Center;
+                worn.style.marginTop = 6;
+                void Ring(string text)
+                {
+                    VisualElement chip = Cozy.Chip(text, Cozy.ChipKind.Plain, "icons/coins", Cozy.Mel);
+                    chip.style.marginLeft = chip.style.marginRight = 3;
+                    worn.Add(chip);
+                }
+                if (hasPartner) Ring(rings.Wedding > 0 ? $"Usa aliança · ânimo {Cozy.Signed(RingRules.Mood / 100f)}" : "Sem aliança: pede 1 joia de ouro");
+                if (rings.Kept > 0) Ring(rings.Kept == 1 ? "Guarda 1 aliança da família" : $"Guarda {rings.Kept} alianças da família");
+                tree.Add(worn);
+            }
 
             // The children: alive (a child's age in days), then those in the book.
             var children = FamilyRow();

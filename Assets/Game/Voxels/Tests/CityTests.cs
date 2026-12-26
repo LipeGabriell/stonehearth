@@ -542,8 +542,7 @@ namespace Hearth.Voxels.Tests
             using var world = new World("Capital");
             EntityManager em = world.EntityManager;
             Entity colony = Colony.Ensure(em);
-            Entity shrine = em.CreateEntity(typeof(MechanicalPart));
-            em.SetComponentData(shrine, new MechanicalPart { Kind = PartKind.Shrine });
+            VillageFires.SetLevel(em, FireRules.Top); // EXTRA-10: a fogueira libera os títulos
             int houses = TownRanks.From[TownRanks.RegionalCenter] / TownScore.PerHouse; // os pontos da capital sozinha
             for (int i = 0; i < houses; i++)
             {

@@ -1,7 +1,7 @@
 # Testes de regressao em copia isolada. Pode rodar com o projeto aberto no editor.
 [CmdletBinding()]
 param(
-    [ValidateSet('construcao','interface','hud','desempenho','h2','arte','nevoa','mundo','medidas','vulcao','rota','eventos','tudo')]
+    [ValidateSet('construcao','interface','hud','desempenho','h2','arte','nevoa','mundo','medidas','vulcao','rota','eventos','fogueira','fogueira-telas','tudo')]
     [string]$Grupo = 'construcao',
     # So no h2: 1, 2 ou 3 roda um terco (uns 26 minutos cada, em vez de 80); as tres juntas sao o h2 inteiro.
     [ValidateRange(0,3)][int]$Parte = 0,
@@ -50,6 +50,10 @@ $Cases = switch ($Grupo) {
     }
     # H4-7: os eventos mundiais (a rodada curta; o h2 inteiro os inclui).
     'eventos' { 'WorldEventTests'; 'WorldEventPerformanceTests'; 'GameSaveTests' }
+    # EXTRA-10: a fogueira em níveis, as alianças e o troféu (a rodada curta; o h2 inteiro os inclui).
+    'fogueira' { 'VillageFireTests'; 'TownTests'; 'SocietyTests'; 'LivesTests'; 'FrostTests'; 'GovernmentTests.FivePaths'; 'CityTests.WithTwoLinkedCities'
+        'VillagerTests.AtNight_IdleVillagers'; 'VillagerTests.Installation_' }
+    'fogueira-telas' { 'GameDemoCapture.FireSheetAndLevels' }
     # Arte aprovada: nada atravessa nada, e as capturas do lote integrado (specs/ARTE-controle.md).
     'arte' { 'AnimationClipTests'; 'ArteCapture' }
     'medidas' { 'TravelMeasures'; 'CartMeasures' }
@@ -163,6 +167,8 @@ $Cases = switch ($Grupo) {
         'OficiosTests'
         # H4-7: eventos mundiais (erupção, surto e semente, dragão errante, migração, meteoros, astrolábio, save em cada fase).
         'WorldEventTests'
+        # EXTRA-10: a fogueira em níveis, as alianças e o troféu da galhada branca.
+        'VillageFireTests'
     }
     # Interface: a rodada curta do HUD B (estandartes, tecido, alertas) e do menu de Ofícios.
     'hud' {
@@ -192,6 +198,8 @@ $Cases = switch ($Grupo) {
         'VelocidadeTests'
         # EXTRA-2: a ficha do caminho (prancha Caminho-B).
         'GameDemoCapture.RouteSheet'
+        # EXTRA-10: a ficha da fogueira e os quatro níveis no mundo.
+        'GameDemoCapture.FireSheetAndLevels'
     }
     'desempenho' {
         'GameScenarioTests.TwelveVillagers_StayWithinTheFrameBudget'
@@ -241,7 +249,7 @@ foreach ($Folder in 'Assets','Packages','ProjectSettings') {
     robocopy (Join-Path $Repo $Folder) (Join-Path $Copy $Folder) /E /XJ /NFL /NDL /NJH /NJS /NP /XD _Recovery | Out-Null
     if ($LASTEXITCODE -ge 8) { throw "Erro ao copiar $Folder" }
 }
-$Mode = if ($Grupo -in 'interface','hud','arte','nevoa') { 'PlayMode' } else { 'EditMode' }
+$Mode = if ($Grupo -in 'interface','hud','arte','nevoa','fogueira-telas') { 'PlayMode' } else { 'EditMode' }
 $Video = if ($Mode -eq 'PlayMode') { '-force-d3d11' } else { '-nographics' }
 $Result = Join-Path $Copy 'resultado.xml'
 $Log = Join-Path $Copy 'unity.log'

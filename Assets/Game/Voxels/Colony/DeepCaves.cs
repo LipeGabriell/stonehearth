@@ -389,7 +389,7 @@ namespace Hearth.Village
             if (!_bannerQuery.IsEmpty)
             {
                 float3 fire = !_fireQuery.IsEmpty ? _fireQuery.GetSingleton<ColonyCampfire>().At : VillageSpots.Campfire(_bannerQuery.GetSingleton<ColonyBanner>().Cell);
-                list.Add(new Source { At = fire + new float3(0f, 0.8f, 0f), Radius = CaveRules.FireRadius, Cell = (int3)math.floor(fire) });
+                list.Add(new Source { At = fire + new float3(0f, 0.8f, 0f), Radius = FireRules.CaveRadius(VillageFires.Level(em)), Cell = (int3)math.floor(fire) });
             }
             if (!_glowRead) ReadGlow(em);
             _glowing.Clear();
@@ -460,7 +460,6 @@ namespace Hearth.Village
         {
             PartKind.Lamp => CaveRules.LampRadius,
             PartKind.LampPost => CaveRules.LampPostRadius,
-            PartKind.VillageHearth => CaveRules.FireRadius,
             PartKind.CrystalLamp => CaveRules.CrystalLampRadius,
             _ => 0f,
         };

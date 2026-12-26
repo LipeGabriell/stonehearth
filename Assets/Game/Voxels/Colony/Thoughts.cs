@@ -127,6 +127,9 @@ namespace Hearth.Village
         // H4-6 Fúria Vulcânica (95 em diante: 91 a 94 estão com outros ramos).
         /// <summary>H4-6: intimidado pelo rugido do dragão na Fúria Vulcânica.</summary>
         DragonRoar = 95,
+        // EXTRA-10 (110 em diante).
+        /// <summary>EXTRA-10: usa a aliança de um casamento que dura.</summary>
+        WearsAWeddingRing = 110,
     }
 
     /// <summary>
@@ -193,6 +196,7 @@ namespace Hearth.Village
             ThoughtKind.DragonFire => "O dragão queimou a vila",
             ThoughtKind.DragonRoar => "O rugido do dragão",
             ThoughtKind.HasACold => "Está resfriado",
+            ThoughtKind.WearsAWeddingRing => "Usa a aliança do casamento",
             ThoughtKind.PlayedWithPet => "Brincou com o mascote",
             ThoughtKind.HasAFamily => "Tem uma família",
             ThoughtKind.Mourning => "De luto",
@@ -264,6 +268,7 @@ namespace Hearth.Village
             ThoughtKind.FarFromFriend or ThoughtKind.LostAFriend => "Sinto falta de um amigo.",
             ThoughtKind.FarFromFamily => "Queria estar com a minha família.",
             ThoughtKind.FamilyMourning => "A casa ficou vazia.",
+            ThoughtKind.WearsAWeddingRing => "Olho para a aliança e fico contente.",
             ThoughtKind.InTheDark => "Não se enxerga nada lá embaixo.",
             ThoughtKind.SawARelic => "Parei para olhar a relíquia do pedestal.",
             ThoughtKind.LostTheBanner => "Sem o estandarte, a vila não parece nossa.",
@@ -318,6 +323,7 @@ namespace Hearth.Village
             ThoughtKind.DragonFire => -10,
             ThoughtKind.DragonRoar => -6,
             ThoughtKind.HasACold => -4,
+            ThoughtKind.WearsAWeddingRing => RingRules.Mood,
             ThoughtKind.PlayedWithPet => 4,
             ThoughtKind.HasAFamily => 3,
             ThoughtKind.Mourning => -12,

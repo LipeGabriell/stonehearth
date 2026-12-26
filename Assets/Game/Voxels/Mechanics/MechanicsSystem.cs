@@ -23,6 +23,11 @@ namespace Hearth.Voxels.Mechanics
         NeedsLava,
         /// <summary>H4-7: o astrolábio só a céu aberto (nada sólido acima dele).</summary>
         NeedsSky,
+        // 10: LowCeiling, em outro ramo.
+        /// <summary>EXTRA-10: a peça de parede pede uma parede atrás dela.</summary>
+        NeedsWall = 11,
+        /// <summary>EXTRA-10: alto demais para alguém pendurar do chão.</summary>
+        TooHigh = 12,
     }
 
     /// <summary>
@@ -394,6 +399,8 @@ namespace Hearth.Voxels.Mechanics
             if (error == PlaceError.None && kind == PartKind.IgneousAltar) error = Hearth.Village.Altar.CanPlace(em, anchor, orientation);
             // H4-7: o astrolábio, a céu aberto.
             if (error == PlaceError.None && kind == PartKind.Astrolabe) error = Hearth.Village.WorldEvents.CanPlaceAstrolabe(em, anchor, orientation);
+            // EXTRA-10: a peça de parede.
+            if (error == PlaceError.None && PartCatalog.OnWall(kind)) error = Hearth.Village.WallPieces.CanPlace(ref world, kind, anchor, orientation);
             return error;
         }
 
@@ -414,6 +421,11 @@ namespace Hearth.Voxels.Mechanics
                 if (world.IsSolid(cell)) { next.Dispose(); return PlaceError.Blocked; }
                 if (state.Occupancy.TryGetValue(cell, out Entity other) && other != part)
                 { next.Dispose(); return PlaceError.Occupied; }
+            }
+            if (PartCatalog.OnWall(value.Kind))
+            {
+                PlaceError wall = Hearth.Village.WallPieces.CanPlace(ref world, value.Kind, anchor, orientation);
+                if (wall != PlaceError.None) { next.Dispose(); return wall; }
             }
 
             var previous = new NativeList<int3>(32, Allocator.Temp);

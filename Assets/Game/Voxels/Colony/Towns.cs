@@ -863,7 +863,8 @@ namespace Hearth.Village
             using (var q = em.CreateEntityQuery(typeof(Traveller)))
                 if (!q.IsEmpty) return; // one at a time
             if (Banners.Lost(em)) return; // H1-4: no traveller comes while the banner is out
-            float chance = Travellers.ChancePerDay(Travellers.Beauty(em)) + (TownPaths.Has(em, TownPath.Commerce) ? 0.15f : 0f);
+            float chance = Travellers.ChancePerDay(Travellers.Beauty(em)) + (TownPaths.Has(em, TownPath.Commerce) ? 0.15f : 0f)
+                + VillageFires.TravellerChance(em); // EXTRA-10: a Chama da capital
             if (_random.NextFloat() >= chance) return;
             SendTraveller(now);
         }
@@ -1054,7 +1055,7 @@ namespace Hearth.Village
             }
             if (_nextImmigrant == 0) _nextImmigrant = now + WorldTime.DayLength * 1.5;
             if (now < _nextImmigrant) return;
-            _nextImmigrant = now + WorldTime.DayLength * 1.5;
+            _nextImmigrant = now + WorldTime.DayLength * 1.5 * VillageFires.ImmigrantWait(em); // EXTRA-10
             // A happy, well-fed village attracts people.
             float mood = 0f;
             int count = 0;

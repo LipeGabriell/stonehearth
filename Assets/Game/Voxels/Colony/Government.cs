@@ -429,7 +429,7 @@ namespace Hearth.Village
             {
                 case Decree.WorkParty: MoodAll(em, ThoughtKind.HardDecree, GovernmentRules.WorkPartyMood, g.DecreeUntil); break;
                 case Decree.Rationing: MoodAll(em, ThoughtKind.HardDecree, GovernmentRules.RationingMood, g.DecreeUntil); break;
-                case Decree.Feast: MoodAll(em, ThoughtKind.RoyalFeast, GovernmentRules.FeastMood, g.DecreeUntil); break;
+                case Decree.Feast: MoodAll(em, ThoughtKind.RoyalFeast, FeastMood(em), g.DecreeUntil); break;
             }
             ColonyLog.Post(em, $"Decreto proclamado: {DecreeName(d)} por {GovernmentRules.DecreeDays:0} dias ({DecreeGives(d)}).", MessageKind.Goal);
             return true;
@@ -525,7 +525,10 @@ namespace Hearth.Village
             return meals / eaters / VillagerRules.FoodPerDay;
         }
 
-        /// <summary>Monumentos e santuários prontos.</summary>
+        /// <summary>O ânimo da Festa do reino, com o da Lareira da praça (EXTRA-10).</summary>
+        public static int FeastMood(EntityManager em) => GovernmentRules.FeastMood + VillageFires.FestivalMood(em);
+
+        /// <summary>Monumentos prontos.</summary>
         public static int Monuments(EntityManager em)
         {
             int n = 0;
@@ -534,7 +537,7 @@ namespace Hearth.Village
             foreach (Entity e in all)
             {
                 PartKind kind = em.GetComponentData<MechanicalPart>(e).Kind;
-                if ((PartCatalog.IsMonument(kind) || kind == PartKind.Shrine) && MechanicsSystem.IsBuilt(em, e)) n++;
+                if (PartCatalog.IsMonument(kind) && MechanicsSystem.IsBuilt(em, e)) n++;
             }
             return n;
         }

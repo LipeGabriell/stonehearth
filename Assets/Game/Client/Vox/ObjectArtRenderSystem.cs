@@ -539,8 +539,8 @@ namespace Hearth.Client
             PartKind.MasonBench => "furniture/masonbench",
             PartKind.TrainingDummy => "furniture/dummy",
             PartKind.ApprenticeBench => "furniture/apprenticebench",
-            PartKind.VillageHearth => "furniture/villagehearth",
-            PartKind.Shrine => "furniture/shrine",
+            // EXTRA-10: a fogueira é desenhada à parte, pelo nível (Ambience).
+            PartKind.VillageHearth => null,
             PartKind.LampPost => "furniture/lamppost",
             PartKind.Beehive => "furniture/beehive",
             PartKind.Fence => "props/fence",
@@ -593,6 +593,8 @@ namespace Hearth.Client
             // altar ígneo o baú de pedra, o crânio do dragão o pedestal (ou o baú de pedra).
             PartKind.OfferingPost => VoxArt.Has("furniture/offeringpost") ? "furniture/offeringpost" : "furniture/dummy",
             PartKind.IgneousAltar => VoxArt.Has("furniture/igneousaltar") ? "furniture/igneousaltar" : "furniture/chest_stone",
+            // EXTRA-10, provisório até o Felipe ver: a galhada branca num escudo de madeira.
+            PartKind.AntlerTrophy => "furniture/antlertrophy",
             PartKind.DragonSkull => VoxArt.Has("furniture/dragonskull") ? "furniture/dragonskull" : VoxArt.Has("furniture/pedestal") ? "furniture/pedestal" : "furniture/chest_stone",
             // H4-5, provisório até a arte própria: a pedra de pé usa o pedestal (ou o baú de pedra).
             PartKind.StandingStone => VoxArt.Has("furniture/standingstone") ? "furniture/standingstone" : VoxArt.Has("furniture/pedestal") ? "furniture/pedestal" : "furniture/chest_stone",
@@ -758,9 +760,6 @@ namespace Hearth.Client
                     CubeFx.Fire(at.MultiplyPoint3x4(new Vector3(1.0f, 0.88f, 0.75f)), 0.3f, time, seed, 10, 5);
                     CubeFx.Smoke(at.MultiplyPoint3x4(new Vector3(0.45f, top, 0.45f)), time, seed, 0.5f, 5);
                 }
-                else if (part.Kind == PartKind.VillageHearth)
-                    // The fire of glowing cubes over the logs in its pit (the middle of its two by two).
-                    CubeFx.Fire(at.MultiplyPoint3x4(new Vector3(0.5f, 0.12f, 0.5f)), 1.2f, time, seed);
                 else if (part.Kind == PartKind.Fountain)
                     FountainSpray(at, time, seed);
                 else if (part.Kind == PartKind.Forge)

@@ -70,6 +70,7 @@ namespace Hearth.Client
                 case TaskKind.Build:
                 case TaskKind.Scaffold:
                 case TaskKind.TakeDown:
+                case TaskKind.BuildFire:
                 case TaskKind.BuildObject: return "build";
                 case TaskKind.Till:
                 case TaskKind.Plant:
