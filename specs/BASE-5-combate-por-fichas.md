@@ -183,10 +183,10 @@ As lutas resolvidas por sorteio, sem corpo no mundo, também não mudam: a vila 
 ### 3.1 As partes
 
 ```
-fichas em texto (StreamingAssets/Combate)
+fichas em texto (StreamingAssets/Fichas/combate)
         │ carregar e conferir, uma vez ou quando se manda recarregar
         ▼
-CombatDatabase (BlobAsset, lido em Burst)
+CombatSheets.Blob (BlobAsset, lido em Burst)
         │
 cérebro de cada lutador ──► intenção: quem, de que jeito, o que está liberado
         │
@@ -195,7 +195,7 @@ escolher alvo ─► escolher golpe ─► aviso ─► acerto ─► conta úni
    desenho e som leem o golpe em andamento                       quedas, saque, avisos, diário
 ```
 
-Nomes de tipos em inglês, como no resto do código. Textos e fichas em português. Tudo mora em `Assets/Game/Voxels/Combat/`, no assembly `Hearth.Voxels`.
+Nomes de tipos em inglês, como no resto do código. Textos e fichas em português. A luta mora em `Assets/Game/Voxels/Combat/`; o carregador, o conferidor, os ids e a recarga, que servem ao jogo inteiro (BASE-6), em `Assets/Game/Voxels/Sheets/`, sem nada de combate dentro. Os dois ficam no assembly `Hearth.Voxels`.
 
 ### 3.2 Formato da ficha: JSON
 
@@ -212,23 +212,26 @@ Nomes de tipos em inglês, como no resto do código. Textos e fichas em portugu�
 O ponto fraco do JSON é o erro que passa calado. Por isso o carregador é **rígido**: campo desconhecido, campo obrigatório ausente e nome que não existe são erros com arquivo e linha.
 
 - **Biblioteca:** Newtonsoft (`com.unity.nuget.newtonsoft-json`), que já vem instalada em 3.2.2 como dependência de outro pacote. Ela passa a ser dependência direta em `Packages/manifest.json`. O `JsonUtility` usado no save ignora campo desconhecido e não aponta a linha.
-- **Lugar:** `Assets/StreamingAssets/Combate/`. No Windows são arquivos comuns, tanto no editor quanto ao lado do `.exe`. O `testar.ps1` copia `Assets` inteiro, então as fichas vão junto para a cópia isolada.
+- **Lugar:** `Assets/StreamingAssets/Fichas/combate/`, dentro da pasta comum das fichas do jogo (BASE-6, 3.1). No Windows são arquivos comuns, tanto no editor quanto ao lado do `.exe`. O `testar.ps1` copia `Assets` inteiro, então as fichas vão junto para a cópia isolada.
 - **Burst:** ao carregar, tudo vira um `BlobAssetReference<CombatBlob>`, como já se faz com os blocos (`BlockRegistry.CreateDefault`). Depois disso, texto nenhum é lido durante a luta.
 - **Recarregar:** o comando `fichas recarregar` confere tudo primeiro. Com erro, mantém as fichas em uso e mostra os erros. Sem erro, troca o blob entre dois quadros e libera o antigo.
 
 ```
-Combate/
-  lutadores/  rubro.json  guardiao.json  lobo.json  orc.json ...   uma ficha por arquivo
+Fichas/combate/
+  lutadores/  rubro.json  guardiao.json  lobo.json  orc.json ...   uma ficha ou uma lista por arquivo
   classes/    guarda.json  arqueiro.json  cavaleiro.json  miliciano.json  mago.json ...
   equipamento/ armas.json  protecao.json  maquinas.json
+  camadas/        patentes, clãs, elmo
   estados.json    veneno, fogo, medo, atordoado ...
+  areas.json      o que fica no chão, e o estado que põe em quem pisa
   lados.json      quem ataca quem
-  LEIA-ME.md      cada peça com os campos dela (gerado pelo conferidor)
+  bancada/        o javali-rei, o boneco de treino: só a bancada os cria
+  LEIA-ME.md      cada peça com os campos dela (gerado a partir dos desenhos das fichas)
 ```
 
 ### 3.3 A ficha por dentro
 
-Obrigatórios: `id`, `nome`, `lado`, `vida`, `defesa` e `golpes` (a lista pode ser vazia). O resto tem padrão escrito no `LEIA-ME.md`. Distâncias em blocos, tempos em segundos de jogo.
+Obrigatórios: `id`, `nome`, `lado`, `vida`, `defesa` e `golpes` (a lista pode ser vazia). O resto tem padrão escrito no `LEIA-ME.md`. Distâncias em blocos, tempos em segundos do relógio do jogo (`WorldTime`). Em 1× esse relógio anda dois segundos por segundo real: um aviso de 2 s dura 1 s na tela, como já é com o aviso do dragão. O passo e o golpe contínuo contam pelo quadro, também como hoje.
 
 O Rubro, com o mergulho completo (os outros golpes abreviados):
 
@@ -301,7 +304,7 @@ O javali-rei do resumo:
       "movimento": { "tipo": "avanca-na-forma", "passo": 9, "ao_bater": { "estado": "atordoado", "segundos": 3 } },
       "efeitos": [ { "tipo": "dano", "peso": 3 }, { "tipo": "empurrar", "blocos": 3 } ] },
     { "id": "javali-rei.chamado", "nome": "Chamado", "aviso": { "segundos": 1 },
-      "forma": { "tipo": "eu" }, "efeitos": [ { "tipo": "invocar", "ficha": "javali-de-musgo", "n": 2, "raio": 6 } ] }
+      "forma": { "tipo": "eu" }, "efeitos": [ { "tipo": "invocar", "ficha": "javali-de-musgo", "n": 2, "raio": 6, "teto": 2 } ] }
   ]
 }
 ```
@@ -373,8 +376,10 @@ O `peso` é em segundos de golpe, como já é hoje no lobo (1,8) e no pântano (
 **O bloco `herdado`.** Cada diferença da tabela 2.4 vira um campo explícito na ficha, para a luta ficar igual sem esconder a esquisitice:
 
 ```json
-"herdado": { "defesa_do_alvo": 1, "nao_ve_parede": true, "so_oficio": true, "alcance_sem_besta": true, "ignora_defender_se": true, "aviso_sem_origem": true }
+"herdado": { "defesa_do_alvo": 1, "milicia": "de-fora", "druida": "de-fora", "sem_lamina_estelar": true, "ignora_defender_se": true }
 ```
+
+Os campos da fase 1 são os da conta: `defesa_do_alvo`, `defesa_do_civil`, `ataque_contra_civil`, `ignora_defender_se`, `sem_cicatriz`, `sem_pele_de_pedra`, `sem_forma`, `milicia` e `druida` (`conta`, `bate-zero`, `de-fora`), `sem_lamina_estelar`, `sem_aposentado`, `cacador_sem_oleo`, `conta_como_orc`, `defesa_usada`, `ataque_contra_animais` e `defesa_contra_animais`. Os que não mudam a conta (parede, alcance da besta, origem do aviso) entram com a primeira ficha migrada que os usa. O bloco de cada lutador de hoje já está escrito e provado em `Tests/Legado/FichasDeAntes.cs`: ao migrar, ele passa de lá para a ficha.
 
 A Fase 7 apaga esses campos um a um. Enquanto existir algum, o conferidor lista quantos faltam. Ficha nova não pode usar o bloco.
 
@@ -728,6 +733,7 @@ Entram na bancada que já existe (`DebugBench`, console no F10), numa família n
 | `fase quem= id=furia` | força a fase |
 | `estado id=veneno-de-aranha em= [seg=]` | aplica um estado |
 | `duelo a=guarda b=lobo [n=20]` | luta sem desenho e diz quem ganha, em quanto tempo, com que vida |
+| `perigo` `[mostrar sim]` | as áreas marcadas agora, quem está dentro, quando cai, a saída reservada de cada um; `mostrar` as desenha |
 | `conta de=lobo em=aldeao` | mostra a conta aberta, passo por passo da tabela 3.6 |
 
 Uma cena nova em `Tools/cenas`: `combate-fichas.cena`, com captura de cada forma de aviso.

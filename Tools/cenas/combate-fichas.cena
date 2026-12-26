@@ -1,0 +1,70 @@
+# BASE-5: cada forma de aviso das fichas de combate, com o boneco de treino e o javali-rei. Só a bancada cria os dois.
+mundo semente=12345
+vila aldeoes=4 comida=60
+hora h=11
+clima tipo=limpo
+carregar em=vila de=leste dist=34 raio=3
+esperar carregar
+criar ficha=boneco em=vila de=leste dist=30 livre=sim lado=13
+camera olhar=ultimo distancia=26 giro=30 inclinacao=48
+esperar 3s
+# O relógio do jogo anda 2 s por segundo real em 1x: um aviso de 2 s fica 1 s na tela.
+golpe id=boneco.circulo quem=boneco
+esperar 0.4s
+capturar aviso-circulo.png ui=nao
+esperar 3s
+golpe id=boneco.cone quem=boneco em=ultimo de=leste dist=6
+esperar 0.4s
+capturar aviso-cone.png ui=nao
+esperar 0.25s
+capturar acerto-cone.png ui=nao
+esperar 3s
+golpe id=boneco.linha quem=boneco em=ultimo de=norte dist=5
+esperar 0.4s
+capturar aviso-linha.png ui=nao
+esperar 1.5s
+capturar area-no-chao.png ui=nao
+esperar 5s
+golpe id=boneco.chuva quem=boneco em=ultimo de=norte dist=6
+esperar 0.5s
+capturar aviso-varios-circulos.png ui=nao
+esperar 3s
+golpe id=boneco.pedra quem=boneco em=ultimo de=norte dist=9
+esperar 0.3s
+capturar aviso-pedra.png ui=nao
+esperar 0.35s
+capturar pedra-no-ar.png ui=nao
+esperar 3s
+golpe id=boneco.flecha quem=boneco em=ultimo de=norte dist=12
+esperar 1q
+capturar flecha.png ui=nao
+esperar 2s
+# O javali-rei investe contra o boneco.
+criar ficha=javali-rei em=ultimo de=norte dist=6
+camera olhar=ultimo distancia=22 giro=30 inclinacao=45
+golpe id=javali-rei.investida quem=javali-rei em=ultimo de=sul dist=8
+esperar 0.25s
+capturar aviso-investida.png ui=nao
+esperar 0.3s
+capturar investida.png ui=nao
+esperar 2s
+estado id=queimadura em=javali-rei seg=8
+esperar 1s
+capturar em-chamas.png ui=nao
+esperar 4s
+# As saídas: quatro aldeões dentro de um círculo marcado.
+aldeoes n=4 em=ultimo de=oeste dist=2
+perigo mostrar sim
+golpe id=boneco.circulo quem=javali-rei
+esperar 0.3s
+perigo
+capturar saidas.png ui=nao
+perigo mostrar nao
+esperar 1s
+aldeoes n=6 oficio=guarda nivel=2 em=ultimo de=oeste dist=5
+fase id=ferido quem=javali-rei
+esperar 2.5s
+capturar chamado.png
+conta de=javali-rei em=1
+duelo a=guarda na=10 b=javali-de-musgo nb=14 n=2
+despejar estado.txt

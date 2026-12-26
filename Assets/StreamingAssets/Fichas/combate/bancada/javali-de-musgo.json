@@ -1,0 +1,14 @@
+{
+  "id": "javali-de-musgo", "nome": "Javali-de-musgo", "lado": "feras", "natureza": "vivo", "cerebro": "territorio",
+  "vida": 28, "ataque": 3, "defesa": 1,
+  "corpo": { "raio": 0.4, "passo": 3.4 },
+  "territorio": { "raio": 12, "persegue_ate": 24 },
+  "modelo": "javali-de-musgo",
+  "golpes": ["javali-de-musgo.presas"],
+  "ao_morrer": { "queda": [ { "item": "Meat", "n": 3 }, { "item": "Leather", "n": 1 } ] },
+  "definicoes": [
+    { "id": "javali-de-musgo.presas", "nome": "Presas", "continuo": true,
+      "forma": { "tipo": "corpo-a-corpo", "alcance": 1.7 },
+      "efeitos": [ { "tipo": "dano" } ] }
+  ]
+}

@@ -351,6 +351,8 @@ namespace Hearth.Village
             public MassifSave massif = new MassifSave();
             /// <summary>H4-6: a lava, o que arde, o dragão, as criaturas do vulcão, o altar e o Mago.</summary>
             public VolcanoSave volcano = new VolcanoSave();
+            /// <summary>BASE-5: a luta das fichas (quem luta, o golpe em preparação, as áreas no chão).</summary>
+            public Hearth.Fighting.CombatSave combat = new Hearth.Fighting.CombatSave();
             /// <summary>H4-5: a floresta ancestral (Favor, pactos, guardiões, árvores, rito) e as mudas ancestrais.</summary>
             public ForestSave forest = new ForestSave();
             /// <summary>H4-4: o pântano (mancha, raízes, coração, bruxa, populações, ninhos, sangrias, marcos, incenso).</summary>
@@ -420,6 +422,7 @@ namespace Hearth.Village
                 coldStore = ColdStoreSave.Capture(em),
                 massif = MassifSave.Capture(em),
                 volcano = VolcanoSave.Capture(em),
+                combat = Hearth.Fighting.CombatSave.Capture(em),
                 forest = ForestSave.Capture(em),
                 swamp = SwampSave.Capture(em),
                 worldEvents = WorldEventSave.Capture(em, All(em, typeof(Raider))), // H4-7
@@ -1449,6 +1452,7 @@ namespace Hearth.Village
             ColdStoreSave.Restore(em, dto.coldStore); // H4-3: o gelo das caixas
             MassifSave.Restore(em, dto.massif); // H4-3: o maciço e as criaturas
             VolcanoSave.Restore(em, dto.volcano); // H4-6: a lava, o que arde, o dragão, o Mago
+            Hearth.Fighting.CombatSave.Restore(em, dto.combat); // BASE-5: depois dos aldeões, pelo id deles
             SwampSave.Restore(em, dto.swamp); // H4-4: depois das peças (os marcos e o incenso pela posição)
             // Beds go back to their owners.
             // Beds set aside for travellers (the parts are back by now).

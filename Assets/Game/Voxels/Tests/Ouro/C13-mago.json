@@ -1,0 +1,41 @@
+{
+  "cena": "C13-mago",
+  "cobre": "a lança automática (D21), a lança na criatura e no dragão (D26), o muro que fere os dois lados (D19)",
+  "passosPorSegundo": 29.9999981,
+  "passos": 1320,
+  "eventos": [
+    { "de": 1, "ate": 1, "quem": "orc de trás", "que": "ferido", "quanto": 0.25 },
+    { "de": 1, "ate": 45, "quem": "brasa", "que": "92.0", "quanto": 0 },
+    { "de": 46, "ate": 46, "quem": "orc de trás", "que": "ferido", "quanto": 0.25 },
+    { "de": 46, "ate": 90, "quem": "brasa", "que": "84.0", "quanto": 0 },
+    { "de": 91, "ate": 91, "quem": "orc de trás", "que": "ferido", "quanto": 0.25 },
+    { "de": 91, "ate": 135, "quem": "brasa", "que": "76.0", "quanto": 0 },
+    { "de": 136, "ate": 136, "quem": "orc de trás", "que": "ferido", "quanto": 0.25 },
+    { "de": 136, "ate": 180, "quem": "brasa", "que": "68.0", "quanto": 0 },
+    { "de": 181, "ate": 181, "quem": "orc da frente", "que": "ferido", "quanto": 0.25 },
+    { "de": 181, "ate": 225, "quem": "brasa", "que": "60.0", "quanto": 0 },
+    { "de": 226, "ate": 226, "quem": "orc da frente", "que": "ferido", "quanto": 0.25 },
+    { "de": 226, "ate": 240, "quem": "brasa", "que": "52.0", "quanto": 0 },
+    { "de": 241, "ate": 241, "quem": "escaravelho", "que": "ferido", "quanto": 0.2 },
+    { "de": 241, "ate": 270, "quem": "brasa", "que": "92.0", "quanto": 0 },
+    { "de": 271, "ate": 271, "quem": "quem atravessa o muro", "que": "ferido", "quanto": 0.3 },
+    { "de": 271, "ate": 271, "quem": "orc da frente", "que": "ferido", "quanto": 0.3 },
+    { "de": 271, "ate": 271, "quem": "chefe no muro", "que": "ferido", "quanto": 0.3 },
+    { "de": 271, "ate": 570, "quem": "brasa", "que": "70.0", "quanto": 0 },
+    { "de": 571, "ate": 571, "quem": "mago", "que": "ferido", "quanto": 0.4 },
+    { "de": 571, "ate": 571, "quem": "rubro", "que": "ferido", "quanto": 0.01 },
+    { "de": 571, "ate": 1320, "quem": "brasa", "que": "92.0", "quanto": 0 },
+    { "de": 931, "ate": 931, "quem": "mago", "que": "ferido", "quanto": 0.4 },
+    { "de": 1291, "ate": 1291, "quem": "mago", "que": "ferido", "quanto": 0.15 },
+    { "de": 1291, "ate": 1291, "quem": "mago", "que": "caiu", "quanto": 0 }
+  ],
+  "vidas": [
+    { "quem": "mago", "vida": 0.05 },
+    { "quem": "quem atravessa o muro", "vida": 0.7 },
+    { "quem": "orc de trás", "vida": 0 },
+    { "quem": "orc da frente", "vida": 0.2 },
+    { "quem": "chefe no muro", "vida": 0.7 },
+    { "quem": "escaravelho", "vida": 0.8 },
+    { "quem": "rubro", "vida": 0.823333 }
+  ]
+}

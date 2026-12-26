@@ -1,7 +1,7 @@
 # Testes de regressao em copia isolada. Pode rodar com o projeto aberto no editor.
 [CmdletBinding()]
 param(
-    [ValidateSet('construcao','interface','hud','desempenho','h2','arte','nevoa','mundo','medidas','vulcao','rota','eventos','fogueira','fogueira-telas','mascote','mascote-telas','bancada','cena','defeitos','tudo')]
+    [ValidateSet('construcao','interface','hud','desempenho','h2','arte','nevoa','mundo','medidas','vulcao','rota','eventos','fogueira','fogueira-telas','mascote','mascote-telas','bancada','combate','cena','defeitos','tudo')]
     [string]$Grupo = 'construcao',
     # Grupo cena: nome em Tools/cenas (sem .cena), caminho de um .cena, lista separada por virgula, ou 'todas'.
     [string]$Cena = 'todas',
@@ -56,6 +56,17 @@ $Cases = switch ($Grupo) {
         'OutpostRaidTests'
         'WorldEventTests'
         'DebugBenchTests'
+    }
+    # BASE-5: o combate por fichas. A regua (contas antigas, cenas de ouro), as fichas, a conta unica, os golpes.
+    'combate' {
+        'FichasTests'
+        'CombatMathTests'
+        'CombateTests'
+        'CombateBancadaTests'
+        'CombatePerformanceTests'
+        'LegacyCombatTests'
+        'OuroDeCombateTests'
+        'LutaDeHojePerformanceTests'
     }
     # Cenas roteirizadas da bancada (Tools/cenas/LEIA-ME.md): capturas e despejos para olhar.
     'cena' { 'SceneScriptRunner' }

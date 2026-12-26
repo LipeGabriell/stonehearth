@@ -518,6 +518,12 @@ namespace Hearth.Client
         /// <summary>The main menu: Continuar (the newest save), Jogar (the four worlds), Configurações, Sair.</summary>
         void ShowMainMenu()
         {
+            // BASE-5: com uma ficha errada, o jogo para aqui e diz qual, em vez de começar sem combate.
+            if (!Hearth.Sheets.SheetLibrary.EnsureLoaded())
+            {
+                _ui.ShowSheetErrors(Hearth.Sheets.SheetLibrary.LastReport, () => { Hearth.Sheets.SheetLibrary.Reload(out _); ShowMainMenu(); }, Application.Quit);
+                return;
+            }
             SaveInfo? latest = SaveSlots.Latest(SaveSlots.Root);
             _ui.ShowMenu(latest.HasValue ? () => StartCoroutine(LoadGame(latest.Value.Folder)) : (System.Action)null,
                 ShowWorlds, () => _ui.ShowSettings(ShowMainMenu), Application.Quit);

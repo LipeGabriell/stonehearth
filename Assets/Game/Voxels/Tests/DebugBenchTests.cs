@@ -32,6 +32,7 @@ namespace Hearth.Voxels.Tests
                 _managed.Add(World.CreateSystemManaged<TownSystem>());
                 _managed.Add(World.CreateSystemManaged<MechanicsSystem>());
                 _managed.Add(World.CreateSystemManaged<RaidSystem>());
+                _managed.Add(World.CreateSystemManaged<Hearth.Fighting.CombatSystem>());
                 VoxelWorldConfig config = VoxelWorldBootstrap.DefaultConfig(12345);
                 VoxelWorldBootstrap.CreateWorld(Em, config);
                 TerrainContext ctx = VoxelWorldBootstrap.TerrainContextOf(Em);
@@ -54,6 +55,7 @@ namespace Hearth.Voxels.Tests
                     _managed[3].Update();
                     _managed[4].Update();
                     _managed[5].Update();
+                    _managed[6].Update();
                 }
             }
 
@@ -80,6 +82,11 @@ namespace Hearth.Voxels.Tests
             "postura tipo=fortaleza", "caminho tipo=bastiao", "druida quem=1 forma=lobo",
             "estrada vila=1", "estrada para=vila passando=ultimo", "enviar carroca vila=1", "enviar enviado vila=1 proposta=tratado", "enviar expedicao de=norte", "enviar caravana vila=1", "enviar assalto objetivo=totem",
             "ver-tudo sim", "ver-tudo nao", "corte em=vila acima=3", "corte desligar=sim", "posto em=vila de=leste dist=30 livre=sim moradores=1", "camera olhar=ultimo", "enviar assalto quem=lutadores n=2", "enviar carroca vila=acampamento",
+            "fichas", "fichas filtro=javali", "ficha id=javali-rei", "ficha id=javali-rei.investida", "ficha id=vila", "ficha id=nao-existe", "fichas conferir", "fichas recarregar",
+            "criar ficha=javali-rei em=vila de=leste dist=12", "criar ficha=boneco n=3 em=vila de=leste dist=16 camadas=patente.veterano-de-teste", "criar ficha=nao-existe",
+            "golpe id=boneco.circulo quem=boneco", "perigo", "perigo mostrar sim", "perigo mostrar nao", "golpe id=javali-rei.investida quem=javali-rei em=vila", "golpe id=nada", "golpes livres sim", "golpes livres nao",
+            "fase id=ferido quem=javali-rei", "fase id=nada quem=javali-rei", "estado id=veneno-de-aranha em=javali-rei seg=5", "estado id=queimadura em=1", "estado id=nada",
+            "duelo a=guarda b=javali-de-musgo n=3", "duelo a=javali-rei b=guarda nb=10 n=1", "duelo a=javali-de-musgo na=10 b=javali-rei nb=2 n=1", "conta de=javali-rei em=1", "conta de=1 em=javali-rei", "conta de=boneco em=javali-rei golpe=boneco.cone", "conta de=nada",
             "estado", "estoque", "aldeao quem=todos", "criaturas raio=200", "eventos", "despejar arquivo=bancada-teste.txt", "ajuda", "ajuda criar",
             "comando-que-nao-existe", "criar tipo=unicornio", "dar item=nada", "hora h=abc", "camera olhar=marte",
         };

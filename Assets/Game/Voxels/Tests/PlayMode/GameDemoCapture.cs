@@ -2941,6 +2941,15 @@ namespace Hearth.Voxels.Tests
             GameUI.Instance.RenderTo(_ui);
             yield return Capture("game-menu.png");
             var boot = UnityEngine.Object.FindAnyObjectByType<GameBootstrap>();
+            // BASE-5: com uma ficha errada, o menu dá lugar à lista de erros; consertada, volta.
+            var files = Hearth.Sheets.SheetLibrary.ReadFolder(Hearth.Sheets.SheetLibrary.Folder);
+            for (int i = 0; i < files.Count; i++) files[i] = (files[i].File, files[i].Text.Replace("\"recarga\": 12", "\"recarda\": 12").Replace("\"lado\": \"vila\"", "\"lado\": \"vilas\""));
+            typeof(Hearth.Sheets.SheetLibrary).GetProperty("Current").SetValue(null, null);
+            Assert.IsFalse(Hearth.Sheets.SheetLibrary.Use(files, out _));
+            boot.SendMessage("ShowMainMenu");
+            yield return Capture("game-ficha-errada.png");
+            Assert.IsTrue(Hearth.Sheets.SheetLibrary.Reload(out Hearth.Sheets.SheetReport fixedNow), fixedNow.Text());
+            boot.SendMessage("ShowMainMenu");
             // (by reflection: SendMessage would reach GameUI.ShowWorlds first, a different method)
             typeof(GameBootstrap).GetMethod("ShowWorlds", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance).Invoke(boot, null);
             yield return Capture("game-worlds.png");
