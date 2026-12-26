@@ -189,7 +189,7 @@ namespace Hearth.Voxels.Tests
             }, 30f, 60f, Along);
             Nearest("7-borda-frio", (x, z) => Edge(x, z, c => c.Biome == Biome.Cold && !c.HasWater, c => c.Biome == Biome.Temperate && !c.HasWater), 28f, 120f, (x, z) => Toward(x, z, c => c.Biome == Biome.Cold));
             Nearest("8-borda-deserto", (x, z) => Edge(x, z, c => c.Biome == Biome.Desert && !c.HasWater, c => c.Biome == Biome.Temperate && !c.HasWater), 28f, 120f, (x, z) => Toward(x, z, c => c.Biome == Biome.Desert));
-            Nearest("9-deserto", (x, z) => Edge(x, z, c => c.Biome == Biome.Desert && !c.HasWater, c => c.Biome == Biome.Desert) && At(x + 14, z).Biome == Biome.Desert && At(x - 14, z).Biome == Biome.Desert && At(x, z + 14).Biome == Biome.Desert && At(x, z - 14).Biome == Biome.Desert, 22f, 90f, Along);
+            Nearest("9-deserto", (x, z) => Edge(x, z, c => c.Biome == Biome.Desert && c.Volcano == 0 && !c.HasWater, c => c.Biome == Biome.Desert) && At(x + 14, z).Biome == Biome.Desert && At(x - 14, z).Biome == Biome.Desert && At(x, z + 14).Biome == Biome.Desert && At(x, z - 14).Biome == Biome.Desert, 22f, 90f, Along);
             Nearest("10-borda-pantano", (x, z) => Edge(x, z, c => c.Swamp != 0, c => c.Swamp == 0 && !c.HasWater), 30f, 100f, (x, z) => Toward(x, z, c => c.Swamp != 0));
             Nearest("11-borda-floresta", (x, z) => Edge(x, z, c => c.Mossy, c => !c.Mossy && !c.HasWater), 30f, 110f, (x, z) => Toward(x, z, c => c.Mossy));
             Nearest("12-vulcao", (x, z) => Edge(x, z, c => c.Volcano == VolcanoShape.Ring, c => c.Volcano == 0 && !c.HasWater), 16f, 190f, (x, z) => Toward(x, z, c => c.Volcano >= VolcanoShape.Cone));
