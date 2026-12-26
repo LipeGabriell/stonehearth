@@ -345,7 +345,7 @@ namespace Hearth.Voxels.Tests
             Assert.IsFalse(after.Treaty, "undone");
             Assert.AreEqual(before, after.Relation, 1e-5f, "without hostility");
             bool told = false;
-            foreach (ColonyMessage m in em.GetBuffer<ColonyMessage>(colony)) told |= m.Text.ToString().Contains("se desfez");
+            foreach (ColonyMessage m in em.GetBuffer<ColonyMessage>(colony)) told |= m.Text.ToString().Contains("acabou depois de uma semana");
             Assert.IsTrue(told, "and said so");
         }
 
