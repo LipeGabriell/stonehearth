@@ -45,3 +45,26 @@ Conferido em 26/12: todas as mensagens do Felipe (772 na conversa, somando os do
 | 22/12 | **Mestres** podem ser contratados de outras vilas. | "gostei", dentro de uma lista de ideias. | **Vale** ("valem as sete", 26/12). Pede uma spec curta com os vizinhos: preço, relação mínima, quem pode vir. |
 | 22/12 | **Senhor da guerra lendário não volta** depois de morto; outro orc assume o clã. | "curti", dentro da proposta dos sete pecados. | **Vale** ("valem as sete", 26/12). Entra na spec dos clãs. |
 
+## Clãs orcs: o que ele aprovou na conversa e o registro resumiu demais
+
+O registro é `D:\Projetos\stonehearth\specs\CLAS-ORCS-direcao.md` (fora do Git). Aqui ficam os detalhes das propostas que ele aprovou ("top demais, gostei de tudo", "curti demais, top", "perfeito, adorei", "curti e gostei da ideia dos items") e que não estavam lá. São direção; os números são de teste.
+
+| Assunto | O que foi aprovado |
+| --- | --- |
+| Quem aparece quando | Acampamento inicial: batedores e saqueadores. Povoado: guerreiros e capturadores. Vila estabelecida: veteranos e especialistas. Vila fortificada: capitães e elite. Cidade próspera: chefes de guerra. Capital regional: senhores da guerra e exércitos. A notoriedade soma população, riqueza, território, força militar e vitórias. |
+| Acampamento cresce | Pequeno (tendas, fogueira, um capitão), estabelecido (paliçada, depósito, jaulas, veteranos), fortaleza (torres e chefe de guerra), cidadela (vários capitães e um senhor da guerra). Cresce com o que saqueia; queimar depósito e interceptar carga atrasa. |
+| Clãs vivos | Cada clã tem recursos, território, acampamentos e líderes. Eles guerreiam entre si: com um enfraquecido, outro ocupa o território dele e passa a ser a ameaça. O jogador pode aproveitar a guerra dos outros para atacar. |
+| Patente e classe | São separadas: um arqueiro pode ser guerreiro ou veterano. A patente dá porte e adorno; a classe dá arma e comportamento. |
+| Classes | Lanceiro ataca de trás da linha. Demolidor quebra portas, cercas e estruturas. Arqueiro de longe. Porta-escudo cobre o avanço. Berserker entra em fúria ferido. Feiticeiro rúnico cura e fortalece. Tamborileiro coordena e dá moral. Mestre de feras comanda lobos pelo apito. |
+| Ira (Presa Rubra) | Mais rápido e agressivo conforme perde vida; investida quebra estruturas; fica atordoado ao bater em obstáculo resistente. |
+| Inveja (Olho da Mata) | Mira os mais fortes da vila e copia um benefício mágico por vez. |
+| Soberba (Sol Partido) | Desafia o guerreiro mais forte, fortalece os soldados por perto e deixa os flancos abertos no duelo. |
+| Gula (Lobo Branco) | Ataca comida e rebanho; come para recuperar vida e fica vulnerável enquanto come. |
+| Luxúria (Lua Oca) | Ilusões tiram gente da formação e fascinam um por um tempo; destruir o foco desfaz. |
+| Avareza (Maré Negra) | Escolhe a vila mais rica, tenta fugir com o saque e fica lento com o peso. |
+| Preguiça (Pedra Fendida) | Põe máquinas e subordinados para lutar; sem as máquinas, tem de lutar. |
+| Senhores | Únicos no mundo, com nome, história e fortaleza próprios. Morto, não volta; outro orc assume o clã. |
+
+Regra de aparência dele, que vale para todo orc: nada que lembre povos indígenas, nada de penacho nem pintura no rosto, e sem armadura pesada.
+
+Ainda sem resposta dele: sortear de 3 a 5 clãs por mundo conforme os biomas, a queda da flâmula do capitão abalar a moral, e barcos da Maré Negra.
