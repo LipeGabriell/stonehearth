@@ -64,6 +64,16 @@ namespace Hearth.Village
             return Wall(last: false);
         }
 
+        /// <summary>Quantas toras a menos a escada seguinte pede por causa dos blocos já pagos.</summary>
+        int PaidAhead(Entity g, int from, int paid)
+        {
+            int wall = NextWall(g, from);
+            if (wall == int.MaxValue) return 0;
+            DynamicBuffer<TravelStep> route = EntityManager.GetBuffer<TravelStep>(g);
+            int n = Surface().LadderBlocks(route[wall].Cell, route[wall + 1].Cell);
+            return n <= 0 ? 0 : TravelRules.LogsFor(n) - TravelRules.LogsFor(math.max(0, n - paid));
+        }
+
         /// <summary>A chegada fica depois da última escada nova: antes dela não há como andar até o destino.</summary>
         int PastWalls(DynamicBuffer<TravelStep> route, int first)
         {

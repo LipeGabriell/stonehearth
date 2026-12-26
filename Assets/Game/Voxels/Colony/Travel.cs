@@ -93,6 +93,8 @@ namespace Hearth.Village
         [MarshalAs(UnmanagedType.U1)] public bool NoWood;
         /// <summary>Ladder cells of the step ahead gone through (put up or found standing), and new blocks put up.</summary>
         public int Placed, Laid;
+        /// <summary>Blocos de escada já pagos pela última tora e ainda não postos: valem mesmo que a rota mude no meio.</summary>
+        public int Paid;
         /// <summary>Seconds of work towards the next ladder block.</summary>
         public float Work;
         /// <summary>A new road being looked for (the old one was cut): the group waits for it.</summary>
@@ -425,7 +427,7 @@ namespace Hearth.Village
             public int state, faction, errand, board, arrive, entry;
             public double since, mealUntil;
             public bool asleep, blocked, homeward, recalled, rejoin, building, noWood, replanning;
-            public int placed, laid;
+            public int placed, laid, paid;
             public float work;
             public string destination;
             public List<GameSave.V3> route = new List<GameSave.V3>();
@@ -478,7 +480,7 @@ namespace Hearth.Village
                     from = new GameSave.V3(t.From), to = new GameSave.V3(t.To), progress = t.Progress, speed = t.Speed,
                     state = (int)t.State, faction = (int)t.Faction, errand = (int)t.Errand, board = t.Board, arrive = t.Arrive, entry = t.Entry,
                     since = t.Since, mealUntil = t.MealUntil, asleep = t.Asleep, blocked = t.Blocked, homeward = t.Homeward, recalled = t.Recalled, rejoin = t.Rejoin,
-                    building = t.Building, noWood = t.NoWood, replanning = t.Replanning, placed = t.Placed, laid = t.Laid, work = t.Work,
+                    building = t.Building, noWood = t.NoWood, replanning = t.Replanning, placed = t.Placed, laid = t.Laid, paid = t.Paid, work = t.Work,
                     destination = t.Destination.ToString(),
                 };
                 foreach (TravelStep s in em.GetBuffer<TravelStep>(g)) dto.route.Add(new GameSave.V3(s.Cell));
@@ -553,7 +555,7 @@ namespace Hearth.Village
                     State = (TravelState)dto.state, Faction = (TravelFaction)dto.faction, Errand = (TravelErrand)dto.errand,
                     Board = dto.board, Arrive = dto.arrive, Entry = dto.entry, Since = dto.since, MealUntil = dto.mealUntil,
                     Asleep = dto.asleep, Blocked = dto.blocked, Homeward = dto.homeward, Recalled = dto.recalled, Rejoin = dto.rejoin,
-                    Building = dto.building, NoWood = dto.noWood, Replanning = dto.replanning, Placed = dto.placed, Laid = dto.laid, Work = dto.work,
+                    Building = dto.building, NoWood = dto.noWood, Replanning = dto.replanning, Placed = dto.placed, Laid = dto.laid, Paid = dto.paid, Work = dto.work,
                     Destination = Travel.Label(dto.destination),
                 };
                 em.SetComponentData(g, t);
@@ -1115,6 +1117,7 @@ namespace Hearth.Village
                 int logs = planLogs;
                 int carried = WoodCarried(g);
                 if (em.HasComponent<TravelCart>(g)) { PaceChanged(g); logs = 0; }
+                if (logs > carried && t.Paid > 0) logs -= PaidAhead(g, tail, t.Paid);
                 if (t.Faction == TravelFaction.Village && logs > carried)
                 {
                     t.Blocked = t.NoWood = true;
@@ -1619,7 +1622,7 @@ namespace Hearth.Village
                 int3 cell = new int3(low.x, y, low.z);
                 if (surface.BlockOf(cell) == BlockIds.Ladder) { t.Placed++; continue; }
                 if (t.Work < TravelRules.LadderSecondsPerBlock) return;
-                if (t.Faction == TravelFaction.Village && t.Laid % TravelRules.LadderBlocksPerLog == 0 && !UseLog(g, cell))
+                if (t.Faction == TravelFaction.Village && t.Paid <= 0 && !UseLog(g, cell))
                 {
                     t.Building = false;
                     t.Blocked = t.NoWood = true;
@@ -1629,6 +1632,7 @@ namespace Hearth.Village
                 }
                 t.Work -= TravelRules.LadderSecondsPerBlock;
                 VoxelWorldBootstrap.RequestEdit(em, cell, BlockIds.Ladder);
+                t.Paid = t.Paid > 0 ? t.Paid - 1 : TravelRules.LadderBlocksPerLog - 1;
                 t.Laid++;
                 t.Placed++;
             }
@@ -2026,6 +2030,9 @@ namespace Hearth.Village
                 for (int i = math.max(tail, 1); i < route.Length && !cut; i++)
                 {
                     if (!changed.Contains(route[i].Cell.xz) && !changed.Contains(route[i - 1].Cell.xz)) continue;
+                    // O degrau em que eles mesmos estão pondo a escada não é um corte (Build diz se não couber): o pé dela
+                    // pode já não servir de chão no mundo carregado (água que correu), e a rota nova seria a mesma.
+                    if (t.Building && i == (int)t.Progress + 1) continue;
                     cut = !surface.StandableOnFoot(route[i].Cell)
                         || (em.HasComponent<TravelCart>(g) ? surface.CartStep(route[i - 1].Cell, route[i].Cell) == CartSurface.CartNone
                             : !surface.FootStep(route[i - 1].Cell, route[i].Cell, TravelRules.Climbs(t.Faction)) && surface.LadderBlocks(route[i - 1].Cell, route[i].Cell) < 0);
