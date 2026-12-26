@@ -16,7 +16,7 @@ namespace Hearth.Client
             card.style.maxWidth = Length.Percent(94);
             card.style.maxHeight = Length.Percent(90);
             card.Add(Cozy.Title("Uma ficha do jogo tem erro", 30f));
-            Label why = Cozy.Txt("O jogo não abre sem elas. Corrija o arquivo e tente de novo.", 15f, null, wrap: true);
+            Label why = Cozy.Txt("O jogo não abre com uma ficha errada. Corrija o arquivo e tente de novo.", 15f, null, wrap: true);
             why.style.marginBottom = 12;
             card.Add(why);
             var list = new ScrollView(ScrollViewMode.Vertical);

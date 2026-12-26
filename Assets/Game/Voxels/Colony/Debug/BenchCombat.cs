@@ -229,6 +229,8 @@ namespace Hearth.Fighting
             string a = c.Str("a", "javali-rei"), b = c.Str("b", "guarda");
             int na = math.clamp(c.Int("na", 1), 1, 60), nb = math.clamp(c.Int("nb", 1), 1, 60), n = math.clamp(c.Int("n", 20), 1, 200);
             _ = Sheets;
+            // Quem é da vila luta sempre pelo primeiro lado.
+            if (IsTrade(b) && !IsTrade(a)) { (a, b) = (b, a); (na, nb) = (nb, na); }
             var clock = System.Diagnostics.Stopwatch.StartNew();
             DuelResult r = Fight(a, na, b, nb, n);
             return $"{na} {a} contra {nb} {b}, {n} lutas: {a} venceu {r.WinsA}, {b} venceu {r.WinsB}{(r.Draws > 0 ? $", {r.Draws} sem fim em 5 minutos" : "")}. Em média {N(r.Seconds)} s, e quem venceu ficou com {r.LifeLeft * 100f:0}% da vida ({clock.Elapsed.TotalSeconds:0.0} s para calcular).";
@@ -277,9 +279,9 @@ namespace Hearth.Fighting
         {
             float wide = math.ceil(math.sqrt(of * 2f));
             var at = new float3((i % wide - (wide - 1f) / 2f) * 1.5f, 0f, z + math.sign(z) * math.floor(i / wide) * 1.5f);
-            if (CombatSheets.IndexOf(CombatSheets.Fighter, who) == SheetIds.None && TryTrade(who, out Profession p))
+            if (IsTrade(who) && TryTrade(who, out Profession p))
             {
-                if (side != "vila") throw new BenchError("Guarda, arqueiro e cavaleiro lutam pelo lado a= (o da vila).");
+                if (side != "vila") throw new BenchError("Guarda, arqueiro e cavaleiro são do mesmo lado: ponha uma ficha num dos dois.");
                 Entity v = ColonySetup.SpawnVillager(em, who, (int3)math.floor(at), p, 7);
                 Villager me = em.GetComponentData<Villager>(v);
                 me.Id = id;
@@ -296,6 +298,8 @@ namespace Hearth.Fighting
             em.SetComponentData(e, b);
             return e;
         }
+
+        static bool IsTrade(string who) => CombatSheets.IndexOf(CombatSheets.Fighter, who) == SheetIds.None && TryTrade(who, out _);
 
         static bool TryTrade(string who, out Profession p)
         {
