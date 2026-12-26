@@ -496,6 +496,7 @@ namespace Hearth.Village
             using var bodies = q.ToEntityArray(Allocator.Temp);
             DeepFinds finds = DeepKnowledge.Of(em);
             // Quem vê quem: quatro vezes por segundo basta (para o desenho e o primeiro aviso).
+            _crawled.Clear();
             bool look = now >= _nextLook;
             if (look) _nextLook = now + 0.25;
             foreach (Entity e in bodies)
@@ -532,9 +533,41 @@ namespace Hearth.Village
                 if (c.Health <= 0f) { Die(em, e, c, ref s, h); continue; }
 
                 if (sentinel) Sentinel(em, ref w, ref c, h, awake, dt, now);
-                else Crawler(em, ref w, ref c, h, shot, shooter, dt, now);
+                else
+                {
+                    Crawler(em, ref w, ref c, h, shot, shooter, dt, now);
+                    Apart(ref w, ref c, dt);
+                }
                 em.SetComponentData(e, c);
             }
+        }
+
+        /// <summary>Onde os rastejantes que já andaram neste passo estão.</summary>
+        readonly List<float3> _crawled = new List<float3>();
+
+        /// <summary>Dois rastejantes no mesmo lugar (os três em volta da mesma presa ficavam um dentro do outro):
+        /// o segundo se afasta, andando, para onde há chão.</summary>
+        void Apart(ref VoxelReader w, ref DeepCreature c, float dt)
+        {
+            const float room = 1.1f, speed = 1.6f;
+            for (int k = 0; k < _crawled.Count; k++)
+            {
+                float3 d = c.Position - _crawled[k];
+                if (math.abs(d.y) > 1.5f || math.lengthsq(d.xz) >= room * room) continue;
+                float at = math.lengthsq(d.xz) > 1e-4f ? math.atan2(d.z, d.x) : (_crawled.Count * 2.4f);
+                // Para longe do outro; com parede ali, vai abrindo o ângulo para um lado e para o outro.
+                for (int turn = 0; turn < 8; turn++)
+                {
+                    float a = at + (turn + 1) / 2 * ((turn & 1) == 1 ? 0.8f : -0.8f);
+                    float3 to = c.Position + new float3(math.cos(a), 0f, math.sin(a)) * speed * dt;
+                    int3 cell = (int3)math.floor(to + new float3(0f, 0.01f, 0f));
+                    if (w.IsSolid(cell) || !w.IsSolid(cell - new int3(0, 1, 0))) continue;
+                    c.Position = to;
+                    break;
+                }
+                break;
+            }
+            _crawled.Add(c.Position);
         }
 
         void Die(EntityManager em, Entity e, in DeepCreature c, ref DeepHallState s, in DeepHall h)
