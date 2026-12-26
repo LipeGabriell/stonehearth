@@ -61,10 +61,6 @@ namespace Hearth.Voxels.Tests
         public void Access_TheCommonPickaxe_IsTakenThenChangedForTheIronOne_AndQualityMultiplies()
         {
             Entity v = Villager(new int3(26, Floor, 24));
-            _em.SetComponentData(v, new VillagerTask { Kind = TaskKind.Mine });
-            float bare = _villagers.WorkSpeedNow(v);
-            Assert.Greater(bare, 0f, "sem ferramenta, trabalha");
-            _em.SetComponentData(v, new VillagerTask());
             Stock(Item.Pickaxe, 1);
             Pieces.Add(_em, Settlements.Village(_em), Pieces.Made(Smith(), Item.Pickaxe, CraftQuality.Epic));
             for (int i = 0; i < 600 && !_em.GetComponentData<ToolGrade>(v).Pickaxe; i++) { FeedAndRest(v); Tick(); }
@@ -72,7 +68,16 @@ namespace Hearth.Voxels.Tests
             Assert.AreEqual(1, Pieces.Count(_em, v, Item.Pickaxe), "com o registro");
             VillagerTask doing = _em.GetComponentData<VillagerTask>(v);
             _em.SetComponentData(v, new VillagerTask { Kind = TaskKind.Mine });
-            Assert.AreEqual(bare * 1.15f * CraftQualities.ToolEffect(CraftQuality.Epic), _villagers.WorkSpeedNow(v), 1e-3f, "1,15 vezes a qualidade");
+            float with = _villagers.WorkSpeedNow(v);
+            // No mesmo instante, sem a ferramenta (o humor e a luz são os mesmos).
+            Piece piece = Pieces.Of(_em, v)[0];
+            _em.SetComponentData(v, new ToolGrade());
+            _em.GetBuffer<Piece>(v).Clear();
+            float bare = _villagers.WorkSpeedNow(v);
+            Assert.Greater(bare, 0f, "sem ferramenta, trabalha");
+            Assert.AreEqual(1.15f * CraftQualities.ToolEffect(CraftQuality.Epic), with / bare, 1e-3f, "1,15 vezes a qualidade");
+            _em.SetComponentData(v, new ToolGrade { Pickaxe = true });
+            Pieces.Add(_em, v, piece);
             _em.SetComponentData(v, doing);
             Stock(Item.IronPickaxe, 1);
             for (int i = 0; i < 600 && !_em.GetComponentData<ToolGrade>(v).IronPickaxe; i++) { FeedAndRest(v); Tick(); }
