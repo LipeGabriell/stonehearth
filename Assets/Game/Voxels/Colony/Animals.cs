@@ -610,7 +610,7 @@ namespace Hearth.Village
                 }
             }
             if (gone > 0)
-                ColonyLog.Post(em, $"Excedente do cercado resolvido: {gone} {(gone == 1 ? "animal" : "animais")} a menos.", MessageKind.Work);
+                ColonyLog.Post(em, $"O cercado estava cheio demais e ficou com {gone} {(gone == 1 ? "animal" : "animais")} a menos.", MessageKind.Work);
             return gone;
         }
 

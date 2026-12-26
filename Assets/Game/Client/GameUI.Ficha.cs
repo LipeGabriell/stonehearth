@@ -281,10 +281,10 @@ namespace Hearth.Client
             if (home != Entity.Null && home != Settlements.Village(em)) Chip(Cozy.Chip(Settlements.Name(em, home), Cozy.ChipKind.Info, "icons/mapa"), "Mora neste posto avançado.");
             else if (em.HasComponent<Away>(v)) Chip(Cozy.Chip("Em expedição", Cozy.ChipKind.Info, "icons/mapa"), "Fora da vila até o retorno do grupo.");
             else if (em.HasComponent<OnJourney>(v)) Chip(Cozy.Chip("Em viagem", Cozy.ChipKind.Info, "icons/mapa"), Capital(Travel.Status(em, v)) + ".");
-            if (Mayors.MayorId(em) == villager.Id) Chip(Cozy.Chip("Prefeito(a)", Cozy.ChipKind.Outline, "icons/crown", Cozy.Mel), "Representa a vila: todos se animam um pouco.");
-            if (villager.Retired) Chip(Cozy.Chip("Aposentado(a)", Cozy.ChipKind.Info), "Só descansa e conversa; anima quem segue no ofício.");
+            if (Mayors.MayorId(em) == villager.Id) Chip(Cozy.Chip("Prefeitura", Cozy.ChipKind.Outline, "icons/crown", Cozy.Mel), "Governa a vila, e isso anima um pouco todo mundo.");
+            if (villager.Retired) Chip(Cozy.Chip("Aposentadoria", Cozy.ChipKind.Info), "Descansa e conversa, e ajuda quem segue no mesmo ofício a trabalhar mais rápido.");
             string title = Deeds.TitleOf(em, v);
-            if (title != null) Chip(Cozy.Chip(title, Cozy.ChipKind.Outline, "icons/estrela", Cozy.Mel), "Conhecido(a) assim na vila.");
+            if (title != null) Chip(Cozy.Chip(title, Cozy.ChipKind.Outline, "icons/estrela", Cozy.Mel), "É o apelido que ganhou na vila.");
             if (em.HasComponent<MealBuff>(v))
             {
                 MealBuff buff = em.GetComponentData<MealBuff>(v);
@@ -304,6 +304,13 @@ namespace Hearth.Client
             VisualElement goTo = em.HasComponent<KnockedOut>(v) ? PriorityButton(v, "Priorizar socorro") : move;
             goTo.style.marginRight = 6;
             chips.Add(goTo);
+            // EXTRA-2: mudar o caminho do grupo da vila já na estrada.
+            if (Travel.InGroup(em, v, out Entity journey, out TravelGroup trip) && trip.Faction == TravelFaction.Village && !trip.Homeward
+                && trip.State != TravelState.Planning && em.GetBuffer<TravelStep>(journey).Length > 0)
+            {
+                int3 tail = em.GetBuffer<TravelStep>(journey)[TravelSystem.TailOf(em, journey)].Cell;
+                chips.Add(WayButton("grupo", trip.Destination.ToString(), tail, trip.To, em.HasComponent<TravelCart>(journey), null, group: journey));
+            }
             if (villager.Profession is Profession.Guard or Profession.Archer && Professions.Tool(villager.Profession, out Item plainWeapon))
             {
                 Professions.BetterWeapon(villager.Profession, int.MaxValue, out Item betterWeapon);
@@ -353,7 +360,7 @@ namespace Hearth.Client
                 VillagerStats.Attribute.Stamina => $"Vida máxima: {stats.MaxHealth} pontos.",
                 VillagerStats.Attribute.Courage => $"Recua quando a vida cai abaixo de {Mathf.RoundToInt((0.25f + (1f - Mathf.Clamp01(value / 100f)) * 0.25f) * 100f)}%.",
                 VillagerStats.Attribute.Willpower => $"Recuperação da vida: {Cozy.Change(stats.MendFactor)}.",
-                _ => "Ajuda na aptidão de cozinheiros, pastores e curandeiros; com força de vontade, conta para escolher prefeito(a).",
+                _ => "Ajuda na aptidão de cozinheiros, pastores e curandeiros. Junto com a força de vontade, conta na escolha do prefeito.",
             };
         }
 
@@ -898,7 +905,7 @@ namespace Hearth.Client
                 Action(Cozy.Btn("Deixar o cargo", () => { Mayors.Appoint(Em, 0); RenderWindow(); }, Cozy.BtnKind.Ghost, "icons/crown", small: true));
             else
             {
-                Button appoint = Cozy.Btn(mayor == 0 ? "Nomear prefeito(a)" : "Trocar o prefeito(a)", () =>
+                Button appoint = Cozy.Btn(mayor == 0 ? "Nomear prefeito" : "Trocar o prefeito", () =>
                 {
                     if (Em.Exists(self)) Mayors.Appoint(Em, Em.GetComponentData<Villager>(self).Id);
                     RenderWindow();
@@ -916,7 +923,7 @@ namespace Hearth.Client
                     if (!Journeys.Send(Em, self, out string why) && ToolController.Instance != null) ToolController.Instance.Message = "Não deu: " + why + ".";
                     RenderWindow();
                 }, Cozy.BtnKind.Secondary, "icons/mapa", small: true);
-                go.tooltip = "Rumo da região desconhecida mais perto; para escolher, Cidade › Mapa. Leva 1 comida por pessoa por dia (com caçador, metade).";
+                go.tooltip = "Vai para a região desconhecida mais próxima. Para escolher outra, abra Cidade › Mapa. Gasta 1 comida por pessoa ao dia, ou metade com um caçador no grupo.";
                 Action(go);
             }
             else if (villager.Profession != Profession.Cartographer && !em.HasComponent<Child>(v) && !onTrip && !villager.IsTrader)

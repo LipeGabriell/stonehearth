@@ -83,7 +83,8 @@ Família = família do guia; Prancha = referência (ou "sem prancha: padrão X")
 | GameUI.Strips.cs | Submenu Defesa (alerta, postura, reunir, vigia, patrulhas, milícia, perigo, ataque) | Defesa | defesa-ordens, defesa-milicia, defesa-atacar | só tema (no tecido) | defense-menu.png, hud-B-defesa.png |
 | GameUI.Submenus.cs | Submenu Colocar (categorias, busca, grade, cartão; vazio) | Colocar | colocar-oficinas, colocar-cercas | só tema (painel do HUD, à esquerda) | — |
 | GameUI.Submenus.cs | Submenu Construir (Decoração, Estrutura, Materiais, ProjectBar) | Construir | construir-comodo, construir-janela | só tema (no tecido) | build-menu.png, hud-B-construir.png |
-| GameUI.Patrol.cs | Traçar ronda (sobreposição, faixa, guardas livres, cartão da rota) | Defesa | defesa-grupo | só tema | patrol-menu.png |
+| GameUI.Patrol.cs | Traçar ronda (sobreposição, faixa, guardas livres, cartão da rota; EXTRA-2: milícia convocada na lista, com "Milícia") | Defesa | defesa-grupo | só tema | patrol-menu.png |
+| GameUI.Route.cs | Ficha do caminho (EXTRA-2): mapa do conhecido com os trechos e a rota livre, `Cozy.FichaLateral` com `Cozy.Tabela` dos trechos, rótulos de chão, falta e escada, total e diferença para a rota livre, `Cozy.LinhaCusto` das toras, Construir, Concluir/Guardar/Mudar, Usar o caminho livre; botão "Traçar caminho" no ataque, na ajuda, no reforço e na linha do posto, na expedição, no emissário, no ataque a uma vila, no tributo, na linha da vila vizinha e na ficha de quem viaja | Comércio e logística / Defesa | Caminho-B (adaptada ao guia) | portada | caminho-B.png |
 | GameUI.Citizens.cs | kind "moradores" abas Lista (+ vazio) e Trabalhos | Moradores | moradores-lista, moradores-trabalhos | só tema | game-citizens.png |
 | GameUI.Ficha.cs | kind "ficha": identidade, aba Agora, rodapé, objeto (+ sem aldeão) | Ficha | ficha-agora | só tema | sheet-*.png |
 | GameUI.FichaVida.cs | abas Agora/Vida, aba Vida, faixas de doença/poções/calor/oferenda | Ficha | ficha-vida | só tema | sheet-*.png |
@@ -111,7 +112,7 @@ Família = família do guia; Prancha = referência (ou "sem prancha: padrão X")
 | GameUI.Banner.cs | Onde fica a vila (escolha do estandarte e etiqueta do local) | Início | vizinhos-mapa | só tema | berco-A.png |
 | GameUI.Dev.cs | Controles de teste (F9) | — | — | só tema | — |
 
-Totais (linhas acima, cada linha pode juntar vários estados do mesmo painel): 66 linhas; **portada 11**,
+Totais (linhas acima, cada linha pode juntar vários estados do mesmo painel): 67 linhas; **portada 12** (a ficha do caminho, EXTRA-2),
 **só tema 49**, **pendente 6** (incluindo o código morto do ToggleSubmenu e as etiquetas no mundo).
 
 ## Lacunas registradas

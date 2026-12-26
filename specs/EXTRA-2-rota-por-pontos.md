@@ -2,19 +2,17 @@
 
 O jogador marca pontos no mapa ou no mundo, e o grupo que ele manda passa por eles em ordem, em vez de seguir só a rota que o jogo escolhe. Serve para contornar um trecho de emboscada, escolher o vau, levar a expedição por onde ele quer conhecer, ou fazer a carroça usar a estrada que ele construiu.
 
-Origem: comentário do Felipe no mockup de 20/12 ("talvez inclusive poder selecionar o caminho? tu coloca como se fosse a patrulha…"); prancha `Caminho-B` publicada e ainda sem reação (LACUNAS I-035 e F-007). **Spec para ler e aprovar: nada disto está implementado.**
+Origem: comentário do Felipe no mockup de 20/12 ("talvez inclusive poder selecionar o caminho? tu coloca como se fosse a patrulha…"); prancha `Caminho-B` (LACUNAS I-035 e F-007). **Aprovada pelo Felipe em 22/12 e implementada** (o que diverge está no fim, em "Como ficou").
 
-## Para o Felipe decidir
+## Decidido em 22/12
 
-A spec segue a primeira opção de cada pergunta.
-
-1. **Quem pode receber um caminho por pontos?** (a) Todo grupo da vila mandado pelo jogador: carroça, expedição, ataque ao acampamento, reforço e retomada do posto, ajuda na emboscada, socorro a vizinho, emissário. (b) Só a carroça, como na prancha `Caminho-B`.
-2. **Na linha fixa da carroça (posto, vila vizinha, imposto), o caminho fica guardado?** (a) Sim: "Guardar caminho" vale para todas as viagens da linha até o jogador apagar. (b) Não: vale só para a próxima viagem.
-3. **Por onde o grupo volta?** (a) Pelos mesmos pontos, na ordem inversa. (b) Pela rota que o jogo escolhe.
-4. **O jogador pode mudar os pontos de um grupo que já está na estrada?** (a) Sim: a nova rota sai do último da fila. (b) Não: só antes de partir.
-5. **Um ponto que não se alcança:** (a) o grupo não parte; o cartão mostra o trecho que falha e o motivo, com o botão "Usar o caminho livre". (b) O grupo parte e pula o ponto, como a patrulha orc pula o dela depois de 60 s.
-6. **Patrulha da milícia:** (a) a milícia convocada pode entrar na ronda que já existe (pontos dentro da área da vila). (b) Também uma ronda longe da vila, em laço pela estrada. Isso é maior e pediria outra spec.
-7. **Tela:** (a) a prancha `Caminho-B` vale como modelo, com os componentes do guia. (b) Fazer uma rodada nova de 2 ou 3 versões antes.
+1. **Quem usa:** todo grupo da vila mandado pelo jogador: carroça, expedição, grupo de ataque, reforço, retomada, ajuda, emissário e enviado, ronda. Orcs e vizinhos nunca.
+2. **Linha fixa da carroça:** o caminho fica guardado na linha.
+3. **Volta:** o jogador **escolhe**, vendo as horas de cada uma: pelos mesmos pontos ao contrário (o padrão) ou pela rota mais rápida que houver (decisão nova de 22/12).
+4. **Mudar na estrada:** pode; a rota é planejada de novo a partir de onde o grupo está.
+5. **Ponto inalcançável:** o grupo não parte e a tela oferece "Usar o caminho livre", com o motivo visível (qual trecho e por quê).
+6. **Milícia:** a milícia convocada entra na ronda de hoje. A ronda longe da vila não entra.
+7. **Tela:** a prancha `Caminho-B`, adaptada ao guia novo (`GUIA-INTERFACE-ASTRA.md`, `INTERFACE-controle.md`), sem nova votação; ficha lateral dos trechos com o total e a diferença para a rota livre, sem texto descritivo.
 
 ## O que existe hoje
 
@@ -141,3 +139,20 @@ Roteiro manual (15 min): mandar a carroça a um posto pela rota livre e ver o "t
 - H3-5: mapa que desenha só o conhecido e camada de ameaças. Sem a camada, o aviso de perigo do trecho fica só no conhecido de H2-3.
 - Telas: `Caminho-B`, `Mapa-Grupos-A`, `Atacar-A`, `Atacar-Fora-A`, `Expedicao-B`, `Emboscada-B`. Com a pergunta 7 em (b), tudo espera a rodada nova.
 - Arte: nenhuma de modelo. Os pontos e a linha são interface. O pino numerado é o da ronda.
+
+## Como ficou (22/12)
+
+Código: `Routes.cs` (números, ordens, cursor, linha, save), `TravelRoutes.cs` (pontos na estrada e prévia da ficha), `TravelPlan.cs` (`WalkPlanJob.Via`), `GameUI.Route.cs`. Testes: `RouteTests` (um por aceite), `RoutePerformanceTests`, `VillagerTests.Assault_ByPoints…` (aceite 7) e `VillagerTests.Patrols_AMusteredMilitiaman…` (aceite 15).
+
+Diverge ou foi lido assim:
+
+- **Corte (regra 14, aceite 8):** a rota nova vai do último da fila até o **primeiro ponto depois do corte** (passando pelos que faltam antes dele); do ponto em diante tudo fica igual.
+- **Mudar na estrada (aceite 9):** a rota nova sai da célula do último da fila; quem está na frente volta pela própria fila até lá, para ninguém saltar.
+- **Volta (regra 12):** ataque, socorro, ajuda e reforço voltam em grupo novo, que recebe os pontos ao contrário (valem por 2 dias, `ReturnKeepDays`, e só para voltar a até 64 blocos de onde saiu, `ReturnReach`: números provisórios).
+- **Volta mais rápida** (escolhida na ficha, guardada na linha e no save): cumprido o recado, o grupo planeja a rota livre dali até em casa e espera por ela; sem rota livre (ou com escada que pede mais tora do que levam), volta por onde veio. As horas da ficha são as da ida (a volta é tratada como igual). A rota livre foge de escada nova e pode ser a mais lenta: na ficha ela só se chama "Mais rápida" quando é; senão, "Caminho livre". "Chamar de volta" continua a meia-volta de sempre.
+- **Toras (regra 8):** contadas no job. Antes a conta corria no quadro, em toda viagem.
+- **Construir:** leva ao lugar e abre a ferramenta de ponte ou rampa; o custo aparece ao marcar, não na ficha.
+- **Partir:** a ficha conclui o caminho e volta à tela que manda o grupo; o botão de partir é o dela, e uma recusa diz o trecho.
+- **Mapa:** os trechos são retos de ponto a ponto; só a rota livre é desenhada como é. Não mostra água.
+- **Fica para depois:** o grupo e os pontos passados no mapa (`Mapa-Grupos-A`), e a camada de perigos (dragão, mancha) na ficha.
+- Quem vai buscar uma carroça parada usa sempre a rota livre a pé.

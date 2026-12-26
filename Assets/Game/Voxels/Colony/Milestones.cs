@@ -46,11 +46,11 @@ namespace Hearth.Village
             new Goal { Name = "Primeira casa", Hint = "Conclua um cômodo com paredes e telhado.", Reward = 20 },
             new Goal { Name = "Primeira colheita", Hint = "Colha a primeira safra de um campo.", Reward = 15 },
             new Goal { Name = "Uma cama para dormir", Hint = "O carpinteiro faz a cama; coloque-a em Móveis.", Reward = 15 },
-            new Goal { Name = "Pão quentinho", Hint = "Um cozinheiro (concha), um moinho e um forno.", Reward = 25 },
+            new Goal { Name = "Primeiro pão", Hint = "Um cozinheiro (concha), um moinho e um forno.", Reward = 25 },
             new Goal { Name = "Amizade com os vizinhos", Hint = "Negocie com os comerciantes ou atenda um pedido.", Reward = 20 },
             new Goal { Name = "Seis moradores", Hint = "Uma vila feliz e bem alimentada atrai gente.", Reward = 30 },
             new Goal { Name = "A roda d'água gira", Hint = "Uma roda sob água que cai, ligada por eixos.", Reward = 40 },
-            new Goal { Name = "Uma lenda da vila", Hint = "Alguém ganhou um título pelos seus feitos.", Reward = 30, Hidden = true },
+            new Goal { Name = "Um título na vila", Hint = "Um morador ganhou um título pelo que fez.", Reward = 30, Hidden = true },
             new Goal { Name = "Ninguém fica para trás", Hint = "Os lutadores trouxeram de volta quem os orcs levaram.", Reward = 50, Hidden = true },
             new Goal { Name = "A praça da vila", Hint = "Uma estátua e um chafariz de pé.", Reward = 60, Hidden = true },
         };

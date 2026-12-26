@@ -1,8 +1,10 @@
 # Testes de regressao em copia isolada. Pode rodar com o projeto aberto no editor.
 [CmdletBinding()]
 param(
-    [ValidateSet('construcao','interface','hud','desempenho','h2','arte','nevoa','mundo','medidas','vulcao','eventos','mascote','tudo')]
+    [ValidateSet('construcao','interface','hud','desempenho','h2','arte','nevoa','mundo','medidas','vulcao','rota','eventos','mascote','tudo')]
     [string]$Grupo = 'construcao',
+    # So no h2: 1, 2 ou 3 roda um terco (uns 26 minutos cada, em vez de 80); as tres juntas sao o h2 inteiro.
+    [ValidateRange(0,3)][int]$Parte = 0,
     [switch]$Listar
 )
 $ErrorActionPreference = 'Stop'
@@ -19,8 +21,20 @@ $Cases = switch ($Grupo) {
         'VillagerTests.Windows_Go'
         'VillagerTests.AFinishedHouse'
         'GameSaveTests'
+        # A velocidade tem uma fonte só (e ninguém multiplica duas vezes).
+        'VelocidadeRegraTests'
     }
     'tudo' { '' }
+    # EXTRA-2: a rodada curta da rota por pontos (o h2 e o desempenho inteiros as incluem).
+    'rota' {
+        'RouteTests'
+        'RoutePerformanceTests'
+        'VillagerTests.Assault_'
+        'VillagerTests.Patrols'
+        'VillagerTests.PatrolRoute'
+        'TravelTests'
+        'CartHallTests'
+    }
     # H4-6: só o que a lava, o vulcão, o dragão e o Mago tocam (a rodada curta; o h2 inteiro os inclui).
     'vulcao' {
         'WaterSimulationTests'
@@ -30,6 +44,9 @@ $Cases = switch ($Grupo) {
         'DragonTests'
         'DragonTerritoryTests'
         'LavaPerformanceTests'
+        # H4-6 Fúria Vulcânica (a segunda fase do dragão) e o custo dela por quadro.
+        'DragonFuryTests'
+        'DragonFuryPerformanceTests'
     }
     # EXTRA-3: a rodada curta do mascote (e o que ele toca: o lobo de guarda, a caça).
     'mascote' {
@@ -139,6 +156,8 @@ $Cases = switch ($Grupo) {
         'LavaColonyTests'
         'DragonTests'
         'DragonTerritoryTests'
+        # H4-6 Fúria Vulcânica: limiar, Ira, queda, ninho, fuga, avisos, magma, rastro, asas, rugido, sopro, save.
+        'DragonFuryTests'
         # H4-5: floresta ancestral e o Druida (Favor, guardiões, pacto, rito, formas, poderes, save).
         'AncientForestTests'
         # H3-3: postura, caminhos e governo (tributo, feira, treino, decreto, assembleia, contratos, Conselho, reforma, save).
@@ -147,6 +166,8 @@ $Cases = switch ($Grupo) {
         'SwampTests'
         # EXTRA-3: o mascote (adotar, seguir, dormir, brincar, comer, perigo, herança, viagem, o lobo do Caçador, save).
         'PetTests'
+        # EXTRA-2: rota por pontos (trechos, ponto inalcançável, linha guardada, volta, corte, mudar na estrada, save).
+        'RouteTests'
         # H4-7: eventos mundiais (erupção, surto e semente, dragão errante, migração, meteoros, astrolábio, save em cada fase).
         'WorldEventTests'
     }
@@ -169,12 +190,21 @@ $Cases = switch ($Grupo) {
         'GameDemoCapture.CampSheet'
         'GameDemoCapture.BannerLands'
         'GameDemoCapture.StuckPanel'
+        # Tetos altos: 100 na lista de Moradores e uma cidade de 40.
+        'GameDemoCapture.CemMoradores'
         # Interface lote 1: HUD B e o menu de tecido (pranchas hud e oficios-menu).
         'GameDemoCapture.HudB'
         'GameDemoCapture.TradesMenu'
+        # 0,5×, 1×, 2×, 3× e a pausa, no jogo de verdade.
+        'VelocidadeTests'
+        # EXTRA-2: a ficha do caminho (prancha Caminho-B).
+        'GameDemoCapture.RouteSheet'
     }
     'desempenho' {
         'GameScenarioTests.TwelveVillagers_StayWithinTheFrameBudget'
+        # A base da otimização: 40 aldeões com tudo ao mesmo tempo, e o teto de 100.
+        'StressTests.FortyVillagers'
+        'StressTests.AHundredVillagers'
         'VillagerMovementTests.EstablishedWalkers_MedianUpdate'
         'VillagerMovementTests.ReachableRoutes_NavFindPathVsNavBatch_Median'
         'StreamLoadTests'
@@ -190,9 +220,23 @@ $Cases = switch ($Grupo) {
         'SwampPerformanceTests'
         # EXTRA-3: cem mascotes.
         'PetPerformanceTests'
+        # EXTRA-2: planejar 8 trechos de 300 blocos não segura o quadro.
+        'RoutePerformanceTests'
         # H4-7: o segundo dos eventos com a erupção pondo o campo de basalto no chão.
         'WorldEventPerformanceTests'
+        # H4-6 Fúria Vulcânica: o ataque furioso com rastro e magma.
+        'DragonFuryPerformanceTests'
     }
+}
+if ($Parte -gt 0) {
+    if ($Grupo -ne 'h2') { throw 'A parte so vale para o grupo h2.' }
+    # As classes mais demoradas, repartidas pelo tempo medido em 25/12. O que nao estiver nas duas
+    # primeiras listas vai na terceira: um teste novo nunca fica de fora.
+    $Um = 'DiplomacyTests','AmbushTests','OrcPatrolTests','SettlementTests'
+    $Dois = 'CityTests','OutpostRaidTests','CartTests','MilitiaEngineerExpeditionTests','StreamAnchorTests'
+    $Falta = @($Um + $Dois | Where-Object { $Cases -notcontains $_ })
+    if ($Falta.Count -gt 0) { throw "Fora do h2: $($Falta -join ', ')" }
+    $Cases = switch ($Parte) { 1 { $Um } 2 { $Dois } 3 { $Cases | Where-Object { $_ -notin $Um -and $_ -notin $Dois } } }
 }
 $Tests = $Cases | ForEach-Object { if ($_) { "Hearth.Voxels.Tests.$_" } else { "Hearth.Voxels.Tests" } }
 if ($Listar) { $Tests; return }

@@ -172,7 +172,7 @@ namespace Hearth.Client
                 void Need(string label, string value, bool ok) => arrive.Add(Line((ok ? "✓ " : "✗ ") + label, value, ok ? Cozy.Broto : Cozy.Telha));
                 Need("Ânimo médio", $"{Mathf.RoundToInt(check.Mood * 100f)}% / {Mathf.RoundToInt(check.MoodNeeded * 100f)}%", check.MoodOk);
                 Need("Comida", $"{check.Food} / {check.FoodNeeded}", check.FoodOk);
-                Need("Vagas", $"{check.People} / {ImmigrationCheck.MostPeople}", check.RoomOk);
+                Need("Vagas", $"{check.AtHome} / {ImmigrationCheck.MostPeople}", check.RoomOk);
                 if (!check.BannerOk) Need("Estandarte", "fora do lugar", false); // H1-4
                 left.Add(arrive);
 
@@ -291,7 +291,7 @@ namespace Hearth.Client
                 if (Expedition.CanSend(em))
                 {
                     Button send = Cozy.Button("Nova expedição…", () => { _expeditionPeople.Clear(); _expeditionItems.Clear(); OpenWindow("expedicao"); }, Cozy.Honey, 11f);
-                    send.tooltip = "Até 3 moradores e 10 itens vão fundar uma vila nova (num save novo).";
+                    send.tooltip = "Até 3 moradores e 10 itens saem para fundar outra vila, que fica num save separado.";
                     send.style.marginTop = 6;
                     send.style.alignSelf = Align.FlexStart;
                     spend.Add(send);
@@ -308,7 +308,7 @@ namespace Hearth.Client
                 CatchPolicy current = TrapperRules.Of(em);
                 foreach ((string label, CatchPolicy policy, string tip) in new[]
                 {
-                    ("Soltar", CatchPolicy.Release, "O bicho é solto: ninguém se machuca."),
+                    ("Soltar", CatchPolicy.Release, "O bicho é solto sem se machucar."),
                     ("Carne", CatchPolicy.Meat, "O bicho vira carne para a cozinha."),
                 })
                 {
@@ -629,7 +629,7 @@ namespace Hearth.Client
             about.Add(Line("Amizade", Trade.Mood(t), t.Relation >= 0 ? Cozy.Broto : Cozy.Telha));
             VisualElement bar = Cozy.Bar(t.Relation >= 0 ? Cozy.Sage : Cozy.Terracotta, 240f);
             Cozy.Fill(bar, (t.Relation + 1f) * 0.5f);
-            bar.tooltip = "A amizade sobe com negócios e pedidos atendidos; pedido sem resposta a baixa um pouco.";
+            bar.tooltip = "A amizade sobe com negócios e pedidos atendidos, e cai um pouco quando um pedido fica sem resposta.";
             about.Add(bar);
             about.Add(Line("Preço de compra", $"{(buyPct >= 0 ? "+" : "")}{buyPct}%"));
             about.Add(Line("Preço de venda", $"{(sellPct >= 0 ? "+" : "")}{sellPct}%"));
@@ -712,6 +712,8 @@ namespace Hearth.Client
                 send.tooltip = "Pagamento na chegada. O prazo do pedido vale para a saída.";
                 send.SetEnabled(stock.Get(t.RequestItem) >= t.RequestCount && Em.GetComponentData<WorldTime>(Colony.Ensure(Em)).Seconds <= t.RequestUntil);
                 req.Add(send);
+                // EXTRA-2: o caminho guardado da linha de carroça com esta vila.
+                deals.Add(WayButton("vila:" + t.Name, t.Name.ToString(), Carts.ParkingSpot(Em), Trade.TownGate(Em, t), true, RenderWindow, line: town));
                 deals.Add(req);
                 // H2-3: a escolta da carroça que vai levar (a livre mais perto do estandarte).
                 Entity colonyE = Colony.Ensure(Em);

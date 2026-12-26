@@ -42,14 +42,14 @@ namespace Hearth.Village
             new Def
             {
                 Title = "Vizinho em apuros",
-                Text = "A colheita de Ribeirão do Sol se perdeu na chuva. Um mensageiro pede pão para as crianças de lá.",
+                Text = "A chuva estragou a colheita de Ribeirão do Sol, e um mensageiro veio pedir pão.",
                 Choices = new[] { new Choice { Label = "Mandar 10 pães (amizade +0,3, eles mandam 20 moedas)" }, new Choice { Label = "Agora não dá (amizade −0,05)" } },
             },
             new Def
             {
                 Title = "O clã das Lebres",
-                Text = "Um clã amistoso que vive nas colinas oferece emprestar uma carpinteira habilidosa por três dias.",
-                Choices = new[] { new Choice { Label = "Aceitar (20 moedas pela viagem)" }, new Choice { Label = "Agradecer e recusar" } },
+                Text = "Um clã das colinas oferece uma carpinteira para trabalhar na vila por três dias.",
+                Choices = new[] { new Choice { Label = "Aceitar (20 moedas pela viagem)" }, new Choice { Label = "Recusar" } },
             },
             new Def
             {
@@ -60,8 +60,8 @@ namespace Hearth.Village
             new Def
             {
                 Title = "Pedido especial",
-                Text = "Uma cidade amiga quer um baú bem feito para o casamento da filha do moleiro, e paga bem.",
-                Choices = new[] { new Choice { Label = "Aceitar o pedido (1 baú, 80 moedas, 5 dias)" }, new Choice { Label = "Recusar com jeito" } },
+                Text = "Uma cidade amiga quer um baú para um casamento e paga bem.",
+                Choices = new[] { new Choice { Label = "Aceitar o pedido (1 baú, 80 moedas, 5 dias)" }, new Choice { Label = "Recusar" } },
             },
             new Def
             {
@@ -148,7 +148,7 @@ namespace Hearth.Village
             foreach (Entity v in lent)
             {
                 if (em.GetComponentData<Lent>(v).Until > now) continue;
-                ColonyLog.Post(em, $"{em.GetComponentData<Villager>(v).Name} voltou para o clã das Lebres. Até a próxima!", MessageKind.Villager);
+                ColonyLog.Post(em, $"{em.GetComponentData<Villager>(v).Name} voltou para o clã das Lebres.", MessageKind.Villager);
                 em.DestroyEntity(v);
             }
         }
@@ -195,7 +195,7 @@ namespace Hearth.Village
                         Treasury money = em.GetComponentData<Treasury>(colony);
                         money.Coins += 20;
                         em.SetComponentData(colony, money);
-                        ColonyLog.Post(em, "Os pães chegaram a Ribeirão do Sol. Eles não vão esquecer.", MessageKind.Trade);
+                        ColonyLog.Post(em, "Os pães chegaram a Ribeirão do Sol, e a amizade com a vila cresceu.", MessageKind.Trade);
                         break;
                     }
                     case 1:

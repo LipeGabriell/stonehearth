@@ -162,7 +162,7 @@ namespace Hearth.Village
             Militiaman m = Of(em, v);
             m.Marked = true;
             Set(em, v, m);
-            ColonyLog.Post(em, $"{em.GetComponentData<Villager>(v).Name} cresceu corajoso(a) e entrou na milícia.", MessageKind.Villager, null, v);
+            ColonyLog.Post(em, $"{em.GetComponentData<Villager>(v).Name} cresceu com coragem de sobra e entrou na milícia.", MessageKind.Villager, null, v);
         }
 
         /// <summary>Entre lança e funda: a funda para quem tem Curiosidade maior que Músculo.</summary>
@@ -224,7 +224,7 @@ namespace Hearth.Village
             em.SetComponentData(v, m);
         }
 
-        /// <summary>Morreu ou foi levado: a convocação do assentamento dele perde o "Defendi a vila".</summary>
+        /// <summary>Morreu ou foi levado: a convocação do assentamento dele perde o "Defendeu a vila".</summary>
         public static void OnLost(EntityManager em, Entity v)
         {
             Entity home = Settlements.HomeOf(em, v);
@@ -417,7 +417,7 @@ namespace Hearth.Village
 
         /// <summary>
         /// Dispensa: cada um devolve a arma num suporte com vaga (sem vaga, larga no chão) e volta ao
-        /// trabalho. Se houve luta e ninguém dali morreu ou foi levado: "Defendi a vila".
+        /// trabalho. Se houve luta e ninguém dali morreu ou foi levado: "Defendeu a vila".
         /// </summary>
         public static bool Dismiss(EntityManager em, Entity settlement)
         {
@@ -438,6 +438,7 @@ namespace Hearth.Village
                 if (m.Duty == MilitiaDuty.None || m.Duty == MilitiaDuty.Returning) continue;
                 m.Duty = m.Weapon != MilitiaWeapon.None ? MilitiaDuty.Returning : MilitiaDuty.None;
                 em.SetComponentData(v, m);
+                if (Patrols.MilitiaOnPatrol(em, v)) Patrols.Assign(em, v, 0, false); // EXTRA-2: dispensado, sai da ronda
                 sim?.Muster(v);
                 if (proud) Thoughts.Add(em, v, ThoughtKind.DefendedTheVillage, now);
             }

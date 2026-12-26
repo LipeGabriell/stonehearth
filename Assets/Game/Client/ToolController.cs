@@ -50,6 +50,8 @@ namespace Hearth.Client
         /// <summary>Click the ground: the fighters' rally point.</summary>
         Rally,
         PatrolRoute,
+        /// <summary>EXTRA-2: click the ground for the next point of a group's route (the route sheet is open).</summary>
+        TravelRoute,
         /// <summary>Drag over the tops of walls: a roof alone, in the chosen shape.</summary>
         Roof,
         /// <summary>Click the top of a block (a tower one built): an archer keeps watch there; click a post to take it away.</summary>
@@ -247,6 +249,7 @@ namespace Hearth.Client
             Tool.RemoveWall => "Clique numa parede feita em linha para desmontá-la (o material volta).",
             Tool.Blocks => "Clique para marcar blocos (Ctrl+Z desfaz o último), Enter manda construir.",
             Tool.PatrolRoute => "Clique no chão para adicionar um ponto. Clique nele de novo para remover.",
+            Tool.TravelRoute => "Clique no chão ou no mapa para o próximo ponto do caminho.",
             Tool.Rally => "Clique no chão para marcar o ponto de reunião dos guardas.",
             Tool.Chain => "Clique numa roda dentada e depois na outra para ligar os eixos com uma corrente.",
             Tool.MoveBanner => "Clique em chão firme para levar o estandarte para lá.",
@@ -300,6 +303,11 @@ namespace Hearth.Client
             if (Current == Tool.PatrolRoute && !typing && (k.escapeKey.wasPressedThisFrame || k.enterKey.wasPressedThisFrame))
             {
                 GameUI.Instance?.EndPatrol(k.enterKey.wasPressedThisFrame);
+                return;
+            }
+            if (Current == Tool.TravelRoute && !typing && (k.escapeKey.wasPressedThisFrame || k.enterKey.wasPressedThisFrame))
+            {
+                GameUI.Instance?.EndWay(k.enterKey.wasPressedThisFrame); // EXTRA-2
                 return;
             }
             if (!typing && k.escapeKey.wasPressedThisFrame && GameUI.Instance != null && !GameUI.Instance.Paused && GameUI.Instance.CloseWindow())
@@ -665,6 +673,14 @@ namespace Hearth.Client
                     }
                     break;
                 }
+                case Tool.TravelRoute:
+                {
+                    // EXTRA-2: o chão clicado é o próximo ponto do caminho (a ficha acha o chão de pé perto).
+                    if (_hover.Normal.y != 1) return;
+                    DrawRect(_hover.Voxel, _hover.Voxel);
+                    if (m.leftButton.wasPressedThisFrame && !overUi) GameUI.Instance?.AddWayPoint(feet);
+                    break;
+                }
                 case Tool.Rally:
                 {
                     if (_hover.Normal.y != 1) return;
@@ -687,7 +703,7 @@ namespace Hearth.Client
                     if (!ConstructionApi.TryWallAt(Em, _hover.Voxel, out WallSegment wall, out _)) { Message = "Clique numa parede feita com a ferramenta Parede."; break; }
                     PlanCheck check = ConstructionApi.SubmitRemoveWall(Em, wall, out _);
                     Message = check.Ok ? "A parede vai ser desmontada; o material volta para o estoque."
-                        : check.Problem == PlanProblem.Floating ? "Não dá: algo apoiado nela ficaria no ar." : "Não deu para desmontar: " + check;
+                        : check.Problem == PlanProblem.Floating ? "Não dá para tirar esta parede, porque algo apoiado nela ficaria no ar." : "Não deu para desmontar: " + check;
                     Sounds.Ui(check.Ok ? "confirm" : "error", 0.45f);
                     break;
                 }
@@ -735,7 +751,7 @@ namespace Hearth.Client
                         if (!Em.HasBuffer<TreePlantOrder>(colony)) Em.AddBuffer<TreePlantOrder>(colony);
                         Em.GetBuffer<TreePlantOrder>(colony).Add(new TreePlantOrder { Spot = feet });
                         int saplings = Colony.Stock(Em).Get(Item.Sapling);
-                        Message = saplings > 0 ? "Cova marcada: um fazendeiro experiente planta a muda." : "Cova marcada (sem mudas no estoque: corte árvores para ter mudas).";
+                        Message = saplings > 0 ? "Cova marcada: um fazendeiro experiente planta a muda." : "Cova marcada, mas não há mudas no estoque. Corte árvores para conseguir algumas.";
                         Sounds.Ui("confirm", 0.4f);
                     }
                     break;
@@ -773,7 +789,7 @@ namespace Hearth.Client
                                 PartKind was = fixtures[there].Kind;
                                 fixtures.RemoveAt(there);
                                 History.End(Em);
-                                Message = $"{Capital(PartCatalog.Name(was))} tirada do projeto.";
+                                Message = $"Saiu do projeto: {PartCatalog.Name(was)}.";
                                 Sounds.Ui("click", 0.4f);
                                 break;
                             }
@@ -786,7 +802,7 @@ namespace Hearth.Client
                             }
                             fixtures.Add(new SiteFixture { Kind = PlaceKind, Anchor = spot, Orientation = Orientation, Style = StyleInHand });
                             History.End(Em);
-                            Message = $"{Capital(PartCatalog.Name(PlaceKind))} no projeto da casa: os aldeões fazem e põem quando ela ficar pronta.";
+                            Message = $"{Capital(PartCatalog.Name(PlaceKind))} no projeto. Os aldeões fazem e colocam quando a casa ficar pronta.";
                             Sounds.Ui("place", 0.45f);
                         }
                         break;
@@ -801,14 +817,14 @@ namespace Hearth.Client
                         if (PartCatalog.CoinCost(PlaceKind) > 0)
                         {
                             placed = Spending.PlaceBought(Em, PlaceKind, feet, Orientation, out _, out string why);
-                            Message = placed ? $"{Capital(PartCatalog.Name(PlaceKind))} encomendada ({PartCatalog.CoinCost(PlaceKind)} moedas): os aldeões trazem a pedra e montam."
+                            Message = placed ? $"Encomenda feita por {PartCatalog.CoinCost(PlaceKind)} moedas: {PartCatalog.Name(PlaceKind)}. Os aldeões trazem a pedra e montam."
                                              : "Não deu: " + why + ".";
                         }
                         else
                         {
                             PlaceError error = MechanicsApi.TryPlace(Em, PlaceKind, feet, Orientation, out _, built: false, style: StyleInHand);
                             placed = error == PlaceError.None;
-                            Message = placed ? $"{PartCatalog.Name(PlaceKind)} planejada: os aldeões trazem o material."
+                            Message = placed ? $"No projeto: {PartCatalog.Name(PlaceKind)}. Os aldeões trazem o material."
                                 : error == PlaceError.OnePerPlace ? "Já há uma mesa do prefeito neste lugar." : "Não cabe aqui (" + error + ").";
                         }
                         Sounds.Ui(placed ? "place" : "error", 0.45f);

@@ -149,7 +149,7 @@ namespace Hearth.Voxels.Tests
             for (int i = 0; i < 4000 && !GameBootstrap.Playing; i++) yield return null;
             Assert.IsTrue(GameBootstrap.Playing);
             EntityManager em = World.DefaultGameObjectInjectionWorld.EntityManager;
-            Colony.SetClock(em, new ColonyClock { TimeScale = 0f });
+            Estudio.PararVila(em);
             int3 banner = Object.FindAnyObjectByType<GameBootstrap>().Banner;
             // A flat stone floor with open air above, beside the village: everything stands on it
             // as it would in the game, on the building grid.

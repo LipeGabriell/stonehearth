@@ -86,10 +86,11 @@ namespace Hearth.Client
                 foggy = kind == WeatherKind.Fog;
             }
             // (Snap: the developer controls and tests change the weather at once, no easing in.)
-            float ease = s_snap ? 1e6f : 1f;
+            // Tempo de jogo: na pausa o céu também para.
+            float step = s_snap ? 1e6f : Time.deltaTime;
             s_snap = false;
-            Snow = Mathf.MoveTowards(Snow, snowing ? 1f : 0f, Mathf.Max(Time.deltaTime, 0.001f) * 0.2f * ease);
-            Fog = Mathf.MoveTowards(Fog, foggy ? 1f : 0f, Mathf.Max(Time.deltaTime, 0.001f) * 0.15f * ease);
+            Snow = Mathf.MoveTowards(Snow, snowing ? 1f : 0f, step * 0.2f);
+            Fog = Mathf.MoveTowards(Fog, foggy ? 1f : 0f, step * 0.15f);
             // A fog day closes the view in, by distance from the eye; a clear day has none of it
             // (the edge of what is drawn fades on its own: EdgeFog). The shaders take the thicker.
             RenderSettings.fog = Fog > 0f;
@@ -98,8 +99,8 @@ namespace Hearth.Client
             RenderSettings.fogEndDistance = Mathf.Lerp(clear, FogRules.WeatherEnd, Fog);
             // Rain eases in and out over a few seconds: greyer sky, softer light, drops falling.
             // A storm pours harder than a shower.
-            Rain = Mathf.MoveTowards(Rain, raining ? (stormy ? 1.6f : 1f) : 0f, Mathf.Max(Time.deltaTime, 0.001f) * 0.25f * ease);
-            Storm = Mathf.MoveTowards(Storm, stormy ? 1f : 0f, Mathf.Max(Time.deltaTime, 0.001f) * 0.15f * ease);
+            Rain = Mathf.MoveTowards(Rain, raining ? (stormy ? 1.6f : 1f) : 0f, step * 0.25f);
+            Storm = Mathf.MoveTowards(Storm, stormy ? 1f : 0f, step * 0.15f);
             Apply(Hour);
             if (_sunData != null) _sunData.lightCookieOffset = Clouds.Drift; // the shadows go with the clouds, with the wind
             if (Sun != null)

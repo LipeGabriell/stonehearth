@@ -46,7 +46,7 @@ namespace Hearth.Village
         public bool Lost;
         public uint Seed;
         /// <summary>O que aconteceu (para a entrada do diário na volta).</summary>
-        public FixedString128Bytes Story;
+        public FixedString512Bytes Story;
     }
 
     /// <summary>H2-6: um membro da expedição: o ofício com que partiu, a pilha que traz, a ferida e se morreu.</summary>
@@ -232,6 +232,10 @@ namespace Hearth.Village
         }
 
         /// <summary>O destino: o centro da região 5 além da última conhecida no rumo (dentro do mundo).</summary>
+        /// <summary>EXTRA-2: o destino que a expedição de quem está ali teria nesse rumo (para a ficha do caminho).</summary>
+        public static int3 DestinationFor(EntityManager em, Entity v, int2 toward) =>
+            Destination(em, Colony.Ensure(em), em.GetComponentData<VillagerBody>(v).Feet, ref toward);
+
         static int3 Destination(EntityManager em, Entity colony, int3 at, ref int2 toward)
         {
             int2 here = Regions.Of(at.xz);
