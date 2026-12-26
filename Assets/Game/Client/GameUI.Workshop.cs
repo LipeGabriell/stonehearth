@@ -495,6 +495,13 @@ namespace Hearth.Client
             guide.style.marginLeft = 8;
             facts.Add(guide);
             about.Add(facts);
+            if (potionRecipe)
+            {
+                Label effect = Cozy.Txt(Capital(Alchemy.Effect(potion)), 14f, Cozy.Ganho, wrap: true);
+                effect.name = "potion-effect";
+                effect.style.marginTop = 2;
+                about.Add(effect);
+            }
             head.Add(about);
             top.Add(head);
 
@@ -636,9 +643,7 @@ namespace Hearth.Client
             var box = Cozy.Row(0);
             box.name = "potion-use";
             box.style.marginBottom = 8;
-            box.tooltip = Capital(Alchemy.Effect(potion)) + ".";
             box.style.flexWrap = Wrap.Wrap; // uma regra comprida desce a reserva para a linha de baixo
-            box.pickingMode = PickingMode.Position;
             Label use = Cozy.Txt("Uso", 15f, Cozy.CremeSuave);
             use.style.marginRight = 7;
             box.Add(use);
