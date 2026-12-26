@@ -56,7 +56,7 @@ namespace Hearth.Voxels.Geo
         }
 
         /// <summary>Uma coluna de estrada ou trilha.</summary>
-        public bool IsRoad(int i) => (Cover[i] & Ford) != 0 && Water[i] <= Ground[i];
+        public bool IsRoad(int i) => (Cover[i] & (Ford | Stone)) == Ford && Water[i] <= Ground[i]; // a pedra no vau não é
 
         public static GeoPlace PlaceOf(ushort cover) => (GeoPlace)((cover >> PlaceAt) & 7);
         public static Biome BiomeOf(ushort cover) => (Biome)(cover & 3);

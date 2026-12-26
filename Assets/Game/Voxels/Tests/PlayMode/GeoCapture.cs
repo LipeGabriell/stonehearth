@@ -140,7 +140,7 @@ namespace Hearth.Voxels.Tests
             int top = 0;
             for (int i = 0; i < g.Length; i++) if (g[i].Volcano == 0 && g[i].Surface > g[top].Surface) top = i;
             float2 peak = new float2(top % count.x, top / count.x) * Step, from = math.normalizesafe(home - peak);
-            spots.Add(new Spot { Name = "3-serra", At = peak + from * 90f, Yaw = math.degrees(math.atan2(-from.x, -from.y)), Pitch = 16f, Distance = 150f });
+            spots.Add(new Spot { Name = "3-serra", At = peak + from * 70f, Yaw = math.degrees(math.atan2(-from.x, -from.y)), Pitch = 32f, Distance = 190f });
             bool Sea(TerrainColumn c) => c.HasWater && c.WaterTop <= WorldMap.SeaWaterTop && c.Surface < WorldMap.SeaLevel - 5;
             bool Dry(TerrainColumn c) => !c.HasWater;
             Nearest("4-costa", (x, z) => Edge(x, z, c => c.HasWater && c.WaterTop <= WorldMap.SeaWaterTop, Dry) && (Sea(At(x + 12, z)) || Sea(At(x - 12, z)) || Sea(At(x, z + 12)) || Sea(At(x, z - 12))), 26f, 110f, Along);

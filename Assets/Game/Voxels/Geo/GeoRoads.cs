@@ -75,7 +75,7 @@ namespace Hearth.Voxels.Geo
                     if (GeoBlocks.PlaceOf(Cover[Column(j, n)]) == GeoPlace.Swamp) step += 3f;
                     // Por onde já há caminho, segue-se por ele.
                     int column = Column(j, n);
-                    if ((Cover[column] & GeoBlocks.Ford) != 0 && Water[column] <= Ground[column]) step *= Trodden;
+                    if ((Cover[column] & (GeoBlocks.Ford | GeoBlocks.Stone)) == GeoBlocks.Ford && Water[column] <= Ground[column]) step *= Trodden;
                     if (cost[i] + step >= cost[j]) continue;
                     cost[j] = cost[i] + step;
                     from[j] = i;
