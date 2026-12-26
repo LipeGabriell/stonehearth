@@ -25,7 +25,7 @@ namespace Hearth.Voxels.Tests
             OrcCamp gone = OrcCamps.Founded(new int2(60, 60), Now());
             gone.Cleared = true;
             gone.ReturnAt = double.MaxValue;
-            _em.AddComponentData(Colony.Ensure(_em), gone);
+            OrcCamps.Put(_em, gone);
             return raids;
         }
 
@@ -172,7 +172,7 @@ namespace Hearth.Voxels.Tests
             Assert.IsTrue(Thinks(worker, ThoughtKind.LostTheBanner));
             Assert.IsFalse(ImmigrationCheck.Of(_em).BannerOk);
             Assert.IsFalse(ImmigrationCheck.Of(_em).All, "nobody new comes");
-            Assert.GreaterOrEqual(_em.GetComponentData<OrcCamp>(Colony.Ensure(_em)).Alert, Combat.LostBannerAlert, "the camp stays alert");
+            Assert.GreaterOrEqual(OrcCamps.FrontCamp(_em).Alert, Combat.LostBannerAlert, "the camp stays alert");
 
             Assert.IsTrue(CampAssaults.ChiefAtCamp(_em));
             Assert.IsNotNull(CampAssaults.TotemBlock(_em));

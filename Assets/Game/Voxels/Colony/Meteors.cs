@@ -490,10 +490,10 @@ namespace Hearth.Village
             MeteorCrater c = Craters(em)[index];
             if (!Left(c)) return;
             Hand(em, index, CraterTaker.Orcs);
-            if (OrcCamps.Has(em, out Entity colony, out OrcCamp camp))
+            if (OrcCamps.Has(em, out Entity home, out OrcCamp camp))
             {
                 OrcCamps.AddSupply(ref camp, WorldEventRules.OrcSupply);
-                em.SetComponentData(colony, camp);
+                em.SetComponentData(home, camp);
             }
             else Migration.AddClanSupply(em, WorldEventRules.OrcSupply);
             ColonyLog.Post(em, "Os orcs chegaram primeiro a uma cratera e levaram o ferro-do-céu.", MessageKind.Danger, WorldEvents.Cell(em, (float2)c.Column));

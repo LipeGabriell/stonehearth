@@ -63,7 +63,8 @@ namespace Hearth.Village
         {
             why = CannotTribute(em);
             if (why != null) return false;
-            OrcCamps.Has(em, out Entity colony, out OrcCamp camp);
+            OrcCamps.Has(em, out _, out OrcCamp camp);
+            Entity colony = Colony.Ensure(em);
             int3 banner = em.GetComponentData<ColonyBanner>(colony).Cell;
             Entity cart = Carts.Free(em, banner);
             if (cart == Entity.Null) { why = "sem carroça livre"; return false; }
@@ -111,10 +112,10 @@ namespace Hearth.Village
         {
             int given = 0;
             foreach (Item f in ItemCatalog.Foods) given += Carts.Take(em, cart, f, int.MaxValue);
-            if (given <= 0 || !OrcCamps.Has(em, out Entity colony, out OrcCamp camp)) return;
+            if (given <= 0 || !OrcCamps.Has(em, out Entity home, out OrcCamp camp)) return;
             OrcCamps.AddAlert(ref camp, -GovernmentRules.TributeAlert);
             OrcCamps.AddSupply(ref camp, GovernmentRules.TributeSupply);
-            em.SetComponentData(colony, camp);
+            em.SetComponentData(home, camp);
             ColonyLog.Post(em, $"Os orcs aceitaram o tributo ({given} de comida): o alerta deles caiu.", MessageKind.Goal, camp.Center);
         }
 

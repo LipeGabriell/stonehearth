@@ -984,15 +984,15 @@ namespace Hearth.Village
             pacts.Clear();
             ColonyLog.Post(em, "O acampamento do clã foi destruído.", MessageKind.Goal, c.Center);
             // Sem nenhum acampamento agora: a regra de H1-3 (outro bando em 12 a 18 dias) volta a valer.
-            Entity colony = Colony.Ensure(em);
-            if (em.HasComponent<OrcCamp>(colony))
+            Entity front = OrcCamps.FrontEntity(em);
+            if (front != Entity.Null)
             {
-                OrcCamp main = em.GetComponentData<OrcCamp>(colony);
+                OrcCamp main = em.GetComponentData<OrcCamp>(front);
                 if (main.Cleared && main.ReturnAt <= 0)
                 {
                     var r = new Random(math.max(1u, math.hash(new int2(c.Clan, (int)(now / 60.0)))));
                     main.ReturnAt = now + r.NextFloat(CampRules.ReturnMinDays, CampRules.ReturnMaxDays) * WorldTime.DayLength;
-                    em.SetComponentData(colony, main);
+                    em.SetComponentData(front, main);
                 }
             }
         }

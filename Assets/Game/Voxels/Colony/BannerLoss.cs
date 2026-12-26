@@ -20,6 +20,8 @@ namespace Hearth.Village
     public struct BannerState : IComponentData
     {
         public BannerPlace Place;
+        /// <summary>O acampamento onde está fincado, ou o do chefe que o leva.</summary>
+        public int CampId;
         /// <summary>The capture meter, in seconds (0 to Combat.BannerCaptureSeconds).</summary>
         public float Capture;
         /// <summary>The villager carrying it (Place Villager). The chief carrying it is the camp's only chief.</summary>
@@ -97,25 +99,22 @@ namespace Hearth.Village
         /// <summary>H3-2: o bando de guerra vizinho segura o estandarte só com 4 soldados ou mais a até 4 blocos (BannerSoldiersReach).</summary>
         public static bool SoldiersTake(int soldiersAt) => soldiersAt >= DiplomacyRules.BannerSoldiers;
 
-        /// <summary>Is a spot within the orc camp (as far as its orcs defend it)?</summary>
-        public static bool NearCamp(EntityManager em, int3 cell)
-        {
-            if (!OrcCamps.Has(em, out _, out OrcCamp camp) || !camp.Built) return false;
-            return math.distance((float2)cell.xz, (float2)camp.Center.xz) <= CampRules.CampRadius + 2f;
-        }
+        /// <summary>Is a spot within an orc camp (as far as its orcs defend it)?</summary>
+        public static bool NearCamp(EntityManager em, int3 cell) => OrcCamps.At(em, cell.xz, 2f, out _, out _);
 
         /// <summary>Is the banner at the orc camp, staked there or lying in it (H1-3's objective "Retomar o estandarte")?</summary>
-        public static bool AtTheCamp(EntityManager em)
+        public static bool AtTheCamp(EntityManager em, int campId = 0)
         {
             BannerState s = Of(em);
-            return s.Place == BannerPlace.Camp || (s.Place == BannerPlace.Ground && NearCamp(em, s.Cell));
+            if (s.Place == BannerPlace.Camp) return campId == 0 || OrcCamps.Same(em, s.CampId, campId);
+            return s.Place == BannerPlace.Ground && OrcCamps.At(em, s.Cell.xz, 2f, out _, out OrcCamp near) && (campId == 0 || near.CampId == campId);
         }
 
         /// <summary>Where the orcs stake it: beside the totem, on the village's side.</summary>
-        public static int3 CampSpot(EntityManager em)
+        public static int3 CampSpot(EntityManager em, int campId = 0)
         {
-            if (!OrcCamps.Has(em, out _, out OrcCamp camp)) return int3.zero;
-            int3 totem = OrcCamps.Structure(em, CampStructureKind.Totem, out CampStructure t) ? t.Cell : camp.Center;
+            if (!OrcCamps.Of(em, campId, out _, out OrcCamp camp)) return int3.zero;
+            int3 totem = OrcCamps.Structure(em, CampStructureKind.Totem, out CampStructure t, camp.CampId) ? t.Cell : camp.Center;
             float2 forward = math.normalizesafe((float2)(HomeCell(em).xz - totem.xz), new float2(1, 0));
             int2 xz = totem.xz + (int2)math.round(forward * CampRules.BannerFromTotem);
             return new int3(xz.x, totem.y, xz.y);
@@ -126,7 +125,7 @@ namespace Hearth.Village
         {
             using (var q = em.CreateEntityQuery(ComponentType.ReadOnly<Raider>(), ComponentType.ReadOnly<BannerTaker>()))
                 if (!q.IsEmpty) return q.ToEntityArray(Allocator.Temp)[0];
-            return Chief(em);
+            return Chief(em, Of(em).CampId);
         }
 
         /// <summary>H3-2: o soldado vizinho que arrancou o estandarte, ou Null.</summary>
@@ -138,14 +137,20 @@ namespace Hearth.Village
             return all[0];
         }
 
-        /// <summary>The camp's chief (there is never more than one: H1-1), or Null.</summary>
-        public static Entity Chief(EntityManager em)
+        /// <summary>The chief of a camp (0: any camp's, whoever is out of it first), or Null.</summary>
+        public static Entity Chief(EntityManager em, int campId = 0)
         {
             using var q = em.CreateEntityQuery(ComponentType.ReadOnly<Raider>());
             using var all = q.ToEntityArray(Allocator.Temp);
+            Entity home = Entity.Null;
             foreach (Entity e in all)
-                if (em.GetComponentData<Raider>(e).Kind == RaiderKind.Chief) return e;
-            return Entity.Null;
+            {
+                Raider r = em.GetComponentData<Raider>(e);
+                if (r.Kind != RaiderKind.Chief || (campId != 0 && !OrcCamps.Same(em, r.CampId, campId))) continue;
+                if (!em.HasComponent<AtCamp>(e)) return e;
+                if (home == Entity.Null) home = e;
+            }
+            return home;
         }
 
         // ------------------------------------------------------------------ moves
@@ -200,7 +205,8 @@ namespace Hearth.Village
         internal static void Stake(EntityManager em, ref BannerState s, double now)
         {
             s.Place = BannerPlace.Camp;
-            s.Cell = CampSpot(em);
+            s.CampId = OrcCamps.IdOf(em, s.CampId);
+            s.Cell = CampSpot(em, s.CampId);
             s.Carrier = Entity.Null;
             s.Work = 0f;
             s.Raise = 0f;
@@ -208,7 +214,7 @@ namespace Hearth.Village
             float days = Combat.BannerDays;
             if (first)
             {
-                OrcCamps.Has(em, out _, out OrcCamp camp);
+                OrcCamps.Of(em, s.CampId, out _, out OrcCamp camp);
                 days = CampRules.BannerDays(em, camp);
                 s.Deadline = now + days * WorldTime.DayLength;
                 s.DaysTold = (int)math.ceil(days);
@@ -219,9 +225,9 @@ namespace Hearth.Village
 
         /// <summary>The camp is destroyed (H1-3) with the banner there: the time stops; a fighter of the
         /// group on their feet takes it, else it lies on the ground there.</summary>
-        public static void CampFell(EntityManager em, List<Entity> party, double now)
+        public static void CampFell(EntityManager em, List<Entity> party, double now, int campId = 0)
         {
-            if (!AtTheCamp(em)) return;
+            if (!AtTheCamp(em, campId)) return;
             BannerState s = Of(em);
             s.Deadline = 0.0;
             s.DaysTold = 0;
@@ -280,7 +286,7 @@ namespace Hearth.Village
         [System.Serializable]
         public class BannerSave
         {
-            public int place, carrierId, told, daysTold;
+            public int place, carrierId, told, daysTold, camp;
             public float capture, work, raise;
             public int cx, cy, cz;
             public float3 at;
@@ -298,7 +304,7 @@ namespace Hearth.Village
             bool defeated = em.HasComponent<ColonyDefeat>(colony);
             return new BannerSave
             {
-                place = (int)s.Place, capture = s.Capture, work = s.Work, raise = s.Raise, told = s.Told, daysTold = s.DaysTold,
+                place = (int)s.Place, camp = s.CampId, capture = s.Capture, work = s.Work, raise = s.Raise, told = s.Told, daysTold = s.DaysTold,
                 carrierId = s.Carrier != Entity.Null && em.Exists(s.Carrier) && em.HasComponent<Villager>(s.Carrier) ? em.GetComponentData<Villager>(s.Carrier).Id : 0,
                 cx = s.Cell.x, cy = s.Cell.y, cz = s.Cell.z, at = s.At, deadline = s.Deadline, groundSince = s.GroundSince,
                 defeated = defeated, defeatAt = defeated ? em.GetComponentData<ColonyDefeat>(colony).At : 0,
@@ -321,7 +327,7 @@ namespace Hearth.Village
             if (saved == null) return;
             Set(em, new BannerState
             {
-                Place = (BannerPlace)saved.place, Capture = saved.capture, Work = saved.work, Raise = saved.raise, Told = saved.told, DaysTold = saved.daysTold,
+                Place = (BannerPlace)saved.place, CampId = saved.camp, Capture = saved.capture, Work = saved.work, Raise = saved.raise, Told = saved.told, DaysTold = saved.daysTold,
                 Carrier = ColonyLog.Find(em, saved.carrierId), Cell = new int3(saved.cx, saved.cy, saved.cz), At = saved.at,
                 Deadline = saved.deadline, GroundSince = saved.groundSince, Town = TownNamed(em, saved.town),
             });
@@ -374,7 +380,7 @@ namespace Hearth.Village
                     else if (chief == Entity.Null)
                     {
                         // Gone off the map's edge with it (no road home): at the camp, if there is one.
-                        if (OrcCamps.Has(em, out _, out _)) Banners.Stake(em, ref s, now);
+                        if (OrcCamps.Stands(em, s.CampId)) Banners.Stake(em, ref s, now);
                         else Banners.Drop(em, ref s, (int3)math.floor(s.At + new float3(0f, 0.01f, 0f)), now);
                     }
                     else if (em.HasComponent<AtCamp>(chief) && !em.HasComponent<NeighbourSoldier>(chief)) Banners.Stake(em, ref s, now);
@@ -396,7 +402,7 @@ namespace Hearth.Village
                     {
                         // Lying in the camp: the orcs stake it again, unless the village's group is there fighting for it.
                         bool contested = CampAssaults.Has(em, out _, out CampAssault a) && a.Phase == AssaultPhase.Fighting;
-                        if (!contested) Banners.Stake(em, ref s, now);
+                        if (!contested && OrcCamps.At(em, s.Cell.xz, 2f, out _, out OrcCamp lies)) { s.CampId = lies.CampId; Banners.Stake(em, ref s, now); }
                     }
                     else if (now - s.GroundSince >= Combat.BannerGroundDays * WorldTime.DayLength)
                     {
@@ -430,7 +436,7 @@ namespace Hearth.Village
                     break;
                 }
                 case BannerPlace.Camp:
-                    if (!OrcCamps.Has(em, out _, out _))
+                    if (!OrcCamps.Stands(em, s.CampId))
                     {
                         s.Deadline = 0.0;
                         Banners.Drop(em, ref s, s.Cell, now);
@@ -454,10 +460,10 @@ namespace Hearth.Village
             }
             if (em.HasComponent<ColonyDefeat>(colony)) return;
             Banners.Set(em, s);
-            if (s.Place != BannerPlace.Home && OrcCamps.Has(em, out _, out OrcCamp camp) && camp.Alert < Combat.LostBannerAlert)
+            if (s.Place != BannerPlace.Home && OrcCamps.Of(em, s.CampId, out Entity home_, out OrcCamp camp) && camp.Alert < Combat.LostBannerAlert)
             {
                 camp.Alert = Combat.LostBannerAlert;
-                em.SetComponentData(colony, camp);
+                em.SetComponentData(home_, camp);
             }
         }
 
@@ -570,7 +576,7 @@ namespace Hearth.Village
             taker.State = RaiderState.Flee;
             taker.HasPath = false;
             em.SetComponentData(chief, taker);
-            s = new BannerState { Place = BannerPlace.Chief, At = taker.Position, Deadline = s.Deadline };
+            s = new BannerState { Place = BannerPlace.Chief, CampId = OrcCamps.IdOf(em, taker.CampId), At = taker.Position, Deadline = s.Deadline };
             ColonyLog.Attack(em, "O chefe arrancou o estandarte e o leva para o acampamento! Derrube-o antes que chegue lá.", taker.Feet);
         }
     }

@@ -1506,7 +1506,7 @@ namespace Hearth.Village
             }
             if (check)
             {
-                if (TravelRules.ToTheCamp(t.Errand) && !t.Homeward && !Defense.CampStands(em))
+                if (TravelRules.ToTheCamp(t.Errand) && !t.Homeward && !Defense.CampStands(em, t.Errand == TravelErrand.Assault && CampAssaults.Has(em, out _, out CampAssault assault) ? assault.CampId : 0))
                 {
                     ColonyLog.Post(em, "O acampamento orc não existe mais. O grupo volta para a vila.", MessageKind.Villager);
                     TurnBack(g, ref t, "a vila", config);

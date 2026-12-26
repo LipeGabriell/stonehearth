@@ -618,18 +618,18 @@ namespace Hearth.Voxels.Tests
             GameUI.Instance.RenderTo(_ui);
             DevControls.SetHour(10f);
             Entity colony = Colony.Ensure(em);
-            if (em.HasComponent<OrcCamp>(colony)) em.RemoveComponent<OrcCamp>(colony);
+            if ((OrcCamps.FrontEntity(em) != Entity.Null)) OrcCamps.Clear(em);
             using (var q = em.CreateEntityQuery(typeof(CampStructure))) em.DestroyEntity(q);
             using (var q = em.CreateEntityQuery(typeof(Raider))) em.DestroyEntity(q);
             OrcCamp camp = OrcCamps.Founded(banner.xz + new int2(-40, 6), em.GetComponentData<WorldTime>(colony).Seconds);
             camp.Warriors = 6;
             camp.Supply = 45f;
             camp.Alert = 68f;
-            em.AddComponentData(colony, camp);
-            for (int i = 0; i < 3000 && !em.GetComponentData<OrcCamp>(colony).Built; i++) yield return null;
-            Assert.IsTrue(em.GetComponentData<OrcCamp>(colony).Built, "the camp stands");
+            OrcCamps.Put(em, camp);
+            for (int i = 0; i < 3000 && !OrcCamps.FrontCamp(em).Built; i++) yield return null;
+            Assert.IsTrue(OrcCamps.FrontCamp(em).Built, "the camp stands");
             for (int i = 0; i < 60; i++) yield return null;
-            camp = em.GetComponentData<OrcCamp>(colony);
+            camp = OrcCamps.FrontCamp(em);
             double now = em.GetComponentData<WorldTime>(colony).Seconds;
             camp.SeenAt = now - 3.2 * WorldTime.DayLength / 24.0;
             camp.SeenWarriors = 6;
@@ -638,7 +638,7 @@ namespace Hearth.Voxels.Tests
             using (var q = em.CreateEntityQuery(typeof(Villager)))
             using (var all = q.ToComponentDataArray<Villager>(Allocator.Temp))
                 camp.SeenBy = all.Length > 0 ? all[0].Id : 0;
-            em.SetComponentData(colony, camp);
+            OrcCamps.SetFront(em, camp);
             CameraRig rig = Camera.main.GetComponent<CameraRig>();
             rig.JumpTo(new Vector3(camp.Center.x - 6f, camp.Center.y, camp.Center.z));
             rig.SetView(0f, 55f, 34f);
@@ -1738,7 +1738,7 @@ namespace Hearth.Voxels.Tests
             em.SetComponentData(town, t);
             Entity pile = StockpileOps.Create(em, banner + new int3(4, 0, 4), new int2(2, 2));
             StockpileOps.Deposit(em.GetBuffer<StockpileSlot>(pile), Item.Bread, 4);
-            if (em.HasComponent<OrcCamp>(colony)) em.RemoveComponent<OrcCamp>(colony);
+            if ((OrcCamps.FrontEntity(em) != Entity.Null)) OrcCamps.Clear(em);
             int coins = em.GetComponentData<Treasury>(colony).Coins;
             Assert.IsTrue(Trade.FulfilRequest(em, town), "the cart leaves with the bread");
 
@@ -1783,16 +1783,16 @@ namespace Hearth.Voxels.Tests
 
             // The camp near the banner, calm, with six warriors (three tents) and plenty of supply.
             Entity colony = Colony.Ensure(em);
-            if (em.HasComponent<OrcCamp>(colony)) em.RemoveComponent<OrcCamp>(colony);
+            if ((OrcCamps.FrontEntity(em) != Entity.Null)) OrcCamps.Clear(em);
             using (var q = em.CreateEntityQuery(typeof(CampStructure))) em.DestroyEntity(q);
             using (var q = em.CreateEntityQuery(typeof(Raider))) em.DestroyEntity(q);
             OrcCamp camp = OrcCamps.Founded(banner.xz + new int2(18, 8), em.GetComponentData<WorldTime>(colony).Seconds);
             camp.Alert = 0f;
             camp.Warriors = 6;
             camp.Supply = 80f;
-            em.AddComponentData(colony, camp);
-            for (int i = 0; i < 3000 && !em.GetComponentData<OrcCamp>(colony).Built; i++) yield return null;
-            camp = em.GetComponentData<OrcCamp>(colony);
+            OrcCamps.Put(em, camp);
+            for (int i = 0; i < 3000 && !OrcCamps.FrontCamp(em).Built; i++) yield return null;
+            camp = OrcCamps.FrontCamp(em);
             Assert.IsTrue(camp.Built, "the camp stands");
             for (int i = 0; i < 120; i++) yield return null;
             CameraRig rig = Camera.main.GetComponent<CameraRig>();

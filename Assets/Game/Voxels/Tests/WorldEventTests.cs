@@ -698,7 +698,7 @@ namespace Hearth.Voxels.Tests
             land.Town("Vau", new int2(600, 200));
             Entity colony = Colony.Ensure(em);
             var camp = new int2(150, 600);
-            em.AddComponentData(colony, new OrcCamp { Location = camp, Center = new int3(camp.x, 0, camp.y), Built = true, Started = true, Supply = 30f, Warriors = 6, ChiefAlive = true });
+            OrcCamps.Put(em, new OrcCamp { Location = camp, Center = new int3(camp.x, 0, camp.y), Built = true, Started = true, Supply = 30f, Warriors = 6, ChiefAlive = true });
             Assert.IsTrue(WorldEvents.Force(em, WorldEventKind.Meteors, land.Now));
             DynamicBuffer<MeteorCrater> craters = Meteors.Craters(em);
             Assert.That(craters.Length, Is.InRange(3, 6));
@@ -739,13 +739,13 @@ namespace Hearth.Voxels.Tests
             int sky = 0;
             foreach (MeteorOre o in Meteors.Ores(em)) if (o.Crater == nearest && land.Reader.Block(o.Cell) == BlockIds.SkyIron) sky++;
             Assert.AreEqual(carved.OreStart, sky, "o nódulo de ferro-do-céu");
-            float supply = em.GetComponentData<OrcCamp>(colony).Supply;
+            float supply = OrcCamps.FrontCamp(em).Supply;
             land.Days(WorldEventRules.OrcDays);
             land.Tick(2);
             carved = Meteors.Craters(em)[nearest];
             Assert.AreEqual(0, carved.Ore, "ninguém foi: os orcs levaram o minério");
             Assert.AreEqual(CraterTaker.Orcs, carved.Taken);
-            Assert.AreEqual(supply + WorldEventRules.OrcSupply, em.GetComponentData<OrcCamp>(colony).Supply, 1e-3f, "Suprimento +20");
+            Assert.AreEqual(supply + WorldEventRules.OrcSupply, OrcCamps.FrontCamp(em).Supply, 1e-3f, "Suprimento +20");
             sky = 0;
             foreach (MeteorOre o in Meteors.Ores(em)) if (o.Crater == nearest) sky++;
             Assert.AreEqual(0, sky);
@@ -790,7 +790,7 @@ namespace Hearth.Voxels.Tests
             Defense.SetRules(em, new DefenseRules { Difficulty = Difficulty.Peaceful });
             CollectionAssert.AreEqual(new[] { WorldEventKind.Meteors }, WorldEvents.Possible(em), "só chuva de meteoros");
             land.SetDay(70, 6f);
-            em.AddComponentData(Colony.Ensure(em), new OrcCamp { Location = new int2(150, 600), Built = true, Started = true, Supply = 30f, Warriors = 6 });
+            OrcCamps.Put(em, new OrcCamp { Location = new int2(150, 600), Built = true, Started = true, Supply = 30f, Warriors = 6 });
             Assert.IsTrue(WorldEvents.Force(em, WorldEventKind.Meteors, land.Now));
             land.Advance(WorldEvents.Of(em).EventAt - land.Now);
             land.Hours(WorldEventRules.FallHours + 2f);

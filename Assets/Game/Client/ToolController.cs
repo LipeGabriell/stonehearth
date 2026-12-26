@@ -1112,9 +1112,9 @@ namespace Hearth.Client
                     return;
                 }
                 // The orc camp (its ground round the totem): its sheet beside it (H1-1, Acampamento A).
-                if (_hasHover && GameUI.IsCampAt(Em, _hover.Voxel))
+                if (_hasHover && GameUI.IsCampAt(Em, _hover.Voxel, out int campId))
                 {
-                    GameUI.Instance.OpenCamp();
+                    GameUI.Instance.OpenCamp(campId);
                     return;
                 }
                 // The banner: the village's window (its name, moving it). The fire: its own sheet (EXTRA-10).

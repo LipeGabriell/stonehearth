@@ -20,8 +20,8 @@ namespace Hearth.Voxels.Tests
         TravelWorld _w;
         EntityManager Em => _w.Em;
         Entity Home => Colony.Ensure(Em);
-        OrcCamp CampNow => Em.GetComponentData<OrcCamp>(Home);
-        void SetCamp(OrcCamp camp) => Em.SetComponentData(Home, camp);
+        OrcCamp CampNow => OrcCamps.FrontCamp(Em);
+        void SetCamp(OrcCamp camp) => OrcCamps.SetFront(Em, camp);
 
         [SetUp]
         public void SetUp() => _w = new TravelWorld("OrcPatrolTests");
@@ -47,7 +47,7 @@ namespace Hearth.Voxels.Tests
             _w.Village();
             OrcCamp founded = OrcCamps.Founded(CampSpot(), _w.Now);
             founded.Alert = alert;
-            Em.AddComponentData(Home, founded);
+            OrcCamps.Put(Em, founded);
             Defense.SetRules(Em, new DefenseRules { Difficulty = Difficulty.Normal });
             for (int i = 0; i < 600 && !(CampNow.Built && Party(out _)); i++) _w.Tick();
             Assert.IsTrue(CampNow.Built && Party(out _), "the camp stands, with its patrol");
@@ -170,8 +170,8 @@ namespace Hearth.Voxels.Tests
 
         bool Noticed(int3 cell)
         {
-            if (!Em.HasBuffer<CampNotice>(Home)) return false;
-            foreach (CampNotice n in Em.GetBuffer<CampNotice>(Home)) if (n.Cell.Equals(cell)) return true;
+            if (!Em.HasBuffer<CampNotice>(OrcCamps.FrontEntity(Em))) return false;
+            foreach (CampNotice n in Em.GetBuffer<CampNotice>(OrcCamps.FrontEntity(Em))) if (n.Cell.Equals(cell)) return true;
             return false;
         }
 
@@ -465,7 +465,7 @@ namespace Hearth.Voxels.Tests
                 Em.GetBuffer<OrcWorkSeen>(pe).Clear();
                 Em.GetBuffer<OrcWorkSeen>(pe).Add(new OrcWorkSeen { Cell = site });
                 int points = Em.GetBuffer<OrcWaypoint>(pe).Length;
-                var dto = JsonUtility.FromJson<OrcPatrols.PartySave>(JsonUtility.ToJson(OrcPatrols.Capture(Em)));
+                var dto = JsonUtility.FromJson<OrcPatrols.PartySave>(JsonUtility.ToJson(OrcPatrols.CaptureAll(Em)[0]));
                 Em.DestroyEntity(pe);
                 OrcPatrols.Restore(Em, dto);
                 PatrolParty back = PartyNow;

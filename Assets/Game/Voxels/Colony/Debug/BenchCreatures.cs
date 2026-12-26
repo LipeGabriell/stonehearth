@@ -228,11 +228,10 @@ namespace Hearth.Village
 
         static string Camp(BenchCall c)
         {
-            Entity colony = c.ColonyEntity;
             if (OrcCamps.Has(c.Em, out _, out OrcCamp existing))
                 return $"Já há acampamento em {existing.Location} ({(existing.Built ? "de pé" : "a erguer")}, {existing.Warriors} guerreiros, Alerta {existing.Alert:0}).";
             int3 at = c.Pos("em", "aqui");
-            c.Em.AddComponentData(colony, OrcCamps.Founded(at.xz, c.Now));
+            OrcCamps.Put(c.Em, OrcCamps.Founded(at.xz, c.Now));
             DebugBench.LastSpot = at;
             return $"Acampamento fundado em {at.xz} (ergue-se quando o chão carregar: carregar em={at.x},{at.z}).";
         }
@@ -263,7 +262,7 @@ namespace Hearth.Village
             Ambushes.Know(c.Em, spot, c.Now);
             DebugBench.LastSpot = spot;
             camp.Alert = c.Float("alerta", 60f);
-            c.Em.SetComponentData(c.ColonyEntity, camp);
+            OrcCamps.SetFront(c.Em, camp);
             return $"Trecho {spot}{by} conhecido dos orcs, a {math.distance((float2)spot.xz, (float2)camp.Location):0} blocos do acampamento; Alerta {camp.Alert:0} (o bando sai se houver {CampRules.RoadBandWarriors}+ guerreiros e o trecho estiver perto, e espera quem passar).";
         }
 
@@ -288,7 +287,7 @@ namespace Hearth.Village
             if (c.Em.HasComponent<PostBand>(colony)) c.Em.SetComponentData(colony, new PostBand { Site = site });
             else c.Em.AddComponentData(colony, new PostBand { Site = site });
             camp.Band = BandPhase.Out;
-            c.Em.SetComponentData(colony, camp);
+            OrcCamps.SetFront(c.Em, camp);
             DebugBench.LastSpot = site;
             return $"{n} orcs a 30 blocos do posto em {site}, indo ao marco.";
         }

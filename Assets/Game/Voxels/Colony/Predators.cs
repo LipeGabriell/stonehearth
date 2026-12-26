@@ -202,7 +202,7 @@ namespace Hearth.Village
             TerrainContext ctx = VoxelWorldBootstrap.TerrainContextOf(em);
             WorldSize size = WorldSizes.Scale(config);
             int2 extent = config.WorldSizeInColumns * config.SubchunkSize.xz;
-            int2? camp = em.HasComponent<OrcCamp>(colony) ? em.GetComponentData<OrcCamp>(colony).Location : null;
+            int2? camp = OrcCamps.FrontEntity(em) != Entity.Null ? OrcCamps.FrontCamp(em).Location : null;
             var random = Random.CreateFromIndex((uint)(config.Seed ^ (config.Seed >> 32)) ^ 0x5EEDu);
             var dens = new List<int2>();
             foreach (PredatorLair l in created) dens.Add(l.At.xz);
@@ -267,7 +267,7 @@ namespace Hearth.Village
             VoxelWorldConfig config = q.GetSingleton<VoxelWorldConfig>();
             int2 extent = config.WorldSizeInColumns * config.SubchunkSize.xz;
             TerrainContext ctx = VoxelWorldBootstrap.TerrainContextOf(em);
-            int2? camp = em.HasComponent<OrcCamp>(colony) ? em.GetComponentData<OrcCamp>(colony).Location : null;
+            int2? camp = OrcCamps.FrontEntity(em) != Entity.Null ? OrcCamps.FrontCamp(em).Location : null;
             var dens = new List<int2>();
             int skip = -1;
             foreach (PredatorLair l in Of(em, colony))

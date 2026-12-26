@@ -181,6 +181,7 @@ $Cases = switch ($Grupo) {
         'OrcCampTests'
         # 26/12: a distancia do acampamento no mundo de verdade.
         'OrcCampReachTests'
+        'OrcClansTests'
         'LivesTests'
         'OrcPatrolTests'
         # H2-4: posto atacado, tomado e retomado.

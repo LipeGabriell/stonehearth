@@ -17,18 +17,17 @@ namespace Hearth.Village
     /// </summary>
     public partial class RaidSystem
     {
-        double _nextRoadBandLook;
         /// <summary>Onde estão as carroças (e caravanas vizinhas) em viagem: olhado uma vez por segundo.</summary>
         readonly List<int3> _movingCarts = new List<int3>();
         readonly List<Entity> _bandSides = new List<Entity>();
 
         /// <summary>Uma vez por segundo, com o acampamento de pé: o bando que esperou demais volta; outro sai quando pode.</summary>
-        void RoadBandLife(Entity colony, in OrcCamp camp, in WorldTime time)
+        void RoadBandLife(in OrcCamp camp, in WorldTime time)
         {
             EntityManager em = EntityManager;
             double now = time.Seconds;
-            if (now < _nextRoadBandLook && now > _nextRoadBandLook - 2.0) return;
-            _nextRoadBandLook = now + 1.0;
+            if (!_second) return;
+            Entity colony = Colony.Ensure(em);
             MovingCarts();
             TravelSystem travel = World.GetExistingSystemManaged<TravelSystem>();
             if (travel == null) return;
@@ -59,6 +58,7 @@ namespace Hearth.Village
             bool any = false;
             foreach (OrcRoadKnown k in Ambushes.Known(em))
             {
+                if (!OrcCamps.Same(em, k.CampId, camp.CampId)) continue; // foi outro acampamento que o viu
                 float d = CampRules.Near(camp, k.Cell.xz);
                 if (d > best) continue;
                 best = d;
@@ -122,14 +122,15 @@ namespace Hearth.Village
         }
 
         /// <summary>Uma patrulha ou o batedor olha as carroças em viagem ao alcance da vista (com linha livre): cada uma vista marca o trecho.</summary>
-        void SeeCarts(float3 from, ref VoxelReader world, double now)
+        void SeeCarts(in Raider orc, ref VoxelReader world, double now)
         {
+            float3 from = orc.Position;
             for (int i = 0; i < _movingCarts.Count; i++)
             {
                 int3 cell = _movingCarts[i];
                 float3 at = VillagerBody.Centre(cell);
                 if (math.distance(at, from) > PatrolRules.SightReach || !Combat.Sees(ref world, from, at)) continue;
-                Ambushes.SawCart(EntityManager, cell, now);
+                Ambushes.SawCart(EntityManager, cell, now, OrcCamps.IdOf(EntityManager, orc.CampId));
             }
         }
 
@@ -182,10 +183,10 @@ namespace Hearth.Village
                 if (em.HasComponent<AtCamp>(e))
                 {
                     // Em casa: o boi levado vale Suprimento (EXTRA-1); a carga e o cativo, OrcCamps.Enter.
-                    if (b.Ox && OrcCamps.Has(em, out Entity colony, out OrcCamp camp))
+                    if (b.Ox && OrcCamps.Of(em, r.CampId, out Entity home, out OrcCamp camp))
                     {
                         OrcCamps.AddSupply(ref camp, HerdRules.OxStolenSupply);
-                        em.SetComponentData(colony, camp);
+                        em.SetComponentData(home, camp);
                     }
                     em.RemoveComponent<RoadBand>(e);
                 }

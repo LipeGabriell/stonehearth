@@ -46,25 +46,25 @@ namespace Hearth.Client
             using var q = em.CreateEntityQuery(typeof(CampStructure));
             if (q.IsEmpty) return;
             using var all = q.ToComponentDataArray<CampStructure>(Allocator.Temp);
-            int3 totem = default;
-            bool hasTotem = false;
-            foreach (CampStructure s in all) if (s.Kind == CampStructureKind.Totem) { totem = s.Cell; hasTotem = true; }
-            float2 village = hasTotem ? (float2)totem.xz : float2.zero;
+            ClanArt.Refresh(em);
+            var totems = new System.Collections.Generic.Dictionary<int, int3>();
+            foreach (CampStructure s in all) if (s.Kind == CampStructureKind.Totem) totems[s.CampId] = s.Cell;
+            float2 village = float2.zero;
             using (var banners = em.CreateEntityQuery(typeof(ColonyBanner)))
                 if (!banners.IsEmpty) village = banners.GetSingleton<ColonyBanner>().Cell.xz;
             bool night = false;
             using (var clocks = em.CreateEntityQuery(typeof(WorldTime)))
                 if (!clocks.IsEmpty) night = clocks.GetSingleton<WorldTime>().IsNight;
-            bool held = Defense.Captives(em).Count > 0;
             foreach (CampStructure s in all)
             {
                 if (ViewSlice.HidesThingAt(s.Cell.y)) continue;
                 int seed = s.Cell.x * 31 + s.Cell.z * 17 + s.Cell.y;
-                float2 middle = hasTotem ? (float2)totem.xz : (float2)s.Cell.xz;
+                float2 middle = totems.TryGetValue(s.CampId, out int3 totem) ? (float2)totem.xz : (float2)s.Cell.xz;
+                ClanId clan = ClanArt.Of(s.CampId);
                 switch (s.Kind)
                 {
                     case CampStructureKind.Totem:
-                        VoxArt.Draw(Totem, On(s.Cell, Facing(s.Cell, village)));
+                        VoxArt.Draw(Totem, On(s.Cell, Facing(s.Cell, village)), ClanArt.Totem(clan));
                         break;
                     case CampStructureKind.Fire:
                         VoxArt.Draw(Fire, On(s.Cell, 0));
@@ -72,7 +72,7 @@ namespace Hearth.Client
                         if (night) CubeFx.Fire(new Vector3(s.Cell.x + 0.5f, s.Cell.y + 0.15f, s.Cell.z + 0.5f), 0.9f, time, seed, 22, 12);
                         break;
                     case CampStructureKind.Tent:
-                        VoxArt.Draw(Tent, On(s.Cell, Facing(s.Cell, middle)));
+                        VoxArt.Draw(Tent, On(s.Cell, Facing(s.Cell, middle)), ClanArt.Tent(clan));
                         break;
                     case CampStructureKind.Depot:
                         VoxArt.Draw(Depot[math.clamp(s.Burnt ? 0 : s.Level, 0, 2)], On(s.Cell, Facing(s.Cell, middle)));
@@ -80,7 +80,7 @@ namespace Hearth.Client
                         if (s.Burnt) CubeFx.Smoke(new Vector3(s.Cell.x + 0.5f, s.Cell.y + 1.2f, s.Cell.z + 0.5f), time, seed, 0.6f, 5);
                         break;
                     case CampStructureKind.Cage:
-                        VoxArt.Draw(held ? CageShut : CageOpen, On(s.Cell, Facing(s.Cell, middle)));
+                        VoxArt.Draw(Defense.Captives(em, s.CampId).Count > 0 ? CageShut : CageOpen, On(s.Cell, Facing(s.Cell, middle)));
                         break;
                 }
             }
@@ -114,10 +114,13 @@ namespace Hearth.Client
 
         static void DrawSmoke(EntityManager em, float time)
         {
-            using var q = em.CreateEntityQuery(typeof(OrcCamp));
-            if (q.IsEmpty) return;
-            OrcCamp camp = q.GetSingleton<OrcCamp>();
-            if (!camp.Built || camp.Cleared || !OrcCamps.Structure(em, CampStructureKind.Fire, out CampStructure fire)) return;
+            foreach (Entity e in OrcCamps.All(em)) DrawSmoke(em, em.GetComponentData<OrcCamp>(e), time);
+        }
+
+        static void DrawSmoke(EntityManager em, in OrcCamp camp, float time)
+        {
+            // Longe e em números (EXTRA-11), não há fogueira acesa para ver.
+            if (!camp.Built || !OrcCamps.Structure(em, CampStructureKind.Fire, out CampStructure fire, camp.CampId)) return;
             int puffs = camp.Supply < CampRules.Scant ? ScantPuffs : camp.Supply >= CampRules.Plenty ? PlentyPuffs : JustPuffs;
             float rise = time * 0.5f % 1f;
             float k = Within(new Vector3(fire.Cell.x + 0.5f, fire.Cell.y, fire.Cell.z + 0.5f), out Vector3 eye);

@@ -11,6 +11,8 @@ namespace Hearth.Village
     /// <summary>Um bando orc a caminho de uma vila vizinha (H3-2): quando chega, quantos, e o socorro.</summary>
     public struct TownRaid : IComponentData
     {
+        /// <summary>O acampamento de onde o bando saiu (0: o de frente).</summary>
+        public int CampId;
         public Entity Town;
         public double ArriveAt;
         public int Orcs;
@@ -65,13 +67,15 @@ namespace Hearth.Village
         }
 
         /// <summary>Guerreiros fora num bando contra vizinho (os que ainda não estão no mundo).</summary>
-        public static int OrcsOut(EntityManager em)
+        public static int OrcsOut(EntityManager em, int campId)
         {
             int n = 0;
             using (var q = em.CreateEntityQuery(typeof(TownRaid)))
             using (var all = q.ToComponentDataArray<TownRaid>(Allocator.Temp))
-                foreach (TownRaid r in all) if (!r.Real) n += r.Orcs;
-            using (var q = em.CreateEntityQuery(typeof(TownRaider), typeof(Raider))) n += q.CalculateEntityCount();
+                foreach (TownRaid r in all) if (!r.Real && OrcCamps.Same(em, r.CampId, campId)) n += r.Orcs;
+            using (var q = em.CreateEntityQuery(typeof(TownRaider), typeof(Raider)))
+            using (var all = q.ToComponentDataArray<Raider>(Allocator.Temp))
+                foreach (Raider r in all) if (OrcCamps.Same(em, r.CampId, campId)) n++;
             return n;
         }
 
@@ -95,7 +99,7 @@ namespace Hearth.Village
                 return;
             }
             if (d.Destroyed || now < d.RuinUntil || Of(em, town, out _)) return;
-            if (!OrcCamps.Has(em, out Entity colony, out OrcCamp camp) || !camp.Built || camp.Cleared) return; // acampamento destruído: nenhum ataque a vizinho
+            if (!OrcCamps.Has(em, out _, out OrcCamp camp) || !camp.Built) return; // acampamento destruído: nenhum ataque a vizinho
             if (CampRules.Near(camp, t.Location) > DiplomacyRules.OrcRaidReach) return;
             if (d.NextOrcRaid <= 0)
             {
@@ -103,12 +107,12 @@ namespace Hearth.Village
                 Diplomacy.Set(em, town, d);
                 return;
             }
-            if (now < d.NextOrcRaid || camp.Warriors - OrcsOut(em) < DiplomacyRules.OrcRaidWarriors) return;
+            if (now < d.NextOrcRaid || camp.Warriors - OrcsOut(em, camp.CampId) < DiplomacyRules.OrcRaidWarriors) return;
             d.NextOrcRaid = now + Every(t, now);
             Diplomacy.Set(em, town, d);
             var random = new Random(math.max(1u, math.hash(new int3(t.Location, (int)(now / 60.0)))));
             int orcs = random.NextInt(DiplomacyRules.OrcRaidLeast, DiplomacyRules.OrcRaidMost + 1);
-            Start(em, town, orcs, now);
+            Start(em, town, orcs, now, camp.CampId);
         }
 
         static double Every(in Town t, double now)
@@ -118,13 +122,13 @@ namespace Hearth.Village
         }
 
         /// <summary>Um bando parte do acampamento contra a vila: chega no tempo da caminhada. Ela pede socorro se pode.</summary>
-        public static Entity Start(EntityManager em, Entity town, int orcs, double now)
+        public static Entity Start(EntityManager em, Entity town, int orcs, double now, int campId = 0)
         {
             Town t = em.GetComponentData<Town>(town);
-            float blocks = OrcCamps.Has(em, out _, out OrcCamp camp) ? math.distance((float2)camp.Center.xz, (float2)t.Location) : 200f;
+            float blocks = OrcCamps.Of(em, campId, out _, out OrcCamp camp) ? math.distance((float2)camp.Center.xz, (float2)t.Location) : 200f;
             Entity e = em.CreateEntity(typeof(TownRaid));
             em.SetName(e, "TownRaid");
-            em.SetComponentData(e, new TownRaid { Town = town, Orcs = orcs, ArriveAt = now + blocks / Combat.RaiderSpeed });
+            em.SetComponentData(e, new TownRaid { CampId = OrcCamps.IdOf(em, campId), Town = town, Orcs = orcs, ArriveAt = now + blocks / Combat.RaiderSpeed });
             // Pede socorro se a relação é 0 ou mais e viu o bando a tempo (com 2 guardas ou mais).
             if (t.Known && t.Relation >= 0f && !Diplomacy.Enemy(em, town) && NeighbourCaravans.Guards(t.Population) >= DiplomacyRules.HelpCallGuards)
                 Envoys.Request(em, town, EnvoyKind.HelpCall);
@@ -241,13 +245,13 @@ namespace Hearth.Village
 
         static bool Spawn(EntityManager em, RaidSystem raids, in TownRaid r, in Town t, int3 gate)
         {
-            float2 from = OrcCamps.Has(em, out _, out OrcCamp camp) ? math.normalizesafe((float2)(camp.Center.xz - t.Location), new float2(1, 0)) : new float2(1, 0);
+            float2 from = OrcCamps.Of(em, r.CampId, out _, out OrcCamp camp) ? math.normalizesafe((float2)(camp.Center.xz - t.Location), new float2(1, 0)) : new float2(1, 0);
             var reader = VoxelReader.Create(em);
             int2 edge = t.Location + (int2)math.round(from * 24f);
             if (!Nav.TryStandNear(ref reader, edge, gate.y, 12, out int3 at) && !Nav.TryStandNear(ref reader, gate.xz, gate.y, 12, out at)) return false;
             for (int i = 0; i < r.Orcs; i++)
             {
-                Entity o = raids.Spawn(at, RaiderKind.Raider);
+                Entity o = raids.Spawn(at, RaiderKind.Raider, r.CampId);
                 em.AddComponentData(o, new TownRaider { Town = r.Town });
             }
             return true;
@@ -297,7 +301,7 @@ namespace Hearth.Village
             Town t = em.GetComponentData<Town>(r.Town);
             TownDiplomacy d = Diplomacy.Of(em, r.Town);
             if (orcsKilled > 0)
-                for (int i = 0; i < orcsKilled; i++) OrcCamps.Fallen(em, RaiderKind.Raider, now);
+                for (int i = 0; i < orcsKilled; i++) OrcCamps.Fallen(em, RaiderKind.Raider, now, r.CampId);
             if (resisted) ColonyLog.Post(em, $"{t.Name} resistiu ao ataque dos orcs.", MessageKind.Trade);
             else
             {
@@ -310,10 +314,10 @@ namespace Hearth.Village
                 d.NoTraderUntil = now + DiplomacyRules.OrcRaidNoTraderDays * WorldTime.DayLength;
                 if (t.Population < DiplomacyRules.RazedBelow) d.RuinUntil = now + DiplomacyRules.RazedDays * WorldTime.DayLength;
                 Diplomacy.Set(em, r.Town, d);
-                if (OrcCamps.Has(em, out Entity colony, out OrcCamp camp))
+                if (OrcCamps.Of(em, r.CampId, out Entity home, out OrcCamp camp))
                 {
                     OrcCamps.AddSupply(ref camp, DiplomacyRules.OrcRaidSupply);
-                    em.SetComponentData(colony, camp);
+                    em.SetComponentData(home, camp);
                 }
                 ColonyLog.Post(em, d.RuinUntil > now ? $"Os orcs arrasaram {t.Name}." : $"Os orcs saquearam {t.Name}.", MessageKind.Danger);
             }

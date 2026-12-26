@@ -26,11 +26,11 @@ namespace Hearth.Voxels.Tests
         internal static Found Camp(TravelWorld w, bool before)
         {
             Entity colony = Colony.Ensure(w.Em);
-            if (w.Em.HasComponent<OrcCamp>(colony)) w.Em.RemoveComponent<OrcCamp>(colony);
+            if ((OrcCamps.FrontEntity(w.Em) != Entity.Null)) OrcCamps.Clear(w.Em);
             w.Raids.SiteAsBefore = before;
-            for (int i = 0; i < 400 && !w.Em.HasComponent<OrcCamp>(colony); i++) w.Raids.Update();
-            Assert.IsTrue(w.Em.HasComponent<OrcCamp>(colony), "um acampamento");
-            OrcCamp camp = w.Em.GetComponentData<OrcCamp>(colony);
+            for (int i = 0; i < 400 && !(OrcCamps.FrontEntity(w.Em) != Entity.Null); i++) w.Raids.Update();
+            Assert.IsTrue((OrcCamps.FrontEntity(w.Em) != Entity.Null), "um acampamento");
+            OrcCamp camp = OrcCamps.FrontCamp(w.Em);
             int3 home = w.Em.GetComponentData<ColonyBanner>(colony).Cell;
             Assert.IsTrue(w.Travel.GroundAt(w.Feet(camp.Location), out int3 from));
             if (!w.Travel.GroundAt(home, out int3 goal)) goal = home;
