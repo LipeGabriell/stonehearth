@@ -44,6 +44,7 @@ namespace Hearth.Voxels.Geo
             else if (r.Near > GeoSense.FallNear) list.Add($"grande queda longe do berço: {r.Near:F1} raios");
             else if (!r.Walk) list.Add("grande queda sem caminho");
             if (r.HomeTables == 0) list.Add("berço sem platô");
+            else if (r.HomeTall == 0) list.Add("berço sem platô de dois andares");
             if (r.Climbed < r.Tables) list.Add($"platôs sem subida: {r.Tables - r.Climbed}");
             if (r.Walked < GeoSense.WalkedLeast) list.Add($"terra sem caminho: {100 - r.Walked}%");
             return list;

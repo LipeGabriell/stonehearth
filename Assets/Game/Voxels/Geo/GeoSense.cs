@@ -283,17 +283,22 @@ namespace Hearth.Voxels.Geo
             public bool Walk;
             /// <summary>Platôs, os que têm subida a pé, os do berço com subida, e o topo do maior (blocos quadrados).</summary>
             public int Tables, Climbed, HomeTables, Top;
+            /// <summary>Platôs de dois andares perto do berço, com subida a pé até o segundo.</summary>
+            public int HomeTall;
             /// <summary>A parte da terra a que se chega a pé (%).</summary>
             public int Walked;
 
             public override string ToString() =>
-                $"{Falls} quedas (a {Near:F1} raios, {Drop} de altura, {Width} de largura{(Walk ? "" : ", sem caminho")}), {Climbed} de {Tables} platôs com subida ({HomeTables} no berço, topo de até {Top}), a pé {Walked}% da terra";
+                $"{Falls} quedas (a {Near:F1} raios, {Drop} de altura, {Width} de largura{(Walk ? "" : ", sem caminho")}), {Climbed} de {Tables} platôs com subida ({HomeTables} no berço, {HomeTall} de dois andares, topo de até {Top}), a pé {Walked}% da terra";
         }
 
         public const int FallDrop = 10, FallWidth = 5;
         /// <summary>A grande queda fica no máximo a tantos raios do meio do berço; e a parte da terra (%) a que se chega a pé.</summary>
         public const float FallNear = 1.8f;
         public const int WalkedLeast = 90;
+
+        /// <summary>Quem quer ver platô por platô (bancada).</summary>
+        public static System.Action<string> Note;
 
         public static Relief Measure(GeoWorld w, in GeoBlocks b)
         {
@@ -333,7 +338,7 @@ namespace Hearth.Voxels.Geo
                     if (far < r.Near) { r.Near = far; r.Drop = drop; r.Width = width; r.Walk = walk; }
                 }
                 r.Tables++;
-                int up = 0;
+                int up = 0, high = 0;
                 int2 at = (int2)table.At;
                 int reach = (int)(math.cmax(table.Radii) * 1.3f);
                 for (int z = -reach; z <= reach; z++)
@@ -342,12 +347,15 @@ namespace Hearth.Voxels.Geo
                     int2 p = at + new int2(x, z);
                     if (math.any(p < 0) || math.any(p >= b.Side)) continue;
                     int i = b.Index(p);
+                    if (seen[i] != 0 && table.Extra > 0 && b.Ground[i] == WorldMap.SeaLevel + table.Top + table.Extra) high++;
                     if (seen[i] != 0 && b.Ground[i] == WorldMap.SeaLevel + table.Top && table.Depth(w.Plan, (float2)p + 0.5f) > 0f) up++;
                 }
-                if (up < 400) continue;
+                Note?.Invoke($"{table.Kind} a {far:F1} raios {table.Radii} +{table.Extra}: {up} em cima, {high} no segundo");
+                if (up < 400 || (table.Extra > 0 && high < 200)) continue;
                 r.Climbed++;
                 r.Top = math.max(r.Top, up);
-                if (far < 1.3f && table.Kind == GeoTable.Green) r.HomeTables++;
+                if (far < 1.4f && table.Kind == GeoTable.Green) r.HomeTables++;
+                if (far < 1.65f && table.Extra > 0) r.HomeTall++;
             }
             seen.Dispose();
             return r;

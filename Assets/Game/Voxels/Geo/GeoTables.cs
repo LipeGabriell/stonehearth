@@ -20,6 +20,9 @@ namespace Hearth.Voxels.Geo
         public int Top, Foot;
         /// <summary>As direções das subidas, a partir do meio (zero: não há).</summary>
         public float2 RampA, RampB;
+        /// <summary>O segundo andar: quanto ele sobe acima do topo (0: não há), e a direção da subida até ele.</summary>
+        public int Extra;
+        public float2 RampUp;
         /// <summary>A última célula do rio em cima dele.</summary>
         public int Mouth;
         /// <summary>Onde a água cai, e para onde ela segue.</summary>
@@ -45,6 +48,27 @@ namespace Hearth.Voxels.Geo
             float2 q = math.abs(d) / radii;
             float s = math.pow(math.pow(q.x, power) + math.pow(q.y, power), 1f / power);
             return s < 1e-3f ? math.cmin(radii) : (1f - s) * math.length(d) / s;
+        }
+
+        /// <summary>Quantos blocos o ponto está para dentro da borda do segundo andar. Do lado da subida sobra uma varanda larga;
+        /// do outro, os dois paredões ficam quase juntos e se veem de longe.</summary>
+        public float Upper(float2 p, float depth)
+        {
+            if (Extra == 0) return -100f;
+            float2 d = p - At;
+            float lean = math.dot(math.normalizesafe(d), RampUp);
+            return depth - math.max(5f, math.cmin(Radii) * (0.32f + 0.3f * lean));
+        }
+
+        /// <summary>O chão em cima do platô: o topo, a subida ou o segundo andar.</summary>
+        public int Floor(float2 p, float depth)
+        {
+            if (Extra == 0) return Top;
+            float up = Upper(p, depth);
+            if (up > 0f) return Top + Extra;
+            float2 d = p - At;
+            bool on = math.dot(d, RampUp) > 0f && math.abs(d.x * RampUp.y - d.y * RampUp.x) < RampHalf;
+            return on ? math.max(Top, Top + Extra - 2 * ((int)math.floor(-up / RampTread) + 1)) : Top;
         }
 
         /// <summary>Metade da largura de uma subida, e o fundo de cada degrau de dois blocos.</summary>
@@ -108,9 +132,13 @@ namespace Hearth.Voxels.Geo
             Fall(up, false, 460f, 14, 1f, 99f);
 
             float scale = Plan.Side <= 1536f ? 0f : Plan.Side <= 2304f ? 1f : 2f;
-            Place(ref random, GeoTable.Green, 1 + (int)math.min(1f, scale), true);
-            Place(ref random, GeoTable.Green, 4 + (int)(scale * 4f), false);
-            Place(ref random, GeoTable.Desert, 3 + (int)(scale * 2f), false);
+            // Perto do miolo, um ou dois de dois andares, com os paredões voltados para a vila; depois os de um.
+            Place(ref random, GeoTable.Green, 1 + (int)math.min(1f, scale), true, true);
+            Place(ref random, GeoTable.Green, 1, true, false);
+            Place(ref random, GeoTable.Green, 2 + (int)(scale * 2f), false, true);
+            Place(ref random, GeoTable.Green, 3 + (int)(scale * 3f), false, false);
+            Place(ref random, GeoTable.Desert, 1 + (int)scale, false, true);
+            Place(ref random, GeoTable.Desert, 2 + (int)(scale * 1.5f), false, false);
         }
 
         float2 At(int i) => (new float2(i % Size, i / Size) + 0.5f) * Cell;
@@ -192,35 +220,43 @@ namespace Hearth.Voxels.Geo
 
         // ------------------------------------------------------------------ os outros
 
-        void Place(ref Random random, byte kind, int wanted, bool home)
+        void Place(ref Random random, byte kind, int wanted, bool home, bool tall)
         {
             for (int tries = 0; tries < 9000 && wanted > 0; tries++)
             {
                 float2 at = home
-                    ? Plan.Cradle + math.normalizesafe(random.NextFloat2(-1f, 1f), new float2(1f, 0f)) * Plan.CradleRadius * random.NextFloat(0.62f, 1.08f)
+                    ? Plan.Cradle + math.normalizesafe(random.NextFloat2(-1f, 1f), new float2(1f, 0f)) * Plan.CradleRadius * (tall ? random.NextFloat(0.56f, 1.5f) : random.NextFloat(0.62f, 1.08f))
                     : random.NextFloat2(Plan.Side * 0.05f, Plan.Side * 0.95f);
                 bool hot = Plan.Temperature(at) > 0.66f && Plan.Parched(at, RainAt(at)) > 0.4f;
                 if (hot != (kind == GeoTable.Desert) || Plan.Temperature(at) < 0.36f) continue;
                 if (!home && math.distance(at, Plan.Cradle) < Plan.CradleRadius * 1.3f) continue;
                 // Cada tentativa que falha pede um platô um pouco menor.
-                float ease = 1f - 0.5f * math.saturate(tries / 6000f);
-                float big = (home ? random.NextFloat(44f, 62f) : kind == GeoTable.Desert ? random.NextFloat(32f, 74f) : random.NextFloat(48f, 100f)) * ease;
+                float ease = 1f - (tall ? 0.36f : 0.5f) * math.saturate(tries / 6000f);
+                float big = (home ? random.NextFloat(44f, 62f) : kind == GeoTable.Desert ? random.NextFloat(32f, 74f) : random.NextFloat(48f, 100f)) * ease * (tall ? home ? 1.2f : 1.15f : 1f);
                 float turn = random.NextFloat(0f, math.PI);
                 var t = new GeoTable
                 {
                     Kind = kind, At = at, Way = new float2(math.cos(turn), math.sin(turn)), Radii = new float2(big * random.NextFloat(1.2f, 1.75f), big), Mouth = -1, Salt = random.NextFloat(0f, 40f),
                 };
-                if (!Ground(t, out float low, out float high) || high - low > (kind == GeoTable.Desert ? 14f : 10f)) continue;
+                if (!Ground(t, home && tall ? 0.7f : 0.22f, out float low, out float high) || high - low > (kind == GeoTable.Desert || (home && tall) ? 15f : 10f)) continue;
                 int rise = kind == GeoTable.Desert ? random.NextInt(12, 23) : home ? random.NextInt(8, 13) : random.NextInt(9, 19);
                 t.Top = (int)math.round(math.lerp(low, high, 0.6f)) + rise;
                 t.Foot = (int)low;
+                if (tall)
+                {
+                    t.Extra = kind == GeoTable.Desert ? random.NextInt(9, 14) : random.NextInt(8, 12);
+                    // A subida para o segundo andar fica do lado de lá: quem está na vila vê os paredões.
+                    float2 away = math.normalizesafe(at - Plan.Cradle, t.Way);
+                    float sway = random.NextFloat(-0.5f, 0.5f);
+                    t.RampUp = new float2(away.x * math.cos(sway) - away.y * math.sin(sway), away.x * math.sin(sway) + away.y * math.cos(sway));
+                }
                 Raise(ref t, default, -1);
                 wanted--;
             }
         }
 
-        /// <summary>O chão de um platô: em terra, sem rio, longe do vulcão, do marco e dos outros.</summary>
-        bool Ground(in GeoTable t, out float low, out float high)
+        /// <summary>O chão de um platô: em terra, sem rio (um riacho até tanto da vazão de um rio contorna o platô depois), longe do vulcão, do marco e dos outros.</summary>
+        bool Ground(in GeoTable t, float stream, out float low, out float high)
         {
             low = float.MaxValue;
             high = 0f;
@@ -231,7 +267,7 @@ namespace Hearth.Voxels.Geo
                 float2 k = new float2(s, e) / 5f;
                 if (math.lengthsq(k) > 1.25f) continue;
                 float2 p = t.At + (t.Way * k.x * t.Radii.x + across * k.y * t.Radii.y) * 1.16f;
-                if (!Free(p, 24f) || FlowAt(p) > Channel * 0.22f) return false;
+                if (!Free(p, 24f) || FlowAt(p) > Channel * stream) return false;
                 if (math.distance(p, Plan.Cradle) < Plan.CradleRadius * 0.46f) return false;
                 float h = Read(p);
                 low = math.min(low, h);
@@ -287,7 +323,7 @@ namespace Hearth.Voxels.Geo
                 if (depth <= 0f || Table[i] != id) continue;
                 Basin[i] = 0;
                 // O topo pende um nada para um lado: a chuva escorre dele, sem poça.
-                Height[i] = math.max(Height[i], t.Top + 0.35f + 0.1f * math.dot(p - t.At, t.Way) / t.Radii.x * -1f);
+                Height[i] = math.max(Height[i], t.Top + (t.Upper(p, depth) > 0f ? t.Extra : 0) + 0.35f + 0.1f * math.dot(p - t.At, t.Way) / t.Radii.x * -1f);
             }
             if (t.Kind == GeoTable.Falls)
             {

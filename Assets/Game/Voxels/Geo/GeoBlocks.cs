@@ -483,7 +483,7 @@ namespace Hearth.Voxels.Geo
                 bool sand = biome == GeoBiome.Desert && place == GeoPlace.None;
                 ground = Sea + (cone ? (int)math.floor(h) : GeoTerraces.Ground(rough, slope, Plan.Noise(p, 46f, 1, 95f) > StairFrom));
                 bool ramp = false;
-                if (inside > 0f) ground = math.max(ground, Sea + table.Top);
+                if (inside > 0f) ground = math.max(ground, Sea + table.Floor(p, inside));
                 else if (own >= 0)
                 {
                     int step = Sea + table.Ramp(p, inside);

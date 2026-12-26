@@ -213,6 +213,18 @@ namespace Hearth.Voxels.Tests
             Nearest("10-borda-pantano", (x, z) => Edge(x, z, c => c.Swamp != 0, c => c.Swamp == 0 && !c.HasWater), 30f, 100f, (x, z) => Toward(x, z, c => c.Swamp != 0));
             Nearest("11-borda-floresta", (x, z) => Edge(x, z, c => c.Mossy, c => !c.Mossy && !c.HasWater), 30f, 110f, (x, z) => Toward(x, z, c => c.Mossy));
             Nearest("12-vulcao", (x, z) => Edge(x, z, c => c.Volcano == VolcanoShape.Ring, c => c.Volcano == 0 && !c.HasWater), 16f, 190f, (x, z) => Toward(x, z, c => c.Volcano >= VolcanoShape.Cone));
+            if (ctx.Map.Blocks.Made && Geo.GeoBridge.LastTables != null)
+            {
+                // Os platôs de dois andares perto do miolo, vistos do lado da vila.
+                spots.RemoveAll(q => q.Name == "13-plato");
+                int tall = 0;
+                foreach (Geo.GeoTable t in Geo.GeoBridge.LastTables)
+                {
+                    if (t.Extra == 0 || t.Kind != Geo.GeoTable.Green || tall == 2 || math.distance(t.At, home) > cradle.Radius * 1.7f) continue;
+                    float2 look = math.normalizesafe(t.At - home);
+                    spots.Add(new Spot { Name = tall++ == 0 ? "13-plato" : "23-plato", At = t.At - look * math.cmin(t.Radii) * 1.1f, Yaw = math.degrees(math.atan2(look.x, look.y)), Pitch = 16f, Distance = 95f });
+                }
+            }
             // O que cada lugar tem dentro.
             WorldMap map = ctx.Map;
             void From(string name, float2 at, float2 look, float pitch, float distance) =>

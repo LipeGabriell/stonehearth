@@ -1,14 +1,18 @@
 # Testes de regressao em copia isolada. Pode rodar com o projeto aberto no editor.
 [CmdletBinding()]
 param(
-    [ValidateSet('construcao','interface','hud','desempenho','h2','arte','nevoa','mundo','medidas','vulcao','rota','eventos','fogueira','fogueira-telas','mascote','mascote-telas','bancada','cena','tudo')]
+    [ValidateSet('construcao','interface','hud','desempenho','h2','arte','nevoa','mundo','medidas','vulcao','rota','eventos','fogueira','fogueira-telas','mascote','mascote-telas','bancada','combate','cena','defeitos','tudo')]
     [string]$Grupo = 'construcao',
     # Grupo cena: nome em Tools/cenas (sem .cena), caminho de um .cena, lista separada por virgula, ou 'todas'.
     [string]$Cena = 'todas',
     # Grupo cena: para onde copiar capturas e despejos (padrao: Captures/cenas na worktree deste script).
     [string]$Saida = '',
-    # So no h2: 1, 2 ou 3 roda um terco (uns 26 minutos cada, em vez de 80); as tres juntas sao o h2 inteiro.
-    [ValidateRange(0,3)][int]$Parte = 0,
+    # So no h2: de 1 a 4 roda um quarto (de 16 a 22 minutos cada, em vez de 80); as quatro juntas sao o h2 inteiro.
+    [ValidateRange(0,4)][int]$Parte = 0,
+    # Testes avulsos no lugar dos do grupo: 'CartTests;VillagerTests.Wolf' (o grupo ainda diz o modo).
+    [string]$Filtro = '',
+    # Apaga o que a vaga ja tinha importado e comeca do zero (uns 14 minutos a mais). Uma rodada por entrega.
+    [switch]$Limpa,
     [switch]$Listar
 )
 $ErrorActionPreference = 'Stop'
@@ -18,6 +22,9 @@ $Editor = Join-Path $env:ProgramFiles "Unity\Hub\Editor\$Version\Editor\Unity.ex
 $Cases = switch ($Grupo) {
     'construcao' {
         'ConstructionAndMechanicsTests'
+        # Acesso: nada com custo fica sem botão.
+        'PlaceCatalogTests'
+        'VillagerTests.Access_'
         'VillagerTests.ManualHouse'
         'VillagerTests.StartingGrain'
         'VillagerTests.Villagers_BuildAHouse'
@@ -41,10 +48,35 @@ $Cases = switch ($Grupo) {
     }
     # Bancada de depuracao: os comandos (ajuda, sem excecao, chave desligada, marca no save).
     'bancada' { 'DebugBenchTests' }
+    # O que as cenas mostraram (specs/CENAS-relatorio.md): a rodada curta dos consertos.
+    'defeitos' {
+        'VillagerTests.Cenas_'
+        'VillagerTests.Assault_'
+        'VillagerTests.WithoutGuards'
+        'VillagerTests.TwoGuards'
+        'VillagerTests.AnOrc'
+        'CartHallTests'
+        'TravelTests'
+        'OutpostRaidTests'
+        'WorldEventTests'
+        'DebugBenchTests'
+    }
+    # BASE-5: o combate por fichas. A regua (contas antigas, cenas de ouro), as fichas, a conta unica, os golpes.
+    'combate' {
+        'FichasTests'
+        'CombatMathTests'
+        'CombateTests'
+        'CombateBancadaTests'
+        'CombatePerformanceTests'
+        'LegacyCombatTests'
+        'OuroDeCombateTests'
+        'LutaDeHojePerformanceTests'
+    }
     # Cenas roteirizadas da bancada (Tools/cenas/LEIA-ME.md): capturas e despejos para olhar.
     'cena' { 'SceneScriptRunner' }
     # H4-6: só o que a lava, o vulcão, o dragão e o Mago tocam (a rodada curta; o h2 inteiro os inclui).
     'vulcao' {
+        'PlaceCatalogTests'
         'WaterSimulationTests'
         'SeaTests'
         'LavaTests'
@@ -146,6 +178,8 @@ $Cases = switch ($Grupo) {
         'SettlementTests'
         'OutpostLifeTests'
         'VillagerTests.Assault_'
+        # O que a bancada de cenas mostrou: escada dentro da área da vila, cada um na sua célula, o leitor do mundo.
+        'VillagerTests.Cenas_'
         'OrcCampTests'
         'LivesTests'
         'OrcPatrolTests'
@@ -193,16 +227,26 @@ $Cases = switch ($Grupo) {
         'OficiosTests'
         # H4-7: eventos mundiais (erupção, surto e semente, dragão errante, migração, meteoros, astrolábio, save em cada fase).
         'WorldEventTests'
+        # Acesso: toda peça e todo bloco com custo num menu; aço negro, flecha, cinza e madeira ancestral com efeito.
+        'PlaceCatalogTests'
+        'VillagerTests.Access_'
+        # 22/12: nenhuma construcao deixa a vila fora de alcance (muros, fossos, pilar, enterrado, pecas).
+        'SiegeTests'
         # EXTRA-10: a fogueira em níveis, as alianças e o troféu da galhada branca.
         'VillageFireTests'
+        # BASE-6, seção 6: os erros de conteúdo e as varreduras (pensamentos, itens, lava, roupa, texto usado como regra).
+        'ErrosDeConteudoTests'
+        'ErrosDeConteudoRegrasTests'
     }
     # Interface: a rodada curta do HUD B (estandartes, tecido, alertas) e do menu de Ofícios.
     'hud' {
         'GameDemoCapture.HudB'
+        'GameDemoCapture.AvisosInteiros'
         'GameDemoCapture.TradesMenu'
     }
     'interface' {
         'GameDemoCapture.BuildMenu'
+        'GameDemoCapture.PlaceMenu'
         'GameDemoCapture.NeighborsMap'
         'GameDemoCapture.DefenseMenu'
         'GameDemoCapture.MainMenu_AndChoosingTheSettlers'
@@ -216,6 +260,8 @@ $Cases = switch ($Grupo) {
         'GameDemoCapture.CampSheet'
         'GameDemoCapture.BannerLands'
         'GameDemoCapture.StuckPanel'
+        # O que a bancada de cenas mostrou: cartões inteiros, o canto do tempo em dia, a carroça sem rampa.
+        'GameDemoCapture.AvisosInteiros'
         # Tetos altos: 100 na lista de Moradores e uma cidade de 40.
         'GameDemoCapture.CemMoradores'
         # Interface lote 1: HUD B e o menu de tecido (pranchas hud e oficios-menu).
@@ -225,10 +271,15 @@ $Cases = switch ($Grupo) {
         'VelocidadeTests'
         # EXTRA-2: a ficha do caminho (prancha Caminho-B).
         'GameDemoCapture.RouteSheet'
+        # F-016: a ruina com o que sobrou, Buscar ou Ignorar.
+        'GameDemoCapture.RuinChoiceWindow'
         # EXTRA-10: a ficha da fogueira e os quatro níveis no mundo.
         'GameDemoCapture.FireSheetAndLevels'
         # Lacunas (specs/LACUNAS.md): o Reinado na ficha e o F3 fora do HUD.
         'GameDemoCapture.Lacunas_'
+        # BASE-6, seção 6: armazém, estoque da Cidade, ficha de doente, avisos, lampião de cristal.
+        'ErrosDeConteudoTelas'
+        'ErrosDeConteudoLuzTests'
     }
     'desempenho' {
         'GameScenarioTests.TwelveVillagers_StayWithinTheFrameBudget'
@@ -261,24 +312,69 @@ $Cases = switch ($Grupo) {
 if ($Parte -gt 0) {
     if ($Grupo -ne 'h2') { throw 'A parte so vale para o grupo h2.' }
     # As classes mais demoradas, repartidas pelo tempo medido em 25/12. O que nao estiver nas duas
-    # primeiras listas vai na terceira: um teste novo nunca fica de fora.
+    # listas do 1, do 2 e do 4 vai na terceira: um teste novo nunca fica de fora.
     $Um = 'DiplomacyTests','AmbushTests','OrcPatrolTests','SettlementTests'
     $Dois = 'CityTests','OutpostRaidTests','CartTests','MilitiaEngineerExpeditionTests','StreamAnchorTests'
-    $Falta = @($Um + $Dois | Where-Object { $Cases -notcontains $_ })
+    $Quatro = 'RouteTests','OutpostLifeTests','PetTravelTests'
+    $Falta = @($Um + $Dois + $Quatro | Where-Object { $Cases -notcontains $_ })
     if ($Falta.Count -gt 0) { throw "Fora do h2: $($Falta -join ', ')" }
-    $Cases = switch ($Parte) { 1 { $Um } 2 { $Dois } 3 { $Cases | Where-Object { $_ -notin $Um -and $_ -notin $Dois } } }
+    $Cases = switch ($Parte) { 1 { $Um } 2 { $Dois } 4 { $Quatro } 3 { $Cases | Where-Object { $_ -notin $Um -and $_ -notin $Dois -and $_ -notin $Quatro } } }
 }
+if ($Filtro) { $Cases = $Filtro.Split(';,') | ForEach-Object { $_.Trim() } | Where-Object { $_ } }
 $Tests = $Cases | ForEach-Object { if ($_) { "Hearth.Voxels.Tests.$_" } else { "Hearth.Voxels.Tests" } }
 if ($Listar) { $Tests; return }
 if (!(Test-Path -LiteralPath $Editor)) { throw "Unity $Version ausente em $Editor" }
 
-# Uma pasta nova por rodada evita misturar arquivos de outra branch ou tocar no editor.
+# O log, o resultado e as capturas de cada rodada ficam numa pasta so dela. O projeto roda numa VAGA:
+# uma copia que guarda o que o Unity ja importou e compilou (Library). Antes cada rodada importava
+# tudo do zero, uns 14 minutos, metade do tempo de teste do dia (medido em 26/12). Assets, Packages e
+# ProjectSettings ficam iguais aos desta pasta a cada rodada, entao nada de outro ramo sobra.
 $Copy = Join-Path ([IO.Path]::GetTempPath()) ("Aconchego-" + [guid]::NewGuid().ToString('N'))
 New-Item -Path $Copy -ItemType Directory | Out-Null
 Write-Host "Projeto, log e resultados em $Copy"
+$Vagas = Join-Path ([IO.Path]::GetTempPath()) 'aconchego-vagas'
+function Tranca([string]$Dir) {
+    New-Item -Path $Dir -ItemType Directory -Force | Out-Null
+    try { $t = [IO.File]::Open((Join-Path $Dir 'vaga.lock'), 'OpenOrCreate', 'ReadWrite', 'None') } catch { return $null }
+    # O script pode ter morrido e deixado o Unity dele aberto: a vaga continua ocupada.
+    if (Get-CimInstance Win32_Process -Filter "Name='Unity.exe'" | Where-Object { $_.CommandLine -like "*$Dir\projeto*" }) { $t.Dispose(); return $null }
+    return $t
+}
+function Vaga {
+    $todas = 1..6 | ForEach-Object { Join-Path $Vagas "vaga-$_" }
+    # Primeiro as que ja tem tudo importado; depois as vazias.
+    $ordem = @($todas | Where-Object { Test-Path (Join-Path $_ 'pronta.txt') }) + @($todas | Where-Object { -not (Test-Path (Join-Path $_ 'pronta.txt')) })
+    foreach ($d in $ordem) { $t = Tranca $d; if ($t) { return @{ Dir = $d; Tranca = $t } } }
+    return $null
+}
+$Vaga = Vaga
+while (-not $Vaga) { Start-Sleep 10; $Vaga = Vaga }
+$Projeto = Join-Path $Vaga.Dir 'projeto'
+$Pronta = Join-Path $Vaga.Dir 'pronta.txt'
+New-Item -Path $Projeto -ItemType Directory -Force | Out-Null
+function Zerar { foreach ($d in 'Library') { $p = Join-Path $Projeto $d; if (Test-Path -LiteralPath $p) { Remove-Item -LiteralPath $p -Recurse -Force -Confirm:$false } }; Remove-Item -LiteralPath $Pronta -Force -Confirm:$false -ErrorAction SilentlyContinue }
+if ($Limpa -or -not (Test-Path -LiteralPath $Pronta)) { Zerar }
+if (-not $Limpa -and -not (Test-Path -LiteralPath $Pronta)) {
+    # Vaga nova: copia a Library de outra vaga pronta e parada, se houver.
+    foreach ($n in 1..6) {
+        $Outra = Join-Path $Vagas "vaga-$n"
+        if ($Outra -eq $Vaga.Dir -or -not (Test-Path (Join-Path $Outra 'pronta.txt'))) { continue }
+        $T2 = Tranca $Outra
+        if (-not $T2) { continue }
+        try {
+            robocopy (Join-Path $Outra 'projeto\Library') (Join-Path $Projeto 'Library') /E /MT:16 /XF *-lock /NFL /NDL /NJH /NJS /NP | Out-Null
+            if ($LASTEXITCODE -lt 8) { Copy-Item (Join-Path $Outra 'pronta.txt') $Pronta } else { Zerar }
+        } finally { $T2.Dispose() }
+        break
+    }
+}
+$Morna = Test-Path -LiteralPath $Pronta
+Write-Host "$(Split-Path -Leaf $Vaga.Dir), $(if ($Morna) { 'ja importada' } else { 'do zero' })"
+# Sobras de uma rodada anterior que uma copia nova nao teria.
+foreach ($d in 'Temp','obj','Logs','UserSettings','Assets\_Recovery') { $p = Join-Path $Projeto $d; if (Test-Path -LiteralPath $p) { Remove-Item -LiteralPath $p -Recurse -Force -Confirm:$false } }
 foreach ($Folder in 'Assets','Packages','ProjectSettings') {
-    robocopy (Join-Path $Repo $Folder) (Join-Path $Copy $Folder) /E /XJ /NFL /NDL /NJH /NJS /NP /XD _Recovery | Out-Null
-    if ($LASTEXITCODE -ge 8) { throw "Erro ao copiar $Folder" }
+    robocopy (Join-Path $Repo $Folder) (Join-Path $Projeto $Folder) /MIR /XJ /MT:8 /NFL /NDL /NJH /NJS /NP /XD _Recovery | Out-Null
+    if ($LASTEXITCODE -ge 8) { $Vaga.Tranca.Dispose(); throw "Erro ao copiar $Folder" }
 }
 $Mode = if ($Grupo -in 'interface','hud','arte','nevoa','fogueira-telas','mascote-telas','cena') { 'PlayMode' } else { 'EditMode' }
 $PriorScene = $env:HEARTH_SCENE
@@ -286,7 +382,7 @@ if ($Grupo -eq 'cena') {
     # Os roteiros vao junto na copia (ela so leva Assets, Packages e ProjectSettings).
     $SceneDir = Join-Path $Repo 'Tools\cenas'
     $Files = if ($Cena -eq 'todas') { Get-ChildItem -LiteralPath $SceneDir -Filter '*.cena' | Sort-Object Name | ForEach-Object { $_.FullName } }
-        else { $Cena.Split(',') | ForEach-Object { $n = $_.Trim(); if (Test-Path -LiteralPath $n) { (Resolve-Path -LiteralPath $n).Path } else { Join-Path $SceneDir ($n -replace '\.cena$','') + '.cena' } } }
+        else { $Cena.Split(',') | ForEach-Object { $n = $_.Trim(); if (Test-Path -LiteralPath $n) { (Resolve-Path -LiteralPath $n).Path } else { Join-Path $SceneDir (($n -replace '\.cena$','') + '.cena') } } }
     $Copied = @()
     New-Item -Path (Join-Path $Copy 'Cenas') -ItemType Directory | Out-Null
     foreach ($F in $Files) {
@@ -305,7 +401,7 @@ $PriorCapture = $env:HEARTH_CAPTURE_DIR
 try {
     $env:HEARTH_CAPTURE_DIR = Join-Path $Copy 'Capturas'
     New-Item -Path $env:HEARTH_CAPTURE_DIR -ItemType Directory | Out-Null
-    $Options = @('-batchmode', $Video, '-projectPath', ('"{0}"' -f $Copy), '-runTests', '-testPlatform', $Mode,
+    $Options = @('-batchmode', $Video, '-projectPath', ('"{0}"' -f $Projeto), '-runTests', '-testPlatform', $Mode,
         '-testFilter', ($Tests -join ';'), '-testResults', ('"{0}"' -f $Result), '-logFile', ('"{0}"' -f $Log))
     # Sem -Wait: ele espera a arvore inteira de processos, e o cliente de licenca do Unity e
     # compartilhado entre instancias. Com outra rodada aberta, o script ficava preso ate ela acabar.
@@ -322,8 +418,14 @@ try {
             if ($Agora -gt $Cpu + 1.0 -or $Log1 -ne $Tamanho) { $Visto = Get-Date; $Cpu = $Agora; $Tamanho = $Log1 }
             elseif (((Get-Date) - $Visto).TotalMinutes -ge 12) { $Travou = $true; Stop-Process -Id $Process.Id -Force -Confirm:$false; $Process.WaitForExit(); break }
         }
-        if (-not $Travou) { break }
-        Write-Host "O Unity travou sem usar o processador (tentativa $Tentativa)."
+        if ($Travou) { Write-Host "O Unity travou sem usar o processador (tentativa $Tentativa)."; continue }
+        # Sem resultado numa vaga ja importada, e sem erro de C#: pode ser a Library. Mais uma vez, do zero.
+        if (-not (Test-Path -LiteralPath $Result) -and $Morna -and $Tentativa -eq 1 -and -not (Select-String -LiteralPath $Log -Pattern 'error CS' -SimpleMatch -Quiet)) {
+            Write-Host 'Sem resultado na vaga ja importada: repetindo do zero.'
+            Copy-Item -LiteralPath $Log -Destination (Join-Path $Copy 'unity-1.log') -ErrorAction SilentlyContinue
+            Zerar; $Morna = $false; continue
+        }
+        break
     }
 } finally {
     $env:HEARTH_CAPTURE_DIR = $PriorCapture
@@ -336,11 +438,9 @@ try {
         Copy-Item -LiteralPath $Log -Destination (Join-Path $Durable 'unity.log') -ErrorAction SilentlyContinue
         Write-Host "Capturas e despejos em $Durable"
     }
-    # A copia do projeto pesa cerca de 1 GB por rodada e ja encheu o disco: ficam so o log, o resultado e as capturas.
-    foreach ($Heavy in 'Library','Assets','Packages','ProjectSettings','Temp','obj','Logs','UserSettings') {
-        $Path = Join-Path $Copy $Heavy
-        if (Test-Path -LiteralPath $Path) { Remove-Item -LiteralPath $Path -Recurse -Force -Confirm:$false -ErrorAction SilentlyContinue }
-    }
+    # So a vaga que chegou a rodar os testes serve de base para as proximas.
+    if (Test-Path -LiteralPath $Result) { Get-Date -Format s | Out-File -LiteralPath $Pronta -Encoding ascii }
+    $Vaga.Tranca.Dispose()
 }
 if (!(Test-Path -LiteralPath $Result)) { throw "O Unity nao concluiu os testes. Consulte $Log" }
 [xml]$Report = Get-Content -LiteralPath $Result -Raw

@@ -18,6 +18,7 @@ namespace Hearth.Voxels.Geo
         {
             using GeoWorld w = GeoDraft.Make(seed, map.Size.x * WorldMap.CellSize, allocator, out map.Blocks, out List<string> missing, out int tries, first);
             lacks = missing.Count;
+            LastTables = w.Tables.ToArray();
             // A planta, as estradas até as vilas e as trilhas que faltam até os lugares.
             List<PlanPlace> places;
             using (NativeArray<byte> seen = Walk(map.Blocks, w.Plan.Cradle))
@@ -51,6 +52,9 @@ namespace Hearth.Voxels.Geo
             map.GeoPlan = w.Plan;
             return tries;
         }
+
+        /// <summary>Os platôs do último mundo feito (para os testes e as capturas).</summary>
+        public static GeoTable[] LastTables;
 
         /// <summary>1 em cada coluna a que se chega a pé do berço.</summary>
         public static NativeArray<byte> Walk(in GeoBlocks blocks, float2 from)
