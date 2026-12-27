@@ -493,7 +493,7 @@ namespace Hearth.Village
             if (takerNear)
             {
                 using var vq = em.CreateEntityQuery(ComponentType.ReadOnly<Villager>(), ComponentType.ReadOnly<VillagerBody>(),
-                    ComponentType.Exclude<KnockedOut>(), ComponentType.Exclude<Captive>(), ComponentType.Exclude<Away>(), ComponentType.Exclude<Travelling>());
+                    ComponentType.Exclude<KnockedOut>(), ComponentType.Exclude<Captive>(), ComponentType.Exclude<Travelling>());
                 using var people = vq.ToEntityArray(Allocator.Temp);
                 foreach (Entity v in people)
                 {

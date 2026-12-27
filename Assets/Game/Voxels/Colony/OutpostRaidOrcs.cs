@@ -245,7 +245,7 @@ namespace Hearth.Village
             EntityManager em = EntityManager;
             VoxelReader world = VoxelReader.Create(em);
             using var q = em.CreateEntityQuery(ComponentType.ReadOnly<Villager>(), ComponentType.ReadOnly<VillagerBody>(),
-                ComponentType.Exclude<Travelling>(), ComponentType.Exclude<KnockedOut>(), ComponentType.Exclude<Captive>(), ComponentType.Exclude<Away>());
+                ComponentType.Exclude<Travelling>(), ComponentType.Exclude<KnockedOut>(), ComponentType.Exclude<Captive>());
             using var all = q.ToEntityArray(Allocator.Temp);
             foreach (Entity v in all)
             {

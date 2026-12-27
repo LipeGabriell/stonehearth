@@ -351,7 +351,7 @@ namespace Hearth.Village
         /// <summary>Quem leva este animal ainda o está levando (a ordem de pé, e ele na vila).</summary>
         public static bool StillLeading(EntityManager em, Entity by, Entity animal) =>
             em.Exists(by) && em.HasComponent<TieOrder>(by) && em.GetComponentData<TieOrder>(by).Animal == animal
-            && !em.HasComponent<Captive>(by) && !em.HasComponent<Away>(by) && !em.HasComponent<Travelling>(by);
+            && !em.HasComponent<Captive>(by) && !em.HasComponent<Travelling>(by);
 
         /// <summary>Alguém já está levando um animal a este poste.</summary>
         public static bool BeingLed(EntityManager em, Entity post)
@@ -498,7 +498,7 @@ namespace Hearth.Village
             int n = 0;
             foreach (Entity v in all)
             {
-                if (em.HasComponent<Travelling>(v) || em.HasComponent<Away>(v)) continue;
+                if (em.HasComponent<Travelling>(v)) continue;
                 int3 feet = em.GetComponentData<VillagerBody>(v).Feet;
                 bool inNest = site.Has ? VolcanoShape.InNest(site, feet) : math.distance((float3)feet, (float3)d.Nest) <= VolcanoRules.NestRadius && math.abs(feet.y - d.Nest.y) <= VolcanoRules.NestHeight;
                 bool inCrater = site.Has && VolcanoShape.InCrater(site, feet);

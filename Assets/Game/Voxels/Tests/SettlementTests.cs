@@ -270,5 +270,101 @@ namespace Hearth.Voxels.Tests
             Assert.IsTrue(stuck.Lines.Exists(l => l.Key == beds.Key), "still without beds");
             Assert.IsFalse(stuck.IsSilenced(beds.Key), "and back after 3 days");
         }
+
+        // ------------------------------------------------------------------ lote 6 das lacunas
+
+        /// <summary>M-007: a ordem direta sobre algo de outro lugar é recusada com o motivo (cama, máquina, andar
+        /// até a área dele); sobre um posto tomado, diz para retomar. O campo aberto não é de ninguém.</summary>
+        [Test]
+        public void ADirectOrder_AboutSomethingOfAnotherPlace_IsRefusedWithTheReason()
+        {
+            TwoSettlements();
+            Entity local = _w.Villager(_w.Banner + new int3(1, 0, -2), Profession.Guard), far = Resident(AtPost(0, 2), Profession.Guard);
+            int localId = Em.GetComponentData<Villager>(local).Id, farId = Em.GetComponentData<Villager>(far).Id;
+            Assert.AreEqual(PlaceError.None, MechanicsApi.TryPlace(Em, PartKind.Bed, _w.Banner + new int3(3, 0, -8), 0, out Entity home, built: true, check: false));
+            Assert.AreEqual(PlaceError.None, MechanicsApi.TryPlace(Em, PartKind.Bed, AtPost(3, 6), 0, out Entity away, built: true, check: false));
+            Assert.IsTrue(DirectOrders.GiveBed(Em, home, localId, out string why), why);
+            Assert.IsFalse(DirectOrders.GiveBed(Em, away, localId, out why));
+            Assert.AreEqual(DirectOrders.Elsewhere, why);
+            Assert.AreEqual(localId, Em.GetComponentData<BedOwner>(home).OwnerId, "a cama que tinha continua dele");
+            Assert.IsTrue(DirectOrders.GiveBed(Em, away, farId, out why), why);
+            Assert.IsTrue(DirectOrders.GiveBed(Em, away, 0, out why), "deixar livre vale sempre");
+
+            Assert.AreEqual(PlaceError.None, MechanicsApi.TryPlace(Em, PartKind.Ballista, AtPost(-3, 14), 0, out Entity ballista, built: true, check: false));
+            SiegeEngines.Toggle(Em, ballista, localId);
+            Assert.AreEqual(0, SiegeEngines.CrewOf(Em, ballista).Shooter, "quem é da vila não entra na equipe do posto");
+            SiegeEngines.Toggle(Em, ballista, farId);
+            Assert.AreEqual(farId, SiegeEngines.CrewOf(Em, ballista).Shooter);
+
+            Assert.AreEqual(DirectOrders.Elsewhere, DirectOrders.Refusal(Em, local, AtPost(0, 5), ground: true));
+            Assert.AreEqual(DirectOrders.Elsewhere, DirectOrders.Refusal(Em, far, _w.Banner, ground: true));
+            Assert.IsNull(DirectOrders.Refusal(Em, far, AtPost(0, 5), ground: true));
+            Assert.IsNull(DirectOrders.Refusal(Em, far, _w.Along(150), ground: true), "o campo aberto não é de ninguém");
+            Settlements.SetTaken(Em, _post, true);
+            StringAssert.StartsWith("os orcs tomaram", DirectOrders.Refusal(Em, local, AtPost(0, 5), ground: true));
+        }
+
+        /// <summary>M-008: o jogador marca o ponto de reunião de um posto; o da vila não muda, e os dois voltam com o save. Num posto tomado, não.</summary>
+        [Test]
+        public void ThePostHasItsOwnRallyPoint_AlsoAfterASave_AndATakenOneHasNone()
+        {
+            TwoSettlements();
+            Entity village = Settlements.Village(Em);
+            Assert.AreEqual(_w.FarFeet, Defense.RallyPoint(Em, _post), "sem marcar, o marco");
+            int3 there = AtPost(2, 9), here = _w.Banner + new int3(4, 0, -4);
+            Assert.IsTrue(Defense.SetRally(Em, there, out Entity place, out string why), why);
+            Assert.AreEqual(_post, place);
+            Assert.AreEqual(there, Defense.RallyPoint(Em, _post));
+            Assert.AreEqual(_w.Banner, Defense.RallyPoint(Em, village), "o da vila continua no estandarte");
+            Assert.IsTrue(Defense.SetRally(Em, here, out place, out why), why);
+            Assert.AreEqual(village, place);
+            Assert.AreEqual(there, Defense.RallyPoint(Em, _post));
+            // Um guarda de lá, em alerta, se reúne nele.
+            Entity guard = Resident(AtPost(0, 2), Profession.Guard);
+            DefenseRules rules = Defense.Rules(Em);
+            rules.Alert = true;
+            Defense.SetRules(Em, rules);
+            for (int i = 0; i < 600 && math.distance(Em.GetComponentData<VillagerBody>(guard).Position.xz, VillagerBody.Centre(there).xz) > 4f; i++) { Fed(guard); _w.Tick(); }
+            Assert.LessOrEqual(math.distance(Em.GetComponentData<VillagerBody>(guard).Position.xz, VillagerBody.Centre(there).xz), 4f, "o guarda foi ao ponto marcado");
+
+            string json = UnityEngine.JsonUtility.ToJson(GameSave.Capture(Em));
+            using (var other = new TravelWorld("SettlementTestsRally"))
+            {
+                GameSave.RestoreColony(other.Em, UnityEngine.JsonUtility.FromJson<GameSave.ColonyDto>(json));
+                Assert.AreEqual(there, Defense.RallyPoint(other.Em, Settlements.Of(other.Em, (float3)AtPost(0, 0))));
+                Assert.AreEqual(here, Defense.RallyPoint(other.Em, Settlements.Village(other.Em)));
+            }
+            Settlements.SetTaken(Em, _post, true);
+            Assert.IsFalse(Defense.SetRally(Em, AtPost(1, 1), out _, out why));
+            StringAssert.StartsWith("os orcs tomaram", why);
+        }
+
+        /// <summary>M-009: a sobra da tora usada numa obra do posto fica no posto (e vai no save); o bicho é do lugar do cercado, onde quer que ande.</summary>
+        [Test]
+        public void MaterialCredit_AndTheHerd_BelongToThePlace()
+        {
+            TwoSettlements();
+            Pile(AtPost(-3, 2), new int2(3, 1), (Item.Log, 10));
+            Entity v = Resident(AtPost(0, 4), Profession.Carpenter);
+            Assert.IsTrue(ConstructionApi.SubmitWall(Em, AtPost(-2, 14), AtPost(2, 14), 1, BlockIds.Planks, out Entity site).Ok);
+            for (int i = 0; i < 3000 && Em.GetComponentData<ConstructionSite>(site).Status != SiteStatus.Complete; i++) { Fed(v); _w.Tick(); }
+            Assert.AreEqual(SiteStatus.Complete, Em.GetComponentData<ConstructionSite>(site).Status);
+            int left = BuildCredit.Of(Em, _post).Get(Item.Log);
+            Assert.Greater(left, 0, "a sobra da tora ficou no posto");
+            Assert.AreEqual(0, BuildCredit.Of(Em).Get(Item.Log), "a vila não ganhou nada");
+
+            Entity pen = Pens.Create(Em, _w.Banner + new int3(-3, 0, -20), new int2(5, 5), AnimalKind.Cattle);
+            Entity ox = Em.CreateEntity(typeof(Animal));
+            Em.SetComponentData(ox, new Animal { Kind = AnimalKind.Cattle, Pen = pen, Use = OxUse.Plough, Position = (float3)AtPost(1, 3) });
+            Assert.IsTrue(Em.GetComponentData<Animal>(ox).IsOx, "um boi crescido");
+            Assert.AreEqual(ox, Ploughing.FreeOx(Em, Settlements.Village(Em)), "da vila, pelo cercado, mesmo andando pelo posto");
+            Assert.AreEqual(Entity.Null, Ploughing.FreeOx(Em, _post));
+
+            string json = UnityEngine.JsonUtility.ToJson(GameSave.Capture(Em));
+            using var other = new TravelWorld("SettlementTestsCredit");
+            GameSave.RestoreColony(other.Em, UnityEngine.JsonUtility.FromJson<GameSave.ColonyDto>(json));
+            Assert.AreEqual(left, BuildCredit.Of(other.Em, Settlements.Of(other.Em, (float3)AtPost(0, 0))).Get(Item.Log));
+            Assert.AreEqual(0, BuildCredit.Of(other.Em).Get(Item.Log));
+        }
     }
 }

@@ -174,7 +174,7 @@ namespace Hearth.Village
             float bestD = float.MaxValue;
             foreach (Entity o in all)
             {
-                if (o == v || IsVisitor(o) || em.HasComponent<KnockedOut>(o) || em.HasComponent<Away>(o) || !Neighbours(v, o)) continue;
+                if (o == v || IsVisitor(o) || em.HasComponent<KnockedOut>(o) || !Neighbours(v, o)) continue;
                 if (em.GetComponentData<VillagerNeeds>(o).Health >= AlchemyRules.WoundedBelow) continue;
                 int3 f = em.GetComponentData<VillagerBody>(o).Feet + new int3(0, 1, 0);
                 if (IsReserved(f, v)) continue;

@@ -15,7 +15,7 @@ namespace Hearth.Village
     public class StockFlowSave
     {
         [Serializable] public class RowDto { public int day, item, cause, into, outOf; }
-        [Serializable] public class PlaceDto { public int settlement; public double since; public List<RowDto> rows = new List<RowDto>(); }
+        [Serializable] public class PlaceDto { public int settlement; public double since; public List<RowDto> rows = new List<RowDto>(); public List<int> lastOut = new List<int>(); }
         [Serializable] public class TimeDto { public string key; public double at; public bool silenced; }
 
         public List<PlaceDto> places = new List<PlaceDto>();
@@ -31,6 +31,8 @@ namespace Hearth.Village
                 var place = new PlaceDto { settlement = i, since = em.GetComponentData<StockLedger>(order[i]).Since };
                 foreach (StockFlow r in em.GetBuffer<StockFlow>(order[i], true))
                     place.rows.Add(new RowDto { day = r.Day, item = (int)r.Item, cause = (int)r.Cause, into = r.In, outOf = r.Out });
+                if (em.HasBuffer<StockLastOut>(order[i])) // item e dia, em pares
+                    foreach (StockLastOut l in em.GetBuffer<StockLastOut>(order[i], true)) { place.lastOut.Add((int)l.Item); place.lastOut.Add(l.Day); }
                 save.places.Add(place);
             }
             Entity colony = Colony.Ensure(em);
@@ -57,6 +59,9 @@ namespace Hearth.Village
                 rows.Clear();
                 foreach (RowDto r in p.rows)
                     rows.Add(new StockFlow { Day = r.day, Item = (Item)r.item, Cause = (FlowCause)r.cause, In = r.into, Out = r.outOf });
+                DynamicBuffer<StockLastOut> last = em.HasBuffer<StockLastOut>(place) ? em.GetBuffer<StockLastOut>(place) : em.AddBuffer<StockLastOut>(place);
+                last.Clear();
+                for (int i = 0; i + 1 < p.lastOut.Count; i += 2) last.Add(new StockLastOut { Item = (Item)p.lastOut[i], Day = p.lastOut[i + 1] });
             }
             if (save.times.Count == 0) return;
             DynamicBuffer<StuckTime> times = em.HasBuffer<StuckTime>(colony) ? em.GetBuffer<StuckTime>(colony) : em.AddBuffer<StuckTime>(colony);

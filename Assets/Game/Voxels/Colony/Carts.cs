@@ -334,7 +334,7 @@ namespace Hearth.Village
         public static bool CanDrive(EntityManager em, Entity v)
         {
             if (!em.Exists(v) || !em.HasComponent<Villager>(v) || !em.HasComponent<VillagerBody>(v)) return false;
-            if (em.HasComponent<Away>(v) || em.HasComponent<Captive>(v) || em.HasComponent<KnockedOut>(v) || em.HasComponent<Child>(v)
+            if (em.HasComponent<Captive>(v) || em.HasComponent<KnockedOut>(v) || em.HasComponent<Child>(v)
                 || em.HasComponent<OnJourney>(v) || em.HasComponent<Travelling>(v)) return false;
             Villager who = em.GetComponentData<Villager>(v);
             return !who.IsTrader && !who.Retired && who.Id > 0 && !em.HasComponent<Traveller>(v);

@@ -354,7 +354,7 @@ namespace Hearth.Village
             {
                 Animal a = em.GetComponentData<Animal>(e);
                 if (!a.IsOx || a.Use != OxUse.Plough || a.Yoke != Entity.Null || !em.Exists(a.Pen)) continue;
-                if (settlement != Entity.Null && Settlements.Of(em, a.Position) != settlement) continue;
+                if (settlement != Entity.Null && Settlements.Of(em, em.GetComponentData<Pen>(a.Pen).Centre) != settlement) continue; // do cercado (BASE-3)
                 return e;
             }
             return Entity.Null;

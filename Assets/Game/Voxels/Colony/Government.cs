@@ -196,7 +196,7 @@ namespace Hearth.Village
             if (v == Entity.Null || !em.Exists(v)) return Of(em).NeedsRuler ? "sem governante: nomeie um" : "sem governante";
             if (em.HasComponent<Captive>(v)) return "o governante foi levado";
             if (em.HasComponent<KnockedOut>(v)) return "o governante está caído";
-            if (em.HasComponent<OnJourney>(v) || em.HasComponent<Travelling>(v) || em.HasComponent<Away>(v)) return "o governante está em viagem";
+            if (em.HasComponent<OnJourney>(v) || em.HasComponent<Travelling>(v)) return "o governante está em viagem";
             if (Colds.HasFever(em, v)) return "o governante está de cama";
             return null;
         }
@@ -694,7 +694,7 @@ namespace Hearth.Village
         public static bool Gathers(EntityManager em, Entity v)
         {
             if (!OfVillage(em, v) || em.HasComponent<Child>(v)) return false;
-            if (em.HasComponent<Captive>(v) || em.HasComponent<KnockedOut>(v) || em.HasComponent<OnJourney>(v) || em.HasComponent<Travelling>(v) || em.HasComponent<Away>(v)) return false;
+            if (em.HasComponent<Captive>(v) || em.HasComponent<KnockedOut>(v) || em.HasComponent<OnJourney>(v) || em.HasComponent<Travelling>(v)) return false;
             if (Colds.HasFever(em, v) || Militia.Mustered(em, v)) return false;
             return true;
         }

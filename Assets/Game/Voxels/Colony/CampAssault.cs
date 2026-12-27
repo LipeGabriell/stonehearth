@@ -155,7 +155,7 @@ namespace Hearth.Village
             if (!Professions.Fights(who.Profession) || who.IsTrader || em.HasComponent<Child>(v)) return "não luta";
             if (em.HasComponent<KnockedOut>(v)) return "precisa de tratamento";
             if (em.HasComponent<Captive>(v)) return "em cativeiro";
-            if (em.HasComponent<Away>(v) || em.HasComponent<OnJourney>(v)) return "fora";
+            if (em.HasComponent<OnJourney>(v)) return "fora";
             if (em.HasComponent<Assaulting>(v)) return "no ataque";
             VillagerNeeds n = em.GetComponentData<VillagerNeeds>(v);
             if (n.Food < CampRules.MinNeedToGo) return "com fome";

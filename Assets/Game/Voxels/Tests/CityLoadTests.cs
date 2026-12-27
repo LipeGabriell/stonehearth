@@ -97,19 +97,87 @@ namespace Hearth.Voxels.Tests
             Debug.Log($"[Stress] a capital de 24 e duas cidades de 12 a 300 blocos: {average:0.00} ms a frame on average, worst {worst:0.0} ms, {slow} frames over 16 ms; "
                       + $"cidades ligadas {Cities.LinkedCount(em)}");
             foreach (Entity post in made) Assert.IsTrue(Cities.IsCity(em, post), "as duas seguem cidades");
-            // H3-5, aceite 12: o recálculo da hora da aba Travando (com o movimento do estoque).
+            MedidaDeTempo.Conferir("a capital de 24 e duas cidades", average, cpu / frames, 10.0, slow, 8, frames);
+        }
+
+        /// <summary>
+        /// H3-5, aceite 12: a capital de 24 e três cidades de 12 (com o caminho Expansão cabem quatro
+        /// postos), estoque variado, três dias de movimento em cada lugar, cargas no chão, obras, pedidos e
+        /// cercados: o recálculo da hora da aba Travando e as contas da aba Estoque, em milissegundos.
+        /// </summary>
+        [Test]
+        public void TheHourlyPanel_WithACapitalAndThreeCities_StaysUnderTwoMilliseconds()
+        {
+            using var w = new StreamWorld("CityPanel");
+            EntityManager em = w.Em;
+            w.World.CreateSystemManaged<OutpostSystem>();
+            StreamAnchors.SetCamera(em, w.Column(w.Banner.xz), 4);
+            Entity pile = ColonySetup.StartColony(em, w.Banner, 9, villagers: 24);
+            Entity colony = Colony.Ensure(em);
+            TownPaths.Set(em, new ColonyPaths { Chosen = 1 << (int)TownPath.Expansion });
+            WorldTime clock = em.GetComponentData<WorldTime>(colony);
+            clock.Seconds = 6.5 * WorldTime.DayLength;
+            em.SetComponentData(colony, clock);
+            Item[] goods = { Item.Log, Item.Stone, Item.Coal, Item.Clay, Item.Grain, Item.Bread, Item.Hide, Item.Wool, Item.IronBar, Item.HerbalTea, Item.Berries, Item.Meat };
+            void Fill(Entity p) { foreach (Item g in goods) StockpileOps.Deposit(em.GetBuffer<StockpileSlot>(p), g, 40); }
+            Fill(pile);
+            var places = new System.Collections.Generic.List<Entity> { colony };
+            foreach (int2 at in new[] { w.Far, w.OpenLandAway(300, 250f), w.OpenLandAway(260, 200f) })
+            {
+                int y = TerrainGenerator.SurfaceHeight(at.x, at.y, w.Context) + 1;
+                bool far = true;
+                foreach (Entity other in places) far &= math.distance((float2)em.GetComponentData<Settlement>(other).Centre.xz, at) >= OutpostRules.MinDistance;
+                Entity post = Outposts.FoundForTests(em, new int3(far ? at.x : at.x - 170, y, at.y), null);
+                Assert.AreNotEqual(Entity.Null, post, "a cidade " + places.Count);
+                Outpost o = em.GetComponentData<Outpost>(post);
+                Entity place = o.Place;
+                Entity cityPile = StockpileOps.Create(em, o.Site + new int3(2, 0, 2), new int2(5, 5));
+                Fill(cityPile);
+                Entity mayor = Entity.Null;
+                for (int i = 0; i < PorCidade; i++)
+                {
+                    Entity v = ColonySetup.SpawnVillager(em, "Cidade", o.Site + new int3(-3 + i % 6, 0, 4 + i / 6), Profession.Worker, (uint)(40 + places.Count * 20 + i));
+                    Settlements.SetHome(em, v, place);
+                    if (mayor == Entity.Null) mayor = v;
+                }
+                Cities.CharterForTests(em, post, mayor);
+                places.Add(place);
+            }
+            for (int i = 0; i < 20; i++) w.Tick();
+            foreach (Entity place in places)
+            {
+                int3 at = em.GetComponentData<Settlement>(place).Centre;
+                for (int day = 5; day <= 7; day++)
+                    foreach (Item g in goods)
+                        foreach (FlowCause cause in new[] { FlowCause.Gathered, FlowCause.Recipe, FlowCause.Works, FlowCause.Moved, FlowCause.Eaten })
+                            em.GetBuffer<StockFlow>(place).Add(new StockFlow { Day = day, Item = g, Cause = cause, In = 5, Out = 4 });
+                for (int i = 0; i < 25; i++) StockpileOps.Drop(em, goods[i % goods.Length], 3, at + new int3(i % 5, 0, 6 + i / 5));
+                for (int i = 0; i < 4; i++) ProductionApi.AddOrder(em, i, OrderMode.Once, 2, settlement: place);
+                Pens.Create(em, at + new int3(-9, 0, -9), new int2(6, 6), AnimalKind.Sheep);
+                for (int i = 0; i < 3; i++) MechanicsApi.TryPlace(em, PartKind.Chair, at + new int3(i * 2, 0, -6), 0, out _, built: false, check: false);
+            }
+            for (int i = 0; i < 10; i++) w.Tick();
+
             var stuck = new Bottlenecks();
             var takes = new System.Collections.Generic.List<double>();
-            for (int i = 0; i < 40; i++)
+            var stock = new System.Collections.Generic.List<double>();
+            double first = 0;
+            for (int i = 0; i < 200; i++)
             {
                 var one = System.Diagnostics.Stopwatch.StartNew();
                 stuck.Refresh(em, force: true);
-                takes.Add(one.Elapsed.TotalMilliseconds);
+                double ms = one.Elapsed.TotalMilliseconds;
+                if (i == 0) first = ms; // o primeiro compila o código (só no editor)
+                else takes.Add(ms);
+                one.Restart();
+                foreach (Entity place in places) StockFlows.Summaries(em, place);
+                if (i > 0) stock.Add(one.Elapsed.TotalMilliseconds);
             }
             takes.Sort();
-            Debug.Log($"[Stress] o recálculo da aba Travando com a capital e duas cidades: mediana {takes[20]:0.00} ms, pior {takes[39]:0.00} ms, {stuck.Lines.Count} linhas");
-            Assert.Less(takes[20], 2.0, "abaixo de 2 ms no quadro em que roda");
-            MedidaDeTempo.Conferir("a capital de 24 e duas cidades", average, cpu / frames, 10.0, slow, 8, frames);
+            stock.Sort();
+            Debug.Log($"[Stress] aba Travando com a capital e três cidades ({stuck.Lines.Count} linhas): mediana {takes[takes.Count / 2]:0.00} ms, p95 {takes[takes.Count * 95 / 100]:0.00} ms, pior {takes[takes.Count - 1]:0.00} ms, o primeiro {first:0.0} ms; "
+                      + $"contas do estoque: mediana {stock[stock.Count / 2]:0.00} ms, pior {stock[stock.Count - 1]:0.00} ms");
+            Assert.Less(takes[takes.Count / 2] + stock[stock.Count / 2], 2.0, "abaixo de 2 ms no quadro em que roda");
         }
     }
 }

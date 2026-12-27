@@ -276,7 +276,7 @@ namespace Hearth.Village
             if (!em.Exists(v) || !em.HasComponent<Villager>(v)) { why = "ninguém"; return false; }
             Villager villager = em.GetComponentData<Villager>(v);
             if (villager.IsTrader || em.HasComponent<Child>(v)) why = "não pode levar";
-            else if (em.HasComponent<OnJourney>(v) || em.HasComponent<Away>(v)) why = "já está fora";
+            else if (em.HasComponent<OnJourney>(v)) why = "já está fora";
             else if (em.HasComponent<KnockedOut>(v) || em.HasComponent<Captive>(v)) why = "caído";
             return why == null;
         }

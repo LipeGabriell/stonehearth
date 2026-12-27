@@ -201,7 +201,7 @@ namespace Hearth.Village
                 if (_taken.TryGetValue(a.HomeRegion, out int gone) && gone >= HuntRules.PerRegionADay) continue;
                 if (!people.IsCreated)
                 {
-                    using var q = em.CreateEntityQuery(ComponentType.ReadOnly<Villager>(), ComponentType.ReadOnly<VillagerBody>(), ComponentType.Exclude<Away>(), ComponentType.Exclude<Travelling>());
+                    using var q = em.CreateEntityQuery(ComponentType.ReadOnly<Villager>(), ComponentType.ReadOnly<VillagerBody>(), ComponentType.Exclude<Travelling>());
                     people = q.ToComponentDataArray<VillagerBody>(Allocator.Temp);
                 }
                 bool near = false;

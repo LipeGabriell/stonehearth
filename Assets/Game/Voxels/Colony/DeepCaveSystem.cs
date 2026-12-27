@@ -192,7 +192,7 @@ namespace Hearth.Village
             foreach (Entity v in all)
             {
                 Villager who = em.GetComponentData<Villager>(v);
-                if (who.IsTrader || em.HasComponent<Away>(v) || em.HasComponent<Travelling>(v) || em.HasComponent<Captive>(v)) continue;
+                if (who.IsTrader || em.HasComponent<Travelling>(v) || em.HasComponent<Captive>(v)) continue;
                 VillagerBody body = em.GetComponentData<VillagerBody>(v);
                 int hall = DeepHalls.At(map, body.Position);
                 // Só quem está num salão profundo precisa da pergunta da luz para as criaturas.

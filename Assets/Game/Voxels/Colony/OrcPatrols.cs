@@ -668,7 +668,7 @@ namespace Hearth.Village
                 {
                     Entity v = p.Quarry;
                     bool there = v != Entity.Null && em.Exists(v) && em.HasComponent<VillagerBody>(v) && !em.HasComponent<KnockedOut>(v)
-                        && !em.HasComponent<Captive>(v) && !em.HasComponent<Travelling>(v) && !em.HasComponent<Away>(v);
+                        && !em.HasComponent<Captive>(v) && !em.HasComponent<Travelling>(v);
                     if (!there || math.distance(em.GetComponentData<VillagerBody>(v).Position, p.ChaseFrom) > PatrolRules.ChaseReach
                         || now - p.Since > PatrolRules.GiveUpSeconds)
                         WalkOn(ref p, now);
@@ -1212,7 +1212,7 @@ namespace Hearth.Village
             DynamicBuffer<Track> marks = em.GetBuffer<Track>(log);
             if (marks.Length == 0) return;
             using var vq = em.CreateEntityQuery(ComponentType.ReadOnly<Villager>(), ComponentType.ReadOnly<VillagerBody>(),
-                ComponentType.Exclude<Away>(), ComponentType.Exclude<Captive>(), ComponentType.Exclude<Travelling>());
+                ComponentType.Exclude<Captive>(), ComponentType.Exclude<Travelling>());
             using var bodies = vq.ToComponentDataArray<VillagerBody>(Allocator.Temp);
             using var people = vq.ToComponentDataArray<Villager>(Allocator.Temp);
             for (int i = 0; i < bodies.Length; i++)

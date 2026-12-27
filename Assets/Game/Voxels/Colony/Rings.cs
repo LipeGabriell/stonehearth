@@ -117,7 +117,7 @@ namespace Hearth.Village
             if (!em.HasComponent<Family>(v)) return Entity.Null;
             Entity partner = ColonyLog.Find(em, em.GetComponentData<Family>(v).PartnerId);
             if (partner == Entity.Null || !em.Exists(partner) || Rings.Of(em, partner).Wedding > 0) return Entity.Null;
-            if (!Neighbours(v, partner) || em.HasComponent<OnJourney>(partner) || em.HasComponent<Away>(partner)
+            if (!Neighbours(v, partner) || em.HasComponent<OnJourney>(partner)
                 || em.HasComponent<Captive>(partner) || em.HasComponent<KnockedOut>(partner)) return Entity.Null;
             return partner;
         }

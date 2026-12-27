@@ -299,6 +299,10 @@ namespace Hearth.Village
             Finish(v);
         }
 
+        /// <summary>O bicho é do lugar do cercado dele, esteja onde estiver (BASE-3).</summary>
+        bool OurHerd(Entity v, in Animal a) =>
+            Ours(v, a.Pen != Entity.Null && EntityManager.Exists(a.Pen) ? EntityManager.GetComponentData<Pen>(a.Pen).Centre : a.Position);
+
         /// <summary>A sheep with a full fleece is shorn.</summary>
         bool TryShear(Entity v)
         {
@@ -308,7 +312,7 @@ namespace Hearth.Village
             foreach (Entity a in animals)
             {
                 Animal sheep = em.GetComponentData<Animal>(a);
-                if (sheep.Kind != AnimalKind.Sheep || sheep.Wool < 1f || !Ours(v, sheep.Position)) continue;
+                if (sheep.Kind != AnimalKind.Sheep || sheep.Wool < 1f || !OurHerd(v, sheep)) continue;
                 int3 at = (int3)math.floor(sheep.Position);
                 if (IsReserved(at, v) || !Reserve(at, v)) continue;
                 Begin(v, new VillagerTask { Kind = TaskKind.Shear, Entity = a, Target = at }, "tosquiando");
@@ -398,6 +402,7 @@ namespace Hearth.Village
             float best = float.MaxValue;
             foreach (var pen in pastures)
             {
+                if (!Ours(v, pen.Centre)) continue; // o pasto do lugar de quem domou
                 float3 center = pen.Min + new float3(pen.Size.x * 0.5f, 0f, pen.Size.y * 0.5f);
                 float d = math.distancesq(center, a.Position);
                 if (d < best) { best = d; a.Den = center; }
@@ -420,7 +425,7 @@ namespace Hearth.Village
             foreach (Entity a in animals)
             {
                 Animal cow = em.GetComponentData<Animal>(a);
-                if (!cow.Milk || !em.Exists(cow.Pen) || !Ours(v, cow.Position)) continue;
+                if (!cow.Milk || !em.Exists(cow.Pen) || !OurHerd(v, cow)) continue;
                 int3 at = (int3)math.floor(cow.Position);
                 if (IsReserved(at, v) || !Reserve(at, v)) continue;
                 Begin(v, new VillagerTask { Kind = TaskKind.Milk, Entity = a, Target = at }, "ordenhando");
@@ -586,7 +591,7 @@ namespace Hearth.Village
             foreach (Entity e in all)
             {
                 Animal ox = em.GetComponentData<Animal>(e);
-                if (!ox.IsOx || ox.Use != OxUse.Plough || ox.Yoke != Entity.Null || !em.Exists(ox.Pen) || !Ours(v, ox.Position)) continue;
+                if (!ox.IsOx || ox.Use != OxUse.Plough || ox.Yoke != Entity.Null || !em.Exists(ox.Pen) || !OurHerd(v, ox)) continue;
                 if (_objectUse.TryGetValue(e, out Entity other) && em.Exists(other) && other != v) continue;
                 _objectUse[e] = v;
                 Begin(v, new VillagerTask { Kind = TaskKind.Yoke, Entity = e, Target = (int3)math.floor(ox.Position), Item = Item.Plough, Count = 1 }, "buscando o arado");
@@ -1299,7 +1304,7 @@ namespace Hearth.Village
                 foreach (var person in people)
                 {
                     // The attack on the camp (H1-3) fights its own fight there: no alarm in the village for it.
-                    if (em.HasComponent<Away>(person) || em.HasComponent<Captive>(person) || em.HasComponent<Travelling>(person)
+                    if (em.HasComponent<Captive>(person) || em.HasComponent<Travelling>(person)
                         || em.HasComponent<Assaulting>(person) || (em.GetComponentData<Villager>(person).IsTrader && !em.HasComponent<NeighbourFolk>(person))) continue;
                     if (math.distancesq(em.GetComponentData<VillagerBody>(person).Position, at) <= range * range) return true;
                 }
@@ -1449,7 +1454,7 @@ namespace Hearth.Village
                 using var raiders = q.ToEntityArray(Allocator.Temp);
                 using var tq = em.CreateEntityQuery(typeof(VillagerTask), typeof(Villager));
                 using var tasks = tq.ToComponentDataArray<VillagerTask>(Allocator.Temp);
-                using var pq = em.CreateEntityQuery(ComponentType.ReadOnly<Villager>(), ComponentType.ReadOnly<VillagerBody>(), ComponentType.Exclude<Away>());
+                using var pq = em.CreateEntityQuery(ComponentType.ReadOnly<Villager>(), ComponentType.ReadOnly<VillagerBody>());
                 using var people = pq.ToComponentDataArray<VillagerBody>(Allocator.Temp);
                 foreach (Entity r in raiders)
                 {
@@ -3660,7 +3665,7 @@ namespace Hearth.Village
                     BuildTask t = tasks[index];
                     bool costs = Colony.CostOf(t.Block, out Item cost) && t.Block != BlockIds.Air;
                     // Blocks already paid for (a log lays four) need nothing fetched.
-                    bool credited = costs && BuildCredit.Of(em).Get(cost) > 0;
+                    bool credited = costs && BuildCredit.Of(em, _places.Of(t.Voxel)).Get(cost) > 0;
                     bool needs = costs && !credited;
                     if (needs && !Available(v, cost, 1)) { noMaterial = true; continue; }
                     if (spots.Count == 0 || Unreachable(t.Voxel))
@@ -3862,25 +3867,25 @@ namespace Hearth.Village
                 Carrying c = Carried(v);
                 if (c.Item != task.Item || c.Count <= 0) { Next(v, ref task, 0); return; }
                 SetCarried(v, c.Item, c.Count - 1);
-                BuildCredit credit = BuildCredit.Of(em);
+                BuildCredit credit = BuildCredit.Of(em, _places.Of(task.Target));
                 credit.Paid(task.Item, Colony.BlocksPerUnit(task.Block));
-                BuildCredit.Save(em, credit);
+                BuildCredit.Save(em, credit, _places.Of(task.Target));
             }
             else if (task.Kind == TaskKind.Build && task.Block != BlockIds.Air && Colony.CostOf(task.Block, out Item material))
             {
                 // Consume only when placing. A paused or cancelled trip costs nothing.
-                BuildCredit credit = BuildCredit.Of(em);
+                BuildCredit credit = BuildCredit.Of(em, _places.Of(task.Target));
                 if (!credit.TryUse(material)) { Finish(v); return; }
-                BuildCredit.Save(em, credit);
+                BuildCredit.Save(em, credit, _places.Of(task.Target));
             }
             _construction.CompletePlace(task.Entity, task.Index);
             if (task.Kind == TaskKind.Build) Deeds.Add(em, v, DeedKind.Built);
             // Taking something built down returns its material at the construction rate.
             if (task.Kind == TaskKind.Build && em.GetComponentData<ConstructionSite>(task.Entity).Refund && Colony.CostOf(before, out Item back))
             {
-                BuildCredit returned = BuildCredit.Of(em);
+                BuildCredit returned = BuildCredit.Of(em, _places.Of(task.Target));
                 if (returned.GiveBack(back)) StockpileOps.Drop(em, back, 1, em.GetComponentData<VillagerBody>(v).Feet, FlowCause.Moved);
-                BuildCredit.Save(em, returned);
+                BuildCredit.Save(em, returned, _places.Of(task.Target));
             }
             if (task.Kind == TaskKind.Mine)
             {
@@ -3888,9 +3893,9 @@ namespace Hearth.Village
                 int count = 1;
                 if (drop.HasValue && Scarce(before))
                 {
-                    BuildCredit dug = BuildCredit.Of(em);
+                    BuildCredit dug = BuildCredit.Of(em, _places.Of(task.Target));
                     if (!dug.Recover(drop.Value, BlocksPerDrop(before))) count = 0;
-                    BuildCredit.Save(em, dug);
+                    BuildCredit.Save(em, dug, _places.Of(task.Target));
                 }
                 if (drop.HasValue && count > 0) StockpileOps.Drop(em, drop.Value, count, em.GetComponentData<VillagerBody>(v).Feet);
                 LakeIce.NoteCut(em, ref _w, task.Target, before); // H4-3: o gelo de lago se refaz no inverno
@@ -5303,7 +5308,7 @@ namespace Hearth.Village
             if (!ill)
                 using (var q = em.CreateEntityQuery(typeof(Pen)))
                 using (var pens = q.ToComponentDataArray<Pen>(Allocator.Temp))
-                    foreach (Pen p in pens) ill |= p.Sick;
+                    foreach (Pen p in pens) ill |= p.Sick && _places.Of(p.Centre) == _colony;
             if (ill) RequestInput(Item.HerbalTea, IllnessRules.TeaReserve - have);
         }
 

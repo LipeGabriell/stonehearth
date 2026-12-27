@@ -249,7 +249,6 @@ namespace Hearth.Village
             if (em.HasComponent<Captive>(member)) return "está com os orcs";
             if (em.HasComponent<KnockedOut>(member)) return "está caído, com ferimentos graves";
             if (Colds.HasFever(em, member)) return "está de cama, com febre";
-            if (em.HasComponent<Away>(member)) return "está fora";
             return VillagerSystem.CanDirect(em, member) ? null : "não pode ir agora";
         }
 

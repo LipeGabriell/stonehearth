@@ -322,7 +322,7 @@ namespace Hearth.Village
         public static bool Answers(EntityManager em, Entity v, Entity settlement)
         {
             if (!Member(em, v)) return false;
-            if (em.HasComponent<Travelling>(v) || em.HasComponent<OnJourney>(v) || em.HasComponent<Away>(v)
+            if (em.HasComponent<Travelling>(v) || em.HasComponent<OnJourney>(v)
                 || em.HasComponent<Captive>(v) || em.HasComponent<KnockedOut>(v)) return false;
             return Settlements.HomeOf(em, v) == settlement;
         }

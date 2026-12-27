@@ -279,7 +279,7 @@ namespace Hearth.Client
             Item item = ore ? ItemCatalog.OreOf(_blocksKind) : Item.Stone;
             string name = ore ? $"Veio de {ItemCatalog.Name(item).ToLowerInvariant()}" : "Pedras soltas";
             bool marked = left.Count > 0 && ConstructionApi.MarkedForDigging(em, left[0]);
-            int gives = ore ? left.Count : (left.Count + BuildCredit.Of(em).Recovered(item) * BuildCredit.LoosePerStone / BuildCredit.RockPerStone) / BuildCredit.LoosePerStone;
+            int gives = ore ? left.Count : (left.Count + BuildCredit.Of(em, left.Count > 0 ? Settlements.Of(em, (float3)left[0]) : Entity.Null).Recovered(item) * BuildCredit.LoosePerStone / BuildCredit.RockPerStone) / BuildCredit.LoosePerStone;
             ObjectIdentity(name, SheetItem(item), left.Count == 0 ? "Escavado" : marked ? "Escavação marcada" : ItemCatalog.CountName(item, gives));
             if (left.Count == 0) return;
             if (marked) Add(Cozy.Txt(ItemCatalog.CountName(item, gives), 14f, Cozy.Creme));

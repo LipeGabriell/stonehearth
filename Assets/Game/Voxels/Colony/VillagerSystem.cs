@@ -61,7 +61,7 @@ namespace Hearth.Village
         int _piecesDay;
         int _mayorId;
         int _festivalMood;
-        bool _festival, _cozyPath, _craftPath, _storm, _snowing, _raining, _anyKnockedOut, _raid, _anyAway, _anyCaptive;
+        bool _festival, _cozyPath, _craftPath, _storm, _snowing, _raining, _anyKnockedOut, _raid, _anyCaptive;
         DefenseRules _defense;
         ColonySetup.Origin _origin;
         /// <summary>Retired villagers per trade (Profession index), counted each frame.</summary>
@@ -140,7 +140,7 @@ namespace Hearth.Village
 
         public static bool CanDirect(EntityManager em, Entity v) =>
             em.HasComponent<Villager>(v) && !em.GetComponentData<Villager>(v).IsTrader &&
-            !em.HasComponent<Away>(v) && !em.HasComponent<KnockedOut>(v) && !em.HasComponent<Captive>(v) && !em.HasComponent<Travelling>(v);
+            !em.HasComponent<KnockedOut>(v) && !em.HasComponent<Captive>(v) && !em.HasComponent<Travelling>(v);
 
         /// <param name="quiet">Ordem do próprio jogo (quem viaja): sem caminho, não vai ao diário (TookNoWay).</param>
         public bool OrderMove(Entity v, int3 feet, bool rescue = false, bool quiet = false)
@@ -217,7 +217,6 @@ namespace Hearth.Village
             FrostFrame(); // H4-3
             LavaFrame(); // H4-6
             using (var koQuery = EntityManager.CreateEntityQuery(typeof(KnockedOut))) _anyKnockedOut = !koQuery.IsEmpty;
-            using (var awayQuery = EntityManager.CreateEntityQuery(typeof(Away))) _anyAway = !awayQuery.IsEmpty;
             using (var captiveQuery = EntityManager.CreateEntityQuery(typeof(Captive))) _anyCaptive = !captiveQuery.IsEmpty;
             using (var journeyQuery = EntityManager.CreateEntityQuery(typeof(OnJourney))) _anyJourney = !journeyQuery.IsEmpty;
             using (var assaultQuery = EntityManager.CreateEntityQuery(typeof(Assaulting))) _anyAssault = !assaultQuery.IsEmpty;
@@ -287,15 +286,6 @@ namespace Hearth.Village
                 if (!em.Exists(v)) continue;
                 int kind = (int)em.GetComponentData<VillagerTask>(v).Kind;
                 Step(kind == (int)TaskKind.None ? -1 : kind);
-                if (_anyAway && em.HasComponent<Away>(v))
-                {
-                    FlushWalks();
-                    DropTask(v);
-                    // Away on a journey: not here, not eating, not working; back at the set time.
-                    Away away = em.GetComponentData<Away>(v);
-                    if (_now >= away.ReturnAt) Journeys.Return(em, v, (uint)(_now * 13.0) + (uint)v.Index);
-                    continue;
-                }
                 if (_anyCaptive && em.HasComponent<Captive>(v))
                 {
                     FlushWalks();
@@ -1156,7 +1146,7 @@ namespace Hearth.Village
             using NativeArray<Entity> people = _villagers.ToEntityArray(Allocator.Temp);
             foreach (Entity v in people)
             {
-                if (!em.HasBuffer<Thought>(v) || em.HasComponent<Away>(v) || em.HasComponent<Captive>(v)) continue;
+                if (!em.HasBuffer<Thought>(v) || em.HasComponent<Captive>(v)) continue;
                 float3 at = em.GetComponentData<VillagerBody>(v).Position;
                 foreach (float3 m in _monuments)
                     if (math.distance(at.xz, m.xz) <= 7f && math.abs(at.y - m.y) < 4f)

@@ -604,5 +604,37 @@ namespace Hearth.Voxels.Tests
             Assert.AreEqual(1, Outposts.Stacks(OutpostRules.StackSize));
             Assert.AreEqual(2, Outposts.Stacks(OutpostRules.StackSize + 1));
         }
+
+        /// <summary>
+        /// M-002: o posto abandonado com gente a caminho. Quem ia morar lá e o reforço dão meia-volta, chegam
+        /// à vila e continuam dela, livres para outra ordem.
+        /// </summary>
+        [Test]
+        public void ThePostAbandoned_WithPeopleOnTheRoad_TheyTurnBackAndStayOfTheVillage()
+        {
+            Entity post = Founded(1, out List<Entity> people);
+            Entity mover = _w.Villager(_w.Banner + new int3(1, 0, -2), Profession.Worker, 71);
+            Entity guard = _w.Villager(_w.Banner + new int3(2, 0, -2), Profession.Guard, 72);
+            Assert.IsTrue(Outposts.Send(Em, post, mover, out string why), why);
+            Assert.IsTrue(PostRaids.Send(Em, post, new List<Entity> { guard }, false, out why), why);
+            bool Far(Entity v) => Em.HasComponent<Travelling>(v) && Travel.InGroup(Em, v, out Entity g, out _) && Travel.Fraction(Em, g) > 0.4f;
+            for (int i = 0; i < 4000 && !(Far(mover) && Far(guard)); i++) { Fed(mover); Fed(guard); Fed(people[0]); Tick(); }
+            Assert.IsTrue(Far(mover) && Far(guard), "os dois no meio da estrada");
+            Outposts.Abandon(Em, post);
+            for (int i = 0; i < 40; i++) { Fed(mover); Fed(guard); Fed(people[0]); Tick(); }
+            foreach (Entity v in new[] { mover, guard })
+            {
+                Assert.IsTrue(Travel.InGroup(Em, v, out _, out TravelGroup t), "ainda na estrada");
+                Assert.IsTrue(t.Homeward, "deu meia-volta");
+            }
+            for (int i = 0; i < 6000 && (Em.HasComponent<OnJourney>(mover) || Em.HasComponent<OnJourney>(guard)); i++) { Fed(mover); Fed(guard); Fed(people[0]); Tick(); }
+            Entity village = Settlements.Village(Em);
+            foreach (Entity v in new[] { mover, guard })
+            {
+                Assert.AreEqual(village, Settlements.Of(Em, Em.GetComponentData<VillagerBody>(v).Position), "de volta à vila");
+                Assert.AreEqual(village, Settlements.HomeOf(Em, v), "e dela");
+            }
+            Assert.IsFalse(Em.HasComponent<PostRelief>(guard), "o reforço acabou");
+        }
     }
 }

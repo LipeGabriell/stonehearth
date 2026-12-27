@@ -392,7 +392,6 @@ namespace Hearth.Client
             }
             Entity home = Settlements.HomeOf(em, v);
             if (home != Entity.Null && home != Settlements.Village(em)) State("Mora em " + Settlements.Name(em, home), Cozy.Creme, null);
-            if (em.HasComponent<Away>(v)) State("Em expedição", Cozy.Creme, "Fora da vila até o retorno do grupo.");
             else if (em.HasComponent<OnJourney>(v)) State("Em viagem", Cozy.Creme, Capital(Travel.Status(em, v)) + ".");
             if (Mayors.MayorId(em) == villager.Id) State("Prefeitura", Cozy.Mel, "Governa a vila, e isso anima um pouco todo mundo.");
             if (villager.Retired) State("Aposentadoria", Cozy.Creme, "Descansa e conversa, e quem segue no mesmo ofício trabalha 5% mais rápido.");

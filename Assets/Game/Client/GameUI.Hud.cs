@@ -1109,7 +1109,7 @@ namespace Hearth.Client
             foreach (Entity e in villagers)
             {
                 Hearth.Village.Villager v = em.GetComponentData<Hearth.Village.Villager>(e);
-                if (v.Profession == Profession.Cartographer && !v.IsTrader && !em.HasComponent<Away>(e)) return e;
+                if (v.Profession == Profession.Cartographer && !v.IsTrader) return e;
             }
             return Entity.Null;
         }

@@ -638,9 +638,10 @@ namespace Hearth.Client
                     DrawRect(_hover.Voxel, _hover.Voxel);
                     if (m.leftButton.wasPressedThisFrame && !overUi)
                     {
-                        bool ok = Em.World.GetExistingSystemManaged<VillagerSystem>()?.OrderMove(DirectedVillager, feet) == true;
+                        string refused = Em.Exists(DirectedVillager) ? DirectOrders.Refusal(Em, DirectedVillager, feet, ground: true) : null;
+                        bool ok = refused == null && Em.World.GetExistingSystemManaged<VillagerSystem>()?.OrderMove(DirectedVillager, feet) == true;
                         SetTool(Tool.Select);
-                        Message = ok ? "Destino marcado." : "Morador indisponível.";
+                        Message = refused != null ? "Não vai: " + refused + "." : ok ? "Destino marcado." : "Morador indisponível.";
                     }
                     break;
                 }
@@ -697,11 +698,13 @@ namespace Hearth.Client
                     DrawRect(feet - new int3(1, 1, 1), feet + new int3(1, -1, 1));
                     if (m.leftButton.wasPressedThisFrame && !overUi)
                     {
-                        DefenseRules r = Defense.Rules(Em);
-                        r.Rally = feet;
-                        r.HasRally = true;
-                        Defense.SetRules(Em, r);
-                        Message = "Ponto de reunião marcado.";
+                        if (!Defense.SetRally(Em, feet, out Entity rallied, out string noRally))
+                        {
+                            Message = "Não dá para marcar aqui: " + noRally + ".";
+                            Sounds.Ui("error", 0.4f);
+                            break;
+                        }
+                        Message = $"Ponto de reunião de {Settlements.Name(Em, rallied)} marcado.";
                         Sounds.Ui("confirm", 0.4f);
                         SetTool(Tool.Select);
                     }

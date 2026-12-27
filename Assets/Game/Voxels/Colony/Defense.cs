@@ -26,6 +26,12 @@ namespace Hearth.Village
         public bool Alert;
     }
 
+    /// <summary>O ponto de reunião marcado pelo jogador num posto ou numa cidade (sem ele, o marco): no assentamento, BASE-3.</summary>
+    public struct SettlementRally : IComponentData
+    {
+        public int3 At;
+    }
+
     /// <summary>Where the camp's band is: none out, gathering at the totem, or out (on the road, in the village, coming home).</summary>
     public enum BandPhase : byte { None, Gathering, Out }
 
@@ -526,12 +532,37 @@ namespace Hearth.Village
             || em.HasComponent<TownRaider>(orc) || (em.HasComponent<NeighbourSoldier>(orc) && em.GetComponentData<NeighbourSoldier>(orc).AtHome); // H3-2
 
         /// <summary>O ponto de reunião de um assentamento: o da vila (o marcado, ou o estandarte); o
-        /// de um posto é o marco dele (H2-4, BASE-3).</summary>
+        /// de um posto ou cidade é o marcado lá, ou o marco dele (H2-4, BASE-3).</summary>
         public static int3 RallyPoint(EntityManager em, Entity settlement)
         {
             if (settlement != Entity.Null && settlement != Colony.Ensure(em) && em.Exists(settlement) && em.HasComponent<Settlement>(settlement))
-                return em.GetComponentData<Settlement>(settlement).Centre;
+                return em.HasComponent<SettlementRally>(settlement) ? em.GetComponentData<SettlementRally>(settlement).At : em.GetComponentData<Settlement>(settlement).Centre;
             return RallyPoint(em);
+        }
+
+        /// <summary>
+        /// O jogador marca o ponto de reunião do lugar em cuja área clicou (fora de todas, o da vila). Falso,
+        /// e o motivo, num posto tomado ou numa ruína.
+        /// </summary>
+        public static bool SetRally(EntityManager em, int3 feet, out Entity place, out string why)
+        {
+            why = null;
+            place = Settlements.Of(em, (float3)feet);
+            if (place == Colony.Ensure(em))
+            {
+                DefenseRules r = Rules(em);
+                r.Rally = feet;
+                r.HasRally = true;
+                SetRules(em, r);
+                return true;
+            }
+            SettlementKind kind = em.GetComponentData<Settlement>(place).Kind;
+            if (kind == SettlementKind.Taken) why = $"os orcs tomaram {Settlements.Name(em, place)}";
+            else if (kind == SettlementKind.Ruin) why = "ninguém mora na ruína";
+            if (why != null) return false;
+            if (em.HasComponent<SettlementRally>(place)) em.SetComponentData(place, new SettlementRally { At = feet });
+            else em.AddComponentData(place, new SettlementRally { At = feet });
+            return true;
         }
 
         public static int3 RallyPoint(EntityManager em)
@@ -894,7 +925,7 @@ namespace Hearth.Village
             if (!camp.Built) return;
             EntityManager em = EntityManager;
             using var q = em.CreateEntityQuery(ComponentType.ReadOnly<Villager>(), ComponentType.ReadOnly<VillagerBody>(),
-                ComponentType.Exclude<Away>(), ComponentType.Exclude<Captive>());
+                ComponentType.Exclude<Captive>());
             using var bodies = q.ToComponentDataArray<VillagerBody>(Allocator.Temp);
             using var who = q.ToComponentDataArray<Villager>(Allocator.Temp);
             for (int i = 0; i < bodies.Length; i++)
@@ -1515,7 +1546,7 @@ namespace Hearth.Village
                 {
                     Villager villager = em.GetComponentData<Villager>(v);
                     // H2-3: os de fora da caravana vizinha lutam e apanham como os da vila.
-                    if ((villager.IsTrader && !em.HasComponent<NeighbourFolk>(v)) || em.HasComponent<Away>(v) || em.HasComponent<Captive>(v) || em.HasComponent<Travelling>(v)) continue;
+                    if ((villager.IsTrader && !em.HasComponent<NeighbourFolk>(v)) || em.HasComponent<Captive>(v) || em.HasComponent<Travelling>(v)) continue;
                     float3 at = em.GetComponentData<VillagerBody>(v).Position;
                     // EXTRA-4: o caído que alguém leva para fora da luta não fica no chão para ser levado.
                     if (em.HasComponent<KnockedOut>(v)) { if (!em.HasComponent<CarriedOut>(v)) _fallen.Add((v, at)); continue; }

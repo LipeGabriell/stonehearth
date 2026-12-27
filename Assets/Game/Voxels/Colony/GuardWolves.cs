@@ -49,7 +49,7 @@ namespace Hearth.Village
             using var people = q.ToEntityArray(Allocator.Temp);
             foreach (Entity v in people)
             {
-                if (em.HasComponent<Away>(v) || em.HasComponent<Travelling>(v)) continue;
+                if (em.HasComponent<Travelling>(v)) continue;
                 keepers[em.GetComponentData<Villager>(v).Id] = em.GetComponentData<VillagerBody>(v).Position;
             }
             return keepers;

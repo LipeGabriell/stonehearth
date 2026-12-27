@@ -127,7 +127,7 @@ namespace Hearth.Village
                         PostRaids.TakenLife(em, e, now);
                         if (em.Exists(e)) PostRaids.ReliefLife(em, e, now);
                         break;
-                    case OutpostPhase.Ruin: Fall(e); Leftovers(e); break;
+                    case OutpostPhase.Ruin: Fall(e); Leftovers(e); PostRaids.ReliefOver(em, e); break;
                 }
                 if (em.Exists(e)) Cart(e, now);
             }
@@ -149,6 +149,7 @@ namespace Hearth.Village
             Outpost p = Get(e);
             Entity village = Settlements.Village(em);
             var keep = new List<OutpostTraveller>();
+            var stray = new List<Entity>();
             foreach (OutpostTraveller t in list)
             {
                 Entity v = t.Villager;
@@ -166,10 +167,12 @@ namespace Hearth.Village
                     Settlements.SetHome(em, v, village);
                     ColonyLog.Post(em, $"{em.GetComponentData<Villager>(v).Name} voltou para a vila.", MessageKind.Villager, null, v);
                 }
+                else if (t.ToPost && p.Phase == OutpostPhase.Ruin && at == p.Place) stray.Add(v); // M-002: chegou com o posto já desfeito
             }
             DynamicBuffer<OutpostTraveller> buffer = em.GetBuffer<OutpostTraveller>(e);
             buffer.Clear();
             foreach (OutpostTraveller t in keep) buffer.Add(t);
+            foreach (Entity v in stray) Outposts.GoHome(em, e, v, out _, byGame: true);
         }
 
         /// <summary>Children whose home moved with a parent's (Lives.MoveByOrder) travel there too.</summary>
@@ -232,7 +235,7 @@ namespace Hearth.Village
             }
             var going = new List<Entity>();
             foreach (Entity v in founders)
-                if (!em.HasComponent<OnJourney>(v) && !em.HasComponent<Captive>(v) && !em.HasComponent<KnockedOut>(v) && !em.HasComponent<Away>(v)) going.Add(v);
+                if (!em.HasComponent<OnJourney>(v) && !em.HasComponent<Captive>(v) && !em.HasComponent<KnockedOut>(v)) going.Add(v);
             if (going.Count == 0) return;
             // O grupo vai com a carroça (o primeiro conduz), no passo dela.
             if (!Carts.Go(em, p.Cart, p.Site, going, e, TravelErrand.None, Outposts.Name(em, e), out Entity group, out string why))

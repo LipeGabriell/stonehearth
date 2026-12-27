@@ -224,7 +224,7 @@ namespace Hearth.Village
             using (var all = q.ToEntityArray(Allocator.Temp))
                 foreach (Entity v in all)
                 {
-                    if (em.GetComponentData<Villager>(v).IsTrader || em.HasComponent<Captive>(v) || em.HasComponent<Away>(v)) continue;
+                    if (em.GetComponentData<Villager>(v).IsTrader || em.HasComponent<Captive>(v)) continue;
                     Entity home = Settlements.HomeOf(em, v);
                     if (home == Entity.Null || !people.ContainsKey(home)) continue;
                     people[home].Add(v);

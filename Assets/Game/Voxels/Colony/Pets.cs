@@ -333,7 +333,7 @@ namespace Hearth.Village
             }
             if (!FoodIn(s, Settlements.Stock(em, Lives.HomeEntity(em, v)), out _))
                 return NoFood(s);
-            if (em.HasComponent<Away>(v) || em.HasComponent<Travelling>(v) || em.HasComponent<Captive>(v)) return $"{who.Name} está fora do assentamento.";
+            if (em.HasComponent<Travelling>(v) || em.HasComponent<Captive>(v)) return $"{who.Name} está fora do assentamento.";
             float3 at = em.GetComponentData<VillagerBody>(v).Position;
             float best = PetRules.AdoptSight * PetRules.AdoptSight;
             foreach (Entity e in all)
@@ -932,7 +932,7 @@ namespace Hearth.Village
             Entity owner = a.KeeperId != 0 && byId.TryGetValue(a.KeeperId, out Entity o) ? o : Entity.Null;
             a.Owner = owner;
             bool ownerAlive = owner != Entity.Null && em.HasComponent<VillagerBody>(owner);
-            a.OwnerHere = ownerAlive && !em.HasComponent<Travelling>(owner) && !em.HasComponent<Away>(owner) && !em.HasComponent<Captive>(owner);
+            a.OwnerHere = ownerAlive && !em.HasComponent<Travelling>(owner) && !em.HasComponent<Captive>(owner);
             // Na estrada com o dono (BASE-2): volta ao mundo atrás dele quando ele volta.
             if (a.Aboard)
             {
@@ -997,7 +997,7 @@ namespace Hearth.Village
             {
                 a.PetState = (byte)PetState.Flee;
                 float3 from = a.Position;
-                if (owner != Entity.Null && ownerAlive && !em.HasComponent<Travelling>(owner) && !em.HasComponent<Away>(owner))
+                if (owner != Entity.Null && ownerAlive && !em.HasComponent<Travelling>(owner))
                 {
                     float3 at = em.GetComponentData<VillagerBody>(owner).Position;
                     a.ChargeAt = at + math.normalizesafe(new float3(at.x - threat.x, 0f, at.z - threat.z), new float3(1, 0, 0)) * 2f;
@@ -1008,7 +1008,7 @@ namespace Hearth.Village
                 Bond(bonds, owner, s, a, em);
                 return;
             }
-            if (!ownerAlive || em.HasComponent<Captive>(owner) || em.HasComponent<Away>(owner))
+            if (!ownerAlive || em.HasComponent<Captive>(owner))
             {
                 a.PetState = (byte)PetState.Home;
             }
@@ -1114,7 +1114,7 @@ namespace Hearth.Village
             if (owner == Entity.Null || !em.Exists(owner)) return;
             bonds.TryGetValue(owner, out PetBond b);
             b.Count++;
-            bool away = em.HasComponent<Travelling>(owner) || em.HasComponent<Away>(owner);
+            bool away = em.HasComponent<Travelling>(owner);
             if (!away) b.MourningCut = math.max(b.MourningCut, s.MourningCutDays);
             if (a.PetState == (byte)PetState.Sleep && em.HasComponent<VillagerBody>(owner)
                 && math.distance(a.Position, em.GetComponentData<VillagerBody>(owner).Position) <= PetRules.SleepNear)

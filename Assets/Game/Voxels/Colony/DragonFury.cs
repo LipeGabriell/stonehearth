@@ -230,7 +230,7 @@ namespace Hearth.Village
             using (var all = q.ToEntityArray(Allocator.Temp))
                 foreach (Entity v in all)
                 {
-                    if (em.HasComponent<Travelling>(v) || em.HasComponent<Away>(v) || em.HasComponent<KnockedOut>(v)) continue;
+                    if (em.HasComponent<Travelling>(v) || em.HasComponent<KnockedOut>(v)) continue;
                     if (!cells.Contains(em.GetComponentData<VillagerBody>(v).Feet)) continue;
                     Burn(em, v, DragonFuryRules.TrailHurtPerSecond * dt, now, thought: false);
                 }
@@ -327,7 +327,7 @@ namespace Hearth.Village
             using var all = q.ToEntityArray(Allocator.Temp);
             foreach (Entity v in all)
             {
-                if (em.HasComponent<Travelling>(v) || em.HasComponent<Away>(v) || em.HasComponent<KnockedOut>(v)) continue;
+                if (em.HasComponent<Travelling>(v) || em.HasComponent<KnockedOut>(v)) continue;
                 if (em.GetComponentData<Villager>(v).IsTrader) continue;
                 into.Add(new Person { Entity = v, Position = em.GetComponentData<VillagerBody>(v).Position, Fighter = Combat.Fighter(em, v) });
             }

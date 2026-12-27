@@ -98,7 +98,6 @@ namespace Hearth.Village
             public bool helmet, vest; public double knockedUntil; public float knockedFinishing;
             /// <summary>H4-3: o casaco de pele; o Calor (-1: ainda sem conta), a última conta, o nível sentido e o do lugar.</summary>
             public bool coat; public bool suit, scales; public float warmth = -1f; public double warmthSince; public int warmthFelt, warmthLevel; public bool warmthColdGround, warmthNearFire;
-            public double awayUntil; public int awayX, awayZ; public V3 awayGate; public int towardX, towardZ;
             /// <summary>Deadline at the camp (also used by older saves). Captives in transit are
             /// linked to their carrier after the villagers and raiders have been restored.</summary>
             public double captiveKillAt;
@@ -676,7 +675,6 @@ namespace Hearth.Village
                     vd.knockedUntil = knocked.DiesAt;
                     vd.knockedFinishing = knocked.Finishing;
                 }
-                if (em.HasComponent<Away>(e)) { Away a = em.GetComponentData<Away>(e); vd.awayUntil = a.ReturnAt; vd.awayX = a.Region.x; vd.awayZ = a.Region.y; vd.awayGate = new V3(a.Gate); vd.towardX = a.Toward.x; vd.towardZ = a.Toward.y; }
                 if (em.HasBuffer<VillagerDeed>(e))
                     foreach (VillagerDeed d in em.GetBuffer<VillagerDeed>(e)) { vd.deeds.Add((int)d.Kind); vd.deeds.Add(d.Count); }
                 vd.titlesTold = em.HasComponent<VillagerTitles>(e) ? em.GetComponentData<VillagerTitles>(e).Announced : 0;
@@ -1262,7 +1260,6 @@ namespace Hearth.Village
                 if (v.knockedUntil > 0)
                     em.AddComponentData(e, new KnockedOut { DiesAt = v.knockedUntil, Finishing = v.knockedFinishing });
                 if (v.urgent && v.knockedUntil > 0) em.AddComponent<WorkFirst>(e);
-                if (v.awayUntil > 0) em.AddComponentData(e, new Away { ReturnAt = v.awayUntil, Region = new int2(v.awayX, v.awayZ), Gate = v.awayGate.I, Toward = new int2(v.towardX, v.towardZ) });
                 if (v.captiveInTransit || v.captiveKillAt > 0)
                     em.AddComponentData(e, new Captive { AtCamp = !v.captiveInTransit, KillAt = v.captiveKillAt, Warned = v.captiveWarned });
                 if (v.assaulting) em.AddComponentData(e, new Assaulting { Freed = v.assaultFreed, LastHealth = v.assaultHealth });

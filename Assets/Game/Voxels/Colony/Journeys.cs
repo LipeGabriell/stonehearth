@@ -8,16 +8,6 @@ using Unity.Mathematics;
 
 namespace Hearth.Village
 {
-    /// <summary>Antigo "além da borda" (antes de BASE-4): não é mais dado a ninguém. Fica o tipo
-    /// porque outros sistemas ainda perguntam por ele; a expedição viaja de verdade (H2-6, BASE-2).</summary>
-    public struct Away : IComponentData
-    {
-        public double ReturnAt;
-        public int2 Region;
-        public int3 Gate;
-        public int2 Toward;
-    }
-
     /// <summary>Regions the village has seen (from journeys): their ratings are known for good.</summary>
     [InternalBufferCapacity(0)]
     public struct KnownRegion : IBufferElementData
@@ -584,6 +574,19 @@ namespace Hearth.Village
                     if (!Known(em, colony, r)) em.GetBuffer<KnownRegion>(colony).Add(new KnownRegion { Region = r });
                 Meet(em, colony);
             }
+            // M-016: com a vila sem estandarte o grupo chega a outro lugar de pé: quem mora na vila passa a morar ali.
+            var map = new SettlementMap();
+            map.Refresh(em);
+            string refuge = null;
+            foreach (ExpeditionMember m in members)
+            {
+                Entity v = m.Dead || map.Single ? Entity.Null : ColonyLog.Find(em, m.Id);
+                if (v == Entity.Null) continue;
+                Entity at = map.Of(em.GetComponentData<VillagerBody>(v).Position);
+                if (at == map.Village || at == Settlements.HomeOf(em, v) || !SettlementRules.Lived(em.GetComponentData<Settlement>(at).Kind)) continue;
+                Settlements.SetHome(em, v, at);
+                refuge = Settlements.Name(em, at);
+            }
             var brought = new List<string>();
             int piles = 0;
             foreach (ExpeditionMember m in members)
@@ -615,6 +618,7 @@ namespace Hearth.Village
             string text = (e.CalledBack ? "A expedição chamada de volta chegou" : $"A expedição voltou com {piles} {(piles == 1 ? "pilha" : "pilhas")}") + (brought.Count > 0 ? ": " + string.Join(", ", brought) : "") + "."
                 + (string.IsNullOrEmpty(story) ? "" : " " + story + ".")
                 + (cartographerBack ? " As regiões do caminho ficaram no mapa." : " Sem o cartógrafo, nada ficou no mapa.");
+            if (refuge != null) text += $" O grupo passa a morar em {refuge}.";
             ColonyLog.Post(em, text, MessageKind.Villager, e.Home, e.Cartographer);
         }
 
@@ -666,16 +670,6 @@ namespace Hearth.Village
             if (!em.HasBuffer<KnownRegion>(colony)) return false;
             foreach (KnownRegion k in em.GetBuffer<KnownRegion>(colony)) if (k.Region.Equals(region)) return true;
             return false;
-        }
-
-        /// <summary>Antigo retorno de "além da borda": quem ainda tiver Away volta para onde saiu.</summary>
-        public static void Return(EntityManager em, Entity v, uint seed)
-        {
-            Away away = em.GetComponentData<Away>(v);
-            em.RemoveComponent<Away>(v);
-            VillagerBody body = em.GetComponentData<VillagerBody>(v);
-            body.Position = VillagerBody.Centre(away.Gate);
-            em.SetComponentData(v, body);
         }
 
         // ------------------------------------------------------------------ save

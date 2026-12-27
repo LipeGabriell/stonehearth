@@ -156,7 +156,7 @@ namespace Hearth.Client
                 foreach (Entity v in villagers)
                     // Away on a journey, or carried off by the orcs (in the captor's sack): not here.
                     // On the road (BASE-2): drawn on it only where the camera draws the ground.
-                    if (!em.HasComponent<Away>(v) && !em.HasComponent<Captive>(v)
+                    if (!em.HasComponent<Captive>(v)
                         && Travel.Drawn(em, v, em.GetComponentData<VillagerBody>(v).Position))
                     {
                         Highlight.Capturing = v == ToolController.HoverVillager;

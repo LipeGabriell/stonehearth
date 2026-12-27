@@ -1212,6 +1212,7 @@ namespace Hearth.Village
             if (home && (!found || planLogs > WoodCarried(g)))
             {
                 em.RemoveComponent<RouteFastReturn>(g);
+                KeepOldRoad(g, ref t, config); // M-016: sem rota até o outro lugar, a volta de sempre
                 return null;
             }
             if (found && _plan.Count > 0 && _plan[0].Equals(from))
@@ -1600,6 +1601,12 @@ namespace Hearth.Village
                     ColonyLog.Post(em, "O acampamento orc não existe mais. O grupo volta para a vila.", MessageKind.Villager);
                     TurnBack(g, ref t, "a vila", config);
                 }
+                if (PostGone(g, t, out string gone))
+                {
+                    ColonyLog.Post(em, $"{gone} não existe mais. O grupo a caminho volta.", MessageKind.Villager, t.To);
+                    TurnBack(g, ref t, BackTo(t.From), config); // M-002
+                }
+                SeekRefuge(g, ref t); // M-016
                 Needs(g, ref t, now, night);
                 Edits(g, ref t, changed, now, config);
                 if (t.Blocked && now - t.Since >= (em.HasComponent<TravelCart>(g) ? CartRules.BlockedPatience : TravelRules.BlockedPatience))

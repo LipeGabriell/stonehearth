@@ -406,5 +406,47 @@ namespace Hearth.Voxels.Tests
             Assert.AreEqual("5 pedidos parados", lines[0].Title);
             Assert.AreEqual(why, lines[0].Detail, "com o motivo");
         }
+
+        /// <summary>
+        /// H3-5 B, as marcas: "Encalhado" com mais de 40 e nenhuma saída em 5 dias; "Parou de entrar" no fim do
+        /// dia em que nada entrou, tendo entrado nos dois antes; "Sem lugar". Os dias parados vão no save.
+        /// </summary>
+        [Test]
+        public void TheMarks_StuckAfterFiveDays_StoppedComingAtTheEndOfTheDay_NoRoom()
+        {
+            Entity pile = Pile(_w.Banner + new int3(-3, 0, 3), new int2(4, 4), (Item.Clay, 50), (Item.Coal, 50), (Item.Hide, 30));
+            Em.RemoveComponent<StockLedger>(Home);
+            Em.GetBuffer<StockFlow>(Home).Clear();
+            Em.GetBuffer<StockLastOut>(Home).Clear();
+            StockSystem stock = _w.World.GetExistingSystemManaged<StockSystem>();
+            void Clock(double seconds) { _w.SetNow(seconds - TravelWorld.Dt); stock.Update(); }
+            void Comes(int n)
+            {
+                StockpileOps.Deposit(Em.GetBuffer<StockpileSlot>(pile), Item.Hide, n);
+                StockFlows.Put(Em, Home, Item.Hide, FlowCause.Gathered, n);
+            }
+            StockMark Of(Item item, double hour) =>
+                StockFlows.Marks(StockFlows.Summaries(Em, Home).TryGetValue(item, out FlowSummary s) ? s : default, Colony.Stock(Em).Get(item), false, (float)hour);
+            Clock(At(5, 1));
+            Clock(At(7, 8));
+            Spend(pile, Item.Coal, 5, FlowCause.Recipe);
+            Clock(At(8, 8)); Comes(3);
+            Clock(At(9, 8)); Comes(3);
+            Clock(At(9, 19));
+            Assert.AreEqual(StockMark.None, Of(Item.Clay, 19), "4 dias parado: ainda não");
+            Clock(At(10, 10));
+            Assert.AreEqual(StockMark.Stuck, Of(Item.Clay, 10), "50 de barro sem sair há 5 dias");
+            Assert.AreEqual(StockMark.None, Of(Item.Coal, 10), "o carvão saiu há 3 dias");
+            Assert.AreEqual(StockMark.None, Of(Item.Hide, 10), "de manhã ainda pode entrar");
+            Clock(At(10, 19));
+            Assert.AreEqual(StockMark.StoppedComing, Of(Item.Hide, 19), "entrou nos dois dias antes e hoje não");
+            Assert.AreEqual("Parou de entrar", StockFlows.MarkName(StockMark.StoppedComing));
+            Assert.AreEqual("Sem lugar", StockFlows.MarkName(StockFlows.Marks(default, 5, true, 10f) | StockMark.Stuck), "a mais grave");
+
+            GameSave.ColonyDto dto = JsonUtility.FromJson<GameSave.ColonyDto>(JsonUtility.ToJson(GameSave.Capture(Em)));
+            using var back = new TravelWorld("StockFlowTests.Marcas");
+            GameSave.RestoreColony(back.Em, dto);
+            Assert.AreEqual(5, StockFlows.Summaries(back.Em, Colony.Ensure(back.Em))[Item.Clay].StillDays, "os dias parados voltam com o save");
+        }
     }
 }

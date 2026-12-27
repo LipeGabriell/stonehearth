@@ -399,7 +399,7 @@ namespace Hearth.Village
         public static bool CanSend(EntityManager em, Entity v)
         {
             if (!em.Exists(v) || !em.HasComponent<Villager>(v) || !em.HasComponent<VillagerBody>(v)
-                || em.HasComponent<Away>(v) || em.HasComponent<Captive>(v) || em.HasComponent<KnockedOut>(v) || em.HasComponent<Child>(v)
+                || em.HasComponent<Captive>(v) || em.HasComponent<KnockedOut>(v) || em.HasComponent<Child>(v)
                 || em.HasComponent<OnJourney>(v)) return false;
             Villager who = em.GetComponentData<Villager>(v);
             return !who.IsTrader && !who.Retired && who.Id > 0 && !Moving(em, v);

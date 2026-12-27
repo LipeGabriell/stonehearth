@@ -104,7 +104,7 @@ namespace Hearth.Village
             foreach (Entity v in all)
             {
                 Villager who = em.GetComponentData<Villager>(v);
-                if (who.IsTrader || em.HasComponent<Away>(v) || em.HasComponent<Travelling>(v) || em.HasComponent<Captive>(v)) continue;
+                if (who.IsTrader || em.HasComponent<Travelling>(v) || em.HasComponent<Captive>(v)) continue;
                 float3 at = em.GetComponentData<VillagerBody>(v).Position;
                 _people.Add((v, at, Swamp.InSwamp(map.Swamp, at.xz, seedOffset), Swamp.Blighted(map.Swamp, at.xz), who.Profession,
                     em.HasComponent<KnockedOut>(v), who.IronSword, Professions.Fights(who.Profession) || Militia.Fights(em, v)));

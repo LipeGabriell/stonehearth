@@ -719,6 +719,29 @@ namespace Hearth.Village
             ColonyLog.Post(em, $"O grupo de retomada perdeu em {Outposts.Name(em, post)} e volta; quem caiu foi levado para a jaula.", MessageKind.Danger, p.Site);
         }
 
+        /// <summary>
+        /// O posto acabou (ruína) com reforço mandado (M-002): quem está lá volta para casa; quem está na
+        /// estrada já dá meia-volta (TravelSystem.PostGone) e deixa de ser reforço.
+        /// </summary>
+        public static void ReliefOver(EntityManager em, Entity post)
+        {
+            Outpost p = em.GetComponentData<Outpost>(post);
+            List<Entity> all = Relief(em, p.Site);
+            if (all.Count == 0) return;
+            Entity standing = PostAt(em, p.Site);
+            if (standing != Entity.Null && standing != post && em.GetComponentData<Outpost>(standing).Phase != OutpostPhase.Ruin) return; // refundado no mesmo lugar
+            var map = new SettlementMap();
+            map.Refresh(em);
+            var there = new List<Entity>();
+            foreach (Entity v in all)
+            {
+                if (Travel.InGroup(em, v, out _, out TravelGroup t) && !t.Homeward) continue;
+                if (!em.HasComponent<OnJourney>(v) && !em.HasComponent<Captive>(v) && map.Of(em.GetComponentData<VillagerBody>(v).Position) == p.Place) there.Add(v);
+                else em.RemoveComponent<PostRelief>(v);
+            }
+            SendHome(em, there);
+        }
+
         // ------------------------------------------------------------------ o batedor
 
         /// <summary>O batedor voltou tendo olhado de um ponto: perto de um posto, o posto foi

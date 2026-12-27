@@ -203,7 +203,7 @@ namespace Hearth.Village
                 {
                     Villager villager = em.GetComponentData<Villager>(v);
                     if (villager.IsTrader || !Professions.Fights(villager.Profession) || em.HasComponent<OnJourney>(v) || em.HasComponent<KnockedOut>(v)
-                        || em.HasComponent<Captive>(v) || em.HasComponent<Away>(v) || Settlements.HomeOf(em, v) != village) continue;
+                        || em.HasComponent<Captive>(v) || Settlements.HomeOf(em, v) != village) continue;
                     going.Add(v);
                 }
             if (going.Count == 0) { why = "nenhum lutador livre"; return false; }

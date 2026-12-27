@@ -50,7 +50,9 @@ namespace Hearth.Client
                 Hearth.Village.Villager villager = em.GetComponentData<Hearth.Village.Villager>(v);
                 if (villager.IsTrader) continue;
                 int id = villager.Id;
-                list.Add(Cozy.Button(villager.Name.ToString(), () => GiveBed(bed, id), id == owner ? Cozy.Honey : Cozy.CreamDark, 12f));
+                Button give = Cozy.Button(villager.Name.ToString(), () => GiveBed(bed, id), id == owner ? Cozy.Honey : Cozy.CreamDark, 12f);
+                Refuse(give, Hearth.Village.DirectOrders.Refusal(em, v, em.GetComponentData<MechanicalPart>(bed).Anchor));
+                list.Add(give);
             }
             list.Add(Cozy.Button("Deixar livre", () => GiveBed(bed, 0), owner == 0 ? Cozy.Honey : Cozy.CreamDark, 12f));
             list.Add(Cozy.Button("Viajantes", () => GiveBed(bed, Hearth.Village.Travellers.BedForTravellers),
@@ -156,23 +158,23 @@ namespace Hearth.Client
                 int handling = Hearth.Village.Professions.Level(Hearth.Village.SiegeEngines.Handling(em, v));
                 pick.tooltip = $"Músculo {villager.Stats.Muscle} · manejo {Hearth.Village.Professions.LevelName(Hearth.Village.SiegeEngines.Handling(em, v))}"
                     + (handling > 0 ? $" (recarga {15 * handling}% mais rápida)" : "");
+                if (!on) Refuse(pick, Hearth.Village.DirectOrders.Refusal(em, v, em.GetComponentData<MechanicalPart>(engine).Anchor));
                 list.Add(pick);
             }
             Add(list);
         }
 
+        /// <summary>Quem não pode receber a ordem fica apagado, com o motivo na dica.</summary>
+        static void Refuse(Button pick, string why)
+        {
+            if (why == null) return;
+            pick.SetEnabled(false);
+            pick.tooltip = Capital(why);
+        }
+
         void GiveBed(Entity bed, int ownerId)
         {
-            EntityManager em = Em;
-            if (!em.Exists(bed)) return;
-            // One bed each: whoever gets this one gives up any other.
-            using (var q = em.CreateEntityQuery(typeof(Hearth.Village.BedOwner)))
-            using (var beds = q.ToEntityArray(Unity.Collections.Allocator.Temp))
-                foreach (Entity other in beds)
-                    if (ownerId > 0 && other != bed && em.GetComponentData<Hearth.Village.BedOwner>(other).OwnerId == ownerId)
-                        em.SetComponentData(other, new Hearth.Village.BedOwner());
-            if (em.HasComponent<Hearth.Village.BedOwner>(bed)) em.SetComponentData(bed, new Hearth.Village.BedOwner { OwnerId = ownerId });
-            else em.AddComponentData(bed, new Hearth.Village.BedOwner { OwnerId = ownerId });
+            if (!Hearth.Village.DirectOrders.GiveBed(Em, bed, ownerId, out string why) && ToolController.Instance != null) ToolController.Instance.Message = "Não deu: " + why + ".";
             RenderWindow();
         }
 

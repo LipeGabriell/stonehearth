@@ -342,7 +342,8 @@ namespace Hearth.Voxels.Construction
     /// <summary>
     /// Building by Stonehearth's measure: one log or one stone lays several blocks. The first
     /// block of a material uses up a whole unit and leaves the rest here as blocks already paid
-    /// for, which the next blocks of it use first (village-wide, on the colony).
+    /// for, which the next blocks of it use first (one per settlement, on its entity; the village's
+    /// is the colony: BASE-3).
     /// </summary>
     public struct BuildCredit : IComponentData
     {
@@ -417,17 +418,18 @@ namespace Hearth.Voxels.Construction
             return taken >= RockPerStone;
         }
 
-        public static BuildCredit Of(EntityManager em)
+        /// <summary>O crédito de um assentamento (sem dizer qual, o da vila).</summary>
+        public static BuildCredit Of(EntityManager em, Entity place = default)
         {
-            Entity colony = Colony.Ensure(em);
-            return em.HasComponent<BuildCredit>(colony) ? em.GetComponentData<BuildCredit>(colony) : default;
+            if (place == Entity.Null) place = Colony.Ensure(em);
+            return em.HasComponent<BuildCredit>(place) ? em.GetComponentData<BuildCredit>(place) : default;
         }
 
-        public static void Save(EntityManager em, in BuildCredit credit)
+        public static void Save(EntityManager em, in BuildCredit credit, Entity place = default)
         {
-            Entity colony = Colony.Ensure(em);
-            if (em.HasComponent<BuildCredit>(colony)) em.SetComponentData(colony, credit);
-            else em.AddComponentData(colony, credit);
+            if (place == Entity.Null) place = Colony.Ensure(em);
+            if (em.HasComponent<BuildCredit>(place)) em.SetComponentData(place, credit);
+            else em.AddComponentData(place, credit);
         }
     }
 

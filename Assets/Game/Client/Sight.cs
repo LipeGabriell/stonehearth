@@ -47,7 +47,7 @@ namespace Hearth.Client
             bool hasWorld = false;
             foreach (Entity v in all)
             {
-                if (em.GetComponentData<Villager>(v).IsTrader || em.HasComponent<Away>(v) || em.HasComponent<Captive>(v)) continue;
+                if (em.GetComponentData<Villager>(v).IsTrader || em.HasComponent<Captive>(v)) continue;
                 float reach = Reach;
                 if (em.HasComponent<VillagerTask>(v) && Lookouts.OnWatch(em, v, out int3 post))
                 {
