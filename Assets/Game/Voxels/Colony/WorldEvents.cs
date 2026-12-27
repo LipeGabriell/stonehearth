@@ -100,10 +100,8 @@ namespace Hearth.Village
         public const float PactRelation = 0.5f;
         /// <summary>Sem ninguém por perto há tanto tempo (s), o clã volta à estrada.</summary>
         public const float ClanQuietSeconds = 10f;
-        /// <summary>O segundo acampamento destruído: os guardas caídos e alguém 30 s no totem.</summary>
-        public const float ClanTotemSeconds = 30f;
-        /// <summary>Guardas de pé no acampamento do clã (o resto sai em bandos).</summary>
-        public const int ClanGuards = 4;
+        /// <summary>O clã de passagem fica no máximo tantas horas num posto que saqueia.</summary>
+        public const float PassPostHours = 3f;
 
         // ------------------------------------------------------------ meteoros
         public const int MeteorsSmall = 3, MeteorsMediumMin = 4, MeteorsMediumMax = 5, MeteorsLargeMin = 5, MeteorsLargeMax = 6;
@@ -334,7 +332,6 @@ namespace Hearth.Village
             Meteors.Watch(em, now);
             Eruption.Watch(em, now);
             WanderingDragon.Watch(em, now);
-            Migration.Watch(em, now);
         }
 
         static WorldEventKind Draw(EntityManager em, in WorldEventState s)

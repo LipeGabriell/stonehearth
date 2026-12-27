@@ -120,7 +120,8 @@ namespace Hearth.Voxels.Tests
                 return f.Special == DragonSpecial.None ? "" : $"{f.Special} em {N(f.At.x)},{N(f.At.z)} rumo {N(f.Dir.x)},{N(f.Dir.y)}";
             });
             o.Observar("magma marcado", () => Lista<DragonMagmaMark>(em, m => $"{N(m.Centre.x)},{N(m.Centre.z)}"));
-            o.Observar("rastro aceso", () => em.HasBuffer<DragonFireTrail>(Colony.Ensure(em)) && em.GetBuffer<DragonFireTrail>(Colony.Ensure(em)).Length > 0 ? "sim" : "");
+            o.Observar("chão em fogo", () => em.HasBuffer<DragonFireTrail>(Colony.Ensure(em)) && em.GetBuffer<DragonFireTrail>(Colony.Ensure(em)).Length > 0 ? "sim" : "");
+            o.Observar("rubro desorientado", () => Dragon.State(em).StunnedUntil > a.Now ? "sim" : "");
             o.Observar("com medo", () => Lista<DragonDread>(em, m => m.Id.ToString()));
             o.Observar("matadores", () => Lista<DragonFighter>(em, m => m.Id.ToString()));
             o.Chao(em);
@@ -178,11 +179,15 @@ namespace Hearth.Voxels.Tests
         static Folha RubroEmFuria()
         {
             using ArenaDeCombate a = ComDragao("C3", Curto, Em(44, 28));
-            var o = new OuroDeCombate("C3-rubro-em-furia", "a sequência dos especiais no ar e, caído, no chão e na decolagem: rastro, medo, magma, asas", Curto);
+            var o = new OuroDeCombate("C3-rubro-em-furia", "a sequência dos especiais no ar, a queda (cone, baque, desorientado), a luta no chão e a decolagem: medo, magma, sopro, fogo no chão, asas", Curto);
             Rubro(a, DragonState.Raiding, VillagerBody.Centre(Em(28, 24)), 290f, true);
             Pessoas(a, o, ("guarda", Em(27, 24), Guarda(elmo: true)), ("corajoso", Em(29, 26), Guarda(estelar: true)), ("arqueira", Em(24, 22), P(L.Trade.Archer)),
                 ("de escamas", Em(31, 24), Guarda(escamas: true)), ("civil", Em(33, 27), P(L.Trade.Worker)), ("miliciano", Em(26, 27), Miliciano(L.Militia.Sling)),
                 ("quem passa", Em(38, 20), P(L.Trade.Worker, 50)));
+            // 26/12: a queda acaba o ataque no ar. Ela começa em recarga, para o magma, o sopro e o rugido saírem antes.
+            DragonFuryState f = DragonFury.Get(a.Em);
+            f.NextDive = a.Now + 30;
+            DragonFury.Set(a.Em, f);
             OlharRubro(a, o);
             Correr(a, o, 60f);
             // Uma balista o derruba: 15 s no chão, e as asas na decolagem.

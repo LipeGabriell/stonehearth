@@ -92,6 +92,7 @@ $Cases = switch ($Grupo) {
         'LavaTests'
         'LavaColonyTests'
         'DragonTests'
+        'VolcanoRoadTests'
         'DragonTerritoryTests'
         'LavaPerformanceTests'
         # H4-6 Fúria Vulcânica (a segunda fase do dragão) e o custo dela por quadro.
@@ -127,7 +128,7 @@ $Cases = switch ($Grupo) {
     'fogueira-telas' { 'GameDemoCapture.FireSheetAndLevels' }
     # Arte aprovada: nada atravessa nada, e as capturas do lote integrado (specs/ARTE-controle.md).
     'arte' { 'AnimationClipTests'; 'ArteCapture' }
-    'medidas' { 'TravelMeasures'; 'CartMeasures' }
+    'medidas' { 'TravelMeasures'; 'CartMeasures'; 'OrcCampReachMeasures'; 'OrcCampFarMeasures' }
     'nevoa' { 'FogCapture' }
     # BASE-4: tamanhos e planta do mundo (lento: 30 sementes de cada tamanho).
     'mundo' {
@@ -199,6 +200,10 @@ $Cases = switch ($Grupo) {
         # O que a bancada de cenas mostrou: escada dentro da área da vila, cada um na sua célula, o leitor do mundo.
         'VillagerTests.Cenas_'
         'OrcCampTests'
+        # 26/12: a distancia do acampamento no mundo de verdade.
+        'OrcCampReachTests'
+        'OrcClansTests'
+        'OrcCampFarTests'
         'LivesTests'
         'OrcPatrolTests'
         # H2-4: posto atacado, tomado e retomado.
@@ -227,6 +232,7 @@ $Cases = switch ($Grupo) {
         'LavaTests'
         'LavaColonyTests'
         'DragonTests'
+        'VolcanoRoadTests'
         'DragonTerritoryTests'
         # H4-6 Fúria Vulcânica: limiar, Ira, queda, ninho, fuga, avisos, magma, rastro, asas, rugido, sopro, save.
         'DragonFuryTests'

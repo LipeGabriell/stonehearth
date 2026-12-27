@@ -24,7 +24,7 @@ namespace Hearth.Village
 
         public bool has;
         public double chosenAt, unrestUntil, decreeUntil, decreeEndedAt, nextAssemblyAt, assemblyStartedAt, promiseFrom, promiseUntil, festivalAt, nextElectionAt;
-        public double tributeAt, fairAt, fairMarkedAt;
+        public double tributeAt, fairAt, fairMarkedAt; public int tributeCamp;
         public int rulerId, pending, active, offerA, offerB, promise, promiseBase, lastPromise;
         public bool needsRuler, assemblyOn, promiseLost, lastKept, fairOpened, training;
         public float assemblyHeld;
@@ -60,7 +60,7 @@ namespace Hearth.Village
                 s.offerA = (int)g.OfferA; s.offerB = (int)g.OfferB; s.promise = (int)g.Promise; s.promiseFrom = g.PromiseFrom; s.promiseUntil = g.PromiseUntil;
                 s.promiseLost = g.PromiseLost; s.promiseBase = g.PromiseBase; s.lastPromise = (int)g.LastPromise; s.lastKept = g.LastKept;
                 s.festivalAt = g.FestivalAt; s.nextElectionAt = g.NextElectionAt;
-                s.tributeAt = g.TributeAt; s.fairAt = g.FairAt; s.fairMarkedAt = g.FairMarkedAt; s.fairOpened = g.FairOpened; s.training = g.Training;
+                s.tributeAt = g.TributeAt; s.tributeCamp = g.TributeCamp; s.fairAt = g.FairAt; s.fairMarkedAt = g.FairMarkedAt; s.fairOpened = g.FairOpened; s.training = g.Training;
             }
             if (em.HasBuffer<FairGuest>(colony))
                 foreach (FairGuest f in em.GetBuffer<FairGuest>(colony, true)) if (NameOf(em, f.Town) is string n) s.fairGuests.Add(n);
@@ -98,7 +98,7 @@ namespace Hearth.Village
                     OfferA = (Pledge)s.offerA, OfferB = (Pledge)s.offerB, Promise = (Pledge)s.promise, PromiseFrom = s.promiseFrom, PromiseUntil = s.promiseUntil,
                     PromiseLost = s.promiseLost, PromiseBase = s.promiseBase, LastPromise = (Pledge)s.lastPromise, LastKept = s.lastKept,
                     FestivalAt = s.festivalAt, NextElectionAt = s.nextElectionAt,
-                    TributeAt = s.tributeAt, FairAt = s.fairAt, FairMarkedAt = s.fairMarkedAt, FairOpened = s.fairOpened, Training = s.training,
+                    TributeAt = s.tributeAt, TributeCamp = s.tributeCamp, FairAt = s.fairAt, FairMarkedAt = s.fairMarkedAt, FairOpened = s.fairOpened, Training = s.training,
                 });
             if (s.fairGuests.Count > 0)
             {

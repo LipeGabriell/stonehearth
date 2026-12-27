@@ -524,9 +524,8 @@ namespace Hearth.Client
                 }
                 case PinKind.Camp:
                     Linha($"Cerca de {Quantos(m.People, "guerreiro", "guerreiros")}", Cozy.Telha);
-                    Botao("Ver acampamento", OpenCamp, true);
+                    int acampamento = m.Count; Botao("Ver acampamento", () => OpenCamp(acampamento), true);
                     break;
-                case PinKind.ClanCamp: Linha(Quantos(m.People, "guerreiro", "guerreiros"), Cozy.Telha); break;
                 case PinKind.Other: Linha(DicaDaMarca(m).Replace("\n", " · "), m.Faction == TravelFaction.Orcs ? Cozy.Telha : Cozy.Creme); break;
                 case PinKind.Banner: Botao("Ver a vila", OpenVillage, true); break;
             }

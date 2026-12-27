@@ -72,7 +72,7 @@ namespace Hearth.Village
             DebugBench.Register(F, "orcs estrada", "[em=] [alerta=60]", "Bando de estrada: o trecho em em= fica conhecido dos orcs e o Alerta do acampamento vai a 60 (o bando sai e espera a carroça).", c => RoadBand(c));
             DebugBench.Register(F, "orcs posto", "[n=4] [posto=1]", "Um bando de N orcs já na área do posto, indo ao marco (como o teste do posto atacado).", c => PostBand(c));
             DebugBench.Register(F, "orcs vizinha", "[vila=1] [n=4]", "Ataque orc à vila vizinha N (TownRaids.Start).", NeighbourRaid);
-            DebugBench.Register(F, "dragao", "[estado=voando|pousado|dormindo] [vida=600] [ira=0] [em=]", "O dragão do vulcão: voando, pousado (no chão, vulnerável) ou dormindo, com vida e Ira.", DragonCmd);
+            DebugBench.Register(F, "dragao", "[estado=voando|pousado|dormindo|acordado|atacando] [vida=600] [ira=0] [em=] [especial=rugido|queda|sopro|asas|magma]", "O dragão do vulcão: voando, pousado (no chão, vulnerável), dormindo ou atacando um lugar, com vida e Ira. especial= o põe na Fúria e só escolhe aquele golpe (especial=nenhum volta ao sorteio).", DragonCmd);
             DebugBench.Register(F, "remover", "[raio=20] [em=aqui] [tipo=todos|orcs|bichos]", "Tira as criaturas num raio (vida a zero: o jogo conta a morte normalmente).", Remove);
         }
 
@@ -261,11 +261,10 @@ namespace Hearth.Village
 
         static string Camp(BenchCall c)
         {
-            Entity colony = c.ColonyEntity;
             if (OrcCamps.Has(c.Em, out _, out OrcCamp existing))
                 return $"Já há acampamento em {existing.Location} ({(existing.Built ? "de pé" : "a erguer")}, {existing.Warriors} guerreiros, Alerta {existing.Alert:0}).";
             int3 at = c.Pos("em", "aqui");
-            c.Em.AddComponentData(colony, OrcCamps.Founded(at.xz, c.Now));
+            OrcCamps.Put(c.Em, OrcCamps.Founded(at.xz, c.Now));
             DebugBench.LastSpot = at;
             return $"Acampamento fundado em {at.xz} (ergue-se quando o chão carregar: carregar em={at.x},{at.z}).";
         }
@@ -296,7 +295,7 @@ namespace Hearth.Village
             Ambushes.Know(c.Em, spot, c.Now);
             DebugBench.LastSpot = spot;
             camp.Alert = c.Float("alerta", 60f);
-            c.Em.SetComponentData(c.ColonyEntity, camp);
+            OrcCamps.SetFront(c.Em, camp);
             return $"Trecho {spot}{by} conhecido dos orcs, a {math.distance((float2)spot.xz, (float2)camp.Location):0} blocos do acampamento; Alerta {camp.Alert:0} (o bando sai se houver {CampRules.RoadBandWarriors}+ guerreiros e o trecho estiver perto, e espera quem passar).";
         }
 
@@ -321,7 +320,7 @@ namespace Hearth.Village
             if (c.Em.HasComponent<PostBand>(colony)) c.Em.SetComponentData(colony, new PostBand { Site = site });
             else c.Em.AddComponentData(colony, new PostBand { Site = site });
             camp.Band = BandPhase.Out;
-            c.Em.SetComponentData(colony, camp);
+            OrcCamps.SetFront(c.Em, camp);
             DebugBench.LastSpot = site;
             return $"{n} orcs a 30 blocos do posto em {site}, indo ao marco.";
         }
@@ -355,14 +354,36 @@ namespace Hearth.Village
                 case "pousado": case "caido": d.State = DragonState.Grounded; d.GroundedUntil = now + c.Float("segundos", 120f); break;
                 case "dormindo": d.State = DragonState.Sleeping; d.NextFlight = now + 1e6; break;
                 case "acordado": d.State = DragonState.Awake; break;
-                default: throw new BenchError("estado= voando, pousado, dormindo ou acordado.");
+                case "atacando": d.State = DragonState.Raiding; d.Passes = 0; d.Trapped = false; break;
+                default: throw new BenchError("estado= voando, pousado, dormindo, acordado ou atacando.");
             }
+            d.StunnedUntil = 0;
             d.Since = now;
             if (c.Has("vida")) d.Health = c.Float("vida", d.Health);
             if (c.Has("ira")) d.Ire = math.clamp(c.Float("ira", d.Ire), 0f, 100f);
-            if (c.Has("em")) { int3 p = c.Pos("em"); d.Position = VillagerBody.Centre(p) + (d.InAir ? new float3(0, 20, 0) : float3.zero); }
+            if (c.Has("em")) { int3 p = c.Pos("em"); d.Position = VillagerBody.Centre(p) + (d.State == DragonState.Raiding ? new float3(0, 8, 0) : d.InAir ? new float3(0, 20, 0) : float3.zero); d.Target = VillagerBody.Centre(p); }
+            if (c.Has("giro")) d.Heading = math.radians(c.Float("giro", 0f));
+            if (!c.Has("especial")) DragonFury.ForcedPick = null;
+            else
+            {
+                string special = DebugBench.Normalize(c.Str("especial", "nenhum"));
+                DragonFury.ForcedPick = special switch
+                {
+                    "rugido" => DragonSpecial.Roar, "queda" => DragonSpecial.Dive, "sopro" => DragonSpecial.Breath, "magma" => DragonSpecial.Magma, "asas" => DragonSpecial.WingBeat, "nenhum" => null,
+                    _ => throw new BenchError("especial= rugido, queda, sopro, asas, magma ou nenhum."),
+                };
+                DragonFury.Reset(em);
+                if (DragonFury.ForcedPick != null)
+                {
+                    d.Fury = true;
+                    d.FurySince = now;
+                    d.NextBreath = 0;
+                    if (!c.Has("vida")) d.Health = math.max(d.Health, 400f); // longe de fugir no meio da cena
+                    if (DragonFury.ForcedPick == DragonSpecial.WingBeat) { d.State = DragonState.Grounded; d.GroundedUntil = now; }
+                }
+            }
             Dragon.Save(em, d);
-            DebugBench.LastSpot = (int3)math.floor(d.Position);
+            DebugBench.LastSpot = (int3)math.floor(d.State == DragonState.Raiding ? d.Target : d.Position);
             return $"Dragão {d.Name}: {Dragon.StateName(d)}, vida {d.Health:0}, Ira {d.Ire:0}, em {d.Position}.";
         }
 

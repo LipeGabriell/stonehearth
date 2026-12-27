@@ -83,7 +83,9 @@ namespace Hearth.Village
 
     /// <summary>What the patrol is doing as a whole: at the camp, walking its points, stopped at
     /// one, chasing a villager, looking at a work, falling back before fighters, or going home.</summary>
-    public enum PatrolState : byte { Home, Walking, Pausing, Chasing, Investigating, Retreating, Returning }
+    public enum PatrolState : byte { Home, Walking, Pausing, Chasing, Investigating, Retreating, Returning,
+        /// <summary>Em viagem até o ponto de ronda (o acampamento longe da vila).</summary>
+        Marching }
 
     /// <summary>What one patrol orc does apart from the rest: nothing (with the patrol), hunting a
     /// catch, going for a pile, or carrying either home.</summary>
@@ -105,11 +107,13 @@ namespace Hearth.Village
         public double Since;
     }
 
-    /// <summary>The camp's patrol as a whole (one per world, its own entity: the owner of the
+    /// <summary>The camp's patrol as a whole (one per camp, its own entity: the owner of the
     /// anchor it carries while out). Its points are <see cref="OrcWaypoint"/>; the works it saw on
     /// this outing, <see cref="OrcWorkSeen"/>.</summary>
     public struct PatrolParty : IComponentData
     {
+        /// <summary>O acampamento dela.</summary>
+        public int CampId;
         public PatrolState State;
         /// <summary>The point it walks to.</summary>
         public int Index;
@@ -219,15 +223,23 @@ namespace Hearth.Village
     /// <summary>The camp's patrol and scout from outside: what the save, the strip and the tests ask.</summary>
     public static class OrcPatrols
     {
-        public static bool Party(EntityManager em, out Entity e, out PatrolParty p)
+        /// <summary>The patrol of a camp (0: the front one's).</summary>
+        public static bool Party(EntityManager em, out Entity e, out PatrolParty p, int campId = 0)
         {
             e = Entity.Null;
             p = default;
             using var q = em.CreateEntityQuery(typeof(PatrolParty));
             if (q.IsEmpty) return false;
-            e = q.GetSingletonEntity();
-            p = em.GetComponentData<PatrolParty>(e);
-            return true;
+            using var all = q.ToEntityArray(Allocator.Temp);
+            foreach (Entity x in all)
+            {
+                p = em.GetComponentData<PatrolParty>(x);
+                if (!OrcCamps.Same(em, p.CampId, campId)) continue;
+                e = x;
+                return true;
+            }
+            p = default;
+            return false;
         }
 
         public static Entity NewParty(EntityManager em, in PatrolParty p)
@@ -238,34 +250,36 @@ namespace Hearth.Village
             return e;
         }
 
-        /// <summary>The patrol orcs out of the camp.</summary>
-        public static List<Entity> Members(EntityManager em)
+        /// <summary>The patrol orcs out of a camp (0: of any).</summary>
+        public static List<Entity> Members(EntityManager em, int campId = 0)
         {
             var list = new List<Entity>();
             using var q = em.CreateEntityQuery(ComponentType.ReadOnly<Raider>(), ComponentType.ReadOnly<OrcPatrol>());
             using var all = q.ToEntityArray(Allocator.Temp);
-            foreach (Entity e in all) list.Add(e);
+            foreach (Entity e in all) if (campId == 0 || OrcCamps.Same(em, em.GetComponentData<Raider>(e).CampId, campId)) list.Add(e);
             return list;
         }
 
-        public static bool Out(EntityManager em)
-        {
-            using var q = em.CreateEntityQuery(ComponentType.ReadOnly<Raider>(), ComponentType.ReadOnly<OrcPatrol>());
-            return !q.IsEmpty;
-        }
+        public static bool Out(EntityManager em, int campId = 0) => Any<OrcPatrol>(em, campId);
 
-        public static bool ScoutOut(EntityManager em)
+        public static bool ScoutOut(EntityManager em, int campId = 0) => Any<OrcScout>(em, campId);
+
+        static bool Any<T>(EntityManager em, int campId) where T : unmanaged, IComponentData
         {
-            using var q = em.CreateEntityQuery(ComponentType.ReadOnly<Raider>(), ComponentType.ReadOnly<OrcScout>());
-            return !q.IsEmpty;
+            using var q = em.CreateEntityQuery(ComponentType.ReadOnly<Raider>(), ComponentType.ReadOnly<T>());
+            if (q.IsEmpty) return false;
+            if (campId == 0) return true;
+            using var all = q.ToComponentDataArray<Raider>(Allocator.Temp);
+            foreach (Raider r in all) if (OrcCamps.Same(em, r.CampId, campId)) return true;
+            return false;
         }
 
         /// <summary>For the camp's line: the patrol out, or everyone at the camp (null otherwise).</summary>
-        public static string Status(EntityManager em)
+        public static string Status(EntityManager em, int campId)
         {
-            if (Out(em)) return "patrulha fora";
-            if (ScoutOut(em) || OrcCamps.BandOut(em).Count > 0) return null;
-            using (var q = em.CreateEntityQuery(ComponentType.ReadOnly<RoadBand>())) if (!q.IsEmpty) return null; // H2-3
+            if (Out(em, campId)) return "patrulha fora";
+            if (ScoutOut(em, campId) || OrcCamps.BandOut(em, campId).Count > 0) return null;
+            if (Any<RoadBand>(em, campId)) return null; // H2-3
             return "todos no acampamento";
         }
 
@@ -275,13 +289,15 @@ namespace Hearth.Village
         /// is no way they are simply gone), and the patrol is no more. An orc already on the road
         /// is gone at once.
         /// </summary>
-        public static void Scatter(EntityManager em, bool everyone = false)
+        public static void Scatter(EntityManager em, int campId, bool everyone = false)
         {
-            if (Party(em, out Entity party, out _)) em.DestroyEntity(party);
+            if (Party(em, out Entity party, out _, campId)) em.DestroyEntity(party);
             var orcs = new List<Entity>();
             using (var q = em.CreateEntityQuery(ComponentType.ReadOnly<Raider>()))
             using (var all = q.ToEntityArray(Allocator.Temp))
                 foreach (Entity e in all)
+                    if (OrcCamps.Same(em, em.GetComponentData<Raider>(e).CampId, campId) && !em.HasComponent<NeighbourSoldier>(e)
+                        && !(em.HasComponent<EventOrc>(e) && Migration.OfClan(em.GetComponentData<EventOrc>(e).Kind))) // o clã em viagem não é dele
                     if (everyone || em.HasComponent<OrcPatrol>(e) || em.HasComponent<OrcScout>(e) || em.HasComponent<RoadBand>(e)) orcs.Add(e);
             var one = new List<Entity>(1);
             foreach (Entity e in orcs)
@@ -331,6 +347,7 @@ namespace Hearth.Village
         public sealed class PartySave
         {
             public bool has;
+            public int camp;
             public int state, index, huntDay, scoutDay, quarryId;
             public double until, since, nextOutAt, formAt;
             public GameSave.V3 target;
@@ -342,11 +359,20 @@ namespace Hearth.Village
             public MapSeen.Save spotted = new MapSeen.Save();
         }
 
-        public static PartySave Capture(EntityManager em)
+        /// <summary>As patrulhas de todos os acampamentos.</summary>
+        public static List<PartySave> CaptureAll(EntityManager em)
         {
-            var dto = new PartySave();
-            if (!Party(em, out Entity e, out PatrolParty p)) return dto;
-            dto.has = true;
+            var list = new List<PartySave>();
+            using var q = em.CreateEntityQuery(typeof(PatrolParty));
+            using var all = q.ToEntityArray(Allocator.Temp);
+            foreach (Entity e in all) list.Add(Capture(em, e));
+            return list;
+        }
+
+        static PartySave Capture(EntityManager em, Entity e)
+        {
+            PatrolParty p = em.GetComponentData<PatrolParty>(e);
+            var dto = new PartySave { has = true, camp = OrcCamps.IdOf(em, p.CampId) };
             dto.state = (int)p.State;
             dto.index = p.Index;
             dto.until = p.Until;
@@ -372,7 +398,7 @@ namespace Hearth.Village
             if (dto == null || !dto.has) return;
             Entity e = NewParty(em, new PatrolParty
             {
-                State = (PatrolState)dto.state, Index = dto.index, Until = dto.until, Since = dto.since,
+                CampId = dto.camp, State = (PatrolState)dto.state, Index = dto.index, Until = dto.until, Since = dto.since,
                 NextOutAt = dto.nextOutAt, FormAt = dto.formAt, Quarry = ColonyLog.Find(em, dto.quarryId), Target = dto.target.I,
                 ChaseFrom = new float3(dto.chaseX, dto.chaseY, dto.chaseZ), HuntDay = dto.huntDay, ScoutDay = dto.scoutDay,
                 News = dto.news, Sighted = dto.sighted,
@@ -395,9 +421,9 @@ namespace Hearth.Village
     /// </summary>
     public partial class RaidSystem
     {
-        Entity _party;
         readonly List<Entity> _patrolOut = new List<Entity>();
-        readonly List<int3> _works = new List<int3>();
+        /// <summary>As obras que a patrulha de cada acampamento pode notar.</summary>
+        readonly Dictionary<int, List<int3>> _worksOf = new Dictionary<int, List<int3>>();
         readonly List<(float angle, int3 cell)> _points = new List<(float, int3)>();
         readonly Dictionary<Entity, float3> _trackFrom = new Dictionary<Entity, float3>();
         readonly Dictionary<Entity, float> _trackRoad = new Dictionary<Entity, float>();
@@ -405,13 +431,7 @@ namespace Hearth.Village
 
         enum Way : byte { There, Going, NoWay }
 
-        Entity PartyEntity()
-        {
-            EntityManager em = EntityManager;
-            if (_party != Entity.Null && em.Exists(_party) && em.HasComponent<PatrolParty>(_party)) return _party;
-            _party = OrcPatrols.Party(em, out Entity e, out _) ? e : Entity.Null;
-            return _party;
-        }
+        Entity PartyEntity(int campId) => OrcPatrols.Party(EntityManager, out Entity e, out _, campId) ? e : Entity.Null;
 
         /// <summary>The next time the patrol leaves: dawn or midday, whichever comes first after now.</summary>
         static double NextSlot(in WorldTime time)
@@ -439,7 +459,7 @@ namespace Hearth.Village
                 foreach (Entity e in all)
                 {
                     Raider r = em.GetComponentData<Raider>(e);
-                    if (r.Kind == RaiderKind.Chief) continue;
+                    if (r.Kind == RaiderKind.Chief || !OrcCamps.Same(em, r.CampId, camp.CampId)) continue;
                     list.Add((e, math.distance(r.Position, VillagerBody.Centre(camp.Center))));
                 }
             list.Sort((a, b) => a.d.CompareTo(b.d));
@@ -454,33 +474,32 @@ namespace Hearth.Village
         /// anchor while out, goes home at nightfall, and moves on from point to point; the scout
         /// leaves once a day while the camp is watchful but not gathering.
         /// </summary>
-        void PatrolLife(Entity colony, int3 banner, in WorldTime time)
+        void PatrolLife(Entity home, int3 banner, in WorldTime time)
         {
             EntityManager em = EntityManager;
-            if (!em.HasComponent<OrcCamp>(colony)) return;
-            OrcCamp camp = em.GetComponentData<OrcCamp>(colony);
+            OrcCamp camp = em.GetComponentData<OrcCamp>(home);
             if (!camp.Built || !camp.Started || camp.Cleared) return;
             double now = time.Seconds;
-            Entity pe = PartyEntity();
-            if (pe == Entity.Null) pe = _party = OrcPatrols.NewParty(em, new PatrolParty { NextOutAt = NextSlot(time) });
+            Entity pe = PartyEntity(camp.CampId);
+            if (pe == Entity.Null) pe = OrcPatrols.NewParty(em, new PatrolParty { CampId = camp.CampId, NextOutAt = NextSlot(time) });
             PatrolParty p = em.GetComponentData<PatrolParty>(pe);
-            Works(camp);
 
             _patrolOut.Clear();
             using (var q = em.CreateEntityQuery(ComponentType.ReadOnly<Raider>(), ComponentType.ReadOnly<OrcPatrol>(), ComponentType.Exclude<Travelling>()))
             using (var all = q.ToEntityArray(Allocator.Temp))
-                foreach (Entity e in all) _patrolOut.Add(e);
+                foreach (Entity e in all) if (OrcCamps.Same(em, em.GetComponentData<Raider>(e).CampId, camp.CampId)) _patrolOut.Add(e);
+            Works(camp, p.State != PatrolState.Home);
 
             if (p.State == PatrolState.Home)
             {
                 if (_patrolOut.Count > 0) p.State = PatrolState.Returning; // out with nobody leading them: home
                 else if (now >= p.NextOutAt)
                 {
-                    if (!time.IsNight && now >= p.FormAt && camp.Warriors >= PatrolRules.MinWarriors) SetOut(pe, ref p, camp, banner, now);
+                    if (!CampRules.Resting(camp, now) && !time.IsNight && now >= p.FormAt && camp.Warriors >= PatrolRules.MinWarriors) SetOut(pe, ref p, camp, banner, now);
                     p.NextOutAt = NextSlot(time);
                 }
             }
-            else if (_patrolOut.Count == 0)
+            else if (_patrolOut.Count == 0 && !OrcPatrols.Out(em, camp.CampId))
             {
                 // Everyone home (or fallen): the outing is over.
                 p.State = PatrolState.Home;
@@ -488,35 +507,46 @@ namespace Hearth.Village
                 p.News = 0f;
                 em.GetBuffer<OrcWorkSeen>(pe).Clear();
                 StreamAnchors.Remove(em, pe, AnchorKind.Encounter);
+                StreamAnchors.Remove(em, pe, AnchorKind.Patrol);
             }
             else
             {
+                if (CampRules.FarBeat(camp)) KeepBeat(em, pe, camp);
+                if (_patrolOut.Count == 0) { em.SetComponentData(pe, p); ScoutLife(pe, home, banner, camp, time); RoadBandLife( camp, time); return; } // os dois na estrada
                 using (var configs = em.CreateEntityQuery(typeof(VoxelWorldConfig)))
                     if (!configs.IsEmpty)
                         StreamAnchors.Put(em, pe, AnchorKind.Encounter, StreamAnchors.ColumnOf(em.GetComponentData<Raider>(_patrolOut[0]).Position, configs.GetSingleton<VoxelWorldConfig>()));
+                if (p.State == PatrolState.Marching) StartBeat(pe, ref p, camp, banner, now);
                 if (time.IsNight && p.State != PatrolState.Retreating) p.State = PatrolState.Returning;
                 Advance(pe, ref p, camp, now);
                 if (now >= p.NextOutAt) p.NextOutAt = NextSlot(time); // its hour came while it was still out
             }
             em.SetComponentData(pe, p);
-            ScoutLife(pe, colony, banner, camp, time);
-            RoadBandLife(colony, camp, time); // H2-3
+            ScoutLife(pe, home, banner, camp, time);
+            RoadBandLife( camp, time); // H2-3
         }
 
-        /// <summary>Two warriors leave the camp for points drawn in its territory.</summary>
+        /// <summary>O chão em volta do ponto de ronda fica carregado enquanto a patrulha está fora.</summary>
+        static void KeepBeat(EntityManager em, Entity pe, in OrcCamp camp)
+        {
+            using var configs = em.CreateEntityQuery(typeof(VoxelWorldConfig));
+            if (!configs.IsEmpty) StreamAnchors.Put(em, pe, AnchorKind.Patrol, StreamAnchors.ColumnOf(camp.Beat, configs.GetSingleton<VoxelWorldConfig>()));
+        }
+
+        /// <summary>Two warriors leave the camp for points drawn in its territory (from a far camp, for
+        /// its beat on the road to the village first).</summary>
         void SetOut(Entity pe, ref PatrolParty p, in OrcCamp camp, int3 banner, double now)
         {
             EntityManager em = EntityManager;
             List<Entity> free = Residents(camp);
             if (free.Count < PatrolRules.Size) return;
-            if (!ChoosePoints(camp, banner))
+            bool march = CampRules.FarBeat(camp);
+            em.GetBuffer<OrcWaypoint>(pe).Clear();
+            if (!march && !DrawPoints(pe, camp.Center, HomeFeet(camp), banner))
             {
                 UnityEngine.Debug.LogWarning($"[Orcs] no point to walk to round the camp at {camp.Center}: no patrol");
                 return;
             }
-            DynamicBuffer<OrcWaypoint> points = em.GetBuffer<OrcWaypoint>(pe);
-            points.Clear();
-            foreach (var point in _points) points.Add(new OrcWaypoint { Cell = point.cell });
             em.GetBuffer<OrcWorkSeen>(pe).Clear();
             for (int i = 0; i < PatrolRules.Size; i++)
             {
@@ -530,24 +560,63 @@ namespace Hearth.Village
                 r.Home = camp.Center;
                 em.SetComponentData(e, r);
             }
-            p.State = PatrolState.Walking;
+            p.State = march ? PatrolState.Marching : PatrolState.Walking;
             p.Index = 0;
             p.Since = now;
             p.Until = 0;
             p.Quarry = Entity.Null;
             p.News = 0f;
             p.Sighted = false;
+            if (!march) return;
+            // Em viagem até o ponto de ronda; sem caminho, ficam em casa até a próxima hora.
+            var two = new List<Entity> { free[0], free[1] };
+            if (Travel.Send(em, two, camp.Beat, TravelFaction.Orcs, "a ronda", TravelErrand.None, out _, out string why)) return;
+            UnityEngine.Debug.LogWarning($"[Orcs] the patrol has no way from the camp at {camp.Center} to its beat at {camp.Beat} ({why}): it stays");
+            foreach (Entity e in two)
+            {
+                em.RemoveComponent<OrcPatrol>(e);
+                em.AddComponentData(e, new AtCamp { Spot = em.GetComponentData<Raider>(e).Feet, NextAt = now });
+            }
+            p.State = PatrolState.Home;
+        }
+
+        /// <summary>Os pontos da saída, em volta de um centro (o acampamento, ou o ponto de ronda).</summary>
+        bool DrawPoints(Entity pe, int3 centre, int3 from, int3 banner)
+        {
+            if (!ChoosePoints(centre, from, banner)) return false;
+            DynamicBuffer<OrcWaypoint> points = EntityManager.GetBuffer<OrcWaypoint>(pe);
+            points.Clear();
+            foreach (var point in _points) points.Add(new OrcWaypoint { Cell = point.cell });
+            return true;
+        }
+
+        /// <summary>Chegaram ao ponto de ronda: com o chão carregado, sorteiam os pontos dali e começam a andar.</summary>
+        void StartBeat(Entity pe, ref PatrolParty p, in OrcCamp camp, int3 banner, double now)
+        {
+            EntityManager em = EntityManager;
+            Entity first = Entity.Null;
+            foreach (Entity e in _patrolOut) if (!em.HasComponent<OnJourney>(e)) { first = e; break; }
+            if (first == Entity.Null) return; // ainda a caminho
+            VoxelReader world = VoxelReader.Create(em);
+            int3 feet = em.GetComponentData<Raider>(first).Feet;
+            bool ready = world.IsLoaded(camp.Beat) && world.IsLoaded(feet);
+            if (ready && DrawPoints(pe, camp.Beat, feet, banner))
+            {
+                p.State = PatrolState.Walking;
+                p.Index = 0;
+                p.Since = now;
+            }
+            else if (now - p.Since > PatrolRules.LegSeconds * 5f) p.State = PatrolState.Returning; // o chão não veio, ou nenhum ponto
         }
 
         /// <summary>
         /// Four to six points the patrol can walk to in the territory, half of them on the village's
         /// side, in order round the camp. False when there is none.
         /// </summary>
-        bool ChoosePoints(in OrcCamp camp, int3 banner)
+        bool ChoosePoints(int3 centre, int3 from, int3 banner)
         {
             _points.Clear();
-            int3 from = HomeFeet(camp);
-            float2 toVillage = math.normalizesafe((float2)(banner.xz - camp.Center.xz), new float2(1, 0));
+            float2 toVillage = math.normalizesafe((float2)(banner.xz - centre.xz), new float2(1, 0));
             float facing = math.atan2(toVillage.y, toVillage.x);
             int count = _random.NextInt(PatrolRules.FewestPoints, PatrolRules.MostPoints + 1);
             int villageSide = (count + 1) / 2;
@@ -559,9 +628,9 @@ namespace Hearth.Village
                     off = math.atan2(math.sin(off), math.cos(off));
                     float d = _random.NextFloat(PatrolRules.NearestPoint, PatrolRules.Territory);
                     float a = facing + off;
-                    int2 xz = camp.Center.xz + (int2)math.round(new float2(math.cos(a), math.sin(a)) * d);
+                    int2 xz = centre.xz + (int2)math.round(new float2(math.cos(a), math.sin(a)) * d);
                     VoxelReader world = VoxelReader.Create(EntityManager);
-                    if (!PointAt(ref world, new int3(xz.x, camp.Center.y, xz.y), from, out int3 cell)) continue;
+                    if (!PointAt(ref world, new int3(xz.x, centre.y, xz.y), from, out int3 cell)) continue;
                     if (Dragon.InTerritory(EntityManager, cell)) continue; // H4-6: nenhuma patrulha entra no território do dragão
                     _points.Add((off, cell));
                     break;
@@ -589,37 +658,39 @@ namespace Hearth.Village
 
         /// <summary>Works, roads and outposts within the territory the patrol may look at (once each).
         /// Roads, ramps and bridges marked outside the village (H2-2: RoadWork, feitas ou não) contam como obra.</summary>
-        void Works(in OrcCamp camp)
+        void Works(in OrcCamp camp, bool lookout)
         {
             EntityManager em = EntityManager;
+            if (!_worksOf.TryGetValue(camp.CampId, out List<int3> _works)) _worksOf[camp.CampId] = _works = new List<int3>();
             _works.Clear();
+            if (!lookout) return; // ninguém fora para ver
             float reach = CampRules.WorkReach;
+            float2 beat = CampRules.BeatOf(camp);
             using (var q = em.CreateEntityQuery(typeof(ConstructionSite), typeof(BuildTask)))
             using (var sites = q.ToEntityArray(Allocator.Temp))
                 foreach (Entity s in sites)
                 {
                     if (em.GetComponentData<ConstructionSite>(s).Draft) continue;
                     DynamicBuffer<BuildTask> tasks = em.GetBuffer<BuildTask>(s, true);
-                    if (tasks.Length > 0 && math.distance((float2)tasks[0].Voxel.xz, camp.Location) <= reach) _works.Add(tasks[0].Voxel);
+                    if (tasks.Length > 0 && math.distance((float2)tasks[0].Voxel.xz, beat) <= reach) _works.Add(tasks[0].Voxel);
                 }
             // H2-4: o marco de um posto que a patrulha possa ver de onde anda (o território e mais o que ela enxerga).
             float postReach = math.max(reach, PatrolRules.Territory + CampRules.PostSeenReach);
             using (var q = em.CreateEntityQuery(typeof(Outpost)))
             using (var posts = q.ToComponentDataArray<Outpost>(Allocator.Temp))
                 foreach (Outpost post in posts)
-                    if (math.distance((float2)post.Site.xz, camp.Location) <= (post.Phase == OutpostPhase.Founded ? postReach : reach)) _works.Add(post.Site);
+                    if (math.distance((float2)post.Site.xz, beat) <= (post.Phase == OutpostPhase.Founded ? postReach : reach)) _works.Add(post.Site);
             using (var q = em.CreateEntityQuery(typeof(RoadWork)))
             using (var roads = q.ToComponentDataArray<RoadWork>(Allocator.Temp))
                 foreach (RoadWork road in roads)
-                    if (math.distance((float2)road.Stand.xz, camp.Location) <= reach) _works.Add(road.Stand);
+                    if (math.distance((float2)road.Stand.xz, beat) <= reach) _works.Add(road.Stand);
         }
 
         bool Known(Entity pe, int3 cell)
         {
             EntityManager em = EntityManager;
-            Entity colony = Colony.Ensure(em);
-            if (em.HasBuffer<CampNotice>(colony))
-                foreach (CampNotice n in em.GetBuffer<CampNotice>(colony)) if (n.Cell.Equals(cell)) return true;
+            if (OrcCamps.Of(em, em.GetComponentData<PatrolParty>(pe).CampId, out Entity home, out _))
+                foreach (CampNotice n in em.GetBuffer<CampNotice>(home)) if (n.Cell.Equals(cell)) return true;
             foreach (OrcWorkSeen w in em.GetBuffer<OrcWorkSeen>(pe)) if (w.Cell.Equals(cell)) return true;
             return false;
         }
@@ -732,7 +803,12 @@ namespace Hearth.Village
         void PatrolWalk(Entity e, ref Raider r, Entity colony, float dt, double now, ref VoxelReader world)
         {
             EntityManager em = EntityManager;
-            Entity pe = PartyEntity();
+            if (em.HasComponent<OnJourney>(e))
+            {
+                if (Travel.Steer(em, e, r.Position, out int3 board)) GoTo(e, ref r, board, dt, now, ref world);
+                return;
+            }
+            Entity pe = PartyEntity(r.CampId);
             if (pe == Entity.Null) return; // a patrol orc without its camp's patrol (a test's): it stands
             OrcPatrol o = em.GetComponentData<OrcPatrol>(e);
             PatrolParty p = em.GetComponentData<PatrolParty>(pe);
@@ -793,7 +869,7 @@ namespace Hearth.Village
         bool Look(Entity e, ref Raider r, ref OrcPatrol o, ref PatrolParty p, Entity colony, double now, ref VoxelReader world)
         {
             EntityManager em = EntityManager;
-            SeeCarts(r.Position, ref world, now); // H2-3: uma carroça em viagem à vista marca o trecho
+            SeeCarts(r, ref world, now); // H2-3: uma carroça em viagem à vista marca o trecho
 
             int fighters = 0;
             Entity lone = Entity.Null;
@@ -805,7 +881,7 @@ namespace Hearth.Village
                 if (Professions.Fights(em.GetComponentData<Villager>(s.v).Profession)) { fighters++; continue; }
                 if (d < loneD && Alone(s.v, s.at)) { loneD = d; lone = s.v; }
             }
-            if (fighters > 0 && fighters >= OrcPatrols.Members(em).Count)
+            if (fighters > 0 && fighters >= OrcPatrols.Members(em, r.CampId).Count)
             {
                 p.State = PatrolState.Retreating;
                 p.News += PatrolRules.AlertPerRetreat;
@@ -826,8 +902,9 @@ namespace Hearth.Village
                 }
                 return true;
             }
-            Entity pe = PartyEntity();
-            foreach (int3 work in _works)
+            Entity pe = PartyEntity(r.CampId);
+            if (_worksOf.TryGetValue(OrcCamps.IdOf(em, r.CampId), out List<int3> works))
+            foreach (int3 work in works)
             {
                 float3 at = VillagerBody.Centre(work);
                 if (math.distance(at, r.Position) > PatrolRules.SightReach || Known(pe, work) || !Combat.Sees(ref world, r.Position, at)) continue;
@@ -838,7 +915,7 @@ namespace Hearth.Village
                 return true;
             }
             int day = em.GetComponentData<WorldTime>(colony).Day;
-            if (p.HuntDay != day && Prey(r.Position, ref world, out Entity prey))
+            if (p.HuntDay != day && Prey(r, ref world, out Entity prey))
             {
                 p.HuntDay = day;
                 o.Duty = PatrolDuty.Hunting;
@@ -857,16 +934,17 @@ namespace Hearth.Village
             return true;
         }
 
-        bool InTerritory(float3 at)
+        bool InTerritory(float3 at, int campId)
         {
-            if (!OrcCamps.Has(EntityManager, out _, out OrcCamp camp)) return false;
-            return math.distance(at.xz, (float2)camp.Location) <= PatrolRules.Territory;
+            if (!OrcCamps.Of(EntityManager, campId, out _, out OrcCamp camp)) return false;
+            return math.distance(at.xz, (float2)CampRules.BeatOf(camp)) <= PatrolRules.Territory;
         }
 
         /// <summary>A deer or rabbit in the territory in sight, or a herd animal out of its pen.</summary>
-        bool Prey(float3 from, ref VoxelReader world, out Entity prey)
+        bool Prey(in Raider r, ref VoxelReader world, out Entity prey)
         {
             EntityManager em = EntityManager;
+            float3 from = r.Position;
             prey = Entity.Null;
             float best = PatrolRules.SightReach;
             using (var q = em.CreateEntityQuery(typeof(WildAnimal)))
@@ -876,7 +954,7 @@ namespace Hearth.Village
                     WildAnimal w = em.GetComponentData<WildAnimal>(a);
                     if (!w.Prey || w.Tamed || w.Taming || w.Health <= 0f) continue;
                     float d = math.distance(w.Position, from);
-                    if (d >= best || !InTerritory(w.Position) || !Combat.Sees(ref world, from, w.Position)) continue;
+                    if (d >= best || !InTerritory(w.Position, r.CampId) || !Combat.Sees(ref world, from, w.Position)) continue;
                     best = d;
                     prey = a;
                 }
@@ -887,7 +965,7 @@ namespace Hearth.Village
                     Animal h = em.GetComponentData<Animal>(a);
                     if (!OutOfPen(h)) continue;
                     float d = math.distance(h.Position, from);
-                    if (d >= best || !InTerritory(h.Position) || !Combat.Sees(ref world, from, h.Position)) continue;
+                    if (d >= best || !InTerritory(h.Position, r.CampId) || !Combat.Sees(ref world, from, h.Position)) continue;
                     best = d;
                     prey = a;
                 }
@@ -962,11 +1040,26 @@ namespace Hearth.Village
         void WalkHome(Entity e, ref Raider r, float dt, double now, ref VoxelReader world)
         {
             EntityManager em = EntityManager;
-            if (!OrcCamps.Has(em, out _, out OrcCamp camp) || !camp.Built) return;
-            if (ByTheCamp(r.Position))
+            if (!OrcCamps.Of(em, r.CampId, out _, out OrcCamp camp) || !camp.Built) return;
+            if (ByTheCamp(r))
             {
                 PatrolHome(e, ref r, now);
                 return;
+            }
+            // Longe demais para a ronda de sempre: volta em viagem (do ponto de ronda, ou de uma perseguição).
+            if (math.distance(r.Position.xz, (float2)camp.Location) > CampRules.BeatTravel && CampRules.FarBeat(camp))
+            {
+                if (now < r.RepathAt && r.HasPath) { Toward(e, ref r, HomeFeet(camp), PatrolRules.PointReach, dt, now, ref world); return; }
+                r.RepathAt = now + 10.0;
+                r.HasPath = true;
+                em.GetBuffer<RaiderStep>(e).Clear();
+                r.Next = 0;
+                em.SetComponentData(e, r);
+                bool sent = Travel.Send(em, new List<Entity> { e }, HomeFeet(camp), TravelFaction.Orcs, "o acampamento", TravelErrand.Return, out Entity group, out _) && group != Entity.Null;
+                r = em.GetComponentData<Raider>(e);
+                if (sent) return;
+                world = VoxelReader.Create(em);
+                world.Barred = true;
             }
             Toward(e, ref r, HomeFeet(camp), PatrolRules.PointReach, dt, now, ref world);
         }
@@ -980,22 +1073,21 @@ namespace Hearth.Village
         {
             EntityManager em = EntityManager;
             OrcPatrol o = em.GetComponentData<OrcPatrol>(e);
-            if (OrcCamps.Has(em, out Entity colony, out OrcCamp camp))
+            if (OrcCamps.Of(em, r.CampId, out Entity home, out OrcCamp camp))
             {
-                Entity pe = PartyEntity();
+                Entity pe = PartyEntity(r.CampId);
                 if (pe != Entity.Null)
                 {
                     PatrolParty p = em.GetComponentData<PatrolParty>(pe);
                     float alert = p.News;
-                    if (!em.HasBuffer<CampNotice>(colony)) em.AddBuffer<CampNotice>(colony);
                     var seen = em.GetBuffer<OrcWorkSeen>(pe).ToNativeArray(Allocator.Temp);
                     foreach (OrcWorkSeen w in seen)
                     {
                         alert += CampRules.AlertPerWork;
                         bool known = false;
-                        foreach (CampNotice n in em.GetBuffer<CampNotice>(colony)) known |= n.Cell.Equals(w.Cell);
-                        if (!known) em.GetBuffer<CampNotice>(colony).Add(new CampNotice { Cell = w.Cell });
-                        PostRaids.DiscoverAt(em, w.Cell); // H2-4: era o marco de um posto
+                        foreach (CampNotice n in em.GetBuffer<CampNotice>(home)) known |= n.Cell.Equals(w.Cell);
+                        if (!known) em.GetBuffer<CampNotice>(home).Add(new CampNotice { Cell = w.Cell });
+                        PostRaids.DiscoverAt(em, w.Cell, r.CampId); // H2-4: era o marco de um posto
                     }
                     seen.Dispose();
                     em.GetBuffer<OrcWorkSeen>(pe).Clear();
@@ -1009,10 +1101,10 @@ namespace Hearth.Village
                     else
                     {
                         OrcCamps.AddSupply(ref camp, CampRules.SupplyPerPile);
-                        OrcCamps.Keep(em, r.Loot, r.LootCount);
+                        OrcCamps.Keep(em, r.Loot, r.LootCount, r.CampId);
                     }
                 }
-                em.SetComponentData(colony, camp);
+                em.SetComponentData(home, camp);
             }
             r.LootCount = 0;
             r.State = RaiderState.Approach;
@@ -1024,9 +1116,9 @@ namespace Hearth.Village
         }
 
         /// <summary>A patrol orc fell: no patrol leaves again before a day has passed.</summary>
-        void PatrolFell(double now)
+        void PatrolFell(double now, int campId)
         {
-            Entity pe = PartyEntity();
+            Entity pe = PartyEntity(campId);
             if (pe == Entity.Null) return;
             PatrolParty p = EntityManager.GetComponentData<PatrolParty>(pe);
             p.FormAt = now + PatrolRules.ReformDays * WorldTime.DayLength;
@@ -1066,19 +1158,19 @@ namespace Hearth.Village
 
         /// <summary>Once a day, by day, with the camp watchful but not gathering: a warrior goes to
         /// look at the village from near it, on the road (BASE-2).</summary>
-        void ScoutLife(Entity pe, Entity colony, int3 banner, in OrcCamp camp, in WorldTime time)
+        void ScoutLife(Entity pe, Entity home, int3 banner, in OrcCamp camp, in WorldTime time)
         {
             EntityManager em = EntityManager;
             PatrolParty p = em.GetComponentData<PatrolParty>(pe);
-            if (time.IsNight || p.ScoutDay == time.Day || camp.Band != BandPhase.None) return;
-            if (camp.Alert < PatrolRules.ScoutAlert || camp.Alert >= CampRules.GatherAlert || OrcPatrols.ScoutOut(em)) return;
+            if (CampRules.Resting(camp, time.Seconds) || time.IsNight || p.ScoutDay == time.Day || camp.Band != BandPhase.None) return;
+            if (camp.Alert < PatrolRules.ScoutAlert || camp.Alert >= CampRules.GatherAlert || OrcPatrols.ScoutOut(em, camp.CampId)) return;
             List<Entity> free = Residents(camp);
             if (free.Count == 0) return;
             p.ScoutDay = time.Day;
             em.SetComponentData(pe, p);
             TravelSystem travel = World.GetExistingSystemManaged<TravelSystem>();
             // H2-4: a vila, ou um posto ao alcance ainda não descoberto (um dia sim, outro não).
-            if (travel == null || !ScoutGoal(camp, banner, travel, out int3 spot, out string destination)) return;
+            if (travel == null || !ScoutGoal(home, camp, banner, travel, out int3 spot, out string destination)) return;
             Entity orc = free[0];
             em.RemoveComponent<AtCamp>(orc);
             em.AddComponentData(orc, new OrcScout { Spot = spot });
@@ -1104,7 +1196,7 @@ namespace Hearth.Village
                 return;
             }
             OrcScout s = em.GetComponentData<OrcScout>(e);
-            SeeCarts(r.Position, ref world, now); // H2-3
+            SeeCarts(r, ref world, now); // H2-3
             if (!s.Homeward)
             {
                 foreach (var v in _standing)
@@ -1135,14 +1227,14 @@ namespace Hearth.Village
                 r.RepathAt = now;
             }
             em.SetComponentData(e, s);
-            if (!OrcCamps.Has(em, out Entity colony, out OrcCamp camp) || !camp.Built) return;
-            if (ByTheCamp(r.Position))
+            if (!OrcCamps.Of(em, r.CampId, out Entity home_, out OrcCamp camp) || !camp.Built) return;
+            if (ByTheCamp(r))
             {
                 // Home: what it saw counts now (H2-4: a post it looked at is found).
                 if (s.Looked && !PostRaids.ScoutedPost(em, s.Spot))
                 {
                     OrcCamps.AddAlert(ref camp, PatrolRules.AlertPerScout);
-                    em.SetComponentData(colony, camp);
+                    em.SetComponentData(home_, camp);
                 }
                 r.State = RaiderState.Approach;
                 r.HasPath = false;

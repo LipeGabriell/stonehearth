@@ -1490,18 +1490,18 @@ namespace Hearth.Voxels.Tests
             {
                 int3 home = Stand(w, middle + off, middle + new int2(64, 0));
                 w.Em.SetComponentData(colony, new ColonyBanner { Cell = home });
-                if (w.Em.HasComponent<OrcCamp>(colony)) w.Em.RemoveComponent<OrcCamp>(colony);
+                if ((OrcCamps.FrontEntity(w.Em) != Entity.Null)) OrcCamps.Clear(w.Em);
                 w.Travel.PlanAtOnce = false;
-                for (int i = 0; i < 60000 && !w.Em.HasComponent<OrcCamp>(colony); i++)
+                for (int i = 0; i < 60000 && !(OrcCamps.FrontEntity(w.Em) != Entity.Null); i++)
                 {
                     var clock = System.Diagnostics.Stopwatch.StartNew();
                     w.Raids.Update();
                     frame = math.max(frame, clock.Elapsed.TotalMilliseconds);
-                    if (!w.Em.HasComponent<OrcCamp>(colony)) System.Threading.Thread.Sleep(1);
+                    if (!(OrcCamps.FrontEntity(w.Em) != Entity.Null)) System.Threading.Thread.Sleep(1);
                 }
-                Assert.IsTrue(w.Em.HasComponent<OrcCamp>(colony), "um acampamento");
+                Assert.IsTrue((OrcCamps.FrontEntity(w.Em) != Entity.Null), "um acampamento");
                 w.Travel.PlanAtOnce = true;
-                int2 at = w.Em.GetComponentData<OrcCamp>(colony).Location;
+                int2 at = OrcCamps.FrontCamp(w.Em).Location;
                 Assert.IsTrue(w.Travel.GroundAt(w.Feet(at), out int3 camp));
                 w.Travel.GroundAt(home, out int3 goal);
                 bool walks = w.Travel.RouteLater(w.Em.CreateEntity(), camp, goal, route, nearWithin: CampRules.AnyDistance) == RouteAnswer.Found && route[route.Count - 1].Equals(goal);

@@ -20,8 +20,8 @@ namespace Hearth.Voxels.Tests
         TravelWorld _w;
         EntityManager Em => _w.Em;
         Entity Home => Colony.Ensure(Em);
-        OrcCamp CampNow => Em.GetComponentData<OrcCamp>(Home);
-        void SetCamp(OrcCamp camp) => Em.SetComponentData(Home, camp);
+        OrcCamp CampNow => OrcCamps.FrontCamp(Em);
+        void SetCamp(OrcCamp camp) => OrcCamps.SetFront(Em, camp);
 
         [SetUp]
         public void SetUp() => _w = new TravelWorld("OrcPatrolTests");
@@ -47,7 +47,7 @@ namespace Hearth.Voxels.Tests
             _w.Village();
             OrcCamp founded = OrcCamps.Founded(CampSpot(), _w.Now);
             founded.Alert = alert;
-            Em.AddComponentData(Home, founded);
+            OrcCamps.Put(Em, founded);
             Defense.SetRules(Em, new DefenseRules { Difficulty = Difficulty.Normal });
             for (int i = 0; i < 600 && !(CampNow.Built && Party(out _)); i++) _w.Tick();
             Assert.IsTrue(CampNow.Built && Party(out _), "the camp stands, with its patrol");
@@ -170,8 +170,8 @@ namespace Hearth.Voxels.Tests
 
         bool Noticed(int3 cell)
         {
-            if (!Em.HasBuffer<CampNotice>(Home)) return false;
-            foreach (CampNotice n in Em.GetBuffer<CampNotice>(Home)) if (n.Cell.Equals(cell)) return true;
+            if (!Em.HasBuffer<CampNotice>(OrcCamps.FrontEntity(Em))) return false;
+            foreach (CampNotice n in Em.GetBuffer<CampNotice>(OrcCamps.FrontEntity(Em))) if (n.Cell.Equals(cell)) return true;
             return false;
         }
 
@@ -180,6 +180,37 @@ namespace Hearth.Voxels.Tests
             Entity post = Em.CreateEntity(typeof(Outpost));
             Em.SetComponentData(post, new Outpost { Site = at });
             return post;
+        }
+
+        /// <summary>26/12: com o acampamento longe da vila, a patrulha vai em viagem até o ponto de ronda no
+        /// caminho dela, anda em volta dele como andava em volta do acampamento, vê quem está sozinho perto da
+        /// vila e só conta o que viu ao voltar.</summary>
+        [Test, Timeout(600000)]
+        public void FromAFarCamp_ThePatrolWalksItsBeatNearTheVillage_AndBringsHomeWhatItSaw()
+        {
+            Camp();
+            OrcCamp camp = CampNow;
+            camp.Beat = _w.Along(CampRules.BeatDistance);
+            SetCamp(camp);
+            Assert.IsTrue(CampRules.FarBeat(CampNow));
+            Assert.IsTrue(SendOut(40), "sai na hora dela");
+            Assert.AreEqual(PatrolState.Marching, PartyNow.State, "em viagem até a ronda");
+            for (int i = 0; i < 4000 && PartyNow.State == PatrolState.Marching; i++) _w.Tick();
+            Assert.AreEqual(PatrolState.Walking, PartyNow.State, "chegou e anda os pontos");
+            Assert.AreEqual(PatrolRules.Size, Members().Count);
+            Assert.IsTrue(OrcPatrols.Party(Em, out Entity pe, out _));
+            Assert.Greater(Em.GetBuffer<OrcWaypoint>(pe).Length, 0);
+            foreach (OrcWaypoint p in Em.GetBuffer<OrcWaypoint>(pe))
+                Assert.LessOrEqual(math.distance((float2)p.Cell.xz, (float2)camp.Beat.xz), PatrolRules.Territory + 2f, "em volta do ponto de ronda");
+            Assert.Less(math.distance(Leader().xz, (float2)_w.Banner.xz), CampRules.BeatDistance + PatrolRules.Territory, "perto da vila");
+            _w.Villager(InSight(8f), Profession.Worker, 71);
+            for (int i = 0; i < 80 && PartyNow.State != PatrolState.Chasing; i++) _w.Tick();
+            Assert.AreEqual(PatrolState.Chasing, PartyNow.State, "um morador sozinho");
+            float brought = CallHome();
+            Assert.GreaterOrEqual(brought, CampRules.AlertPerSighting - 0.1f, "conta ao voltar para casa, na estrada");
+            _w.Tick(2); // a saída acaba no quadro seguinte ao do último que chegou
+            Assert.AreEqual(PatrolState.Home, PartyNow.State);
+            Assert.AreEqual(0, _w.CountAnchors(AnchorKind.Patrol), "o chão da ronda é solto");
         }
 
         /// <summary>
@@ -435,7 +466,7 @@ namespace Hearth.Voxels.Tests
                 Em.GetBuffer<OrcWorkSeen>(pe).Clear();
                 Em.GetBuffer<OrcWorkSeen>(pe).Add(new OrcWorkSeen { Cell = site });
                 int points = Em.GetBuffer<OrcWaypoint>(pe).Length;
-                var dto = JsonUtility.FromJson<OrcPatrols.PartySave>(JsonUtility.ToJson(OrcPatrols.Capture(Em)));
+                var dto = JsonUtility.FromJson<OrcPatrols.PartySave>(JsonUtility.ToJson(OrcPatrols.CaptureAll(Em)[0]));
                 Em.DestroyEntity(pe);
                 OrcPatrols.Restore(Em, dto);
                 PatrolParty back = PartyNow;
