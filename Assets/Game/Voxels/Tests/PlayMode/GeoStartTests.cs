@@ -36,7 +36,7 @@ namespace Hearth.Voxels.Tests
         [UnityTest, Timeout(1800000)]
         public IEnumerator ANewGame_StartsAndPlays([Values(WorldSize.Small, WorldSize.Medium, WorldSize.Large)] WorldSize size)
         {
-            long seed = size == WorldSize.Small ? 10 : size == WorldSize.Medium ? 3 : 6;
+            long seed = size == WorldSize.Medium ? 3 : 10;
             GameBootstrap.ChooseBannerSeed = seed;
             GameBootstrap.AutoStartSize = size;
             GameBootstrap.AutoStartStyle = TerrainStyles.Geo;
