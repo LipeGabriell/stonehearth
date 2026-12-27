@@ -38,7 +38,7 @@ capturar vila-noite-ui.png
 pausar
 medir noite-vila
 velocidade x=1
-camera olhar=vila distancia=16 giro=30 inclinacao=30
+camera olhar=vila distancia=18 giro=120 inclinacao=34
 esperar 2s
 capturar vila-noite-perto.png ui=nao
 camera olhar=vila de=leste dist=9 distancia=22 giro=60 inclinacao=35
@@ -47,7 +47,10 @@ capturar lampioes.png ui=nao
 camera olhar=vila distancia=80 giro=30 inclinacao=50
 esperar 2s
 capturar vila-noite-longe.png ui=nao
-camera olhar=vila distancia=40 giro=30 inclinacao=6
+camera olhar=vila de=noroeste dist=34 distancia=34 giro=330 inclinacao=30
+esperar 2s
+capturar pinheiros.png ui=nao
+camera olhar=vila distancia=26 giro=300 inclinacao=8
 esperar 2s
 capturar ceu-noite.png ui=nao
 # O Mago: o muro de chamas.

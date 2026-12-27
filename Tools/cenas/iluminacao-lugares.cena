@@ -9,19 +9,25 @@ carregar em=acampamento raio=5
 esperar carregar
 esperar ate=acampamento max=40s
 hora h=23
-camera olhar=acampamento distancia=30 giro=40 inclinacao=42
+camera olhar=acampamento distancia=30 giro=220 inclinacao=48
 esperar 5s
 capturar acampamento-orc.png ui=nao
+camera olhar=acampamento distancia=20 giro=130 inclinacao=40
+esperar 2s
+capturar acampamento-orc-perto.png ui=nao
 carregar em=macico raio=7 camadas=2
 esperar carregar
-camera olhar=macico de=sul dist=60 distancia=34 giro=30 inclinacao=32
+camera olhar=macico distancia=34 giro=30 inclinacao=5
 esperar 5s
-capturar pinheiros.png ui=nao
+capturar neve-e-ceu.png ui=nao
 camera olhar=vila distancia=30 giro=210 inclinacao=30
 dragao estado=pousado em=vila de=norte dist=20
-camera olhar=dragao distancia=30 giro=150 inclinacao=26
+camera olhar=dragao distancia=30 giro=330 inclinacao=26
 esperar 5s
 capturar rubro.png ui=nao
+camera olhar=dragao distancia=30 giro=60 inclinacao=26
+esperar 2s
+capturar rubro-lado.png ui=nao
 pausar
 medir noite-rubro
 velocidade x=1
