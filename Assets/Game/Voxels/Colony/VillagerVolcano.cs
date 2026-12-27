@@ -227,6 +227,7 @@ namespace Hearth.Village
             {
                 string why = Spells.Cannot(em, v, spell, _now) ?? FireMages.NoTarget(em, v, power, task.Target, task.Entity);
                 if (why != null) { ColonyLog.Post(em, $"{name}: {why}.", MessageKind.Work, task.Target, v); Finish(v); return; }
+                if (Spells.Left(em, v, spell, _now) > 0) return; // falta pouco: espera ali
                 StartCast(v, spell, task);
                 Next(v, ref task, 2);
                 SetStatus(v, "o Mago lança " + name.ToLowerInvariant());

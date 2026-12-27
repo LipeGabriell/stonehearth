@@ -241,8 +241,9 @@ namespace Hearth.Voxels.Tests
             CollectionAssert.AreEqual(new[] { there + new int3(1, 0, 0) }, burns);
             Spells.SetMode(em, m, Spell.Fireball, SpellMode.Command);
             Hold(lair, m, at);
+            float before = em.GetComponentData<Raider>(orc).Health; // uma bola automática pode ter saído com a tábua a 4
             Assert.IsTrue(FireMages.Order(em, m, MagePower.Ball, there, orc, out string why), why);
-            Assert.IsTrue(Until(lair, m, () => em.GetComponentData<Raider>(orc).Health < 1000f), "a ordem sai");
+            Assert.IsTrue(Until(lair, m, () => em.GetComponentData<Raider>(orc).Health < before), "a ordem sai");
             lair.Tick(2);
             Assert.IsTrue(Lava.TryState(em, out LavaState s) && s.Burning.ContainsKey(there + new int3(1, 0, 0)), "a tábua arde");
         }

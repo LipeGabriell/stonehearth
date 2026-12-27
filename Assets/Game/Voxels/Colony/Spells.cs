@@ -109,6 +109,8 @@ namespace Hearth.Village
     public static class Spells
     {
         public const float StartReserve = 30f, ReserveStep = 10f, MostReserve = 90f;
+        /// <summary>Uma ordem com menos que isto de recarga (relógio do jogo) é aceita: ele espera pronto e lança.</summary>
+        public const double ShortWait = 3.0;
         /// <summary>A magia que não pegou em nada ensina um quarto do custo; interrompida, custa metade.</summary>
         public const float MissedShare = 0.25f, LostShare = 0.5f;
         /// <summary>Experiência por hora de luta ou de viagem em forma de bicho.</summary>
@@ -283,14 +285,14 @@ namespace Hearth.Village
             if (!Lived(em, v, s)) return "ainda não viu o dragão no ninho";
             float energy = Energy(em, v);
             if (energy < d.Cost) return d.Trade == Profession.FireMage ? $"pede {d.Cost:0} de Brasa" : $"Vigor {energy:0} (pede {d.Cost:0})";
-            return Left(em, v, s, now) > 0 ? "ainda recarrega" : null;
+            return Left(em, v, s, now) > ShortWait ? "ainda recarrega" : null;
         }
 
         /// <summary>Sozinho, ele pode usar esta agora: no automático, sabida, pronta, e a reserva fica inteira.</summary>
         public static bool AutoReady(EntityManager em, Entity v, Spell s, double now)
         {
             Spellbook b = Book(em, v);
-            return b.Mode(s) == SpellMode.Auto && Energy(em, v) - Def(s).Cost >= b.Reserve && Cannot(em, v, s, now) == null;
+            return b.Mode(s) == SpellMode.Auto && Energy(em, v) - Def(s).Cost >= b.Reserve && Left(em, v, s, now) <= 0 && Cannot(em, v, s, now) == null;
         }
 
         // ------------------------------------------------------------------ usar

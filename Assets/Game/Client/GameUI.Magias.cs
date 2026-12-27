@@ -36,7 +36,8 @@ namespace Hearth.Client
             tab.Add(SpellEnergy(em, v, villager));
             double now = em.GetComponentData<WorldTime>(Colony.Ensure(em)).Seconds;
             VisualElement box = SheetBox(null, "ficha-magias-lista");
-            var table = new Cozy.Tabela(new[] { "Magia", "Custo", "Uso", "" }, new[] { 0f, 62f, 414f, 78f });
+            var table = new Cozy.Tabela(new[] { "", "", "", "" }, new[] { 0f, 104f, 386f, 78f });
+            table[0].style.display = DisplayStyle.None; // as linhas se explicam sozinhas
             foreach (SpellDef d in Spells.All)
                 if (d.Trade == SpellTrade(em, v)) SpellRow(em, v, d, now, table);
             box.Add(table);
@@ -150,26 +151,22 @@ namespace Hearth.Client
             SpellMode mode = Spells.Mode(em, v, spell);
             double left = Spells.Left(em, v, spell, now);
 
+            // O que já sabe tem o efeito embaixo do nome; o que falta, só o que o libera, no lugar do modo.
+            Label note = Cozy.Txt(!known ? "Pede " + TradeLevels.Name(d.Level) + (d.Special ? " e ter visto o dragão no ninho" : "")
+                : left > 0 ? "Recarrega em " + WaitText(em, left) : SpellEffect(em, spell), 14f, known && left > 0 ? Cozy.Mel : Cozy.CremeSuave);
+            note.name = "magia-nota-" + spell;
             var what = Cozy.Row(0);
             what.style.marginBottom = 0;
             what.style.flexGrow = 1;
-            what.style.flexShrink = 1;
-            VisualElement icon = SpellIcon(spell, 38f);
+            VisualElement icon = SpellIcon(spell, 30f);
             icon.style.marginRight = 11;
             what.Add(icon);
             var text = Cozy.Column();
-            text.style.flexGrow = 1;
-            text.style.flexShrink = 1;
-            text.style.flexBasis = 0;
-            text.Add(Cozy.Txt(d.Name, 17f));
-            string note = !known ? "Pede " + TradeLevels.Name(d.Level) + (d.Special ? " e ter visto o dragão no ninho" : "")
-                : left > 0 ? "Recarrega em " + WaitText(em, left) : SpellEffect(em, spell);
-            Label n = Cozy.Txt(note, 14f, known && left > 0 ? Cozy.Mel : Cozy.CremeSuave, wrap: true);
-            n.name = "magia-nota-" + spell;
-            text.Add(n);
+            text.Add(Cozy.Txt(d.Name, 16f));
+            if (known) { note.style.marginTop = -4; text.Add(note); }
             what.Add(text);
 
-            VisualElement picker = null;
+            VisualElement picker = known ? null : note;
             Button use = null;
             if (known)
             {
@@ -178,15 +175,17 @@ namespace Hearth.Client
                     if (Em.Exists(self)) Spells.SetMode(Em, self, spell, SpellModeOrder[i]);
                     RenderWindow();
                 });
+                for (int i = 0; i < picker.childCount; i++) picker[i].style.height = 34;
                 for (int i = 0; i < picker.childCount; i++) picker[i].name = $"magia-{spell}-{SpellModeOrder[i]}";
                 string why = SpellRefused(em, v, spell, now);
-                use = Cozy.BotaoGuia("Usar", () => BeginSpell(self, spell), altura: 38f, ligado: why == null, tamanho: 15f);
+                use = Cozy.BotaoGuia("Usar", () => BeginSpell(self, spell), altura: 34f, ligado: why == null, tamanho: 15f);
                 use.name = "magia-usar-" + spell;
                 use.tooltip = why == null ? null : Capital(why) + ".";
             }
-            VisualElement row = table.Linha(what, Cozy.Txt($"{d.Cost:0}", 17f), picker, use);
+            VisualElement row = table.Linha(what, Cozy.Txt($"{d.Cost:0} de {(d.Trade == Profession.FireMage ? "Brasa" : "Vigor")}", 15f), picker, use);
             row.name = "magia-" + spell;
-            row.style.paddingTop = row.style.paddingBottom = 6;
+            row.style.paddingTop = row.style.paddingBottom = 0;
+            row.style.minHeight = known ? 40 : 36;
             if (!known) row.style.opacity = 0.5f;
         }
 
@@ -232,18 +231,18 @@ namespace Hearth.Client
         /// <summary>O que a magia dá, com os números, numa linha.</summary>
         static string SpellEffect(EntityManager em, Spell spell) => spell switch
         {
-            Spell.Grow => $"{ForestRules.GrowCells} blocos da lavoura avançam um estágio, ou uma muda vira árvore",
-            Spell.Calm => $"Um animal larga o ataque e vai embora por {ForestRules.CalmSeconds / CombatClock.Rate(em):0} s; um lobo pode ser domado",
-            Spell.WolfForm => $"Ataque {ForestRules.WolfAttack:0}, vida ×{ForestRules.WolfHealth:0.#}, passo ×{ForestRules.WolfWalk:0.#}; {ForestRules.WolfPerHour:0} de Vigor por hora",
+            Spell.Grow => $"Um estágio em {ForestRules.GrowCells} blocos, ou uma muda vira árvore",
+            Spell.Calm => $"O animal larga o ataque e vai embora por {ForestRules.CalmSeconds / CombatClock.Rate(em):0} s",
+            Spell.WolfForm => $"Ataque {ForestRules.WolfAttack:0}, vida ×{ForestRules.WolfHealth:0.#}, passo ×{ForestRules.WolfWalk:0.#}; gasta {ForestRules.WolfPerHour:0} por hora",
             Spell.BearForm => $"Ataque {ForestRules.BearAttack:0}, defesa {ForestRules.BearDefense:0}, vida ×{ForestRules.BearHealth:0.#}, passo ×{ForestRules.BearWalk:0.#}; {ForestRules.BearPerHour:0} por hora",
-            Spell.DeerForm => $"Passo ×{ForestRules.DeerWalk:0.#}, sem lutar; {ForestRules.DeerPerHour:0} de Vigor por hora",
-            Spell.OwlForm => $"Voa de noite e mostra o que vê; {ForestRules.OwlPerHour:0} de Vigor por hora",
+            Spell.DeerForm => $"Passo ×{ForestRules.DeerWalk:0.#}, sem lutar; gasta {ForestRules.DeerPerHour:0} por hora",
+            Spell.OwlForm => $"Voa de noite e mostra o que vê; gasta {ForestRules.OwlPerHour:0} por hora",
             Spell.HealLand => $"Raio {ForestRules.HealLandRadius:0} da mancha fica são por {ForestRules.HealLandDays:0} dias",
-            Spell.Fireball => $"{MageRules.BallDamage:0} de dano a até {MageRules.BallReach:0} blocos; queima a madeira onde acerta",
+            Spell.Fireball => $"{MageRules.BallDamage:0} de dano a até {MageRules.BallReach:0} blocos, e queima madeira",
             Spell.FireWall => $"{MageRules.WallLength} blocos por {MageRules.WallSeconds / CombatClock.Rate(em):0} s; quem passa perde {MageRules.WallHurt * 100f:0}% da vida",
             Spell.CoolLava => $"A lava vira basalto num raio de {MageRules.CoolRadius}",
-            Spell.CallLava => $"Uma boca adormecida a até {MageRules.CallReach:0} blocos solta lava por {MageRules.CallDays:0} dia",
-            Spell.CalmDragon => $"No ninho, tira {DragonRules.IreCalm:0} da Ira; irado, ele ataca o Mago",
+            Spell.CallLava => $"Acorda uma boca de lava a até {MageRules.CallReach:0} blocos por {MageRules.CallDays:0} dia",
+            Spell.CalmDragon => $"No ninho, Ira −{DragonRules.IreCalm:0}; irado, o dragão ataca o Mago",
             _ => "",
         };
 

@@ -528,7 +528,8 @@ namespace Hearth.Village
         /// <summary>A bola no automático: no primeiro orc ao alcance, longe da madeira da vila, sem parar o que ele faz.</summary>
         static void AutoBall(EntityManager em, Entity mage, double now)
         {
-            if (!Spells.AutoReady(em, mage, Spell.Fireball, now) || em.HasComponent<SpellCasting>(mage) || !VillagerSystem.CanDirect(em, mage)) return;
+            if (!Spells.AutoReady(em, mage, Spell.Fireball, now) || em.HasComponent<SpellCasting>(mage) || em.HasComponent<MageOrder>(mage) || !VillagerSystem.CanDirect(em, mage)) return;
+            if (em.HasComponent<VillagerTask>(mage) && em.GetComponentData<VillagerTask>(mage).Kind == TaskKind.MagePower) return; // cumpre uma ordem
             float3 at = em.GetComponentData<VillagerBody>(mage).Position;
             using var q = em.CreateEntityQuery(typeof(Raider));
             using var raiders = q.ToEntityArray(Allocator.Temp);

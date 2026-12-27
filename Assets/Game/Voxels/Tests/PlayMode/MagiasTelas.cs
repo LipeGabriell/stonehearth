@@ -22,7 +22,7 @@ namespace Hearth.Voxels.Tests
             yield return Frames(6);
         }
 
-        [UnityTest, Timeout(1800000)]
+        [UnityTest, Timeout(480000)]
         public IEnumerator Telas()
         {
             yield return StartVillage();
