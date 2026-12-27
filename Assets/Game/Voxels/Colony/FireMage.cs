@@ -44,7 +44,7 @@ namespace Hearth.Village
         public const float WarmReach = 8f;
         /// <summary>A bola de fogo é a lança de antes, com os números dela (BallSeconds entre uma e outra, no
         /// relógio do jogo). O preparo vale quando sai por ordem.</summary>
-        public const float BallCost = 8f, BallReach = 10f, BallDamage = 6f, BallSeconds = 1.5f, BallPrep = 0.5f;
+        public const float BallCost = 8f, BallReach = 10f, BallDamage = 6f, BallSeconds = 1.5f, BallPrep = 1.2f;
         public const float WallCost = 30f, WallSeconds = 30f, WallHurt = 0.3f;
         public const int WallLength = 7;
         public const float WallReach = 10f;
@@ -539,7 +539,8 @@ namespace Hearth.Village
                 if (raider.Health <= 0f || math.distance(raider.Position, at) > MageRules.BallReach) continue;
                 int3 target = (int3)math.floor(raider.Position);
                 if (Spells.NearVillageWood(em, Spell.Fireball, at, target)) continue;
-                FireMages.Cast(em, mage, MagePower.Ball, target, r, now, out _);
+                if (FireMages.Cast(em, mage, MagePower.Ball, target, r, now, out _))
+                    SpellTraces.Begin(em, mage, Spell.Fireball, target, r, 0f, quick: true);
                 return;
             }
         }

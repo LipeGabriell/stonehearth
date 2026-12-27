@@ -31,7 +31,11 @@ namespace Hearth.Village
             var c = new SpellCasting { Spell = spell, Cell = task.Target, Target = task.Entity, Prep = Spells.Def(spell).Prep };
             if (EntityManager.HasComponent<SpellCasting>(v)) EntityManager.SetComponentData(v, c);
             else EntityManager.AddComponentData(v, c);
+            if (!IsForm(spell)) SpellTraces.Begin(EntityManager, v, spell, task.Target, task.Entity, c.Prep);
         }
+
+        /// <summary>As formas têm a transformação delas, não a cena das magias.</summary>
+        static bool IsForm(Spell s) => s is Spell.WolfForm or Spell.BearForm or Spell.DeerForm or Spell.OwlForm;
 
         /// <summary>Mais um quadro de preparo; true quando a magia sai.</summary>
         bool KeepCasting(Entity v)
@@ -42,6 +46,7 @@ namespace Hearth.Village
             c.Elapsed += _dt;
             if (c.Elapsed < c.Prep) { em.SetComponentData(v, c); return false; }
             em.RemoveComponent<SpellCasting>(v);
+            SpellTraces.Strike(em, v);
             return true;
         }
 
@@ -62,6 +67,7 @@ namespace Hearth.Village
                     Any = new[] { ComponentType.ReadOnly<Druid>(), ComponentType.ReadOnly<FireMage>() },
                 });
             }
+            SpellTraces.Tick(em, _dt);
             // Quem caiu, foi levado ou empurrado no meio do preparo perde a magia.
             if (!_castingQuery.IsEmpty)
             {

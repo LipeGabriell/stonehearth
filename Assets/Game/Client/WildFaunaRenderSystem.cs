@@ -2,6 +2,7 @@ using Hearth.Village;
 using Hearth.Voxels;
 using Unity.Collections;
 using Unity.Entities;
+using Unity.Mathematics;
 using UnityEngine;
 
 namespace Hearth.Client
@@ -46,6 +47,33 @@ namespace Hearth.Client
             else Wildlife.DrawDeer(root, false, 0f, 0f);
         }
 
+        /// <summary>EXTRA-13: o lobo acalmado que vai ser domado espera sentado diante do Druida.</summary>
+        static bool Sits(in WildAnimal a) => a.Kind == WildAnimalKind.Wolf && a.Taming && !a.Tamed && !a.Moving && a.CalmUntil > Now()
+            && math.distancesq(a.Position.xz, a.CalmAt.xz) < 2.25f;
+
+        static double Now()
+        {
+            var world = World.DefaultGameObjectInjectionWorld;
+            if (world == null) return 0;
+            using var q = world.EntityManager.CreateEntityQuery(typeof(WorldTime));
+            return q.IsEmpty ? 0 : q.GetSingleton<WorldTime>().Seconds;
+        }
+
+        /// <summary>Sentado (a pose aprovada): o corpo desce e inclina, as patas de trás dobram, a cabeça ergue e o rabo abana.</summary>
+        static void DrawSitting(Matrix4x4 root, float t)
+        {
+            const float V = VoxMesher.VoxelSize;
+            Matrix4x4 body = root * Matrix4x4.TRS(new Vector3(0f, 6.5f - 2.65f, 0f) * V, Quaternion.Euler(-24f, 0f, 0f), Vector3.one);
+            VoxArt.Draw("animals/wolf_body", body);
+            VoxArt.Draw("animals/wolf_head", body * Matrix4x4.TRS(new Vector3(0f, 5f, 7f) * V, Quaternion.Euler(26f, 4f * Mathf.Sin(t * 4f), 0f), Vector3.one));
+            VoxArt.Draw("animals/wolf_tail", body * Matrix4x4.TRS(new Vector3(0f, 4f, -7f) * V, Quaternion.Euler(-32f, 22f * Mathf.Sin(8f * t), 0f), Vector3.one));
+            for (int j = 0; j < 4; j++)
+            {
+                bool back = j >= 2;
+                VoxArt.Draw("animals/wolf_leg", root * Matrix4x4.TRS(new Vector3(j % 2 == 1 ? 2f : -2f, back ? 1.8f : 6.5f, back ? -5f : 5f) * V, Quaternion.Euler(back ? -65f : 0f, 0f, 0f), Vector3.one));
+            }
+        }
+
         /// <summary>Um bicho com o corpo dele; <paramref name="size"/> aumenta (os lutadores de ficha que usam o modelo).</summary>
         public static void Draw(in WildAnimal a, float time, float size = 1f)
         {
@@ -71,6 +99,7 @@ namespace Hearth.Client
                 float front = bear ? 6 : 5;
                 float neck = bear ? 7 : 5;
                 float lift = 6.5f + (a.Moving ? 0.42f * Mathf.Abs(step) : 0.12f * Mathf.Sin(t * 2f));
+                if (Sits(a)) { DrawSitting(root, t); return; }
                 var body = root * Matrix4x4.Translate(Vector3.up * (lift * V));
                 VoxArt.Draw(bear ? "animals/bear_body" : "animals/wolf_body", body);
                 for (int i = 0; i < 4; i++)

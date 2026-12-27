@@ -363,13 +363,9 @@ namespace Hearth.Village
         {
             if (!em.Exists(field) || !em.HasBuffer<FieldCell>(field)) return 0;
             DynamicBuffer<FieldCell> cells = em.GetBuffer<FieldCell>(field);
-            var order = new List<int>();
-            for (int i = 0; i < cells.Length; i++) if (cells[i].Stage == CropStage.Growing) order.Add(i);
-            order.Sort((x, y) => cells[x].Growth.CompareTo(cells[y].Growth));
             int done = 0;
-            foreach (int i in order)
+            foreach (int i in MostBehind(cells))
             {
-                if (done >= ForestRules.GrowCells) break;
                 FieldCell c = cells[i];
                 c.Growth = NextStage(c.Growth);
                 if (c.Growth >= 1f) { c.Growth = 1f; c.Stage = CropStage.Ripe; }
@@ -377,6 +373,21 @@ namespace Hearth.Village
                 done++;
             }
             return done;
+        }
+
+        /// <summary>Os blocos que a magia adianta: os que crescem, do mais atrasado ao mais adiantado (empate, pela ordem do canteiro).</summary>
+        public static List<int> MostBehind(DynamicBuffer<FieldCell> cells)
+        {
+            var order = new List<int>();
+            var growth = new List<float>(cells.Length);
+            for (int i = 0; i < cells.Length; i++)
+            {
+                growth.Add(cells[i].Growth);
+                if (cells[i].Stage == CropStage.Growing) order.Add(i);
+            }
+            order.Sort((x, y) => growth[x] != growth[y] ? growth[x].CompareTo(growth[y]) : x.CompareTo(y));
+            if (order.Count > ForestRules.GrowCells) order.RemoveRange(ForestRules.GrowCells, order.Count - ForestRules.GrowCells);
+            return order;
         }
 
         /// <summary>O próximo estágio da lavoura (os três desenhos: até 0,3, até 0,65, e madura em 1).</summary>
@@ -415,15 +426,22 @@ namespace Hearth.Village
             return false;
         }
 
-        /// <summary>Acalmar fera: o bicho para de atacar e vai embora; um lobo acalmado pode ser domado na hora.</summary>
-        public static void Calm(EntityManager em, Entity target, double now)
+        /// <summary>Acalmar fera: o bicho para de atacar e vai embora; um lobo acalmado pode ser domado na hora,
+        /// e o que já foi escolhido para domar chega perto de quem o acalmou e espera.</summary>
+        public static void Calm(EntityManager em, Entity target, double now, float3 by = default)
         {
             WildAnimal a = em.GetComponentData<WildAnimal>(target);
             a.CalmUntil = now + ForestRules.CalmSeconds;
+            a.CalmAt = a.Position;
+            if (a.Kind == WildAnimalKind.Wolf && a.Taming && math.any(by != default))
+                a.CalmAt = by + math.normalizesafe(a.Position - by, new float3(0f, 0f, 1f)) * CalmGap;
             a.State = WildAnimalState.Roam;
             a.NextDecision = 0;
             em.SetComponentData(target, a);
         }
+
+        /// <summary>O lobo que vai ser domado para a tanto de quem o acalmou (blocos).</summary>
+        const float CalmGap = 3.8f;
 
         public static bool Calmed(in WildAnimal a, double now) => now < a.CalmUntil;
 

@@ -505,7 +505,7 @@ namespace Hearth.Village
                     ColonyLog.Post(em, $"{name} curou a terra corrompida (raio {ForestRules.HealLandRadius:0}, {ForestRules.HealLandDays:0} dias).", MessageKind.Work, (int3)math.floor(target), v);
                     break;
                 case DruidPower.Calm:
-                    Druids.Calm(em, task.Entity, _now);
+                    Druids.Calm(em, task.Entity, _now, em.GetComponentData<VillagerBody>(v).Position);
                     ColonyLog.Post(em, $"{name} acalmou a fera.", MessageKind.Work, (int3)math.floor(target), v);
                     break;
             }

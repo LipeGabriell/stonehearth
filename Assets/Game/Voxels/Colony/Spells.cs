@@ -319,6 +319,7 @@ namespace Hearth.Village
             if (!em.HasComponent<SpellCasting>(v)) return;
             Spell s = em.GetComponentData<SpellCasting>(v).Spell;
             em.RemoveComponent<SpellCasting>(v);
+            SpellTraces.Break(em, v);
             Spend(em, v, Def(s).Cost * LostShare);
             ColonyLog.Post(em, $"A magia de {em.GetComponentData<Villager>(v).Name} se perdeu no meio ({Def(s).Name}).", MessageKind.Work, null, v);
         }
