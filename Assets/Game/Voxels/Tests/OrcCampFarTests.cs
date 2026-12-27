@@ -103,7 +103,11 @@ namespace Hearth.Voxels.Tests
             for (int i = 0; i < 1500 && Camp.Band != BandPhase.Gathering; i++) _w.Tick();
             Assert.AreEqual(BandPhase.Gathering, Camp.Band);
             Assert.AreEqual(1, _w.CountAnchors(AnchorKind.OrcCamp), "com o chão carregado");
-            Assert.IsTrue(OrcCamps.Structure(Em, CampStructureKind.Cage, out _, _id) && OrcCamps.Structure(Em, CampStructureKind.Depot, out _, _id), "jaula e depósito dele");
+            // As colunas em volta carregam uma por quadro: o que não coube no começo é posto quando o chão dele vem.
+            for (int i = 0; i < 80; i++) _w.Tick();
+            VoxelReader world = VoxelReader.Create(Em);
+            foreach (CampStructureKind kind in new[] { CampStructureKind.Totem, CampStructureKind.Fire, CampStructureKind.Depot, CampStructureKind.Cage })
+                Assert.IsTrue(OrcCamps.Structure(Em, kind, out _, _id), $"{kind} dele (totem {Camp.Center}, chão carregado em volta: {world.IsLoaded(Camp.Center + new int3(-4, 0, -4))} {world.IsLoaded(Camp.Center + new int3(4, 0, -4))} {world.IsLoaded(Camp.Center + new int3(-4, 0, 4))} {world.IsLoaded(Camp.Center + new int3(4, 0, 4))})");
             RaidWarning w = Em.GetComponentData<RaidWarning>(Colony.Ensure(Em));
             Assert.AreEqual(_id, w.CampId, "o aviso diz de quem é");
             Assert.AreEqual(3, w.Strength, "o tamanho de sempre (Combat.Strength), com a gente toda reunida");
