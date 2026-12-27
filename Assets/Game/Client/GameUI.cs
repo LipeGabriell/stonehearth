@@ -319,13 +319,18 @@ namespace Hearth.Client
             Effect(world, WorldSizes.Description(ChosenWorldSize));
 
             var land = Choices(world, "Relevo");
-            foreach (var option in new[] { (TerrainStyles.Highlands, "Platôs amplos"), (TerrainStyles.Natural, "Natural") })
+            foreach (var option in new[] { (TerrainStyles.Highlands, "Platôs amplos"), (TerrainStyles.Natural, "Natural"), (TerrainStyles.Geo, TerrainStyles.Name(TerrainStyles.Geo)) })
             {
                 byte style = option.Item1;
                 land.Add(Cozy.Button(option.Item2, () => { ChosenStyle = style; Redraw(); },
                     ChosenStyle == style ? Cozy.Honey : Cozy.CreamDark, 13f));
             }
-            Effect(world, ChosenStyle == TerrainStyles.Highlands ? "Mais espaço para construir. Penhascos altos exigem escadas." : "Encostas mais suaves e desníveis menores.");
+            Effect(world, ChosenStyle switch
+            {
+                TerrainStyles.Highlands => "Mais espaço para construir. Penhascos altos exigem escadas.",
+                TerrainStyles.Geo => ChosenWorldSize == WorldSize.Large ? "Rios até o mar, cachoeiras, serras e estradas. Gerar leva até 2 minutos." : "Rios até o mar, cachoeiras, serras e estradas. Gerar leva até meio minuto.",
+                _ => "Encostas mais suaves e desníveis menores.",
+            });
 
             var hard = Choices(world, "Dificuldade");
             string hardEffect = "";

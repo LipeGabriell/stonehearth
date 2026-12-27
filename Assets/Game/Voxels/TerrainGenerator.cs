@@ -241,7 +241,7 @@ namespace Hearth.Voxels
         {
             Natural => "Natural",
             Highlands => "Platôs amplos",
-            Geo => "Geração nova",
+            Geo => "Vales e rios",
             _ => "Patamares",
         };
     }
