@@ -239,7 +239,7 @@ namespace Hearth.Voxels.Tests
             Assert.IsTrue(Nav.TryStandNear(ref w, top, Floor, MassifFaunaRules.GoatClimb, out int3 goat) && goat.y == Floor + 3, "a cabra sobe 3");
             Assert.IsFalse(Nav.TryStandNear(ref w, top, Floor, Nav.MaxClimb, out int3 wolf) && wolf.y == Floor + 3, "o lobo (passo de 2) não");
             Assert.Less(Nav.MaxClimb, MassifFaunaRules.GoatClimb, "e o aldeão sobe de 2");
-            Assert.AreEqual(MassifFaunaRules.GoatHealth, MassifFaunaRules.Health(WildAnimalKind.Deer, FaunaVariant.Goat));
+            Assert.AreEqual(14f, Hearth.Fighting.Beasts.Health(WildAnimalKind.Deer, FaunaVariant.Goat));
             var goatAnimal = new WildAnimal { Kind = WildAnimalKind.Deer, Variant = FaunaVariant.Goat };
             Assert.AreEqual(2, goatAnimal.Meat);
             Assert.AreEqual(Item.ThickPelt, goatAnimal.Pelt);

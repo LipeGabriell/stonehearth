@@ -18,6 +18,8 @@ namespace Hearth.Village
         SpeedHalf,
         /// <summary>H2-1: the camera from the village to each outpost in turn.</summary>
         OutpostCamera,
+        /// <summary>EXTRA-4: recolhe e abre o minimapa.</summary>
+        Minimap,
     }
 
     /// <summary>
@@ -43,6 +45,7 @@ namespace Hearth.Village
             { GameAction.TurnLeft, "Q" }, { GameAction.TurnRight, "E" },
             { GameAction.Defense, "U" },
             { GameAction.OutpostCamera, "F2" },
+            { GameAction.Minimap, "X" },
         };
 
         readonly Dictionary<GameAction, string> _keys = new Dictionary<GameAction, string>(Defaults);
@@ -81,6 +84,7 @@ namespace Hearth.Village
             GameAction.TurnLeft => "Câmera: girar à esquerda",
             GameAction.Defense => "Defesa",
             GameAction.OutpostCamera => "Câmera: vila e postos",
+            GameAction.Minimap => "Minimapa",
             _ => "Câmera: girar à direita",
         };
 

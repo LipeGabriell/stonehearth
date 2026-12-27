@@ -525,6 +525,9 @@ namespace Hearth.Voxels.Tests
                 string line = $"Notícia {turn}: a vila cresceu e agora é uma Aldeia, e um arauto espera a escolha do caminho em Cidade, na aba Geral.";
                 ColonyLog.Post(em, line, MessageKind.Goal);
                 for (int i = 0; i < 12; i++) yield return null;
+                // O cartão do pedido é refeito a cada 0,4 s, e no quadro em que nasce ainda não tem tamanho.
+                bool Measured() => column.Query<Button>().ToList().TrueForAll(b => !float.IsNaN(b.worldBound.height));
+                for (int i = 0; i < 20 && !Measured(); i++) yield return null;
                 float limit = column.worldBound.yMax + 0.5f;
                 foreach (VisualElement card in column.Children())
                 {
@@ -1076,12 +1079,16 @@ namespace Hearth.Voxels.Tests
                     using (T e = PointerEventBase<T>.GetPooled(new Event { type = type, button = 0, mousePosition = at, delta = delta }))
                         Canvas().panel.visualTree.SendEvent(e);
                 }
+                // A janela refeita só tem escala e lugar depois do layout.
+                bool Measured() => !float.IsNaN(Canvas()[0].resolvedStyle.scale.value.x) && !float.IsNaN(Canvas().worldBound.width);
+                for (int i = 0; i < 20 && !Measured(); i++) yield return null;
                 using (WheelEvent e = WheelEvent.GetPooled(new Event { type = EventType.ScrollWheel, mousePosition = Canvas().worldBound.center, delta = new Vector2(0f, -3f) }))
                 {
                     e.target = Canvas();
                     Vector3 before = Canvas()[0].resolvedStyle.scale.value;
                     Canvas().SendEvent(e);
                     yield return null;
+                    for (int i = 0; i < 20 && !Measured(); i++) yield return null;
                     Assert.Greater(Canvas()[0].resolvedStyle.scale.value.x, before.x, "the wheel zooms in");
                 }
                 VisualElement tree = Canvas()[0];

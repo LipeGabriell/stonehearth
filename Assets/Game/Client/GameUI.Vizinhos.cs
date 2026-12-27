@@ -233,7 +233,15 @@ namespace Hearth.Client
             Button see = Cozy.BotaoGuia("Ver", () => ShowOutpostLocation(cell), altura: 34f, tamanho: 15f);
             see.style.marginRight = 7;
             buttons.Add(see);
-            buttons.Add(Cozy.BotaoGuia("Chamar de volta", () => { Trade.RecallCart(Em, town); RenderWindow(); }, altura: 34f, tamanho: 15f));
+            // EXTRA-4: chamar de volta é na ficha do grupo, com o que se perde e o caminho da volta.
+            Entity group = cart != Entity.Null ? em.GetComponentData<Cart>(cart).Group : Entity.Null;
+            if (group != Entity.Null && em.Exists(group))
+            {
+                RecallBlock block = Recalls.Blocked(em, group);
+                Button back = Cozy.BotaoGuia("Chamar de volta", () => { CloseWindow(); AbrirGrupo(group, chamar: true); }, altura: 34f, ligado: block == RecallBlock.None, tamanho: 15f);
+                if (block != RecallBlock.None) back.tooltip = Capital(Recalls.Why(block));
+                buttons.Add(back);
+            }
             about.Add(Cozy.Entrada(Cozy.ItemIcon(t.RequestItem, 32f), $"A caminho: {ItemCatalog.CountName(t.RequestItem, t.RequestCount)}", state, buttons,
                 ambush != Entity.Null || t.RoadBlocked ? Cozy.Falta : Cozy.Ganho, 3f));
             if (ambush != Entity.Null) about.Add(HelpRow(em.GetComponentData<TravelMeeting>(ambush).Cell));

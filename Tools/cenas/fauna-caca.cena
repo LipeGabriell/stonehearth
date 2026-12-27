@@ -1,0 +1,40 @@
+# BASE-5, 3.14: o lobo caça o cervo (espreita, perseguição, mordida, refeição) e, depois, um lobo só atrás de um coelho.
+mundo semente=12345
+vila aldeoes=2 comida=60
+hora h=7.5
+clima tipo=limpo
+ver-tudo sim
+carregar em=vila de=leste dist=20 raio=4
+esperar carregar
+velocidade x=1
+cacada presa=veado lobos=3 em=vila de=leste dist=16 longe=13 vindos=sul
+camera olhar=caca distancia=24 giro=30 inclinacao=55 seguir=sim
+esperar 1s
+capturar caca-1-espreita.png ui=nao
+esperar ate=cacada-persegue max=40s
+capturar caca-2-disparo.png ui=nao
+esperar 0.6s
+capturar caca-3-perseguicao.png ui=nao
+esperar 0.6s
+capturar caca-4-perseguicao.png ui=nao
+esperar 0.6s
+capturar caca-5-perseguicao.png ui=nao
+esperar ate=cacada-come max=30s
+esperar 0.5s
+capturar caca-6-queda.png ui=nao
+esperar 4s
+camera olhar=caca distancia=15 giro=60 inclinacao=45 seguir=sim
+esperar 0.5s
+capturar caca-7-comendo.png ui=nao
+criaturas
+esperar ate=sem-cacada max=30s
+esperar 1s
+capturar caca-8-sobra.png ui=nao
+cacada presa=coelho lobos=1 em=vila de=leste dist=16 longe=13 vindos=sul
+camera olhar=caca distancia=20 giro=30 inclinacao=55 seguir=sim
+esperar ate=cacada-persegue max=40s
+esperar 0.6s
+capturar caca-9-coelho.png ui=nao
+esperar ate=sem-cacada max=60s
+criaturas
+despejar estado.txt

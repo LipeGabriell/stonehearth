@@ -380,6 +380,8 @@ namespace Hearth.Village
             _preview?.Dispose();
             _previewFree?.Dispose();
             _preview = _previewFree = null;
+            _wayHome?.Dispose(); // EXTRA-4
+            _wayHome = null;
         }
     }
 }

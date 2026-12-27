@@ -66,5 +66,5 @@ fase id=ferido quem=javali-rei
 esperar 2.5s
 capturar chamado.png
 conta de=javali-rei em=1
-duelo a=guarda na=10 b=javali-de-musgo nb=14 n=2
+duelo a=guarda na=10 b=javali-de-treino nb=14 n=2
 despejar estado.txt

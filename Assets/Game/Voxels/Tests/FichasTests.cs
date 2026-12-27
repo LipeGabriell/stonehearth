@@ -61,8 +61,8 @@ namespace Hearth.Voxels.Tests
             new[] { Rei, "\"comprimento\": 10, ", "", "javali-rei.investida", "falta o campo obrigatório \"forma.comprimento\"" },
             new[] { Rei, "\"javali-rei.presas\", \"javali-rei.investida\"", "\"javali-rei.presa\", \"javali-rei.investida\"", "javali-rei", "não existe golpe \"javali-rei.presa\". Você quis dizer \"javali-rei.presas\"?" },
             new[] { Rei, "\"estado\": \"atordoado\"", "\"estado\": \"tonto-demais\"", "javali-rei.investida", "não existe estado \"tonto-demais\"" },
-            new[] { Rei, "\"ficha\": \"javali-de-musgo\"", "\"ficha\": \"javali-de-musga\"", "javali-rei.chamado", "não existe lutador \"javali-de-musga\". Você quis dizer \"javali-de-musgo\"?" },
-            new[] { Rei, "\"ficha\": \"javali-de-musgo\"", "\"ficha\": \"javali-rei\"", "javali-rei", "a invocação volta a ele mesmo" },
+            new[] { Rei, "\"ficha\": \"javali-de-treino\"", "\"ficha\": \"javali-de-musga\"", "javali-rei.chamado", "não existe lutador \"javali-de-musga\". Você quis dizer \"javali-de-musgo\"?" },
+            new[] { Rei, "\"ficha\": \"javali-de-treino\"", "\"ficha\": \"javali-rei\"", "javali-rei", "a invocação volta a ele mesmo" },
             new[] { Rei, "\"raio\": 6, \"teto\": 2", "\"raio\": 6", "javali-rei.chamado", "falta o campo obrigatório \"efeitos.teto\"" },
             new[] { Rei, "\"item\": \"Meat\"", "\"item\": \"Meet\"", "javali-rei", "não conhece \"Meet\". Você quis dizer \"Meat\"?" },
             new[] { Rei, "\"lado\": \"feras\"", "\"lado\": \"fera\"", "javali-rei", "não existe lado \"fera\". Você quis dizer \"feras\"?" },
@@ -130,14 +130,14 @@ namespace Hearth.Voxels.Tests
             StringAssert.Contains("tira", Um("\"peso\": 1.5", "\"peso\": 9").Text(), "golpe forte sem aviso");
             StringAssert.Contains("nenhum lutador, camada ou fase usa este golpe", Um("\"golpes\": [\"javali-rei.presas\", ", "\"golpes\": [").Text());
             StringAssert.Contains("não há som \"nao-existe\"", Um("\"som\": \"mine\"", "\"som\": \"nao-existe\"").Text());
-            StringAssert.Contains("menos que o raio do corpo", Um("\"alcance\": 1.7", "\"alcance\": 0.5").Text());
+            StringAssert.Contains("menos que o raio do corpo", Um("\"alcance\": 2.6", "\"alcance\": 0.5").Text());
         }
 
         [Test]
         public void Heranca_TrocaSoOEscrito_EGuardaDeOndeVeio()
         {
             List<(string File, string Text)> files = Jogo();
-            files.Add(("combate/bancada/filhote.json", "[\n{ \"id\": \"filhote\", \"base\": \"javali-de-musgo\", \"nome\": \"Filhote\", \"vida\": 9,\n  \"corpo\": { \"passo\": 4 } },\n{ \"id\": \"filhote-bravo\", \"base\": \"filhote\", \"ataque\": 5 }\n]"));
+            files.Add(("combate/bancada/filhote.json", "[\n{ \"id\": \"filhote\", \"base\": \"javali-de-treino\", \"nome\": \"Filhote\", \"vida\": 9,\n  \"corpo\": { \"passo\": 4 } },\n{ \"id\": \"filhote-bravo\", \"base\": \"filhote\", \"ataque\": 5 }\n]"));
             SheetReport report = SheetLibrary.Check(files, out SheetSet set);
             Assert.IsTrue(report.Ok, report.Text());
             SheetView v = set.Find(CombatSheets.Fighter, "filhote-bravo").View;
@@ -147,7 +147,7 @@ namespace Hearth.Voxels.Tests
             Assert.AreEqual(1f, v.Num("defesa"), "da base de baixo");
             Assert.AreEqual(4f, v.Sub("corpo").Num("passo"));
             Assert.AreEqual(0.4f, v.Sub("corpo").Num("raio"), 1e-6f, "o objeto junta campo a campo");
-            Assert.AreEqual("combate/bancada/javali-de-musgo.json", v.Node.Get("defesa").File);
+            Assert.AreEqual("combate/bancada/javali-de-treino.json", v.Node.Get("defesa").File);
             Assert.AreEqual(("combate/bancada/filhote.json", 2), (v.Node.Get("vida").File, v.Node.Get("vida").Line));
             Assert.AreEqual("filhote", set.Find(CombatSheets.Fighter, "filhote-bravo").Base.Id);
             Assert.AreEqual(1, new List<string>(v.Strs("golpes")).Count, "usa o golpe da base, sem repetir a definição");

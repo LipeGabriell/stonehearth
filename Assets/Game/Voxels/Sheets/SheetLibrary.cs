@@ -116,7 +116,7 @@ namespace Hearth.Sheets
         {
             var sb = new StringBuilder();
             sb.Append("# Fichas: ").Append(d.Name).Append("\n\nEste arquivo é gerado a partir dos desenhos das fichas. Não edite: mude o desenho e rode o teste `FichasTests`.\n\n").Append(d.About).Append('\n');
-            sb.Append("\nVale para toda ficha: JSON sem comentário, campo que não está aqui é erro, distâncias em blocos e tempos em segundos de jogo. ")
+            sb.Append("\nVale para toda ficha: JSON sem comentário, campo que não está aqui é erro, distâncias em blocos e tempos em segundos na tela com o jogo em 1x (a pausa e a velocidade valem sozinhas). ")
               .Append("O id não muda depois de publicado. No console da bancada (F10), `fichas conferir` mostra os erros e `fichas recarregar` põe as mudanças no jogo aberto.\n");
             var written = new HashSet<SheetShape>();
             foreach (SheetKind k in d.Kinds)

@@ -37,6 +37,17 @@ namespace Hearth.Village
         bool _recheck;
         public void RequestRecheck() { _recheck = true; _scheduleTimer = 0; }
 
+        /// <summary>Quem luta ou foge agora: decide neste quadro, sem esperar a vez nem o limite de buscas (BASE-5, seção 6).</summary>
+        readonly HashSet<Entity> _urgent = new HashSet<Entity>();
+        readonly List<Entity> _alarmed = new List<Entity>();
+
+        /// <summary>Alguém foi atacado: a guarda olha em volta neste mesmo quadro, e ele, se luta, larga o que faz e reage.</summary>
+        public void Alarm(Entity v)
+        {
+            _nextWatch = 0;
+            _alarmed.Add(v);
+        }
+
         EntityQuery _villagers, _stockpiles, _groundItems, _sites, _fields, _objects, _orders;
         ConstructionSystem _construction;
         VoxelReader _w;
@@ -339,7 +350,8 @@ namespace Hearth.Village
                 VillagerTask task = em.GetComponentData<VillagerTask>(v);
                 if (task.Kind == TaskKind.None)
                 {
-                    if (Nav.Expansions > PathBudget) continue; // out of path budget: decide next frame
+                    bool urgent = _urgent.Remove(v);
+                    if (Nav.Expansions > PathBudget && !urgent) continue; // out of path budget: decide next frame (quem luta não espera)
                     float wait = _think.TryGetValue(v, out float t) ? t - _dt : 0f;
                     _think[v] = wait;
                     if (wait > 0f) continue;

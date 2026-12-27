@@ -65,6 +65,8 @@ namespace Hearth.Village
             public bool homeward, home;
             public List<GameSave.V3> route = new List<GameSave.V3>();
             public List<FolkSave> members = new List<FolkSave>();
+            /// <summary>EXTRA-4: onde e quando os nossos o viram.</summary>
+            public MapSeen.Save seen = new MapSeen.Save();
         }
 
         [Serializable]
@@ -174,7 +176,7 @@ namespace Hearth.Village
                 {
                     TravelGroup t = em.GetComponentData<TravelGroup>(g);
                     if (!FolkGroup(em, g)) continue;
-                    var dto = new GroupSave { errand = (int)t.Errand, progress = t.Progress, homeward = t.Homeward, home = em.HasComponent<NeighbourHome>(g) };
+                    var dto = new GroupSave { errand = (int)t.Errand, progress = t.Progress, homeward = t.Homeward, home = em.HasComponent<NeighbourHome>(g), seen = MapSeen.Capture(em, g) };
                     if (em.HasComponent<EnvoyTrip>(g))
                     {
                         dto.town = NameOf(em, em.GetComponentData<EnvoyTrip>(g).Town);
@@ -292,6 +294,7 @@ namespace Hearth.Village
                 if (group == Entity.Null) { foreach (Entity v in members) em.DestroyEntity(v); continue; }
                 if ((TravelErrand)g.errand == TravelErrand.Envoy) em.AddComponentData(group, new EnvoyTrip { Town = town, Kind = (EnvoyKind)g.envoyKind });
                 if (g.home) em.AddComponentData(group, new NeighbourHome { Town = town });
+                MapSeen.Restore(em, group, g.seen);
             }
             foreach (FolkSave f in save.folk)
             {
