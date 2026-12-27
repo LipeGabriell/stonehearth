@@ -27,9 +27,13 @@ namespace Hearth.Client
         sealed class Shape
         {
             public RigBody Body;
+            /// <summary>Os cantos sem repetição (cada um é de umas quatro faces): o lugar em repouso e os ossos.</summary>
             public NativeArray<float3> Rest;
             public NativeArray<RigBody.Weights4> Weights;
+            /// <summary>Qual deles é cada canto de face.</summary>
+            public NativeArray<int> Point;
             public NativeArray<byte> Direction;
+            public NativeArray<float3> Placed;
         }
 
         /// <summary>A malha de um bicho desenhado.</summary>
@@ -64,7 +68,7 @@ namespace Hearth.Client
         static void Release()
         {
             foreach (Shape s in s_shapes.Values)
-                if (s != null && s.Rest.IsCreated) { s.Rest.Dispose(); s.Weights.Dispose(); s.Direction.Dispose(); }
+                if (s != null && s.Rest.IsCreated) { s.Rest.Dispose(); s.Weights.Dispose(); s.Point.Dispose(); s.Direction.Dispose(); s.Placed.Dispose(); }
             foreach (Copy c in s_copies.Values)
             {
                 if (c.Corners.IsCreated) c.Corners.Dispose();
@@ -89,10 +93,25 @@ namespace Hearth.Client
             }
             RigBody body = RigBody.Read(file.bytes);
             Resources.UnloadAsset(file);
+            var known = new Dictionary<(float3, RigBody.Weights4), int>();
+            var rest = new List<float3>();
+            var weights = new List<RigBody.Weights4>();
+            var point = new int[body.Corners.Length];
+            for (int i = 0; i < point.Length; i++)
+            {
+                var key = (body.Corners[i], body.Weights[i]);
+                if (!known.TryGetValue(key, out point[i]))
+                {
+                    known[key] = point[i] = rest.Count;
+                    rest.Add(key.Item1);
+                    weights.Add(key.Item2);
+                }
+            }
             s = new Shape
             {
-                Body = body, Rest = new NativeArray<float3>(body.Corners, Allocator.Persistent),
-                Weights = new NativeArray<RigBody.Weights4>(body.Weights, Allocator.Persistent), Direction = new NativeArray<byte>(body.Direction, Allocator.Persistent),
+                Body = body, Rest = new NativeArray<float3>(rest.ToArray(), Allocator.Persistent), Weights = new NativeArray<RigBody.Weights4>(weights.ToArray(), Allocator.Persistent),
+                Point = new NativeArray<int>(point, Allocator.Persistent), Direction = new NativeArray<byte>(body.Direction, Allocator.Persistent),
+                Placed = new NativeArray<float3>(rest.Count, Allocator.Persistent),
             };
             return s_shapes[name] = s;
         }
@@ -154,8 +173,8 @@ namespace Hearth.Client
                 copy.Ready = true;
                 copy.Floor = floor;
                 for (int i = 0; i < copy.Bones.Length; i++) copy.Bones[i] = bones[i];
-                new Skin { Rest = shape.Rest, Weights = shape.Weights, Direction = shape.Direction, Bones = copy.Bones, Floor = floor, Out = copy.Corners }
-                    .Schedule(shape.Body.Faces, 512).Complete();
+                JobHandle placed = new Place { Rest = shape.Rest, Weights = shape.Weights, Bones = copy.Bones, Floor = floor, Out = shape.Placed }.Schedule(shape.Rest.Length, 1024);
+                new Skin { Placed = shape.Placed, Point = shape.Point, Direction = shape.Direction, Out = copy.Corners }.Schedule(shape.Body.Faces, 1024, placed).Complete();
                 copy.Mesh.SetVertexBufferData(copy.Corners, 0, 0, copy.Corners.Length, 0, Quiet);
                 copy.Mesh.bounds = Bounds(copy.Corners);
             }
@@ -198,17 +217,17 @@ namespace Hearth.Client
             return new Bounds((lo + hi) * 0.5f, hi - lo + 1f);
         }
 
+        /// <summary>Cada canto no lugar dele na pose.</summary>
         [BurstCompile]
-        struct Skin : IJobParallelFor
+        struct Place : IJobParallelFor
         {
             [ReadOnly] public NativeArray<float3> Rest;
             [ReadOnly] public NativeArray<RigBody.Weights4> Weights;
-            [ReadOnly] public NativeArray<byte> Direction;
             [ReadOnly] public NativeArray<Bone> Bones;
             public float Floor;
-            [NativeDisableParallelForRestriction] public NativeArray<Corner> Out;
+            [WriteOnly] public NativeArray<float3> Out;
 
-            float3 Place(int corner)
+            public void Execute(int corner)
             {
                 RigBody.Weights4 w = Weights[corner];
                 float3 p = Rest[corner];
@@ -218,13 +237,23 @@ namespace Hearth.Client
                 if (w.W3 > 0) at += Bones[w.B3].At(p) * w.W3;
                 at /= 255f;
                 at.y = math.max(at.y, Floor);
-                return at;
+                Out[corner] = at;
             }
+        }
+
+        /// <summary>As faces: os quatro cantos e a normal da face como ela ficou.</summary>
+        [BurstCompile]
+        struct Skin : IJobParallelFor
+        {
+            [ReadOnly] public NativeArray<float3> Placed;
+            [ReadOnly] public NativeArray<int> Point;
+            [ReadOnly] public NativeArray<byte> Direction;
+            [NativeDisableParallelForRestriction, WriteOnly] public NativeArray<Corner> Out;
 
             public void Execute(int face)
             {
                 int v = face * 4;
-                float3 a = Place(v), b = Place(v + 1), c = Place(v + 2), d = Place(v + 3);
+                float3 a = Placed[Point[v]], b = Placed[Point[v + 1]], c = Placed[Point[v + 2]], d = Placed[Point[v + 3]];
                 float3 n = math.cross(c - a, d - b);
                 if ((Direction[face] & 1) == 1) n = -n;
                 n = math.normalizesafe(n, new float3(0f, 1f, 0f));

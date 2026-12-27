@@ -363,12 +363,13 @@ namespace Hearth.Voxels.Tests
                 int planted = 0;
                 for (int leg = 0; leg < 4; leg++)
                 {
-                    float3 sole = new float3(0f, 0f, 0f), before = default;
+                    var (paw, sole) = BeastPose.Sole(kind, leg);
+                    float3 before = default;
                     bool was = false;
                     for (float cycle = 0f; cycle < 2f; cycle += 0.01f)
                     {
                         new BeastPose { Kind = kind, Time = 0, Move = 1f, Cycle = math.frac(cycle) }.Solve(bones);
-                        float3 now = bones[13 + leg].At(sole) + new float3(0f, 0f, cycle * stride); // 13: as patas
+                        float3 now = bones[paw].At(sole) + new float3(0f, 0f, cycle * stride);
                         bool down = now.y < 1e-3f;
                         if (down && was) { Assert.AreEqual(before.z, now.z, 0.02f, $"{names[kind]}, pata {leg}: o chão desliza"); Assert.AreEqual(before.x, now.x, 0.02f); planted++; }
                         was = down;

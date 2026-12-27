@@ -88,9 +88,11 @@ namespace Hearth.Client
         /// <summary>As células cheias (só nas formas do Druida): x, y, z e a cor.</summary>
         public int4[] Cells;
 
-        public struct Weights4
+        public struct Weights4 : IEquatable<Weights4>
         {
             public byte B0, B1, B2, B3, W0, W1, W2, W3;
+            public bool Equals(Weights4 o) => B0 == o.B0 && B1 == o.B1 && B2 == o.B2 && B3 == o.B3 && W0 == o.W0 && W1 == o.W1 && W2 == o.W2 && W3 == o.W3;
+            public override int GetHashCode() => (B0 | B1 << 8 | B2 << 16 | B3 << 24) * 397 ^ (W0 | W1 << 8 | W2 << 16 | W3 << 24);
         }
 
         public int Faces => Direction.Length;

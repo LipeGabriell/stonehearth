@@ -84,6 +84,9 @@ namespace Hearth.Client
             return new float3(ahead + length * q * q * (3f - 2f * q), (kind == Wolf ? 2.5f : kind == Bear ? 2.2f : 3.6f) * up * up, 17f * math.sin(2f * math.PI * q) * up);
         }
 
+        /// <summary>O osso da pata de cada perna (frente esquerda e direita, trás esquerda e direita) e o meio da sola, em repouso.</summary>
+        public static (int bone, float3 at) Sole(int kind, int leg) => (Paw + leg, new float3(Hip(kind, leg).x, 0f, Hip(kind, leg).z));
+
         static float3 Hip(int kind, int leg)
         {
             float side = (leg & 1) == 0 ? -1f : 1f;
