@@ -1,7 +1,7 @@
 # Testes de regressao em copia isolada. Pode rodar com o projeto aberto no editor.
 [CmdletBinding()]
 param(
-    [ValidateSet('construcao','interface','hud','desempenho','h2','arte','nevoa','mundo','medidas','vulcao','rota','eventos','fogueira','fogueira-telas','mascote','mascote-telas','bancada','combate','cena','defeitos','mapa','mapa-telas','oficios-telas','cidade-telas','moradores-telas','ficha-telas','tudo')]
+    [ValidateSet('construcao','interface','hud','desempenho','h2','arte','nevoa','mundo','medidas','vulcao','rota','eventos','fogueira','fogueira-telas','mascote','mascote-telas','bancada','combate','cena','defeitos','mapa','mapa-telas','oficios-telas','cidade-telas','moradores-telas','ficha-telas','fichas','tudo')]
     [string]$Grupo = 'construcao',
     # Grupo cena: nome em Tools/cenas (sem .cena), caminho de um .cena, lista separada por virgula, ou 'todas'.
     [string]$Cena = 'todas',
@@ -36,6 +36,8 @@ $Cases = switch ($Grupo) {
         'VelocidadeRegraTests'
     }
     'tudo' { '' }
+    # BASE-6: o conferidor, o retrato dos catalogos e o que as fichas de conteudo dizem.
+    'fichas' { 'FichasTests'; 'CatalogosTests'; 'ErrosDeConteudoRegrasTests'; 'ExplorationAndStatsTests' }
     # EXTRA-2: a rodada curta da rota por pontos (o h2 e o desempenho inteiros as incluem).
     'rota' {
         'RouteTests'
@@ -249,6 +251,9 @@ $Cases = switch ($Grupo) {
         # BASE-6, seção 6: os erros de conteúdo e as varreduras (pensamentos, itens, lava, roupa, texto usado como regra).
         'ErrosDeConteudoTests'
         'ErrosDeConteudoRegrasTests'
+        # BASE-6: o conferidor das fichas e o retrato de todos os catalogos.
+        'FichasTests'
+        'CatalogosTests'
         # EXTRA-4: a pintura do mapa, os pinos, quem vê os outros, chamar de volta, largar a luta, save.
         'MapTests'
     }
