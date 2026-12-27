@@ -30,15 +30,13 @@ namespace Hearth.Voxels
         public const float BladePoisonPerSecond = 1f;
         /// <summary>"Enjoado" de 50 a 99: humor −5, trabalho 20% mais lento; a 100, podridão.</summary>
         public const float NauseousFrom = 50f, NauseousWork = 0.8f;
-        public const int NauseousMood = -5;
+        public static int NauseousMood => Hearth.Village.Thoughts.Value(Hearth.Village.ThoughtKind.Nauseous);
         /// <summary>A máscara gasta-se em 3 dias de uso dentro da mancha.</summary>
         public const float MaskDays = 3f;
-        public const int MaskCloth = 1, MaskHerbs = 2;
         /// <summary>A podridão: perde 8% de vida por dia sem tratamento (pelas regras da febre).</summary>
         public const float RotLossPerDay = 0.08f;
-        /// <summary>O colete de escamas: armadura +1,25 (no lugar do acolchoado); 3 couros escamados.</summary>
+        /// <summary>O colete de escamas: armadura +1,25 (no lugar do acolchoado).</summary>
         public const float ScaleVestDefense = 1.25f;
-        public const int ScaleVestHides = 3;
 
         // ------------------------------------------------------------ acabar com ela
         public const float RootSeconds = 40f, HeartSeconds = 60f;
@@ -48,9 +46,6 @@ namespace Hearth.Voxels
         /// <summary>Enquanto alguém corta o coração, um afogado se levanta a cada 15 s (na raiz, leitura assumida: o mesmo).</summary>
         public const float DrownedEverySeconds = 15f;
 
-        // ------------------------------------------------------------ marcos
-        public const int MarkerBricks = 4, MarkerCrystals = 2;
-
         // ------------------------------------------------------------ recursos
         public const float ResinEveryDays = 2f, TapSeconds = 8f, PickSeconds = 2f;
         public const float FlowerBackDays = 4f, FungusBackDays = 3f, WeedBackDays = 5f;
@@ -58,8 +53,6 @@ namespace Hearth.Voxels
         public const int PickKeep = 6;
         /// <summary>Junco: vale como palha (Thatch).</summary>
         public const int ReedThatch = 1;
-        /// <summary>2 turfas valem 1 carvão.</summary>
-        public const int PeatPerCoal = 2;
         /// <summary>Febre do brejo: no pântano, da noite ao amanhecer, ao relento e longe do incenso: 2% por hora.</summary>
         public const float BogFeverPerHour = 0.02f;
 

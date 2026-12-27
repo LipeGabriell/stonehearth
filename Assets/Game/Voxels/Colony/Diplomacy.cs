@@ -112,9 +112,6 @@ namespace Hearth.Village
         public const int RuinGoods = 20;
         public const int UltimatumAfterDays = 10;
         public const float UltimatumDays = 3f;
-        /// <summary>Pensamento de quem se mudou de uma vila que virou inimiga.</summary>
-        public const int HomelandMood = -10;
-        public const float HomelandDays = 5f;
     }
 
     public enum Temperament : byte { Generous, Proud, Greedy, Cautious }

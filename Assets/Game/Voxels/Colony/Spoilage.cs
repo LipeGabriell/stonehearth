@@ -11,26 +11,10 @@ namespace Hearth.Village
     public static class Spoilage
     {
         /// <summary>Share of freshness lost a day in an open pile.</summary>
-        public static float PerDay(Item item) => item switch
-        {
-            // Raw food goes fast (as in Stonehearth); prepared food keeps much longer.
-            Item.Fish or Item.Meat or Item.BlindFish => 0.34f,
-            Item.Berries or Item.Mushroom => 0.25f,
-            Item.Apple or Item.Orange or Item.Egg => 0.2f,
-            Item.Carrot or Item.Turnip or Item.Corn => 0.1f,
-            Item.Pumpkin => 0.07f,
-            Item.RoastFish => 0.06f,
-            Item.Stew or Item.ApplePie => 0.05f,
-            Item.Bread => 0.04f,
-            // Milk goes off in two days wherever it is (only the ice box, H4-3, keeps it).
-            Item.Milk => HerdRules.MilkSpoilPerDay,
-            // H4-3: o gelo derrete em 3 dias em estoque comum (no bioma Frio, ou perto da caixa ou da câmara, não).
-            Item.Ice => 1f / ColdStoreRules.IceMeltDays,
-            _ => 0f,
-        };
+        public static float PerDay(Item item) => ItemSheets.Of(item).SpoilPerDay;
 
         /// <summary>Chests, pots and mice change how fast it goes; milk goes in two days whatever, and ice melts.</summary>
-        static bool KeepsAnywhere(Item item) => item != Item.Milk && item != Item.Ice;
+        static bool Keepable(Item item) => !ItemSheets.Of(item).OnlyCold;
 
         /// <summary>How fast food spoils with this many pots in the stockpiles (1 none, 0.5 with ten or more).</summary>
         public static float PotFactor(int pots) => Unity.Mathematics.math.max(0.5f, 1f - 0.05f * pots);
@@ -86,7 +70,7 @@ namespace Hearth.Village
                             if (coldPlace < 0) coldPlace = ColdStore.ColdPlace(em, pile.Min) ? 1 : 0;
                             if (coldPlace == 1) continue;
                         }
-                        s.Spoil += rate * (KeepsAnywhere(s.Item) ? factor : 1f) * days;
+                        s.Spoil += rate * (Keepable(s.Item) ? factor : 1f) * days;
                         if (s.Spoil >= 1f)
                         {
                             lost.TryGetValue(s.Item, out int n);

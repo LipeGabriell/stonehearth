@@ -1,0 +1,14 @@
+[
+  { "id": "arreio", "nome": "Arreio", "ordem": 880, "oficio": "Tanner", "oficina": "Workbench",
+    "usa": { "Leather": 2 }, "faz": { "Harness": 1 }, "segundos": 12 },
+  { "id": "casaco-de-pele", "nome": "Casaco de pele", "ordem": 1020, "oficio": "Tanner", "oficina": "Workbench",
+    "usa": { "ThickPelt": 2, "Wool": 1 }, "faz": { "FurCoat": 1 }, "segundos": 14 },
+  { "id": "colete-de-escamas", "nome": "Colete de escamas", "ordem": 1240, "oficio": "Tanner", "oficina": "Workbench",
+    "usa": { "ScaledHide": 3 }, "faz": { "ScaleVest": 1 }, "segundos": 14 },
+  { "id": "curtir-couro", "nome": "Curtir couro", "ordem": 570, "oficio": "Tanner", "oficina": "Workbench",
+    "usa": { "Hide": 2 }, "faz": { "Leather": 1 }, "segundos": 10 },
+  { "id": "tapete-de-pele", "nome": "Tapete de pele", "ordem": 1070, "oficio": "Tanner", "oficina": "Workbench",
+    "usa": { "GiantBearPelt": 1 }, "faz": { "FurRug": 1 }, "segundos": 12 },
+  { "id": "traje-de-salamandra", "nome": "Traje de salamandra", "ordem": 1080, "oficio": "Tanner", "oficina": "Workbench",
+    "usa": { "SalamanderHide": 3 }, "faz": { "SalamanderSuit": 1 }, "segundos": 16 }
+]

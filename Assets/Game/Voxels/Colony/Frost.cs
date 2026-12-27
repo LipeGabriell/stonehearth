@@ -33,7 +33,6 @@ namespace Hearth.Village
         public const float WarmUpUntil = 75f;
         /// <summary>Quanto a roupa tira do nível de frio.</summary>
         public const int VestLevels = 1, CoatLevels = 2;
-        public const int CoatPelts = 2, CoatWool = 1;
         // Nevasca.
         /// <summary>Uma frente úmida no inverno (ou nos dias de borda no bioma Frio) é nevasca com esta chance.</summary>
         public const float BlizzardChance = 0.25f;
@@ -43,7 +42,6 @@ namespace Hearth.Village
         /// <summary>Na nevasca, onde o frio de base é 1 ou mais: o passo.</summary>
         public const float BlizzardWalk = 0.6f;
         // Tenda.
-        public const int TentCloth = 2, TentLogs = 2;
         /// <summary>A lona cobre tantos blocos para cada lado do mastro (3 × 3).</summary>
         public const int TentReach = 1;
         public const int TentPeople = 4;
