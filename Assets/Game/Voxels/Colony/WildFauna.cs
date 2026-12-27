@@ -298,6 +298,8 @@ namespace Hearth.Village
         [ReadOnly] public ComponentLookup<PotionEffect> Effects;
         [ReadOnly] public ComponentLookup<Equipment> Gear;
         [ReadOnly] public BufferLookup<Piece> Worn;
+        /// <summary>Quais itens são armas (das fichas).</summary>
+        public ItemSet Weapons;
         void Execute(Entity e, in Villager who, in VillagerBody body, in VillagerNeeds needs, in VillagerTask task)
         {
             Equipment gear = Gear.HasComponent(e) ? Gear[e] : default;
@@ -305,7 +307,7 @@ namespace Hearth.Village
                 Grid.Add(FaunaContact.Cell(body.Position), new FaunaContact { Id = e, At = body.Position, Job = who.Profession,
                     Attack = Combat.Armed(who.Profession, who.IronSword, gear), Arrow = Combat.ArrowBonus(who.Profession, gear),
                     Oil = Effects.HasComponent(e) && Effects[e].Kind == Potion.Oil,
-                    Weapon = Worn.TryGetBuffer(e, out DynamicBuffer<Piece> worn) ? GearQuality.Best(worn, weapon: true, Combat.BladeOf(who.Profession, gear)) : 1f,
+                    Weapon = Worn.TryGetBuffer(e, out DynamicBuffer<Piece> worn) ? GearQuality.Best(worn, Weapons, Combat.BladeOf(who.Profession, gear)) : 1f,
                     Training = task.Kind == TaskKind.Tame ? task.Entity : Entity.Null, HasBait = task.Step >= 2 });
         }
     }
@@ -1062,7 +1064,7 @@ namespace Hearth.Village
             GuardWolves.Steer(em, animals);
             using var events = new NativeArray<FaunaContactResult>(animals.Length, Allocator.TempJob);
             var view = VoxelReader.Create(em).ForJobs(GetBufferLookup<VoxelCell>(true));
-            JobHandle indexed = new IndexVillagersJob { Grid = grid.AsParallelWriter(), Effects = GetComponentLookup<PotionEffect>(true), Gear = GetComponentLookup<Equipment>(true), Worn = GetBufferLookup<Piece>(true) }.ScheduleParallel(Dependency);
+            JobHandle indexed = new IndexVillagersJob { Weapons = ItemSheets.Weapons, Grid = grid.AsParallelWriter(), Effects = GetComponentLookup<PotionEffect>(true), Gear = GetComponentLookup<Equipment>(true), Worn = GetBufferLookup<Piece>(true) }.ScheduleParallel(Dependency);
             JobHandle livestock = stock.IsEmpty ? Dependency :
                 new IndexLivestockJob { Grid = flock.AsParallelWriter() }.ScheduleParallel(Dependency);
             // EXTRA-3: o mascote que é presa é alvo do lobo selvagem como bicho de cercado.

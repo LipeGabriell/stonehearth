@@ -35,16 +35,17 @@ namespace Hearth.Village
             _ => 1f,
         };
 
-        /// <summary>O fator da melhor arma (ou armadura) entre as peças que alguém usa; com a lâmina na mão
-        /// (held), só a dela conta, não a da espada guardada.</summary>
-        public static float Best(in DynamicBuffer<Piece> worn, bool weapon, Item held = default)
+        /// <summary>O fator da melhor entre as peças que alguém usa, das que estão no conjunto (as armas ou as
+        /// roupas: <see cref="ItemSheets.Weapons"/>); com a lâmina na mão (held), só a dela conta, não a da
+        /// espada guardada. O conjunto vem pronto porque a ficha não se lê de dentro do Burst.</summary>
+        public static float Best(in DynamicBuffer<Piece> worn, in ItemSet among, Item held = default)
         {
             CraftQuality best = CraftQuality.Common;
             for (int i = 0; i < worn.Length; i++)
             {
                 Piece p = worn[i];
-                if (weapon && held != default && p.Item != held) continue;
-                if ((weapon ? CraftQualities.IsWeapon(p.Item) : CraftQualities.IsArmor(p.Item)) && p.Quality > best) best = p.Quality;
+                if (held != default && p.Item != held) continue;
+                if (among.Has(p.Item) && p.Quality > best) best = p.Quality;
             }
             return Factor(best);
         }
@@ -534,7 +535,7 @@ namespace Hearth.Village
         {
             if (!Has(em, v)) return 1f;
             Item held = weapon && em.HasComponent<Equipment>(v) ? Combat.BladeOf(em.GetComponentData<Villager>(v).Profession, em.GetComponentData<Equipment>(v)) : default;
-            return GearQuality.Best(em.GetBuffer<Piece>(v, true), weapon, held);
+            return GearQuality.Best(em.GetBuffer<Piece>(v, true), weapon ? ItemSheets.Weapons : ItemSheets.Clothing, weapon ? held : default);
         }
 
         /// <summary>

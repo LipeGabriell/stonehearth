@@ -37,6 +37,26 @@ namespace Hearth.Voxels.Construction
     /// <summary>Como se usa: arma, roupa e ferramenta duram, mudam de mão e guardam autor e qualidade; a munição se gasta.</summary>
     public enum ItemGear : byte { None, Weapon, Clothing, Tool, Ammo }
 
+    /// <summary>Um conjunto de itens em números, para levar a um job.</summary>
+    public struct ItemSet
+    {
+        ulong _a, _b, _c, _d;
+
+        public bool Has(Item item)
+        {
+            int i = (int)item;
+            ulong part = i < 64 ? _a : i < 128 ? _b : i < 192 ? _c : _d;
+            return (part & 1ul << (i & 63)) != 0;
+        }
+
+        public void Add(Item item)
+        {
+            int i = (int)item;
+            ulong bit = 1ul << (i & 63);
+            if (i < 64) _a |= bit; else if (i < 128) _b |= bit; else if (i < 192) _c |= bit; else _d |= bit;
+        }
+    }
+
     /// <summary>
     /// As fichas de item (BASE-6): uma por <see cref="Item"/>, com os fatos que antes estavam em dezenas de
     /// listas. O que o item faz (beber, vestir, acender, plantar) continua em código.
@@ -116,6 +136,7 @@ namespace Hearth.Voxels.Construction
 
         static ItemSheet[] s_rows;
         static Item[] s_foods, s_ores;
+        static ItemSet s_weapons, s_clothing;
         static ItemSheet s_missing = new ItemSheet { Name = "?", One = "?", Many = "?", ToolSpeed = 1f, Kind = ItemKind.Other, Color = new UnityEngine.Color32(255, 0, 255, 255), Value = 1, Carry = 1 };
 
         /// <summary>No lugar da ficha de um número que não é item nenhum.</summary>
@@ -125,6 +146,7 @@ namespace Hearth.Voxels.Construction
         {
             var rows = new ItemSheet[256];
             for (int i = 0; i < rows.Length; i++) { rows[i].Carry = 10; rows[i].ToolSpeed = 1f; rows[i].Kind = ItemKind.Other; }
+            ItemSet weapons = default, clothing = default;
             List<Item> foods = new List<Item>(), ores = new List<Item>();
             foreach (Sheet s in set.All(Kind))
             {
@@ -150,11 +172,13 @@ namespace Hearth.Voxels.Construction
                 };
                 if (eaten) foods.Add(item);
                 if (v.Flag("minerio")) ores.Add(item);
+                if (rows[(int)item].Gear == ItemGear.Weapon) weapons.Add(item);
+                if (rows[(int)item].Gear == ItemGear.Clothing) clothing.Add(item);
             }
             foods.Sort((a, b) => rows[(int)a].FoodOrder != rows[(int)b].FoodOrder ? rows[(int)a].FoodOrder.CompareTo(rows[(int)b].FoodOrder) : a.CompareTo(b));
             ores.Sort();
             Item[] eat = foods.ToArray(), dig = ores.ToArray();
-            return () => { s_rows = rows; s_foods = eat; s_ores = dig; };
+            return () => { s_rows = rows; s_foods = eat; s_ores = dig; s_weapons = weapons; s_clothing = clothing; };
         }
 
         /// <summary>A arte que falta (o comando <c>fichas conferir</c>): sem ícone próprio, sem modelo, e o empréstimo que já não precisa.</summary>
@@ -183,6 +207,10 @@ namespace Hearth.Voxels.Construction
 
         /// <summary>Tudo que se come, na ordem de escolher.</summary>
         public static Item[] Foods { get { if (s_foods == null) SheetLibrary.Need("item"); return s_foods; } }
+
+        /// <summary>As armas e as roupas, para quem não pode ler a ficha (os jobs em Burst).</summary>
+        public static ItemSet Weapons { get { if (s_rows == null) SheetLibrary.Need("item"); return s_weapons; } }
+        public static ItemSet Clothing { get { if (s_rows == null) SheetLibrary.Need("item"); return s_clothing; } }
 
         /// <summary>O que sai dos veios da rocha comum, na ordem do enum.</summary>
         public static Item[] Ores { get { if (s_ores == null) SheetLibrary.Need("item"); return s_ores; } }
