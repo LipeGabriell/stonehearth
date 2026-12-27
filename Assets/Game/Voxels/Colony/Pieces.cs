@@ -496,9 +496,8 @@ namespace Hearth.Village
             using (var q = em.CreateEntityQuery(ComponentType.ReadOnly<Raider>()))
             using (var raiders = q.ToComponentDataArray<Raider>(Allocator.Temp))
                 foreach (Raider r in raiders) if (r.LootCount > 0 && r.Loot == item) n += r.LootCount;
-            Entity colony = Settlements.Village(em);
-            if (em.HasBuffer<CampLoot>(colony))
-                foreach (CampLoot l in em.GetBuffer<CampLoot>(colony, true)) if (l.Item == item) n += l.Count;
+            foreach (Entity camp in OrcCamps.All(em))
+                foreach (CampLoot l in em.GetBuffer<CampLoot>(camp, true)) if (l.Item == item) n += l.Count;
             return n;
         }
 

@@ -264,7 +264,7 @@ namespace Hearth.Village
             if (money.Coins < cost) return false;
             money.Coins -= cost;
             em.SetComponentData(colony, money);
-            StockpileOps.Drop(em, item, count, em.GetComponentData<ColonyBanner>(colony).Cell);
+            StockpileOps.Drop(em, item, count, em.GetComponentData<ColonyBanner>(colony).Cell, FlowCause.Bought);
             // H3-2: a faixa de qualidade vem do nível de quem fez (móveis).
             int maker = Residents.ArtisanOf(em, town, item);
             if (maker >= 0 && Qualities.Applies(item))
@@ -533,7 +533,7 @@ namespace Hearth.Village
         }
 
         /// <summary>Take items from the stock, all or nothing.</summary>
-        public static bool TakeFromStock(EntityManager em, Item item, int count) => Take(em, item, count) >= count;
+        public static bool TakeFromStock(EntityManager em, Item item, int count, FlowCause cause = FlowCause.Sold) => Take(em, item, count, cause) >= count;
 
         internal static int Count(EntityManager em, Item item) => Count(em, item, Settlements.Village(em));
 
@@ -549,7 +549,7 @@ namespace Hearth.Village
 
         /// <summary>Take items out of the village's stockpiles; returns how many (all or nothing).
         /// What nobody carries (a toll, a cost paid on the spot) comes from the village (BASE-3).</summary>
-        internal static int Take(EntityManager em, Item item, int count)
+        internal static int Take(EntityManager em, Item item, int count, FlowCause cause = FlowCause.Sold)
         {
             using var query = em.CreateEntityQuery(typeof(Stockpile), typeof(StockpileSlot));
             using var all = query.ToEntityArray(Allocator.Temp);
@@ -560,6 +560,7 @@ namespace Hearth.Village
             int left = count;
             foreach (Entity p in piles)
                 left -= StockpileOps.Withdraw(em.GetBuffer<StockpileSlot>(p), item, left);
+            StockFlows.Take(em, Settlements.Village(em), item, cause, count - left);
             return count - left;
         }
 

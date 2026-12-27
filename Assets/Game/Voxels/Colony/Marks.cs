@@ -168,7 +168,7 @@ namespace Hearth.Village
         // ------------------------------------------------------------------ hooks for what does not exist yet
 
         /// <summary>H2-1: left a post for hunger. The mark, and the post they will not go back to.
-        /// Nothing calls this yet (posts and hunger leaving come with H2-1).</summary>
+        /// Called when hunger drives them from a post (OutpostSystem).</summary>
         public static void OnLeftPostForHunger(EntityManager em, Entity v, Entity post)
         {
             if (!em.HasComponent<VillagerLife>(v)) return;
@@ -193,7 +193,7 @@ namespace Hearth.Village
             if (life.Expeditions >= MarkRules.TravelledExpeditions) Give(em, v, VillagerMark.Travelled);
         }
 
-        /// <summary>H3-2: back from an envoy's trip. Nothing calls this yet.</summary>
+        /// <summary>H3-2: back from an envoy's trip.</summary>
         public static void OnEnvoyTrip(EntityManager em, Entity v)
         {
             if (!em.HasComponent<VillagerLife>(v)) return;
@@ -206,7 +206,7 @@ namespace Hearth.Village
         /// <summary>H3-2 hook: relation an envoy adds per mission on top of the mission's own.</summary>
         public static float EnvoyRelationBonus(in Villager envoy) => Has(envoy, VillagerMark.Travelled) ? MarkRules.TravelledEnvoyRelation : 0f;
 
-        /// <summary>H3-1: the group that put up a post that became a city. Nothing calls this yet.</summary>
+        /// <summary>H3-1: the group that put up a post that became a city.</summary>
         public static void OnCityFounded(EntityManager em, IReadOnlyList<Entity> founders)
         {
             foreach (Entity v in founders) Give(em, v, VillagerMark.Founder);

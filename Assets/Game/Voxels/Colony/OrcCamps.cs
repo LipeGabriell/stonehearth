@@ -114,6 +114,8 @@ namespace Hearth.Village
     /// block in the world). H1-3: the work done on it by an attacker (seconds), and the depot burnt.</summary>
     public struct CampStructure : IComponentData
     {
+        /// <summary>O acampamento de que é.</summary>
+        public int CampId;
         public CampStructureKind Kind;
         public int3 Cell;
         public float Health;
@@ -136,7 +138,7 @@ namespace Hearth.Village
         public int Facing;
     }
 
-    /// <summary>Loot kept in the camp's depot, item by item (on the colony).</summary>
+    /// <summary>Loot kept in the camp's depot, item by item (on the camp).</summary>
     [InternalBufferCapacity(0)]
     public struct CampLoot : IBufferElementData
     {
@@ -144,7 +146,7 @@ namespace Hearth.Village
         public int Count;
     }
 
-    /// <summary>Works, roads and outposts the camp has already noticed (on the colony).</summary>
+    /// <summary>Works, roads and outposts the camp has already noticed (on the camp).</summary>
     [InternalBufferCapacity(0)]
     public struct CampNotice : IBufferElementData
     {
@@ -164,31 +166,22 @@ namespace Hearth.Village
     public struct Warband : IComponentData { }
 
     /// <summary>The orc camp's life: warriors, supply, alert, the band and what comes home.</summary>
-    public static class OrcCamps
+    public static partial class OrcCamps
     {
-        public static bool Has(EntityManager em, out Entity colony, out OrcCamp camp)
-        {
-            colony = Colony.Ensure(em);
-            camp = default;
-            if (!em.HasComponent<OrcCamp>(colony)) return false;
-            camp = em.GetComponentData<OrcCamp>(colony);
-            return !camp.Cleared;
-        }
-
         /// <summary>A fresh camp at a place: its starting numbers.</summary>
         public static OrcCamp Founded(int2 location, double now) => new OrcCamp
         {
-            Location = location, Warriors = CampRules.StartWarriors, Supply = CampRules.StartSupply, Alert = CampRules.StartAlert,
+            Clan = ClanRules.First, Location = location, Warriors = CampRules.StartWarriors, Supply = CampRules.StartSupply, Alert = CampRules.StartAlert,
             ChiefAlive = true, GrowAt = now + CampRules.GrowEveryDays * WorldTime.DayLength, Started = true,
         };
 
         public static void AddAlert(ref OrcCamp camp, float amount) => camp.Alert = math.clamp(camp.Alert + amount, 0f, CampRules.MostAlert);
         public static void AddSupply(ref OrcCamp camp, float amount) => camp.Supply = math.clamp(camp.Supply + amount, 0f, CampRules.MostSupply);
 
-        /// <summary>An orc fell (anywhere): one warrior less, or the chief gone until a warrior takes over; the camp grows more alert.</summary>
-        public static void Fallen(EntityManager em, RaiderKind kind, double now)
+        /// <summary>An orc of a camp (0: the front one) fell, anywhere: one warrior less, or the chief gone until a warrior takes over; the camp grows more alert.</summary>
+        public static void Fallen(EntityManager em, RaiderKind kind, double now, int campId = 0)
         {
-            if (!Has(em, out Entity colony, out OrcCamp camp)) return;
+            if (!Of(em, campId, out Entity entity, out OrcCamp camp)) return;
             if (kind == RaiderKind.Chief)
             {
                 camp.ChiefAlive = false;
@@ -196,7 +189,7 @@ namespace Hearth.Village
             }
             else camp.Warriors = math.max(0, camp.Warriors - 1);
             AddAlert(ref camp, CampRules.AlertPerOrcKilled);
-            em.SetComponentData(colony, camp);
+            em.SetComponentData(entity, camp);
         }
 
         /// <summary>Tents standing for so many warriors.</summary>
@@ -205,13 +198,15 @@ namespace Hearth.Village
         /// <summary>The depot's piles for a supply: 0, 1 or 2.</summary>
         public static int Piles(float supply) => supply < CampRules.Scant ? 0 : supply < CampRules.Plenty ? 1 : 2;
 
-        public static bool Structure(EntityManager em, CampStructureKind kind, out CampStructure found)
+        /// <summary>A structure of a camp (0: the front one).</summary>
+        public static bool Structure(EntityManager em, CampStructureKind kind, out CampStructure found, int campId = 0)
         {
             found = default;
+            campId = IdOf(em, campId);
             using var q = em.CreateEntityQuery(typeof(CampStructure));
             using var all = q.ToComponentDataArray<CampStructure>(Allocator.Temp);
             foreach (CampStructure s in all)
-                if (s.Kind == kind) { found = s; return true; }
+                if (s.Kind == kind && s.CampId == campId) { found = s; return true; }
             return false;
         }
 
@@ -247,30 +242,38 @@ namespace Hearth.Village
         }
 
         /// <summary>Where a captive stands in the cage (the camp's centre without one).</summary>
-        public static int3 CageCell(EntityManager em)
+        public static int3 CageCell(EntityManager em, int campId = 0)
         {
-            if (Structure(em, CampStructureKind.Cage, out CampStructure cage)) return cage.Cell;
-            return Has(em, out _, out OrcCamp camp) ? camp.Center : int3.zero;
+            if (Structure(em, CampStructureKind.Cage, out CampStructure cage, campId)) return cage.Cell;
+            return Of(em, campId, out _, out OrcCamp camp) ? camp.Center : int3.zero;
+        }
+
+        /// <summary>Alguém fica preso no acampamento, com o prazo contado daqui (CampRules.CaptiveHours). As horas do prazo.</summary>
+        public static int Hold(EntityManager em, Entity v, double now, int campId = 0)
+        {
+            float hours = Of(em, campId, out _, out OrcCamp camp) ? CampRules.CaptiveHours(em, camp) : Combat.CaptiveDays * 24f;
+            var held = new Captive { AtCamp = true, CampId = IdOf(em, campId), KillAt = now + hours * WorldTime.DayLength / 24.0 };
+            if (em.HasComponent<Captive>(v)) em.SetComponentData(v, held);
+            else em.AddComponentData(v, held);
+            return (int)math.round(hours);
         }
 
         /// <summary>What the depot keeps, item by item.</summary>
-        public static int LootOf(EntityManager em, Item item)
+        public static int LootOf(EntityManager em, Item item, int campId = 0)
         {
-            Entity colony = Colony.Ensure(em);
-            if (!em.HasBuffer<CampLoot>(colony)) return 0;
+            if (!Of(em, campId, out Entity entity, out _)) return 0;
             int n = 0;
-            foreach (CampLoot l in em.GetBuffer<CampLoot>(colony)) if (l.Item == item) n += l.Count;
+            foreach (CampLoot l in em.GetBuffer<CampLoot>(entity)) if (l.Item == item) n += l.Count;
             return n;
         }
 
         /// <summary>Loot into the depot (what a patrol orc brings home, H1-2).</summary>
-        public static void Keep(EntityManager em, Item item, int count) => Store(em, item, count);
+        public static void Keep(EntityManager em, Item item, int count, int campId = 0) => Store(em, item, count, campId);
 
-        static void Store(EntityManager em, Item item, int count)
+        static void Store(EntityManager em, Item item, int count, int campId)
         {
-            Entity colony = Colony.Ensure(em);
-            if (!em.HasBuffer<CampLoot>(colony)) em.AddBuffer<CampLoot>(colony);
-            DynamicBuffer<CampLoot> loot = em.GetBuffer<CampLoot>(colony);
+            if (!Of(em, campId, out Entity entity, out _)) return;
+            DynamicBuffer<CampLoot> loot = em.GetBuffer<CampLoot>(entity);
             for (int i = 0; i < loot.Length; i++)
             {
                 if (loot[i].Item != item) continue;
@@ -290,22 +293,21 @@ namespace Hearth.Village
         public static void Enter(EntityManager em, Entity orc, double now)
         {
             Raider r = em.GetComponentData<Raider>(orc);
-            if (Has(em, out Entity colony, out OrcCamp camp) && r.LootCount > 0)
+            if (Of(em, r.CampId, out Entity entity, out OrcCamp camp) && r.LootCount > 0)
             {
                 AddSupply(ref camp, CampRules.SupplyPerPile);
-                em.SetComponentData(colony, camp);
-                Store(em, r.Loot, r.LootCount);
+                em.SetComponentData(entity, camp);
+                Store(em, r.Loot, r.LootCount, r.CampId);
             }
             r.LootCount = 0;
             if (r.Carrying != Entity.Null && em.Exists(r.Carrying) && em.HasComponent<Captive>(r.Carrying))
             {
                 Entity v = r.Carrying;
-                int3 cage = CageCell(em);
+                int3 cage = CageCell(em, r.CampId);
                 VillagerBody b = em.GetComponentData<VillagerBody>(v);
                 b.Position = VillagerBody.Centre(cage);
                 em.SetComponentData(v, b);
-                em.SetComponentData(v, new Captive { AtCamp = true, KillAt = now + Combat.CaptiveDays * WorldTime.DayLength });
-                int hours = (int)math.round(Combat.CaptiveDays * 24f);
+                int hours = Hold(em, v, now, r.CampId);
                 ColonyLog.Post(em, $"{em.GetComponentData<Villager>(v).Name} está na jaula do acampamento orc! Pague o resgate ({Combat.RansomCoins} moedas) ou mande lutadores. Quem não for salvo em {hours} horas morre.", MessageKind.Danger, null, v);
             }
             r.Carrying = Entity.Null;
@@ -323,13 +325,13 @@ namespace Hearth.Village
         /// <summary>Is this orc at the camp (living there, or gathering at the totem)?</summary>
         public static bool AtHome(EntityManager em, Entity orc) => em.HasComponent<AtCamp>(orc);
 
-        /// <summary>The band out (not at the camp), for the save's sake and the tests'.</summary>
-        public static List<Entity> BandOut(EntityManager em)
+        /// <summary>The band out (not at the camp): one camp's, or (0) whoever is out.</summary>
+        public static List<Entity> BandOut(EntityManager em, int campId = 0)
         {
             var list = new List<Entity>();
-            using var q = em.CreateEntityQuery(ComponentType.ReadOnly<Warband>(), ComponentType.Exclude<AtCamp>());
+            using var q = em.CreateEntityQuery(ComponentType.ReadOnly<Raider>(), ComponentType.ReadOnly<Warband>(), ComponentType.Exclude<AtCamp>());
             using var all = q.ToEntityArray(Allocator.Temp);
-            foreach (Entity e in all) list.Add(e);
+            foreach (Entity e in all) if (campId == 0 || Same(em, em.GetComponentData<Raider>(e).CampId, campId)) list.Add(e);
             return list;
         }
 
@@ -343,7 +345,7 @@ namespace Hearth.Village
                 : camp.SeenAt > 0 ? $"cerca de {camp.SeenWarriors} guerreiros" : "guerreiros: ?";
             string supply = camp.Supply < CampRules.Scant ? "escasso" : camp.Supply >= CampRules.Plenty ? "farto" : "justo";
             string alert = camp.Alert < CampRules.Calm ? "calmo" : camp.Alert >= CampRules.GatherAlert ? "reunindo" : "atento";
-            string who = OrcPatrols.Status(em);
+            string who = OrcPatrols.Status(em, camp.CampId);
             return $"Acampamento: {warriors}, suprimento {supply}, alerta {alert}{(who != null ? ", " + who : "")}.";
         }
     }

@@ -472,6 +472,9 @@ namespace Hearth.Voxels.Construction
 
         public void Clear() => _counts.Clear();
 
+        /// <summary>As mesmas contagens (barato: compara a memória).</summary>
+        public bool Same(in ColonyStock other) => _counts.Equals(other._counts);
+
         public int Total
         {
             get

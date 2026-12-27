@@ -127,6 +127,8 @@ namespace Hearth.Village
 
         /// <summary>Quando saiu o último tributo aos orcs (0: nunca).</summary>
         public double TributeAt;
+        /// <summary>O acampamento para onde o tributo vai (0: o de frente).</summary>
+        public int TributeCamp;
         /// <summary>A feira marcada (o dia começa aí; 0: nenhuma) e quando foi marcada.</summary>
         public double FairAt, FairMarkedAt;
         public bool FairOpened;

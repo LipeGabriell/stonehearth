@@ -275,7 +275,7 @@ namespace Hearth.Village
             using NativeArray<StockpileSlot> slots = em.GetBuffer<StockpileSlot>(pile).ToNativeArray(Allocator.Temp);
             em.DestroyEntity(pile);
             for (int i = 0; i < slots.Length; i++)
-                if (slots[i].Count > 0) StockpileOps.Drop(em, slots[i].Item, slots[i].Count, p.SlotCell(i));
+                if (slots[i].Count > 0) StockpileOps.Drop(em, slots[i].Item, slots[i].Count, p.SlotCell(i), FlowCause.Moved);
             // With no stockpile StockSystem stops counting a settlement: the last count would stand for ever.
             var map = new SettlementMap();
             map.Refresh(em);

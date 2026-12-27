@@ -19,8 +19,8 @@ namespace Hearth.Voxels.Tests
         OutpostSystem _posts;
         EntityManager Em => _w.Em;
         Entity Home => Colony.Ensure(Em);
-        OrcCamp CampNow => Em.GetComponentData<OrcCamp>(Home);
-        void SetCamp(OrcCamp camp) => Em.SetComponentData(Home, camp);
+        OrcCamp CampNow => OrcCamps.FrontCamp(Em);
+        void SetCamp(OrcCamp camp) => OrcCamps.SetFront(Em, camp);
         const float Second = 1f / TravelWorld.Dt;
 
         [SetUp]
@@ -101,7 +101,7 @@ namespace Hearth.Voxels.Tests
             }
             OrcCamp founded = OrcCamps.Founded(CampSpot(campAlong), _w.Now);
             founded.Alert = 0f; // sem batedor enquanto o acampamento se ergue
-            Em.AddComponentData(Home, founded);
+            OrcCamps.Put(Em, founded);
             Defense.SetRules(Em, new DefenseRules { Difficulty = Difficulty.Normal });
             for (int i = 0; i < 800 && !Standing(); i++) { Fed(people); Tick(); }
             Assert.IsTrue(Standing(), $"o acampamento está de pé (construído {CampNow.Built} em {CampNow.Center})");
@@ -269,7 +269,7 @@ namespace Hearth.Voxels.Tests
             Assert.AreEqual(Entity.Null, PostRaids.Target(Em, CampNow));
 
             // A vila já é conhecida: o batedor de hoje vai ao posto.
-            Em.AddComponentData(Home, new PostScouting { VillageSeen = true, PostNext = true });
+            Em.AddComponentData(OrcCamps.FrontEntity(Em), new PostScouting { VillageSeen = true, PostNext = true });
             Assert.IsTrue(OrcPatrols.Party(Em, out Entity pe, out PatrolParty p));
             p.ScoutDay = -1;
             Em.SetComponentData(pe, p);

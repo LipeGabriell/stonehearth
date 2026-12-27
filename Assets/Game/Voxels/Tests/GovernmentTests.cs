@@ -16,7 +16,7 @@ namespace Hearth.Voxels.Tests
     /// tributo no mundo de viagem de BASE-2; a feira com as vilas da vila de teste; as oficinas do
     /// Conselho com a cidade de H3-1.
     /// </summary>
-    public class GovernmentTests
+    public partial class GovernmentTests
     {
         const int Floor = -124;
         static readonly int3 HallMin = new int3(16, Floor, 16);
@@ -191,11 +191,11 @@ namespace Hearth.Voxels.Tests
             camp.Built = true;
             camp.Alert = 60f;
             camp.Supply = 40f;
-            em.AddComponentData(colony, camp);
+            OrcCamps.Put(em, camp);
             Stance(em, TownStance.Peaceful);
             Assert.AreEqual("acampamento não descoberto", StanceActions.CannotTribute(em));
             camp.SeenAt = w.Now;
-            em.SetComponentData(colony, camp);
+            OrcCamps.SetFront(em, camp);
 
             StockpileOps.Deposit(em.GetBuffer<StockpileSlot>(StockpileOps.Create(em, w.Banner + new int3(-3, 0, 2), new int2(2, 2))), Item.Bread, 40);
             Entity cart = Hearth.Village.Carts.Make(em, Hearth.Village.Carts.ParkingSpot(em));
@@ -207,14 +207,14 @@ namespace Hearth.Voxels.Tests
             Assert.AreEqual(30, Hearth.Village.Carts.Count(em, cart, Item.Bread), "30 de comida na carroça");
             StringAssert.StartsWith("novo tributo em 6 dias", StanceActions.CannotTribute(em), "outra tentativa já: recusada com o motivo");
 
-            for (int i = 0; i < 8000 && em.GetComponentData<OrcCamp>(colony).Alert > 59f; i++)
+            for (int i = 0; i < 8000 && OrcCamps.FrontCamp(em).Alert > 59f; i++)
             {
                 w.Rested(envoy);
                 w.Tick();
                 carts.Update();
             }
-            Assert.AreEqual(40f, em.GetComponentData<OrcCamp>(colony).Alert, 1e-3f, "o Alerta caiu 20");
-            Assert.AreEqual(70f, em.GetComponentData<OrcCamp>(colony).Supply, 1e-3f, "o Suprimento subiu 30");
+            Assert.AreEqual(40f, OrcCamps.FrontCamp(em).Alert, 1e-3f, "o Alerta caiu 20");
+            Assert.AreEqual(70f, OrcCamps.FrontCamp(em).Supply, 1e-3f, "o Suprimento subiu 30");
             Assert.AreEqual(0, Hearth.Village.Carts.Count(em, cart, Item.Bread), "a comida ficou com os orcs");
             StringAssert.StartsWith("novo tributo em", StanceActions.CannotTribute(em), "antes de 6 dias, recusado com o motivo");
             w.SetNow(em.GetComponentData<ColonyGovernment>(colony).TributeAt + GovernmentRules.TributeEveryDays * Day + 1);

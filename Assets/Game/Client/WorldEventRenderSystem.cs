@@ -1,5 +1,6 @@
 using Hearth.Village;
 using Hearth.Voxels;
+using Hearth.Voxels.Construction;
 using Unity.Entities;
 using Unity.Mathematics;
 using UnityEngine;
@@ -7,7 +8,7 @@ using UnityEngine;
 namespace Hearth.Client
 {
     /// <summary>
-    /// H4-7: o dragão errante (o modelo aprovado do Rubro em azul-cinza, arte H4), visto em voo a até 400 blocos da câmera; a
+    /// H4-7: o dragão errante (o corpo e as asas do Rubro em azul-cinza, DragonArt), visto em voo a até 400 blocos da câmera; a
     /// coluna de fumaça sobre a cratera nos sinais e na erupção (cubos grandes, vista de longe), e na
     /// erupção o jato da cratera e as bocas abertas nas encostas, cada uma com o jato, as brasas em volta e
     /// a fumaça dela; e cubinhos de cinza caindo perto da câmera sob a cinza. O céu (riscos, escurecer) é
@@ -33,7 +34,8 @@ namespace Hearth.Client
             if (s.Kind == WorldEventKind.WanderingDragon && s.Phase == WorldEventPhase.Event && em.HasComponent<WandererData>(colony))
             {
                 WandererData d = em.GetComponentData<WandererData>(colony);
-                if (d.Set && !d.Gone && Vector3.Distance(eye, d.Position) <= DragonRules.SeenFrom) Wanderer(d, t);
+                if (d.Set && !d.Gone && Vector3.Distance(eye, d.Position) <= DragonRules.SeenFrom)
+                    DragonArt.Draw(d, SystemAPI.GetSingleton<WorldTime>().Seconds, em.GetComponentData<ColonyClock>(colony).EffectiveCalendarRate);
             }
             if (s.Kind == WorldEventKind.Eruption && (s.Phase == WorldEventPhase.Signs || s.Phase == WorldEventPhase.Event) && em.HasComponent<EruptionState>(colony))
             {
@@ -97,10 +99,6 @@ namespace Hearth.Client
                 }
             }
         }
-
-        /// <summary>O dragão errante: o mesmo modelo do Rubro (as duas poses, a mesma escala), em azul-cinza.</summary>
-        static void Wanderer(in WandererData d, float t) =>
-            VolcanoRenderSystem.DrawDragon("fauna/wanderer_", d.Position, d.Heading, d.InAir, d.Raiding, t, 79);
 
         /// <summary>Cubinhos de cinza caindo devagar em volta da câmera.</summary>
         static void Ash(Vector3 eye, float t)

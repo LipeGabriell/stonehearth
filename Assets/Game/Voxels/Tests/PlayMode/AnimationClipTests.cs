@@ -142,8 +142,7 @@ namespace Hearth.Voxels.Tests
         }
 
         /// <summary>Arte H4: as criaturas com partes que se mexem, em vários momentos do movimento que
-        /// o jogo dá a cada uma: o Rubro em terra e de asas batendo (e o errante dos eventos), o
-        /// cervo-branco andando, as quatro formas do Druida andando (a coruja de asas abertas), o
+        /// o jogo dá a cada uma: o cervo-branco andando, o
         /// abutre batendo as asas e o elemental no golpe. Nenhuma parte dentro de outra da mesma
         /// criatura, e nada dentro do chão.</summary>
         [UnityTest, Timeout(600000)]
@@ -173,17 +172,6 @@ namespace Hearth.Voxels.Tests
             Assert.IsTrue(reader.IsSolid(o + new int3(58, -1, 26)), "the test floor is in place");
             Vector3 At(float x, float y, float z) => new Vector3(o.x + x, o.y + y, o.z + z);
 
-            var forms = new List<Entity>();
-            var shapes = new[] { DruidForm.Wolf, DruidForm.Bear, DruidForm.Deer, DruidForm.Owl };
-            for (int k = 0; k < shapes.Length; k++)
-            {
-                Entity d = ColonySetup.SpawnVillager(em, $"Forma{k}", o, Profession.Druid, (uint)(60 + k));
-                em.AddComponentData(d, new Druid { Form = shapes[k] });
-                if (em.HasComponent<PathState>(d)) em.SetComponentData(d, new PathState { Active = true });
-                else em.AddComponentData(d, new PathState { Active = true });
-                forms.Add(d);
-            }
-
             const int frames = 48;
             var worst = new Dictionary<string, (int voxels, int frames, string where)>();
             ClipProbe.Recording = true;
@@ -191,27 +179,12 @@ namespace Hearth.Voxels.Tests
             {
                 float t = f * 0.11f;
                 ClipProbe.Frame.Clear();
-                ClipProbe.Owner = "rubro-terra";
-                VolcanoRenderSystem.DrawDragon("fauna/dragon_", At(8f, 0f, 12f), 0f, false, false, t, 1);
-                ClipProbe.Owner = "rubro-ar";
-                VolcanoRenderSystem.DrawDragon("fauna/dragon_", At(8f, 14f, 12f), 0f, true, false, t, 1);
-                ClipProbe.Owner = "errante";
-                VolcanoRenderSystem.DrawDragon("fauna/wanderer_", At(34f, 14f, 12f), 0f, true, false, t, 1);
                 ClipProbe.Owner = "cervo-branco";
                 Wildlife.DrawWhiteDeer(Matrix4x4.Translate(At(22.5f, 0f, 2.5f)), true, f * Mathf.PI / 12f);
                 ClipProbe.Owner = "abutre";
                 VolcanoRenderSystem.DrawVulture(Matrix4x4.Translate(At(26.5f, 0f, 2.5f)), Mathf.Sin(t * 2f) * 15f);
                 ClipProbe.Owner = "elemental";
                 VolcanoRenderSystem.Creature(new VolcanoCreature { Kind = VolcanoCreatureKind.FireElemental, Position = At(32.5f, 0f, 2.5f), NextBlow = t + 1.5 - (f % 8) * 0.07 }, t);
-                for (int k = 0; k < forms.Count; k++)
-                {
-                    VillagerBody b = em.GetComponentData<VillagerBody>(forms[k]);
-                    b.Position = (float3)At(38.5f + k * 4f, 0f, 2.5f);
-                    b.Walk = f * Mathf.PI / 12f;
-                    em.SetComponentData(forms[k], b);
-                    ClipProbe.Owner = $"forma#{k}";
-                    Assert.IsTrue(ForestRenderSystem.DrawDruidForm(em, forms[k], t));
-                }
                 Hunting(At, t, f);
                 // Cada bicho com ele mesmo; e na caçada (BASE-5, 3.14), também um com o outro.
                 List<ClipProbe.Hit> hits = ClipProbe.Overlaps(ClipProbe.Frame, (a, b) => a.Owner.StartsWith("caçada") ? b.Owner.StartsWith("caçada") && a.Owner != b.Owner : a.Owner == b.Owner);
@@ -223,8 +196,7 @@ namespace Hearth.Voxels.Tests
                     int g = ClipProbe.Outside(inst, c => !ground.IsSolid(new int3(c.x, c.y, c.z)), out Vector3Int gat);
                     if (g > 0) Note(worst, $"{inst.Owner} {inst.Path} in the ground", g, $"{inst.Path} {gat}");
                 }
-                Assert.IsTrue(ClipProbe.Frame.Exists(i => i.Path == "fauna/dragon_wing_r") && ClipProbe.Frame.Exists(i => i.Path == "fauna/druid_owl_wing_l"));
-            }
+                }
             ClipProbe.Recording = false;
             ClipProbe.Frame.Clear();
             var report = new StringBuilder();
@@ -232,6 +204,398 @@ namespace Hearth.Voxels.Tests
                 report.AppendLine($"{pair.Key}: up to {pair.Value.voxels} voxels, in {pair.Value.frames} of {frames} frames, e.g. {pair.Value.where}");
             Debug.Log("[AnimationClip H4]\n" + report);
             Assert.AreEqual(0, worst.Count, "creature art clipping:\n" + report);
+        }
+
+        /// <summary>O Rubro e o errante em todos os atos aprovados em 26/12, a cada 0,07 s da prévia: o corpo
+        /// não dobra sobre si nem encontra outra parte dele, as asas não entram no corpo, e em terra nada
+        /// entra no chão.</summary>
+        [UnityTest, Timeout(600000)]
+        public IEnumerator Dragon_EveryMove_DoesNotClip()
+        {
+            GameBootstrap.AutoStartSeed = 12345;
+            SceneManager.LoadScene("Game");
+            for (int i = 0; i < 4000 && !GameBootstrap.Playing; i++) yield return null;
+            Assert.IsTrue(GameBootstrap.Playing);
+            EntityManager em = World.DefaultGameObjectInjectionWorld.EntityManager;
+            Estudio.PararVila(em);
+            int3 o = Object.FindAnyObjectByType<GameBootstrap>().Banner + new int3(0, 14, 34);
+            for (int x = -14; x <= 14; x++)
+            for (int z = -14; z <= 14; z++)
+            {
+                VoxelWorldBootstrap.RequestEdit(em, o + new int3(x, -1, z), BlockIds.Stone);
+                for (int y = 0; y <= 12; y++) VoxelWorldBootstrap.RequestEdit(em, o + new int3(x, y, z), BlockIds.Air);
+            }
+            VoxelReader reader = default;
+            for (int i = 0; i < 600; i++)
+            {
+                yield return null;
+                reader = VoxelReader.Create(em);
+                if (reader.IsSolid(o + new int3(14, -1, 14)) && reader.Block(o + new int3(-14, 12, -14)) == BlockIds.Air) break;
+            }
+            Assert.IsTrue(reader.IsSolid(o + new int3(14, -1, 14)), "the test floor is in place");
+            var at = new Vector3(o.x + 0.5f, o.y, o.z + 0.5f);
+            var acts = new (DragonAct act, float from, float to, bool air, bool leaves)[]
+            {
+                (DragonAct.Idle, 0f, 6f, false, false), (DragonAct.Sleep, 0f, 6f, false, false), (DragonAct.Fly, 0f, 3.6f, true, false),
+                (DragonAct.Roar, -DragonPose.RoarLead, DragonPose.After, false, false), (DragonAct.Roar, -DragonPose.RoarLead, DragonPose.After, true, false),
+                (DragonAct.Breath, -DragonPose.BreathLead, DragonPose.After, false, false), (DragonAct.Breath, -DragonPose.BreathLead, DragonPose.After, true, false),
+                (DragonAct.Dive, 0f, DragonPose.DiveEnd, true, false), (DragonAct.WingBeat, 0f, 5f, false, false), (DragonAct.WingBeat, 0f, 5.6f, false, true),
+            };
+            var worst = new Dictionary<string, (int voxels, int frames, string where)>();
+            int drawn = 0;
+            double ms = 0;
+            var clock = new System.Diagnostics.Stopwatch();
+            foreach (bool wanderer in new[] { false, true })
+            foreach (var a in acts)
+            {
+                // O errante é o mesmo corpo com outra tinta: basta o que ele faz.
+                if (wanderer && !(a.act is DragonAct.Fly or DragonAct.Idle or DragonAct.Breath)) continue;
+                int inAct = 0;
+                for (float s = a.from; s <= a.to; s += wanderer ? 0.3f : 0.07f)
+                {
+                    // Na queda, do baque em diante ele está em terra; na decolagem, dos pés soltos em diante, no ar.
+                    bool air = a.act == DragonAct.Dive ? s < DragonPose.DiveHit : a.air;
+                    DragonPose pose = DragonPose.Of(a.act, s + 7.3, s, a.air, a.leaves);
+                    bool planted = pose.Planted >= 1f;
+                    int who = wanderer ? DragonArt.Wanderer : DragonArt.Rubro;
+                    clock.Restart();
+                    DragonArt.Draw(wanderer, air ? at + Vector3.up * 12f : at, 0f, air, pose, who, planted: planted);
+                    ms += clock.Elapsed.TotalMilliseconds;
+                    drawn++;
+                    ClipProbe.Frame.Clear();
+                    ClipProbe.Owner = "dragão";
+                    ClipProbe.Recording = true;
+                    DragonArt.Draw(wanderer, air ? at + Vector3.up * 12f : at, 0f, air, pose, who, planted: planted);
+                    ClipProbe.Recording = false;
+                    Assert.AreEqual(2, ClipProbe.Frame.Count, "o corpo e as asas");
+                    string act = $"{a.act}{(a.air ? " no ar" : "")}{(a.leaves ? " decolando" : "")}";
+                    ClipProbe.Instance body = ClipProbe.Frame[0];
+                    if (body.Folds > 0) Note(worst, $"{act}: o corpo sobre si", body.Folds, $"s {s:0.00}, {body.Fold}");
+                    foreach (ClipProbe.Hit h in ClipProbe.Overlaps(ClipProbe.Frame, (x, y) => true))
+                        if (h.Voxels > WingTouch) Note(worst, $"{act}: asas no corpo", h.Voxels, $"s {s:0.00}, {h.Where}");
+                    if (!air && planted)
+                        foreach (ClipProbe.Instance inst in ClipProbe.Frame)
+                        {
+                            VoxelReader ground = reader;
+                            int g = ClipProbe.Outside(inst, c => !ground.IsSolid(new int3(c.x, c.y, c.z)), out Vector3Int gat);
+                            if (g > 0) Note(worst, $"{act}: {inst.Path} no chão", g, $"s {s:0.00}, {gat}");
+                        }
+                    if (++inAct % 12 == 0) yield return null;
+                }
+            }
+            ClipProbe.Frame.Clear();
+            var report = new StringBuilder();
+            foreach (var pair in worst) report.AppendLine($"{pair.Key}: até {pair.Value.voxels}, em {pair.Value.frames} poses, p. ex. {pair.Value.where}");
+            Debug.Log($"[Rubro] {drawn} poses; o corpo e as asas refeitos em {ms / drawn:0.000} ms por quadro ({Rig.Body("dragon").Faces} + {DragonWings.Faces} faces)\n{report}");
+            Assert.AreEqual(0, worst.Count, "o dragão atravessa algo:\n" + report);
+        }
+
+        /// <summary>Quantos pontos das asas podem roçar a pele do corpo (meio voxel, junto do ombro).</summary>
+        const int WingTouch = 3;
+
+        /// <summary>As quatro formas do Druida em todos os movimentos aprovados (repouso, passo em três
+        /// velocidades, cada golpe): o corpo não dobra sobre si, nada entra no chão, e a pata apoiada não
+        /// desliza. O gesto e a transformação, com cinco cabelos, com e sem barba.</summary>
+        [UnityTest, Timeout(600000)]
+        public IEnumerator DruidForms_EveryMove_DoesNotClip()
+        {
+            GameBootstrap.AutoStartSeed = 12345;
+            SceneManager.LoadScene("Game");
+            for (int i = 0; i < 4000 && !GameBootstrap.Playing; i++) yield return null;
+            Assert.IsTrue(GameBootstrap.Playing);
+            EntityManager em = World.DefaultGameObjectInjectionWorld.EntityManager;
+            Estudio.PararVila(em);
+            int3 o = Object.FindAnyObjectByType<GameBootstrap>().Banner + new int3(0, 14, 34);
+            for (int x = -8; x <= 8; x++)
+            for (int z = -8; z <= 8; z++)
+            {
+                VoxelWorldBootstrap.RequestEdit(em, o + new int3(x, -1, z), BlockIds.Stone);
+                for (int y = 0; y <= 8; y++) VoxelWorldBootstrap.RequestEdit(em, o + new int3(x, y, z), BlockIds.Air);
+            }
+            VoxelReader reader = default;
+            for (int i = 0; i < 600; i++)
+            {
+                yield return null;
+                reader = VoxelReader.Create(em);
+                if (reader.IsSolid(o + new int3(8, -1, 8)) && reader.Block(o + new int3(-8, 8, -8)) == BlockIds.Air) break;
+            }
+            Assert.IsTrue(reader.IsSolid(o + new int3(8, -1, 8)), "the test floor is in place");
+            var root = Matrix4x4.Translate(new Vector3(o.x + 0.5f, o.y, o.z + 0.5f));
+            var worst = new Dictionary<string, (int voxels, int frames, string where)>();
+            var bones = new Bone[BeastPose.Bones];
+            string[] names = { "lobo", "urso", "cervo", "coruja" };
+            void Check(string what, string when)
+            {
+                foreach (ClipProbe.Instance inst in ClipProbe.Frame)
+                {
+                    if (inst.Folds > 0) Note(worst, $"{what}: {inst.Path} sobre si", inst.Folds, $"{when}, {inst.Fold}");
+                    VoxelReader ground = reader;
+                    int g = ClipProbe.Outside(inst, c => !ground.IsSolid(new int3(c.x, c.y, c.z)), out Vector3Int gat);
+                    if (g > 0) Note(worst, $"{what}: {inst.Path} no chão", g, $"{when}, {gat}");
+                }
+                foreach (ClipProbe.Hit h in ClipProbe.Overlaps(ClipProbe.Frame, (a, b) => true))
+                    if (h.Voxels > Allowed(h.PathA, h.PathB)) Note(worst, $"{what}: {h.PathA} x {h.PathB}", h.Voxels, $"{when}, {h.WhereModel} {h.Where}");
+            }
+            int poses = 0;
+            for (int kind = 0; kind < 4; kind++)
+            {
+                BeastBlow[] blows = kind == BeastPose.Wolf ? new[] { BeastBlow.Bite } : kind == BeastPose.Bear ? new[] { BeastBlow.Bite, BeastBlow.Rear }
+                    : kind == BeastPose.Deer ? new[] { BeastBlow.Horns, BeastBlow.Kick } : new[] { BeastBlow.Talons };
+                var runs = new List<(string name, float move, BeastBlow blow, float length)> { ("parado", 0f, BeastBlow.None, 6f), ("andando", 1f, BeastBlow.None, 3f), ("começando a andar", 0.5f, BeastBlow.None, 3f) };
+                foreach (BeastBlow b in blows) runs.Add((b.ToString(), 0f, b, BeastPose.Seconds(b)));
+                foreach (var run in runs)
+                {
+                    for (float t = 0f; t <= run.length; t += 0.05f)
+                    {
+                        ClipProbe.Frame.Clear();
+                        ClipProbe.Owner = names[kind];
+                        ClipProbe.Recording = true;
+                        BeastArt.Draw(new BeastPose { Kind = kind, Time = t, Move = run.move, Cycle = t * 1.13f, Blow = run.blow, Into = t }, root, 900 + kind, bones);
+                        ClipProbe.Recording = false;
+                        Assert.AreEqual(1, ClipProbe.Frame.Count);
+                        Check($"{names[kind]} {run.name}", $"t {t:0.00}");
+                        if (++poses % 15 == 0) yield return null;
+                    }
+                }
+                if (kind == BeastPose.Owl) continue;
+                // A pata apoiada: enquanto o corpo anda, a sola não sai do lugar no mundo.
+                float stride = BeastPose.StrideOf(kind);
+                int planted = 0;
+                for (int leg = 0; leg < 4; leg++)
+                {
+                    var (paw, sole) = BeastPose.Sole(kind, leg);
+                    float3 before = default;
+                    bool was = false;
+                    for (float cycle = 0f; cycle < 2f; cycle += 0.01f)
+                    {
+                        new BeastPose { Kind = kind, Time = 0, Move = 1f, Cycle = math.frac(cycle) }.Solve(bones);
+                        float3 now = bones[paw].At(sole) + new float3(0f, 0f, cycle * stride);
+                        bool down = now.y < 1e-3f;
+                        if (down && was) { Assert.AreEqual(before.z, now.z, 0.02f, $"{names[kind]}, pata {leg}: o chão desliza"); Assert.AreEqual(before.x, now.x, 0.02f); planted++; }
+                        was = down;
+                        before = now;
+                    }
+                }
+                Assert.Greater(planted, 350, "cada pata passa mais da metade da passada no chão");
+            }
+
+            // O gesto de erguer o cajado, e os voxels no caminho, em cada aparência.
+            for (int k = 0; k < 10; k++)
+            {
+                Entity d = ColonySetup.SpawnVillager(em, $"Druida{k}", o, Profession.Druid, (uint)(60 + k));
+                Villager who = em.GetComponentData<Villager>(d);
+                who.Face = Appearance.Make(k % 5, k % 10, k % 5, k >= 5, 0);
+                em.SetComponentData(d, who);
+                em.AddComponentData(d, new Druid());
+                VillagerBody b = em.GetComponentData<VillagerBody>(d);
+                b.Position = (float3)(Vector3)root.GetColumn(3);
+                b.Heading = 0f;
+                em.SetComponentData(d, b);
+                DruidForm form = (DruidForm)(1 + k % 4);
+                em.SetComponentData(d, new Druid { Form = DruidForm.Wolf }); // visto já em forma: sem transformação
+                Assert.IsTrue(BeastArt.Draw(em, d, 100.1f), "visto pela primeira vez, já é o bicho");
+                int gestures = 0, moving = 0, beasts = 0;
+                void Run(DruidForm to, float from, float length)
+                {
+                    em.SetComponentData(d, new Druid { Form = to });
+                    for (float t = 0f; t < length; t += 0.07f)
+                    {
+                        ClipProbe.Frame.Clear();
+                        ClipProbe.Owner = "druida";
+                        ClipProbe.Recording = true;
+                        bool beast = BeastArt.Draw(em, d, from + t);
+                        if (!beast) VillagerModel.Draw(em, d, from + t, false);
+                        ClipProbe.Recording = false;
+                        if (!beast) { if (BeastArt.CastOf(who.Id, from + t) >= 0f) gestures++; }
+                        else if (ClipProbe.Frame.Exists(i => i.Path == "rigs/transformação")) moving++;
+                        else beasts++;
+                        Check($"druida {k} para {to}", $"t {t:0.00}");
+                    }
+                }
+                Run(DruidForm.Human, 100.2f, 3f);
+                Assert.Greater(moving, 15, "os voxels voltam a ser gente");
+                Assert.Greater(gestures, 5, "e o gesto se desfaz");
+                gestures = moving = beasts = 0;
+                Assert.IsFalse(BeastArt.Draw(em, d, 103.25f), "de gente: o modelo dele");
+                Run(form, 103.3f, 3f);
+                Assert.Greater(gestures, 5, "o gesto");
+                Assert.Greater(moving, 15, "os voxels a caminho");
+                Assert.Greater(beasts, 5, "e o bicho");
+                em.DestroyEntity(d);
+                yield return null;
+            }
+            BeastArt.Clear();
+            ClipProbe.Frame.Clear();
+            var report = new StringBuilder();
+            foreach (var pair in worst) report.AppendLine($"{pair.Key}: até {pair.Value.voxels}, em {pair.Value.frames} poses, p. ex. {pair.Value.where}");
+            Debug.Log($"[Druida] {poses} poses\n{report}");
+            Assert.AreEqual(0, worst.Count, "o Druida atravessa algo:\n" + report);
+        }
+
+        /// <summary>As 21 poses de combate do lote 3, em 24 pontos da volta: nada do aldeão entra em nada dele nem
+        /// no chão, com cada cabelo, com e sem barba, de elmo, de chapéu e de manto (as de quem as faz).</summary>
+        [UnityTest, Timeout(600000)]
+        public IEnumerator CombatPoses_DoNotClip()
+        {
+            GameBootstrap.AutoStartSeed = 12345;
+            SceneManager.LoadScene("Game");
+            for (int i = 0; i < 4000 && !GameBootstrap.Playing; i++) yield return null;
+            Assert.IsTrue(GameBootstrap.Playing);
+            EntityManager em = World.DefaultGameObjectInjectionWorld.EntityManager;
+            Estudio.PararVila(em);
+            int3 o = Object.FindAnyObjectByType<GameBootstrap>().Banner + new int3(0, 14, 34);
+            for (int x = -4; x <= 4; x++)
+            for (int z = -4; z <= 4; z++)
+            {
+                VoxelWorldBootstrap.RequestEdit(em, o + new int3(x, -1, z), BlockIds.Stone);
+                for (int y = 0; y <= 6; y++) VoxelWorldBootstrap.RequestEdit(em, o + new int3(x, y, z), BlockIds.Air);
+            }
+            VoxelReader reader = default;
+            for (int i = 0; i < 600; i++)
+            {
+                yield return null;
+                reader = VoxelReader.Create(em);
+                if (reader.IsSolid(o + new int3(4, -1, 4)) && reader.Block(o + new int3(-4, 6, -4)) == BlockIds.Air) break;
+            }
+            Assert.IsTrue(reader.IsSolid(o + new int3(4, -1, 4)), "the test floor is in place");
+
+            var fighters = new List<Entity>();
+            var archers = new List<Entity>();
+            var helpers = new List<Entity>();
+            Entity Person(Profession job, int style, bool beard, bool helmet = false)
+            {
+                Entity e = ColonySetup.SpawnVillager(em, "Pose", o, job, (uint)(70 + fighters.Count + archers.Count + helpers.Count));
+                Villager who = em.GetComponentData<Villager>(e);
+                who.Face = Appearance.Make(style % 5, style % 10, style, beard, 0);
+                em.SetComponentData(e, who);
+                if (helmet) em.AddComponentData(e, new Equipment { Helmet = true, Vest = true });
+                VillagerBody b = em.GetComponentData<VillagerBody>(e);
+                b.Position = VillagerBody.Centre(o);
+                b.Heading = 0f;
+                em.SetComponentData(e, b);
+                return e;
+            }
+            for (int style = 0; style < 5; style++)
+                foreach (bool beard in new[] { false, true })
+                {
+                    fighters.Add(Person(Profession.Guard, style, beard));
+                    archers.Add(Person(Profession.Archer, style, beard));
+                    helpers.Add(Person(Profession.Healer, style, beard));
+                    helpers.Add(Person(Profession.Druid, style, beard));
+                }
+            fighters.Add(Person(Profession.Knight, 1, true, helmet: true));
+            archers.Add(Person(Profession.Archer, 0, true, helmet: true));
+            foreach (Profession job in new[] { Profession.Farmer, Profession.Cook, Profession.Carpenter, Profession.FireMage, Profession.Worker }) helpers.Add(Person(job, 1, true));
+
+            var worst = new Dictionary<string, (int voxels, int frames, string where)>();
+            var props = new HashSet<string>();
+            int poses = 0;
+            float clock = 1000f;
+            foreach (string name in CombatPose.Names)
+            {
+                Assert.IsTrue(CombatPose.Named(name, out CombatMove move, out _));
+                foreach (Entity e in move == CombatMove.Bow ? archers : move == CombatMove.Aid ? helpers : fighters)
+                {
+                    int id = em.GetComponentData<Villager>(e).Id;
+                    BenchPoses.Clear();
+                    BenchPoses.Ask(id, name);
+                    clock += 5f;
+                    for (int k = 0; k <= 24; k++)
+                    {
+                        ClipProbe.Frame.Clear();
+                        ClipProbe.Recording = true;
+                        VillagerModel.Draw(em, e, clock + CombatPose.Seconds(move) * math.min(k / 24f, 0.999f), false);
+                        ClipProbe.Recording = false;
+                        poses++;
+                        string when = $"{em.GetComponentData<Villager>(e).Profession}, t {k / 24f:0.00}";
+                        foreach (ClipProbe.Instance inst in ClipProbe.Frame)
+                        {
+                            if (inst.Path.StartsWith("villager/combat_")) props.Add(inst.Path);
+                            VoxelReader ground = reader;
+                            int g = ClipProbe.Outside(inst, c => !ground.IsSolid(new int3(c.x, c.y, c.z)), out Vector3Int gat);
+                            if (g > 0) Note(worst, $"{name}: {inst.Path} no chão", g, $"{when}, {gat}");
+                        }
+                        foreach (ClipProbe.Hit h in ClipProbe.Overlaps(ClipProbe.Frame, (a, b) => true))
+                            if (h.Voxels > Held(h.PathA, h.PathB)) Note(worst, $"{name}: {h.PathA} x {h.PathB}", h.Voxels, $"{when}, {h.WhereModel} {h.Where}");
+                    }
+                    if (poses % 100 == 0) yield return null;
+                }
+            }
+            BenchPoses.Clear();
+            ClipProbe.Frame.Clear();
+            Assert.AreEqual(8, props.Count, "o arco, a corda e os seis acessórios: " + string.Join(", ", props));
+            var report = new StringBuilder();
+            foreach (var pair in worst) report.AppendLine($"{pair.Key}: até {pair.Value.voxels}, em {pair.Value.frames} poses, p. ex. {pair.Value.where}");
+            Debug.Log($"[Combate] {poses} poses\n{report}");
+            Assert.AreEqual(0, worst.Count, "as poses de combate atravessam algo:\n" + report);
+        }
+
+        /// <summary>O que se toca de propósito nas poses de combate: o que a mão segura, a corda no arco, na flecha
+        /// e na alça do tambor.</summary>
+        static int Held(string a, string b)
+        {
+            bool Hand(string x) => x.StartsWith("villager/hand");
+            bool Prop(string x) => x.StartsWith("villager/combat_") || x.StartsWith("villager/tool_");
+            if ((Hand(a) && Prop(b)) || (Prop(a) && Hand(b))) return int.MaxValue;
+            bool Strung(string x) => x == CombatPose.Cord || x == CombatPose.BowStave || x == CombatPose.Arrow;
+            if ((Strung(a) && Strung(b)) || (a == CombatPose.Cord && b == CombatPose.DrumBody) || (b == CombatPose.Cord && a == CombatPose.DrumBody)) return int.MaxValue;
+            return Allowed(a, b);
+        }
+
+        /// <summary>A escolha da pose pela situação: escudo alto contra flecha, empurrão só de veterano, estocada no
+        /// aperto, arco pela distância, socorro pelo recurso.</summary>
+        [Test]
+        public void CombatPoses_FollowTheSituation()
+        {
+            var calm = new CombatArt.Situation { Foes = 1, Distance = 2f };
+            var arrows = calm; arrows.Arrows = true;
+            Assert.AreEqual((CombatMove.Guard, 1), CombatArt.Melee(0, arrows), "vem flecha: escudo alto");
+            bool shoved = false;
+            for (int level = 0; level <= 4; level++)
+            {
+                int guards = 0;
+                var seen = new HashSet<int>();
+                for (int k = 0; k < 24; k++)
+                {
+                    var s = calm;
+                    s.Level = level;
+                    var (move, version) = CombatArt.Melee(k, s);
+                    if (move == CombatMove.Guard) { guards++; if (version == 2) { Assert.GreaterOrEqual(level, 3, "empurrão é de veterano"); shoved = true; } }
+                    else seen.Add(version);
+                    s.Tight = true;
+                    if (CombatArt.Melee(k, s).Item1 == CombatMove.Sword) Assert.AreEqual(2, CombatArt.Melee(k, s).Item2, "sem lado para girar, estocada");
+                }
+                Assert.AreEqual(level >= 2 ? 8 : 6, guards, "quem tem mais prática apara mais");
+                Assert.AreEqual(level == 0 ? 1 : 3, seen.Count, "o novato só sabe um corte");
+            }
+            Assert.IsTrue(shoved);
+            var many = calm; many.Level = 1; many.Foes = 3;
+            Assert.AreEqual((CombatMove.Sword, 1), CombatArt.Melee(0, many), "vários: o corte que varre");
+            Assert.AreEqual(1, CombatArt.Bow(new CombatArt.Situation { Distance = 6.5f }));
+            Assert.AreEqual(0, CombatArt.Bow(new CombatArt.Situation { Distance = 5f }));
+            Assert.AreEqual(2, CombatArt.Bow(new CombatArt.Situation { Distance = 2f }));
+            Assert.AreEqual(1, CombatArt.Aid(new VillagerTask { Kind = TaskKind.HelpUp, Item = Item.HealingPotion, Count = 1 }, true));
+            Assert.AreEqual(2, CombatArt.Aid(new VillagerTask { Kind = TaskKind.HelpUp }, true));
+            Assert.AreEqual(0, CombatArt.Aid(new VillagerTask { Kind = TaskKind.HelpUp }, false));
+            Assert.AreEqual(1, CombatArt.Aid(new VillagerTask { Kind = TaskKind.TreatPatient, Item = Item.FeverTonic }, true));
+        }
+
+        /// <summary>Batidas as asas, o jogo põe o dragão no voo sobre o vulcão no mesmo passo; quem decide se ele está à
+        /// vista ainda o procura no chão de onde sai, senão ele some no lugar da decolagem.</summary>
+        [Test]
+        public void Dragon_TakingOff_IsStillSeenWhereItFought()
+        {
+            var here = new float3(20f, 30f, 20f);
+            var far = new float3(700f, 110f, -500f);
+            var d = new DragonData { State = DragonState.Grounded, Position = here, Health = 300f, Fury = true };
+            var f = new DragonFuryState { Special = DragonSpecial.WingBeat, Starts = 100.0, Ends = 102.0, At = here };
+            DragonArt.Draw(d, f, 101.0, 2f);
+            Assert.AreEqual(here, DragonArt.Seen(d, 101.0, 2f), "batendo as asas");
+            d.State = DragonState.Flying;
+            d.Position = far;
+            DragonArt.Draw(d, default, 102.1, 2f);
+            Assert.AreEqual(here, DragonArt.Seen(d, 104.0, 2f), "um segundo de tela depois, ainda sai dali");
+            Assert.AreEqual(far, DragonArt.Seen(d, 110.0, 2f), "e depois está onde o jogo o tem");
         }
 
         /// <summary>A matilha mordendo o cervo que corre e comendo em volta dele e do coelho, no lugar em que o jogo põe cada um.</summary>

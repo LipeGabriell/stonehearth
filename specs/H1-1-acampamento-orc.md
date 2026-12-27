@@ -10,7 +10,7 @@ O acampamento junta guerreiros e suprimento → reúne um bando, que sai dele an
 
 ## Estado hoje
 
-- `OrcCamp` (`Defense.cs:30`) fica na entidade da colônia: posição, próximo ataque por calendário, contador de ataques. Um por mundo, a até 74 blocos do estandarte (`Schedule`, `Defense.cs:727`).
+- `OrcCamp` (`Defense.cs:30`) fica na entidade da colônia: posição, próximo ataque por calendário, contador de ataques. Um por mundo, a até 74 blocos do estandarte (desde 26/12, a uns 170 no mundo de verdade: `OrcCampReach.cs`) (`Schedule`, `Defense.cs:727`).
 - No terreno é uma pedra e 8 postes de tora (`MaintainCampAndPatrols`, `Defense.cs:870`).
 - Os atacantes nascem a 10–36 blocos do estandarte (`SpawnRaid`, `Defense.cs:822`). Quem foge some na borda.
 - Cativos ficam numa lista com prazo; o saque some.

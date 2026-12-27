@@ -714,7 +714,7 @@ namespace Hearth.Voxels.Tests
             OrcCamp camp = OrcCamps.Founded(new int2(44, 30), hall.Now);
             camp.Built = true;
             camp.Center = new int3(44, Floor, 30);
-            em.AddComponentData(Colony.Ensure(em), camp);
+            OrcCamps.Put(em, camp);
             Entity orc = em.CreateEntity(typeof(Raider), typeof(RaiderStep));
             em.SetComponentData(orc, new Raider { Kind = RaiderKind.Raider, Health = 24f, MaxHealth = 24f, Position = new float3(44.5f, Floor, 30.5f), Loot = item, LootCount = count });
             return orc;
@@ -890,7 +890,7 @@ namespace Hearth.Voxels.Tests
             OrcCamp camp = OrcCamps.Founded(new int2(44, 30), hall.Now);
             camp.Built = true;
             camp.Center = new int3(44, Floor, 30);
-            em.AddComponentData(Colony.Ensure(em), camp);
+            OrcCamps.Put(em, camp);
             hall.Stock(Item.Bread, 3);
             foreach (CraftQuality q in new[] { CraftQuality.Rare, CraftQuality.Uncommon, CraftQuality.Uncommon })
                 Pieces.Add(em, village, Pieces.Made(Maker("Lia", Profession.Cook), Item.Bread, q));

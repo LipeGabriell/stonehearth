@@ -107,7 +107,7 @@ namespace Hearth.Client
                     row.Add(Cozy.Chip($"{t.Armed} armados" + (t.Arming > 0 ? $" · {t.Arming} indo" : ""), Cozy.ChipKind.Good));
                     if (t.Unarmed > 0) row.Add(Cozy.Chip($"{t.Unarmed} sem arma", Cozy.ChipKind.Bad));
                     float hours = Militia.HoursCalled(em, place);
-                    row.Add(Cozy.Chip($"{hours.ToString("0.#", PtBr)} h convocada", hours >= MilitiaRules.VigilHours ? Cozy.ChipKind.Bad : Cozy.ChipKind.Info));
+                    row.Add(Cozy.Chip($"{hours.ToString("0.#", PtBr)} h convocada", hours >= TownPaths.VigilHours(Em) ? Cozy.ChipKind.Bad : Cozy.ChipKind.Info));
                 }
                 row.Add(Cozy.Chip($"{t.Spears} lanças · {t.Slings} fundas no suporte", Cozy.ChipKind.Plain));
                 Entity target = place;
@@ -190,8 +190,13 @@ namespace Hearth.Client
             bool warning = em.HasComponent<RaidWarning>(colony);
             bool raiders = Defense.RaidersAround(em);
             bool danger = warning || raiders;
-            OrcCamp camp = em.HasComponent<OrcCamp>(colony) ? em.GetComponentData<OrcCamp>(colony) : default;
-            bool campKnown = rules.Difficulty != Difficulty.Peaceful && camp.Built && !camp.Cleared;
+            // O acampamento de que a faixa fala: o do ataque anunciado, o escolhido ou o de frente.
+            if (!OrcCamps.Stands(em, _attackCamp)) _attackCamp = 0;
+            int subject = warning && em.GetComponentData<RaidWarning>(colony).CampId != 0 ? em.GetComponentData<RaidWarning>(colony).CampId : _attackCamp;
+            bool stands = OrcCamps.Of(em, subject, out _, out OrcCamp camp);
+            var known = new List<OrcCamp>();
+            foreach (Entity e in OrcCamps.All(em)) { OrcCamp k = em.GetComponentData<OrcCamp>(e); if (k.Built) known.Add(k); }
+            bool campKnown = rules.Difficulty != Difficulty.Peaceful && (stands && camp.Built);
             string title, detail;
             bool chief = false;
             if (warning)
@@ -200,7 +205,8 @@ namespace Hearth.Client
                 float hours = math.max(0f, (float)((incoming.ArriveAt - time.Seconds) / (WorldTime.DayLength / 24.0)));
                 title = "Ataque anunciado";
                 chief = incoming.Chief;
-                detail = $"{incoming.Strength} {(incoming.Strength == 1 ? "orc" : "orcs")} chegam em {hours.ToString("0.#", PtBr)} h" + (incoming.Chief ? ", com o chefe." : ".");
+                string side = stands && camp.Built ? " " + CompassWord((float2)(camp.Center.xz - Defense.RallyPoint(em).xz)) : "";
+                detail = $"{incoming.Strength} {(incoming.Strength == 1 ? "orc" : "orcs")}{side} {(incoming.Strength == 1 ? "chega" : "chegam")} em {hours.ToString("0.#", PtBr)} h" + (incoming.Chief ? ", com o chefe." : ".");
             }
             else if (raiders)
             {
@@ -220,6 +226,7 @@ namespace Hearth.Client
             else { title = "Sem ataque anunciado"; detail = null; }
             // The camp's numbers are on its own sheet now (Acampamento A): "Ver acampamento" opens it.
             VisualElement box = StripPalette(title, detail);
+            if (campKnown) box.Insert(1, ClanArt.Tag(camp.Clan));
             if (danger)
             {
                 box.style.backgroundColor = Cozy.TelhaEscura;
@@ -253,9 +260,17 @@ namespace Hearth.Client
                     int y = TerrainGenerator.SurfaceHeight(camp.Location.x, camp.Location.y, terrain);
                     CloseSubmenu();
                     Rig?.MoveTo(new Vector3(camp.Location.x + 0.5f, y + 1f, camp.Location.y + 0.5f));
-                    OpenCamp();
+                    OpenCamp(camp.CampId);
                 }, Cozy.CreamDark, 11f));
             }
+            // Mais de um acampamento conhecido: qual a faixa mostra (e qual se ataca).
+            if (known.Count > 1 && !warning && !CampAssaults.Out(em))
+                foreach (OrcCamp other in known)
+                {
+                    if (other.CampId == camp.CampId) continue;
+                    int id = other.CampId;
+                    actions.Add(Cozy.Button(ClanRules.Name(other.Clan), () => { _attackCamp = id; OpenSubmenu("defesa"); }, ClanArt.Cloth(other.Clan), 11f));
+                }
             List<Entity> captives = Defense.Captives(em);
             if (captives.Count > 0)
             {
@@ -275,7 +290,7 @@ namespace Hearth.Client
                 }
             }
             if (actions.childCount > 0) box.Add(actions);
-            if (campKnown || CampAssaults.Out(em)) AttackLines(box, em, time.Seconds);
+            if (campKnown || CampAssaults.Out(em)) AttackLines(box, em, time.Seconds, camp.CampId);
             AmbushLines(box, em); // H2-3: emboscadas na estrada, com Mandar ajuda
             if (Banners.Lost(em))
             {
@@ -297,11 +312,11 @@ namespace Hearth.Client
         static readonly CampObjective[] AllObjectives = { CampObjective.FreeCaptives, CampObjective.Loot, CampObjective.BurnDepot, CampObjective.Totem, CampObjective.Banner };
 
         /// <summary>The objectives offered: "Retomar o estandarte" only while the banner is at the camp (H1-4).</summary>
-        static List<CampObjective> Objectives(EntityManager em)
+        static List<CampObjective> Objectives(EntityManager em, int campId)
         {
             var list = new List<CampObjective>();
             foreach (CampObjective o in AllObjectives)
-                if (o != CampObjective.Banner || Banners.AtTheCamp(em)) list.Add(o);
+                if (o != CampObjective.Banner || Banners.AtTheCamp(em, campId)) list.Add(o);
             return list;
         }
 
@@ -311,34 +326,37 @@ namespace Hearth.Client
         /// goes) and who cannot go and why; with the group out, who is in it with their health, the
         /// objective and how far its work is, another objective, and Recuar.
         /// </summary>
-        void AttackLines(VisualElement box, EntityManager em, double now)
+        /// <summary>O acampamento escolhido na faixa de Defesa (0: o de frente).</summary>
+        int _attackCamp;
+
+        void AttackLines(VisualElement box, EntityManager em, double now, int campId)
         {
             var row = Cozy.Row(4);
             row.style.flexWrap = Wrap.Wrap;
             row.style.marginTop = 4;
             if (!CampAssaults.Has(em, out _, out CampAssault a))
             {
-                string blocked = CampAssaults.Blocked(em);
-                foreach (CampObjective o in Objectives(em))
+                string blocked = CampAssaults.Blocked(em, campId);
+                foreach (CampObjective o in Objectives(em, campId))
                 {
                     CampObjective chosen = o;
-                    string why = blocked ?? CampAssaults.Unworkable(em, o) ?? (o == CampObjective.Totem ? CampAssaults.TotemBlock(em) : null);
+                    string why = blocked ?? CampAssaults.Unworkable(em, o, campId) ?? (o == CampObjective.Totem ? CampAssaults.TotemBlock(em, campId) : null);
                     Button b = Cozy.Button($"Atacar: {CampAssaults.Name(o)}", () =>
                     {
                         string no = null;
                         // EXTRA-2: pelo caminho traçado, se houver.
-                        if (!WithWay("ataque", () => CampAssaults.Send(Em, CampAssaults.Ready(Em), chosen, out no))) ToolController.Instance.Message = "Não deu: " + no + ".";
+                        if (!WithWay("ataque", () => CampAssaults.Send(Em, CampAssaults.Ready(Em), chosen, out no, campId))) ToolController.Instance.Message = "Não deu: " + no + ".";
                         else _wayDrafts.Remove("ataque");
                         OpenSubmenu("defesa");
                     }, Cozy.Sage, 11f);
                     // The totem may be chosen with the chief there (the group fights it first); the rest only when it can be done.
-                    b.SetEnabled(blocked == null && CampAssaults.Unworkable(em, o) == null);
+                    b.SetEnabled(blocked == null && CampAssaults.Unworkable(em, o, campId) == null);
                     if (why != null) b.tooltip = Capital(why) + ".";
                     row.Add(b);
                 }
                 box.Add(row);
                 // EXTRA-2: traçar o caminho do ataque.
-                if (OrcCamps.Has(em, out _, out OrcCamp camp) && camp.Built)
+                if (OrcCamps.Of(em, campId, out _, out OrcCamp camp) && camp.Built)
                     box.Add(WayButton("ataque", "acampamento orc", Defense.RallyPoint(em), CampAssaults.Approach(em, camp), false, () => OpenSubmenu("defesa")));
                 var who = new List<string>();
                 foreach (var (v, why) in CampAssaults.Fighters(em))
@@ -362,7 +380,7 @@ namespace Hearth.Client
             box.Add(Cozy.Txt($"Ataque ao acampamento ({phase}): {CampAssaults.Name(a.Objective)}{work}{(block != null ? " · " + block : "")}.", 12f, Cozy.Creme, wrap: true));
             box.Add(Cozy.Txt(string.Join(", ", members) + ".", 11f, Cozy.Creme, wrap: true));
             if (a.Phase == AssaultPhase.Homeward) return;
-            foreach (CampObjective o in Objectives(em))
+            foreach (CampObjective o in Objectives(em, a.CampId))
             {
                 if (o == a.Objective) continue;
                 CampObjective chosen = o;

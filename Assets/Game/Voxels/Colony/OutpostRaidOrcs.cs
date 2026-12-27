@@ -26,20 +26,20 @@ namespace Hearth.Village
         }
 
         /// <summary>Cada posto que o acampamento conhece (fundado, ao alcance) soma alerta por dia.</summary>
-        void PostsLife(Entity colony, float dt)
+        void PostsLife(Entity home, float dt)
         {
             EntityManager em = EntityManager;
-            OrcCamp camp = em.GetComponentData<OrcCamp>(colony);
+            OrcCamp camp = em.GetComponentData<OrcCamp>(home);
             if (!camp.Started || !camp.Built) return;
             int known = 0;
             foreach (Entity e in Outposts.All(em))
             {
                 Outpost p = em.GetComponentData<Outpost>(e);
-                if (p.Phase == OutpostPhase.Founded && PostRaids.InReach(camp, p.Site) && PostRaids.Discovered(em, e)) known++;
+                if (p.Phase == OutpostPhase.Founded && PostRaids.InReach(camp, p.Site) && PostRaids.Discovered(em, e, camp.CampId)) known++;
             }
             if (known == 0) return;
             OrcCamps.AddAlert(ref camp, CampRules.AlertPerPostDay * known * dt / WorldTime.DayLength);
-            em.SetComponentData(colony, camp);
+            em.SetComponentData(home, camp);
         }
 
         /// <summary>
@@ -48,17 +48,19 @@ namespace Hearth.Village
         /// 7 guerreiros, nunca o chefe. Reúnem-se junto ao totem; a vila não é avisada (o aviso é do
         /// posto: o vigia ou a chegada). True quando reuniu.
         /// </summary>
-        bool GatherForPost(Entity colony, double now)
+        bool GatherForPost(Entity home, double now)
         {
             EntityManager em = EntityManager;
-            OrcCamp camp = em.GetComponentData<OrcCamp>(colony);
+            Entity colony = Colony.Ensure(em);
+            OrcCamp camp = em.GetComponentData<OrcCamp>(home);
+            if (em.HasComponent<PostBand>(colony) && !OrcCamps.Same(em, em.GetComponentData<PostBand>(colony).CampId, camp.CampId)) return false; // o bando é de outro
             if (em.HasComponent<PostBand>(colony))
             {
                 if (camp.Band != BandPhase.None) return false;
                 em.RemoveComponent<PostBand>(colony); // de um bando que já acabou
             }
             if (!camp.Built || !camp.Started || now < camp.RetryAt || camp.Alert < CampRules.PostBandAlert || camp.Alert >= CampRules.GatherAlert
-                || camp.Warriors < CampRules.PostBandWarriors) return false;
+                || camp.Warriors < CampRules.PostBandWarriors || !OrcCamps.MayGather(em, camp)) return false;
             Entity post = PostRaids.Target(em, camp);
             if (post == Entity.Null) return false;
             int size = camp.Warriors >= CampRules.PostBandBigWarriors ? CampRules.PostBandBigSize : CampRules.PostBandSize;
@@ -68,29 +70,30 @@ namespace Hearth.Village
                 foreach (Entity e in all)
                 {
                     Raider r = em.GetComponentData<Raider>(e);
-                    if (r.Kind != RaiderKind.Chief) warriors.Add((e, math.distance(r.Position, VillagerBody.Centre(camp.Center))));
+                    if (r.Kind != RaiderKind.Chief && OrcCamps.Same(em, r.CampId, camp.CampId)) warriors.Add((e, math.distance(r.Position, VillagerBody.Centre(camp.Center))));
                 }
             if (warriors.Count < size) return false;
             warriors.Sort((a, b) => a.d.CompareTo(b.d));
             for (int i = 0; i < size; i++) Enlist(warriors[i].e, BandKind(i), now);
             camp.Band = BandPhase.Gathering;
             camp.DepartAt = now + CampRules.PostGatherHours * WorldTime.DayLength / 24.0;
-            em.SetComponentData(colony, camp);
-            em.AddComponentData(colony, new PostBand { Site = em.GetComponentData<Outpost>(post).Site });
+            em.SetComponentData(home, camp);
+            em.AddComponentData(colony, new PostBand { CampId = camp.CampId, Site = em.GetComponentData<Outpost>(post).Site });
             return true;
         }
 
         /// <summary>O bando ao posto sai do acampamento em viagem (BASE-2) até o marco. Sem caminho
         /// (ou o posto já não existe), desfaz-se e tenta de novo mais tarde. True quando era ele.</summary>
-        bool DepartForPost(Entity colony, double now)
+        bool DepartForPost(Entity home, double now)
         {
             EntityManager em = EntityManager;
-            if (!PostRaids.Band(em, out PostBand band)) return false;
-            OrcCamp camp = em.GetComponentData<OrcCamp>(colony);
+            Entity colony = Colony.Ensure(em);
+            OrcCamp camp = em.GetComponentData<OrcCamp>(home);
+            if (!PostRaids.Band(em, out PostBand band) || !OrcCamps.Same(em, band.CampId, camp.CampId)) return false;
             _members.Clear();
             using (var q = em.CreateEntityQuery(ComponentType.ReadOnly<Raider>(), ComponentType.ReadOnly<Warband>(), ComponentType.ReadOnly<AtCamp>()))
             using (var all = q.ToEntityArray(Allocator.Temp))
-                foreach (Entity e in all) _members.Add(e);
+                foreach (Entity e in all) if (OrcCamps.Same(em, em.GetComponentData<Raider>(e).CampId, camp.CampId)) _members.Add(e);
             float3 totem = VillagerBody.Centre(camp.Center);
             _members.Sort((a, b) => math.distance(em.GetComponentData<Raider>(a).Position, totem).CompareTo(math.distance(em.GetComponentData<Raider>(b).Position, totem)));
             Entity post = PostRaids.PostAt(em, band.Site);
@@ -102,11 +105,11 @@ namespace Hearth.Village
                 || !Travel.Send(em, _members, goal, TravelFaction.Orcs, Outposts.Name(em, post), TravelErrand.Raid, out _, out why))
             {
                 UnityEngine.Debug.LogWarning($"[Orcs] the band could not leave the camp at {camp.Center} for the outpost at {band.Site} ({why}): it breaks up");
-                using (var q = em.CreateEntityQuery(typeof(Warband), typeof(AtCamp))) em.RemoveComponent<Warband>(q);
+                OrcCamps.BreakUp(em, camp.CampId);
                 em.RemoveComponent<PostBand>(colony);
                 camp.Band = BandPhase.None;
                 camp.RetryAt = now + CampRules.NoRouteRetryHours * WorldTime.DayLength / 24.0;
-                em.SetComponentData(colony, camp);
+                em.SetComponentData(home, camp);
                 return true;
             }
             foreach (Entity e in _members)
@@ -122,7 +125,7 @@ namespace Hearth.Village
             camp.BandArrived = false;
             OrcCamps.AddAlert(ref camp, -CampRules.AlertPerBand);
             OrcCamps.AddSupply(ref camp, -CampRules.SupplyPerBand);
-            em.SetComponentData(colony, camp);
+            em.SetComponentData(home, camp);
             return true;
         }
 
@@ -133,18 +136,19 @@ namespace Hearth.Village
         /// posto (com o posto vazio de defensores eles ficam para tomá-lo). Abandonado o posto, vão
         /// embora carregados, sem guarnição. Acaba quando não há mais ninguém dele fora. True quando era ele.
         /// </summary>
-        bool FollowPostBand(Entity colony, double now)
+        bool FollowPostBand(Entity home, double now)
         {
             EntityManager em = EntityManager;
-            if (!PostRaids.Band(em, out PostBand b)) return false;
-            OrcCamp camp = em.GetComponentData<OrcCamp>(colony);
-            List<Entity> band = OrcCamps.BandOut(em);
+            Entity colony = Colony.Ensure(em);
+            OrcCamp camp = em.GetComponentData<OrcCamp>(home);
+            if (!PostRaids.Band(em, out PostBand b) || !OrcCamps.Same(em, b.CampId, camp.CampId)) return false;
+            List<Entity> band = OrcCamps.BandOut(em, camp.CampId);
             Entity post = PostRaids.PostAt(em, b.Site);
             if (band.Count == 0)
             {
                 camp.Band = BandPhase.None;
                 camp.BandArrived = false;
-                em.SetComponentData(colony, camp);
+                em.SetComponentData(home, camp);
                 em.RemoveComponent<PostBand>(colony);
                 if (post != Entity.Null)
                 {
@@ -171,7 +175,7 @@ namespace Hearth.Village
                 b.Arrived = true;
                 b.Start = band.Count;
                 camp.BandArrived = true;
-                em.SetComponentData(colony, camp);
+                em.SetComponentData(home, camp);
                 em.SetComponentData(colony, b);
                 PostThreat t = PostRaids.Threat(em, post);
                 if (p.Phase == OutpostPhase.Founded && !t.ToldAttack)
@@ -438,17 +442,16 @@ namespace Hearth.Village
 
         /// <summary>Para onde o batedor vai hoje: a vila, ou — com a vila já vista — um dia sim, outro
         /// não, o posto ao alcance que os orcs ainda não conhecem.</summary>
-        bool ScoutGoal(in OrcCamp camp, int3 banner, TravelSystem travel, out int3 spot, out string destination)
+        bool ScoutGoal(Entity home, in OrcCamp camp, int3 banner, TravelSystem travel, out int3 spot, out string destination)
         {
             EntityManager em = EntityManager;
-            Entity colony = Colony.Ensure(em);
-            PostScouting s = em.HasComponent<PostScouting>(colony) ? em.GetComponentData<PostScouting>(colony) : default;
+            PostScouting s = em.HasComponent<PostScouting>(home) ? em.GetComponentData<PostScouting>(home) : default;
             Entity post = s.VillageSeen && s.PostNext ? PostRaids.Unknown(em, camp) : Entity.Null;
             if (s.VillageSeen)
             {
                 s.PostNext = !s.PostNext;
-                if (em.HasComponent<PostScouting>(colony)) em.SetComponentData(colony, s);
-                else em.AddComponentData(colony, s);
+                if (em.HasComponent<PostScouting>(home)) em.SetComponentData(home, s);
+                else em.AddComponentData(home, s);
             }
             if (post != Entity.Null)
             {

@@ -40,10 +40,10 @@ namespace Hearth.Village
         }
 
         /// <summary>Por que o tributo não pode sair agora (null: pode).</summary>
-        public static string CannotTribute(EntityManager em)
+        public static string CannotTribute(EntityManager em, int campId = 0)
         {
             if (TownStances.Of(em) != TownStance.Peaceful) return "só na postura Pacífica";
-            if (!OrcCamps.Has(em, out _, out OrcCamp camp)) return "sem acampamento orc";
+            if (!OrcCamps.Of(em, campId, out _, out OrcCamp camp)) return "sem acampamento orc";
             if (camp.SeenAt <= 0) return "acampamento não descoberto";
             ColonyGovernment g = Governance.Of(em);
             double now = Now(em);
@@ -59,11 +59,12 @@ namespace Hearth.Village
         /// livre mais perto) a conduz até a beira do acampamento. Entregue: o Alerta cai 20 e o
         /// Suprimento sobe 30 (<see cref="TributeArrived"/>). Uma vez a cada 6 dias, contados da saída.
         /// </summary>
-        public static bool SendTribute(EntityManager em, Entity who, out string why)
+        public static bool SendTribute(EntityManager em, Entity who, out string why, int campId = 0)
         {
-            why = CannotTribute(em);
+            why = CannotTribute(em, campId);
             if (why != null) return false;
-            OrcCamps.Has(em, out Entity colony, out OrcCamp camp);
+            OrcCamps.Of(em, campId, out _, out OrcCamp camp);
+            Entity colony = Colony.Ensure(em);
             int3 banner = em.GetComponentData<ColonyBanner>(colony).Cell;
             Entity cart = Carts.Free(em, banner);
             if (cart == Entity.Null) { why = "sem carroça livre"; return false; }
@@ -78,7 +79,7 @@ namespace Hearth.Village
             {
                 if (left <= 0) break;
                 int take = math.min(n, left);
-                if (Trade.Take(em, item, take) < take) continue;
+                if (Trade.Take(em, item, take, FlowCause.CartOut) < take) continue;
                 Carts.Put(em, cart, item, take);
                 taken.Add((item, take));
                 left -= take;
@@ -101,8 +102,9 @@ namespace Hearth.Village
             }
             ColonyGovernment g = Governance.Of(em);
             g.TributeAt = Now(em);
+            g.TributeCamp = camp.CampId;
             Governance.Set(em, g);
-            ColonyLog.Post(em, $"O tributo partiu para o acampamento orc: {GovernmentRules.TributeFood} de comida.", MessageKind.Trade);
+            ColonyLog.Post(em, $"O tributo partiu para o acampamento do clã {ClanRules.Name(camp.Clan)}: {GovernmentRules.TributeFood} de comida.", MessageKind.Trade);
             return true;
         }
 
@@ -111,10 +113,10 @@ namespace Hearth.Village
         {
             int given = 0;
             foreach (Item f in ItemCatalog.Foods) given += Carts.Take(em, cart, f, int.MaxValue);
-            if (given <= 0 || !OrcCamps.Has(em, out Entity colony, out OrcCamp camp)) return;
+            if (given <= 0 || !OrcCamps.Of(em, Governance.Of(em).TributeCamp, out Entity home, out OrcCamp camp)) return;
             OrcCamps.AddAlert(ref camp, -GovernmentRules.TributeAlert);
             OrcCamps.AddSupply(ref camp, GovernmentRules.TributeSupply);
-            em.SetComponentData(colony, camp);
+            em.SetComponentData(home, camp);
             ColonyLog.Post(em, $"Os orcs aceitaram o tributo ({given} de comida): o alerta deles caiu.", MessageKind.Goal, camp.Center);
         }
 

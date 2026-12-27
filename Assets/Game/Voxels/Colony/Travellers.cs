@@ -158,6 +158,7 @@ namespace Hearth.Village
                     break;
                 s.Count--;
                 slots[best] = s;
+                StockFlows.TakeFrom(em, stall, s.Item, FlowCause.Sold, 1);
                 int unitPrice = ask <= limit ? ask : math.max(1, (int)math.floor(limit));
                 // Ofícios: sai a melhor peça do lugar, e o preço vale a qualidade dela.
                 if (CraftQualities.AppliesTo(s.Item))

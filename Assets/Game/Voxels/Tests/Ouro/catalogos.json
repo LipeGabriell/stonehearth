@@ -225,6 +225,36 @@
     "[Weaver]": "Loom",
     "[Alchemist]": "AlchemyBench"
   },
+  "ClanRules.IdOf": {
+    "": "None Count",
+    "presa-rubra": "CrimsonFang",
+    "olho-da-mata": "ForestEye",
+    "sol-partido": "BrokenSun",
+    "lobo-branco": "WhiteWolf",
+    "lua-oca": "HollowMoon",
+    "mare-negra": "BlackTide",
+    "pedra-fendida": "CleftStone"
+  },
+  "ClanRules.Name": {
+    "Orcs": "None Count",
+    "Presa Rubra": "CrimsonFang",
+    "Olho da Mata": "ForestEye",
+    "Sol Partido": "BrokenSun",
+    "Lobo Branco": "WhiteWolf",
+    "Lua Oca": "HollowMoon",
+    "Maré Negra": "BlackTide",
+    "Pedra Fendida": "CleftStone"
+  },
+  "ClanRules.Of": {
+    "(Id , Name Orcs, Cloth (x 0.55, y 0.5, z 0.42))": "None Count",
+    "(Id presa-rubra, Name Presa Rubra, Cloth (x 0.7, y 0.17, z 0.13))": "CrimsonFang",
+    "(Id olho-da-mata, Name Olho da Mata, Cloth (x 0.13, y 0.5, z 0.45))": "ForestEye",
+    "(Id sol-partido, Name Sol Partido, Cloth (x 0.78, y 0.55, z 0.18))": "BrokenSun",
+    "(Id lobo-branco, Name Lobo Branco, Cloth (x 0.42, y 0.62, z 0.82))": "WhiteWolf",
+    "(Id lua-oca, Name Lua Oca, Cloth (x 0.47, y 0.27, z 0.62))": "HollowMoon",
+    "(Id mare-negra, Name Maré Negra, Cloth (x 0.12, y 0.3, z 0.52))": "BlackTide",
+    "(Id pedra-fendida, Name Pedra Fendida, Cloth (x 0.8, y 0.4, z 0.15))": "CleftStone"
+  },
   "Colds.LossPerDay": {
     "0": "Cold",
     "0.1": "Fever",
@@ -471,7 +501,7 @@
   "DragonFury.Name": {
     "": "None",
     "rugido": "Roar",
-    "mergulho": "Dive",
+    "queda": "Dive",
     "explosões de magma": "Magma",
     "sopro": "Breath",
     "asas na decolagem": "WingBeat"
@@ -1987,6 +2017,35 @@
     "sim | Clothing": "Shield Helmet Vest FurCoat SalamanderSuit ScaleArmor HerbMask ScaleVest",
     "sim | Other": "Relic Tablet Jewel WhiteAntler"
   },
+  "ItemSheets.Foods": {
+    "Stew": "000",
+    "ApplePie": "001",
+    "Bread": "002",
+    "RoastFish": "003",
+    "Honey": "004",
+    "Pumpkin": "005",
+    "Apple": "006",
+    "Orange": "007",
+    "Carrot": "008",
+    "Corn": "009",
+    "Berries": "010",
+    "Turnip": "011",
+    "Egg": "012",
+    "Mushroom": "013",
+    "BlindFish": "014",
+    "Cheese": "015",
+    "Milk": "016",
+    "Meat": "017",
+    "Fish": "018"
+  },
+  "ItemSheets.Ores": {
+    "Coal": "000",
+    "CopperOre": "001",
+    "IronOre": "002",
+    "GoldOre": "003",
+    "TinOre": "004",
+    "SilverOre": "005"
+  },
   "ItemSources.Hint": {
     "Marque árvores para cortar.": "Log",
     "Escave rocha (48 blocos) ou junte 4 fragmentos.": "Stone",
@@ -2175,7 +2234,7 @@
   },
   "Migration.OfClan": {
     "nao": "Meteor",
-    "sim": "Clan ClanGuard"
+    "sim": "Clan"
   },
   "Militia.IsWeapon": {
     "nao": "Log Stone Grain Flour Bread Berries Axe Pickaxe Hoe Saw Ladle Bed Table Chair Apple Orange Coal CopperOre IronOre GoldOre Chest Crate Wheelbarrow Stew ApplePie IronBar CopperBar IronPickaxe IronAxe Sword StoneBrick Hammer Chisel TinOre SilverOre BronzeBar DarkStone Sandstone Mushroom Lantern Carrot Turnip Corn Pumpkin Flax Dye Sapling FishingRod Fish RoastFish Honey Wax Candle Herbs HerbalTea Egg Wool Crook Meat Snare Bow Shield Bandage Helmet Vest Trophy Compass Clay ClayBrick Vase Pot Cloth Spindle Smoker Chain Workbench Lute Hide Leather TanningKnife Crossbow EngineerSquare Strongbox MarketStall TrainingDummy ApprenticeBench LampPost Loom MasonBench Rug FlowerPot Lamp ClothBanner Oven Millstone Forge Anvil Kiln Smelter WoodenSword Milk Cheese Plough Crystal GlowMushroom CrawlerGland BlindFish StoneHeart Relic Tablet CrystalLamp Pedestal CrystalLens SilverBar GoldBar SilverBell Jewel Cart Harness Mortar Flask AlchemyBench HealingPotion FeverTonic SightElixir CrawlerOil VigorTonic StoneskinPotion Fertilizer WeaponRack MayorDesk ThickPelt FurCoat Tent Ice GlacialCrystal Snowflower GiantBearPelt IceBox ColdChamber WarmthElixir FurRug Obsidian Sulfur Ash BlackIronOre BlackSteelBar IgneousCrystal IgneousCore SalamanderHide DragonScale SalamanderSuit ScaleArmor ObsidianArrow FirePot Catalyst OfferingPost IgneousAltar DragonSkull BlackPickaxe BlackAxe BlackSword AncientLog Sap Moonflower AncientSapling WhiteAntler DruidStaff Longbow MoonTea SapBalm StandingStone Peat Resin SwampFlower ToxicFungus WitchWeed Essence ScaledHide Silk HerbMask ScaleVest ContainmentMarker Antidote RepellentIncense BladePoison BloodTonic SkyIronOre SkyIronBar StarShard StarBlade Astrolabe",
@@ -3058,6 +3117,17 @@
     "Heap": "Stone Bread Axe Pickaxe Hoe Saw Ladle Bed Table Chair Coal CopperOre IronOre GoldOre Chest Crate Wheelbarrow Stew ApplePie IronBar CopperBar IronPickaxe IronAxe Sword StoneBrick Hammer Chisel TinOre SilverOre BronzeBar DarkStone Sandstone Lantern Sapling FishingRod Fish RoastFish Honey Wax Candle Herbs HerbalTea Egg Wool Crook Meat Snare Bow Shield Bandage Helmet Vest Trophy Compass Clay ClayBrick Vase Pot Cloth Spindle Smoker Chain Workbench Lute Sling Hide Leather TanningKnife Crossbow EngineerSquare Strongbox MarketStall TrainingDummy ApprenticeBench LampPost Loom MasonBench Rug FlowerPot Lamp ClothBanner Oven Millstone Forge Anvil Kiln Smelter WoodenSword Milk Cheese Plough Crystal GlowMushroom CrawlerGland BlindFish StoneHeart Relic Tablet CrystalLamp Pedestal CrystalLens SilverBar GoldBar SilverBell Jewel Cart Harness Mortar Flask AlchemyBench HealingPotion FeverTonic SightElixir CrawlerOil VigorTonic StoneskinPotion Fertilizer MilitiaSpear WeaponRack MayorDesk ThickPelt FurCoat Tent Ice GlacialCrystal Snowflower GiantBearPelt IceBox ColdChamber WarmthElixir FurRug Obsidian Sulfur Ash BlackIronOre BlackSteelBar IgneousCrystal IgneousCore SalamanderHide DragonScale SalamanderSuit ScaleArmor ObsidianArrow FirePot Catalyst OfferingPost IgneousAltar DragonSkull BlackPickaxe BlackAxe BlackSword AncientLog Sap Moonflower AncientSapling WhiteAntler DruidStaff Longbow MoonTea SapBalm StandingStone Peat Resin SwampFlower ToxicFungus WitchWeed Essence ScaledHide Silk HerbMask ScaleVest ContainmentMarker Antidote RepellentIncense BladePoison BloodTonic SkyIronOre SkyIronBar StarShard StarBlade Astrolabe",
     "Mound": "Grain Flour Berries Apple Orange Mushroom Carrot Turnip Corn Pumpkin Flax Dye"
   },
+  "StockFlows.ForTask": {
+    "Works": "None Wander Sleep Haul Build Scaffold TakeDown Mine Chop Forage Till Plant Harvest BuildObject Visit Shutter Restock Leisure Train Shelter PlantTree Fish GatherHoney Shear CheckSnares Defend HelpUp TendStall Lookout Hunt MoveOrder Patrol WaterField Operate Milk MoveHerd Yoke UnloadCart RaiseMarker FetchBanner RaiseBanner Fertilize Dispatch WarmUp FillIceBox Offering StealTreasure TieOffering Rite MagePower TalkToSpirit TapSap PickMoonflower DruidPower PlantAncient LeaveForest Govern VisitWitch CutCorruption TapWillow PickSwamp BurnIncense BuildFire GiveRing",
+    "Eaten": "Eat TakeLunch DrinkTea FeedAnimals Tame TreatPatient TreatPen BringFood TendWolf DrinkPotion GivePotion",
+    "Recipe": "Craft",
+    "Moved": "TakeProfession TakeCart Equip Militia",
+    "CartOut": "LoadCart PackForJourney HarnessCart"
+  },
+  "StockFlows.Origin": {
+    "Gathered": "Log Stone Grain Berries Apple Orange Coal CopperOre IronOre GoldOre TinOre SilverOre DarkStone Sandstone Mushroom Carrot Turnip Corn Pumpkin Flax Dye Sapling Fish Honey Wax Herbs Egg Wool Meat Trophy Clay Workbench Hide Milk Crystal GlowMushroom CrawlerGland BlindFish StoneHeart Relic Tablet ThickPelt Ice GlacialCrystal Snowflower GiantBearPelt Obsidian Sulfur Ash BlackIronOre IgneousCrystal IgneousCore SalamanderHide DragonScale DragonSkull AncientLog Sap Moonflower AncientSapling WhiteAntler DruidStaff Peat Resin SwampFlower ToxicFungus WitchWeed Essence ScaledHide Silk SkyIronOre StarShard",
+    "Crafted": "Flour Bread Axe Pickaxe Hoe Saw Ladle Bed Table Chair Chest Crate Wheelbarrow Stew ApplePie IronBar CopperBar IronPickaxe IronAxe Sword StoneBrick Hammer Chisel BronzeBar Lantern FishingRod RoastFish Candle HerbalTea Crook Snare Bow Shield Bandage Helmet Vest Compass ClayBrick Vase Pot Cloth Spindle Smoker Chain Lute Sling Leather TanningKnife Crossbow EngineerSquare Strongbox MarketStall TrainingDummy ApprenticeBench LampPost Loom MasonBench Rug FlowerPot Lamp ClothBanner Oven Millstone Forge Anvil Kiln Smelter WoodenSword Cheese Plough CrystalLamp Pedestal CrystalLens SilverBar GoldBar SilverBell Jewel Cart Harness Mortar Flask AlchemyBench HealingPotion FeverTonic SightElixir CrawlerOil VigorTonic StoneskinPotion Fertilizer MilitiaSpear WeaponRack MayorDesk FurCoat Tent IceBox ColdChamber WarmthElixir FurRug BlackSteelBar SalamanderSuit ScaleArmor ObsidianArrow FirePot Catalyst OfferingPost IgneousAltar BlackPickaxe BlackAxe BlackSword Longbow MoonTea SapBalm StandingStone HerbMask ScaleVest ContainmentMarker Antidote RepellentIncense BladePoison BloodTonic SkyIronBar StarBlade Astrolabe"
+  },
   "StockSystem.IsContainer": {
     "nao": "Shaft VerticalShaft Gearbox HandCrank WaterWheel Millstone Workbench Oven Bed Table Chair Window Door Strongbox Rug FlowerPot Lamp Forge Anvil MasonBench TrainingDummy ApprenticeBench VillageHearth LampPost Beehive Fence Gate Trap TrophyStand Statue Fountain Loom Kiln Vase ClothBanner Smelter ChainSprocket Windmill Windmill2 Windmill3 Windmill4 Ballista Catapult SideTable Well CrystalLamp Pedestal SilverBell AlchemyBench WeaponRack MayorDesk Tent IceBox ColdChamber FurRug OfferingPost IgneousAltar DragonSkull StandingStone ContainmentMarker Astrolabe AntlerTrophy",
     "sim": "Chest Crate MarketStall"
@@ -3134,12 +3204,12 @@
   },
   "StreamAnchorSystem.Derived": {
     "sim": "Camera Banner Villager OrcCamp Raiders",
-    "nao": "Outpost Encounter Works"
+    "nao": "Outpost Encounter Works Patrol"
   },
   "StreamRules.RadiusOf": {
     "0": "Camera",
     "4": "Banner",
-    "2": "Villager OrcCamp Raiders",
+    "2": "Villager OrcCamp Raiders Patrol",
     "3": "Outpost",
     "1": "Encounter Works"
   },
@@ -3247,6 +3317,10 @@
     "5": "FarFromFriend LostAFriend FamilyMourning TookInAChild HomelandAtWar PromiseKept PromiseBroken",
     "0.0625": "LongVigil EarthShook AshInTheAir",
     "10": "DragonSlain"
+  },
+  "Thoughts.IsFear": {
+    "nao": "None WellFed Hungry Starving Rested Tired Exhausted Weak HasATrade GoodAtTheirTrade Cheerful SleptInBed AteAtTable EnjoyingSolitude SavoredAMeal TimeInNature VariedMenu SleptInOwnBed AteInANicePlace AteInALovelyPlace SleptInACozyRoom SleptInALovelyRoom SleptInOwnRoom HadAChat SatByTheFire GotAFruit HasAMayor AteFavouriteFood FavouriteThingNearby SatInAFineChair Festival CozyVillage ColdOutside HasACold PlayedWithPet HasAFamily LovelySquare HeardMusic ReturnedFromJourney BroughtCaptivesHome FriendNearby FarFromFriend FriendCameBack FamilyNearby FarFromFamily TookInAChild ChildNearby FounderAtHome StarvedAtPost InTheDark SawARelic DefendedTheVillage HomelandAtWar Freezing ShadeOfOldTree SawWhiteDeer DreamtWell DragonSlain DragonFire UncertainTimes HardDecree RoyalFeast PromiseKept PromiseBroken Nauseous EarthShook AshInTheAir DragonRoar WearsAWeddingRing HasAFever HasRot",
+    "sim": "Mourning RemembersCaptivity LostAFriend FamilyMourning AnimalTaken LostAnAnimal LostTheBanner LostPost LongVigil"
   },
   "Thoughts.IsState": {
     "sim": "None WellFed Hungry Starving Rested Tired Exhausted Weak HasATrade GoodAtTheirTrade Cheerful HasAMayor Festival CozyVillage ColdOutside HasACold HasAFamily RemembersCaptivity FriendNearby FamilyNearby FarFromFamily ChildNearby FounderAtHome InTheDark LostTheBanner Freezing Nauseous WearsAWeddingRing HasAFever HasRot",

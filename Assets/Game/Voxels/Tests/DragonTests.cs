@@ -748,7 +748,7 @@ namespace Hearth.Voxels.Tests
         TravelWorld _w;
         EntityManager Em => _w.Em;
         Entity Home => Colony.Ensure(Em);
-        OrcCamp CampNow => Em.GetComponentData<OrcCamp>(Home);
+        OrcCamp CampNow => OrcCamps.FrontCamp(Em);
 
         [SetUp] public void SetUp() => _w = new TravelWorld("DragonTerritory");
         [TearDown] public void TearDown() => _w?.Dispose();
@@ -788,7 +788,7 @@ namespace Hearth.Voxels.Tests
         public void NoPatrolPointFallsInTheTerritory_UntilTheDragonIsGone()
         {
             _w.Village();
-            Em.AddComponentData(Home, OrcCamps.Founded(CampSpot(), _w.Now));
+            OrcCamps.Put(Em, OrcCamps.Founded(CampSpot(), _w.Now));
             Defense.SetRules(Em, new DefenseRules { Difficulty = Difficulty.Normal });
             for (int i = 0; i < 600 && !(CampNow.Built && OrcPatrols.Party(Em, out _, out _)); i++) _w.Tick();
             Assert.IsTrue(CampNow.Built && OrcPatrols.Party(Em, out _, out _), "the camp stands, with its patrol");

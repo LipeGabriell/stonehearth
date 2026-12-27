@@ -318,7 +318,7 @@ namespace Hearth.Village
             var items = new List<CartLoad>();
             foreach (CartLoad l in em.GetBuffer<CartLoad>(cart)) items.Add(l);
             em.GetBuffer<CartLoad>(cart).Clear();
-            foreach (CartLoad l in items) if (l.Count > 0) StockpileOps.Drop(em, l.Item, l.Count, at);
+            foreach (CartLoad l in items) if (l.Count > 0) StockpileOps.Drop(em, l.Item, l.Count, at, FlowCause.CartIn);
             // Ofícios: as peças descem com a carga, para o assentamento onde ela fica.
             Entity place = Settlements.Of(em, (float3)at);
             foreach (CartLoad l in items) Pieces.Move(em, cart, place, l.Item, int.MaxValue, best: true);

@@ -34,7 +34,7 @@ namespace Hearth.Village
             public string town;
             public double arriveAt, quietSince;
             public int orcs;
-            public bool real, helpSent, helpArrived;
+            public bool real, helpSent, helpArrived; public int camp;
         }
 
         [Serializable]
@@ -168,7 +168,7 @@ namespace Hearth.Village
             using (var q = em.CreateEntityQuery(typeof(TownRaid)))
             using (var all = q.ToComponentDataArray<TownRaid>(Allocator.Temp))
                 foreach (TownRaid r in all)
-                    save.raids.Add(new RaidSave { town = NameOf(em, r.Town), arriveAt = r.ArriveAt, quietSince = r.QuietSince, orcs = r.Orcs, real = r.Real, helpSent = r.HelpSent, helpArrived = r.HelpArrived });
+                    save.raids.Add(new RaidSave { camp = r.CampId, town = NameOf(em, r.Town), arriveAt = r.ArriveAt, quietSince = r.QuietSince, orcs = r.Orcs, real = r.Real, helpSent = r.HelpSent, helpArrived = r.HelpArrived });
             // Os grupos da facção Vizinho na estrada (o enviado; os guardas aliados indo ou voltando).
             using (var q = em.CreateEntityQuery(typeof(TravelGroup)))
             using (var all = q.ToEntityArray(Allocator.Temp))
@@ -278,7 +278,7 @@ namespace Hearth.Village
                 if (town == Entity.Null) continue;
                 Entity e = em.CreateEntity(typeof(TownRaid));
                 em.SetName(e, "TownRaid");
-                em.SetComponentData(e, new TownRaid { Town = town, ArriveAt = r.arriveAt, QuietSince = r.quietSince, Orcs = r.orcs, Real = r.real, HelpSent = r.helpSent, HelpArrived = r.helpArrived });
+                em.SetComponentData(e, new TownRaid { CampId = r.camp, Town = town, ArriveAt = r.arriveAt, QuietSince = r.quietSince, Orcs = r.orcs, Real = r.real, HelpSent = r.helpSent, HelpArrived = r.helpArrived });
             }
             TravelSystem travel = em.World.GetExistingSystemManaged<TravelSystem>();
             foreach (GroupSave g in save.groups)
