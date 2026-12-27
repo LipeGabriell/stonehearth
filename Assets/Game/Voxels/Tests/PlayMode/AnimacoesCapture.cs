@@ -248,6 +248,7 @@ namespace Hearth.Voxels.Tests
                     Posed(0f, k % 6f / 6f, 1f, k >= 6f ? 1f : 0f, 0f, 0f), scale, _ => new Vector2(480f, 440f), 90f, 7f, VoxMesher.VoxelSize);
             }
             WildArt.Clear();
+            yield return Sheet("anim-fauna-peixes.png", new[] { 0f, 1f, 2f, 3f, 4f, 5f, 6f, 7f, 8f }, k => VoxArt.Draw("fauna/fish_" + (int)k, Matrix4x4.Translate(_at + Vector3.up * 1.2f)), 21f, _ => new Vector2(480f, 520f), -20f, 15f, VoxMesher.VoxelSize);
         }
 
         /// <summary>As 21 poses de combate, com os ângulos das folhas aprovadas.</summary>
