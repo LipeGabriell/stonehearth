@@ -190,7 +190,7 @@ namespace Hearth.Client
             Color top = Color.Lerp(sky, Color.Lerp(DayZenith, NightZenith, night), Mathf.Lerp(0.78f, 1f - 0.4f * Rain, night));
             float low = Mathf.Clamp01(1f - Mathf.Abs(sun.y) * 1.65f) * (sun.y > -0.3f ? 1f : 0f);
             Color glow = hour < 12f ? DawnGlow : DuskGlow;
-            glow.a = low * (1f - 0.7f * Rain);
+            glow.a = low * (1f - 0.7f * Rain) * Mathf.Lerp(1f, 0.12f, night); // o clarão do sol espera a noite sair
             Color tint = Color.Lerp(new Color(1f, 0.93f, 0.68f), light, 0.35f);
             Shader.SetGlobalVector(SkyTop, top.linear);
             Shader.SetGlobalVector(SkyHorizon, sky.linear);
