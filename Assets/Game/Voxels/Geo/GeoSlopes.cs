@@ -24,6 +24,8 @@ namespace Hearth.Voxels.Geo
         public NativeArray<byte> Seen;
         /// <summary>Quantas colunas secas das Terras ficaram sem caminho.</summary>
         public NativeArray<int> Lost;
+        /// <summary>Onde nasceram as encostas (o alto de cada uma).</summary>
+        public NativeList<int2> Heaps;
 
         /// <summary>Lascas até este tamanho são niveladas; quantas encostas se tentam por patamar; a parede mais alta.</summary>
         const int Splinter = 10, Tries = 24, Tallest = 40;
@@ -164,6 +166,7 @@ namespace Hearth.Voxels.Geo
                 Cone(up ? edge.y : edge.z);
                 Flood(edge.z);
                 done = Seen[edge.y] != 0;
+                if (done) Heaps.Add(new int2(edge.y % Side, edge.y / Side));
             }
             edges.Dispose();
             return done;

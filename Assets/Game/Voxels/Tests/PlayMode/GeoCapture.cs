@@ -235,6 +235,21 @@ namespace Hearth.Voxels.Tests
             WorldMap map = ctx.Map;
             void From(string name, float2 at, float2 look, float pitch, float distance) =>
                 spots.Add(new Spot { Name = name, At = at, Yaw = math.degrees(math.atan2(look.x, look.y)), Pitch = pitch, Distance = distance });
+            if (map.Blocks.Made && Geo.GeoBridge.LastHeaps != null)
+                for (int h = 0; h < math.min(2, Geo.GeoBridge.LastHeaps.Length); h++)
+                {
+                    // A encosta aberta num morro sem subida, vista do pé dela.
+                    int2 heap = Geo.GeoBridge.LastHeaps[h];
+                    float2 toward = new float2(0f, 1f);
+                    int most = int.MinValue;
+                    for (int k = 0; k < 16; k++)
+                    {
+                        var d = new float2(math.cos(k * math.PI / 8f), math.sin(k * math.PI / 8f));
+                        int rise = map.Blocks.Ground[map.Blocks.Index(heap + (int2)(d * 6f))] - map.Blocks.Ground[map.Blocks.Index(heap - (int2)(d * 10f))];
+                        if (rise > most) { most = rise; toward = d; }
+                    }
+                    From(h == 0 ? "24-encosta" : "25-encosta", heap, toward, 28f, 60f);
+                }
             if (map.Volcano.Has)
             {
                 From("14-cratera", map.Volcano.Centre, map.Volcano.Notch, 38f, 120f);

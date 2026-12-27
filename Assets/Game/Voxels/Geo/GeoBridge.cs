@@ -62,6 +62,8 @@ namespace Hearth.Voxels.Geo
 
         /// <summary>Os platôs do último mundo feito (para os testes e as capturas).</summary>
         public static GeoTable[] LastTables;
+        /// <summary>As encostas abertas nele.</summary>
+        public static int2[] LastHeaps;
 
         /// <summary>1 em cada coluna a que se chega a pé do berço.</summary>
         public static NativeArray<byte> Walk(in GeoBlocks blocks, float2 from)
@@ -100,8 +102,10 @@ namespace Hearth.Voxels.Geo
             bool none = !keep.IsCreated;
             if (none) keep = new NativeHashSet<int2>(1, Allocator.TempJob);
             using var lost = new NativeArray<int>(1, Allocator.TempJob);
+            using var heaps = new NativeList<int2>(16, Allocator.TempJob);
             using (NativeArray<byte> seen = Walk(blocks, plan.Cradle))
-                new HeapJob { Plan = plan, Side = blocks.Side, Ground = blocks.Ground, Water = blocks.Water, Cover = blocks.Cover, Keep = keep, Seen = seen, Lost = lost }.Schedule().Complete();
+                new HeapJob { Plan = plan, Side = blocks.Side, Ground = blocks.Ground, Water = blocks.Water, Cover = blocks.Cover, Keep = keep, Seen = seen, Lost = lost, Heaps = heaps }.Schedule().Complete();
+            if (none || LastHeaps == null) LastHeaps = heaps.AsArray().ToArray();
             if (none) keep.Dispose();
             return lost[0];
         }
