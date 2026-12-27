@@ -5,7 +5,7 @@ using UnityEngine;
 namespace Hearth.Client
 {
     /// <summary>As cenas de magia que o pacote de arte trouxe, na ordem das poses (Tools/build/poses_magias.py).</summary>
-    public enum MagicScene : byte { Grow, Calm, HealLand, Ball, Lance, Wall, CoolLava, CallLava, CalmDragon, Step, Roots, Flock, Thorns, OakSkin, Aegis, Heart, Pack, Storm }
+    public enum MagicScene : byte { Grow, Calm, HealLand, Ball, Lance, Wall, CoolLava, CallLava, CalmDragon, Step, Roots, Flock, Thorns, OakSkin, Aegis, Heart, Pack, Storm, Phoenix }
 
     /// <summary>O corpo de quem lança num instante, em voxels e virado para +Z (a tabela aprovada, 30 por segundo).</summary>
     public struct SpellPose

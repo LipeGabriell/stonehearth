@@ -233,6 +233,8 @@ namespace Hearth.Village
                     return FireSpells.LanceNoTarget(em, em.GetComponentData<VillagerBody>(mage).Position, target);
                 case MagePower.Aegis:
                     return FireSpells.AegisNoTarget(em, targetEntity);
+                case MagePower.Phoenix:
+                    return FireSpells.PhoenixNoTarget(em, mage, em.GetComponentData<VillagerBody>(mage).Position, target);
                 case MagePower.Heart:
                     return FireSpells.HeartNoTarget(em, target);
                 case MagePower.Step:
@@ -286,6 +288,9 @@ namespace Hearth.Village
                     break;
                 case MagePower.Aegis:
                     FireSpells.Aegis(em, targetEntity, now);
+                    break;
+                case MagePower.Phoenix:
+                    FireSpells.Phoenix(em, mage, from, target, now);
                     break;
                 case MagePower.Heart:
                     FireSpells.Heart(em, target, now);

@@ -25,8 +25,8 @@ namespace Hearth.Client
         const float QuickFlight = 0.3f;
 
         /// <summary>O instante do efeito em cada cena da prévia, e onde o preparo começa nela.</summary>
-        static readonly float[] Impact = { 1.62f, 1.93f, 2.03f, 2.51f, 2.13f, 1.68f, 1.64f, 1.96f, 3.27f, 1.44f, 2f, 1.27f, 1.64f, 1.84f, 1.35f, 1.4f, 1.7f, 1.85f };
-        static readonly float[] Start = { 0f, 0f, 0f, 0.31f, 0.22f, 0f, 0f, 0f, 0f, 0.25f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f };
+        static readonly float[] Impact = { 1.62f, 1.93f, 2.03f, 2.51f, 2.13f, 1.68f, 1.64f, 1.96f, 3.27f, 1.44f, 2f, 1.27f, 1.64f, 1.84f, 1.35f, 1.4f, 1.7f, 1.85f, 5f };
+        static readonly float[] Start = { 0f, 0f, 0f, 0.31f, 0.22f, 0f, 0f, 0f, 0f, 0.25f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0.4f };
 
         sealed class Live
         {
@@ -63,7 +63,7 @@ namespace Hearth.Client
         readonly Dictionary<Entity, Left> _barks = new Dictionary<Entity, Left>();
         readonly List<int3> _goneBushes = new List<int3>();
         readonly List<Entity> _goneBarks = new List<Entity>();
-        EntityQuery _skins, _shields, _hearts, _wolves, _clouds;
+        EntityQuery _skins, _shields, _hearts, _wolves, _clouds, _heals;
 
         sealed class ShieldView { public MagicRun Run; public float[] Hits = { -1f, -1f, -1f }; public float Age, Ended; public bool Seen; }
         readonly Dictionary<Entity, ShieldView> _shieldViews = new Dictionary<Entity, ShieldView>();
@@ -78,11 +78,12 @@ namespace Hearth.Client
             _hearts = GetEntityQuery(ComponentType.ReadOnly<ForgeHeart>(), ComponentType.ReadOnly<MechanicalPart>());
             _wolves = GetEntityQuery(ComponentType.ReadOnly<SpiritWolf>());
             _clouds = GetEntityQuery(ComponentType.ReadOnly<StormCloud>());
+            _heals = GetEntityQuery(ComponentType.ReadOnly<PhoenixHeal>());
         }
 
         /// <summary>Há alguma coisa que uma magia deixou para desenhar.</summary>
         bool Standing => _bushes.Count > 0 || _barks.Count > 0 || _shieldViews.Count > 0 || _others.Count > 0
-            || !_skins.IsEmpty || !_shields.IsEmpty || !_hearts.IsEmpty || !_wolves.IsEmpty || !_clouds.IsEmpty;
+            || !_skins.IsEmpty || !_shields.IsEmpty || !_hearts.IsEmpty || !_wolves.IsEmpty || !_clouds.IsEmpty || !_heals.IsEmpty;
         double _oldSteps;
 
         /// <summary>Medidas do último quadro: quantas cenas e o custo delas em milissegundos.</summary>
@@ -122,6 +123,7 @@ namespace Hearth.Client
             Spell.ForgeHeart => MagicScene.Heart,
             Spell.SpiritPack => MagicScene.Pack,
             Spell.Tempest => MagicScene.Storm,
+            Spell.Phoenix => MagicScene.Phoenix,
             Spell.CoolLava => MagicScene.CoolLava,
             Spell.CallLava => MagicScene.CallLava,
             _ => MagicScene.CalmDragon,
@@ -157,6 +159,7 @@ namespace Hearth.Client
             Scenes = 0;
             if (!GameBootstrap.Playing || !VoxArt.Ready) return;
             MagicFx.Warm();
+            PhoenixBird.Warm();
             EntityManager em = EntityManager;
             Entity colony = Colony.Ensure(em);
             bool traces = em.HasBuffer<SpellTrace>(colony) && em.GetBuffer<SpellTrace>(colony, true).Length > 0;
@@ -196,6 +199,7 @@ namespace Hearth.Client
             Shields(em, dt);
             Hearts(em, colony);
             Wolves(em, colony);
+            Mends(em, colony, dt);
             Clouds(em, colony, dt);
             Shakes(em, colony);
             _gone.Clear();
@@ -264,6 +268,19 @@ namespace Hearth.Client
                     if (forge != Entity.Null) run.T = run.ToLocal(ForgeCentre(em, forge));
                     break;
                 }
+                case MagicScene.Phoenix:
+                {
+                    run.Rest = run.ToLocal(OnGround(ref w, (Vector3)VillagerBody.Centre(FireSpells.RestOf(em, trace.Caster))));
+                    float lift = 0f;
+                    for (int i = 0; i <= (int)FireSpells.PhoenixReach; i++)
+                    {
+                        Vector3 p = run.ToLocal(OnGround(ref w, run.ToWorld(new Vector3(0f, 0f, i * 10f + 5f))));
+                        run.Cells.Add(p);
+                        lift = Mathf.Max(lift, p.y);
+                    }
+                    run.Bird = new PhoenixBird(run.Rest, Mathf.Min(lift, 40f));
+                    break;
+                }
                 case MagicScene.CallLava:
                     for (int z = -4; z <= 4; z++)
                     for (int x = -4; x <= 4; x++)
@@ -319,11 +336,12 @@ namespace Hearth.Client
         {
             MagicRun run = l.Run;
             l.Time = t;
-            run.Pose = SpellPoses.Of(run.Scene, t);
+            float pose = run.Scene == MagicScene.Phoenix ? t - 0.4f : t; // a tabela dela começa em 0,4 s da prévia
+            run.Pose = SpellPoses.Of(run.Scene, pose);
             run.Pose.Heading = run.Heading;
             run.Pose.Id = run.Id;
             run.Pose.Wide = run.Wide(t);
-            if (l.Caster != Entity.Null && t < SpellPoses.Length && run.Fade > 0f) SpellPoses.Set(l.Caster, run.Pose);
+            if (l.Caster != Entity.Null && pose < SpellPoses.Length && run.Fade > 0f) SpellPoses.Set(l.Caster, run.Pose);
             if (run.Scene == MagicScene.Grow)
                 for (int i = 0; i < run.Cells.Count; i++)
                 {
@@ -510,6 +528,30 @@ namespace Hearth.Client
             }
         }
 
+        /// <summary>Onde a Fênix se desfez: o círculo que cura.</summary>
+        void Mends(EntityManager em, Entity colony, float dt)
+        {
+            if (_heals.IsEmpty) return;
+            double now = em.GetComponentData<WorldTime>(colony).Seconds;
+            float rate = CombatClock.Rate(em);
+            VoxelReader w = VoxelReader.Create(em);
+            using var all = _heals.ToEntityArray(Unity.Collections.Allocator.Temp);
+            foreach (Entity e in all)
+            {
+                PhoenixHeal h = em.GetComponentData<PhoenixHeal>(e);
+                float age = (float)(now - h.Starts) / rate, left = (float)(h.Until - now) / rate;
+                if (age < 0f) continue;
+                Left o = Other(e, MagicScene.Phoenix, out bool fresh);
+                if (fresh) { Vector3 at = OnGround(ref w, h.At); o.Run.Place(at, 0f, at); }
+                o.Run.Mend(age, left, FireSpells.PhoenixHealRadius * 10f);
+                if (GameSettings.ParticleShare <= 0f) continue;
+                o.Steps += dt * 60.0;
+                int n = Mathf.Min(6, (int)o.Steps);
+                o.Steps -= (int)o.Steps;
+                for (int k = 0; k < n; k++) o.Run.MendDust(age, left, FireSpells.PhoenixHealRadius * 10f);
+            }
+        }
+
         /// <summary>A nuvem, a chuva, o lugar marcado e o raio; depois do prazo, ela se abre.</summary>
         void Clouds(EntityManager em, Entity colony, float dt)
         {
@@ -578,6 +620,7 @@ namespace Hearth.Client
             {
                 float left = (float)(b.Until - now) / rate, all = b.Spell == Spell.Flock ? DruidSpells.FlockSeconds : DruidSpells.RootsSeconds;
                 float force = Mathf.SmoothStep(0f, 1f, (all - left) / 0.87f) * Mathf.SmoothStep(0f, 1f, left / 0.5f);
+                if (b.Spell is not (Spell.Flock or Spell.Roots)) continue;
                 s_shake[b.Who] = b.Spell == Spell.Flock ? new Vector3(14f, 32f * Mathf.Sin(7f * t), 9f * Mathf.Sin(9f * t)) * force
                     : new Vector3(8f, 7f * Mathf.Sin(15f * t), 6f * Mathf.Sin(16f * t)) * force * (b.Pace <= 0f ? 1f : 0.4f);
             }

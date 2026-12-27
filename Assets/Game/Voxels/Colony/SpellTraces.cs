@@ -39,6 +39,7 @@ namespace Hearth.Village
         {
             Spell.Roots => DruidSpells.RootsSeconds + 2.4f,
             Spell.Flock => DruidSpells.FlockSeconds + 0.6f,
+            Spell.Phoenix => 7.6f,
             _ => After,
         };
         static int s_next;

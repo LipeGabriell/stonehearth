@@ -177,6 +177,11 @@ namespace Hearth.Village
             if (Spells.AutoReady(em, v, Spell.EmberStep, _now) && FireSpells.BestStep(em, here, out int3 away)) return GiveMage(v, MagePower.Step, away);
             if (Spells.Mode(em, v, Spell.AshAegis) == SpellMode.Auto && DruidSpells.BestAegis(em, here, out Entity friend, out bool dying) && Spells.AutoReady(em, v, Spell.AshAegis, _now, dying))
                 return GiveMage(v, MagePower.Aegis, em.GetComponentData<VillagerBody>(friend).Feet, friend);
+            if (Spells.Mode(em, v, Spell.Phoenix) == SpellMode.Auto && FireSpells.BestPhoenix(em, here, out int3 flight, out int3 rest, out bool falling) && Spells.AutoReady(em, v, Spell.Phoenix, _now, falling))
+            {
+                FireSpells.SetRest(em, v, rest);
+                return GiveMage(v, MagePower.Phoenix, flight);
+            }
             if (Spells.AutoReady(em, v, Spell.FireLance, _now) && FireSpells.BestLance(em, here, out int3 lance)) return GiveMage(v, MagePower.Lance, lance);
             if (!Spells.AutoReady(em, v, Spell.FireWall, _now)) return false;
             if (em.HasBuffer<FireWallCell>(_colony) && em.GetBuffer<FireWallCell>(_colony).Length > 0) return false;

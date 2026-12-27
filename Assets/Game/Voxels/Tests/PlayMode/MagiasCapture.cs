@@ -438,6 +438,33 @@ namespace Hearth.Voxels.Tests
             Assert.IsTrue(_em.Exists(forge));
         }
 
+        /// <summary>EXTRA-13, lote 4: o Voo da Fênix, da canalização à cura onde ela se desfaz.</summary>
+        [UnityTest, Timeout(480000)]
+        public IEnumerator Fenix()
+        {
+            yield return Stage(22f);
+            Time.captureFramerate = 60;
+            for (int i = 0; i < 60; i++) yield return null;
+            Entity clock = Colony.Ensure(_em);
+            void Pass(float t)
+            {
+                WorldTime now = _em.GetComponentData<WorldTime>(clock);
+                now.Seconds += Hearth.Fighting.CombatClock.Rate(_em) / 60.0;
+                _em.SetComponentData(clock, now);
+            }
+            Vector3 at = At(31.5f, 4.5f), there = At(31.5f, 14.5f), rest = At(26.5f, 8.5f);
+            Entity mage = Caster(true, at);
+            for (int i = 0; i < 3; i++)
+            {
+                Entity orc = _em.CreateEntity(typeof(Raider));
+                _em.SetComponentData(orc, new Raider { Kind = RaiderKind.Raider, State = RaiderState.Approach, Position = At(30.5f + i, 12f + 2f * i), Heading = math.PI, Health = 600f, MaxHealth = 600f });
+            }
+            FireSpells.SetRest(_em, mage, Cell(rest));
+            Aim(at + new Vector3(0f, 4.2f, 5f), 17f);
+            yield return Play("voo-da-fenix", Spell.Phoenix, mage, Cell(there), Entity.Null, () => FireSpells.Phoenix(_em, mage, at, Cell(there), _em.GetComponentData<WorldTime>(clock).Seconds), Pass,
+                new[] { 1.4f, 2.6f, 3.0f, 3.3f, 4.2f, 4.7f, 5.0f, 5.3f, 5.8f, 7.0f, 7.9f, 8.6f, 9.2f, 10.2f, 11.5f });
+        }
+
         IEnumerator Ending(string slug, float[] moments)
         {
             int next = 0;

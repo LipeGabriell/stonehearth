@@ -39,7 +39,7 @@ namespace Hearth.Client
             var table = new Cozy.Tabela(new[] { "", "", "", "" }, new[] { 0f, 104f, 386f, 78f });
             table[0].style.display = DisplayStyle.None; // as linhas se explicam sozinhas
             foreach (SpellDef d in Spells.All)
-                if (d.Trade == SpellTrade(em, v)) SpellRow(em, v, d, now, table);
+                if (d.Trade == SpellTrade(em, v) && !Spells.IsHeld(d.Spell)) SpellRow(em, v, d, now, table);
             box.Add(table);
             tab.Add(box);
             return tab;
@@ -233,6 +233,7 @@ namespace Hearth.Client
                 Spell.ForgeHeart => "hammer",
                 Spell.SpiritPack => "people",
                 Spell.Tempest => "tempestade",
+                Spell.Phoenix => "sol",
                 Spell.CallLava => "gota",
                 _ => "lua",
             }, spell == Spell.CallLava ? Cozy.Hex(0xF27A2A) : Color.white, size);
@@ -259,6 +260,7 @@ namespace Hearth.Client
             Spell.ForgeHeart => $"Forja ou fornalha {FireSpells.HeartFaster * 100f:0}% mais rápida e com metade do combustível por {FireSpells.HeartHours:0} h",
             Spell.SpiritPack => $"{WildSpells.PackWolves} lobos espirituais lutam por {WildSpells.PackSeconds:0} s",
             Spell.Tempest => $"Raio {WildSpells.StormRadius:0} por {WildSpells.StormSeconds:0} s: a cada {WildSpells.StormEvery:0.#} s cai um raio de {SpellTargets.Power * WildSpells.StormWeight:0} de dano. Apaga fogo",
+            Spell.Phoenix => $"{SpellTargets.Power * FireSpells.PhoenixWeight:0} de dano e fogo numa faixa de {FireSpells.PhoenixReach:0} por {FireSpells.PhoenixHalf * 2f:0}; cura {FireSpells.PhoenixHealShare * 100f:0}% da vida onde ela se desfaz",
             Spell.FireWall => $"{MageRules.WallLength} blocos por {MageRules.WallSeconds / CombatClock.Rate(em):0} s; quem passa perde {MageRules.WallHurt * 100f:0}% da vida",
             Spell.CoolLava => $"A lava vira basalto num raio de {MageRules.CoolRadius}",
             Spell.CallLava => $"Acorda uma boca de lava a até {MageRules.CallReach:0} blocos por {MageRules.CallDays:0} dia",
@@ -270,11 +272,13 @@ namespace Hearth.Client
 
         Entity _spellBy;
         Spell _spellArmed;
+        /// <summary>A faixa da Fênix já escolhida; falta o lugar da cura.</summary>
+        int3? _phoenixLine;
 
         public bool SpellArmed => _spellBy != Entity.Null && Em.Exists(_spellBy);
 
         static bool NeedsTarget(Spell s) => s is Spell.Grow or Spell.Calm or Spell.HealLand or Spell.Fireball or Spell.FireWall or Spell.CoolLava or Spell.CallLava or Spell.FireLance or Spell.EmberStep
-            or Spell.Roots or Spell.Flock or Spell.OakSkin or Spell.Thorns or Spell.AshAegis or Spell.ForgeHeart or Spell.SpiritPack or Spell.Tempest;
+            or Spell.Roots or Spell.Flock or Spell.OakSkin or Spell.Thorns or Spell.AshAegis or Spell.ForgeHeart or Spell.SpiritPack or Spell.Tempest or Spell.Phoenix;
 
         /// <summary>Usar: as de alvo fecham a ficha e esperam o clique; as outras saem na hora.</summary>
         void BeginSpell(Entity v, Spell spell)
@@ -292,6 +296,7 @@ namespace Hearth.Client
             }
             _spellBy = v;
             _spellArmed = spell;
+            _phoenixLine = null;
             CloseWindow();
             if (ToolController.Instance == null) return;
             ToolController.Instance.SetTool(Tool.Select);
@@ -324,6 +329,21 @@ namespace Hearth.Client
             Entity target = SpellTargetUnder(em, _spellArmed, ray, hasCell, cell);
             if (target == Entity.Null && !hasCell) return true;
             if (target != Entity.Null && SpellTargetCell(em, target, out int3 at)) cell = at;
+            if (_spellArmed == Spell.Phoenix)
+            {
+                // Dois cliques: primeiro a faixa, depois onde ela se desfaz e cura.
+                if (_phoenixLine == null)
+                {
+                    _phoenixLine = cell;
+                    Sounds.Ui("place", 0.45f);
+                    if (ToolController.Instance != null) ToolController.Instance.Message = "Agora o lugar da cura. Botão direito cancela.";
+                    return true;
+                }
+                FireSpells.SetRest(em, _spellBy, cell);
+                cell = _phoenixLine.Value;
+                target = Entity.Null;
+                _phoenixLine = null;
+            }
             bool ok = em.HasComponent<Druid>(_spellBy)
                 ? Druids.Order(em, _spellBy, Spells.DruidPowerOf(_spellArmed), target, cell, out string why)
                 : FireMages.Order(em, _spellBy, Spells.MagePowerOf(_spellArmed), cell, target, out why);
@@ -446,12 +466,18 @@ namespace Hearth.Client
                     FireSpells.LanceCells(em, from, cell, s_spellCells);
                     foreach (int3 c in s_spellCells) CubeFx.Add(new Vector3(c.x + 0.5f, from.y + 0.12f, c.z + 0.5f), 0.3f, SpellMark, true);
                     break;
+                case Spell.Phoenix:
+                    s_spellCells.Clear();
+                    FireSpells.FlightCells(from, _phoenixLine ?? cell, s_spellCells);
+                    foreach (int3 c in s_spellCells) CubeFx.Add(new Vector3(c.x + 0.5f, from.y + 0.12f, c.z + 0.5f), 0.22f, SpellMark, true);
+                    if (_phoenixLine != null) Ring(ref w, centre, FireSpells.PhoenixHealRadius, SpellMark, 0.18f);
+                    break;
                 case Spell.EmberStep:
                     Ring(ref w, centre, 0.7f, FireSpells.CannotStep(em, from, cell) == null ? SpellMark : SpellBurnMark, 0.16f);
                     break;
                 default: Ring(ref w, centre, Spells.BallRadius, SpellMark, 0.18f); break;
             }
-            Spells.WillBurn(em, _spellArmed, from, cell, s_spellCells);
+            Spells.WillBurn(em, _spellArmed, from, _phoenixLine ?? cell, s_spellCells);
             foreach (int3 c in s_spellCells) ZoneMarks.Box(c, c, Cozy.Terracotta);
             for (int i = 0; i < s_spellCells.Count && i < 60; i++) CubeFx.Add((Vector3)(float3)s_spellCells[i] + new Vector3(0.5f, 1.12f, 0.5f), 0.3f, SpellBurnMark, true);
         }

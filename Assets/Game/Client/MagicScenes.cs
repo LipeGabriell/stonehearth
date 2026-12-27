@@ -322,6 +322,7 @@ namespace Hearth.Client
                             E(MagicFx.Gold, T + new Vector3(11f * Mathf.Sin(a), 15f * q, 11f * Mathf.Cos(a)), new Vector3(6f * Mathf.Cos(a), 9f, -6f * Mathf.Sin(a)), 0.72f, R(0.85f, 2.6f));
                         }
                     break;
+                case MagicScene.Phoenix: Blaze(t); break;
                 case MagicScene.Heart:
                     Jet(T + Vector3.up * 16f, t + 0.2f, 0.52f);
                     break;
@@ -386,7 +387,7 @@ namespace Hearth.Client
 
         // ------------------------------------------------------------------ desenhar
 
-        static readonly int[] Accent = { 0xbedc5a, 0xffd687, 0x99e282, 0xff993d, 0xff993d, 0xff993d, 0xff993d, 0xff993d, 0xff993d, 0xff993d, 0xe9b951, 0xf9dc93, 0xc78548, 0xebb556, 0xff993d, 0xff993d, 0x74d4ff, 0x8acbff };
+        static readonly int[] Accent = { 0xbedc5a, 0xffd687, 0x99e282, 0xff993d, 0xff993d, 0xff993d, 0xff993d, 0xff993d, 0xff993d, 0xff993d, 0xe9b951, 0xf9dc93, 0xc78548, 0xebb556, 0xff993d, 0xff993d, 0x74d4ff, 0x8acbff, 0xffc04a };
 
         public void Draw(float t)
         {
@@ -428,6 +429,7 @@ namespace Hearth.Client
                     Seal(new Vector3(0f, 17f, 23f), 11f, P(t, 0.35f, 0.9f, 1.2f, 1.5f), 0xffbc45, t * 2f, Quaternion.Euler(90f, 0f, 0f));
                     break;
                 case MagicScene.Heart: Heart(t); break;
+                case MagicScene.Phoenix: Phoenix(t); break;
                 case MagicScene.Pack:
                     for (int j = -1; j <= 1; j++) Seal(T + new Vector3(19f * j, 0.27f, 0f), 11f, P(t, 1f, 1.41f, 2.25f, 3.18f), 0x7edbff, t + j, Quaternion.identity);
                     Lamp(T + Vector3.up * 5f, 0x5487ff, 1.4f * P(t, 1f, 1.7f, 2.6f, 3.4f), 26f);
@@ -444,6 +446,10 @@ namespace Hearth.Client
 
         /// <summary>A largura do corpo na cena: no Passo de brasa ele se estreita, some e reaparece.</summary>
         public float Wide(float t) => Scene == MagicScene.Step ? 1f - P(t, 0.99f, 1.44f, 2.1f, 2.52f) : 1f;
+
+        /// <summary>A ave do Voo da Fênix, e o chão onde ela se desfaz (na cena).</summary>
+        public PhoenixBird Bird;
+        public Vector3 Rest;
 
         /// <summary>Quando o efeito acaba, no tempo da cena (a regra diz: raízes, pássaros).</summary>
         public float Ends = float.MaxValue;
@@ -776,6 +782,216 @@ namespace Hearth.Client
                     Box(b, Vector3.one * 1.52f * P(t, 0.4f + q, 0.85f + q, 3f + q, 3.55f + q) * Fade, j == 0 ? 0xffbc45 : j == 1 ? 0xff4b16 : 0xfff3a2, 1.75f);
                 }
             Seal(T + Vector3.up * 0.4f, 20f, v, 0xffbc45, 0.9f * t, Quaternion.identity);
+        }
+
+        // ------------------------------------------------------------------ o Voo da Fênix
+
+        /// <summary>A meia largura da faixa e o comprimento dela, em voxels.</summary>
+        const float BandHalf = 20f, BandFrom = 24f, BandTo = 236f;
+
+        Vector3 Ring(Vector3 c, float radius, bool edge = false)
+        {
+            float a = R(0f, 6.28f), r = radius * (edge ? R(0.94f, 1.04f) : Mathf.Sqrt(R(0f, 1f)));
+            return c + new Vector3(r * Mathf.Cos(a), 0f, r * Mathf.Sin(a));
+        }
+
+        /// <summary>Os emissores dela: o selo que junta, a coluna de onde ela sobe, as asas, a faixa que arde e o ouro da volta.</summary>
+        void Blaze(float t)
+        {
+            Vector3 seal = PhoenixBird.Seal, ring = seal + new Vector3(0f, 0.6f, 12f);
+            float v = P(t, 0.6f, 1.3f, 1.75f, 1.9f);
+            for (int n = Rate(0, 150f * v); n > 0; n--)
+            {
+                Vector3 from = Ring(ring, 32f);
+                E(MagicFx.Ember, from, (Pose.Tip - from) * 1.7f + J(3f), 0.55f, R(0.8f, 1.4f)); // as brasas do selo correm para o cajado
+            }
+            if (t is > 1.92f and < 1.94f) for (int j = 0; j < 60; j++) E(MagicFx.Magma, new Vector3(-11.5f, 1f, 9f) + J(3f), J(34f) + new Vector3(0f, R(20f, 60f), 0f), R(0.35f, 0.7f), R(0.7f, 1.4f));
+            float q = P(t, 2f, 2.2f, 2.95f, 3.25f);
+            for (int n = Rate(1, 260f * q); n > 0; n--)
+            {
+                Vector3 p = Ring(seal, 10f), off = p - seal;
+                E(MagicFx.Flame, p, new Vector3(-off.z * 2.6f, R(40f, 86f), off.x * 2.6f), R(0.45f, 0.75f), R(2.6f, 5f));
+            }
+            for (int n = Rate(2, 110f * q); n > 0; n--) E(MagicFx.Ember, Ring(seal, 10f), J(9f) + new Vector3(0f, R(30f, 70f), 0f), R(0.8f, 1.5f), R(0.7f, 1.3f), extra: true);
+            if (t > PhoenixBird.Opens && t < PhoenixBird.Opens + 0.02f)
+                for (int j = 0; j < 160; j++) { Vector3 d = J(1f).normalized; E(MagicFx.Magma, Bird.Centre(t) + d * 8f, d * R(24f, 98f) + Vector3.up * 14f, R(0.5f, 0.9f), R(1f, 2f)); }
+            if (Bird == null) return;
+            float gold = PhoenixBird.Gold(t), alive = S(t, 2.9f, 3.2f) * (1f - S(t, PhoenixBird.Fades - 0.1f, PhoenixBird.Fades + 0.8f));
+            for (int n = Rate(3, 380f * alive * (1f - 0.5f * gold)); n > 0; n--)
+            {
+                int side = _random.Next(2) * 2 - 1;
+                float along = R(0f, 0.8f), back = R(0f, 1f / 60f);
+                Vector3 p = Bird.Tip(t - back, side, along), way = (p - Bird.Tip(t - back - 0.02f, side, along)) / 0.02f;
+                E(MagicFx.Flame, p + J(1f), way * 0.16f + J(5f), R(0.28f, 0.5f), R(1.5f, 3.1f));
+            }
+            for (int n = Rate(4, 190f * alive * gold + 60f * alive * (1f - gold)); n > 0; n--)
+                E(gold > 0.3f ? MagicFx.Gold : MagicFx.Ember, Bird.Tip(t, _random.Next(2) * 2 - 1, R(0f, 0.9f)) + J(1f), J(5f) + new Vector3(0f, -4f, 0f), R(0.9f, 1.6f), R(0.6f, 1.2f), extra: true);
+            // O rasante: a cortina que cai das asas e a poeira que abre para os lados.
+            if (t > 4.75f && t < 5.5f)
+                for (int j = 0; j < 7; j++) E(MagicFx.Flame, Bird.Tip(t - R(0f, 1f / 60f), _random.Next(2) * 2 - 1, R(0.35f, 1f)), new Vector3(R(-6f, 6f), -R(40f, 95f), R(30f, 70f)), R(0.3f, 0.5f), R(2f, 3.6f));
+            // A faixa que ela deixou ardendo.
+            float burn = Reach(t) * (1f - S(t, 6.7f, 8.9f)) * (t < 5.7f ? 1.6f : 1f);
+            for (int n = Rate(5, 330f * burn); n > 0; n--)
+                E(MagicFx.Flame, OnBand(R(BandFrom, Mathf.Lerp(BandFrom, BandTo, Reach(t)))), new Vector3(R(-3f, 3f), R(12f, 32f), R(-1f, 7f)), R(0.4f, 0.75f), R(2.4f, 4.4f));
+            for (int n = Rate(6, 60f * burn); n > 0; n--) E(MagicFx.Smoke, OnBand(R(BandFrom, BandTo)) + Vector3.up * 12f, new Vector3(5f, R(10f, 20f), 0f), R(0.8f, 1.4f), R(2f, 3.4f), extra: true);
+        }
+
+        /// <summary>Quanto da faixa ela já cruzou.</summary>
+        float Reach(float t) => Bird == null ? 0f : Mathf.Clamp01((Bird.Centre(Mathf.Min(t, PhoenixBird.Turns)).z - BandFrom) / (BandTo - BandFrom)) * (t > 4.4f ? 1f : 0f);
+
+        /// <summary>Um lugar da faixa, no chão que há nela (as células vêm em ordem, de quem lança para longe).</summary>
+        Vector3 OnBand(float z)
+        {
+            float y = 0f;
+            if (Cells.Count > 0) y = Cells[Mathf.Clamp((int)(z / 10f), 0, Cells.Count - 1)].y;
+            return new Vector3(R(-BandHalf, BandHalf) * 0.8f, y + R(0.3f, 2f), z);
+        }
+
+        /// <summary>Uma chama em degraus: larga e clara embaixo, fina e vermelha na ponta.</summary>
+        void Tongue(Vector3 p, float h, float wide, float phase)
+        {
+            if (h < 0.4f) return;
+            float y = 0f;
+            for (int j = 0; j < 4; j++)
+            {
+                float part = h * (j == 0 ? 0.36f : j == 1 ? 0.28f : j == 2 ? 0.22f : 0.14f), w = wide * (j == 0 ? 1f : j == 1 ? 0.76f : j == 2 ? 0.5f : 0.28f);
+                Box(p + new Vector3(Mathf.Sin(phase + j * 0.9f) * wide * 0.17f * j, y + part * 0.5f, Mathf.Cos(phase * 1.3f + j * 0.7f) * wide * 0.17f * j), new Vector3(w, part, w), j == 0 ? 0xffe07a : j == 1 ? 0xffb52e : j == 2 ? 0xff7a1e : 0xe2421a, 1.6f - 0.1f * j);
+                y += part;
+            }
+        }
+
+        void Phoenix(float t)
+        {
+            Vector3 seal = PhoenixBird.Seal;
+            Emblem(t);
+            float channel = P(t, 0.5f, 1.7f, 1.95f, 2.5f) * Fade;
+            if (channel > 0.05f)
+                for (int j = 0; j < 26; j++)
+                {
+                    float y = j / 12.5f - 1f, r = Mathf.Sqrt(Mathf.Max(0f, 1f - y * y)), a = j * 2.4f + t * 7f;
+                    Box(Pose.Tip + Vector3.up + new Vector3(r * Mathf.Cos(a), y, r * Mathf.Sin(a)) * 3.4f * channel, 2.1f * channel, j % 3 != 0 ? 0xff8a1e : 0xffe07a, 1.75f, Quaternion.Euler(0f, j * 31f, t * 90f));
+                }
+            Lamp(seal + new Vector3(0f, 7f, 12f), 0xff6a1e, 0.9f * S(t, 0.7f, 1.7f) * (1f - S(t, 3.6f, 4.5f)) + 2f * P(t, 2f, 2.3f, 3f, 3.5f), 70f);
+            Wave(new Vector3(-12.5f, 0.8f, 9f), (t - 1.92f) / 0.55f, 30f, 0xffd66a, 1.2f);
+            Wave(seal + Vector3.up * 0.9f, (t - PhoenixBird.Opens) / 0.8f, 62f, 0xffcf5e, 2f);
+            Wave(seal + Vector3.up * 0.9f, (t - PhoenixBird.Opens - 0.1f) / 0.8f, 46f, 0xff7a22, 1.6f);
+            float q = P(t, 2.02f, 2.3f, 2.9f, 3.2f) * Fade;
+            if (q > 0.02f)
+                for (int j = 0; j < 30; j++)
+                {
+                    float a = j * 2.4f + t * 5.5f, r = 4f + 8f * Mathf.Repeat(j * 0.618f, 1f);
+                    Tongue(seal + new Vector3(r * Mathf.Cos(a), 0.5f, r * Mathf.Sin(a)), q * (18f + 30f * Mathf.Repeat(j * 0.37f, 1f) + 6f * Mathf.Sin(t * 13f + j * 1.7f)) * (1.25f - r / 15f), 3.6f, t * 9f + j);
+                }
+            if (Bird == null || Fade < 0.99f) return;
+            Bird.Draw(_frame, t);
+            Vector3 at = Bird.Centre(t);
+            float shine = S(t, 2.2f, 3f) * (1f - S(t, PhoenixBird.Fades + 0.3f, PhoenixBird.Fades + 1.3f));
+            Lamp(at - Vector3.up * 4f, PhoenixBird.Gold(t) < 0.5f ? 0xffb050 : 0xffcf74, shine * (1.5f + 2.6f * Bell(t, PhoenixBird.Opens + 0.05f, 0.14f) + 0.5f * P(t, 4.6f, 4.9f, 5.4f, 5.8f) + 0.9f * Bell(t, PhoenixBird.Fades, 0.3f)), 118f);
+            // A faixa: o chão marcado, as labaredas e o clarão.
+            float reach = Reach(t);
+            if (reach > 0f && t < 9.4f)
+                for (int j = 0; j < 53; j++)
+                {
+                    float z = BandFrom + 4f * j, h = t - Bird.Reaches(z) - 0.04f;
+                    if (h <= 0f) break;
+                    float ground = Cells.Count > 0 ? Cells[Mathf.Clamp((int)(z / 10f), 0, Cells.Count - 1)].y : 0f, come = S(h, 0f, 0.18f);
+                    for (int i = -4; i <= 4; i++)
+                    {
+                        float b = Mathf.Repeat(Mathf.Sin(j * 12.9f + i * 78.2f) * 43.7f, 1f), c = Mathf.Repeat(b * 91.3f, 1f);
+                        if (Mathf.Abs(i) > 2.6f + 1.6f * b) continue;
+                        float ember = (1f - S(h, 1.6f + 1.2f * c, 3.2f + 1.4f * c)) * (0.6f + 0.4f * Mathf.Sin(t * (3f + 4f * b) + j * 2f + i));
+                        if (ember > 0.05f) Box(new Vector3(i * 4.6f + (b - 0.5f) * 1.4f, ground + 0.45f, z), new Vector3(1.2f + 2.2f * c, 0.7f, 3.6f * come), b < 0.5f ? 0xff5a18 : 0xff8a22, 1.75f * ember);
+                    }
+                    if (j % 3 != 0) continue;
+                    float e = S(h, 0f, 0.1f) * (1f - S(h, 1.5f, 3.3f)) * (1f + 1.3f * Bell(h, 0.14f, 0.14f));
+                    for (int i = 0; i < 4; i++)
+                        Tongue(new Vector3((i - 1.5f) * 8f + Mathf.Sin(j * 3f + i) * 2.5f, ground + 0.4f, z + Mathf.Sin(i * 4f + j) * 3f), e * (6.5f + 3.2f * Mathf.Sin(t * 10f + j * 1.3f + i * 2f) + 1.8f * Mathf.Cos(t * 14.3f + i * 5f + j)), 3.2f, t * 8f + i + j);
+                }
+            for (int i = 0; i < 3; i++)
+            {
+                float z = BandFrom + 40f + 70f * i, h = t - Bird.Reaches(z);
+                Lamp(new Vector3(0f, 9f, z), 0xff7426, S(h, 0f, 0.08f) * (1f - S(h, 1.6f, 3.8f)) * (1.1f + 0.14f * Mathf.Sin(t * 13f + z)) + 1.2f * Bell(h, 0.12f, 0.12f), 60f);
+            }
+            // O coração, que apaga num sopro.
+            float heart = P(t, PhoenixBird.Fades + 0.5f, PhoenixBird.Fades + 1.05f, PhoenixBird.Fades + 1.2f, PhoenixBird.Fades + 1.3f);
+            if (heart > 0.02f)
+                for (int j = 0; j < 14; j++)
+                {
+                    float a = j * 2.4f + t * 9f, y = j / 6.5f - 1f, r = Mathf.Sqrt(Mathf.Max(0f, 1f - y * y));
+                    Box(at + new Vector3(r * Mathf.Cos(a), y, r * Mathf.Sin(a)) * 4.2f * heart, 2.4f * heart, j % 2 != 0 ? 0xfff6c8 : 0xffd66a, 2f, Quaternion.Euler(j * 40f, t * 200f, 0f));
+                }
+        }
+
+        void Wave(Vector3 c, float q, float radius, int rgb, float wide)
+        {
+            if (q > 0f && q < 1f && Fade > 0.5f) Curve(c, radius * (1f - Mathf.Pow(1f - q, 3f)), rgb, wide * (1f - q), 2.1f, Quaternion.identity, 56);
+        }
+
+        /// <summary>O selo dela: três anéis, dezesseis runas e a ave de asas abertas, desenhados no chão pelo fogo.</summary>
+        void Emblem(float t)
+        {
+            float k = S(t, 0.5f, 1.7f), leave = (1f - S(t, 3.9f, 4.7f)) * Fade;
+            if (k <= 0f || leave <= 0.02f) return;
+            Vector3 c = PhoenixBird.Seal + new Vector3(0f, 0.55f, 12f);
+            float g = (1.5f + S(t, 1.85f, 2.05f) + 0.35f * Mathf.Sin(t * 9f)) * leave + 0.3f, w = 0.95f * leave;
+            int rgb = t < 1.92f ? 0xff9a2e : 0xffc04a;
+            Curve(c, 34f, rgb, w, g, Quaternion.identity, 72, k, -Mathf.PI * 0.5f);
+            Curve(c, 30.6f, rgb, w * 0.6f, g, Quaternion.identity, 72, Sat(k * 1.15f - 0.1f), Mathf.PI * 0.5f);
+            Curve(c, 17f, rgb, w * 0.6f, g, Quaternion.identity, 72, Sat(k * 1.5f - 0.5f));
+            for (int j = 0; j < 16; j++)
+            {
+                float q = Sat(k * 2.2f - 0.9f - j * 0.05f), a = j * Mathf.PI / 8f + 0.12f * t;
+                if (q <= 0f) continue;
+                Vector3 v = new Vector3(Mathf.Cos(a), 0f, Mathf.Sin(a)), b = new Vector3(-Mathf.Sin(a), 0f, Mathf.Cos(a)), p = c + v * 25.6f;
+                Rod(p - v * 3f * q, p + v * 3f * q, w * 0.8f, rgb, g);
+                if (j % 2 != 0)
+                {
+                    Rod(p, p + b * 2.4f * q + v * 2f * q, w * 0.7f, rgb, g);
+                    Rod(p - v * 1.5f, p - b * 2.2f * q - v * 2.8f * q, w * 0.7f, rgb, g);
+                }
+                else
+                {
+                    Rod(p + v * 3f * q - b * 1.8f * q, p + v * 3f * q + b * 1.8f * q, w * 0.7f, rgb, g);
+                    Rod(p - b * 1.6f * q, p + b * 1.6f * q, w * 0.6f, rgb, g);
+                }
+            }
+            float draw = Sat(k * 2f - 1f);
+            if (draw <= 0f) return;
+            for (int line = 0; line < Bird2D.Length; line++)
+                for (int i = 0; i + 1 < Bird2D[line].Length; i++)
+                {
+                    Vector2 a = Bird2D[line][i], b = Vector2.Lerp(a, Bird2D[line][i + 1], draw);
+                    Rod(c + new Vector3(a.x, 0f, -12f - a.y), c + new Vector3(b.x, 0f, -12f - b.y), w * 0.95f, 0xffd66a, g + 0.3f);
+                }
+        }
+
+        static readonly Vector2[][] Bird2D =
+        {
+            new[] { new Vector2(0, -9), new Vector2(3, -3), new Vector2(9, -7), new Vector2(14, -3), new Vector2(9, 1), new Vector2(3, 2) },
+            new[] { new Vector2(0, -9), new Vector2(-3, -3), new Vector2(-9, -7), new Vector2(-14, -3), new Vector2(-9, 1), new Vector2(-3, 2) },
+            new[] { new Vector2(3, 2), new Vector2(4, 9), new Vector2(0, 13), new Vector2(-4, 9), new Vector2(-3, 2) },
+        };
+
+        /// <summary>A cura dela no chão (cena própria, com o círculo na origem): a cinza dourada que desce, os anéis e as hastes.</summary>
+        public void Mend(float age, float left, float radius)
+        {
+            Wave(Vector3.up * 0.7f, age / 0.7f, radius, 0xffe07a, 1.5f);
+            Wave(Vector3.up * 0.9f, (age - 0.18f) / 0.7f, radius * 0.7f, 0xfff3b8, 1.1f);
+            float v = S(age, 0f, 0.4f) * S(left, 0f, 0.8f);
+            Curve(Vector3.up * 0.5f, radius, 0xffc247, 0.6f * v, 1.7f, Quaternion.identity, 60);
+            for (int i = 0; i < 18; i++)
+            {
+                float a = i * Mathf.PI / 9f + age * 0.7f, h = v * (11f + 5f * Mathf.Sin(age * 5f + i * 2.1f));
+                Box(new Vector3(radius * Mathf.Cos(a), h * 0.5f, radius * Mathf.Sin(a)), new Vector3(0.9f, h, 0.9f), i % 2 != 0 ? 0xffe58c : 0xffc247, 1.5f);
+            }
+            Lamp(Vector3.up * 14f, 0xffd067, 1.5f * v, 52f);
+        }
+
+        public void MendDust(float age, float left, float radius)
+        {
+            if (left < 0.5f) return;
+            for (int n = Rate(7, 55f); n > 0; n--) E(MagicFx.Gold, Ring(Vector3.up, radius * 0.95f), J(2f) + new Vector3(0f, R(12f, 30f), 0f), R(0.8f, 1.4f), R(0.7f, 1.3f));
+            if (age < 1.4f) for (int n = Rate(8, 120f); n > 0; n--) E(MagicFx.Gold, Ring(Vector3.up * 46f, radius * 0.7f), J(3f) + new Vector3(0f, -R(26f, 40f), 0f), 1.3f, R(0.8f, 1.3f));
         }
 
         /// <summary>A forja que segue acesa (cena própria, com ela na origem): o selo baixo e as labaredas.</summary>

@@ -38,7 +38,7 @@ namespace Hearth.Village
     }
 
     /// <summary>Os poderes do Mago, cada um uma ordem. A Bola é a lança de antes (EXTRA-13).</summary>
-    public enum MagePower : byte { Ball, Wall, Cool, Call, Calm, Lance, Step, Aegis, Heart }
+    public enum MagePower : byte { Ball, Wall, Cool, Call, Calm, Lance, Step, Aegis, Heart, Phoenix }
 
     /// <summary>
     /// H4-6, as ordens físicas do vulcão: entrar no ninho e tirar uma peça do tesouro; levar um
@@ -217,7 +217,7 @@ namespace Hearth.Village
             float reach = Spells.Def(spell).Reach;
             if (task.Step == 0)
             {
-                if (power != MagePower.Calm && power != MagePower.Step && math.distance(em.GetComponentData<VillagerBody>(v).Position, (float3)task.Target) > reach
+                if (power != MagePower.Calm && power != MagePower.Step && power != MagePower.Phoenix && math.distance(em.GetComponentData<VillagerBody>(v).Position, (float3)task.Target) > reach
                     && (!Nav.TryStandNear(ref _w, task.Target.xz, task.Target.y, 6, out int3 spot) || !StartWalk(v, spot)))
                 { Fail(v, task.Target, "sem caminho até o alvo"); return; }
                 Next(v, ref task, 1);

@@ -18,6 +18,10 @@ namespace Hearth.Voxels.Tests
         const int Floor = DragonTests.Floor;
         const float Dt = 0.25f;
 
+        static uint s_held;
+        [OneTimeSetUp] public void Open() { s_held = Spells.Held; Spells.Held = 0; }
+        [OneTimeTearDown] public void Close() => Spells.Held = s_held;
+
         static Entity Mage(Lair lair, int3 at, int xp, float brasa = MageRules.MaxBrasa)
         {
             Entity v = lair.Villager(at);
@@ -107,7 +111,7 @@ namespace Hearth.Voxels.Tests
             };
             Spell[][] mage =
             {
-                new[] { Spell.Fireball }, new[] { Spell.FireLance, Spell.EmberStep }, new[] { Spell.FireWall, Spell.AshAegis }, new[] { Spell.CoolLava, Spell.ForgeHeart }, new[] { Spell.CallLava },
+                new[] { Spell.Fireball }, new[] { Spell.FireLance, Spell.EmberStep }, new[] { Spell.FireWall, Spell.AshAegis }, new[] { Spell.CoolLava, Spell.ForgeHeart }, new[] { Spell.CallLava, Spell.Phoenix },
             };
             Entity d = Druid(lair, new int3(20, Floor, 20), 0), m = Mage(lair, new int3(24, Floor, 20), 0);
             Assert.AreEqual(0, Xp(em, d), "quem termina o rito é Aprendiz");
@@ -612,6 +616,47 @@ namespace Hearth.Voxels.Tests
             Assert.GreaterOrEqual(em.GetComponentData<VillagerNeeds>(friend).Health, was - 0.05f, "aliado não leva raio");
         }
 
+        // ------------------------------------------------------------------ lote 4 · o Voo da Fênix
+
+        /// <summary>Aceite 8: fere só inimigo, na faixa de 24 por 4; cura só a vila, onde o jogador escolheu.</summary>
+        [Test]
+        public void ThePhoenix_BurnsTheLine_AndHealsTheVillage_WhereSheRests()
+        {
+            using var lair = new Lair("Fênix");
+            lair.Dragon.Enabled = false;
+            EntityManager em = lair.Em;
+            var at = new int3(18, Floor, 24);
+            Entity m = Mage(lair, at, TradeLevels.MasterAt);
+            foreach (Spell s in new[] { Spell.Fireball, Spell.FireLance, Spell.EmberStep, Spell.AshAegis }) Spells.SetMode(em, m, s, SpellMode.Off);
+            Entity near = Orc(em, new int3(24, Floor, 25), 500f), far = Orc(em, new int3(41, Floor, 23), 500f), side = Orc(em, new int3(30, Floor, 28), 500f), beyond = Orc(em, new int3(46, Floor, 24), 500f);
+            Entity inLine = lair.Villager(new int3(28, Floor, 24)), resting = lair.Villager(new int3(22, Floor, 29));
+            void Health(Entity v, float h) { VillagerNeeds n = em.GetComponentData<VillagerNeeds>(v); n.Health = h; em.SetComponentData(v, n); }
+            float Of(Entity v) => em.GetComponentData<VillagerNeeds>(v).Health;
+            Hold(lair, m, at);
+            Assert.IsTrue(FireSpells.BestPhoenix(em, VillagerBody.Centre(at), out _, out _, out _) == false, "sozinha, só com quatro");
+            FireSpells.SetRest(em, m, new int3(22, Floor, 29));
+            Assert.IsTrue(FireMages.Order(em, m, MagePower.Phoenix, new int3(30, Floor, 24), Entity.Null, out string why), why);
+            Health(inLine, 0.5f);
+            Assert.IsTrue(Until(lair, m, () => X(em, near).Health < 500f, 60));
+            Assert.Greater(Of(inLine), 0.45f, "aliado na faixa não se queima");
+            Hold(lair, inLine, new int3(28, Floor, 24));
+            Health(inLine, 0.5f);
+            Assert.AreEqual(488f, X(em, near).Health, 0.6f, "peso 2");
+            Assert.AreEqual(488f, X(em, far).Health, 0.6f);
+            Assert.AreEqual(500f, X(em, side).Health, 1e-3f, "fora da faixa");
+            Assert.AreEqual(500f, X(em, beyond).Health, 1e-3f, "além de 24");
+            for (int i = 0; i < 60; i++)
+            {
+                Hold(lair, resting, new int3(22, Floor, 29));
+                Hold(lair, inLine, new int3(28, Floor, 24));
+                if (i < 18) Health(resting, 0.4f);
+                lair.Tick();
+            }
+            Assert.AreEqual(488f - SpellTargets.Power * FireSpells.PhoenixBurn * FireSpells.PhoenixBurnSeconds, X(em, near).Health, 0.6f, "e queima por 4 segundos");
+            Assert.That(Of(resting), Is.InRange(0.66f, 0.74f), "30% em 6 segundos");
+            Assert.Less(Of(inLine), 0.56f, "longe de onde ela se desfaz, nada");
+        }
+
         [Test]
         public void SaveAndLoad_KeepTheThornsAndTheOakSkin()
         {
@@ -755,6 +800,7 @@ namespace Hearth.Voxels.Tests
             using var lair = new Lair("Sai");
             lair.Dragon.Enabled = false;
             EntityManager em = lair.Em;
+            em.AddComponentData(Colony.Ensure(em), new ColonyBanner { Cell = new int3(17, Floor, 30) }); // sem ela a fauna não anda
             var fauna = lair.World.CreateSystemManaged<WildFaunaSystem>();
             var at = new int3(24, Floor, 24);
             Entity d = Druid(lair, at, 0);

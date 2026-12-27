@@ -132,7 +132,7 @@ namespace Hearth.Village
             return em.HasBuffer<ThornCell>(colony) ? em.GetBuffer<ThornCell>(colony) : em.AddBuffer<ThornCell>(colony);
         }
 
-        static void Bind(EntityManager em, in SpellBind bind)
+        public static void Bind(EntityManager em, in SpellBind bind)
         {
             Entity colony = Colony.Ensure(em);
             DynamicBuffer<SpellBind> all = em.HasBuffer<SpellBind>(colony) ? em.GetBuffer<SpellBind>(colony) : em.AddBuffer<SpellBind>(colony);
@@ -149,6 +149,7 @@ namespace Hearth.Village
             Thorns(em).Clear();
             using (var q = em.CreateEntityQuery(typeof(SpiritWolf))) em.DestroyEntity(q);
             using (var q = em.CreateEntityQuery(typeof(StormCloud))) em.DestroyEntity(q);
+            using (var q = em.CreateEntityQuery(typeof(PhoenixHeal))) em.DestroyEntity(q);
         }
 
         /// <summary>Cercado pela Revoada: não acerta ninguém.</summary>
@@ -237,7 +238,7 @@ namespace Hearth.Village
     {
         readonly List<SpellTarget> _near = new List<SpellTarget>();
 
-        EntityQuery _skins, _shields, _hearts, _wolves, _clouds;
+        EntityQuery _skins, _shields, _hearts, _wolves, _clouds, _heals;
 
         protected override void OnCreate()
         {
@@ -246,6 +247,7 @@ namespace Hearth.Village
             _hearts = GetEntityQuery(ComponentType.ReadOnly<ForgeHeart>());
             _wolves = GetEntityQuery(ComponentType.ReadOnly<SpiritWolf>());
             _clouds = GetEntityQuery(ComponentType.ReadOnly<StormCloud>());
+            _heals = GetEntityQuery(ComponentType.ReadOnly<PhoenixHeal>());
             RequireForUpdate<WorldTime>();
         }
 
@@ -260,6 +262,7 @@ namespace Hearth.Village
             Thorns(em, colony, dt, now);
             if (!_wolves.IsEmpty) WildSpells.Prowl(em, _wolves, dt, now);
             if (!_clouds.IsEmpty) WildSpells.Rain(em, _clouds, now);
+            if (!_heals.IsEmpty) FireSpells.Heal(em, _heals, dt, now);
             if (!_skins.IsEmpty)
             {
                 using var skins = _skins.ToEntityArray(Allocator.Temp);
@@ -354,6 +357,8 @@ namespace Hearth.Village
         [System.Serializable] public class CloudDto { public UnityEngine.Vector3 centre, mark; public double until, next, falls; public uint seed; public int bolt, by; }
         public List<WolfDto> wolves = new List<WolfDto>();
         public List<CloudDto> clouds = new List<CloudDto>();
+        [System.Serializable] public class HealDto { public UnityEngine.Vector3 at; public double starts, until; }
+        public List<HealDto> heals = new List<HealDto>();
 
         public static SpellFieldSave Capture(EntityManager em)
         {
@@ -384,6 +389,9 @@ namespace Hearth.Village
             using var q5 = em.CreateEntityQuery(typeof(StormCloud));
             using var clouds = q5.ToComponentDataArray<StormCloud>(Allocator.Temp);
             foreach (StormCloud c in clouds) save.clouds.Add(new CloudDto { centre = c.Centre, mark = c.Mark, until = c.Until, next = c.Next, falls = c.Falls, seed = c.Seed, bolt = c.Bolt, by = Id(c.By) });
+            using var q6 = em.CreateEntityQuery(typeof(PhoenixHeal));
+            using var heals = q6.ToComponentDataArray<PhoenixHeal>(Allocator.Temp);
+            foreach (PhoenixHeal h in heals) save.heals.Add(new HealDto { at = h.At, starts = h.Starts, until = h.Until });
             return save;
         }
 
@@ -411,6 +419,7 @@ namespace Hearth.Village
             }
             foreach (CloudDto c in save.clouds)
                 em.SetComponentData(em.CreateEntity(typeof(StormCloud)), new StormCloud { Centre = c.centre, Mark = c.mark, Until = c.until, Next = c.next, Falls = c.falls, Seed = c.seed, Bolt = c.bolt, By = ColonyLog.Find(em, c.by), StruckAt = -1e9 });
+            foreach (HealDto h in save.heals) em.SetComponentData(em.CreateEntity(typeof(PhoenixHeal)), new PhoenixHeal { At = h.at, Starts = h.starts, Until = h.until });
             foreach (HeartDto h in save.hearts)
             {
                 Entity f = MechanicsApi.PartAt(em, new int3(h.x, h.y, h.z));

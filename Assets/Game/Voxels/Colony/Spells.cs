@@ -15,7 +15,7 @@ namespace Hearth.Village
         Grow = 1, Calm = 2, WolfForm = 3, DeerForm = 4, OwlForm = 5, HealLand = 6, BearForm = 7,
         Fireball = 8, FireWall = 9, CoolLava = 10, CallLava = 11, CalmDragon = 12,
         FireLance = 13, EmberStep = 14, Roots = 15, OakSkin = 16, Thorns = 17, Flock = 18,
-        AshAegis = 19, ForgeHeart = 20, SpiritPack = 21, Tempest = 22,
+        AshAegis = 19, ForgeHeart = 20, SpiritPack = 21, Tempest = 22, Phoenix = 23,
     }
 
     /// <summary>Como uma magia sai: por ordem do jogador, sozinha, ou de jeito nenhum.</summary>
@@ -148,12 +148,13 @@ namespace Hearth.Village
             new SpellDef(Spell.AshAegis, Profession.FireMage, TradeLevels.Experienced, "Égide de cinzas", FireSpells.AegisCost, FireSpells.AegisPrep, FireSpells.AegisReach, FireSpells.AegisRecharge, SpellMode.Auto, screen: true),
             new SpellDef(Spell.ForgeHeart, Profession.FireMage, TradeLevels.Specialist, "Coração da forja", FireSpells.HeartCost, FireSpells.HeartPrep, FireSpells.HeartReach, WorldTime.DayLength),
             new SpellDef(Spell.CoolLava, Profession.FireMage, TradeLevels.Specialist, "Esfriar a lava", MageRules.CoolCost, 4f, MageRules.CoolReach),
+            new SpellDef(Spell.Phoenix, Profession.FireMage, TradeLevels.Master, "Voo da Fênix", FireSpells.PhoenixCost, FireSpells.PhoenixPrep, FireSpells.PhoenixReach, FireSpells.PhoenixDays * WorldTime.DayLength, fire: true),
             new SpellDef(Spell.CallLava, Profession.FireMage, TradeLevels.Master, "Chamar a lava", MageRules.CallCost, 5f, MageRules.CallReach, fire: true),
             new SpellDef(Spell.CalmDragon, Profession.FireMage, TradeLevels.Master, "Acalmar o dragão", MageRules.CalmCost, 8f, VolcanoRules.NestRadius, MageRules.CalmEveryDays * WorldTime.DayLength, special: true),
         };
 
         /// <summary>O maior número de magia em uso.</summary>
-        public const Spell Last = Spell.Tempest;
+        public const Spell Last = Spell.Phoenix;
 
         static readonly SpellDef[] s_byNumber = ByNumber();
 
@@ -194,6 +195,7 @@ namespace Hearth.Village
             MagePower.Step => Spell.EmberStep,
             MagePower.Aegis => Spell.AshAegis,
             MagePower.Heart => Spell.ForgeHeart,
+            MagePower.Phoenix => Spell.Phoenix,
             _ => Spell.CalmDragon,
         };
 
@@ -225,6 +227,7 @@ namespace Hearth.Village
             Spell.EmberStep => MagePower.Step,
             Spell.AshAegis => MagePower.Aegis,
             Spell.ForgeHeart => MagePower.Heart,
+            Spell.Phoenix => MagePower.Phoenix,
             _ => MagePower.Calm,
         };
 
@@ -264,7 +267,15 @@ namespace Hearth.Village
 
         public static bool Lived(EntityManager em, Entity v, Spell s) => !Def(s).Special || Book(em, v).SawNest;
 
-        public static bool Knows(EntityManager em, Entity v, Spell s) => Reached(em, v, s) && Lived(em, v, s);
+        /// <summary>A chave das que ainda não passaram na validação: um bit por magia. Fechada, ela não aparece na ficha,
+        /// não sai sozinha e não aceita ordem. Abrir é tirar daqui.</summary>
+        public static uint Held = Bit(Spell.FireLance) | Bit(Spell.EmberStep) | Bit(Spell.Roots) | Bit(Spell.Flock) | Bit(Spell.OakSkin) | Bit(Spell.Thorns)
+            | Bit(Spell.AshAegis) | Bit(Spell.ForgeHeart) | Bit(Spell.SpiritPack) | Bit(Spell.Tempest) | Bit(Spell.Phoenix);
+
+        static uint Bit(Spell s) => 1u << (int)s;
+        public static bool IsHeld(Spell s) => (Held & Bit(s)) != 0;
+
+        public static bool Knows(EntityManager em, Entity v, Spell s) => !IsHeld(s) && Reached(em, v, s) && Lived(em, v, s);
 
         // ------------------------------------------------------------------ energia e recarga
 
@@ -313,6 +324,7 @@ namespace Hearth.Village
         public static string Cannot(EntityManager em, Entity v, Spell s, double now)
         {
             ref readonly SpellDef d = ref Def(s);
+            if (IsHeld(s)) return "ainda não dá para usar";
             if (Mode(em, v, s) == SpellMode.Off) return "está desativada na ficha";
             if (!Reached(em, v, s)) return $"pede {TradeLevels.Name(d.Level)}";
             if (!Lived(em, v, s)) return "ainda não viu o dragão no ninho";
@@ -418,6 +430,9 @@ namespace Hearth.Village
                     return;
                 case Spell.FireLance:
                     FireSpells.LanceCells(em, from, target, into);
+                    return;
+                case Spell.Phoenix:
+                    FireSpells.FlightCells(from, target, into);
                     return;
                 case Spell.CallLava:
                     if (!Lava.TryState(em, out LavaState lava)) return;

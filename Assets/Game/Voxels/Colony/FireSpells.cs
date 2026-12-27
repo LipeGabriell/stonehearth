@@ -26,6 +26,19 @@ namespace Hearth.Village
         public bool Paid;
     }
 
+    /// <summary>Onde a Fênix deste Mago vai se desfazer e curar (o jogador escolhe junto com a linha).</summary>
+    public struct PhoenixRest : IComponentData
+    {
+        public int3 Cell;
+    }
+
+    /// <summary>A cura que a Fênix deixa onde se desfaz: de Starts a Until, no relógio do jogo.</summary>
+    public struct PhoenixHeal : IComponentData
+    {
+        public float3 At;
+        public double Starts, Until;
+    }
+
     /// <summary>EXTRA-13: as magias do Mago que não existiam.</summary>
     public static class FireSpells
     {
@@ -80,6 +93,138 @@ namespace Hearth.Village
                 return true;
             }
             return false;
+        }
+
+        // ------------------------------------------------------------------ Voo da Fênix
+
+        public const float PhoenixCost = 60f, PhoenixPrep = 4f, PhoenixReach = 24f, PhoenixDays = 3f, PhoenixHalf = 2f, PhoenixWeight = 2f;
+        public const float PhoenixBurn = 0.2f, PhoenixBurnSeconds = 4f, PhoenixHealShare = 0.3f, PhoenixHealSeconds = 6f, PhoenixHealRadius = 4f;
+        /// <summary>Do rasante até ela se desfazer, em segundos na tela.</summary>
+        public const float PhoenixHealAfter = 4.75f;
+        public const int PhoenixEnemies = 4;
+        const int MostIgnited = 40;
+
+        /// <summary>Os inimigos na faixa de 24 por 4 que ela queima.</summary>
+        public static void InTheFlight(EntityManager em, float3 from, int3 target, List<SpellTarget> into)
+        {
+            float2 way = math.normalizesafe(((float3)target).xz + 0.5f - from.xz, new float2(0f, 1f));
+            SpellTargets.Near(em, from, PhoenixReach + 1f, into);
+            into.RemoveAll(t =>
+            {
+                float2 to = t.At.xz - from.xz;
+                float along = math.dot(to, way), off = math.abs(to.x * way.y - to.y * way.x);
+                return along < 0f || along > PhoenixReach + t.Radius || off > PhoenixHalf + t.Radius;
+            });
+        }
+
+        /// <summary>As células da faixa, rente ao chão de quem lança.</summary>
+        public static void FlightCells(float3 from, int3 target, List<int3> into)
+        {
+            float2 way = math.normalizesafe(((float3)target).xz + 0.5f - from.xz, new float2(0f, 1f)), side = new float2(way.y, -way.x);
+            int y = (int)math.floor(from.y + 0.05f);
+            for (float along = 1.5f; along <= PhoenixReach; along += 0.75f)
+                for (float off = -PhoenixHalf + 0.25f; off <= PhoenixHalf; off += 0.75f)
+                {
+                    float2 p = from.xz + way * along + side * off;
+                    var c = new int3((int)math.floor(p.x), y, (int)math.floor(p.y));
+                    if (!into.Contains(c)) into.Add(c);
+                }
+        }
+
+        public static int3 RestOf(EntityManager em, Entity mage) =>
+            em.HasComponent<PhoenixRest>(mage) ? em.GetComponentData<PhoenixRest>(mage).Cell : em.GetComponentData<VillagerBody>(mage).Feet;
+
+        public static void SetRest(EntityManager em, Entity mage, int3 cell)
+        {
+            if (em.HasComponent<PhoenixRest>(mage)) em.SetComponentData(mage, new PhoenixRest { Cell = cell });
+            else em.AddComponentData(mage, new PhoenixRest { Cell = cell });
+        }
+
+        public static string PhoenixNoTarget(EntityManager em, Entity mage, float3 from, int3 target)
+        {
+            if (math.distance(VillagerBody.Centre(RestOf(em, mage)), from) > PhoenixReach + PhoenixHealRadius) return "o lugar da cura está longe demais";
+            InTheFlight(em, from, target, s_near);
+            return s_near.Count > 0 || Hurt(em, VillagerBody.Centre(RestOf(em, mage)), PhoenixHealRadius, out _, out _) ? null : "ninguém nessa linha";
+        }
+
+        public static void Phoenix(EntityManager em, Entity mage, float3 from, int3 target, double now)
+        {
+            double rate = CombatClock.Rate(em);
+            InTheFlight(em, from, target, s_near);
+            foreach (SpellTarget t in s_near)
+            {
+                SpellTargets.Hurt(em, t.E, PhoenixWeight, mage);
+                DruidSpells.Bind(em, new SpellBind { Who = t.E, By = mage, Spell = Spell.Phoenix, Until = now + PhoenixBurnSeconds * rate, Pace = 1f, Hurt = PhoenixBurn, Last = t.At });
+            }
+            var wood = new List<int3>();
+            Spells.WillBurn(em, Spell.Phoenix, from, target, wood);
+            for (int i = 0; i < wood.Count && i < MostIgnited; i++) Lava.Request(em, new LavaRequest { Voxel = wood[i], Kind = LavaRequestKind.Ignite });
+            Entity heal = em.CreateEntity(typeof(PhoenixHeal));
+            em.SetName(heal, "Cura da Fênix");
+            double starts = now + PhoenixHealAfter * rate;
+            em.SetComponentData(heal, new PhoenixHeal { At = VillagerBody.Centre(RestOf(em, mage)), Starts = starts, Until = starts + PhoenixHealSeconds * rate });
+        }
+
+        /// <summary>Quem está de pé no círculo recupera 30% da vida em 6 segundos. Só a vila.</summary>
+        public static void Heal(EntityManager em, EntityQuery heals, float dt, double now)
+        {
+            using var all = heals.ToEntityArray(Allocator.Temp);
+            using var q = em.CreateEntityQuery(typeof(Villager), typeof(VillagerBody), typeof(VillagerNeeds));
+            using var folk = q.ToEntityArray(Allocator.Temp);
+            foreach (Entity e in all)
+            {
+                PhoenixHeal h = em.GetComponentData<PhoenixHeal>(e);
+                if (h.Until <= now) { em.DestroyEntity(e); continue; }
+                if (h.Starts > now) continue;
+                foreach (Entity v in folk)
+                {
+                    if (em.HasComponent<KnockedOut>(v) || math.distance(em.GetComponentData<VillagerBody>(v).Position, h.At) > PhoenixHealRadius) continue;
+                    VillagerNeeds n = em.GetComponentData<VillagerNeeds>(v);
+                    n.Health = math.min(1f, n.Health + PhoenixHealShare / PhoenixHealSeconds * dt);
+                    em.SetComponentData(v, n);
+                }
+            }
+        }
+
+        /// <summary>O mais ferido da vila por perto (abaixo de 90%).</summary>
+        static bool Hurt(EntityManager em, float3 at, float reach, out int3 cell, out float health)
+        {
+            cell = default;
+            health = 0.9f;
+            using var q = em.CreateEntityQuery(typeof(Villager), typeof(VillagerBody), typeof(VillagerNeeds));
+            using var folk = q.ToEntityArray(Allocator.Temp);
+            bool any = false;
+            foreach (Entity v in folk)
+            {
+                float h = em.GetComponentData<VillagerNeeds>(v).Health;
+                if (h >= health || em.HasComponent<KnockedOut>(v) || math.distance(em.GetComponentData<VillagerBody>(v).Position, at) > reach) continue;
+                any = true;
+                health = h;
+                cell = em.GetComponentData<VillagerBody>(v).Feet;
+            }
+            return any;
+        }
+
+        /// <summary>No automático: quatro inimigos ou mais numa linha sem madeira da vila; cura onde está o mais ferido.
+        /// <paramref name="dying"/>: há alguém abaixo de 30%, e a reserva não vale.</summary>
+        public static bool BestPhoenix(EntityManager em, float3 from, out int3 target, out int3 rest, out bool dying)
+        {
+            target = default;
+            bool any = Hurt(em, from, PhoenixReach, out rest, out float health);
+            if (!any) rest = (int3)math.floor(from + new float3(0f, 0.05f, 0f));
+            dying = any && health < DruidSpells.OakUrgent;
+            var all = new List<SpellTarget>();
+            SpellTargets.Near(em, from, PhoenixReach, all);
+            int best = PhoenixEnemies - 1;
+            foreach (SpellTarget t in all)
+            {
+                var cell = (int3)math.floor(t.At);
+                InTheFlight(em, from, cell, s_near);
+                if (s_near.Count <= best || Spells.NearVillageWood(em, Spell.Phoenix, from, cell)) continue;
+                best = s_near.Count;
+                target = cell;
+            }
+            return best >= PhoenixEnemies;
         }
 
         // ------------------------------------------------------------------ Coração da forja
