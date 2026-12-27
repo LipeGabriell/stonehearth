@@ -161,5 +161,66 @@ namespace Hearth.Voxels.Tests
             yield return Sheet("anim-rubro-decolagem.png", new[] { 2.16f, 2.6f, 2.9f, 3.2f, 3.6f, 4f },
                 t => Dragon(DragonAct.WingBeat, t, t, false, Vector3.zero, leaves: true), 3.16f, _ => new Vector2(471f, 430f), 25f, 15f, unit);
         }
+
+        /// <summary>O instante `t` do vídeo do Druida numa pose de cada forma (os mesmos tempos da prévia).</summary>
+        static BeastPose Beast(int kind, float t)
+        {
+            float Pulse(float a, float b, float c, float d) => Curve.Wave(t, a, b, c, d);
+            var p = new BeastPose { Kind = kind, Time = t < 4.8f ? t - 2.1f : t };
+            if (kind == BeastPose.Owl) p.Move = Pulse(4.86f, 5.42f, 8f, 8.53f);
+            else
+            {
+                float period = kind == 0 ? 0.67f : kind == 1 ? 1.08f : 0.79f;
+                float Ramp(float x) => x <= 0f ? 0f : x < 0.4f ? x * x / 0.8f : x - 0.2f;
+                p.Move = Pulse(4.8f, 5.25f, 8.03f, 8.56f);
+                p.Cycle = (Ramp(t - 4.8f) - Ramp(t - 8.15f)) / period;
+            }
+            float hit = t - 8.6f;
+            if (hit <= 0f) return p;
+            if (kind == BeastPose.Owl) { p.Blow = BeastBlow.Talons; p.Into = hit; }
+            else if (hit < 1.75f) { p.Blow = kind == BeastPose.Deer ? BeastBlow.Horns : BeastBlow.Bite; p.Into = hit; }
+            else if (hit > 2.56f && kind != BeastPose.Wolf) { p.Blow = kind == BeastPose.Bear ? BeastBlow.Rear : BeastBlow.Kick; p.Into = hit - 2.56f; }
+            return p;
+        }
+
+        /// <summary>As quatro formas do Druida: repouso, passo e golpes; e a transformação, do gesto ao bicho.</summary>
+        [UnityTest, Timeout(900000)]
+        public IEnumerator Druida()
+        {
+            yield return Studio(12);
+            const float unit = VoxMesher.VoxelSize;
+            var bones = new Bone[BeastPose.Bones];
+            string[] names = { "lobo", "urso", "cervo", "coruja" };
+            for (int kind = 0; kind < 4; kind++)
+            {
+                int k = kind;
+                float yaw = k < 3 ? 62f : 34f, scale = k == 0 ? 11.6f : k == 1 ? 7.55f : k == 2 ? 10.3f : 11.4f;
+                var origin = new Vector2(480f, k == 3 ? 400f : 440f);
+                yield return Sheet($"anim-druida-{names[k]}.png", new[] { 2.4f, 2.9f, 3.4f, 3.8f, 4.2f, 4.6f, 5.4f, 5.6f, 5.8f, 6f, 6.2f, 6.4f, 8.9f, 9.2f, 9.4667f, 9.6667f, 9.8667f, 10.1f, 11.4f, 11.7f, 12f, 12.3f, 12.6f, 12.9f },
+                    t => BeastArt.Draw(Beast(k, t), Matrix4x4.Translate(_at), 950 + k, bones), scale, _ => origin, yaw, 14f, unit);
+            }
+            EntityManager em = World.DefaultGameObjectInjectionWorld.EntityManager;
+            float clock = 5000f;
+            for (int kind = 0; kind < 4; kind++)
+            {
+                Entity d = ColonySetup.SpawnVillager(em, "Druida", (int3)math.floor((float3)_at), Profession.Druid, 60u);
+                em.AddComponentData(d, new Druid());
+                VillagerBody b = em.GetComponentData<VillagerBody>(d);
+                b.Position = (float3)_at + new float3(0f, 0f, 0f);
+                b.Heading = 0f;
+                em.SetComponentData(d, b);
+                // Os sistemas do jogo também o desenhariam, longe do instante pedido.
+                em.AddComponentData(d, new Away());
+                float start = clock += 100f;
+                BeastArt.Draw(em, d, start - 0.05f);
+                em.SetComponentData(d, new Druid { Form = (DruidForm)(kind + 1) });
+                BeastArt.Draw(em, d, start);
+                Entity who = d;
+                yield return Sheet($"anim-druida-transformacao-{names[kind]}.png", new[] { 0f, 0.3f, 0.6f, 0.8f, 1f, 1.2f, 1.35f, 1.5f, 1.7f, 1.9f, 2.1f, 2.2f },
+                    t => { if (!BeastArt.Draw(em, who, start + t)) VillagerModel.Draw(em, who, start + t, false); }, kind == 1 ? 7.55f : 10f, _ => new Vector2(480f, 440f), kind < 3 ? 62f : 34f, 14f, unit);
+                em.DestroyEntity(d);
+            }
+            BeastArt.Clear();
+        }
     }
 }

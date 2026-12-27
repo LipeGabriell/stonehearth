@@ -239,16 +239,7 @@ def lote_h4(out):
         ("Grande guardião B8 montado pelas partes, as raízes no chão (y 0)", [("Aldeão e guardião", villager(-80, 40) + guardian, 2.4, 30),
                                                                               ("De lado", guardian + [floor(-7, 7, -6, 7)], 2.4, 100)]),
     ])
-    legs = {"wolf": {"fl": (-3, 5, 7), "fr": (3, 5, 7), "bl": (-3, 5, -7), "br": (3, 5, -7)},
-            "bear": {"fl": (-8, 5, 12), "fr": (8, 5, 12), "bl": (-7, 5, -10), "br": (7, 5, -10)},
-            "deer": {"fl": (-3, 7, 9), "fr": (4, 7, 9), "bl": (-3, 7, -8), "br": (4, 7, -8)}}
-    def form(n):
-        return [at("fauna/druid_" + n)] + [at("fauna/druid_" + n + "_leg_" + l, *p) for l, p in legs[n].items()]
-    owl_air = [at("fauna/druid_owl_flying"), at("fauna/druid_owl_wing_r", 7, 11, 0), at("fauna/druid_owl_wing_l", -7, 11, 0)]
-    board(os.path.join(out, "lote-h4-formas.png"), "Adendo H4 · formas do Druida, Bosque A (o Druida A2 na mesma escala)", [
-        ("Lobo, urso e cervo", [(t, robed("druid", -24, 0) + form(n), s * 0.7, 50) for n, t in (("wolf", "Lobo"), ("bear", "Urso"), ("deer", "Cervo"))]),
-        ("Coruja: pousada e de asas abertas (a mesma forma)", [("Pousada", robed("druid", -20, 0) + [at("fauna/druid_owl")], s, 25), ("Asas abertas", owl_air, s, 15)]),
-    ])
+    # As formas do Druida também são corpos de juntas macias (rigs.py): AnimacoesCapture.
 
 
 if __name__ == "__main__":

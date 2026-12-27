@@ -908,43 +908,5 @@ def forma(n, asas=False, j=0):
     return m
 
 
-FORM_LEG_TOP = (5, 5, 7)          # lobo, urso, cervo: as canelas vão até esta altura e giram no alto dela
-FORM_STEP = (30, 18, 28)          # o balanço das patas que o jogo já dá a cada bicho
+FORM_LEG_TOP = (5, 5, 7)          # lobo, urso, cervo: as canelas vão até esta altura (os corpos com juntas são de rigs.py)
 FORM_NAMES = ("wolf", "bear", "deer")
-DRUID_OWL_WING = (7, 11, 0)       # a raiz da asa aberta da coruja (a esquerda em -x)
-DRUID_OWL_FLAP = 35
-
-
-def _patas(est, nome, n):
-    """As quatro canelas de uma forma, cada uma com o pivô no alto dela (no meio), sem o que entraria
-    no corpo no balanço do passo."""
-    out = []
-    pernas = _de(est, "perna")
-    for frente in (False, True):
-        for s in (-1, 1):
-            cel = [p for p in pernas if (p[0] > 0) == (s > 0) and (p[2] > 0) == frente]
-            xs = sorted({p[0] for p in cel}); zs = sorted({p[2] for p in cel})
-            piv = (xs[len(xs) // 2], FORM_LEG_TOP[n], zs[len(zs) // 2])
-            est.parte.update({p: "perna_x" for p in cel})
-            fica = _sem_choque(est, {"perna_x"}, piv, range(-FORM_STEP[n], FORM_STEP[n] + 1, 3), eixo="x")
-            est.parte.update({p: "perna" for p in cel})
-            out.append((_modelo(est, nome + "_leg_" + ("f" if frente else "b") + ("r" if s > 0 else "l"), fica, piv), piv))
-    return out
-
-
-def modelos_formas():
-    """As formas do Druida (grupo fauna, arquivos próprios: a fauna comum não é tocada)."""
-    out = []
-    for n in range(3):
-        est = forma(n)
-        nome = "druid_" + FORM_NAMES[n]
-        out.append(_modelo(est, nome, _de(est, "corpo", "tronco")))
-        out += [m for m, _ in _patas(est, nome, n)]
-    out.append(_modelo(forma(3), "druid_owl", list(forma(3))))
-    voo = forma(3, True)
-    out.append(_modelo(voo, "druid_owl_flying", _de(voo, "corpo", "tronco")))
-    for lado, s in (("asa_d", 1), ("asa_e", -1)):
-        piv = (DRUID_OWL_WING[0] * s, DRUID_OWL_WING[1], DRUID_OWL_WING[2])
-        fica = _sem_choque(voo, {lado}, piv, range(-DRUID_OWL_FLAP, DRUID_OWL_FLAP + 1, 5))
-        out.append(_modelo(voo, "druid_owl_wing_" + ("r" if s > 0 else "l"), fica, piv))
-    return out

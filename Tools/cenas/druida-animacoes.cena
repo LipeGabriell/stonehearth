@@ -1,0 +1,66 @@
+# As quatro formas do Druida (26/12): a transformação, ida e volta, o repouso, o passo e cada golpe. O cervo e a
+# coruja não lutam pela regra: os golpes deles só a bancada mostra (comando pose).
+mundo semente=12345
+vila aldeoes=6 comida=100
+hora h=11
+clima tipo=limpo
+carregar em=vila de=leste dist=30 raio=3
+esperar carregar
+aldeoes n=1 oficio=druida em=vila de=leste dist=30 livre=sim lado=9
+camera olhar=ultimo distancia=9
+druida quem=perto
+camera olhar=druida distancia=9 giro=60 inclinacao=18 seguir=sim
+esperar 3s
+velocidade x=0.5
+druida quem=perto forma=urso
+esperar 1s
+capturar transforma-1.png ui=nao
+esperar 0.7s
+capturar transforma-2.png ui=nao
+esperar 0.6s
+capturar transforma-3.png ui=nao
+esperar 0.7s
+capturar transforma-4.png ui=nao
+esperar 1.5s
+capturar urso.png ui=nao
+pose nome=patas quem=perto
+esperar 2.2s
+capturar urso-patas.png ui=nao
+pose nome=nenhuma quem=perto
+esperar 3s
+druida quem=perto forma=humano
+esperar 1.2s
+capturar volta-1.png ui=nao
+esperar 1s
+capturar volta-2.png ui=nao
+esperar 3s
+druida quem=perto forma=lobo
+esperar 5s
+pose nome=morder quem=perto
+esperar 1.2s
+capturar lobo-morde.png ui=nao
+pose nome=nenhuma quem=perto
+esperar 3s
+druida quem=perto forma=humano
+esperar 4s
+druida quem=perto forma=cervo
+esperar 5s
+pose nome=chifrada quem=perto
+esperar 1.3s
+capturar cervo-chifrada.png ui=nao
+pose nome=coice quem=perto
+esperar 4s
+capturar cervo-coice.png ui=nao
+pose nome=nenhuma quem=perto
+esperar 3s
+druida quem=perto forma=humano
+esperar 4s
+druida quem=perto forma=coruja
+esperar 6s
+camera olhar=druida distancia=9 giro=40 inclinacao=8 seguir=sim
+esperar 1s
+capturar coruja-voa.png ui=nao
+pose nome=garras quem=perto
+esperar 2s
+capturar coruja-garras.png ui=nao
+despejar estado.txt

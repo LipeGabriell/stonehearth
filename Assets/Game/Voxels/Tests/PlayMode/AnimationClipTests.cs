@@ -142,7 +142,7 @@ namespace Hearth.Voxels.Tests
         }
 
         /// <summary>Arte H4: as criaturas com partes que se mexem, em vários momentos do movimento que
-        /// o jogo dá a cada uma: o cervo-branco andando, as quatro formas do Druida andando (a coruja de asas abertas), o
+        /// o jogo dá a cada uma: o cervo-branco andando, o
         /// abutre batendo as asas e o elemental no golpe. Nenhuma parte dentro de outra da mesma
         /// criatura, e nada dentro do chão.</summary>
         [UnityTest, Timeout(600000)]
@@ -172,17 +172,6 @@ namespace Hearth.Voxels.Tests
             Assert.IsTrue(reader.IsSolid(o + new int3(58, -1, 26)), "the test floor is in place");
             Vector3 At(float x, float y, float z) => new Vector3(o.x + x, o.y + y, o.z + z);
 
-            var forms = new List<Entity>();
-            var shapes = new[] { DruidForm.Wolf, DruidForm.Bear, DruidForm.Deer, DruidForm.Owl };
-            for (int k = 0; k < shapes.Length; k++)
-            {
-                Entity d = ColonySetup.SpawnVillager(em, $"Forma{k}", o, Profession.Druid, (uint)(60 + k));
-                em.AddComponentData(d, new Druid { Form = shapes[k] });
-                if (em.HasComponent<PathState>(d)) em.SetComponentData(d, new PathState { Active = true });
-                else em.AddComponentData(d, new PathState { Active = true });
-                forms.Add(d);
-            }
-
             const int frames = 48;
             var worst = new Dictionary<string, (int voxels, int frames, string where)>();
             ClipProbe.Recording = true;
@@ -196,15 +185,6 @@ namespace Hearth.Voxels.Tests
                 VolcanoRenderSystem.DrawVulture(Matrix4x4.Translate(At(26.5f, 0f, 2.5f)), Mathf.Sin(t * 2f) * 15f);
                 ClipProbe.Owner = "elemental";
                 VolcanoRenderSystem.Creature(new VolcanoCreature { Kind = VolcanoCreatureKind.FireElemental, Position = At(32.5f, 0f, 2.5f), NextBlow = t + 1.5 - (f % 8) * 0.07 }, t);
-                for (int k = 0; k < forms.Count; k++)
-                {
-                    VillagerBody b = em.GetComponentData<VillagerBody>(forms[k]);
-                    b.Position = (float3)At(38.5f + k * 4f, 0f, 2.5f);
-                    b.Walk = f * Mathf.PI / 12f;
-                    em.SetComponentData(forms[k], b);
-                    ClipProbe.Owner = $"forma#{k}";
-                    Assert.IsTrue(ForestRenderSystem.DrawDruidForm(em, forms[k], t));
-                }
                 List<ClipProbe.Hit> hits = ClipProbe.Overlaps(ClipProbe.Frame, (a, b) => a.Owner == b.Owner);
                 foreach (ClipProbe.Hit h in hits)
                     Note(worst, $"{h.OwnerA}: {h.PathA} x {h.PathB}", h.Voxels, $"{h.WhereModel} {h.Where}");
@@ -214,8 +194,7 @@ namespace Hearth.Voxels.Tests
                     int g = ClipProbe.Outside(inst, c => !ground.IsSolid(new int3(c.x, c.y, c.z)), out Vector3Int gat);
                     if (g > 0) Note(worst, $"{inst.Owner} {inst.Path} in the ground", g, $"{inst.Path} {gat}");
                 }
-                Assert.IsTrue(ClipProbe.Frame.Exists(i => i.Path == "fauna/druid_owl_wing_l"));
-            }
+                }
             ClipProbe.Recording = false;
             ClipProbe.Frame.Clear();
             var report = new StringBuilder();
@@ -311,6 +290,144 @@ namespace Hearth.Voxels.Tests
 
         /// <summary>Quantos pontos das asas podem roçar a pele do corpo (meio voxel, junto do ombro).</summary>
         const int WingTouch = 3;
+
+        /// <summary>As quatro formas do Druida em todos os movimentos aprovados (repouso, passo em três
+        /// velocidades, cada golpe): o corpo não dobra sobre si, nada entra no chão, e a pata apoiada não
+        /// desliza. O gesto e a transformação, com cinco cabelos, com e sem barba.</summary>
+        [UnityTest, Timeout(600000)]
+        public IEnumerator DruidForms_EveryMove_DoesNotClip()
+        {
+            GameBootstrap.AutoStartSeed = 12345;
+            SceneManager.LoadScene("Game");
+            for (int i = 0; i < 4000 && !GameBootstrap.Playing; i++) yield return null;
+            Assert.IsTrue(GameBootstrap.Playing);
+            EntityManager em = World.DefaultGameObjectInjectionWorld.EntityManager;
+            Estudio.PararVila(em);
+            int3 o = Object.FindAnyObjectByType<GameBootstrap>().Banner + new int3(0, 14, 34);
+            for (int x = -8; x <= 8; x++)
+            for (int z = -8; z <= 8; z++)
+            {
+                VoxelWorldBootstrap.RequestEdit(em, o + new int3(x, -1, z), BlockIds.Stone);
+                for (int y = 0; y <= 8; y++) VoxelWorldBootstrap.RequestEdit(em, o + new int3(x, y, z), BlockIds.Air);
+            }
+            VoxelReader reader = default;
+            for (int i = 0; i < 600; i++)
+            {
+                yield return null;
+                reader = VoxelReader.Create(em);
+                if (reader.IsSolid(o + new int3(8, -1, 8)) && reader.Block(o + new int3(-8, 8, -8)) == BlockIds.Air) break;
+            }
+            Assert.IsTrue(reader.IsSolid(o + new int3(8, -1, 8)), "the test floor is in place");
+            var root = Matrix4x4.Translate(new Vector3(o.x + 0.5f, o.y, o.z + 0.5f));
+            var worst = new Dictionary<string, (int voxels, int frames, string where)>();
+            var bones = new Bone[BeastPose.Bones];
+            string[] names = { "lobo", "urso", "cervo", "coruja" };
+            void Check(string what, string when)
+            {
+                foreach (ClipProbe.Instance inst in ClipProbe.Frame)
+                {
+                    if (inst.Folds > 0) Note(worst, $"{what}: {inst.Path} sobre si", inst.Folds, $"{when}, {inst.Fold}");
+                    VoxelReader ground = reader;
+                    int g = ClipProbe.Outside(inst, c => !ground.IsSolid(new int3(c.x, c.y, c.z)), out Vector3Int gat);
+                    if (g > 0) Note(worst, $"{what}: {inst.Path} no chão", g, $"{when}, {gat}");
+                }
+                foreach (ClipProbe.Hit h in ClipProbe.Overlaps(ClipProbe.Frame, (a, b) => true))
+                    if (h.Voxels > Allowed(h.PathA, h.PathB)) Note(worst, $"{what}: {h.PathA} x {h.PathB}", h.Voxels, $"{when}, {h.WhereModel} {h.Where}");
+            }
+            int poses = 0;
+            for (int kind = 0; kind < 4; kind++)
+            {
+                BeastBlow[] blows = kind == BeastPose.Wolf ? new[] { BeastBlow.Bite } : kind == BeastPose.Bear ? new[] { BeastBlow.Bite, BeastBlow.Rear }
+                    : kind == BeastPose.Deer ? new[] { BeastBlow.Horns, BeastBlow.Kick } : new[] { BeastBlow.Talons };
+                var runs = new List<(string name, float move, BeastBlow blow, float length)> { ("parado", 0f, BeastBlow.None, 6f), ("andando", 1f, BeastBlow.None, 3f), ("começando a andar", 0.5f, BeastBlow.None, 3f) };
+                foreach (BeastBlow b in blows) runs.Add((b.ToString(), 0f, b, BeastPose.Seconds(b)));
+                foreach (var run in runs)
+                {
+                    for (float t = 0f; t <= run.length; t += 0.05f)
+                    {
+                        ClipProbe.Frame.Clear();
+                        ClipProbe.Owner = names[kind];
+                        ClipProbe.Recording = true;
+                        BeastArt.Draw(new BeastPose { Kind = kind, Time = t, Move = run.move, Cycle = t * 1.13f, Blow = run.blow, Into = t }, root, 900 + kind, bones);
+                        ClipProbe.Recording = false;
+                        Assert.AreEqual(1, ClipProbe.Frame.Count);
+                        Check($"{names[kind]} {run.name}", $"t {t:0.00}");
+                        if (++poses % 15 == 0) yield return null;
+                    }
+                }
+                if (kind == BeastPose.Owl) continue;
+                // A pata apoiada: enquanto o corpo anda, a sola não sai do lugar no mundo.
+                float stride = BeastPose.StrideOf(kind);
+                int planted = 0;
+                for (int leg = 0; leg < 4; leg++)
+                {
+                    float3 sole = new float3(0f, 0f, 0f), before = default;
+                    bool was = false;
+                    for (float cycle = 0f; cycle < 2f; cycle += 0.01f)
+                    {
+                        new BeastPose { Kind = kind, Time = 0, Move = 1f, Cycle = math.frac(cycle) }.Solve(bones);
+                        float3 now = bones[13 + leg].At(sole) + new float3(0f, 0f, cycle * stride); // 13: as patas
+                        bool down = now.y < 1e-3f;
+                        if (down && was) { Assert.AreEqual(before.z, now.z, 0.02f, $"{names[kind]}, pata {leg}: o chão desliza"); Assert.AreEqual(before.x, now.x, 0.02f); planted++; }
+                        was = down;
+                        before = now;
+                    }
+                }
+                Assert.Greater(planted, 350, "cada pata passa mais da metade da passada no chão");
+            }
+
+            // O gesto de erguer o cajado, e os voxels no caminho, em cada aparência.
+            for (int k = 0; k < 10; k++)
+            {
+                Entity d = ColonySetup.SpawnVillager(em, $"Druida{k}", o, Profession.Druid, (uint)(60 + k));
+                Villager who = em.GetComponentData<Villager>(d);
+                who.Face = Appearance.Make(k % 5, k % 10, k % 5, k >= 5, 0);
+                em.SetComponentData(d, who);
+                em.AddComponentData(d, new Druid());
+                VillagerBody b = em.GetComponentData<VillagerBody>(d);
+                b.Position = (float3)(Vector3)root.GetColumn(3);
+                b.Heading = 0f;
+                em.SetComponentData(d, b);
+                DruidForm form = (DruidForm)(1 + k % 4);
+                em.SetComponentData(d, new Druid { Form = DruidForm.Wolf }); // visto já em forma: sem transformação
+                Assert.IsTrue(BeastArt.Draw(em, d, 100.1f), "visto pela primeira vez, já é o bicho");
+                int gestures = 0, moving = 0, beasts = 0;
+                void Run(DruidForm to, float from, float length)
+                {
+                    em.SetComponentData(d, new Druid { Form = to });
+                    for (float t = 0f; t < length; t += 0.07f)
+                    {
+                        ClipProbe.Frame.Clear();
+                        ClipProbe.Owner = "druida";
+                        ClipProbe.Recording = true;
+                        bool beast = BeastArt.Draw(em, d, from + t);
+                        if (!beast) VillagerModel.Draw(em, d, from + t, false);
+                        ClipProbe.Recording = false;
+                        if (!beast) { if (BeastArt.CastOf(who.Id, from + t) >= 0f) gestures++; }
+                        else if (ClipProbe.Frame.Exists(i => i.Path == "rigs/transformação")) moving++;
+                        else beasts++;
+                        Check($"druida {k} para {to}", $"t {t:0.00}");
+                    }
+                }
+                Run(DruidForm.Human, 100.2f, 3f);
+                Assert.Greater(moving, 15, "os voxels voltam a ser gente");
+                Assert.Greater(gestures, 5, "e o gesto se desfaz");
+                gestures = moving = beasts = 0;
+                Assert.IsFalse(BeastArt.Draw(em, d, 103.25f), "de gente: o modelo dele");
+                Run(form, 103.3f, 3f);
+                Assert.Greater(gestures, 5, "o gesto");
+                Assert.Greater(moving, 15, "os voxels a caminho");
+                Assert.Greater(beasts, 5, "e o bicho");
+                em.DestroyEntity(d);
+                yield return null;
+            }
+            BeastArt.Clear();
+            ClipProbe.Frame.Clear();
+            var report = new StringBuilder();
+            foreach (var pair in worst) report.AppendLine($"{pair.Key}: até {pair.Value.voxels}, em {pair.Value.frames} poses, p. ex. {pair.Value.where}");
+            Debug.Log($"[Druida] {poses} poses\n{report}");
+            Assert.AreEqual(0, worst.Count, "o Druida atravessa algo:\n" + report);
+        }
 
         [UnityTest, Timeout(600000)]
         public IEnumerator VoxelArt_DoesNotClipWhileAnimating()
