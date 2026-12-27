@@ -52,12 +52,12 @@ Muda H4-5 e H4-6: hoje o Druida e o Mago têm todos os poderes desde o rito, e s
 | 4 | Esfriar a lava | 25 | 4 s | 10 | nenhuma | Como hoje: raio 4 vira basalto. |
 | 4 | Coração da forja | 30 | 4 s | 4 | 1 dia | Uma forja ou fornalha trabalha 30% mais rápido e gasta metade do combustível por 4 horas. |
 | 5 | Chamar a lava | 25 | 5 s | 10 | nenhuma | Como hoje: a boca adormecida repõe por 1 dia. |
-| 5 | Voo da fênix | 60 | 4 s | 24 | 3 dias | Linha de 24 × 4: dano de peso 2 e queimadura nos inimigos; aliados na faixa recuperam 30% da vida em 6 s. |
+| 5 | Voo da fênix | 60 | 4 s | 24 | 3 dias | Linha de 24 × 4: dano de peso 2 e queimadura nos inimigos; aliados no círculo onde ela se desfaz recuperam 30% da vida em 6 s. |
 | Especial | Acalmar o dragão | 50 | 8 s | | 5 dias | Como hoje, no ninho: Ira −20 com o Rubro dormindo ou calmo. |
 
 **Acalmar o dragão** pede Mestre e ter visto o Rubro no ninho uma vez. **Coração da forja** não muda a qualidade da peça, só o tempo e o combustível. **Queimadura e fogo** seguem a regra de hoje: madeira queima, pedra e metal não.
 
-**Voo da fênix, em aberto:** a prévia do chat de arte difere da tabela em duas coisas. A fênix tem 10 blocos de envergadura, voa uns 18 em linha e queima uma faixa de 8 × 2, que dá para esticar até 24 sem mudar a coreografia. E ela cura onde se desfaz, depois do rasante, em aliados fora da faixa. O Felipe decide ao ver o vídeo. Recomendação: curar onde ela se desfaz, em um círculo de raio 4 que o jogador escolhe, porque quem precisa de cura raramente está na linha dos inimigos. Tempos da prévia: 2,1 s até ela nascer, 4,3 s até o mergulho, impacto aos 5,0 s.
+**Voo da fênix, decidido pelo Felipe em 27/12 (10h19):** vale a prévia `voo-da-fenix.mp4`. Ela tem 10 blocos de envergadura, queima os inimigos no rasante (faixa de 24 × 4) e volta para se desfazer em um círculo de raio 4 que o jogador escolhe, a até 24 blocos, onde cura os aliados. No automático, escolhe o círculo com mais aliados feridos. Tempos: 2,1 s até ela nascer, 4,3 s até o mergulho, impacto aos 5,0 s.
 
 A Lança de hoje (8 de Brasa, 6 de dano, um alvo) vira a Bola de fogo do nível 1. O uso automático de hoje passa para ela.
 
