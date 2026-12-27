@@ -79,7 +79,7 @@ namespace Hearth.Voxels.Tests
             "agua em=vila de=sul dist=5", "lava em=vila de=sul dist=9 n=10", "fogo em=vila de=sul dist=9",
             "ataque n=3", "emboscada", "posto-atacado", "seca horas=10", "doenca n=2 tipo=febre", "evento tipo=meteoros fase=evento", "evento fase=fim",
             "favor n=80", "mancha raio=20", "relacao vila=1 valor=0.7", "guerra vila=1", "paz vila=1", "nivel n=3", "governo tipo=reinado",
-            "postura tipo=fortaleza", "caminho tipo=bastiao", "druida quem=1 forma=lobo",
+            "postura tipo=fortaleza", "caminho tipo=bastiao", "druida quem=1 forma=lobo", "mago quem=2", "mago quem=2 poder=muro em=vila",
             "estrada vila=1", "estrada para=vila passando=ultimo", "enviar carroca vila=1", "enviar enviado vila=1 proposta=tratado", "enviar expedicao de=norte", "enviar caravana vila=1", "enviar assalto objetivo=totem",
             "ver-tudo sim", "ver-tudo nao", "corte em=vila acima=3", "corte desligar=sim", "posto em=vila de=leste dist=30 livre=sim moradores=1", "camera olhar=ultimo", "enviar assalto quem=lutadores n=2", "enviar carroca vila=acampamento",
             "cacada em=vila de=leste dist=20", "cacada presa=coelho lobos=1 longe=8 em=vila", "cacada presa=lobo",

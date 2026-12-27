@@ -59,7 +59,7 @@ Para deslocar a posição, use `de=norte|sul|leste|oeste|nordeste... dist=40`. C
 
 ## Comandos
 
-Há 85 comandos em 8 famílias. A ajuda completa sai de `ajuda`.
+Há 86 comandos em 8 famílias. A ajuda completa sai de `ajuda`.
 
 **tempo** (9):
 
@@ -126,7 +126,7 @@ Há 85 comandos em 8 famílias. A ajuda completa sai de `ajuda`.
 - `lava [em=] [n=64]`
 - `fogo [em=] [raio=2]`
 
-**sistemas** (22):
+**sistemas** (23):
 
 - Atalhos de orcs: `ataque` (= orcs atacar), `emboscada` (= orcs estrada), `posto-atacado` (= orcs posto).
 - `seca [horas=72]`
@@ -141,6 +141,7 @@ Há 85 comandos em 8 famílias. A ajuda completa sai de `ajuda`.
 - `governo tipo=reinado|republica|federacao|conselho`: sobe a vila a Cidade, se precisar.
 - `postura tipo=pacifica|mercante|fortaleza`
 - `caminho tipo=aconchego|oficio|comercio|bastiao|expansao`
+- `mago [quem=] [poder=muro|lanca|esfriar|chamar] [em=]`: o Mago de Fogo, com a Brasa cheia; `poder=` lança na hora.
 - `druida [quem=] [forma=humano|lobo|urso|cervo|coruja]`
 - `estrada [vila=1|acampamento] [para=posto1] [passando=ultimo]`: a estrada de carroça pronta, com rampa em cada desnível. Sem ela, num relevo com paredões a carroça não parte (é regra do jogo). Espere uns segundos antes de mandar a carroça.
 - `enviar carroca [vila=1|acampamento] [para=posto1]`: `vila=acampamento` escolhe a vizinha cuja linha passa mais perto do acampamento orc; `para=` manda a um lugar.
@@ -194,6 +195,7 @@ Um comando por linha. Linhas em branco e linhas que começam com `#` são ignora
   - `dragao-voando`, `nevasca`, `seca`, `chuva`;
   - `acampamento` (de pé), `assalto` (o ataque ao acampamento chegou e luta), `encontro` (luta na estrada), `sem-rampa` (uma carroça não achou passagem), `caminho-aberto` (nenhuma carroça barrada), `meteoros` (há cratera).
 - `capturar nome.png [ui=nao]`: a cena com a interface, 1600 × 900.
+- `medir nome [quadros=240]`: o custo do quadro na câmera de agora (processador, desenho e placa, medianas em ms), no `medidas.txt` da cena. Pause antes (`pausar`), para a simulação não entrar na conta.
 - `janela <id> [aba=Nome]` / `janela fechar`: o mesmo que clicar no estandarte da barra. Os ids são cidade, moradores, construir, colocar, colher, zonas, oficios, defesa, vizinhos, diario. `aba=` abre a aba da janela da Cidade (Geral, Travando, Estoque, Metas, Diário, Vizinhos, Mapa).
 - `ficha [quem=]`: a ficha de um aldeão.
 - `console [linha]`: abre o console do F10 e roda a linha nele. `console` de novo fecha.

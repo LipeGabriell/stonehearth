@@ -156,6 +156,9 @@ namespace Hearth.Voxels.Tests
                             Note($"{line} → {file}");
                             continue;
                         }
+                    case "medir":
+                        yield return Measure(words, Path.Combine(outDir, "medidas.txt"), Note);
+                        continue;
                     case "pausa-de-perigo":
                         _dangerPauses = words.Length > 1 && DebugBench.Normalize(words[1]) == "sim";
                         Note($"{line} → ok");
@@ -348,6 +351,52 @@ namespace Hearth.Voxels.Tests
             float seconds = float.Parse(arg.TrimEnd('s'), CultureInfo.InvariantCulture);
             while (Time.realtimeSinceStartup - start < seconds) { Frame(em); yield return null; }
             note($"esperar {seconds:0.#}s");
+        }
+
+        /// <summary>
+        /// medir nome [quadros=240]: o custo do quadro na câmera de agora, em medianas (ms): o processador (linha
+        /// principal e a de desenho) e a placa de vídeo (FrameTimingManager), sem limite de quadros.
+        /// </summary>
+        static IEnumerator Measure(string[] words, string file, Action<string> note)
+        {
+            string name = words.Length > 1 ? words[1] : "quadro";
+            int frames = 240;
+            foreach (string w in words) if (w.StartsWith("quadros=")) frames = int.Parse(w.Substring(8), CultureInfo.InvariantCulture);
+            int vsync = QualitySettings.vSyncCount, cap = Application.targetFrameRate;
+            QualitySettings.vSyncCount = 0;
+            Application.targetFrameRate = -1;
+            var main = new List<double>(); var render = new List<double>(); var gpu = new List<double>(); var whole = new List<double>();
+            var own = new Dictionary<string, (Unity.Profiling.ProfilerRecorder Rec, List<double> Ms)>();
+            foreach (string marker in new[] { "Aconchego.Luzes", "PresentationSystemGroup" })
+                own[marker] = (Unity.Profiling.ProfilerRecorder.StartNew(Unity.Profiling.ProfilerCategory.Scripts, marker, 1), new List<double>());
+            var timing = new FrameTiming[1];
+            for (int i = 0; i < 40; i++) yield return null;
+            GC.Collect();
+            for (int i = 0; i < frames; i++)
+            {
+                FrameTimingManager.CaptureFrameTimings();
+                yield return null;
+                whole.Add(Time.unscaledDeltaTime * 1000.0);
+                if (FrameTimingManager.GetLatestTimings(1, timing) > 0)
+                {
+                    main.Add(timing[0].cpuMainThreadFrameTime);
+                    render.Add(timing[0].cpuRenderThreadFrameTime);
+                    if (timing[0].gpuFrameTime > 0) gpu.Add(timing[0].gpuFrameTime);
+                }
+                foreach (var pair in own.Values) if (pair.Rec.Valid && pair.Rec.LastValue > 0) pair.Ms.Add(pair.Rec.LastValue / 1e6);
+            }
+            static string Median(List<double> l)
+            {
+                if (l.Count == 0) return "sem dado";
+                l.Sort();
+                return $"{l[l.Count / 2]:0.000} (p95 {l[(int)(l.Count * 0.95f)]:0.000})";
+            }
+            string line = $"{name}: quadro {Median(whole)}; principal {Median(main)}; desenho {Median(render)}; placa {Median(gpu)}";
+            foreach (var pair in own) { line += $"; {pair.Key} {Median(pair.Value.Ms)}"; pair.Value.Rec.Dispose(); }
+            QualitySettings.vSyncCount = vsync;
+            Application.targetFrameRate = cap;
+            File.AppendAllText(file, line + "\n", new UTF8Encoding(false));
+            note($"medir {line}");
         }
 
         /// <summary>Um quadro de espera: se um aviso de perigo pausou o jogo (e o roteiro não pediu

@@ -1,0 +1,68 @@
+# A iluminação da noite (specs/ILUMINACAO.md): as câmeras da prova visual, sempre as mesmas, para comparar
+# com a prévia (Captures/Arte/voo-da-fenix.mp4) e com o jogo de antes. As medidas saem em medidas.txt.
+mundo semente=12345
+vila aldeoes=14 comida=150 tora=20
+clima tipo=limpo horas=72
+por tipo=LampPost em=vila de=leste dist=7 forcar=sim
+por tipo=LampPost em=vila de=leste dist=13 forcar=sim
+por tipo=LampPost em=vila de=nordeste dist=10 forcar=sim
+por tipo=LampPost em=vila de=sudeste dist=11 forcar=sim
+por tipo=Lamp em=vila de=sul dist=8 forcar=sim
+por tipo=Oven em=vila de=sudoeste dist=10 forcar=sim
+por tipo=Forge em=vila de=oeste dist=12 forcar=sim
+hora h=12
+camera olhar=vila distancia=34 giro=30 inclinacao=42
+esperar 4s
+clima tipo=limpo horas=72
+esperar 2s
+capturar meio-dia.png ui=nao
+pausar
+medir dia-vila
+velocidade x=1
+hora h=18.5
+esperar 2s
+capturar entardecer-18h30.png ui=nao
+hora h=20
+esperar 2s
+capturar entardecer-20h.png ui=nao
+hora h=20.5
+esperar 2s
+capturar entardecer-20h30.png ui=nao
+hora h=21
+esperar 2s
+capturar entardecer-21h.png ui=nao
+hora h=23
+esperar 4s
+capturar vila-noite.png ui=nao
+capturar vila-noite-ui.png
+pausar
+medir noite-vila
+velocidade x=1
+camera olhar=vila distancia=16 giro=30 inclinacao=30
+esperar 2s
+capturar vila-noite-perto.png ui=nao
+camera olhar=vila de=leste dist=9 distancia=22 giro=60 inclinacao=35
+esperar 2s
+capturar lampioes.png ui=nao
+camera olhar=vila distancia=80 giro=30 inclinacao=50
+esperar 2s
+capturar vila-noite-longe.png ui=nao
+camera olhar=vila distancia=40 giro=30 inclinacao=6
+esperar 2s
+capturar ceu-noite.png ui=nao
+# O Mago: o muro de chamas.
+mago quem=1
+camera olhar=vila de=norte dist=18 distancia=22 giro=20 inclinacao=38
+aldeoes n=3 em=vila de=norte dist=16
+mago quem=perto poder=muro em=vila de=norte dist=20
+esperar 2s
+capturar mago-muro.png ui=nao
+pausar
+medir noite-mago
+velocidade x=1
+hora h=5.5
+esperar 2s
+capturar amanhecer-5h30.png ui=nao
+hora h=6.5
+esperar 2s
+capturar amanhecer-6h30.png ui=nao
