@@ -334,12 +334,12 @@ namespace Hearth.Village
         }
     }
 
-    /// <summary>O Mago (a Brasa, a regra automática, quando acalma de novo), o rito em curso, o altar
+    /// <summary>O Mago (a Brasa; os modos e as recargas vão no aldeão), o rito em curso, o altar
     /// usado e o muro de chamas aceso. O Mago vem pelo id do aldeão (o ofício já está no aldeão).</summary>
     [System.Serializable]
     public class MageSave
     {
-        [System.Serializable] public class MageDto { public int id; public float brasa; public bool auto; public double calmAgain, nextLance; }
+        [System.Serializable] public class MageDto { public int id; public float brasa; }
         [System.Serializable] public class RiteDto { public int id; public double since; public int x, y, z; public bool suited; }
         [System.Serializable] public class WallDto { public int x, y, z; public double until; }
         public List<MageDto> mages = new List<MageDto>();
@@ -355,7 +355,7 @@ namespace Hearth.Village
                 foreach (Entity v in all)
                 {
                     FireMage m = em.GetComponentData<FireMage>(v);
-                    save.mages.Add(new MageDto { id = em.GetComponentData<Villager>(v).Id, brasa = m.Brasa, auto = m.AutoLance, calmAgain = m.CalmAgainAt, nextLance = m.NextLance });
+                    save.mages.Add(new MageDto { id = em.GetComponentData<Villager>(v).Id, brasa = m.Brasa });
                 }
             using (var q = em.CreateEntityQuery(typeof(RiteState), typeof(Villager)))
             using (var all = q.ToEntityArray(Allocator.Temp))
@@ -385,7 +385,7 @@ namespace Hearth.Village
             {
                 Entity v = ColonyLog.Find(em, m.id);
                 if (v == Entity.Null || !em.Exists(v)) continue;
-                var value = new FireMage { Brasa = m.brasa, AutoLance = m.auto, CalmAgainAt = m.calmAgain, NextLance = m.nextLance };
+                var value = new FireMage { Brasa = m.brasa };
                 if (em.HasComponent<FireMage>(v)) em.SetComponentData(v, value); else em.AddComponentData(v, value);
             }
             foreach (RiteDto r in save.rites)

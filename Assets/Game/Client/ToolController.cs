@@ -338,7 +338,8 @@ namespace Hearth.Client
             if ((!typing && k.escapeKey.wasPressedThisFrame) || (m.rightButton.wasReleasedThisFrame && !CameraRig.RightDragEnded && !GameUI.PointerOverUI))
             {
                 // A wall being drawn ends first (the tool stays in hand for the next one).
-                if ((Current == Tool.Wall || Current == Tool.Ramp || Current == Tool.Bridge || Current == Tool.Boardwalk) && _wallStart.HasValue) _wallStart = null;
+                if (GameUI.Instance != null && GameUI.Instance.CancelSpell()) { }
+                else if ((Current == Tool.Wall || Current == Tool.Ramp || Current == Tool.Bridge || Current == Tool.Boardwalk) && _wallStart.HasValue) _wallStart = null;
                 else if (Current != Tool.Select) SetTool(Tool.Select);
                 else ColonyRenderSystem.Selected = Entity.Null;
             }
@@ -374,7 +375,9 @@ namespace Hearth.Client
             else if (harvesting && !_dragging) OutlineHarvest();
             if (Current == Tool.Select)
             {
-                if (!overUi) OutlineSelectable(ray);
+                bool aiming = GameUI.Instance != null && GameUI.Instance.SpellArmed;
+                if (aiming && !overUi) GameUI.Instance.DrawSpellAim(Em, ray, _hasHover, _hover.Voxel + _hover.Normal);
+                else if (!overUi) OutlineSelectable(ray);
                 if (m.leftButton.wasPressedThisFrame && !overUi) Pick(m.position.ReadValue());
                 return;
             }
@@ -1092,8 +1095,8 @@ namespace Hearth.Client
         void Pick(Vector2 screen)
         {
             Entity best = VillagerAt(screen);
-            // H4-6: o alvo de um poder do Mago; um clique no dragão abre a ficha dele.
-            if (GameUI.Instance != null && _hasHover && GameUI.Instance.TryMageTarget(Em, _hover.Voxel + _hover.Normal, best)) return;
+            // EXTRA-13: o alvo de uma magia; um clique no dragão abre a ficha dele.
+            if (GameUI.Instance != null && GameUI.Instance.TrySpellTarget(Em, _camera.ScreenPointToRay(screen), _hasHover, _hover.Voxel + _hover.Normal)) return;
             if (GameUI.Instance != null && best == Entity.Null && GameUI.IsDragonUnder(Em, _camera.ScreenPointToRay(screen))) { GameUI.Instance.OpenDragon(); return; }
             if (best == Entity.Null && GameUI.Instance != null)
             {

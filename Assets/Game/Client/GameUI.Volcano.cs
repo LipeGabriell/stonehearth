@@ -13,15 +13,10 @@ namespace Hearth.Client
     /// <summary>
     /// H4-6, provisório até o Felipe escolher entre os mockups (Dragao-A, Mago-A, Mapa-Ameacas-A):
     /// a ficha do dragão ao clicar nele (o que está fazendo, a Ira numa barra e o que a move, o
-    /// território), os poderes do Mago na ficha dele (com o custo em Brasa e onde ela se refaz), o
-    /// rito e o roubo do tesouro como ordens na ficha de quem as faz.
+    /// território), o rito e o roubo do tesouro como ordens na ficha de quem as faz.
     /// </summary>
     public partial class GameUI
     {
-        /// <summary>O poder escolhido que espera o clique no alvo (o Mago que o lança).</summary>
-        Entity _mageArmed;
-        MagePower _mageArmedPower;
-
         public void OpenDragon() => OpenWindow("dragao");
 
         /// <summary>Um clique a até 6 blocos do dragão é um clique nele.</summary>
@@ -115,54 +110,21 @@ namespace Hearth.Client
             return best;
         }
 
-        /// <summary>Na ficha: o Mago (a Brasa, onde se refaz, os poderes com o custo, a regra da lança);
-        /// e, para todos, o rito no altar e tirar uma peça do tesouro, quando há.</summary>
+        /// <summary>Na ficha, em Ordens: o rito no altar e tirar uma peça do tesouro, quando há. As magias do
+        /// Mago estão em GameUI.Magias.cs.</summary>
         VisualElement SheetVolcano(EntityManager em, Entity v)
         {
             var strip = Cozy.Column();
             strip.style.marginTop = 8;
             bool any = false;
-            if (FireMage.Is(em, v))
-            {
-                any = true;
-                FireMage m = em.GetComponentData<FireMage>(v);
-                var row = Cozy.Row(4);
-                row.style.flexWrap = Wrap.Wrap;
-                float refill = FireMages.RefillPerHour(em, v);
-                row.Add(Cozy.Chip($"Brasa {Mathf.RoundToInt(m.Brasa)} de {MageRules.MaxBrasa:0}", Cozy.ChipKind.Honey));
-                row.Add(Cozy.Chip(refill > 0f ? $"+{refill:0}/h aqui" : $"não se refaz aqui (a até {MageRules.RefillReach:0} de lava ou do altar)", refill > 0f ? Cozy.ChipKind.Good : Cozy.ChipKind.Alarm));
-                strip.Add(row);
-                var powers = Cozy.Row(4);
-                powers.style.flexWrap = Wrap.Wrap;
-                foreach (MagePower p in new[] { MagePower.Lance, MagePower.Wall, MagePower.Cool, MagePower.Call, MagePower.Calm })
-                {
-                    MagePower power = p;
-                    Button b = Cozy.Btn($"{FireMages.PowerName(p)} · {FireMages.Cost(p):0}", () =>
-                    {
-                        _mageArmed = v;
-                        _mageArmedPower = power;
-                        if (ToolController.Instance != null) ToolController.Instance.Message = $"{FireMages.PowerName(power)}: clique no alvo.";
-                    }, Cozy.BtnKind.Secondary, small: true);
-                    b.SetEnabled(m.Brasa >= FireMages.Cost(p));
-                    powers.Add(b);
-                }
-                strip.Add(powers);
-                strip.Add(Cozy.Btn(m.AutoLance ? "Lutar com lança de fogo quando há ataque: ligado" : "Lutar com lança de fogo quando há ataque: desligado", () =>
-                {
-                    FireMage mm = em.GetComponentData<FireMage>(v);
-                    mm.AutoLance = !mm.AutoLance;
-                    em.SetComponentData(v, mm);
-                    RenderWindow();
-                }, Cozy.BtnKind.Ghost, small: true));
-            }
-            else if (em.HasComponent<RiteState>(v))
+            if (em.HasComponent<RiteState>(v))
             {
                 any = true;
                 RiteState r = em.GetComponentData<RiteState>(v);
                 double days = (em.GetComponentData<WorldTime>(Colony.Ensure(em)).Seconds - r.Since) / WorldTime.DayLength;
                 strip.Add(Cozy.Chip($"No rito · dia {Mathf.FloorToInt((float)days) + 1} de {MageRules.RiteDays:0}" + (r.Suited ? "" : " · sem traje: falha"), r.Suited ? Cozy.ChipKind.Honey : Cozy.ChipKind.Alarm));
             }
-            else
+            else if (!FireMage.Is(em, v))
             {
                 Entity altar = Altar.Find(em);
                 if (altar != Entity.Null && Altar.CanStartRite(em, altar, out _))
@@ -188,16 +150,6 @@ namespace Hearth.Client
                 }, Cozy.BtnKind.Secondary, small: true));
             }
             return any ? strip : null;
-        }
-
-        /// <summary>O clique depois de escolher um poder: o alvo. True quando o clique foi usado.</summary>
-        public bool TryMageTarget(EntityManager em, int3 voxel, Entity target)
-        {
-            if (_mageArmed == Entity.Null || !em.Exists(_mageArmed)) { _mageArmed = Entity.Null; return false; }
-            if (!FireMages.Order(em, _mageArmed, _mageArmedPower, voxel, target, out string why) && ToolController.Instance != null)
-                ToolController.Instance.Message = $"{FireMages.PowerName(_mageArmedPower)}: {why}.";
-            _mageArmed = Entity.Null;
-            return true;
         }
     }
 }

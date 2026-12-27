@@ -268,6 +268,7 @@ namespace Hearth.Village
             if (_packOrders.Count > 0) ApplyPackOrders(); // lacunas M-003 a M-005
             FindContagious(villagers);
             CheckWatch(villagers);
+            MagicFrame(); // EXTRA-13
             KeepNoAccessReasons();
             if (_recheck)
             {
@@ -1311,11 +1312,21 @@ namespace Hearth.Village
             if (_anyMaster && MasterNear(v, villager) && math.hash(new int2(villager.Experience, villager.Id ^ 0x3A57)) % 100u < (uint)(MarkRules.MasterExperience * 100f)) amount++;
             villager.Experience += amount;
             EntityManager.SetComponentData(v, villager);
-            if (Professions.Level(villager.Experience) > before) Marks.CheckMaster(EntityManager, v);
-            if (Professions.Level(villager.Experience) > before && villager.Profession != Profession.Worker)
-                Balloons.Cue(EntityManager, v, BalloonCueKind.LevelUp, Professions.Level(villager.Experience));
-            if (Professions.Level(villager.Experience) > before && villager.Profession != Profession.Worker)
-                ColonyLog.Post(EntityManager, $"{villager.Name} agora é {Professions.Name(villager.Profession).ToLowerInvariant()} {Professions.LevelName(villager.Experience)}.", MessageKind.Villager, null, v);
+            LevelReached(EntityManager, v, before);
+        }
+
+        /// <summary>Chegou a um nível novo? A marca de Mestre, o balão e o diário (com as magias que o nível libera).</summary>
+        public static void LevelReached(EntityManager em, Entity v, int before)
+        {
+            Villager villager = em.GetComponentData<Villager>(v);
+            int level = Professions.Level(villager.Experience);
+            if (level <= before) return;
+            Marks.CheckMaster(em, v);
+            if (villager.Profession == Profession.Worker) return;
+            Balloons.Cue(em, v, BalloonCueKind.LevelUp, level);
+            string spells = Spells.Casts(em, v) ? Spells.Learned(villager.Profession, before, level, Spells.Book(em, v).SawNest) : null;
+            ColonyLog.Post(em, $"{villager.Name} agora é {Professions.Name(villager.Profession).ToLowerInvariant()} {Professions.LevelName(villager.Experience)}"
+                + (spells != null ? $" e aprendeu {spells}." : "."), MessageKind.Villager, null, v);
         }
 
         bool _anyMaster;

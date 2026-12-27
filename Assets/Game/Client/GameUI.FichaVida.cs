@@ -26,12 +26,15 @@ namespace Hearth.Client
         // ------------------------------------------------------------------ tabs
 
         /// <summary>As abas da ficha, e à direita o que a pessoa faz agora e o que leva consigo.</summary>
-        VisualElement SheetTabs(EntityManager em, Entity v, string open, bool orders)
+        VisualElement SheetTabs(EntityManager em, Entity v, string open, bool orders, bool spells)
         {
             var strip = Cozy.Row(0);
             strip.style.marginTop = 10;
             strip.style.marginBottom = 9;
-            foreach (string key in orders ? new[] { SheetNow, SheetLife, SheetDeeds } : new[] { SheetNow, SheetLife })
+            var keys = new List<string> { SheetNow, SheetLife };
+            if (spells) keys.Add(SheetSpells);
+            if (orders) keys.Add(SheetDeeds);
+            foreach (string key in keys)
             {
                 string pick = key;
                 VisualElement tab = Cozy.Aba(key, null, open == key, () => { s_sheetTab = pick; RenderWindow(); });

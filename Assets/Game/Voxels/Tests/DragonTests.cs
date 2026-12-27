@@ -16,10 +16,10 @@ namespace Hearth.Voxels.Tests
     /// </summary>
     public class DragonTests
     {
-        const int Floor = 85;
+        internal const int Floor = 85;
         const float Dt = 0.25f;
 
-        sealed class Lair : System.IDisposable
+        internal sealed class Lair : System.IDisposable
         {
             public readonly Unity.Entities.World World;
             public EntityManager Em => World.EntityManager;
@@ -599,6 +599,7 @@ namespace Hearth.Voxels.Tests
             Entity v = lair.Villager(at);
             Villager who = lair.Em.GetComponentData<Villager>(v);
             who.Profession = Profession.FireMage;
+            who.Experience = TradeLevels.MasterAt; // estes testes são dos poderes; os níveis estão em MagiasTests
             WorkRules.SetOwn(ref who, WorkKind.Haul, false);
             WorkRules.SetOwn(ref who, WorkKind.Build, false);
             lair.Em.SetComponentData(v, who);
@@ -630,7 +631,7 @@ namespace Hearth.Voxels.Tests
             Assert.AreEqual(MageRules.RefillPerHour * MageRules.NoHouseShare, FireMages.RefillPerHour(lair.Em, mage), 1e-3f, "sem casa só dele, metade");
         }
 
-        /// <summary>Aceite 18 e 19: a lança acerta a 10 e não a 12; o muro de chamas barra o caminho dos
+        /// <summary>Aceite 18 e 19: a bola (a lança de antes) acerta a 10 e não a 12; o muro de chamas barra o caminho dos
         /// orcs por 30 s; esfriar a lava faz basalto num raio de 4; perto do Mago o frio é 0; nenhum
         /// poder muda uma máquina, uma oficina ou uma receita.</summary>
         [Test]
@@ -643,12 +644,14 @@ namespace Hearth.Voxels.Tests
             Hold(lair, mage, new int3(20, Floor, 24));
             int recipes = Recipes.All.Length;
             Assert.AreEqual(PlaceError.None, MechanicsApi.TryPlace(em, PartKind.Workbench, new int3(31, Floor, 23), 0, out Entity bench, built: true, check: false));
-            // A lança: 10 blocos sim (uma tábua no alvo queima), 12 não.
+            // A bola: 10 blocos sim (uma tábua no alvo queima), 12 não.
             VoxelWorldBootstrap.RequestEdit(em, new int3(30, Floor, 24), BlockIds.Planks);
             lair.Tick();
-            Assert.IsTrue(FireMages.Cast(em, mage, MagePower.Lance, new int3(30, Floor, 24), Entity.Null, lair.Now, out string why), why);
-            Assert.AreEqual(MageRules.MaxBrasa - MageRules.LanceCost, em.GetComponentData<FireMage>(mage).Brasa, 1e-3f, "8 de Brasa");
-            Assert.IsFalse(FireMages.Cast(em, mage, MagePower.Lance, new int3(32, Floor, 24), Entity.Null, lair.Now, out why), "a 12, longe demais");
+            Assert.IsTrue(FireMages.Cast(em, mage, MagePower.Ball, new int3(30, Floor, 24), Entity.Null, lair.Now, out string why), why);
+            Assert.AreEqual(MageRules.MaxBrasa - MageRules.BallCost, em.GetComponentData<FireMage>(mage).Brasa, 1e-3f, "8 de Brasa");
+            lair.Tick((int)(MageRules.BallSeconds / Dt) + 1);
+            Hold(lair, mage, new int3(20, Floor, 24));
+            Assert.IsFalse(FireMages.Cast(em, mage, MagePower.Ball, new int3(32, Floor, 24), Entity.Null, lair.Now, out why), "a 12, longe demais");
             // O muro: o caminho de quem é barrado (os orcs) não passa por ele; depois de 30 s, passa.
             for (int z = 16; z <= 31; z++)
                 for (int y = Floor; y <= Floor + 2; y++)
