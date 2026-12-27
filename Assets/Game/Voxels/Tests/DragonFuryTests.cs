@@ -508,8 +508,8 @@ namespace Hearth.Voxels.Tests
             using var den = new Den("Queda");
             EntityManager em = den.Em;
             Entity v = den.Villager(new int3(28, Floor, 24));
-            // Fora do cone (atrás dele), dentro do círculo do baque.
-            Entity behind = den.Villager(new int3(26, Floor, 27), Profession.Guard);
+            // Fora do cone (ao lado), dentro do círculo do baque, e mais longe do Rubro que o alvo: ele mira no mais perto.
+            Entity behind = den.Villager(new int3(27, Floor, 27), Profession.Guard);
             den.Furious(DragonState.Raiding, Town);
             DragonFury.ForcedPick = DragonSpecial.Dive;
             DragonFuryState f = den.UntilPreparing(DragonSpecial.Dive);
