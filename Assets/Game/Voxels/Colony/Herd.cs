@@ -96,10 +96,6 @@ namespace Hearth.Village
         public const float NameFriendship = 0.8f;
         /// <summary>Daily fade and gains of friendship (as the pens have had them).</summary>
         public const float FriendshipFade = 0.02f, FeedGain = 0.05f, ShearGain = 0.15f, MilkGain = 0.1f;
-        /// <summary>The keeper's thought when a named one is sold or slaughtered ("Levaram"), or
-        /// killed ("Perdemos"), and how long it lasts.</summary>
-        public const sbyte AnimalTakenMood = -5, LostAnimalMood = -8;
-        public const float GoneThoughtDays = 3f;
 
         // ------------------------------------------------------------ B · pasture
 

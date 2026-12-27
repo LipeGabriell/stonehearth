@@ -34,6 +34,10 @@ namespace Hearth.Sheets
             }
             set.Fingerprint = print;
             set.Number();
+            foreach (SheetKind k in kinds)
+                if (k.Ids != null)
+                    foreach (string id in k.Ids())
+                        if (set.Find(k.Name, id) == null) report.Error(k.Paths[0], 0, id, $"falta a ficha de {k.Name} deste nome do código");
             foreach (Sheet s in all) Inherit(set, s, report);
             foreach (Sheet s in all)
             {
@@ -43,6 +47,12 @@ namespace Hearth.Sheets
             // As regras de cada tipo contam com fichas bem formadas.
             if (report.Ok) foreach (Sheet s in all) s.Kind.Check?.Invoke(set, s, report);
             return set;
+        }
+
+        static bool Contains(IReadOnlyCollection<string> all, string one)
+        {
+            foreach (string a in all) if (a == one) return true;
+            return false;
         }
 
         static SheetKind KindOf(string file, IReadOnlyList<SheetKind> kinds)
@@ -75,7 +85,8 @@ namespace Hearth.Sheets
             if (node.Kind != SheetNodeKind.Object) { report.Error(node, owner?.Id, $"aqui devia haver uma ficha de {kind.Name} entre chaves, e há {Seen(node)}"); return; }
             SheetNode id = node.Get("id");
             if (id == null || id.Kind != SheetNodeKind.Text) { report.Error(node, owner?.Id, $"falta o id desta ficha de {kind.Name}"); return; }
-            string problem = kind.IdProblem?.Invoke(id.Text);
+            string problem = kind.Ids == null ? kind.IdProblem?.Invoke(id.Text)
+                : Contains(kind.Ids(), id.Text) ? null : $"o código não tem {kind.Name} \"{id.Text}\".{SheetReport.Suggest(id.Text, kind.Ids())}";
             if (problem != null) { report.Error(id, id.Text, problem); return; }
             var sheet = new Sheet { Kind = kind, Id = id.Text, Own = node, Full = node, Owner = owner };
             Sheet first = set.Find(kind.Name, sheet.Id);

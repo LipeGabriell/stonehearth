@@ -20,9 +20,6 @@ namespace Hearth.Village
         public const float SignDays = 3f, SignDaysHard = 2f, AstrolabeEarlierDays = 2f;
         /// <summary>A previsão do tempo: 1 dia; com astrolábio, 3.</summary>
         public const int ForecastDays = 1, ForecastDaysAstrolabe = 3;
-        /// <summary>O pensamento "A terra tremeu" e "Cinza no ar" (−3), renovados a cada hora.</summary>
-        public const sbyte QuakeMood = -3, AshMood = -3;
-        public const float MoodHours = 1.5f;
 
         // ------------------------------------------------------------ erupção
         public const float QuakeReach = 400f;

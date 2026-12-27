@@ -41,10 +41,8 @@ namespace Hearth.Village
         // O tesouro.
         public const int TreasureGold = 40, TreasureJewels = 6, TreasureRelics = 2, TreasureCrystals = 6, TreasureCores = 2;
         public const int ScalesDead = 8, ScalesFled = 2;
-        /// <summary>O crânio: pontos de rank, o pensamento por tantos dias, a Coragem do Matador.</summary>
+        /// <summary>O crânio: pontos de rank, e a Coragem do Matador.</summary>
         public const int SkullRank = 100;
-        public const int SlayerThought = 10;
-        public const float SlayerThoughtDays = 10f;
         public const float SlayerCourage = 15f;
         /// <summary>A armadura de escamas: defesa +3.</summary>
         public const float ScaleDefense = 3f;

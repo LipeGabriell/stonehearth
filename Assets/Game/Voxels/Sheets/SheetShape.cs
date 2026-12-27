@@ -123,8 +123,24 @@ namespace Hearth.Sheets
         public string[] NotInherited = Array.Empty<string>();
         /// <summary>O que há de errado com um id deste tipo (null: nada). O padrão é <see cref="SheetIds.Problem"/>.</summary>
         public Func<string, string> IdProblem = SheetIds.Problem;
+        /// <summary>Os ids de um tipo que o código cita pelo nome (os valores de um enum): outro nome é erro, e
+        /// nome sem ficha também. Null: o tipo só existe nas fichas, e o id é livre.</summary>
+        public Func<IReadOnlyCollection<string>> Ids;
         /// <summary>Regras deste tipo, com todas as fichas já ligadas: erros e avisos vão no relatório.</summary>
         public Action<SheetSet, Sheet, SheetReport> Check;
+    }
+
+    /// <summary>Os nomes de um enum do jogo, para os ids e as escolhas das fichas.</summary>
+    public static class SheetNames<T> where T : struct, Enum
+    {
+        static string[] s_all;
+
+        /// <summary>Todos, na ordem do código.</summary>
+        public static string[] All => s_all ??= Enum.GetNames(typeof(T));
+        /// <summary>Todos menos um (o "nenhum" do enum).</summary>
+        public static string[] AllBut(T none) => Array.FindAll(All, n => n != none.ToString());
+        /// <summary>O valor de um nome já conferido.</summary>
+        public static T Of(string name) => (T)Enum.Parse(typeof(T), name);
     }
 
     /// <summary>

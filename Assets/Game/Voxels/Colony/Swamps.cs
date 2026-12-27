@@ -30,7 +30,7 @@ namespace Hearth.Voxels
         public const float BladePoisonPerSecond = 1f;
         /// <summary>"Enjoado" de 50 a 99: humor −5, trabalho 20% mais lento; a 100, podridão.</summary>
         public const float NauseousFrom = 50f, NauseousWork = 0.8f;
-        public const int NauseousMood = -5;
+        public static int NauseousMood => Hearth.Village.Thoughts.Value(Hearth.Village.ThoughtKind.Nauseous);
         /// <summary>A máscara gasta-se em 3 dias de uso dentro da mancha.</summary>
         public const float MaskDays = 3f;
         public const int MaskCloth = 1, MaskHerbs = 2;

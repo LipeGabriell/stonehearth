@@ -41,7 +41,7 @@ namespace Hearth.Village
         public const int FreshScarCourage = -15;
 
         public const float FreedOrcAttack = 0.5f;
-        public const int RemembersCaptivity = -5;
+        public static int RemembersCaptivity => Thoughts.Value(ThoughtKind.RemembersCaptivity);
 
         /// <summary>Bad thoughts weigh this much for a mourner.</summary>
         public const float MournerBadWeight = 0.8f;
@@ -63,10 +63,10 @@ namespace Hearth.Village
         public const float TravelledEnvoyRelation = 0.02f;
 
         public const int ParentChildren = 2;
-        public const int ParentChildNearby = 5;
+        public static int ParentChildNearby => Thoughts.Value(ThoughtKind.ChildNearby);
 
         /// <summary>Hooks (H3-1): mood living in the city they founded, decisions as its mayor.</summary>
-        public const int FounderAtHome = 5;
+        public static int FounderAtHome => Thoughts.Value(ThoughtKind.FounderAtHome);
         public const int FounderMayorDecisions = 1;
     }
 

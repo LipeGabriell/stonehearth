@@ -266,14 +266,14 @@ namespace Hearth.Client
             if (g.Promise != Pledge.None)
                 box.Add(Line($"Promessa · {Governance.PledgeName(g.Promise)}", $"{Governance.PledgeGoal(g.Promise)} · {Days(g.PromiseUntil - now)}", Cozy.Mel));
             else if (g.LastPromise != Pledge.None)
-                box.Add(Line($"Última promessa · {Governance.PledgeName(g.LastPromise)}", g.LastKept ? $"cumprida · +{GovernmentRules.PromiseMood}" : $"quebrada · −{GovernmentRules.PromiseMood}", g.LastKept ? Cozy.Broto : Cozy.Telha));
+                box.Add(Line($"Última promessa · {Governance.PledgeName(g.LastPromise)}", g.LastKept ? $"cumprida · +{GovernmentRules.PromiseMood}" : $"quebrada · −{Mathf.Abs(GovernmentRules.BrokenPromiseMood)}", g.LastKept ? Cozy.Broto : Cozy.Telha));
             string action = Governance.ActionProblem(em);
             foreach (Pledge p in new[] { g.OfferA, g.OfferB })
             {
                 if (p == Pledge.None || g.Promise != Pledge.None) continue;
                 Pledge chosen = p;
                 box.Add(ActionRow($"Prometer · {Governance.PledgeName(p)}",
-                    $"{Governance.PledgeGoal(p)} em {GovernmentRules.PromiseDays:0} dias · cumprida +{GovernmentRules.PromiseMood}, não −{GovernmentRules.PromiseMood}, por {GovernmentRules.PromiseMoodDays:0} dias",
+                    $"{Governance.PledgeGoal(p)} em {GovernmentRules.PromiseDays:0} dias · cumprida +{GovernmentRules.PromiseMood}, não −{Mathf.Abs(GovernmentRules.BrokenPromiseMood)}, por {GovernmentRules.PromiseMoodDays:0} dias",
                     action, () => { if (!Governance.Promise(Em, chosen, out string why)) Say(why); }));
             }
             if (g.NextElectionAt > 0) box.Add(Line("Reeleição", $"em {Days(g.NextElectionAt - now)} · quem tem mais amigos", Cozy.CremeSuave));

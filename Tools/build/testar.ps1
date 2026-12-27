@@ -37,7 +37,7 @@ $Cases = switch ($Grupo) {
     }
     'tudo' { '' }
     # BASE-6: o conferidor, o retrato dos catalogos e o que as fichas de conteudo dizem.
-    'fichas' { 'FichasTests'; 'CatalogosTests'; 'ErrosDeConteudoRegrasTests'; 'ExplorationAndStatsTests' }
+    'fichas' { 'FichasTests'; 'FichasDeConteudoTests'; 'CatalogosTests'; 'ErrosDeConteudoRegrasTests'; 'ExplorationAndStatsTests' }
     # EXTRA-2: a rodada curta da rota por pontos (o h2 e o desempenho inteiros as incluem).
     'rota' {
         'RouteTests'
@@ -253,6 +253,7 @@ $Cases = switch ($Grupo) {
         'ErrosDeConteudoRegrasTests'
         # BASE-6: o conferidor das fichas e o retrato de todos os catalogos.
         'FichasTests'
+        'FichasDeConteudoTests'
         'CatalogosTests'
         # EXTRA-4: a pintura do mapa, os pinos, quem vê os outros, chamar de volta, largar a luta, save.
         'MapTests'

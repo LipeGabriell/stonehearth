@@ -6,7 +6,7 @@ using System.Text;
 namespace Hearth.Sheets
 {
     /// <summary>
-    /// Uma área do jogo que usa fichas (o combate; depois itens, peças, pensamentos): os tipos dela, e o
+    /// Uma área do jogo que usa fichas (o combate, os pensamentos): os tipos dela, e o
     /// que fazer com as fichas quando entram. <see cref="Build"/> pode recusar (anota o erro e devolve
     /// null); só quando todas as áreas aceitam é que o que devolveram é chamado.
     /// </summary>
@@ -35,7 +35,8 @@ namespace Hearth.Sheets
         /// <summary>O relatório da última tentativa (com os avisos, se entrou).</summary>
         public static SheetReport LastReport { get; private set; }
 
-        public static string Folder => Path.Combine(UnityEngine.Application.streamingAssetsPath, "Fichas");
+        static string s_folder;
+        public static string Folder => s_folder ??= Path.Combine(UnityEngine.Application.streamingAssetsPath, "Fichas");
 
         public static IReadOnlyList<SheetDomain> Domains
         {
@@ -61,6 +62,12 @@ namespace Hearth.Sheets
         {
             if (!s_tried) Reload(out _);
             return Current != null;
+        }
+
+        /// <summary>Para quem não tem o que fazer sem as fichas (o nome de um item, o preço): carrega, ou para com o relatório.</summary>
+        public static void Need(string what)
+        {
+            if (!EnsureLoaded()) throw new InvalidOperationException($"As fichas de {what} não carregaram:\n{LastReport?.Text(10)}");
         }
 
         /// <summary>Lê, confere e troca. Com erro, as fichas em uso continuam.</summary>
@@ -123,6 +130,7 @@ namespace Hearth.Sheets
             {
                 sb.Append("\n## ").Append(char.ToUpperInvariant(k.Name[0])).Append(k.Name.Substring(1)).Append("\n\n").Append(k.Shape.Doc).Append('\n');
                 sb.Append(k.Paths.Length > 0 ? "\nOnde: `" + string.Join("`, `", k.Paths) + "`. Um arquivo pode ter uma ficha ou uma lista delas.\n" : "\nEscrito dentro de outra ficha.\n");
+                if (k.Ids != null) sb.Append("\nO `id` é o nome no código, e todo nome do código tem de ter a sua ficha.\n");
                 if (k.Inherits) sb.Append("\nAceita `\"base\": \"outra-ficha\"`: copia tudo dela").Append(k.NotInherited.Length > 0 ? " (menos " + string.Join(", ", k.NotInherited) + ")" : "")
                     .Append(" e troca só o que estiver escrito, em até ").Append(SheetCheck.MostLevels).Append(" níveis.\n");
                 Table(sb, k.Shape, written);

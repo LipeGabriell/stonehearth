@@ -369,7 +369,7 @@ Ofícios, lote 1 (22/12): nenhum valor novo nos enums acima. Enum novo `CraftQua
 
 ### Humor
 - `0,5 + Σ pensamentos/100`, entre 0,2 e 1; faixas Triste, Desanimado, Contente, Alegre, Radiante.
-- Todo pensamento tem nome, valor e uma fala para o comentário do dia no diário (`Thoughts.Comment`; um teste varre todos).
+- Cada pensamento tem uma ficha (`StreamingAssets/Fichas/pensamentos`, `ThoughtSheets`): nome, humor, dias, fala do diário, ícone do balão e se conta como medo. Nome no enum sem ficha é erro do conferidor. Quando ele aparece é regra em código.
 - 79 pensamentos (os de H3-4 em Vivência, amizade e família): fome, cansaço, comida boa, dormir em cama/quarto bonito, comer à mesa, conversa, fogueira, música, bicho de estimação, cardápio variado, prefeito, família, praça bonita, festival (+0,15), luto (−0,12 por 3 dias), frio, resfriado.
 - **Velocidade de trabalho** (`VillagerSystem.WorkSpeed`): 23 fontes, todas multiplicadas, na ordem do código:
   1. ânimo `0,8 + 0,4 × humor`;

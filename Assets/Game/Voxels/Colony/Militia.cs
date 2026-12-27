@@ -70,13 +70,9 @@ namespace Hearth.Village
         public const int MostLevels = 4; // Ofícios (22/12): o Mestre ganha o quarto degrau
         /// <summary>Experiência de Guarda por segundo batendo num inimigo.</summary>
         public const float PracticePerSecond = 1f;
-        /// <summary>Horas convocada até a "Vigília longa" (renovada a cada hora).</summary>
+        /// <summary>Horas convocada até a "Vigília longa", renovada a cada hora: os dias dela na ficha são um
+        /// pouco mais que essa hora.</summary>
         public const float VigilHours = 4f;
-        public const sbyte LongVigilMood = -8;
-        /// <summary>Duração da "Vigília longa": um pouco mais que a hora até a renovação.</summary>
-        public const float LongVigilDays = 1.5f / 24f;
-        public const sbyte DefendedMood = 10;
-        public const float DefendedDays = 2f;
         /// <summary>Convocado, só come ou dorme na emergência: comida ou energia no fim.</summary>
         public const float EmergencyFood = 0f, EmergencyEnergy = 0f;
     }

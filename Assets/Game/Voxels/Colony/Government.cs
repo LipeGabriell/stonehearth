@@ -33,8 +33,9 @@ namespace Hearth.Village
 
         // ------------------------------------------------------------------ governo
         /// <summary>Reforma: 3 dias de "Tempos incertos" (humor −8, sem ação de governo), 30 dias depois da última escolha.</summary>
-        public const float ReformUnrestDays = 3f, ReformAfterDays = 30f;
-        public const sbyte UnrestMood = -8;
+        public static float ReformUnrestDays => Thoughts.DurationDays(ThoughtKind.UncertainTimes);
+        public const float ReformAfterDays = 30f;
+        public static sbyte UnrestMood => Thoughts.Value(ThoughtKind.UncertainTimes);
         /// <summary>A proclamação: o governante fica tantos segundos no estandarte.</summary>
         public const float ProclaimSeconds = 10f;
         /// <summary>O governante fica a até tantos blocos do estandarte ao proclamar; a assembleia, a até tantos.</summary>
@@ -42,7 +43,10 @@ namespace Hearth.Village
 
         /// <summary>Decreto: dura 2 dias; 5 dias entre o fim de um e o começo do outro.</summary>
         public const float DecreeDays = 2f, DecreeGapDays = 5f;
-        public const sbyte WorkPartyMood = -5, RationingMood = -8, FeastMood = 10;
+        /// <summary>O humor de cada decreto. O do Mutirão é próprio; os outros são os da ficha do pensamento.</summary>
+        public const sbyte WorkPartyMood = -5;
+        public static sbyte RationingMood => Thoughts.Value(ThoughtKind.HardDecree);
+        public static sbyte FeastMood => Thoughts.Value(ThoughtKind.RoyalFeast);
         /// <summary>Racionamento: cada refeição gasta 25% menos comida.</summary>
         public const float RationingSaving = 0.25f;
         /// <summary>Recrutamento: ataque a mais; depois, 1 dia de trabalho 20% mais lento para quem foi convocado.</summary>
@@ -54,8 +58,10 @@ namespace Hearth.Village
         /// <summary>Assembleia: a cada 10 dias, ao meio-dia, 30 s com os adultos no estandarte (no máximo 2 horas de espera).</summary>
         public const float AssemblyEveryDays = 10f, AssemblyHour = 12f, AssemblySeconds = 30f, AssemblyMostWaitHours = 2f;
         /// <summary>A promessa: prazo; o humor dela (+8 ou −8) e quanto dura.</summary>
-        public const float PromiseDays = 10f, PromiseMoodDays = 5f;
-        public const sbyte PromiseMood = 8;
+        public const float PromiseDays = 10f;
+        public static float PromiseMoodDays => Thoughts.DurationDays(ThoughtKind.PromiseKept);
+        public static sbyte PromiseMood => Thoughts.Value(ThoughtKind.PromiseKept);
+        public static sbyte BrokenPromiseMood => Thoughts.Value(ThoughtKind.PromiseBroken);
         /// <summary>Mesa farta: comida para tantos dias, de tantos tipos.</summary>
         public const float PromiseFoodDays = 5f;
         public const int PromiseFoodKinds = 3;
@@ -594,12 +600,6 @@ namespace Hearth.Village
             return false;
         }
 
-        static readonly ThoughtKind[] s_fear =
-        {
-            ThoughtKind.Mourning, ThoughtKind.FamilyMourning, ThoughtKind.LostAFriend, ThoughtKind.RemembersCaptivity,
-            ThoughtKind.LostTheBanner, ThoughtKind.AnimalTaken, ThoughtKind.LostAnAnimal, ThoughtKind.LongVigil, ThoughtKind.LostPost,
-        };
-
         /// <summary>
         /// Quanto cada promessa pesa no humor dos moradores agora: o que falta (cama, comida, ofício)
         /// pelo valor do pensamento bom que não vem, e o medo e o luto pelos pensamentos ruins. A festa
@@ -626,7 +626,7 @@ namespace Hearth.Village
                     {
                         if (!em.HasBuffer<Thought>(v)) continue;
                         foreach (Thought t in em.GetBuffer<Thought>(v, true))
-                            if (System.Array.IndexOf(s_fear, t.Kind) >= 0 && t.Value < 0) sum -= t.Value;
+                            if (Thoughts.IsFear(t.Kind) && t.Value < 0) sum -= t.Value;
                     }
                     return sum;
                 case Pledge.Party:
@@ -686,7 +686,7 @@ namespace Hearth.Village
             Set(em, g);
             double until = now + Days(GovernmentRules.PromiseMoodDays);
             if (kept) MoodAll(em, ThoughtKind.PromiseKept, GovernmentRules.PromiseMood, until);
-            else MoodAll(em, ThoughtKind.PromiseBroken, -GovernmentRules.PromiseMood, until);
+            else MoodAll(em, ThoughtKind.PromiseBroken, GovernmentRules.BrokenPromiseMood, until);
             ColonyLog.Post(em, kept ? $"Promessa cumprida: {PledgeName(p)}. A vila confia no governo." : $"Promessa quebrada: {PledgeName(p)}.", kept ? MessageKind.Goal : MessageKind.Danger);
         }
 
