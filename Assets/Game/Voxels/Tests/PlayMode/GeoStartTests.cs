@@ -68,7 +68,7 @@ namespace Hearth.Voxels.Tests
             Assert.IsTrue(GameBootstrap.Playing, "a partida começou");
 
             em = World.DefaultGameObjectInjectionWorld.EntityManager;
-            using var people = em.CreateEntityQuery(typeof(Villager), typeof(VillagerBody));
+            var people = em.CreateEntityQuery(typeof(Villager), typeof(VillagerBody));
             int settlers = people.CalculateEntityCount();
             Assert.GreaterOrEqual(settlers, 4, "os colonos chegaram");
             Colony.SetClock(em, new ColonyClock { TimeScale = Speed, CalendarRate = WorldTime.DefaultCalendarRate });
@@ -98,6 +98,7 @@ namespace Hearth.Voxels.Tests
             Assert.IsTrue(camp, "o acampamento orc achou lugar");
             Assert.GreaterOrEqual(away, 150f);
 
+            people.Dispose();
             // Salvar e abrir: o mesmo mundo.
             string root = Path.Combine(Application.temporaryCachePath, "geo-partida");
             if (Directory.Exists(root)) Directory.Delete(root, true);
