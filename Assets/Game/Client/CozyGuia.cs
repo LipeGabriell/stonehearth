@@ -601,6 +601,25 @@ namespace Hearth.Client
             readonly ScrollView _rolagem;
             VisualElement _alvo;
             float _pontaX = -1f;
+            Familia? _cor;
+            bool _semPano;
+
+            /// <summary>A família que tinge o tecido (null: o ocre de Ofícios).</summary>
+            public Familia? Cor { get => _cor; set { _cor = value; MarkDirtyRepaint(); } }
+
+            /// <summary>Sem o tecido: o conteúdo traz a própria moldura de madeira (Construir e Colocar).</summary>
+            public bool SemPano
+            {
+                get => _semPano;
+                set
+                {
+                    _semPano = value;
+                    style.paddingLeft = style.paddingRight = value ? 0 : 30;
+                    style.paddingTop = value ? 0 : Vara + 12;
+                    style.paddingBottom = value ? 0 : AlturaPonta + 24;
+                    MarkDirtyRepaint();
+                }
+            }
 
             public override VisualElement contentContainer => _rolagem.contentContainer;
 
@@ -653,8 +672,10 @@ namespace Hearth.Client
             void Desenhar(MeshGenerationContext ctx)
             {
                 float w = layout.width, h = layout.height;
-                if (float.IsNaN(w) || w <= 0f || childCount == 0) return;
+                if (float.IsNaN(w) || w <= 0f || childCount == 0 || _semPano) return;
                 Painter2D p = ctx.painter2D;
+                Color pano = _cor.HasValue ? Tecido(_cor.Value) : Hex(0xA56028), orla = _cor.HasValue ? Orla(_cor.Value) : Hex(0xEFB85B);
+                Color Escuro(float k) => Color.Lerp(pano, Color.black, k);
                 float px = _pontaX < 0f ? w * 0.5f : _pontaX;
                 float baixo = h - AlturaPonta;
                 // O pano escuro com a ponta.
@@ -663,7 +684,7 @@ namespace Hearth.Client
                 // O tecido, 5 px para dentro, em faixas que escurecem para baixo (luz em blocos).
                 float x0 = 5f, x1 = w - 5f, y0 = 5f, y1 = baixo - 5f;
                 const int faixas = 6;
-                Color topo = Hex(0xA56028), fundo = Hex(0x814420);
+                Color topo = pano, fundo = _cor.HasValue ? Escuro(0.16f) : Hex(0x814420);
                 float bainha = y1 - 14f;
                 for (int i = 0; i < faixas; i++)
                 {
@@ -671,15 +692,16 @@ namespace Hearth.Client
                     Ret(p, x0, a, x1 - x0, b - a + 0.5f, Color.Lerp(topo, fundo, i / (float)(faixas - 1)));
                 }
                 // A bainha: um fio claro e o tecido mais escuro, com a ponta.
-                Ret(p, x0, bainha, x1 - x0, 3f, Hex(0xEFB85B));
+                Ret(p, x0, bainha, x1 - x0, 3f, orla);
                 float pi = MeiaPonta - 6f;
-                Poligono(p, Hex(0x9B5425), new Vector2(x0, bainha + 3f), new Vector2(x1, bainha + 3f), new Vector2(x1, y1),
+                Poligono(p, _cor.HasValue ? Escuro(0.08f) : Hex(0x9B5425), new Vector2(x0, bainha + 3f), new Vector2(x1, bainha + 3f), new Vector2(x1, y1),
                     new Vector2(px + pi, y1), new Vector2(px, h - 7f), new Vector2(px - pi, y1), new Vector2(x0, y1));
                 // A orla das laterais: escura por fora, um fio dourado por dentro.
-                Ret(p, x0, y0, 7f, bainha - y0, Hex(0x6D361C));
-                Ret(p, x0 + 7f, y0, 3f, bainha - y0, Hex(0xDCA04D));
-                Ret(p, x1 - 7f, y0, 7f, bainha - y0, Hex(0x6D361C));
-                Ret(p, x1 - 10f, y0, 3f, bainha - y0, Hex(0xDCA04D));
+                Color beira = _cor.HasValue ? Escuro(0.42f) : Hex(0x6D361C), fio = _cor.HasValue ? orla : Hex(0xDCA04D);
+                Ret(p, x0, y0, 7f, bainha - y0, beira);
+                Ret(p, x0 + 7f, y0, 3f, bainha - y0, fio);
+                Ret(p, x1 - 7f, y0, 7f, bainha - y0, beira);
+                Ret(p, x1 - 10f, y0, 3f, bainha - y0, fio);
                 // A vara de onde ele pende, 17 px além de cada lado, com as pontas douradas.
                 float vx = -17f, vw = w + 34f;
                 Ret(p, vx, 0f, vw, Vara, Hex(0x2D1A13));

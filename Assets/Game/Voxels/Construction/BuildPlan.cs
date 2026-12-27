@@ -140,10 +140,10 @@ namespace Hearth.Voxels.Construction
         public override string ToString() => Problem switch
         {
             PlanProblem.None => "ok",
-            PlanProblem.Occupied => $"espaço ocupado em {FirstProblem}",
-            PlanProblem.Empty => "planta vazia",
-            PlanProblem.NotLoaded => $"{ProblemCount} voxels fora da área carregada (ex.: {FirstProblem})",
-            _ => $"{ProblemCount} voxels flutuando, sem apoio até o chão (ex.: {FirstProblem})",
+            PlanProblem.Occupied => "já há algo ali",
+            PlanProblem.Empty => "não há nada a fazer ali",
+            PlanProblem.NotLoaded => "longe demais",
+            _ => ProblemCount == 1 ? "1 bloco sem apoio até o chão" : $"{ProblemCount} blocos sem apoio até o chão",
         };
     }
 

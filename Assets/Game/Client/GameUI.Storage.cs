@@ -222,7 +222,7 @@ namespace Hearth.Client
         }
 
         /// <summary>Which items a storage takes, every item: from its two masks (both 0: all).</summary>
-        static void SetAccepts(ref Stockpile s, System.Func<Item, bool> takes)
+        internal static void SetAccepts(ref Stockpile s, System.Func<Item, bool> takes)
         {
             ulong a = 0, b = 0, c3 = 0, c4 = 0;
             bool every = true;

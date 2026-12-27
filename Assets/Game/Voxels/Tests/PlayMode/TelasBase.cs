@@ -152,9 +152,9 @@ namespace Hearth.Voxels.Tests
         }
 
         /// <summary>Texto cortado, fora da janela, ou um por cima do outro, no que se vê da janela aberta.</summary>
-        protected void NothingCut(string screen, List<string> wrong, bool scrolls = false)
+        protected void NothingCut(string screen, List<string> wrong, bool scrolls = false, VisualElement of = null)
         {
-            VisualElement window = Get<VisualElement>("_window");
+            VisualElement window = of ?? Get<VisualElement>("_window");
             VisualElement list = _root.Q("artesao-lista") ?? _root.Q("lista-receitas") ?? _root.Q("estacao-lista");
             var seen = new List<(string Text, Rect At, bool InList)>();
             window.Query<TextElement>().ForEach(l =>
@@ -201,7 +201,7 @@ namespace Hearth.Voxels.Tests
             if (all.yMin < GameUI.TopoLivre - 2f) wrong.Add($"{screen}: a janela entra no HUD de cima ({all.yMin:0})");
             Rect bar = _root.Q("bar-cidade").worldBound;
             if (all.yMax > bar.yMin + 1f) wrong.Add($"{screen}: a janela cobre a barra ({all.yMax:0} e {bar.yMin:0})");
-            var body = Get<ScrollView>("_windowBody");
+            ScrollView body = of == null ? Get<ScrollView>("_windowBody") : GameUI.Instance.PainelDoMenu.Rolagem;
             if (!scrolls && body.contentContainer.layout.height > body.contentViewport.layout.height + 1.5f)
                 wrong.Add($"{screen}: a janela inteira rola ({body.contentContainer.layout.height:0} em {body.contentViewport.layout.height:0})");
         }
@@ -231,6 +231,18 @@ namespace Hearth.Voxels.Tests
             File.WriteAllBytes(Path.Combine(dir, name + ".png"), scene.EncodeToPNG());
             Object.Destroy(scene);
             Object.Destroy(ui);
+        }
+
+        /// <summary>Um menu aberto sobre a barra (e o cartão acima dele): a conferência e a captura.</summary>
+        protected IEnumerator MenuShot(string name, List<string> wrong, bool scrolls = false)
+        {
+            yield return Frames(6);
+            int before = wrong.Count;
+            NothingCut(name, wrong, scrolls, GameUI.Instance.PainelDoMenu);
+            VisualElement above = _root.Q("menu-acima");
+            if (above != null && above.childCount > 0) NothingCut(name + " (acima)", wrong, scrolls, above);
+            for (int i = before; i < wrong.Count; i++) Debug.Log("[telas] " + wrong[i]);
+            yield return Capture(name);
         }
 
         protected IEnumerator Shot(string name, List<string> wrong, bool scrolls = false)

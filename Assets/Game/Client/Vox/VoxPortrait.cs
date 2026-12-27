@@ -101,16 +101,46 @@ namespace Hearth.Client
             return s_cache[model] = RasterParts(parts, VoxArt.BasePalette, bounds.center, span * 1.08f, 213f);
         }
 
-        static Texture2D RasterParts(List<Part> parts, Texture2D paletteTexture, Vector3 centre, float span, float yaw)
+        /// <summary>A miniatura de uma peça, de uma planta ou de uma máquina, dos próprios modelos dela (os que faltam
+        /// ficam de fora; null sem nenhum), vista de cima e de lado como na prancha do guia.</summary>
+        public static Texture2D Model(params string[] models)
         {
+            string key = "peca:" + string.Join("+", models);
+            if (s_cache.TryGetValue(key, out var image) && image != null) return image;
+            if (!VoxArt.EnsureData()) return null;
+            var parts = new List<Part>();
+            foreach (string model in models)
+            {
+                Mesh mesh = model != null && VoxArt.Has(model) ? VoxArt.Mesh(model) : null;
+                if (mesh != null && mesh.isReadable) parts.Add(new Part { Mesh = mesh, Matrix = Matrix4x4.identity });
+            }
+            if (parts.Count == 0) return null;
+            Bounds bounds = parts[0].Mesh.bounds;
+            foreach (Part p in parts) bounds.Encapsulate(p.Mesh.bounds);
+            const float yaw = 213f, pitch = 26f;
+            // O quadro que cabe a caixa inteira vista dali.
+            Quaternion view = Quaternion.Inverse(Quaternion.Euler(pitch, yaw, 0f));
+            float half = 0.01f;
+            for (int c = 0; c < 8; c++)
+            {
+                Vector3 corner = view * Vector3.Scale(bounds.extents, new Vector3((c & 1) == 0 ? 1 : -1, (c & 2) == 0 ? 1 : -1, (c & 4) == 0 ? 1 : -1));
+                half = Mathf.Max(half, Mathf.Max(Mathf.Abs(corner.x), Mathf.Abs(corner.y)));
+            }
+            return s_cache[key] = RasterParts(parts, VoxArt.BasePalette, bounds.center, half * 2.08f, yaw, pitch, 3);
+        }
+
+        static Texture2D RasterParts(List<Part> parts, Texture2D paletteTexture, Vector3 centre, float span, float yaw, float pitch = 8f, int fine = 1)
+        {
+            // Desenhado fine vezes maior e reduzido: uma pá ou um eixo fino não some entre dois pontos.
+            int side = Size * fine;
             Color32[] palette = paletteTexture.GetPixels32();
             int rows = VoxMesher.AoLevels;
-            Quaternion view = Quaternion.Inverse(Quaternion.Euler(8f, yaw, 0f));
+            Quaternion view = Quaternion.Inverse(Quaternion.Euler(pitch, yaw, 0f));
             Vector3 light = new Vector3(-0.45f, 0.7f, -0.55f).normalized;
-            float scale = Size / span;
+            float scale = side / span;
 
-            var colour = new Color32[Size * Size];
-            var depth = new float[Size * Size];
+            var colour = new Color32[side * side];
+            var depth = new float[side * side];
             for (int i = 0; i < depth.Length; i++) depth[i] = float.NegativeInfinity;
 
             var screen = new Vector3[3];
@@ -128,7 +158,7 @@ namespace Hearth.Client
                         Vector3 w = part.Matrix.MultiplyPoint3x4(verts[tris[t + k]]) - centre;
                         Vector3 v = view * w;
                         // Camera looks along +z in view space; nearer is smaller z.
-                        screen[k] = new Vector3(Size * 0.5f + v.x * scale, Size * 0.5f + v.y * scale, -v.z);
+                        screen[k] = new Vector3(side * 0.5f + v.x * scale, side * 0.5f + v.y * scale, -v.z);
                         uvs[k] = uv[tris[t + k]];
                     }
                     Vector3 n = Vector3.Cross(screen[1] - screen[0], screen[2] - screen[0]);
@@ -136,8 +166,27 @@ namespace Hearth.Client
                     Vector3 normal = (view * part.Matrix.MultiplyVector(normals[tris[t]])).normalized;
                     float lit = 0.7f + 0.4f * Mathf.Max(0f, Vector3.Dot(normal, light));
                     int index = Mathf.Clamp((int)(uvs[0].x * 256f), 0, 255);
-                    Raster(screen, uvs, index, lit, palette, rows, colour, depth);
+                    Raster(screen, uvs, index, lit, palette, rows, colour, depth, side);
                 }
+            }
+
+            if (fine > 1)
+            {
+                var small = new Color32[Size * Size];
+                for (int y = 0; y < Size; y++)
+                for (int x = 0; x < Size; x++)
+                {
+                    int red = 0, green = 0, blue = 0, hits = 0;
+                    for (int dy = 0; dy < fine; dy++)
+                    for (int dx = 0; dx < fine; dx++)
+                    {
+                        Color32 c = colour[x * fine + dx + (y * fine + dy) * side];
+                        if (c.a == 0) continue;
+                        red += c.r; green += c.g; blue += c.b; hits++;
+                    }
+                    if (hits * 3 >= fine * fine) small[x + y * Size] = new Color32((byte)(red / hits), (byte)(green / hits), (byte)(blue / hits), 255);
+                }
+                colour = small;
             }
 
             // A soft dark outline around the figure, like the cards' other art.
@@ -169,12 +218,12 @@ namespace Hearth.Client
             return texture;
         }
 
-        static void Raster(Vector3[] p, Vector2[] uv, int index, float lit, Color32[] palette, int rows, Color32[] colour, float[] depth)
+        static void Raster(Vector3[] p, Vector2[] uv, int index, float lit, Color32[] palette, int rows, Color32[] colour, float[] depth, int side)
         {
             int minX = Mathf.Max(0, Mathf.FloorToInt(Mathf.Min(p[0].x, Mathf.Min(p[1].x, p[2].x))));
-            int maxX = Mathf.Min(Size - 1, Mathf.CeilToInt(Mathf.Max(p[0].x, Mathf.Max(p[1].x, p[2].x))));
+            int maxX = Mathf.Min(side - 1, Mathf.CeilToInt(Mathf.Max(p[0].x, Mathf.Max(p[1].x, p[2].x))));
             int minY = Mathf.Max(0, Mathf.FloorToInt(Mathf.Min(p[0].y, Mathf.Min(p[1].y, p[2].y))));
-            int maxY = Mathf.Min(Size - 1, Mathf.CeilToInt(Mathf.Max(p[0].y, Mathf.Max(p[1].y, p[2].y))));
+            int maxY = Mathf.Min(side - 1, Mathf.CeilToInt(Mathf.Max(p[0].y, Mathf.Max(p[1].y, p[2].y))));
             float area = (p[1].x - p[0].x) * (p[2].y - p[0].y) - (p[2].x - p[0].x) * (p[1].y - p[0].y);
             if (Mathf.Abs(area) < 1e-6f) return;
             for (int y = minY; y <= maxY; y++)
@@ -186,7 +235,7 @@ namespace Hearth.Client
                 float w2 = 1f - w0 - w1;
                 if (w0 < -1e-4f || w1 < -1e-4f || w2 < -1e-4f) continue;
                 float z = w0 * p[0].z + w1 * p[1].z + w2 * p[2].z;
-                int i = x + y * Size;
+                int i = x + y * side;
                 if (z <= depth[i]) continue;
                 depth[i] = z;
                 float v = w0 * uv[0].y + w1 * uv[1].y + w2 * uv[2].y;

@@ -1897,7 +1897,13 @@ namespace Hearth.Voxels.Tests
             VisualElement root = GameUI.Instance.GetComponent<UIDocument>().rootVisualElement;
             var em = World.DefaultGameObjectInjectionWorld.EntityManager;
             for (int c = 0; c < PlaceCatalog.Categories.Length; c++)
+            {
+                typeof(GameUI).GetField("_placeCat", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance).SetValue(GameUI.Instance, c);
+                GameUI.Instance.SendMessage("OpenSubmenu", "colocar");
+                yield return null;
                 foreach (PartKind kind in PlaceCatalog.Shown(em, c)) Assert.IsNotNull(root.Q("place-" + kind), $"{kind} no menu Colocar");
+                if (c == 4) break; // a Praça, com o crânio do dragão
+            }
             StringAssert.Contains("Só depois de matar o dragão", root.Q("place-" + PartKind.DragonSkull).tooltip);
             yield return Capture("place-menu.png");
             // O portão na mão: a escolha da madeira; o altar: a descrição com a regra.
