@@ -204,7 +204,7 @@ namespace Hearth.Village
         static string Druid(BenchCall c)
         {
             Entity v = c.Who("1")[0];
-            if (c.Em.GetComponentData<Villager>(v).Profession != Profession.Druid) Druids.Make(c.Em, v);
+            if (!c.Em.HasComponent<Druid>(v)) Druids.Make(c.Em, v); // o oficio=druida do aldeoes não passa pelo rito
             if (c.Has("forma")) Druids.Become(c.Em, v, c.Pick("forma", c.Str("forma"), Forms));
             return $"{c.Em.GetComponentData<Villager>(v).Name} é o Druida.";
         }

@@ -1,66 +1,149 @@
 # As quatro formas do Druida (26/12): a transformação, ida e volta, o repouso, o passo e cada golpe. O cervo e a
-# coruja não lutam pela regra: os golpes deles só a bancada mostra (comando pose).
+# coruja não lutam pela regra: os golpes deles só a bancada mostra (comando pose). Em 0,5x, um segundo daqui é
+# meio da prévia; o jogo para em cada captura.
 mundo semente=12345
-vila aldeoes=6 comida=100
+vila aldeoes=1 comida=60
 hora h=11
 clima tipo=limpo
 carregar em=vila de=leste dist=30 raio=3
 esperar carregar
-aldeoes n=1 oficio=druida em=vila de=leste dist=30 livre=sim lado=9
-camera olhar=ultimo distancia=9
-druida quem=perto
-camera olhar=druida distancia=9 giro=60 inclinacao=18 seguir=sim
-esperar 3s
-velocidade x=0.5
-druida quem=perto forma=urso
-esperar 1s
-capturar transforma-1.png ui=nao
-esperar 0.7s
-capturar transforma-2.png ui=nao
-esperar 0.6s
-capturar transforma-3.png ui=nao
-esperar 0.7s
-capturar transforma-4.png ui=nao
-esperar 1.5s
-capturar urso.png ui=nao
-pose nome=patas quem=perto
-esperar 2.2s
-capturar urso-patas.png ui=nao
-pose nome=nenhuma quem=perto
-esperar 3s
-druida quem=perto forma=humano
-esperar 1.2s
-capturar volta-1.png ui=nao
-esperar 1s
-capturar volta-2.png ui=nao
-esperar 3s
-druida quem=perto forma=lobo
-esperar 5s
-pose nome=morder quem=perto
-esperar 1.2s
-capturar lobo-morde.png ui=nao
-pose nome=nenhuma quem=perto
-esperar 3s
-druida quem=perto forma=humano
-esperar 4s
-druida quem=perto forma=cervo
-esperar 5s
-pose nome=chifrada quem=perto
-esperar 1.3s
-capturar cervo-chifrada.png ui=nao
-pose nome=coice quem=perto
-esperar 4s
-capturar cervo-coice.png ui=nao
-pose nome=nenhuma quem=perto
-esperar 3s
-druida quem=perto forma=humano
-esperar 4s
-druida quem=perto forma=coruja
-esperar 6s
-camera olhar=druida distancia=9 giro=40 inclinacao=8 seguir=sim
-esperar 1s
-capturar coruja-voa.png ui=nao
-pose nome=garras quem=perto
+aldeoes n=1 em=vila de=leste dist=30 livre=sim lado=11
+druida quem=2
+camera olhar=druida distancia=11 giro=60 inclinacao=24 seguir=sim
 esperar 2s
-capturar coruja-garras.png ui=nao
+velocidade x=0.5
+druida quem=2 forma=urso
+esperar 1.6s
+pausar
+capturar transforma-1.png ui=nao
+velocidade x=0.5
+esperar 0.8s
+pausar
+capturar transforma-2.png ui=nao
+velocidade x=0.5
+esperar 0.6s
+pausar
+capturar transforma-3.png ui=nao
+velocidade x=0.5
+esperar 0.6s
+pausar
+capturar transforma-4.png ui=nao
+velocidade x=0.5
+esperar 2s
+pausar
+capturar urso.png ui=nao
+velocidade x=0.5
+pose nome=morder quem=2
+esperar 1.2s
+pausar
+capturar urso-morde-1.png ui=nao
+velocidade x=0.5
+esperar 0.8s
+pausar
+capturar urso-morde-2.png ui=nao
+velocidade x=0.5
+esperar 0.8s
+pausar
+capturar urso-morde-3.png ui=nao
+velocidade x=0.5
+pose nome=nenhuma quem=2
+pose nome=patas quem=2
+esperar 1.2s
+pausar
+capturar urso-patas-1.png ui=nao
+velocidade x=0.5
+esperar 0.8s
+pausar
+capturar urso-patas-2.png ui=nao
+velocidade x=0.5
+esperar 0.8s
+pausar
+capturar urso-patas-3.png ui=nao
+velocidade x=0.5
+pose nome=nenhuma quem=2
+esperar 2s
+druida quem=2 forma=humano
+esperar 1.6s
+pausar
+capturar volta-1.png ui=nao
+velocidade x=0.5
+esperar 0.8s
+pausar
+capturar volta-2.png ui=nao
+velocidade x=0.5
+esperar 0.8s
+pausar
+capturar volta-3.png ui=nao
+velocidade x=0.5
+esperar 2s
+druida quem=2 forma=lobo
+esperar 5.5s
+pose nome=morder quem=2
+esperar 1.2s
+pausar
+capturar lobo-morde-1.png ui=nao
+velocidade x=0.5
+esperar 0.8s
+pausar
+capturar lobo-morde-2.png ui=nao
+velocidade x=0.5
+esperar 0.8s
+pausar
+capturar lobo-morde-3.png ui=nao
+velocidade x=0.5
+pose nome=nenhuma quem=2
+druida quem=2 forma=humano
+esperar 5s
+druida quem=2 forma=cervo
+esperar 5.5s
+pose nome=chifrada quem=2
+esperar 1.2s
+pausar
+capturar cervo-chifrada-1.png ui=nao
+velocidade x=0.5
+esperar 0.8s
+pausar
+capturar cervo-chifrada-2.png ui=nao
+velocidade x=0.5
+esperar 0.8s
+pausar
+capturar cervo-chifrada-3.png ui=nao
+velocidade x=0.5
+pose nome=nenhuma quem=2
+pose nome=coice quem=2
+esperar 1.2s
+pausar
+capturar cervo-coice-1.png ui=nao
+velocidade x=0.5
+esperar 0.8s
+pausar
+capturar cervo-coice-2.png ui=nao
+velocidade x=0.5
+esperar 0.8s
+pausar
+capturar cervo-coice-3.png ui=nao
+velocidade x=0.5
+pose nome=nenhuma quem=2
+druida quem=2 forma=humano
+esperar 5s
+druida quem=2 forma=coruja
+esperar 5.5s
+esperar 1s
+pausar
+capturar coruja-voa.png ui=nao
+velocidade x=0.5
+pose nome=garras quem=2
+esperar 1.2s
+pausar
+capturar coruja-garras-1.png ui=nao
+velocidade x=0.5
+esperar 0.8s
+pausar
+capturar coruja-garras-2.png ui=nao
+velocidade x=0.5
+esperar 0.8s
+pausar
+capturar coruja-garras-3.png ui=nao
+velocidade x=0.5
+pose nome=nenhuma quem=2
 despejar estado.txt
