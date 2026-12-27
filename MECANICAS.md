@@ -105,6 +105,14 @@ Levantamento feito a partir do código (`Assets/Game`). Valores de tempo: 1 dia 
 - O que sai do estoque sem ninguém carregar (custos pagos na hora, pedágio, encontros, chá e bandagem pagos na hora) sai das pilhas da vila. Moedas são da colônia.
 - Save: os assentamentos (centro, raio, estoque), a casa de cada aldeão e o assentamento de cada pedido. O resto se refaz pela posição.
 
+### Movimento do estoque e a aba Travando (`Colony/StockFlow.cs`, `StockFlowSave.cs`, `Bottlenecks.cs`; H3-5 A a C, em fatia)
+- **Movimento** (`StockFlow`, por assentamento): para cada item e dia, quanto entrou e saiu das pilhas, por causa (`FlowCause`). Entradas: colhido (cortado, cavado, caçado), feito em oficina, chegou de carroça, comprado, achado. Saídas: comido, usado em receita, usado em obra ou outra tarefa, saiu de carroça ou na bagagem, vendido ou dado, roubado ou estragado. "Saiu e voltou" (outro estoque, sobra da mão, ferramenta de alguém) fica à parte. Guarda hoje e os 2 dias antes. Quem tira ou põe diz a causa na hora (`StockFlows.Take`, `Put`); o que está no chão e nas mãos leva a origem consigo (`From`). O que mudar sem causa entra como "outro" quando o `StockSystem` conta as pilhas: quantidade final = inicial + entradas − saídas, sempre.
+- **Dura**: quantidade ÷ gasto por dia (as saídas, sem o que voltou) nesses dias. Com menos de 6 horas de registro não há conta. **Acabando**: dura menos de 2 dias.
+- **Carga esperando** (`GroundItem.WaitingSince`): o que cai no chão espera desde que caiu (juntar mais à mesma pilha não recomeça a conta).
+- **Aba Travando**: refeita uma vez por hora de jogo e ao abrir. Linhas: falta comida (menos de 2 dias), sem cama, obra parada (1 dia), pedidos parados (6 h, uma linha por lugar com a contagem e o motivo mais comum), à toa, carga esperando (12 h, a que espera há mais tempo no lugar: item no chão, material de peça que está no estoque, carga marcada para a carroça; diz "ninguém carrega" quando ninguém de lá pode), item sem lugar (6 h), item acabando, carroça parada (6 h), cercado, cidade desligada e as dos biomas. "Falta comida" e "acabando" abrem o estoque daquele lugar, no tipo do item. Silenciar vale 3 dias.
+- **Leituras**: item de consumo é o gasto em pelo menos 2 dos dias guardados, fora comida, móvel, ferramenta, arma e roupa; o que não tem pilha que aceite só aparece em "sem lugar"; o que ficou no chão em área descarregada não conta como carga; obra não conta como carga esperando (já é "obra parada"); oficina não tem saída própria (o que ela faz vai para a mão ou para o chão).
+- Save: o movimento dos 3 dias, a hora e a origem de cada carga, desde quando cada coisa está parada e as linhas silenciadas (`StuckTime`, com chave pela célula, nunca pela entidade), e o motivo do pedido parado.
+
 ### Posto avançado (`Colony/Outposts.cs`, `OutpostSystem.cs`, `VillagerOutposts.cs`; H2-1, em fatia)
 - **Fundar**: na janela Postos, *Fundar posto* põe o marco na mão; ele vai em região mapeada, a 150 blocos ou mais do estandarte e de outro marco, em chão firme e seco, com rota de carroça até o portão (o cursor diz o que falta). Depois escolhe-se o grupo (2 a 6 moradores da vila) e a carga, tirada do estoque da vila: no mínimo 12 toras e 5 de comida por pessoa, até 24 pilhas (pilha = até 20 de um item). Máximo 3 postos (planejados, a caminho ou fundados). Tabela em `OutpostRules`.
 - O grupo carrega a carroça no portão (cada carga levada por um deles, da pilha à carroça); com tudo dentro (ou depois de 1 hora de jogo) parte em viagem (BASE-2) com a carroça, no passo dela (H2-2: o primeiro do grupo conduz). Na chegada, o primeiro fundador ergue o marco (10 s de trabalho); o posto vira assentamento (BASE-3) com âncora de raio 3, ganha uma pilha 3 × 3 ao lado do marco (onde couber; sem lugar, descarrega no chão), e os fundadores passam a morar nele (os que ainda vêm, ao chegar). Os moradores descarregam a carroça.
@@ -284,7 +292,7 @@ Para ninguém colidir depois: o próximo número livre vai no fim de cada faixa.
 | `PotionRule` | 0 a 7 | 8 | — | 9 | — | 10 (`EnterBlight`), 11 (`AtLights`) | — | 12 |
 | `PartKind` | até 54 (`MayorDesk`) | 55 a 58 | 59 a 61 | 62 (`StandingStone`) | — | 63 (`ContainmentMarker`) | 64 (`Astrolabe`) | 66 (65 `AntlerTrophy`, EXTRA-10; 26 **reservado**, era o santuário) |
 | `TaskKind` | até 59 (`Dispatch`) | 60 a 62 | 63 a 66 | 67 a 72 | 73 (`Govern`) | 74 a 78 | — (a semente usa `CutCorruption` com o índice −2) | 83 (79 `PackForJourney` e 80 `HarnessCart`, lacunas; 81 `BuildFire` e 82 `GiveRing`, EXTRA-10) |
-| `BottleneckKind` | até 9 | 10 (`Freezing`) | 11 (`LavaNear`) | — | — | 12 (`BlightNear`) | 13 (`LavaComing`), 14 (`AshOnCrops`) | 15 |
+| `BottleneckKind` | até 9 | 10 (`Freezing`) | 11 (`LavaNear`) | — | — | 12 (`BlightNear`) | 13 (`LavaComing`), 14 (`AshOnCrops`) | 17 (15 `WaitingLoad` e 16 `RunningOut`, H3-5) |
 | `PlaceError` | até 7 | — | 8 (`NeedsLava`) | — | — | — | 9 (`NeedsSky`) | 13 (10 `LowCeiling`, 22/12; 11 `NeedsWall` e 12 `TooHigh`, EXTRA-10) |
 | `WildAnimalKind` | 0 a 3 | (variantes em `FaunaVariant`) | — | 4 e 5 | — | — (as criaturas do pântano são `SwampCreatureKind`) | — | 6 |
 | `TravelErrand` | até 15 (`WarBand`) | — | — | — | 16 (`Tribute`) | — | 17 (`Migration`) | 18 |
@@ -292,6 +300,7 @@ Para ninguém colidir depois: o próximo número livre vai no fim de cada faixa.
 | `TownPath` | até 2 (`Commerce`) | — | — | — | 3 (`Bastion`), 4 (`Expansion`) | — | — | 5 |
 | `IllnessKind` | 0 e 1 | — | — | — | — | 2 (`Rot`) | — | 3 |
 | `RoadWorkKind` | 0 a 2 | — | — | — | — | 3 (`Boardwalk`) | — | 4 |
+| `FlowCause` (H3-5, 27/12; vai no save) | 0 (`None`) a 13 (`Other`) | — | — | — | — | — | — | 14 |
 
 EXTRA-3 (mascote, ramo próprio): nenhum `TaskKind`, `WildAnimalKind` nem `ThoughtKind` novo (a adoção é `TaskKind.Tame` com `Block` = 1; a comida, `TaskKind.TendWolf`; brincar, `TaskKind.Leisure` com `Leisure.PetPlay` = 5). Enums novos: `PetSpeciesId` (1 coelho, 2 lebre-das-neves, 3 lobo, 4 raposa, 5 gato-do-mato; próximo livre 6), `PetState` (0 a 7), `PetAdopter`, `PetFood`. `CatchPolicy` perdeu `Pet`: Soltar 0, Carne 1 (saves antigos não valem).
 Ofícios, lote 1 (22/12): nenhum valor novo nos enums acima. Enum novo `CraftQuality` (0 Comum a 4 Lendária, próximo livre 5); campos novos em `ProductionOrder` (`ArtisanId`, `ArtisanName`, `ArtisanWarned`) e o buffer `Piece`.

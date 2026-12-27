@@ -426,7 +426,7 @@ namespace Hearth.Village
             {
                 using NativeArray<CampLoot> loot = em.GetBuffer<CampLoot>(colony).ToNativeArray(Allocator.Temp);
                 em.GetBuffer<CampLoot>(colony).Clear();
-                foreach (CampLoot l in loot) if (l.Count > 0) StockpileOps.Drop(em, l.Item, l.Count, depotCell);
+                foreach (CampLoot l in loot) if (l.Count > 0) StockpileOps.Drop(em, l.Item, l.Count, depotCell, FlowCause.Found);
                 foreach (CampLoot l in loot) if (l.Count > 0) Pieces.Recovered(em, l.Item, l.Count, Settlements.Of(em, (float3)depotCell)); // Ofícios
             }
             if (em.HasBuffer<CampNotice>(colony)) em.GetBuffer<CampNotice>(colony).Clear();

@@ -78,7 +78,7 @@ namespace Hearth.Village
             {
                 if (left <= 0) break;
                 int take = math.min(n, left);
-                if (Trade.Take(em, item, take) < take) continue;
+                if (Trade.Take(em, item, take, FlowCause.CartOut) < take) continue;
                 Carts.Put(em, cart, item, take);
                 taken.Add((item, take));
                 left -= take;

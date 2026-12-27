@@ -97,6 +97,18 @@ namespace Hearth.Voxels.Tests
             Debug.Log($"[Stress] a capital de 24 e duas cidades de 12 a 300 blocos: {average:0.00} ms a frame on average, worst {worst:0.0} ms, {slow} frames over 16 ms; "
                       + $"cidades ligadas {Cities.LinkedCount(em)}");
             foreach (Entity post in made) Assert.IsTrue(Cities.IsCity(em, post), "as duas seguem cidades");
+            // H3-5, aceite 12: o recálculo da hora da aba Travando (com o movimento do estoque).
+            var stuck = new Bottlenecks();
+            var takes = new System.Collections.Generic.List<double>();
+            for (int i = 0; i < 40; i++)
+            {
+                var one = System.Diagnostics.Stopwatch.StartNew();
+                stuck.Refresh(em, force: true);
+                takes.Add(one.Elapsed.TotalMilliseconds);
+            }
+            takes.Sort();
+            Debug.Log($"[Stress] o recálculo da aba Travando com a capital e duas cidades: mediana {takes[20]:0.00} ms, pior {takes[39]:0.00} ms, {stuck.Lines.Count} linhas");
+            Assert.Less(takes[20], 2.0, "abaixo de 2 ms no quadro em que roda");
             MedidaDeTempo.Conferir("a capital de 24 e duas cidades", average, cpu / frames, 10.0, slow, 8, frames);
         }
     }

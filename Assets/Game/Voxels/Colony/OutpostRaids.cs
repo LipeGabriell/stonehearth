@@ -461,7 +461,9 @@ namespace Hearth.Village
                 {
                     if (slots[i].Count <= 0 || !ItemCatalog.IsFood(slots[i].Item)) continue;
                     Item food = slots[i].Item;
-                    took += StockpileOps.Withdraw(slots, food, count - took);
+                    int ate = StockpileOps.Withdraw(slots, food, count - took);
+                    took += ate;
+                    StockFlows.Take(em, place, food, FlowCause.Lost, ate);
                     Pieces.Trim(em, place, food); // Ofícios: comida pela guarnição, as piores antes
                 }
                 if (took >= count) break;
@@ -493,6 +495,7 @@ namespace Hearth.Village
                     {
                         r.Loot = item;
                         r.LootCount = StockpileOps.Withdraw(em.GetBuffer<StockpileSlot>(from), item, OutpostRules.StackSize);
+                        StockFlows.TakeFrom(em, from, item, FlowCause.Lost, r.LootCount);
                         Pieces.Stolen(em, Settlements.Of(em, (float3)em.GetComponentData<Stockpile>(from).Min), item, r.LootCount); // Ofícios
                     }
                 }

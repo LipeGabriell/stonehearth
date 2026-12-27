@@ -759,6 +759,8 @@ namespace Hearth.Village
     {
         public Item Item;
         public int Count;
+        /// <summary>H3-5 B: de onde veio (GroundItem.From).</summary>
+        public FlowCause From;
 
         public static void Unload(EntityManager em, Entity v, int3 cell)
         {
@@ -768,8 +770,8 @@ namespace Hearth.Village
             var first = loads[0];
             var second = loads.Length > 1 ? loads[1] : default;
             loads.Clear();
-            StockpileOps.Drop(em, first.Item, first.Count, cell);
-            StockpileOps.Drop(em, second.Item, second.Count, cell);
+            StockpileOps.Drop(em, first.Item, first.Count, cell, first.From);
+            StockpileOps.Drop(em, second.Item, second.Count, cell, second.From);
         }
     }
 
@@ -778,6 +780,8 @@ namespace Hearth.Village
         public Item Item;
         public int Count;
         public float UnitCost;
+        /// <summary>H3-5 B: de onde veio (GroundItem.From; Moved: saiu de uma pilha daqui).</summary>
+        public FlowCause From;
     }
 
     [InternalBufferCapacity(16)]

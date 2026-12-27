@@ -2817,7 +2817,7 @@ namespace Hearth.Village
                 EntityManager.SetComponentData(v, gear);
             }
             if (Carried(v).Count == 0) SetCarried(v, oldTool, 1);
-            else StockpileOps.Drop(EntityManager, oldTool, 1, EntityManager.GetComponentData<VillagerBody>(v).Feet);
+            else StockpileOps.Drop(EntityManager, oldTool, 1, EntityManager.GetComponentData<VillagerBody>(v).Feet, FlowCause.Moved);
             WornChanged(v, default);
             return true;
         }
@@ -2918,7 +2918,7 @@ namespace Hearth.Village
                 em.SetComponentData(v, tools);
                 Carrying held = Carried(v);
                 SetCarried(v, held.Item, held.Count - 1);
-                if (old != default) StockpileOps.Drop(em, old, 1, em.GetComponentData<VillagerBody>(v).Feet);
+                if (old != default) StockpileOps.Drop(em, old, 1, em.GetComponentData<VillagerBody>(v).Feet, FlowCause.Moved);
                 WornChanged(v, task.Item); // Ofícios: a peça nova vai com ele; a antiga fica com a que largou
                 // A comum é de todo dia: sem aviso (a ficha mostra).
                 if (Professions.ToolSpeed(task.Item) > Professions.CommonToolSpeed)
@@ -2951,7 +2951,7 @@ namespace Hearth.Village
             if (c.Count <= 0 || (_anyJourney && EntityManager.HasComponent<OnJourney>(v))) return false;
             if (!FindSlotFor(v, c.Item, out _, out _))
             {
-                StockpileOps.Drop(EntityManager, c.Item, c.Count, EntityManager.GetComponentData<VillagerBody>(v).Feet);
+                StockpileOps.Drop(EntityManager, c.Item, c.Count, EntityManager.GetComponentData<VillagerBody>(v).Feet, c.From);
                 SetCarried(v, c.Item, 0);
                 SetStatus(v, "estoque cheio", IdleReason.StockFull);
                 return false;
@@ -3059,12 +3059,13 @@ namespace Hearth.Village
                     Carrying c = Carried(v);
                     if (c.Count > 0 && c.Item != g.Item)
                     {
-                        StockpileOps.Drop(em, c.Item, c.Count, em.GetComponentData<VillagerBody>(v).Feet);
+                        StockpileOps.Drop(em, c.Item, c.Count, em.GetComponentData<VillagerBody>(v).Feet, c.From);
                         c = default;
                     }
                     int limit = CarryLimitFor(v, g.Item);
                     int take = math.min(g.Count, limit - c.Count);
                     SetCarried(v, g.Item, c.Count + take);
+                    if (c.Count <= 0) CarriedFrom(v, g.From);
                     g.Count -= take;
                     g.ReservedBy = Entity.Null;
                     if (g.Count <= 0) em.DestroyEntity(task.Entity);
@@ -3080,7 +3081,7 @@ namespace Hearth.Village
                     if (c.Count <= 0) { Finish(v); return; }
                     if (!FindSlotFor(v, c.Item, out Entity pile, out int slot))
                     {
-                        StockpileOps.Drop(em, c.Item, c.Count, em.GetComponentData<VillagerBody>(v).Feet);
+                        StockpileOps.Drop(em, c.Item, c.Count, em.GetComponentData<VillagerBody>(v).Feet, c.From);
                         SetCarried(v, c.Item, 0);
                         SetStatus(v, "estoque cheio", IdleReason.StockFull);
                         Finish(v);
@@ -3113,6 +3114,7 @@ namespace Hearth.Village
                     if (pile != Entity.Null && c.Count > 0)
                     {
                         int put = StockpileOps.Deposit(em.GetBuffer<StockpileSlot>(pile), c.Item, c.Count, em.GetComponentData<Stockpile>(pile).PerSlot, c.UnitCost);
+                        StockFlows.Put(em, _places.Of(em.GetComponentData<Stockpile>(pile).Min), c.Item, c.From, put);
                         SetCarried(v, c.Item, c.Count - put, c.UnitCost);
                         if (put > 0) ContainerUse.Touch(em.GetComponentData<Stockpile>(pile).Container); // a chest's lid opens
                     }
@@ -3128,10 +3130,15 @@ namespace Hearth.Village
                             {
                                 var sp = em.GetComponentData<Stockpile>(pile);
                                 if (sp.Accepts(load.Item))
-                                    load.Count -= StockpileOps.Deposit(em.GetBuffer<StockpileSlot>(pile), load.Item, load.Count, sp.PerSlot);
+                                {
+                                    int kept = StockpileOps.Deposit(em.GetBuffer<StockpileSlot>(pile), load.Item, load.Count, sp.PerSlot);
+                                    StockFlows.Put(em, _places.Of(sp.Min), load.Item, load.From, kept);
+                                    load.Count -= kept;
+                                }
                             }
                             if (load.Count == 0) continue;
                             SetCarried(v, load.Item, load.Count);
+                            CarriedFrom(v, load.From);
                             Next(v, ref task, 2);
                             return;
                         }
@@ -3193,7 +3200,7 @@ namespace Hearth.Village
             Carrying c = Carried(v);
             if (c.Count > 0 && c.Item != task.Item)
             {
-                StockpileOps.Drop(em, c.Item, c.Count, em.GetComponentData<VillagerBody>(v).Feet);
+                StockpileOps.Drop(em, c.Item, c.Count, em.GetComponentData<VillagerBody>(v).Feet, c.From);
                 c = default;
             }
             StockpileSlot slot = slots[task.Index];
@@ -3201,8 +3208,10 @@ namespace Hearth.Village
             if (take <= 0) { Finish(v); return; }
             slot.Count -= take;
             slots[task.Index] = slot;
+            StockFlows.Take(em, _places.Of(em.GetComponentData<Stockpile>(task.Entity).Min), task.Item, FlowCause.Moved, take);
             float unitCost = c.Count > 0 ? c.UnitCost : slot.UnitCost > 0f ? slot.UnitCost : ItemCatalog.Value(task.Item);
             SetCarried(v, task.Item, c.Count + take, unitCost);
+            CarriedFrom(v, FlowCause.Moved);
             task.Kind = TaskKind.Haul;
             task.Entity = Entity.Null;
             Next(v, ref task, 2);
@@ -3240,7 +3249,7 @@ namespace Hearth.Village
                     if (i == loads.Length)
                     {
                         if (!FindSlotFor(v, g.Item, out _, out _)) continue;
-                        loads.Add(new ExtraLoad { Item = g.Item });
+                        loads.Add(new ExtraLoad { Item = g.Item, From = g.From });
                     }
                     var extra = loads[i];
                     take = math.min(g.Count, math.min(5, CarryLimitFor(v, g.Item)) - extra.Count);
@@ -3289,7 +3298,7 @@ namespace Hearth.Village
             // Ground stacks inside a pile are deliberately ignored by haulers.
             if (Carried(v).Count == 0 && FindSlotFor(v, Item.Wheelbarrow, out _, out _))
                 SetCarried(v, Item.Wheelbarrow, 1);
-            else StockpileOps.Drop(EntityManager, Item.Wheelbarrow, 1, here);
+            else StockpileOps.Drop(EntityManager, Item.Wheelbarrow, 1, here, FlowCause.Moved);
         }
 
         void Release(Entity item, Entity v)
@@ -3870,7 +3879,7 @@ namespace Hearth.Village
             if (task.Kind == TaskKind.Build && em.GetComponentData<ConstructionSite>(task.Entity).Refund && Colony.CostOf(before, out Item back))
             {
                 BuildCredit returned = BuildCredit.Of(em);
-                if (returned.GiveBack(back)) StockpileOps.Drop(em, back, 1, em.GetComponentData<VillagerBody>(v).Feet);
+                if (returned.GiveBack(back)) StockpileOps.Drop(em, back, 1, em.GetComponentData<VillagerBody>(v).Feet, FlowCause.Moved);
                 BuildCredit.Save(em, returned);
             }
             if (task.Kind == TaskKind.Mine)
@@ -4009,7 +4018,7 @@ namespace Hearth.Village
                 _construction.CompleteTakeDown(task.Entity, i);
                 Carrying c = Carried(v);
                 if (c.Count > 0 && c.Item != Item.Log)
-                    StockpileOps.Drop(em, c.Item, c.Count, em.GetComponentData<VillagerBody>(v).Feet);
+                    StockpileOps.Drop(em, c.Item, c.Count, em.GetComponentData<VillagerBody>(v).Feet, c.From);
                 SetCarried(v, Item.Log, (c.Item == Item.Log ? c.Count : 0) + 1);
                 break;
             }
@@ -4993,7 +5002,7 @@ namespace Hearth.Village
             EntityManager em = EntityManager;
             Carrying c = Carried(v);
             if (c.Count > 0 && c.Item != r.Out)
-                StockpileOps.Drop(em, c.Item, c.Count, em.GetComponentData<VillagerBody>(v).Feet);
+                StockpileOps.Drop(em, c.Item, c.Count, em.GetComponentData<VillagerBody>(v).Feet, c.From);
             int oldCount = c.Item == r.Out ? c.Count : 0;
             // H4-2: o alquimista Experiente tira uma dose a mais (e gastou um frasco a mais).
             int made = r.Alchemy ? math.max(1, math.min(Recipes.Doses(r, em.GetComponentData<Villager>(v).Experience), bag.NC)) : r.OutCount;
@@ -5081,9 +5090,9 @@ namespace Hearth.Village
             EntityManager em = EntityManager;
             CraftBag bag = em.GetComponentData<CraftBag>(v);
             int3 at = em.GetComponentData<VillagerBody>(v).Feet;
-            StockpileOps.Drop(em, bag.A, bag.NA, at);
-            StockpileOps.Drop(em, bag.B, bag.NB, at);
-            StockpileOps.Drop(em, Item.Flask, bag.NC, at);
+            StockpileOps.Drop(em, bag.A, bag.NA, at, FlowCause.Moved);
+            StockpileOps.Drop(em, bag.B, bag.NB, at, FlowCause.Moved);
+            StockpileOps.Drop(em, Item.Flask, bag.NC, at, FlowCause.Moved);
             em.SetComponentData(v, new CraftBag());
             CraftReleased(bag.Order);
         }

@@ -91,6 +91,7 @@ namespace Hearth.Village
                         {
                             lost.TryGetValue(s.Item, out int n);
                             lost[s.Item] = n + s.Count;
+                            StockFlows.TakeFrom(em, p, s.Item, FlowCause.Lost, s.Count);
                             s.Count = 0;
                             s.Spoil = 0f;
                         }

@@ -1354,7 +1354,9 @@ namespace Hearth.Village
                 {
                     Stockpile pile = em.GetComponentData<Stockpile>(p);
                     int3 nearest = new int3(math.clamp(at.x, pile.Min.x, pile.Min.x + pile.Size.x - 1), pile.Min.y, math.clamp(at.z, pile.Min.z, pile.Min.z + pile.Size.y - 1));
-                    if (NearSite(nearest, at) && StockpileOps.Withdraw(em.GetBuffer<StockpileSlot>(p), Item.Log, 1) == 1) return true;
+                    if (!NearSite(nearest, at) || StockpileOps.Withdraw(em.GetBuffer<StockpileSlot>(p), Item.Log, 1) != 1) continue;
+                    StockFlows.TakeFrom(em, p, Item.Log, FlowCause.Works, 1);
+                    return true;
                 }
             foreach (TravelMember m in em.GetBuffer<TravelMember>(g))
             {

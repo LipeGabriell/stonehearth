@@ -142,6 +142,7 @@ namespace Hearth.Village
                     if (got > 0)
                     {
                         ContainerUse.Touch(em.GetComponentData<Stockpile>(here).Container);
+                        StockFlows.Take(em, _places.Of(em.GetComponentData<Stockpile>(here).Min), c.Item, FlowCause.Sold, got);
                         SetCarried(v, c.Item, got);
                         SetStatus(v, "levando " + ItemCatalog.Name(c.Item).ToLowerInvariant() + " para a carroça deles");
                     }

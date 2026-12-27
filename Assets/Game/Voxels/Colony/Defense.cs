@@ -646,7 +646,7 @@ namespace Hearth.Village
                 Carrying c = em.GetComponentData<Carrying>(v);
                 if (c.Count > 0)
                 {
-                    StockpileOps.Drop(em, c.Item, c.Count, at);
+                    StockpileOps.Drop(em, c.Item, c.Count, at, c.From);
                     em.SetComponentData(v, new Carrying());
                     Pieces.Fell(em, v, c.Item, c.Count, at); // Ofícios: o registro fica onde caiu
                 }
@@ -2336,6 +2336,7 @@ namespace Hearth.Village
                 int took = StockpileOps.Withdraw(slots, item, soldier ? OutpostRules.StackSize : r.Kind == RaiderKind.Chief ? 10 : 6);
                 r.Loot = item;
                 r.LootCount = took; // the stock's total is recounted from the piles
+                StockFlows.TakeFrom(em, pile, item, FlowCause.Lost, took);
                 Pieces.Stolen(em, Settlements.Of(em, (float3)em.GetComponentData<Stockpile>(pile).Min), item, took); // Ofícios: a peça vai com o saque
             }
             r.State = RaiderState.Flee;

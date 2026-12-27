@@ -166,7 +166,7 @@ namespace Hearth.Village
             {
                 int3 cell = em.GetComponentData<ColonyBanner>(colony).Cell;
                 bool timber = choice == 0;
-                StockpileOps.Drop(em, timber ? Item.Log : Item.Bread, 3, cell);
+                StockpileOps.Drop(em, timber ? Item.Log : Item.Bread, 3, cell, FlowCause.Found);
                 ColonyLog.Post(em, timber ? "Cora deixou 3 toras junto à bandeira." : "Cora deixou 3 pães junto à bandeira.", MessageKind.Trade, cell);
             }
             else if (which == 5)
@@ -219,7 +219,7 @@ namespace Hearth.Village
                     {
                         if (!Spending.TrySpend(em, 15)) { why = "precisa de 15 moedas"; return false; }
                         int3 banner = em.HasComponent<ColonyBanner>(colony) ? em.GetComponentData<ColonyBanner>(colony).Cell : int3.zero;
-                        StockpileOps.Drop(em, Item.Apple, 10, banner);
+                        StockpileOps.Drop(em, Item.Apple, 10, banner, FlowCause.Bought);
                         break;
                     }
                     default:
