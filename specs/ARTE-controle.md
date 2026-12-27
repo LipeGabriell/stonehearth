@@ -403,7 +403,7 @@ Verificação: folhas `Tools/voxart/conferencia_astra.py` (peça ao lado do alde
 
 Pacotes locais (fora do Git): `Captures/Arte/Modelos-Astra/H4/` (18 VOX), `H4/Fauna/` (15), `H4/Elemental-B3/` (1), `H4/Guardiao-B8/` (1) e `H4/Druida-Bosque-A/` (5). Todas as peças vêm pelo gerador, portado para `Tools/voxart/h4.py` (e `estudos_fauna.py`, os estudos de cervo, lobo e urso copiados de `animals.py` do pacote): cada caixa leva o nome do pedaço a que pertence, e as partes móveis saem dali. `python Tools/voxart/confere_h4.py <pacote H4>` confere as funções contra os 40 VOX: **todas iguais** em geometria e cor.
 
-Paleta: 67 cores novas no fim de `FIXED` (`H4_<hex>`, índices 172 a 238; 240 a 246 seguem do editor de referências). As outras cores do estudo foram para a vizinha da paleta a até 9 em cada canal (as mais usadas ficam exatas). Escalas do pacote (1,55 do Rubro; 1,32 dos espíritos e do guardião) só no desenho do jogo, uma vez (`VolcanoRenderSystem.DragonScale`, `ForestRenderSystem.SpiritScale`, `ForestRenderSystem.GreatGuardianScale`); os `.vox` ficam na escala do estudo. `.vox` novos com `.meta` de GUID novo, no formato dos outros.
+Paleta: 67 cores novas no fim de `FIXED` (`H4_<hex>`, índices 172 a 238; 240 a 246 seguem do editor de referências). As outras cores do estudo foram para a vizinha da paleta a até 9 em cada canal (as mais usadas ficam exatas). Escalas do pacote (1,55 do Rubro; 1,32 dos espíritos e do guardião) só no desenho do jogo, uma vez (`DragonArt.Scale`, `ForestRenderSystem.SpiritScale`, `ForestRenderSystem.GreatGuardianScale`); os `.vox` ficam na escala do estudo. `.vox` novos com `.meta` de GUID novo, no formato dos outros.
 
 | # | Peça (VOX do pacote) | Escolha | Onde entra no jogo | Estado |
 | --- | --- | --- | --- | --- |
@@ -411,8 +411,8 @@ Paleta: 67 cores novas no fim de `FIXED` (`H4_<hex>`, índices 172 a 238; 240 a 
 | H8 | Druida, parte 7: o traje (`druida-A2-parte7.vox`) | A2, galhada e folhas | `villager/torso_druid[_beard][_tail][_seat]` (o manto no lugar do torso), `villager/crown_druid` (galhada e coroa de folhas, na cabeça), `villager/tool_druidstaff` (cajado) | **integrado** |
 | H9–H15 | Mago, partes 0 a 6 | C2 | as peças do aldeão de hoje | já integrado (as partes do aldeão) |
 | H16 | Mago, parte 7: o traje (`mago-C2-parte7.vox`) | C2: sem coroa, ombreiras menores | `villager/torso_firemage[_beard][_tail][_seat]`, `villager/tool_firestaff` | **integrado** |
-| H17 | Rubro em terra (`rubro-terra.vox`) | Rubro, +55 % | `fauna/dragon_ground` (pousado, dormindo, caído, acordado no ninho) | **integrado** |
-| H18 | Rubro de asas abertas (`rubro-asas.vox`) | Rubro, +55 % | `fauna/dragon_air` + `dragon_wing_r/l` (voando e nas passagens de sopro; as asas batem ±25° como antes) | **integrado** |
+| H17 | Rubro em terra (`rubro-terra.vox`) | Rubro, +55 % | saiu em 26/12: em terra ele usa o corpo único de `rigs/dragon`, com as asas V4 recolhidas (seção Animações) | **substituído** |
+| H18 | Rubro de asas abertas (`rubro-asas.vox`) | Rubro, +55 % | `rigs/dragon` (o corpo, com juntas) e as asas V4 em malha (`DragonWings`), em todos os estados | **integrado** |
 | F1–F3 | Fadas A, B, C (`fadas-A/B/C.vox`) | as três | o grupo da prévia separado: `fauna/fairy_a/b/c` (uma fada cada); as duas fadas de cada flor-da-lua, na volta de antes | **integrado** |
 | F4–F6 | Corujas A, B, C | as três | `fauna/owl_a/b/c`, no alto das árvores ancestrais (variante pela árvore) | **integrado** |
 | F7 | Cervo-branco C | C | `fauna/whitedeer` + quatro canelas (o passo do cervo); pescoço parado | **integrado** |
@@ -421,13 +421,13 @@ Paleta: 67 cores novas no fim de `FIXED` (`H4_<hex>`, índices 172 a 238; 240 a 
 | F12 | Escaravelho C | C | `fauna/beetle` (enrolado: 0,8 do tamanho, como o cubo de antes encolhia) | **integrado** |
 | F13–F15 | Salamandras A, B, C | as três | `fauna/salamander_a/b/c` (variante pela casa de cada uma) | **integrado** |
 | — | Guardião (A/B/C da fauna) e elemental antigo | — | — | rejeitado (o guardião menor segue provisório, a arte dele em revisão) |
-| E-H4 | Dragão errante dos eventos (H4-7) | o mesmo Rubro | `fauna/wanderer_ground/air/wing_r/l`: o modelo do Rubro, nas mesmas poses e escala, em azul-cinza (cada cor do Rubro trocada por ferro e ardósia da paleta) | **integrado** |
+| E-H4 | Dragão errante dos eventos (H4-7) | o mesmo Rubro | a segunda tinta de `rigs/dragon` e das asas V4: o mesmo corpo, poses e escala, em azul-cinza (cada cor do Rubro trocada por ferro e ardósia da paleta) | **integrado** |
 | G1 | Elemental de fogo B3 (`elemental-B3.vox`) | B3 (magma) | `fauna/elemental` + cabeça, ombros e punhos (pivôs nas juntas); labaredas, coluna da base e fagulhas viram partículas de cubinhos (`CubeFx.Fire`), com as chamas girando de antes | **integrado** |
 | G2 | Grande guardião B8 (`guardiao-B8.vox`) | B8, casca espessa, 1,32 | `fauna/guardian` + cabeça, braços e pernas; `ForestRenderSystem.DrawGreatGuardian` monta | **modelo pronto, aguardando a mecânica do grande guardião** (o jogo tem só os guardiões menores, 3 a 5 por floresta, que seguem provisórios) |
-| D1 | Druida, forma de lobo (`lobo-A.vox`) | Bosque A | `fauna/druid_wolf` + quatro canelas | **integrado** |
-| D2 | Druida, forma de urso (`urso-A.vox`) | Bosque A | `fauna/druid_bear` + quatro canelas | **integrado** |
-| D3 | Druida, forma de cervo (`cervo-A.vox`) | Bosque A | `fauna/druid_deer` + quatro canelas | **integrado** |
-| D4–D5 | Druida, coruja pousada e de asas abertas (`coruja-pousada-A.vox`, `coruja-asas-A.vox`) | Bosque A: a mesma forma em duas poses | `fauna/druid_owl` (parada) e `druid_owl_flying` + asas (andando, batendo ±35° como antes) | **integrado** |
+| D1 | Druida, forma de lobo (`lobo-A.vox`) | Bosque A | `rigs/druid_wolf` (corpo com juntas) | **integrado** |
+| D2 | Druida, forma de urso (`urso-A.vox`) | Bosque A | `rigs/druid_bear` (corpo com juntas) | **integrado** |
+| D3 | Druida, forma de cervo (`cervo-A.vox`) | Bosque A | `rigs/druid_deer` (corpo com juntas) | **integrado** |
+| D4–D5 | Druida, coruja pousada e de asas abertas (`coruja-pousada-A.vox`, `coruja-asas-A.vox`) | Bosque A: a mesma forma em duas poses | `rigs/druid_owl` (pousada) e `rigs/druid_owl_flying` (asas abertas, três ossos cada) | **integrado** |
 
 Medidas finais (blocos de 10 voxels; largura × comprimento × altura): Rubro em terra 7,9 × 17,5 × 8,4 e de asas abertas 21,9 (envergadura) × 17,5 × 8,4; espíritos (1,32) cervo 4,5 × 5,5 × 5,5, urso 4,5 × 6,5 × 4,4, lobo 4,5 × 6,1 × 4,4; elemental 4,8 × 1,7 × 3,4 de pedra (5,2 com as labaredas, que agora são partícula; o provisório tinha 2,6 de chamas); grande guardião (1,32) 11,7 × 10,8 × 8,6; cervo-branco 2,3 × 4,0 × 4,2; coruja 1,5 × 1,3 × 2,0; fada 1,0 × 0,5 × 0,9; abutre 1,9 × 3,6 × 2,6; escaravelho 2,4 × 2,7 × 1,7; salamandra 2,3 × 4,3 × 1,3; formas do Druida: lobo 1,6 × 4,6 × 2,5, urso 2,6 × 4,9 × 3,0, cervo 2,5 × 4,0 × 4,2, coruja pousada 1,5 × 1,4 × 2,1 e de asas abertas 5,3 × 2,2 × 1,9.
 
@@ -440,3 +440,25 @@ Medidas finais (blocos de 10 voxels; largura × comprimento × altura): Rubro em
 - Porta: ao passar por uma porta (a mesma regra que já recolhe as mãos de todo aldeão, `ByADoor`), o manto vira a variante `_door`, só até |x| 5 (4 na altura dos polegares), a galhada vai até |x| 9 e as mãos voltam para junto do corpo: o Druida e o Mago ocupam a largura do aldeão comum (torso com os ombros ±5, mãos a 8, cabelo e chapéu até ±9). Saem 709 voxels do manto do Druida (de 2056), 521 do do Mago (de 1838) e 273 da galhada (de 506; até 10,5 do eixo, porque a cabeça vira), só enquanto passam.
 - Rubro: o clique na ficha do dragão continua a 6 blocos do ponto dele (a regra), e o corpo novo vai 9,6 blocos atrás e 7,8 à frente; o sopro no chão (10 blocos) sai da boca nova. O ninho (raio 30) cabe o dragão; colisão com paredes não existe (ele não tem ocupação na grade).
 - Animações a rever: espírito girando devagar no lugar (como antes), cervo-branco sem pastar, coruja pousada no alto das árvores sem bater asas, escaravelho enrolado pela escala, o golpe do elemental é o punho direito indo 6 voxels à frente e voltando no meio segundo depois de cada pancada, formas do Druida sem a transição.
+
+## 6. Animações aprovadas em 26/12 (Rubro, Druida e combate)
+
+Decisões em `DECISOES-ARTE.md`. Fontes, fora do Git e só para leitura: `Tools/voxart/preview_rubro_furia2.py`, `preview_rubro_asa4.py`, `preview_queda.py`, `preview_asas_pisadas.py`, `preview_druida_bosque_v2.py` e `preview_combate3.py`, na pasta principal do projeto, e os vídeos de `Captures/Arte/`. As curvas foram portadas do código das prévias, com os números de lá.
+
+**Corpos de juntas macias.** As prévias giram pedaços rígidos do modelo, e um pedaço rígido que gira entra no vizinho. No jogo, o Rubro e as formas do Druida são uma malha só (`Tools/voxart/rigs.py` → `Resources/Vox/rigs/*.bytes`): cada voxel tem até quatro ossos com pesos, que passam de um pedaço ao outro ao longo de alguns voxels. Na junta os voxels se apertam ou se esticam, e nenhum entra no outro. Só a boca é cortada de verdade. `Client/Vox/Rig.cs` refaz os cantos em Burst quando a pose muda; na pausa, nada é refeito.
+
+**Asas V4.** Malha procedural (`Client/DragonWings.cs`): ombro, cotovelo, pulso, cinco dedos de três ossos e seis panos de 8 × 12 faces, a esquerda espelhando a direita. São as cores do estudo na paleta do jogo; nenhuma cor nova.
+
+| Animação | Fonte | No jogo | Diferente da prévia |
+| --- | --- | --- | --- |
+| Rubro: repouso, rugido, sopro | `preview_rubro_furia2.py` | `DragonPose` (Idle, Sleep, Roar, Breath) | as asas são as V4 recolhidas (a prévia era de antes delas); dormindo, o mesmo repouso a 40% do ritmo |
+| Rubro e errante: voo | `preview_rubro_asa4.py` | `DragonPose` (Fly) | o ombro sobe 3 voxels e a membrana se prende no dorso, e não dentro do flanco, para não entrar no corpo |
+| Rubro: queda | `preview_queda.py` | `DragonPose` (Dive) e a regra em `DragonFury` | o pescoço dobra 18° no choque, e não 21°; a subida leva o tempo de aviso do jogo |
+| Rubro: golpe de asas | `preview_asas_pisadas.py` | `DragonPose` (WingBeat) | a cauda não acompanha o peito para dentro do chão; na decolagem, emenda na subida da V4 |
+| Druida: transformação | `preview_druida_bosque_v2.py` | `BeastMorph` | parte da cara e da roupa do aldeão; a volta é a mesma ao contrário |
+| Druida: repouso, passos, golpes | `preview_druida_bosque_v2.py` | `BeastPose`, `BeastArt` | os passos contam a distância andada de verdade; o cervo abaixa o pescoço 42°, e não 50°; a pata do urso de pé e o casco do coice acompanham a canela; a asa da coruja encolhe ao fechar |
+| Combate: as 21 poses e os acessórios | `preview_combate3.py` (Lote 3) | `CombatPose`, `CombatArt`, `Tools/voxart/combate.py` (`villager/combat_*`) | as mãos passam por fora da barba e do cabelo; tombado, o torso e a cabeça sobem um pouco; a mão gira com o que segura |
+
+**Escolha das poses de combate** (`CombatArt`, só visual, refeita no fim de cada volta): espada em estocada quando não há lado livre, corte que varre com dois ou mais inimigos a até 3 blocos, senão alterna (o Aprendiz só faz o diagonal); de cada quatro voltas uma é de guarda, e de cada três a partir de Oficial; escudo alto contra flecha no ar ou alvo alto (chefe orc, criaturas do maciço); empurrão só de Especialista em diante; arco alto acima de 5,5 blocos, inclinado e mais rápido abaixo de 3,5; socorro com o frasco (poção, tônico), a atadura (do estoque) ou as ervas (Curandeiro e Druida, que não gastam nada, e o chá). A lança e a funda ficam como estavam.
+
+**Folhas para comparar**: `AnimacoesCapture` (PlayMode, explícito) desenha cada movimento no jogo com a câmera e os segundos da prévia. **Provas**: `AnimationClipTests.Dragon_EveryMove_DoesNotClip`, `DruidForms_EveryMove_DoesNotClip` (inclui a pata apoiada que não desliza) e `CombatPoses_DoNotClip`. **Cenas**: `dragao-queda-e-asas`, `druida-animacoes`, `combate-poses`.

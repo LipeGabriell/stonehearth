@@ -1,0 +1,43 @@
+# As poses de combate do lote 3 (26/12). Primeiro as que já valem na luta (espada, escudo, arco e socorro,
+# escolhidas pela situação); depois as que esperam mecânica (esquiva, golpe forte, tambor), só pela bancada.
+mundo semente=12345
+vila aldeoes=4 comida=60
+hora h=11
+clima tipo=limpo
+carregar em=vila de=leste dist=30 raio=3
+esperar carregar
+aldeoes n=3 oficio=guarda nivel=3 em=vila de=leste dist=30 livre=sim lado=11
+aldeoes n=2 oficio=arqueiro nivel=2 em=ultimo de=oeste dist=4
+aldeoes n=1 oficio=curandeiro nivel=2 em=ultimo de=oeste dist=6
+criar tipo=orc n=2 em=ultimo de=leste dist=6
+camera olhar=ultimo distancia=16 giro=20 inclinacao=28
+esperar ate=combate max=20s
+esperar 1.5s
+capturar luta-1.png ui=nao
+esperar 0.7s
+capturar luta-2.png ui=nao
+esperar 0.9s
+capturar luta-3.png ui=nao
+esperar 1.3s
+capturar luta-4.png ui=nao
+remover em=ultimo raio=30 tipo=orcs
+esperar 3s
+pose nome=esquiva-passo quem=1
+pose nome=esquiva-salto quem=2
+pose nome=esquiva-baixa quem=3
+camera olhar=vila distancia=16 giro=20 inclinacao=28
+esperar 0.8s
+capturar esquiva.png ui=nao
+pose nome=forte-cima quem=1
+pose nome=forte-varredura quem=2
+pose nome=forte-ascendente quem=3
+esperar 1.1s
+capturar forte-1.png ui=nao
+esperar 0.5s
+capturar forte-2.png ui=nao
+pose nome=tambor-alternado quem=1
+pose nome=tambor-duplo quem=2
+pose nome=tambor-rapido quem=3
+esperar 0.9s
+capturar tambor.png ui=nao
+despejar estado.txt

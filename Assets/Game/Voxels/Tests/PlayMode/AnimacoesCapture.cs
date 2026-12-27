@@ -222,5 +222,36 @@ namespace Hearth.Voxels.Tests
             }
             BeastArt.Clear();
         }
+
+        /// <summary>As 21 poses de combate, com os ângulos das folhas aprovadas.</summary>
+        [UnityTest, Timeout(900000)]
+        public IEnumerator Combate()
+        {
+            yield return Studio(8);
+            EntityManager em = World.DefaultGameObjectInjectionWorld.EntityManager;
+            float[] angle = { -40f, 38f, 12f, -42f, 54f, -38f, -23f };
+            float clock = 9000f;
+            foreach (string name in CombatPose.Names)
+            {
+                CombatPose.Named(name, out CombatMove move, out _);
+                Profession job = move == CombatMove.Bow ? Profession.Archer : move == CombatMove.Aid ? Profession.Healer : Profession.Guard;
+                Entity e = ColonySetup.SpawnVillager(em, "Pose", (int3)math.floor((float3)_at), job, 60u);
+                Villager who = em.GetComponentData<Villager>(e);
+                who.Face = Appearance.Make(1, 1, 0, false, 0);
+                em.SetComponentData(e, who);
+                em.AddComponentData(e, new Away());
+                VillagerBody b = em.GetComponentData<VillagerBody>(e);
+                b.Position = _at;
+                b.Heading = 0f;
+                em.SetComponentData(e, b);
+                BenchPoses.Ask(who.Id, name);
+                float start = clock += 100f, length = CombatPose.Seconds(move);
+                float[] at = move == CombatMove.Bow ? new[] { 0.107f, 0.286f, 0.5f, 0.571f, 0.643f, 0.786f } : new[] { 0.12f, 0.3f, 0.42f, 0.5f, 0.6f, 0.8f };
+                VillagerModel.Draw(em, e, start, false);
+                yield return Sheet($"anim-combate-{name}.png", at, t => VillagerModel.Draw(em, e, start + t * length, false), 14f, _ => new Vector2(480f, 440f), angle[(int)move], move == CombatMove.Aid ? 22f : 13f, VoxMesher.VoxelSize);
+                BenchPoses.Clear();
+                em.DestroyEntity(e);
+            }
+        }
     }
 }

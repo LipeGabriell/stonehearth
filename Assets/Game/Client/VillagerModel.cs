@@ -388,7 +388,7 @@ namespace Hearth.Client
                     root = Matrix4x4.TRS((Vector3)body.Position - facing * Vector3.forward * StationGap, facing, Vector3.one);
                     break;
             }
-            // Uma pose inteira dada de fora: o gesto do Druida.
+            // Uma pose inteira dada de fora: o gesto do Druida, as poses de combate do lote 3.
             BodyPose stance = PoseGiven(em, v, villager, task, body, gear, holding, time);
             if (stance.On)
             {
@@ -605,6 +605,13 @@ namespace Hearth.Client
                 leftHand = At(root, stance.LeftHand.x - wide, stance.LeftHand.y, stance.LeftHand.z, Turned(stance.LeftTurn));
                 if (stance.RightTool != null) DrawPart(stance.RightTool, rightHand, palette);
                 if (stance.LeftTool != null) DrawPart(stance.LeftTool, leftHand, palette);
+                for (int i = 0; i < stance.Loose; i++)
+                {
+                    BodyPose.Piece p = stance.Pieces[i];
+                    // De manto, o que está na mão vai com ela.
+                    float apart = Mathf.Abs(p.At.x) > 1f ? Mathf.Sign(p.At.x) * wide : 0f;
+                    DrawPart(p.Path, At(root, p.At.x + apart, p.At.y, p.At.z, Turned(p.Turn)) * Matrix4x4.Scale(new Vector3(1f, 1f, p.Stretch)), palette);
+                }
             }
             if (use == Use.Pull)
             {
@@ -697,7 +704,7 @@ namespace Hearth.Client
                 float cast = BeastArt.CastOf(villager.Id, time);
                 if (cast >= 0f) return BodyPose.Casting(cast);
             }
-            return default;
+            return CombatArt.Of(em, v, villager, task, body, gear, holding, time);
         }
 
         static void DrawPart(string path, Matrix4x4 matrix, Texture2D palette) => VoxArt.Draw(path, matrix, palette);

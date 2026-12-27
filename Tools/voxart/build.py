@@ -33,7 +33,8 @@ def edited(folder, name):
 def groups():
     """(folder, models) for every group of models."""
     import h4
-    v = villager.all_models() + h4.modelos_aldeao()   # o traje do Druida e do Mago (adendo H4)
+    import combate
+    v = villager.all_models() + combate.modelos() + h4.modelos_aldeao()   # as peças de combate; o traje do Druida e do Mago (adendo H4)
     out = [("villager", v), ("fauna", h4.modelos_fauna())]   # as criaturas do adendo H4
     import things
     import world

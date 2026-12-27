@@ -429,6 +429,154 @@ namespace Hearth.Voxels.Tests
             Assert.AreEqual(0, worst.Count, "o Druida atravessa algo:\n" + report);
         }
 
+        /// <summary>As 21 poses de combate do lote 3, em 24 pontos da volta: nada do aldeão entra em nada dele nem
+        /// no chão, com cada cabelo, com e sem barba, de elmo, de chapéu e de manto (as de quem as faz).</summary>
+        [UnityTest, Timeout(600000)]
+        public IEnumerator CombatPoses_DoNotClip()
+        {
+            GameBootstrap.AutoStartSeed = 12345;
+            SceneManager.LoadScene("Game");
+            for (int i = 0; i < 4000 && !GameBootstrap.Playing; i++) yield return null;
+            Assert.IsTrue(GameBootstrap.Playing);
+            EntityManager em = World.DefaultGameObjectInjectionWorld.EntityManager;
+            Estudio.PararVila(em);
+            int3 o = Object.FindAnyObjectByType<GameBootstrap>().Banner + new int3(0, 14, 34);
+            for (int x = -4; x <= 4; x++)
+            for (int z = -4; z <= 4; z++)
+            {
+                VoxelWorldBootstrap.RequestEdit(em, o + new int3(x, -1, z), BlockIds.Stone);
+                for (int y = 0; y <= 6; y++) VoxelWorldBootstrap.RequestEdit(em, o + new int3(x, y, z), BlockIds.Air);
+            }
+            VoxelReader reader = default;
+            for (int i = 0; i < 600; i++)
+            {
+                yield return null;
+                reader = VoxelReader.Create(em);
+                if (reader.IsSolid(o + new int3(4, -1, 4)) && reader.Block(o + new int3(-4, 6, -4)) == BlockIds.Air) break;
+            }
+            Assert.IsTrue(reader.IsSolid(o + new int3(4, -1, 4)), "the test floor is in place");
+
+            var fighters = new List<Entity>();
+            var archers = new List<Entity>();
+            var helpers = new List<Entity>();
+            Entity Person(Profession job, int style, bool beard, bool helmet = false)
+            {
+                Entity e = ColonySetup.SpawnVillager(em, "Pose", o, job, (uint)(70 + fighters.Count + archers.Count + helpers.Count));
+                Villager who = em.GetComponentData<Villager>(e);
+                who.Face = Appearance.Make(style % 5, style % 10, style, beard, 0);
+                em.SetComponentData(e, who);
+                if (helmet) em.AddComponentData(e, new Equipment { Helmet = true, Vest = true });
+                VillagerBody b = em.GetComponentData<VillagerBody>(e);
+                b.Position = VillagerBody.Centre(o);
+                b.Heading = 0f;
+                em.SetComponentData(e, b);
+                return e;
+            }
+            for (int style = 0; style < 5; style++)
+                foreach (bool beard in new[] { false, true })
+                {
+                    fighters.Add(Person(Profession.Guard, style, beard));
+                    archers.Add(Person(Profession.Archer, style, beard));
+                    helpers.Add(Person(Profession.Healer, style, beard));
+                    helpers.Add(Person(Profession.Druid, style, beard));
+                }
+            fighters.Add(Person(Profession.Knight, 1, true, helmet: true));
+            archers.Add(Person(Profession.Archer, 0, true, helmet: true));
+            foreach (Profession job in new[] { Profession.Farmer, Profession.Cook, Profession.Carpenter, Profession.FireMage, Profession.Worker }) helpers.Add(Person(job, 1, true));
+
+            var worst = new Dictionary<string, (int voxels, int frames, string where)>();
+            var props = new HashSet<string>();
+            int poses = 0;
+            float clock = 1000f;
+            foreach (string name in CombatPose.Names)
+            {
+                Assert.IsTrue(CombatPose.Named(name, out CombatMove move, out _));
+                foreach (Entity e in move == CombatMove.Bow ? archers : move == CombatMove.Aid ? helpers : fighters)
+                {
+                    int id = em.GetComponentData<Villager>(e).Id;
+                    BenchPoses.Clear();
+                    BenchPoses.Ask(id, name);
+                    clock += 5f;
+                    for (int k = 0; k <= 24; k++)
+                    {
+                        ClipProbe.Frame.Clear();
+                        ClipProbe.Recording = true;
+                        VillagerModel.Draw(em, e, clock + CombatPose.Seconds(move) * math.min(k / 24f, 0.999f), false);
+                        ClipProbe.Recording = false;
+                        poses++;
+                        string when = $"{em.GetComponentData<Villager>(e).Profession}, t {k / 24f:0.00}";
+                        foreach (ClipProbe.Instance inst in ClipProbe.Frame)
+                        {
+                            if (inst.Path.StartsWith("villager/combat_")) props.Add(inst.Path);
+                            VoxelReader ground = reader;
+                            int g = ClipProbe.Outside(inst, c => !ground.IsSolid(new int3(c.x, c.y, c.z)), out Vector3Int gat);
+                            if (g > 0) Note(worst, $"{name}: {inst.Path} no chão", g, $"{when}, {gat}");
+                        }
+                        foreach (ClipProbe.Hit h in ClipProbe.Overlaps(ClipProbe.Frame, (a, b) => true))
+                            if (h.Voxels > Held(h.PathA, h.PathB)) Note(worst, $"{name}: {h.PathA} x {h.PathB}", h.Voxels, $"{when}, {h.WhereModel} {h.Where}");
+                    }
+                    if (poses % 100 == 0) yield return null;
+                }
+            }
+            BenchPoses.Clear();
+            ClipProbe.Frame.Clear();
+            Assert.AreEqual(8, props.Count, "o arco, a corda e os seis acessórios: " + string.Join(", ", props));
+            var report = new StringBuilder();
+            foreach (var pair in worst) report.AppendLine($"{pair.Key}: até {pair.Value.voxels}, em {pair.Value.frames} poses, p. ex. {pair.Value.where}");
+            Debug.Log($"[Combate] {poses} poses\n{report}");
+            Assert.AreEqual(0, worst.Count, "as poses de combate atravessam algo:\n" + report);
+        }
+
+        /// <summary>O que se toca de propósito nas poses de combate: o que a mão segura, a corda no arco, na flecha
+        /// e na alça do tambor.</summary>
+        static int Held(string a, string b)
+        {
+            bool Hand(string x) => x.StartsWith("villager/hand");
+            bool Prop(string x) => x.StartsWith("villager/combat_") || x.StartsWith("villager/tool_");
+            if ((Hand(a) && Prop(b)) || (Prop(a) && Hand(b))) return int.MaxValue;
+            bool Strung(string x) => x == CombatPose.Cord || x == CombatPose.BowStave || x == CombatPose.Arrow;
+            if ((Strung(a) && Strung(b)) || (a == CombatPose.Cord && b == CombatPose.DrumBody) || (b == CombatPose.Cord && a == CombatPose.DrumBody)) return int.MaxValue;
+            return Allowed(a, b);
+        }
+
+        /// <summary>A escolha da pose pela situação: escudo alto contra flecha, empurrão só de veterano, estocada no
+        /// aperto, arco pela distância, socorro pelo recurso.</summary>
+        [Test]
+        public void CombatPoses_FollowTheSituation()
+        {
+            var calm = new CombatArt.Situation { Foes = 1, Distance = 2f };
+            var arrows = calm; arrows.Arrows = true;
+            Assert.AreEqual((CombatMove.Guard, 1), CombatArt.Melee(0, arrows), "vem flecha: escudo alto");
+            bool shoved = false;
+            for (int level = 0; level <= 4; level++)
+            {
+                int guards = 0;
+                var seen = new HashSet<int>();
+                for (int k = 0; k < 24; k++)
+                {
+                    var s = calm;
+                    s.Level = level;
+                    var (move, version) = CombatArt.Melee(k, s);
+                    if (move == CombatMove.Guard) { guards++; if (version == 2) { Assert.GreaterOrEqual(level, 3, "empurrão é de veterano"); shoved = true; } }
+                    else seen.Add(version);
+                    s.Tight = true;
+                    if (CombatArt.Melee(k, s).Item1 == CombatMove.Sword) Assert.AreEqual(2, CombatArt.Melee(k, s).Item2, "sem lado para girar, estocada");
+                }
+                Assert.AreEqual(level >= 2 ? 8 : 6, guards, "quem tem mais prática apara mais");
+                Assert.AreEqual(level == 0 ? 1 : 3, seen.Count, "o novato só sabe um corte");
+            }
+            Assert.IsTrue(shoved);
+            var many = calm; many.Level = 1; many.Foes = 3;
+            Assert.AreEqual((CombatMove.Sword, 1), CombatArt.Melee(0, many), "vários: o corte que varre");
+            Assert.AreEqual(1, CombatArt.Bow(new CombatArt.Situation { Distance = 6.5f }));
+            Assert.AreEqual(0, CombatArt.Bow(new CombatArt.Situation { Distance = 5f }));
+            Assert.AreEqual(2, CombatArt.Bow(new CombatArt.Situation { Distance = 2f }));
+            Assert.AreEqual(1, CombatArt.Aid(new VillagerTask { Kind = TaskKind.HelpUp, Item = Item.HealingPotion, Count = 1 }, true));
+            Assert.AreEqual(2, CombatArt.Aid(new VillagerTask { Kind = TaskKind.HelpUp }, true));
+            Assert.AreEqual(0, CombatArt.Aid(new VillagerTask { Kind = TaskKind.HelpUp }, false));
+            Assert.AreEqual(1, CombatArt.Aid(new VillagerTask { Kind = TaskKind.TreatPatient, Item = Item.FeverTonic }, true));
+        }
+
         [UnityTest, Timeout(600000)]
         public IEnumerator VoxelArt_DoesNotClipWhileAnimating()
         {
