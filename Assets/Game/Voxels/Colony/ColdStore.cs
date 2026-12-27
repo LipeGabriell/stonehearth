@@ -20,7 +20,7 @@ namespace Hearth.Village
         public const int ChamberBricks = 8, ChamberCrystals = 2;
         public const float ChamberReach = 5f;
         /// <summary>Gelo em estoque comum, fora do bioma Frio, derrete em tantos dias.</summary>
-        public const float IceMeltDays = 3f;
+        public static float IceMeltDays => 1f / Spoilage.PerDay(Item.Ice);
         public const float FillSeconds = 2f;
     }
 

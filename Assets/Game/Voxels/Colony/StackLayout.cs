@@ -32,13 +32,7 @@ namespace Hearth.Village
     /// </summary>
     public static class StackLayout
     {
-        public static StackStyle StyleOf(Item item) => item switch
-        {
-            Item.Log => StackStyle.Pyramid,
-            Item.Grain or Item.Flour or Item.Berries or Item.Apple or Item.Orange or Item.Mushroom
-                or Item.Carrot or Item.Turnip or Item.Corn or Item.Pumpkin or Item.Flax or Item.Dye => StackStyle.Mound,
-            _ => StackStyle.Heap,
-        };
+        public static StackStyle StyleOf(Item item) => ItemSheets.Of(item).Stack;
 
         /// <summary>Logs in a pyramid lie this far apart (blocks): three to a cell, so they are drawn
         /// a little smaller than a log carried in the hands (<see cref="ModelScale"/>).</summary>

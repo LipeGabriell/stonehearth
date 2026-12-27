@@ -279,11 +279,7 @@ namespace Hearth.Village
 
         /// <summary>O que não queima no chão: pedra, minério, metal e obsidiana, e a escama de dragão com a
         /// armadura feita dela.</summary>
-        public static bool Survives(Item item) =>
-            item == Item.Stone || item == Item.DarkStone || item == Item.Sandstone || item == Item.StoneBrick || ItemCatalog.IsOre(item)
-            || item == Item.IronBar || item == Item.CopperBar || item == Item.BronzeBar || item == Item.SilverBar || item == Item.GoldBar
-            || item == Item.Obsidian || item == Item.BlackIronOre || item == Item.BlackSteelBar || item == Item.IgneousCrystal || item == Item.IgneousCore
-            || item == Item.SkyIronOre || item == Item.SkyIronBar || item == Item.DragonScale || item == Item.ScaleArmor;
+        public static bool Survives(Item item) => ItemSheets.Of(item).SurvivesLava;
 
         /// <summary>A peça some, sem destroço; um contêiner perde o que guardava.</summary>
         public static void BurnPart(EntityManager em, Entity part, in MechanicalPart p)

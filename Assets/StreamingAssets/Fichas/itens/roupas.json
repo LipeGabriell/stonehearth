@@ -1,0 +1,18 @@
+[
+  { "id": "FurCoat", "nome": "Casaco de pele", "plural": "casacos de pele",
+    "valor": 30, "carga": 1, "cor": "B08C68" },
+  { "id": "Helmet", "nome": "Elmo de ferro", "plural": "elmos de ferro",
+    "valor": 45, "carga": 1, "cor": "B4B8BD" },
+  { "id": "HerbMask", "nome": "Máscara de ervas", "plural": "máscaras de ervas",
+    "valor": 10, "carga": 10, "cor": "82A06E" },
+  { "id": "SalamanderSuit", "nome": "Traje de salamandra", "plural": "trajes de salamandra",
+    "valor": 45, "carga": 1, "cor": "CC683C" },
+  { "id": "ScaleArmor", "nome": "Armadura de escamas", "plural": "armaduras de escamas",
+    "valor": 400, "carga": 1, "cor": "AA362E", "resiste_a_lava": true },
+  { "id": "ScaleVest", "nome": "Colete de escamas", "plural": "coletes de escamas",
+    "valor": 30, "carga": 1, "cor": "607858" },
+  { "id": "Shield", "nome": "Escudo", "plural": "escudos",
+    "valor": 40, "carga": 1, "cor": "788096" },
+  { "id": "Vest", "nome": "Colete acolchoado", "plural": "coletes acolchoados",
+    "valor": 15, "carga": 1, "cor": "C9A47E" }
+]

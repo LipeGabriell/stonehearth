@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using Hearth.Sheets;
 using Hearth.Village;
+using Hearth.Voxels.Construction;
 using NUnit.Framework;
 
 namespace Hearth.Voxels.Tests
@@ -11,7 +12,7 @@ namespace Hearth.Voxels.Tests
     /// </summary>
     public class FichasDeConteudoTests
     {
-        const string Corpo = "pensamentos/corpo.json";
+        const string Corpo = "pensamentos/corpo.json", Comida = "itens/comida.json", Armas = "itens/armas.json";
 
         static List<(string File, string Text)> Jogo() => SheetLibrary.ReadFolder(SheetLibrary.Folder);
 
@@ -42,6 +43,12 @@ namespace Hearth.Voxels.Tests
             new[] { Corpo, "\"icone\": \"Bread\"", "\"icone\": \"Breadd\"", "Hungry", "\"icone\" não conhece \"Breadd\". Você quis dizer \"Bread\"?" },
             new[] { Corpo, "\"icone\": \"Bread\"", "\"icone\": \"Bread\", \"cor\": \"mel\"", "Hungry", "\"cor\" não vale com um item no ícone" },
             new[] { Corpo, "\"cor\": \"azul-frio\"", "\"cor\": \"azul\"", "ColdOutside", "\"cor\" não conhece \"azul\"" },
+            new[] { Armas, "\"id\": \"StarBlade\"", "\"id\": \"StarBlad\"", "StarBlad", "o código não tem item \"StarBlad\". Você quis dizer \"StarBlade\"?" },
+            new[] { Armas, "\"cor\": \"AABEEC\"", "\"cor\": \"azul\"", "StarBlade", "\"cor\" espera seis dígitos RRGGBB, e há \"azul\"" },
+            new[] { Armas, "\"plural\": \"lâminas estelares\",", "\"prural\": \"lâminas estelares\",", "StarBlade", "campo desconhecido \"prural\" em item. Você quis dizer \"plural\"?" },
+            new[] { Armas, "\"plural\": \"lâminas estelares\",", "", "StarBlade", "falta o campo obrigatório \"plural\"" },
+            new[] { Comida, "\"mata_fome\": 0.7, ", "", "Bread", "falta o campo obrigatório \"comida.mata_fome\"" },
+            new[] { Comida, "\"estraga\": 0.5, \"so_no_frio\"", "\"so_no_frio\"", "Milk", "\"so_no_frio\" só vale no que estraga" },
         };
 
         [Test]
@@ -50,7 +57,14 @@ namespace Hearth.Voxels.Tests
             SheetReport report = SheetLibrary.Check(Trocar(e[0], e[1], e[2], out int linha), out _);
             Assert.IsFalse(report.Ok, "a ficha errada não pode entrar");
             foreach (SheetIssue i in report.Errors)
-                if (i.Text.Contains(e[4]) && i.Id == e[3]) { Assert.AreEqual((e[0], linha), (i.File, i.Line), i.ToString()); return; }
+                if (i.Text.Contains(e[4]) && i.Id == e[3])
+                {
+                    Assert.AreEqual(e[0], i.File);
+                    // A falta de um campo aponta a chave que abre a ficha (ou o objeto), que pode estar uma linha acima.
+                    if (e[4].StartsWith("falta o campo")) Assert.That(i.Line, Is.InRange(linha - 1, linha), i.ToString());
+                    else Assert.AreEqual(linha, i.Line, i.ToString());
+                    return;
+                }
             Assert.Fail($"esperava \"{e[4]}\" em {e[3]}, e veio:\n{report.Text()}");
         }
 
@@ -93,6 +107,14 @@ namespace Hearth.Voxels.Tests
             Assert.AreEqual((-12, "Morto de fome"), ((int)Thoughts.Value(ThoughtKind.Hungry), Thoughts.Name(ThoughtKind.Hungry)));
             Assert.IsFalse(SheetLibrary.Use(Trocar(Corpo, "\"humor\": -10", "\"humor\": 500", out _), out _));
             Assert.AreEqual(-12, Thoughts.Value(ThoughtKind.Hungry), "com erro, fica o que estava");
+        }
+
+        [Test]
+        public void MudarOPrecoNaFicha_ERecarregar_MudaOJogoAberto()
+        {
+            Assert.AreEqual(260, ItemCatalog.Value(Item.StarBlade));
+            Assert.IsTrue(SheetLibrary.Use(Trocar(Armas, "\"valor\": 260", "\"valor\": 300", out _), out SheetReport report), report.Text());
+            Assert.AreEqual(300, ItemCatalog.Value(Item.StarBlade));
         }
 
         [Test]

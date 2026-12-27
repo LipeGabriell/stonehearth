@@ -1,0 +1,16 @@
+[
+  { "id": "AncientLog", "nome": "Tora ancestral", "plural": "toras ancestrais",
+    "valor": 12, "carga": 5, "cor": "6E523A" },
+  { "id": "AncientSapling", "nome": "Muda ancestral", "plural": "mudas ancestrais",
+    "valor": 60, "carga": 1, "cor": "5C9660" },
+  { "id": "Log", "nome": "Tora", "plural": "toras",
+    "valor": 2, "carga": 5, "cor": "845E3E", "pilha": "toras" },
+  { "id": "Resin", "nome": "Resina", "plural": "resinas",
+    "valor": 6, "carga": 10, "cor": "C48C3C" },
+  { "id": "Sap", "nome": "Seiva", "um": "porção de seiva", "plural": "porções de seiva",
+    "valor": 15, "carga": 10, "cor": "D6AA4A" },
+  { "id": "Sapling", "nome": "Muda de árvore", "plural": "mudas de árvore",
+    "valor": 2, "carga": 10, "cor": "75A95B" },
+  { "id": "Wax", "nome": "Cera", "um": "unidade de cera", "plural": "unidades de cera",
+    "valor": 3, "carga": 10, "cor": "F0DA9C" }
+]

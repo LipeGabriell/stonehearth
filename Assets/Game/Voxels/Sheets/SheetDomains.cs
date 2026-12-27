@@ -8,6 +8,7 @@ namespace Hearth.Sheets
     {
         public static void Register(List<SheetDomain> domains)
         {
+            domains.Add(Hearth.Voxels.Construction.ItemSheets.Domain());
             domains.Add(Hearth.Village.ThoughtSheets.Domain());
             domains.Add(Hearth.Fighting.CombatSheets.Domain());
         }
