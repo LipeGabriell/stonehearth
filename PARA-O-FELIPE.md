@@ -1,6 +1,6 @@
 # Para quando você voltar
 
-Tudo aqui espera você ou o chat de arte. Nada disto para o resto do trabalho: onde faltava resposta, o jogo segue com o valor da coluna "Enquanto isso". Atualizado em 27/12/2026, 9h.
+Tudo aqui espera você ou o chat de arte. Nada disto para o resto do trabalho: onde faltava resposta, o jogo segue com o valor da coluna "Enquanto isso". Atualizado em 27/12/2026, 9h15.
 
 ## 1. Decisões rápidas
 
@@ -63,3 +63,8 @@ Escolhas de regra que fiz para não parar. Se discordar de alguma, é só dizer 
 - O acampamento fica a uns 170 blocos, mas a patrulha ronda a partir de um ponto a 74 blocos do estandarte, para o começo do jogo continuar perigoso.
 - O prazo para resgatar um cativo ganha 2 horas a cada 100 blocos de distância, e o do estandarte ganha 1 dia a cada 300.
 - Nos 3 mundos em que não dá para chegar andando, o seu grupo chega com escada, gastando de 4 a 10 toras. Por isso os 150 blocos ficam, e tirei essa pergunta da lista.
+
+**5. Queda do Rubro, os números** (as animações são as que você aprovou):
+- O cone de fogo alcança 8 blocos e o baque pega um círculo de raio 4. Os dois aparecem marcados no chão antes.
+- Quem o fogo já feriu não leva também o dano do baque.
+- Com a queda nova, a luta ficou mais fácil: na cena de teste morre 1 dos 7 aldeões, e antes morriam 4. Se quiser o dragão mais perigoso, eu aumento o dano.

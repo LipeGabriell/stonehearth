@@ -264,7 +264,7 @@ namespace Hearth.Client
         };
 
         static readonly Color[] Accents = { Cozy.Terracotta, Cozy.Honey, Cozy.Sky, Cozy.Berry, Cozy.Sage };
-        static readonly Color[] Eyes = { Cozy.Ink, Cozy.Ink, Cozy.Hex(0x3E4E66), Cozy.Hex(0x4A5A3A) };
+        static readonly Color[] Eyes = { Cozy.Hex(0x4B3B2C), Cozy.Hex(0x4B3B2C), Cozy.Hex(0x3E4E66), Cozy.Hex(0x4A5A3A) };
 
         static Color Shade(Color c, float k) => new Color(c.r * k, c.g * k, c.b * k, 1f);
 

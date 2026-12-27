@@ -125,12 +125,12 @@ namespace Hearth.Client
             Rect(8, 27, 23, 27, Color.Lerp(hair, Color.white, 0.15f)); // a little shine
 
             // Face: tall dark eyes with a light, brows, rosy cheeks, a small smile (or a beard).
-            Color eye = Cozy.Ink;
+            Color eye = Cozy.Hex(0x4B3B2C);
             Rect(11, 17, 12, 19, eye);
             Rect(19, 17, 20, 19, eye);
             Set(12, 19, Cozy.Paper);
             Set(19, 19, Cozy.Paper);
-            Color brow = Color.Lerp(hair, Cozy.Ink, 0.3f);
+            Color brow = Color.Lerp(hair, Cozy.Hex(0x4B3B2C), 0.3f);
             Rect(10, 21, 12, 21, brow);
             Rect(19, 21, 21, 21, brow);
             Color blush = Color.Lerp(skin, Cozy.Berry, 0.35f);
@@ -176,7 +176,7 @@ namespace Hearth.Client
                     break;
             }
 
-            Outline(Color.Lerp(Cozy.Ink, Color.black, 0.25f));
+            Outline(Color.Lerp(Cozy.Hex(0x4B3B2C), Color.black, 0.25f));
             var texture = new Texture2D(Width, Height, TextureFormat.RGBA32, false)
             {
                 name = "Portrait",
@@ -251,7 +251,7 @@ namespace Hearth.Client
             if (s_statIcons[stat] != null) return s_statIcons[stat];
             string[] art = StatArt[stat];
             Color main = StatColors[stat];
-            Color dark = Color.Lerp(Dark(main, 0.55f), Cozy.Ink, 0.4f);
+            Color dark = Color.Lerp(Dark(main, 0.55f), Cozy.Hex(0x4B3B2C), 0.4f);
             Color light = Color.Lerp(main, Color.white, 0.6f);
             int size = art.Length;
             var pixels = new Color32[size * size];
