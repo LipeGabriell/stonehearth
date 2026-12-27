@@ -160,8 +160,8 @@ namespace Hearth.Client
                         && Travel.Drawn(em, v, em.GetComponentData<VillagerBody>(v).Position))
                     {
                         Highlight.Capturing = v == ToolController.HoverVillager;
-                        // H4-5: o Druida em forma de bicho desenha o bicho (provisório: os modelos do lobo, urso e cervo; a coruja em cubos).
-                        if (!ForestRenderSystem.DrawDruidForm(em, v, time)) VillagerModel.Draw(em, v, time, v == Selected);
+                        // H4-5: o Druida em forma de bicho desenha o bicho (e a transformação).
+                        if (!BeastArt.Draw(em, v, time)) VillagerModel.Draw(em, v, time, v == Selected);
                         Highlight.Capturing = false;
                     }
             ClipProbe.Owner = "other";
