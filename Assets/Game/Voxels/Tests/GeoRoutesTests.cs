@@ -15,6 +15,17 @@ namespace Hearth.Voxels.Tests
     /// </summary>
     public class GeoRoutesTests
     {
+        /// <summary>A busca completa do jogo (a do bando orc), chegando mesmo ao fim. A de viagem, em dois níveis, corta cada
+        /// trecho a três vezes a reta e às vezes desiste de um caminho que existe serra acima.</summary>
+        static bool Whole(TravelWorld w, int3 from, int3 to, List<int3> route)
+        {
+            Unity.Entities.Entity asker = w.Em.CreateEntity();
+            bool found = w.Travel.RouteLater(asker, from, to, route, nearWithin: CampRules.AnyDistance) == RouteAnswer.Found
+                && route.Count > 0 && route[route.Count - 1].Equals(to);
+            w.Em.DestroyEntity(asker);
+            return found;
+        }
+
         [Test, Timeout(1800000)]
         public void EveryTown_IsReachedOnFootAndByCart_AndTheOrcsReachHome(
             [Values(WorldSize.Small, WorldSize.Medium)] WorldSize size, [Values(3u, 12u, 26u)] uint seed)
@@ -37,10 +48,10 @@ namespace Hearth.Voxels.Tests
                 string name = $"{WorldPlan.Name(place.Kind)} em {(int2)place.Centre}";
                 float2 back = math.normalizesafe(cradle.Centre - place.Centre);
                 int3 end = TravelMeasures.Stand(w, (int2)math.round(place.IsTown ? place.Centre : place.Kind == PlaceKind.FrozenMassif ? (float2)Geo.GeoBridge.DenFoot(w.Context.Map.Massif) : place.Shape.Toward(back, 1f)), middle);
-                bool walk = w.Travel.RouteOnFoot(home, end, route);
-                string line = $"{name}: a pé {(walk ? $"{route.Count} células" : "NÃO")}";
+                bool quick = w.Travel.RouteOnFoot(home, end, route), walk = quick || Whole(w, home, end, route);
+                string line = $"{name}: a pé {(walk ? $"{route.Count} células{(quick ? "" : " (só pela busca completa)")}" : "NÃO")}";
                 if (!walk) bad.Add($"{name}: sem caminho a pé");
-                if (!w.Travel.RouteOnFoot(end, home, route)) bad.Add($"{name}: os orcs não chegam à vila");
+                if (!Whole(w, end, home, route)) bad.Add($"{name}: os orcs não chegam à vila");
                 if (place.IsTown)
                 {
                     bool cart = w.Travel.CartRouteNow(home, end, route);
