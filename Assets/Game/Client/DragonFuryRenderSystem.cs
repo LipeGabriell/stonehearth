@@ -192,6 +192,17 @@ namespace Hearth.Client
             }
         }
 
+        /// <summary>As quatro cores do sopro na prévia, do meio para a borda, cada uma em três tons: são tantos cubos
+        /// juntos que, num tom só (ou no brilho das chamas pequenas), eles viram uma mancha lisa.</summary>
+        static readonly Color[] BlowSteps = Shades(new Color(1f, 0.96f, 0.67f), new Color(1f, 0.81f, 0.22f), new Color(1f, 0.53f, 0.11f), new Color(0.93f, 0.27f, 0.09f));
+
+        static Color[] Shades(params Color[] steps)
+        {
+            var all = new Color[steps.Length * 3];
+            for (int i = 0; i < all.Length; i++) { Color c = steps[i / 3] * (1.15f - 0.2f * (i % 3)); c.a = 1f; all[i] = c; }
+            return all;
+        }
+
         /// <summary>
         /// O fogo que sai da boca e cai num pedaço do chão: cubos que crescem no caminho, amarelos no meio e
         /// vermelhos nas bordas. `across` e `along` são as meias larguras do chão pego; `s` os segundos desde que
@@ -210,7 +221,7 @@ namespace Hearth.Client
                 p.y += Mathf.Sin(Mathf.PI * age) * (q * 10f - 1f) * Unit;
                 p.y = Mathf.Max(p.y, ground.y + 0.2f);
                 int step = Mathf.Clamp((int)((Mathf.Abs(x) + Mathf.Abs(q) + age) * 1.44f), 0, 3);
-                CubeFx.Add(p, (3f + 5f * age) * Unit, CubeFx.FlameSteps[step], true);
+                CubeFx.Add(p, (3f + 5f * age) * Unit, BlowSteps[step * 3 + k % 3], true);
             }
         }
 
