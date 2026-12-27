@@ -5,6 +5,7 @@ using System.Reflection;
 using Hearth.Client;
 using Hearth.Village;
 using Hearth.Voxels.Construction;
+using Hearth.Voxels.Mechanics;
 using NUnit.Framework;
 using Unity.Collections;
 using Unity.Entities;
@@ -247,6 +248,7 @@ namespace Hearth.Voxels.Tests
             Entity victim = people[0];
             var who = _em.GetComponentData<Villager>(victim);
             who.Stats.Spirit = 6;
+            who.Profession = Profession.Guard; // só quem luta encara a ameaça (Defense.FacesThreat)
             _em.SetComponentData(victim, who);
             Entity colony = Colony.Ensure(_em);
             Colony.SetClock(_em, new ColonyClock { TimeScale = 2f });
@@ -266,6 +268,133 @@ namespace Hearth.Voxels.Tests
             Assert.AreEqual(0.5f, Defense.Exposure(_em, victim, now + 1));
             Assert.AreEqual(1f, Defense.Exposure(_em, victim, now + 12));
             Assert.IsNull(card.panel);
+        }
+
+        /// <summary>Interface lote 8, com o mouse: o cercado puxado com Shift (com o custo antes de soltar), o pasto de
+        /// gado que pega o cercado inteiro com um clique, e o cursor que diz por que não dá.</summary>
+        [UnityTest, Timeout(900000)]
+        public IEnumerator Fences_AndPastures_TheCursorSaysItBeforeTheClick()
+        {
+            LogAssert.ignoreFailingMessages = true;
+            _background = InputSystem.settings.backgroundBehavior;
+            InputSystem.settings.backgroundBehavior = InputSettings.BackgroundBehavior.IgnoreFocus;
+#if UNITY_EDITOR
+            _editorInput = InputSystem.settings.editorInputBehaviorInPlayMode;
+            InputSystem.settings.editorInputBehaviorInPlayMode = InputSettings.EditorInputBehaviorInPlayMode.AllDeviceInputAlwaysGoesToGameView;
+#endif
+            _mouse = InputSystem.AddDevice<Mouse>();
+            _mouse.MakeCurrent();
+            _keyboard = InputSystem.AddDevice<Keyboard>();
+            _keyboard.MakeCurrent();
+            GameBootstrap.AutoStartSeed = 12345;
+            SceneManager.LoadScene("Game");
+            for (int i = 0; i < 4000 && !GameBootstrap.Playing; i++) yield return null;
+            Assert.IsTrue(GameBootstrap.Playing, "the game started");
+            _em = Game.EntityManager;
+            _cam = Camera.main;
+            _rig = _cam.GetComponent<CameraRig>();
+            int3 banner = UnityEngine.Object.FindAnyObjectByType<GameBootstrap>().Banner;
+            Colony.SetClock(_em, new ColonyClock { TimeScale = 0f });
+            ToolController tools = ToolController.Instance;
+            int3 ground = FreeGround(banner, new int2(12, 12));
+            yield return LookAt(Top(ground + new int3(6, 0, 6)), 34f);
+
+            // Shift e arrastar: 8 × 8 de cerca, 6 × 6 dentro. O custo e o que cabe antes de soltar.
+            tools.PlaceKind = PartKind.Fence;
+            tools.Orientation = 0;
+            tools.SetTool(Tool.Place);
+            InputSystem.QueueStateEvent(_keyboard, new KeyboardState(Key.LeftShift));
+            yield return Point(Top(ground), false);
+            yield return Point(Top(ground), true);
+            yield return Point(Top(ground + new int3(7, 0, 7)), true);
+            yield return Frames(3);
+            StringAssert.Contains(ItemCatalog.CountName(ObjectCosts.For(PartKind.Fence).Cost1, 28 * ObjectCosts.For(PartKind.Fence).Need1), tools.Note, "o custo das 28 peças");
+            StringAssert.Contains("6 × 6", tools.Note);
+            yield return Picture("cerca-shift.png");
+            yield return Point(Top(ground + new int3(7, 0, 7)), false);
+            InputSystem.QueueStateEvent(_keyboard, new KeyboardState());
+            yield return Frames(3);
+            int fences = 0;
+            using (var q = _em.CreateEntityQuery(typeof(MechanicalPart)))
+            using (var parts = q.ToComponentDataArray<MechanicalPart>(Allocator.Temp))
+                foreach (MechanicalPart p in parts) if (p.Kind == PartKind.Fence) fences++;
+            Assert.AreEqual(28, fences, "a cerca em volta do retângulo");
+
+            // Gado: pequeno demais e em cima da cerca, o cursor diz; um clique dentro pega o cercado inteiro.
+            tools.PastureKind = AnimalKind.Cattle;
+            tools.SetTool(Tool.Pasture);
+            int3 free = ground + new int3(9, 0, 1);
+            yield return Point(Top(free), false);
+            yield return Point(Top(free), true);
+            yield return Point(Top(free + new int3(2, 0, 2)), true);
+            yield return Frames(3);
+            Assert.IsTrue(tools.NoteBad, tools.Note);
+            StringAssert.Contains("4 × 4", tools.Note, "o gado precisa de 4 de lado");
+            yield return Point(Top(free + new int3(2, 0, 2)), false);
+            Assert.AreEqual(0, Count<Hearth.Village.Pen>(), "pequeno demais não vira pasto");
+            yield return Point(Top(ground), false);
+            yield return Frames(3);
+            Assert.IsTrue(tools.NoteBad, "em cima da cerca não dá: " + tools.Note);
+            yield return Point(Top(ground + new int3(3, 0, 3)), false);
+            yield return Frames(3);
+            Assert.IsFalse(tools.NoteBad, tools.Note);
+            StringAssert.Contains("6 × 6", tools.Note);
+            StringAssert.Contains("3 bovinos", tools.Note);
+            yield return Picture("pasto-cercado.png");
+            yield return Point(Top(ground + new int3(3, 0, 3)), true);
+            yield return Point(Top(ground + new int3(3, 0, 3)), false);
+            yield return Frames(3);
+            using (var q = _em.CreateEntityQuery(typeof(Hearth.Village.Pen)))
+            {
+                Assert.AreEqual(1, q.CalculateEntityCount(), tools.Message);
+                Hearth.Village.Pen p = q.GetSingleton<Hearth.Village.Pen>();
+                Assert.AreEqual(AnimalKind.Cattle, p.Kind);
+                Assert.AreEqual(new int2(6, 6), p.Size, "o cercado inteiro");
+                Assert.AreEqual((ground + new int3(1, 0, 1)).xz, p.Min.xz);
+            }
+
+            // O estoque de um tipo só, e a conta do estoque enquanto se arrasta.
+            tools.StockKind = ItemKind.Food;
+            tools.SetTool(Tool.Stockpile);
+            int3 store = ground + new int3(9, 0, 6);
+            int piles = Count<Stockpile>();
+            yield return Point(Top(store), false);
+            yield return Point(Top(store), true);
+            yield return Point(Top(store + new int3(1, 0, 2)), true);
+            yield return Frames(3);
+            StringAssert.Contains("120 itens", tools.Note);
+            yield return Point(Top(store + new int3(1, 0, 2)), false);
+            yield return Frames(3);
+            Assert.AreEqual(piles + 1, Count<Stockpile>(), tools.Message);
+            Stockpile made = _em.GetComponentData<Stockpile>(Zones.StockpileAt(_em, store));
+            Assert.IsTrue(made.Accepts(Item.Bread));
+            Assert.IsFalse(made.Accepts(Item.Log), "só comida");
+            tools.StockKind = null;
+
+            // Uma peça que não cabe: o motivo antes do clique; numa que cabe, o custo.
+            tools.PlaceKind = PartKind.Workbench;
+            tools.SetTool(Tool.Place);
+            yield return Point(Top(ground), false);
+            yield return Frames(3);
+            Assert.IsTrue(tools.NoteBad, "em cima da cerca: " + tools.Note);
+            yield return Point(Top(ground + new int3(10, 0, 10)), false);
+            yield return Frames(3);
+            Assert.IsFalse(tools.NoteBad, tools.Note);
+            StringAssert.Contains("tem", tools.Note, "o custo e o que há");
+
+            // O cômodo e o piso: a conta enquanto se arrasta.
+            tools.HouseStoreys = 1;
+            tools.SetTool(Tool.Floor);
+            yield return Point(Top(free), false);
+            yield return Point(Top(free), true);
+            yield return Point(Top(free + new int3(2, 0, 3)), true);
+            yield return Frames(3);
+            Assert.IsFalse(tools.NoteBad, tools.Note);
+            StringAssert.Contains("tem", tools.Note);
+            yield return Picture("piso-custo.png");
+            tools.SetTool(Tool.Select);
+            yield return Point(Top(free + new int3(2, 0, 3)), false);
+            Assert.AreEqual("", tools.Note, "sem ferramenta, sem nota");
         }
 
         [UnityTest, Timeout(900000)]

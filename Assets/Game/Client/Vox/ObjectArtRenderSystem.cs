@@ -177,6 +177,16 @@ namespace Hearth.Client
             return machine.Turning != null;
         }
 
+        /// <summary>Os modelos de uma peça inteira (o corpo e o que gira ou abre), para a miniatura dela nos menus.</summary>
+        public static string[] ModelsOf(PartKind kind, byte style)
+        {
+            if (!MachineOf(kind, out Machine machine)) return new[] { ModelOf(kind, style), LidOf(kind) };
+            var models = new System.Collections.Generic.List<string>();
+            if (machine.Fixed != null) models.Add(machine.Fixed);
+            foreach (Turn turn in machine.Turning) models.Add(turn.Model);
+            return models.ToArray();
+        }
+
         static void Part(string model, Matrix4x4 m, bool built)
         {
             if (built) VoxArt.Draw(model, m);
@@ -630,7 +640,7 @@ namespace Hearth.Client
         };
 
         /// <summary>The model of a piece in its design: furniture comes common, rough or fine (PartStyles).</summary>
-        static string ModelOf(PartKind kind, byte style) => PartStyles.Tier(kind, style) switch
+        public static string ModelOf(PartKind kind, byte style) => PartStyles.Tier(kind, style) switch
         {
             PartStyles.Rough => kind switch
             {
