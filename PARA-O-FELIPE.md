@@ -1,6 +1,6 @@
 # Para quando você voltar
 
-Tudo aqui espera você ou o chat de arte. Nada disto para o resto do trabalho: onde faltava resposta, o jogo segue com o valor da coluna "Enquanto isso". Atualizado em 27/12/2026, 10h35.
+Tudo aqui espera você ou o GPT. Nada disto para o resto do trabalho: onde faltava resposta, o jogo segue com o valor da coluna "Enquanto isso". Atualizado em 27/12/2026, 10h35.
 
 ## 1. Decisões rápidas
 
@@ -14,16 +14,16 @@ Tudo aqui espera você ou o chat de arte. Nada disto para o resto do trabalho: o
 
 ## 2. Para ver e ouvir
 
-Os dois primeiros itens você pode responder direto no chat de arte.
+Os dois primeiros itens você pode responder direto ao GPT.
 
 | # | O que é | Onde está |
 |---|---|---|
-| 1 | **Carvalho que ganha vida:** você preferiu o B. Agora é ele, ou D, E ou F, feitos a partir dele. | `carvalho-desperto-opcoes-2.png`, em `D:\\Projetos\\stonehearth\\Captures\\Arte` |
+| 1 | **Carvalho que ganha vida:** você preferiu o B. Agora é ele, ou D, E ou F, feitos a partir dele. | `carvalho-desperto-opcoes-2.png`, em `D:\Projetos\stonehearth\Captures\Arte` |
 | 2 | Erupção de magma do Rubro, segunda versão. Você ainda não comentou. | `rubro-v2-3.mp4`, já enviado |
 | 3 | Teste de som: quais músicas e efeitos você gostou. O acabamento de som começa por aqui. | `D:\Projetos\stonehearth-som\ouvir\ouvir.html` |
 | 4 | Lareira da praça, chama da capital e troféu da galhada. São modelos meus, provisórios. | No jogo |
 
-## 3. Para fazer no chat de arte
+## 3. Para fazer com o GPT
 
 O pedido pronto está em `PROMPT_ASTRA_LOTE_3.md`. O mais importante, em ordem:
 
