@@ -59,7 +59,7 @@ Para deslocar a posição, use `de=norte|sul|leste|oeste|nordeste... dist=40`. C
 
 ## Comandos
 
-Há 86 comandos em 8 famílias. A ajuda completa sai de `ajuda`.
+Há 87 comandos em 8 famílias. A ajuda completa sai de `ajuda`.
 
 **tempo** (9):
 
@@ -126,7 +126,7 @@ Há 86 comandos em 8 famílias. A ajuda completa sai de `ajuda`.
 - `lava [em=] [n=64]`
 - `fogo [em=] [raio=2]`
 
-**sistemas** (23):
+**sistemas** (24):
 
 - Atalhos de orcs: `ataque` (= orcs atacar), `emboscada` (= orcs estrada), `posto-atacado` (= orcs posto).
 - `seca [horas=72]`
