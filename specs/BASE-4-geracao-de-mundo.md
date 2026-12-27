@@ -256,4 +256,6 @@ O que todo mundo tem: uma queda de 10 blocos ou mais, com 5 de largura, a até 1
 
 Medidas: `GeoSense` (vizinhanças, rios, berço, semelhança entre mundos, vazamentos) e `GeoWorldTests`. Capturas no jogo: `GeoCapture`.
 
+Garantia de 27/12: nas Terras da vila, de todo ponto seco se sai a pé, e o acampamento orc do começo (153 a 246 blocos do estandarte) sempre tem lugar com caminho até a vila. Cada destino da planta é conferido na altura certa: um paredão ao lado dele não conta como chegar.
+
 Fases: F1 e F2 aprovadas; F3 lugares, estradas, cavernas e garantias; F4 rascunhos com nota, barra de etapas e troca do padrão. A geração antiga continua sendo a padrão até a F4.

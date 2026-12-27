@@ -241,7 +241,7 @@ namespace Hearth.Voxels
                         map.DisposeContents(keepLakes: true);
                     }
                     clock.Restart();
-                    lacks += caves + rest + Geo.GeoBridge.Unreached(map);
+                    lacks += caves + rest + Geo.GeoBridge.Unreached(map) + (Geo.GeoBridge.Stranded(map) > 0 ? 1 : 0) + (Geo.GeoBridge.CampSpots(map, out _) < Geo.GeoBridge.CampLeast ? 1 : 0);
                     times.Guarantees += clock.Elapsed.TotalMilliseconds;
                     map.PlanFailures = lacks > 0 ? WorldPlan.FailGuarantee : 0;
                     if (lacks == 0 || last) break;

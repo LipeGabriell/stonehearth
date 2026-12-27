@@ -35,7 +35,7 @@ namespace Hearth.Voxels.Tests
             var impossible = new Dictionary<WorldGoal, int>();
             var least = new int[WorldGuarantees.Table.Length];
             for (int i = 0; i < least.Length; i++) least[i] = int.MaxValue;
-            int planFailed = 0, retried = 0, incomplete = 0;
+            int planFailed = 0, retried = 0, incomplete = 0, fewestSpots = int.MaxValue;
             double total = 0, slowest = 0, measured = 0;
             void Lacks(string what, string where)
             {
@@ -54,6 +54,11 @@ namespace Hearth.Voxels.Tests
                 {
                     int lost = Geo.GeoBridge.Unreached(map);
                     if (lost > 0) { Lacks("caminho a pé até um destino", $"{seed}:{lost}"); planFailed++; }
+                    // De todo ponto das Terras da vila se sai a pé, e há lugar para o acampamento orc entre 153 e 246 blocos.
+                    int stranded = Geo.GeoBridge.Stranded(map), spots = Geo.GeoBridge.CampSpots(map, out int2 worst);
+                    fewestSpots = math.min(fewestSpots, spots);
+                    if (stranded > 0) { Lacks("saída a pé das Terras da vila", $"{seed}:{stranded} colunas"); planFailed++; }
+                    if (spots < Geo.GeoBridge.CampLeast) { Lacks("lugar do acampamento orc", $"{seed}:{spots} em {worst}"); planFailed++; }
                 }
                 var clock = System.Diagnostics.Stopwatch.StartNew();
                 int[] found = WorldGuarantees.Measure(map, TerrainGenerator.SeedOffset(seed));
@@ -86,9 +91,10 @@ namespace Hearth.Voxels.Tests
             foreach (KeyValuePair<string, List<string>> m in missing) report.Append($"  FALTA {m.Key} em {m.Value.Count}: {string.Join(" ", m.Value)}\n");
             foreach (WorldGuarantees.Line line in WorldGuarantees.Table)
                 report.Append($"    {line.Goal} · {line.Name}: mínimo {line.Least(size)}, menor visto {least[(int)line.Need]}\n");
-            if (style == TerrainStyles.Geo) report.Append($"  o último sorteio: {Geo.GeoDraft.Times}\n");
+            if (style == TerrainStyles.Geo) report.Append($"  acampamento orc: {fewestSpots} de {Geo.GeoBridge.CampRings.Length * Geo.GeoBridge.CampAngles} lugares no pior estandarte; o último sorteio: {Geo.GeoDraft.Times}\n");
             Debug.Log(report.ToString());
             Assert.AreEqual(0, incomplete, report.ToString());
+            if (style == TerrainStyles.Geo) Assert.AreEqual(0, planFailed, report.ToString());
         }
 
         /// <summary>Coelhos (x) e cervos (y) que as regiões de um lugar da planta sustentam.</summary>

@@ -39,6 +39,7 @@ namespace Hearth.Voxels.Geo
                 }
                 Open(w.Plan, map.Blocks, targets, seen, default);
             }
+            Slopes(w.Plan, map.Blocks, default);
             var lakes = new NativeList<Lake>(32, Allocator.TempJob);
             map.LakeAt = new NativeArray<short>(map.Height.Length, allocator);
             new CoarseJob
@@ -90,6 +91,72 @@ namespace Hearth.Voxels.Geo
                 using NativeArray<byte> seen = Walk(map.Blocks, map.GeoPlan.Cradle);
                 Open(map.GeoPlan, map.Blocks, targets, seen, map.DeepPropColumns);
             }
+            Slopes(map.GeoPlan, map.Blocks, map.DeepPropColumns);
+        }
+
+        /// <summary>Uma encosta em cada patamar sem subida das Terras da vila (HeapJob); devolve as colunas que ficaram sem caminho.</summary>
+        static int Slopes(in GeoPlan plan, in GeoBlocks blocks, NativeHashSet<int2> keep)
+        {
+            bool none = !keep.IsCreated;
+            if (none) keep = new NativeHashSet<int2>(1, Allocator.TempJob);
+            using var lost = new NativeArray<int>(1, Allocator.TempJob);
+            using (NativeArray<byte> seen = Walk(blocks, plan.Cradle))
+                new HeapJob { Plan = plan, Side = blocks.Side, Ground = blocks.Ground, Water = blocks.Water, Cover = blocks.Cover, Keep = keep, Seen = seen, Lost = lost }.Schedule().Complete();
+            if (none) keep.Dispose();
+            return lost[0];
+        }
+
+        /// <summary>O acampamento orc do começo: as distâncias do estandarte em que ele se procura (CampRules: 170 blocos, nunca
+        /// menos de 153), as direções em cada uma, e quantos lugares o pior estandarte tem de ter.</summary>
+        public static readonly float[] CampRings = { 170f, 187f, 153f, 212.5f, 246.5f };
+        public const int CampAngles = 24, CampLeast = 24;
+        const int CampStep = 16;
+
+        /// <summary>Com o estandarte em qualquer ponto das Terras da vila (um a cada CampStep blocos): quantos lugares do
+        /// acampamento servem ao pior deles, em terra e de onde se chega a pé. Um ponto de onde não se sai conta zero.</summary>
+        public static int CampSpots(in WorldMap map, out int2 worst)
+        {
+            using NativeArray<byte> seen = Walk(map.Blocks, map.GeoPlan.Cradle);
+            var c = (int2)math.round(map.GeoPlan.Cradle);
+            int r = (int)map.GeoPlan.CradleRadius / CampStep, least = int.MaxValue;
+            worst = c;
+            for (int z = -r; z <= r; z++)
+            for (int x = -r; x <= r; x++)
+            {
+                int2 at = c + new int2(x, z) * CampStep;
+                int i = map.Blocks.Index(at);
+                if (math.distance((float2)at, map.GeoPlan.Cradle) > map.GeoPlan.CradleRadius || map.Blocks.Water[i] > map.Blocks.Ground[i]) continue;
+                int spots = 0;
+                for (int k = 0; k < CampRings.Length * CampAngles && seen[i] != 0; k++)
+                {
+                    float a = k % CampAngles * 2f * math.PI / CampAngles;
+                    int2 p = at + (int2)math.round(new float2(math.cos(a), math.sin(a)) * CampRings[k / CampAngles]);
+                    if (math.any(p < 5) || math.any(p >= map.Blocks.Side - 5)) continue;
+                    int j = map.Blocks.Index(p);
+                    if (seen[j] != 0 && map.Blocks.Water[j] <= map.Blocks.Ground[j]) spots++;
+                }
+                if (spots >= least) continue;
+                least = spots;
+                worst = at;
+            }
+            return least;
+        }
+
+        /// <summary>As colunas secas das Terras da vila de onde não se chega a pé ao resto do mundo.</summary>
+        public static int Stranded(in WorldMap map)
+        {
+            using NativeArray<byte> seen = Walk(map.Blocks, map.GeoPlan.Cradle);
+            float2 c = map.GeoPlan.Cradle;
+            float r = map.GeoPlan.CradleRadius;
+            int lost = 0;
+            for (int z = (int)(c.y - r); z <= c.y + r; z++)
+            for (int x = (int)(c.x - r); x <= c.x + r; x++)
+            {
+                if (math.distance(new float2(x, z) + 0.5f, c) > r) continue;
+                int i = map.Blocks.Index(new int2(x, z));
+                if (seen[i] == 0 && map.Blocks.Water[i] <= map.Blocks.Ground[i]) lost++;
+            }
+            return lost;
         }
 
         const int TrailPasses = 4;
