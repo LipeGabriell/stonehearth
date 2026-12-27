@@ -1284,6 +1284,7 @@ namespace Hearth.Village
             if (camp.Far && !Ground(home, ref camp, banner, ref world)) return;
             if (camp.Started)
             {
+                if (_second && OrcCamps.Structure(em, CampStructureKind.Totem, out _, camp.CampId)) Lay(camp, banner, ref world);
                 KeepTents(camp, banner, ref world);
                 KeepDepot(camp);
                 KeepResidents(camp, ref world);
@@ -1332,11 +1333,14 @@ namespace Hearth.Village
         void Lay(in OrcCamp camp, int3 banner, ref VoxelReader world)
         {
             Frame(camp, banner, out float2 f, out float2 s);
+            int campId = camp.CampId;
             int3 c = camp.Center;
-            Structure(camp.CampId, CampStructureKind.Totem, c);
-            if (GroundAt(ref world, Offset(camp, f, s, 0, 3), c.y, out int3 fire)) Structure(camp.CampId, CampStructureKind.Fire, fire);
-            if (GroundAt(ref world, Offset(camp, f, s, -3, -3), c.y, out int3 depot)) Structure(camp.CampId, CampStructureKind.Depot, depot);
-            if (GroundAt(ref world, Offset(camp, f, s, -3, 3), c.y, out int3 cage)) Structure(camp.CampId, CampStructureKind.Cage, cage);
+            // As colunas em volta carregam uma por quadro: o que não coube agora é posto quando o chão dele vier.
+            bool Missing(CampStructureKind kind) => !OrcCamps.Structure(EntityManager, kind, out _, campId);
+            if (Missing(CampStructureKind.Totem)) Structure(campId, CampStructureKind.Totem, c);
+            if (Missing(CampStructureKind.Fire) && GroundAt(ref world, Offset(camp, f, s, 0, 3), c.y, out int3 fire)) Structure(campId, CampStructureKind.Fire, fire);
+            if (Missing(CampStructureKind.Depot) && GroundAt(ref world, Offset(camp, f, s, -3, -3), c.y, out int3 depot)) Structure(campId, CampStructureKind.Depot, depot);
+            if (Missing(CampStructureKind.Cage) && GroundAt(ref world, Offset(camp, f, s, -3, 3), c.y, out int3 cage)) Structure(campId, CampStructureKind.Cage, cage);
         }
 
         /// <summary>A tent for every two warriors: put up when they grow, taken down when they fall.</summary>
