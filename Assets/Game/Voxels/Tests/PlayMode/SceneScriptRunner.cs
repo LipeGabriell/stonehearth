@@ -355,32 +355,30 @@ namespace Hearth.Voxels.Tests
         }
 
         /// <summary>
-        /// medir nome [quadros=240]: o custo do quadro na câmera de agora, em ms. A placa de vídeo é medida por
-        /// carimbos de tempo dela mesma em volta da câmera inteira; do processador, o laço da câmera (URP) e os
-        /// marcadores do jogo. Com outros programas abertos, o mínimo e o p10 dizem mais que a mediana.
+        /// medir nome [quadros=240] [grande=5120x2880]: o custo do quadro na câmera de agora, em ms. O processador: o
+        /// laço da câmera (URP) e os marcadores do jogo. A placa de vídeo: a mesma vista num alvo tão grande que o
+        /// quadro passa a esperar por ela, e aí o tempo do quadro é o dela; dividido pelos pixels, dá o custo em 1080p.
+        /// Com outros programas abertos, o mínimo e o p10 dizem mais que a mediana.
         /// </summary>
-        static IEnumerator Measure(string[] words, string file, Action<string> note)
+        IEnumerator Measure(string[] words, string file, Action<string> note)
         {
             string name = words.Length > 1 ? words[1] : "quadro";
-            int frames = 240;
-            foreach (string w in words) if (w.StartsWith("quadros=")) frames = int.Parse(w.Substring(8), CultureInfo.InvariantCulture);
+            int frames = 240, bigW = 5120, bigH = 2880;
+            foreach (string w in words)
+            {
+                if (w.StartsWith("quadros=")) frames = int.Parse(w.Substring(8), CultureInfo.InvariantCulture);
+                if (w.StartsWith("grande=")) { string[] wh = w.Substring(7).Split('x'); bigW = int.Parse(wh[0]); bigH = int.Parse(wh[1]); }
+            }
             int vsync = QualitySettings.vSyncCount, cap = Application.targetFrameRate;
             QualitySettings.vSyncCount = 0;
             Application.targetFrameRate = -1;
             Camera main = Camera.main;
-            var sampler = UnityEngine.Profiling.CustomSampler.Create("Aconchego.Camera", true);
-            var gpuRecorder = sampler.GetRecorder();
-            gpuRecorder.enabled = true;
-            var open = new UnityEngine.Rendering.CommandBuffer { name = "medir: começo" };
-            open.BeginSample(sampler);
-            var close = new UnityEngine.Rendering.CommandBuffer { name = "medir: fim" };
-            close.EndSample(sampler);
             var loop = new System.Diagnostics.Stopwatch();
-            void Begin(UnityEngine.Rendering.ScriptableRenderContext context, Camera cam) { if (cam != main) return; context.ExecuteCommandBuffer(open); context.Submit(); loop.Restart(); }
-            void End(UnityEngine.Rendering.ScriptableRenderContext context, Camera cam) { if (cam != main) return; loop.Stop(); context.ExecuteCommandBuffer(close); context.Submit(); }
+            void Begin(UnityEngine.Rendering.ScriptableRenderContext context, Camera cam) { if (cam == main) loop.Restart(); }
+            void End(UnityEngine.Rendering.ScriptableRenderContext context, Camera cam) { if (cam == main) loop.Stop(); }
             UnityEngine.Rendering.RenderPipelineManager.beginCameraRendering += Begin;
             UnityEngine.Rendering.RenderPipelineManager.endCameraRendering += End;
-            var whole = new List<double>(); var gpu = new List<double>(); var cpu = new List<double>();
+            var small = new List<double>(); var cpu = new List<double>(); var big = new List<double>();
             var own = new List<(string Name, Unity.Profiling.ProfilerRecorder Rec, List<double> Ms)>();
             foreach (string marker in new[] { "Aconchego.Luzes", "PresentationSystemGroup" })
                 own.Add((marker, Unity.Profiling.ProfilerRecorder.StartNew(Unity.Profiling.ProfilerCategory.Scripts, marker, 1, Unity.Profiling.ProfilerRecorderOptions.Default | Unity.Profiling.ProfilerRecorderOptions.SumAllSamplesInFrame), new List<double>()));
@@ -388,23 +386,26 @@ namespace Hearth.Voxels.Tests
             for (int i = 0; i < frames; i++)
             {
                 yield return null;
-                whole.Add(Time.unscaledDeltaTime * 1000.0);
+                small.Add(Time.unscaledDeltaTime * 1000.0);
                 cpu.Add(loop.Elapsed.TotalMilliseconds);
-                if (gpuRecorder.gpuElapsedNanoseconds > 0) gpu.Add(gpuRecorder.gpuElapsedNanoseconds / 1e6);
                 foreach (var m in own) if (m.Rec.Valid && m.Rec.LastValue > 0) m.Ms.Add(m.Rec.LastValue / 1e6);
             }
+            var large = new RenderTexture(bigW, bigH, 24, RenderTextureFormat.ARGBHalf);
+            main.targetTexture = large;
+            for (int i = 0; i < 20; i++) yield return null;
+            for (int i = 0; i < frames / 2; i++) { yield return null; big.Add(Time.unscaledDeltaTime * 1000.0); }
+            main.targetTexture = _scene;
+            large.Release();
+            UnityEngine.Object.Destroy(large);
             UnityEngine.Rendering.RenderPipelineManager.beginCameraRendering -= Begin;
             UnityEngine.Rendering.RenderPipelineManager.endCameraRendering -= End;
-            gpuRecorder.enabled = false;
-            open.Release();
-            close.Release();
             static string Numbers(List<double> l)
             {
                 if (l.Count == 0) return "sem dado";
                 l.Sort();
                 return FormattableString.Invariant($"{l[0]:0.000}/{l[l.Count / 10]:0.000}/{l[l.Count / 2]:0.000}");
             }
-            string line = $"{name} (mínimo/p10/mediana, ms, {main.pixelWidth}x{main.pixelHeight}): placa {Numbers(gpu)}; câmera no processador {Numbers(cpu)}; quadro {Numbers(whole)}";
+            string line = $"{name} (mínimo/p10/mediana, ms): câmera no processador {Numbers(cpu)}; quadro {Numbers(small)}; quadro a {bigW}x{bigH} {Numbers(big)}";
             foreach (var m in own) { line += $"; {m.Name} {Numbers(m.Ms)}"; m.Rec.Dispose(); }
             QualitySettings.vSyncCount = vsync;
             Application.targetFrameRate = cap;

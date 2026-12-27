@@ -195,7 +195,7 @@ Um comando por linha. Linhas em branco e linhas que começam com `#` são ignora
   - `dragao-voando`, `nevasca`, `seca`, `chuva`;
   - `acampamento` (de pé), `assalto` (o ataque ao acampamento chegou e luta), `encontro` (luta na estrada), `sem-rampa` (uma carroça não achou passagem), `caminho-aberto` (nenhuma carroça barrada), `meteoros` (há cratera).
 - `capturar nome.png [ui=nao]`: a cena com a interface, 1600 × 900.
-- `medir nome [quadros=240]`: o custo do quadro na câmera de agora (processador, desenho e placa, medianas em ms), no `medidas.txt` da cena. Pause antes (`pausar`), para a simulação não entrar na conta.
+- `medir nome [quadros=240] [grande=5120x2880]`: o custo do quadro na câmera de agora, no `medidas.txt` da cena: o processador (câmera e marcadores do jogo) e o quadro num alvo grande, em que quem manda é a placa de vídeo. Pause antes (`pausar`), para a simulação não entrar na conta.
 - `janela <id> [aba=Nome]` / `janela fechar`: o mesmo que clicar no estandarte da barra. Os ids são cidade, moradores, construir, colocar, colher, zonas, oficios, defesa, vizinhos, diario. `aba=` abre a aba da janela da Cidade (Geral, Travando, Estoque, Metas, Diário, Vizinhos, Mapa).
 - `ficha [quem=]`: a ficha de um aldeão.
 - `console [linha]`: abre o console do F10 e roda a linha nele. `console` de novo fecha.

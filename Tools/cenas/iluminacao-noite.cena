@@ -17,7 +17,7 @@ clima tipo=limpo horas=72
 esperar 2s
 capturar meio-dia.png ui=nao
 pausar
-medir dia-vila quadros=600
+medir dia-vila
 velocidade x=1
 hora h=18.5
 esperar 2s
@@ -36,7 +36,7 @@ esperar 4s
 capturar vila-noite.png ui=nao
 capturar vila-noite-ui.png
 pausar
-medir noite-vila quadros=600
+medir noite-vila
 velocidade x=1
 camera olhar=vila distancia=18 giro=120 inclinacao=34
 esperar 2s
@@ -61,7 +61,7 @@ mago quem=perto poder=muro em=vila de=norte dist=20
 esperar 2s
 capturar mago-muro.png ui=nao
 pausar
-medir noite-mago quadros=600
+medir noite-mago
 velocidade x=1
 hora h=5.5
 esperar 2s
