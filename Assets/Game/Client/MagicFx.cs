@@ -38,7 +38,7 @@ namespace Hearth.Client
         /// <summary>O brilho de cada sistema, como na prévia (1,25; o vapor, 1,09).</summary>
         static readonly float[] Glows = { 1.25f, 1.25f, 1.25f, 1.09f, 1.25f, 1.25f, 1.25f, 1.25f, 1.1f };
         /// <summary>O pouco acima do branco que compensa o tom da noite sem virar a cor.</summary>
-        const float Boost = 1.12f;
+        const float Boost = 1.3f, Saturation = 1.3f;
 
         static readonly PS[] s_systems = new PS[Kinds];
         static readonly Material[] s_materials = new Material[Kinds];
@@ -179,6 +179,8 @@ namespace Hearth.Client
             // Como na prévia: cor × brilho no espaço da tela, cortada no branco (o laranja forte vira amarelo, não limão).
             Color c = Rgb(rgb) * glow;
             c = new Color(Mathf.Min(1f, c.r), Mathf.Min(1f, c.g), Mathf.Min(1f, c.b), 1f).linear * Boost;
+            float grey = 0.2126f * c.r + 0.7152f * c.g + 0.0722f * c.b;
+            c = new Color(Mathf.Max(0f, Mathf.LerpUnclamped(grey, c.r, Saturation)), Mathf.Max(0f, Mathf.LerpUnclamped(grey, c.g, Saturation)), Mathf.Max(0f, Mathf.LerpUnclamped(grey, c.b, Saturation)));
             s_glowAt.Add(at);
             s_glowTint.Add(new Vector4(c.r, c.g, c.b, 1f));
         }

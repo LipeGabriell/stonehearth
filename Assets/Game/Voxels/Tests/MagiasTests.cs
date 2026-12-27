@@ -376,6 +376,52 @@ namespace Hearth.Voxels.Tests
             Assert.AreEqual(100f - ForestRules.CalmCost, em.GetComponentData<Druid>(d).Vigor, 1e-3f, "uma vez só");
         }
 
+        /// <summary>O bicho acalmado para, vira e só então sai; o lobo escolhido para domar vem até o Druida e espera.</summary>
+        [Test]
+        public void TheCalmedBeast_StopsTurnsAndLeaves_AndTheWolfToTameComesAndWaits()
+        {
+            using var lair = new Lair("Sai");
+            lair.Dragon.Enabled = false;
+            EntityManager em = lair.Em;
+            var fauna = lair.World.CreateSystemManaged<WildFaunaSystem>();
+            var at = new int3(24, Floor, 24);
+            Entity d = Druid(lair, at, 0);
+            Entity Wolf(int3 cell, bool taming)
+            {
+                Entity e = em.CreateEntity(typeof(WildAnimal));
+                float3 p = VillagerBody.Centre(cell);
+                em.SetComponentData(e, new WildAnimal { Kind = WildAnimalKind.Wolf, State = WildAnimalState.Hunt, Position = p, Den = p, WanderTarget = p, Heading = -math.PI / 2f, Health = 30f, MaxHealth = 30f, Taming = taming });
+                return e;
+            }
+            float3 centre = VillagerBody.Centre(at);
+            void Run(Entity e, float seconds, System.Action<WildAnimal> look = null)
+            {
+                for (float t = 0f; t < seconds; t += Dt)
+                {
+                    Hold(lair, d, at);
+                    em.SetComponentData(d, new VillagerTask { Kind = TaskKind.Wander, Timer = 9999f });
+                    fauna.Update();
+                    lair.Tick();
+                    if (em.Exists(e)) look?.Invoke(em.GetComponentData<WildAnimal>(e));
+                }
+            }
+
+            Entity leaving = Wolf(new int3(28, Floor, 24), taming: false);
+            float3 was = em.GetComponentData<WildAnimal>(leaving).Position;
+            Druids.Calm(em, leaving, lair.Now, centre);
+            Run(leaving, 1f, a => Assert.Less(math.distance(a.Position, was), 0.1f, "primeiro, parado"));
+            Run(leaving, 6f);
+            WildAnimal gone = em.GetComponentData<WildAnimal>(leaving);
+            Assert.Greater(math.distance(gone.Position, centre), math.distance(was, centre) + 1.5f, "foi embora");
+            Assert.Greater(math.sin(gone.Heading), 0.5f, "de costas para ele");
+            em.DestroyEntity(leaving);
+
+            Entity tame = Wolf(new int3(33, Floor, 24), taming: true);
+            Druids.Calm(em, tame, lair.Now, centre);
+            Run(tame, 10f);
+            Assert.AreEqual(3.8f, math.distance(em.GetComponentData<WildAnimal>(tame).Position.xz, centre.xz), 1f, "chega perto e espera");
+        }
+
         // ------------------------------------------------------------------ o save
 
         [Test]

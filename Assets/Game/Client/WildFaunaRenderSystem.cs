@@ -51,6 +51,40 @@ namespace Hearth.Client
         static bool Sits(in WildAnimal a) => a.Kind == WildAnimalKind.Wolf && a.Taming && !a.Tamed && !a.Moving && a.CalmUntil > Now()
             && math.distancesq(a.Position.xz, a.CalmAt.xz) < 2.25f;
 
+        /// <summary>Há quanto tempo o Druida acalmou o bicho que vai embora, em segundos na tela em 1x (−1: não está nisso).</summary>
+        static float CalmedFor(in WildAnimal a)
+        {
+            const float Seen = 8f;
+            if (a.CalmUntil <= 0 || a.Taming || a.Tamed) return -1f;
+            double left = a.CalmUntil - Now();
+            if (left <= 0) return -1f;
+            float since = (float)(ForestRules.CalmSeconds - left) / Hearth.Fighting.CombatClock.Rate(World.DefaultGameObjectInjectionWorld.EntityManager);
+            return since < Seen ? since : -1f;
+        }
+
+        static float Smooth(float t, float a, float b) => Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(a, b, t));
+
+        /// <summary>O bicho acalmado (a pose aprovada, fera-recua): a cabeça baixa, o rabo entre as pernas, a
+        /// meia-volta em passinhos e a saída devagar; oito segundos depois, anda como sempre.</summary>
+        static void DrawCalmed(in WildAnimal a, Matrix4x4 root, float t, float since, bool bear)
+        {
+            const float V = VoxMesher.VoxelSize;
+            float calm = Smooth(since, 0f, 0.47f) * (1f - Smooth(since, 6f, 8f)), turn = Smooth(since, ForestRules.CalmTurnAt, ForestRules.CalmLeaveAt);
+            float going = a.Moving ? 1f : 0f, foot = turn * (1f - turn) * 4f;
+            float hip = bear ? 4f : 2f, front = bear ? 6f : 5f, neck = bear ? 7f : 5f;
+            Matrix4x4 body = root * Matrix4x4.TRS(new Vector3(0f, 6.5f - 1.1f * calm * (1f - 0.5f * going) + 0.5f * Mathf.Abs(Mathf.Sin(a.Stride)) * going, 0f) * V, Quaternion.Euler(5f * calm, 0f, 0f), Vector3.one);
+            string kind = bear ? "animals/bear" : "animals/wolf";
+            VoxArt.Draw(kind + "_body", body);
+            VoxArt.Draw(kind + "_head", body * Matrix4x4.TRS(new Vector3(0f, neck, front + 2f) * V, Quaternion.Euler(30f * calm - 8f * going * calm, 10f * Mathf.Sin(t * 5f) * calm * (1f - turn) * (1f - going), 0f), Vector3.one));
+            VoxArt.Draw(kind + "_tail", body * Matrix4x4.TRS(new Vector3(0f, neck - 1f, -front - 2f) * V, Quaternion.Euler(-34f * calm, 0f, 0f), Vector3.one));
+            for (int j = 0; j < 4; j++)
+            {
+                float f = a.Stride + (j == 1 || j == 2 ? Mathf.PI : 0f), g = t * 9f + (j == 1 || j == 2 ? Mathf.PI : 0f);
+                float rise = Mathf.Max(0f, Mathf.Cos(f)) * 1.7f * going + Mathf.Max(0f, Mathf.Sin(g)) * 1.1f * foot * (1f - going);
+                VoxArt.Draw(kind + "_leg", root * Matrix4x4.TRS(new Vector3(j % 2 == 1 ? hip : -hip, 6.5f + rise, (j >= 2 ? -front : front) + 2f * Mathf.Sin(f) * going) * V, Quaternion.Euler(-26f * Mathf.Cos(f) * going, 0f, 0f), Vector3.one));
+            }
+        }
+
         static double Now()
         {
             var world = World.DefaultGameObjectInjectionWorld;
@@ -100,6 +134,8 @@ namespace Hearth.Client
                 float neck = bear ? 7 : 5;
                 float lift = 6.5f + (a.Moving ? 0.42f * Mathf.Abs(step) : 0.12f * Mathf.Sin(t * 2f));
                 if (Sits(a)) { DrawSitting(root, t); return; }
+                float since = CalmedFor(a);
+                if (since >= 0f) { DrawCalmed(a, root, t, since, bear); return; }
                 var body = root * Matrix4x4.Translate(Vector3.up * (lift * V));
                 VoxArt.Draw(bear ? "animals/bear_body" : "animals/wolf_body", body);
                 for (int i = 0; i < 4; i++)

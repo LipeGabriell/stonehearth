@@ -289,8 +289,34 @@ namespace Hearth.Voxels.Tests
             });
             _em.DestroyEntity(wolf);
 
+            // O que não vai ser domado: investe, para, abaixa a cabeça, vira e sai.
+            wolf = _em.CreateEntity(typeof(WildAnimal));
+            Vector3 from = At(31.2f, 12.5f), stop = At(31.2f, 9.8f);
+            _em.SetComponentData(wolf, new WildAnimal { Kind = WildAnimalKind.Wolf, State = WildAnimalState.Hunt, Position = from, Heading = math.PI, Health = 20f, MaxHealth = 20f, NextDecision = double.MaxValue });
+            Entity clock = Colony.Ensure(_em);
+            yield return Play("acalmar-fera-vai-embora", Spell.Calm, druid, Cell(from), wolf, () => Druids.Calm(_em, wolf, _em.GetComponentData<WorldTime>(clock).Seconds, home), t =>
+            {
+                WorldTime now = _em.GetComponentData<WorldTime>(clock);
+                now.Seconds += 1.0 / 60.0;
+                _em.SetComponentData(clock, now);
+                // Os mesmos passos da regra (WildFauna): parado, a meia-volta, a saída.
+                WildAnimal a = _em.GetComponentData<WildAnimal>(wolf);
+                float since = t - 1.93f, left = math.distance(a.Position, (float3)stop);
+                a.Moving = since < 0f ? left > 0.05f : since >= ForestRules.CalmLeaveAt;
+                if (since >= ForestRules.CalmTurnAt && since < ForestRules.CalmLeaveAt) a.Heading += math.PI / (ForestRules.CalmLeaveAt - ForestRules.CalmTurnAt) / 60f;
+                if (a.Moving) { a.Position.z += since < 0f ? -math.min(left, 3f / 60f) : 1.3f / 60f; a.Stride += (since < 0f ? 15f : 6.5f) / 60f; }
+                _em.SetComponentData(wolf, a);
+            });
+            _em.DestroyEntity(wolf);
+
             Aim(home + new Vector3(0f, 1.6f, 4.6f), 11f);
             yield return Play("curar-a-terra", Spell.HealLand, druid, Cell(At(31.5f, 11.5f)), Entity.Null, null);
+
+            // De dia, a cor não pode estourar.
+            DevControls.SetHour(12f);
+            for (int i = 0; i < 60; i++) yield return null;
+            Aim(at + new Vector3(0f, 1.9f, 3.6f), 9.6f);
+            yield return Play("chamar-a-lava-dia", Spell.CallLava, mage, Cell(At(8.5f, 11f)), Entity.Null, null);
         }
 
         /// <summary>As poses aprovadas, no corpo do jogo (cabelo, barba, coroa e cajado): o que entra no quê.</summary>

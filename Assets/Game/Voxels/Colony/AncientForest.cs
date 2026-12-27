@@ -91,6 +91,8 @@ namespace Hearth.Village
         public const float OwlSpeed = 6f, OwlHeight = 12f, OwlSight = 20f;
         public const int GrowCells = 9;
         public const float CalmSeconds = 60f, PowerReach = 6f;
+        /// <summary>O bicho acalmado fica parado, começa a virar e só então sai (segundos na tela em 1x desde a magia).</summary>
+        public const float CalmTurnAt = 0.52f, CalmLeaveAt = 1.45f;
         public const float HealLandRadius = 6f, HealLandDays = 5f;
         /// <summary>Fora das formas, cura como um curandeiro de nível 2 (experiência).</summary>
         public const int HealerLevelXp = TradeLevels.ExperiencedAt;

@@ -345,7 +345,7 @@ namespace Hearth.Client
             }
             switch (Scene)
             {
-                case MagicScene.Calm: Lamp(new Vector3(0f, 14f, 23f), 0xffca68, 1.6f * P(t, 1.93f, 2.51f, 3.12f, 3.93f), 21f); break;
+                case MagicScene.Calm: Lamp(new Vector3(0f, 14f, 23f), 0xffca68, 0.8f * P(t, 1.93f, 2.51f, 3.12f, 3.93f), 21f); break;
                 case MagicScene.HealLand: Heal(t); break;
                 case MagicScene.Ball: Ball(t); break;
                 case MagicScene.Lance: Lance(t); break;
@@ -367,14 +367,14 @@ namespace Hearth.Client
                 float r = Odd(i), start = 1.73f + 0.211f * (Rows[i] + 4f) + r * 0.21f, q = S(t, start, start + 0.51f);
                 Vector3 p = Cells[i];
                 float come = S(t, 0.9f, 1.4f) * Fade;
-                if (q < 0.38f) Box(p + Vector3.up * 0.25f, new Vector3(9.98f, 0.5f * come, 9.98f), 0x542d49, 0f);
+                if (q < 0.38f) Box(p + Vector3.up * 0.25f, new Vector3(9.98f, 0.5f * come, 9.98f), 0x542d49, 0.6f);
                 if (q < 1f && come > 0.02f)
                     for (int k = 0; k < 2; k++)
                     {
                         Vector3 at = p + new Vector3(2.5f - 5f * k, 0f, r * 2.5f);
-                        Box(at + new Vector3(0f, 1.3f * (1f - q) * come, 0f), new Vector3(1.8f, (1f - q) * 2.67f * come, 1.6f), 0x482439, 0f);
-                        Box(at + new Vector3(0.5f, 3.4f * (1f - q) * come, r), new Vector3(1.7f, (1f - q) * 2.4f * come, 1.6f), 0x7f3668, 0f);
-                        Box(at + new Vector3(1f, 5.1f * (1f - q) * come, 2f * r), new Vector3(1.6f, (1f - q) * 1.8f * come, 1.6f), 0xb85291, 0.35f);
+                        Box(at + new Vector3(0f, 1.3f * (1f - q) * come, 0f), new Vector3(1.8f, (1f - q) * 2.67f * come, 1.6f), 0x482439, 0.7f);
+                        Box(at + new Vector3(0.5f, 3.4f * (1f - q) * come, r), new Vector3(1.7f, (1f - q) * 2.4f * come, 1.6f), 0x7f3668, 0.8f);
+                        Box(at + new Vector3(1f, 5.1f * (1f - q) * come, 2f * r), new Vector3(1.6f, (1f - q) * 1.8f * come, 1.6f), 0xb85291, 0.85f);
                     }
                 if (q > 0.15f && leave > 0.02f)
                     for (int k = 0; k < 4; k++)

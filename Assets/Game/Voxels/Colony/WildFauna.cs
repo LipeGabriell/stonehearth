@@ -450,7 +450,23 @@ namespace Hearth.Village
                 a.State = WildAnimalState.Roam;
                 float3 away = math.normalizesafe(a.Position - nearest.At, new float3(1, 0, 0));
                 if (a.Taming && a.Kind == WildAnimalKind.Wolf) a.WanderTarget = math.any(a.CalmAt != default) ? a.CalmAt : a.Position;
-                else if (best < 400f) a.WanderTarget = a.Position + away * 6f;
+                else
+                {
+                    // EXTRA-13: para, abaixa a cabeça, vira e só então sai (a cena aprovada).
+                    float since = (float)(ForestRules.CalmSeconds - (a.CalmUntil - Now)) / Rate;
+                    if (since < ForestRules.CalmLeaveAt)
+                    {
+                        a.WanderTarget = a.Position;
+                        if (since >= ForestRules.CalmTurnAt && best < 400f)
+                        {
+                            float turn = math.atan2(away.x, away.z) - a.Heading;
+                            turn -= 2f * math.PI * math.round(turn / (2f * math.PI));
+                            float most = math.PI / (ForestRules.CalmLeaveAt - ForestRules.CalmTurnAt) * Dt;
+                            a.Heading += math.clamp(turn, -most, most);
+                        }
+                    }
+                    else if (best < 400f) a.WanderTarget = a.Position + away * 6f;
+                }
             }
             else if (a.Prey && (fright < float.MaxValue || flockAt < float.MaxValue || Now < a.ScaredUntil))
             {
