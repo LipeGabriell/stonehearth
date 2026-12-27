@@ -1,6 +1,6 @@
 # Para quando você voltar
 
-Tudo aqui espera você ou o chat de arte. Nada disto para o resto do trabalho: onde faltava resposta, o jogo segue com o valor da coluna "Enquanto isso". Atualizado em 27/12/2026, 3h10.
+Tudo aqui espera você ou o chat de arte. Nada disto para o resto do trabalho: onde faltava resposta, o jogo segue com o valor da coluna "Enquanto isso". Atualizado em 27/12/2026, 3h15.
 
 ## 1. Decisões rápidas
 
@@ -15,9 +15,11 @@ Tudo aqui espera você ou o chat de arte. Nada disto para o resto do trabalho: o
 
 | # | O que é | Onde está |
 |---|---|---|
-| 1 | Erupção de magma do Rubro, segunda versão. Você ainda não comentou. | `rubro-v2-3.mp4`, já enviado |
-| 2 | Teste de som: quais músicas e efeitos você gostou. O acabamento de som começa por aqui. | `D:\Projetos\stonehearth-som\ouvir\ouvir.html` |
-| 3 | Lareira da praça, chama da capital e troféu da galhada. São modelos meus, provisórios. | No jogo |
+| 1 | **Voo da Fênix completo.** Aprova? A pergunta da cura está na seção 1. | `voo-da-fenix.mp4` e `voo-da-fenix-jogo.mp4`, em `D:\Projetos\stonehearth\Captures\Arte` |
+| 2 | **Acalmar fera, o bicho indo embora.** Prévia curta, porque essa pose não existia. | `Modelos-Astra\Lote-3\magias\acalmar-fera-vai-embora.mp4`, na mesma pasta |
+| 3 | Erupção de magma do Rubro, segunda versão. Você ainda não comentou. | `rubro-v2-3.mp4`, já enviado |
+| 4 | Teste de som: quais músicas e efeitos você gostou. O acabamento de som começa por aqui. | `D:\Projetos\stonehearth-som\ouvir\ouvir.html` |
+| 5 | Lareira da praça, chama da capital e troféu da galhada. São modelos meus, provisórios. | No jogo |
 
 ## 3. Para fazer no chat de arte
 
