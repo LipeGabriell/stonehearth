@@ -3,6 +3,7 @@ using Hearth.Fighting;
 using Hearth.Village;
 using Hearth.Voxels;
 using Hearth.Voxels.Construction;
+using Hearth.Voxels.Mechanics;
 using Unity.Entities;
 using Unity.Mathematics;
 using UnityEngine;
@@ -24,8 +25,8 @@ namespace Hearth.Client
         const float QuickFlight = 0.3f;
 
         /// <summary>O instante do efeito em cada cena da prévia, e onde o preparo começa nela.</summary>
-        static readonly float[] Impact = { 1.62f, 1.93f, 2.03f, 2.51f, 2.13f, 1.68f, 1.64f, 1.96f, 3.27f, 1.44f, 2f, 1.27f, 1.64f, 1.84f };
-        static readonly float[] Start = { 0f, 0f, 0f, 0.31f, 0.22f, 0f, 0f, 0f, 0f, 0.25f, 0f, 0f, 0f, 0f };
+        static readonly float[] Impact = { 1.62f, 1.93f, 2.03f, 2.51f, 2.13f, 1.68f, 1.64f, 1.96f, 3.27f, 1.44f, 2f, 1.27f, 1.64f, 1.84f, 1.35f, 1.4f, 1.7f, 1.85f };
+        static readonly float[] Start = { 0f, 0f, 0f, 0.31f, 0.22f, 0f, 0f, 0f, 0f, 0.25f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f };
 
         sealed class Live
         {
@@ -62,9 +63,26 @@ namespace Hearth.Client
         readonly Dictionary<Entity, Left> _barks = new Dictionary<Entity, Left>();
         readonly List<int3> _goneBushes = new List<int3>();
         readonly List<Entity> _goneBarks = new List<Entity>();
-        EntityQuery _skins;
+        EntityQuery _skins, _shields, _hearts, _wolves, _clouds;
 
-        protected override void OnCreate() => _skins = GetEntityQuery(ComponentType.ReadOnly<OakSkin>(), ComponentType.ReadOnly<VillagerBody>());
+        sealed class ShieldView { public MagicRun Run; public float[] Hits = { -1f, -1f, -1f }; public float Age, Ended; public bool Seen; }
+        readonly Dictionary<Entity, ShieldView> _shieldViews = new Dictionary<Entity, ShieldView>();
+        readonly Dictionary<Entity, Left> _others = new Dictionary<Entity, Left>();
+        readonly List<Entity> _goneOthers = new List<Entity>();
+        static Texture2D s_spiritPalette;
+
+        protected override void OnCreate()
+        {
+            _skins = GetEntityQuery(ComponentType.ReadOnly<OakSkin>(), ComponentType.ReadOnly<VillagerBody>());
+            _shields = GetEntityQuery(ComponentType.ReadOnly<AshAegis>(), ComponentType.ReadOnly<VillagerBody>());
+            _hearts = GetEntityQuery(ComponentType.ReadOnly<ForgeHeart>(), ComponentType.ReadOnly<MechanicalPart>());
+            _wolves = GetEntityQuery(ComponentType.ReadOnly<SpiritWolf>());
+            _clouds = GetEntityQuery(ComponentType.ReadOnly<StormCloud>());
+        }
+
+        /// <summary>Há alguma coisa que uma magia deixou para desenhar.</summary>
+        bool Standing => _bushes.Count > 0 || _barks.Count > 0 || _shieldViews.Count > 0 || _others.Count > 0
+            || !_skins.IsEmpty || !_shields.IsEmpty || !_hearts.IsEmpty || !_wolves.IsEmpty || !_clouds.IsEmpty;
         double _oldSteps;
 
         /// <summary>Medidas do último quadro: quantas cenas e o custo delas em milissegundos.</summary>
@@ -100,6 +118,10 @@ namespace Hearth.Client
             Spell.Flock => MagicScene.Flock,
             Spell.Thorns => MagicScene.Thorns,
             Spell.OakSkin => MagicScene.OakSkin,
+            Spell.AshAegis => MagicScene.Aegis,
+            Spell.ForgeHeart => MagicScene.Heart,
+            Spell.SpiritPack => MagicScene.Pack,
+            Spell.Tempest => MagicScene.Storm,
             Spell.CoolLava => MagicScene.CoolLava,
             Spell.CallLava => MagicScene.CallLava,
             _ => MagicScene.CalmDragon,
@@ -118,6 +140,8 @@ namespace Hearth.Client
             _live.Clear();
             _bushes.Clear();
             _barks.Clear();
+            _shieldViews.Clear();
+            _others.Clear();
             SpellPoses.Clear();
             s_crops.Clear();
             s_push.Clear();
@@ -138,7 +162,7 @@ namespace Hearth.Client
             bool traces = em.HasBuffer<SpellTrace>(colony) && em.GetBuffer<SpellTrace>(colony, true).Length > 0;
             bool walls = em.HasBuffer<FireWallCell>(colony) && em.GetBuffer<FireWallCell>(colony, true).Length > 0;
             bool thorns = em.HasBuffer<ThornCell>(colony) && em.GetBuffer<ThornCell>(colony, true).Length > 0;
-            if (!traces && !walls && !thorns && _live.Count == 0 && _bushes.Count == 0 && _barks.Count == 0 && _skins.IsEmpty && MagicFx.Particles == 0 && _oldWall == null) return;
+            if (!traces && !walls && !thorns && _live.Count == 0 && !Standing && MagicFx.Particles == 0 && _oldWall == null) return;
             long began = System.Diagnostics.Stopwatch.GetTimestamp();
             if (!MagicFx.Begin()) return;
             float dt = UnityEngine.Time.deltaTime; // tempo de jogo: a pausa e a velocidade valem aqui
@@ -169,6 +193,10 @@ namespace Hearth.Client
             OldWall(em, colony, walls && !wallRun, dt);
             Bushes(em, colony, thorns, dt);
             Barks(em, colony, dt);
+            Shields(em, dt);
+            Hearts(em, colony);
+            Wolves(em, colony);
+            Clouds(em, colony, dt);
             Shakes(em, colony);
             _gone.Clear();
             foreach (KeyValuePair<int, Live> pair in _live) if (!pair.Value.Seen) _gone.Add(pair.Key);
@@ -230,6 +258,12 @@ namespace Hearth.Client
                         break; // só a de cima de cada coluna
                     }
                     break;
+                case MagicScene.Heart:
+                {
+                    Entity forge = FireSpells.ForgeAt(em, centre);
+                    if (forge != Entity.Null) run.T = run.ToLocal(ForgeCentre(em, forge));
+                    break;
+                }
                 case MagicScene.CallLava:
                     for (int z = -4; z <= 4; z++)
                     for (int x = -4; x <= 4; x++)
@@ -271,7 +305,7 @@ namespace Hearth.Client
         {
             MagicRun run = l.Run;
             run.Fade = trace.State == TraceState.Lost ? Mathf.Clamp01(1f - (trace.Age - trace.EndedAt) / 0.4f) : 1f;
-            if (trace.State == TraceState.Preparing && run.Scene is MagicScene.Ball or MagicScene.Calm or MagicScene.CalmDragon or MagicScene.OakSkin) Place(em, l, trace);
+            if (trace.State == TraceState.Preparing && run.Scene is MagicScene.Ball or MagicScene.Calm or MagicScene.CalmDragon or MagicScene.OakSkin or MagicScene.Aegis) Place(em, l, trace);
             if (run.Scene is MagicScene.Flock or MagicScene.OakSkin) run.T = run.ToLocal(trace.To); // o alvo anda, e a cena vai com ele
             if (run.Scene == MagicScene.Roots) run.Ends = Impact[(int)MagicScene.Roots] + DruidSpells.RootsSeconds;
             if (run.Scene == MagicScene.Flock) run.Ends = Impact[(int)MagicScene.Flock] + DruidSpells.FlockSeconds;
@@ -377,6 +411,152 @@ namespace Hearth.Client
                 Crumble(b, dt, true);
             }
             foreach (Entity v in _goneBarks) _barks.Remove(v);
+        }
+
+        /// <summary>As Égides: cada carga que some arranca um terço dela; no prazo, ela se desfaz.</summary>
+        void Shields(EntityManager em, float dt)
+        {
+            if (_shields.IsEmpty && _shieldViews.Count == 0) return;
+            foreach (ShieldView s in _shieldViews.Values) s.Seen = false;
+            using (var all = _shields.ToEntityArray(Unity.Collections.Allocator.Temp))
+                foreach (Entity v in all)
+                {
+                    if (!_shieldViews.TryGetValue(v, out ShieldView s) || s.Ended > 0f) _shieldViews[v] = s = new ShieldView { Run = new MagicRun { Scene = MagicScene.Aegis, Id = v.Index } };
+                    s.Seen = true;
+                    AshAegis a = em.GetComponentData<AshAegis>(v);
+                    VillagerBody body = em.GetComponentData<VillagerBody>(v);
+                    s.Run.Place(body.Position, a.Heading, body.Position);
+                    Lose(s, a.Charges);
+                }
+            _goneOthers.Clear();
+            foreach (KeyValuePair<Entity, ShieldView> pair in _shieldViews)
+            {
+                ShieldView s = pair.Value;
+                // Sumiu antes do prazo: foi o último tiro. Sumiu no prazo: some inteira.
+                if (!s.Seen)
+                {
+                    if (s.Ended <= 0f && s.Age < FireSpells.AegisSeconds - 0.3f) Lose(s, 0);
+                    s.Ended += dt;
+                }
+                s.Age += dt;
+                for (int i = 0; i < 3; i++) if (s.Hits[i] >= 0f) s.Hits[i] += dt;
+                if (s.Ended > 1.2f) { _goneOthers.Add(pair.Key); continue; }
+                s.Run.Shield(s.Age, s.Hits[2] >= 0f ? 0f : s.Ended, s.Hits, s.Age);
+            }
+            foreach (Entity v in _goneOthers) _shieldViews.Remove(v);
+        }
+
+        static void Lose(ShieldView s, int charges)
+        {
+            for (int i = 0; i < FireSpells.AegisCharges - charges; i++)
+                if (s.Hits[i] < 0f)
+                {
+                    s.Hits[i] = 0f;
+                    if (GameSettings.ParticleShare > 0f) s.Run.ShieldSparks(i);
+                }
+        }
+
+        static Vector3 ForgeCentre(EntityManager em, Entity forge)
+        {
+            MechanicalPart p = em.GetComponentData<MechanicalPart>(forge);
+            var cells = new Unity.Collections.NativeList<int3>(16, Unity.Collections.Allocator.Temp);
+            PartCatalog.Footprint(p.Kind, p.Anchor, p.Orientation, cells);
+            int3 lo = cells[0], hi = cells[0];
+            for (int i = 1; i < cells.Length; i++) { lo = math.min(lo, cells[i]); hi = math.max(hi, cells[i]); }
+            cells.Dispose();
+            return new Vector3((lo.x + hi.x + 1) * 0.5f, lo.y, (lo.z + hi.z + 1) * 0.5f);
+        }
+
+        Left Other(Entity e, MagicScene scene, out bool fresh)
+        {
+            fresh = !_others.TryGetValue(e, out Left o);
+            if (fresh) _others[e] = o = new Left { Run = new MagicRun { Scene = scene, Id = e.Index } };
+            o.Seen = true;
+            return o;
+        }
+
+        void Hearts(EntityManager em, Entity colony)
+        {
+            foreach (Left o in _others.Values) o.Seen = false;
+            if (_hearts.IsEmpty) return;
+            double now = em.GetComponentData<WorldTime>(colony).Seconds;
+            using var all = _hearts.ToEntityArray(Unity.Collections.Allocator.Temp);
+            foreach (Entity f in all)
+            {
+                Left o = Other(f, MagicScene.Heart, out bool fresh);
+                if (fresh) { Vector3 at = ForgeCentre(em, f); o.Run.Place(at, 0f, at); }
+                o.Run.Lit(UnityEngine.Time.time, (float)(em.GetComponentData<ForgeHeart>(f).Until - now) / CombatClock.Rate(em));
+            }
+        }
+
+        /// <summary>Os lobos espirituais: o lobo do jogo com tinta azulada, os olhos acesos e a luz baixa.</summary>
+        void Wolves(EntityManager em, Entity colony)
+        {
+            if (_wolves.IsEmpty) return;
+            if (s_spiritPalette == null) s_spiritPalette = VoxArt.Tinted(new Color(0.83f, 1.15f, 1.38f), "Lobo espiritual");
+            double now = em.GetComponentData<WorldTime>(colony).Seconds;
+            float rate = CombatClock.Rate(em);
+            using var all = _wolves.ToEntityArray(Unity.Collections.Allocator.Temp);
+            foreach (Entity e in all)
+            {
+                SpiritWolf w = em.GetComponentData<SpiritWolf>(e);
+                Left o = Other(e, MagicScene.Pack, out _);
+                o.Run.Place(w.Position, w.Heading, w.Position);
+                float age = (float)(now - w.Born) / rate, left = (float)(w.Until - now) / rate;
+                float grow = Mathf.SmoothStep(0f, 1f, age / 0.7f) * Mathf.SmoothStep(0f, 1f, left / 0.7f);
+                o.Run.Arrive(age);
+                if (grow < 0.03f || ViewSlice.HidesThingAt(w.Position.y)) continue;
+                WildFaunaRenderSystem.DrawSpirit(w, grow, s_spiritPalette, o.Run);
+            }
+        }
+
+        /// <summary>A nuvem, a chuva, o lugar marcado e o raio; depois do prazo, ela se abre.</summary>
+        void Clouds(EntityManager em, Entity colony, float dt)
+        {
+            double now = em.GetComponentData<WorldTime>(colony).Seconds;
+            float rate = CombatClock.Rate(em), t = UnityEngine.Time.time;
+            if (!_clouds.IsEmpty)
+            {
+                using var all = _clouds.ToEntityArray(Unity.Collections.Allocator.Temp);
+                foreach (Entity e in all)
+                {
+                    StormCloud s = em.GetComponentData<StormCloud>(e);
+                    Left o = Other(e, MagicScene.Storm, out bool fresh);
+                    if (fresh) { o.Run.Place(s.Centre, 0f, s.Centre); o.Index = s.Bolt; o.Age = -1f; }
+                    o.Run.Detail = Mathf.Clamp01((1f - MagicFx.Load) * 3f) * Mathf.Max(0.35f, GameSettings.ParticleShare);
+                    o.Run.Cloud(Vector3.zero, 1f, t, 0f);
+                    float mark = s.Falls > 0 ? Mathf.Clamp01(1f - (float)(s.Falls - now) / rate / WildSpells.StormWarning) : 0f;
+                    float since = s.StruckAt > 0 ? (float)(now - s.StruckAt) / rate : -1f;
+                    if (mark > 0f) o.Run.Bolt(o.Run.ToLocal(s.Mark), mark, -1f);
+                    if (since >= 0f && since < 0.76f)
+                    {
+                        Vector3 at = o.Run.ToLocal(s.Struck);
+                        o.Run.Bolt(at, 0f, since);
+                        if (o.Age < 0f || since < o.Age) for (int i = 0; i < 6; i++) o.Run.Sparks(at);
+                    }
+                    o.Age = since;
+                    Steps(o, dt);
+                }
+            }
+            _goneOthers.Clear();
+            foreach (KeyValuePair<Entity, Left> pair in _others)
+            {
+                Left o = pair.Value;
+                if (o.Seen) continue;
+                o.Ended += dt;
+                if (o.Run.Scene != MagicScene.Storm || o.Ended > 1.6f) { _goneOthers.Add(pair.Key); continue; }
+                o.Run.Cloud(Vector3.zero, 1f, t, o.Ended);
+            }
+            foreach (Entity e in _goneOthers) _others.Remove(e);
+        }
+
+        static void Steps(Left o, float dt)
+        {
+            if (GameSettings.ParticleShare <= 0f) return;
+            o.Steps += dt * 60.0;
+            int n = Mathf.Min(6, (int)o.Steps);
+            o.Steps -= (int)o.Steps;
+            for (int k = 0; k < n; k++) o.Run.Drizzle(Vector3.zero, 1f);
         }
 
         static void Crumble(Left b, float dt, bool bark)

@@ -229,6 +229,10 @@ namespace Hearth.Client
                 Spell.Flock => "galinha",
                 Spell.Thorns => "cerca",
                 Spell.OakSkin => "wood",
+                Spell.AshAegis => "parede",
+                Spell.ForgeHeart => "hammer",
+                Spell.SpiritPack => "people",
+                Spell.Tempest => "tempestade",
                 Spell.CallLava => "gota",
                 _ => "lua",
             }, spell == Spell.CallLava ? Cozy.Hex(0xF27A2A) : Color.white, size);
@@ -251,6 +255,10 @@ namespace Hearth.Client
             Spell.Flock => $"Um inimigo erra os golpes por {DruidSpells.FlockSeconds:0} s, a {DruidSpells.FlockPace * 100f:0}% do passo; {SpellTargets.Power * DruidSpells.FlockWeight:0.#} de dano por segundo",
             Spell.Thorns => $"{MageRules.WallLength} blocos por {DruidSpells.ThornSeconds:0} s; barra os orcs e fere quem encosta",
             Spell.OakSkin => $"Defesa +{DruidSpells.OakDefense:0} em alguém da vila por {DruidSpells.OakSeconds:0} s; não soma com a pele de pedra",
+            Spell.AshAegis => $"Em alguém da vila: segura {FireSpells.AegisCharges} tiros ou dura {FireSpells.AegisSeconds:0} s; uma pedra gasta tudo",
+            Spell.ForgeHeart => $"Forja ou fornalha {FireSpells.HeartFaster * 100f:0}% mais rápida e com metade do combustível por {FireSpells.HeartHours:0} h",
+            Spell.SpiritPack => $"{WildSpells.PackWolves} lobos espirituais lutam por {WildSpells.PackSeconds:0} s",
+            Spell.Tempest => $"Raio {WildSpells.StormRadius:0} por {WildSpells.StormSeconds:0} s: a cada {WildSpells.StormEvery:0.#} s cai um raio de {SpellTargets.Power * WildSpells.StormWeight:0} de dano. Apaga fogo",
             Spell.FireWall => $"{MageRules.WallLength} blocos por {MageRules.WallSeconds / CombatClock.Rate(em):0} s; quem passa perde {MageRules.WallHurt * 100f:0}% da vida",
             Spell.CoolLava => $"A lava vira basalto num raio de {MageRules.CoolRadius}",
             Spell.CallLava => $"Acorda uma boca de lava a até {MageRules.CallReach:0} blocos por {MageRules.CallDays:0} dia",
@@ -266,7 +274,7 @@ namespace Hearth.Client
         public bool SpellArmed => _spellBy != Entity.Null && Em.Exists(_spellBy);
 
         static bool NeedsTarget(Spell s) => s is Spell.Grow or Spell.Calm or Spell.HealLand or Spell.Fireball or Spell.FireWall or Spell.CoolLava or Spell.CallLava or Spell.FireLance or Spell.EmberStep
-            or Spell.Roots or Spell.Flock or Spell.OakSkin or Spell.Thorns;
+            or Spell.Roots or Spell.Flock or Spell.OakSkin or Spell.Thorns or Spell.AshAegis or Spell.ForgeHeart or Spell.SpiritPack or Spell.Tempest;
 
         /// <summary>Usar: as de alvo fecham a ficha e esperam o clique; as outras saem na hora.</summary>
         void BeginSpell(Entity v, Spell spell)
@@ -366,7 +374,7 @@ namespace Hearth.Client
                 SpellTargets.Near(em, hasCell ? VillagerBody.Centre(cell) : (float3)ray.origin, 6f, s_spellFoes);
                 foreach (SpellTarget foe in s_spellFoes) Look(foe.E, foe.At);
             }
-            else if (spell == Spell.OakSkin)
+            else if (spell is Spell.OakSkin or Spell.AshAegis)
             {
                 using var q = em.CreateEntityQuery(typeof(Villager), typeof(VillagerBody));
                 using var all = q.ToEntityArray(Allocator.Temp);
@@ -422,7 +430,11 @@ namespace Hearth.Client
                 case Spell.CoolLava: Ring(ref w, centre, MageRules.CoolRadius, SpellMark, 0.18f); break;
                 case Spell.CallLava: Ring(ref w, centre, MageRules.CallReach, SpellMark, 0.18f); break;
                 case Spell.Roots: Ring(ref w, centre, DruidSpells.RootsRadius, SpellMark, 0.18f); break;
+                case Spell.Tempest: Ring(ref w, centre, WildSpells.StormRadius, SpellMark, 0.2f); break;
+                case Spell.SpiritPack: Ring(ref w, centre, 1.5f, SpellMark, 0.18f); break;
+                case Spell.ForgeHeart: Ring(ref w, centre, 1.5f, FireSpells.HeartNoTarget(em, cell) == null ? SpellMark : SpellBurnMark, 0.18f); break;
                 case Spell.Flock:
+                case Spell.AshAegis:
                 case Spell.OakSkin: Ring(ref w, centre, 0.8f, SpellMark, 0.16f); break;
                 case Spell.FireWall:
                 case Spell.Thorns:

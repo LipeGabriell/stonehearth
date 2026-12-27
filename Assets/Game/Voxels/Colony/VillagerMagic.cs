@@ -134,6 +134,8 @@ namespace Hearth.Village
                 // Dois inimigos ou mais juntos, magia; um só, a forma (mais abaixo).
                 if (Spells.Mode(em, v, Spell.OakSkin) == SpellMode.Auto && DruidSpells.BestOak(em, at, out Entity friend, out bool dying) && Spells.AutoReady(em, v, Spell.OakSkin, _now, dying))
                     return GiveDruid(v, DruidPower.OakSkin, friend, default);
+                if (Spells.AutoReady(em, v, Spell.Tempest, _now) && WildSpells.BestStorm(em, at, out int3 storm)) return GiveDruid(v, DruidPower.Storm, Entity.Null, storm);
+                if (Spells.AutoReady(em, v, Spell.SpiritPack, _now) && WildSpells.BestPack(em, at, out int3 pack)) return GiveDruid(v, DruidPower.Pack, Entity.Null, pack);
                 if (Spells.AutoReady(em, v, Spell.Roots, _now) && DruidSpells.BestRoots(em, at, out int3 tangle)) return GiveDruid(v, DruidPower.Roots, Entity.Null, tangle);
                 if (Spells.AutoReady(em, v, Spell.Flock, _now) && DruidSpells.BestFlock(em, at, out Entity foe)) return GiveDruid(v, DruidPower.Flock, foe, default);
                 if (Spells.AutoReady(em, v, Spell.Thorns, _now) && DruidSpells.Thorns(em).Length == 0 && WallSpot(at, DruidSpells.ThornReach, out int3 hedge))
@@ -173,6 +175,8 @@ namespace Hearth.Village
             EntityManager em = EntityManager;
             float3 here = em.GetComponentData<VillagerBody>(v).Position;
             if (Spells.AutoReady(em, v, Spell.EmberStep, _now) && FireSpells.BestStep(em, here, out int3 away)) return GiveMage(v, MagePower.Step, away);
+            if (Spells.Mode(em, v, Spell.AshAegis) == SpellMode.Auto && DruidSpells.BestAegis(em, here, out Entity friend, out bool dying) && Spells.AutoReady(em, v, Spell.AshAegis, _now, dying))
+                return GiveMage(v, MagePower.Aegis, em.GetComponentData<VillagerBody>(friend).Feet, friend);
             if (Spells.AutoReady(em, v, Spell.FireLance, _now) && FireSpells.BestLance(em, here, out int3 lance)) return GiveMage(v, MagePower.Lance, lance);
             if (!Spells.AutoReady(em, v, Spell.FireWall, _now)) return false;
             if (em.HasBuffer<FireWallCell>(_colony) && em.GetBuffer<FireWallCell>(_colony).Length > 0) return false;
@@ -210,9 +214,9 @@ namespace Hearth.Village
             return true;
         }
 
-        bool GiveMage(Entity v, MagePower power, int3 cell)
+        bool GiveMage(Entity v, MagePower power, int3 cell, Entity target = default)
         {
-            var order = new MageOrder { Power = power, Target = cell };
+            var order = new MageOrder { Power = power, Target = cell, TargetEntity = target };
             if (EntityManager.HasComponent<MageOrder>(v)) EntityManager.SetComponentData(v, order);
             else EntityManager.AddComponentData(v, order);
             return true;

@@ -15,6 +15,7 @@ namespace Hearth.Village
         Grow = 1, Calm = 2, WolfForm = 3, DeerForm = 4, OwlForm = 5, HealLand = 6, BearForm = 7,
         Fireball = 8, FireWall = 9, CoolLava = 10, CallLava = 11, CalmDragon = 12,
         FireLance = 13, EmberStep = 14, Roots = 15, OakSkin = 16, Thorns = 17, Flock = 18,
+        AshAegis = 19, ForgeHeart = 20, SpiritPack = 21, Tempest = 22,
     }
 
     /// <summary>Como uma magia sai: por ordem do jogador, sozinha, ou de jeito nenhum.</summary>
@@ -138,17 +139,21 @@ namespace Hearth.Village
             new SpellDef(Spell.OakSkin, Profession.Druid, TradeLevels.Specialist, "Pele de carvalho", DruidSpells.OakCost, DruidSpells.OakPrep, DruidSpells.OakReach, DruidSpells.OakRecharge, SpellMode.Auto, screen: true),
             new SpellDef(Spell.HealLand, Profession.Druid, TradeLevels.Specialist, "Curar a terra", ForestRules.HealLandCost, 5f, ForestRules.PowerReach),
             new SpellDef(Spell.BearForm, Profession.Druid, TradeLevels.Specialist, "Forma de urso", ForestRules.BearCost, 1f, 0f),
+            new SpellDef(Spell.SpiritPack, Profession.Druid, TradeLevels.Master, "Chamado da alcateia", WildSpells.PackCost, WildSpells.PackPrep, WildSpells.PackReach, WorldTime.DayLength),
+            new SpellDef(Spell.Tempest, Profession.Druid, TradeLevels.Master, "Tempestade", WildSpells.StormCost, WildSpells.StormPrep, WildSpells.StormReach, 2.0 * WorldTime.DayLength),
             new SpellDef(Spell.Fireball, Profession.FireMage, TradeLevels.Apprentice, "Bola de fogo", MageRules.BallCost, MageRules.BallPrep, MageRules.BallReach, MageRules.BallSeconds, SpellMode.Auto, fire: true),
             new SpellDef(Spell.FireLance, Profession.FireMage, TradeLevels.Practitioner, "Lança de fogo", FireSpells.LanceCost, FireSpells.LancePrep, FireSpells.LanceReach, FireSpells.LanceRecharge, SpellMode.Auto, fire: true, screen: true),
             new SpellDef(Spell.EmberStep, Profession.FireMage, TradeLevels.Practitioner, "Passo de brasa", FireSpells.StepCost, FireSpells.StepPrep, FireSpells.StepReach, FireSpells.StepRecharge, SpellMode.Auto, screen: true),
             new SpellDef(Spell.FireWall, Profession.FireMage, TradeLevels.Experienced, "Muro de chamas", MageRules.WallCost, 2.5f, MageRules.WallReach, MageRules.WallSeconds, fire: true),
+            new SpellDef(Spell.AshAegis, Profession.FireMage, TradeLevels.Experienced, "Égide de cinzas", FireSpells.AegisCost, FireSpells.AegisPrep, FireSpells.AegisReach, FireSpells.AegisRecharge, SpellMode.Auto, screen: true),
+            new SpellDef(Spell.ForgeHeart, Profession.FireMage, TradeLevels.Specialist, "Coração da forja", FireSpells.HeartCost, FireSpells.HeartPrep, FireSpells.HeartReach, WorldTime.DayLength),
             new SpellDef(Spell.CoolLava, Profession.FireMage, TradeLevels.Specialist, "Esfriar a lava", MageRules.CoolCost, 4f, MageRules.CoolReach),
             new SpellDef(Spell.CallLava, Profession.FireMage, TradeLevels.Master, "Chamar a lava", MageRules.CallCost, 5f, MageRules.CallReach, fire: true),
             new SpellDef(Spell.CalmDragon, Profession.FireMage, TradeLevels.Master, "Acalmar o dragão", MageRules.CalmCost, 8f, VolcanoRules.NestRadius, MageRules.CalmEveryDays * WorldTime.DayLength, special: true),
         };
 
         /// <summary>O maior número de magia em uso.</summary>
-        public const Spell Last = Spell.Flock;
+        public const Spell Last = Spell.Tempest;
 
         static readonly SpellDef[] s_byNumber = ByNumber();
 
@@ -174,6 +179,8 @@ namespace Hearth.Village
             DruidPower.OakSkin => Spell.OakSkin,
             DruidPower.Thorns => Spell.Thorns,
             DruidPower.Flock => Spell.Flock,
+            DruidPower.Pack => Spell.SpiritPack,
+            DruidPower.Storm => Spell.Tempest,
             _ => Spell.None,
         };
 
@@ -185,6 +192,8 @@ namespace Hearth.Village
             MagePower.Call => Spell.CallLava,
             MagePower.Lance => Spell.FireLance,
             MagePower.Step => Spell.EmberStep,
+            MagePower.Aegis => Spell.AshAegis,
+            MagePower.Heart => Spell.ForgeHeart,
             _ => Spell.CalmDragon,
         };
 
@@ -201,6 +210,8 @@ namespace Hearth.Village
             Spell.OakSkin => DruidPower.OakSkin,
             Spell.Thorns => DruidPower.Thorns,
             Spell.Flock => DruidPower.Flock,
+            Spell.SpiritPack => DruidPower.Pack,
+            Spell.Tempest => DruidPower.Storm,
             _ => DruidPower.Human,
         };
 
@@ -212,6 +223,8 @@ namespace Hearth.Village
             Spell.CallLava => MagePower.Call,
             Spell.FireLance => MagePower.Lance,
             Spell.EmberStep => MagePower.Step,
+            Spell.AshAegis => MagePower.Aegis,
+            Spell.ForgeHeart => MagePower.Heart,
             _ => MagePower.Calm,
         };
 

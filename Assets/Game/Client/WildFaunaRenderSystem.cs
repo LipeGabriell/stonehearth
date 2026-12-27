@@ -47,6 +47,24 @@ namespace Hearth.Client
             else Wildlife.DrawDeer(root, false, 0f, 0f);
         }
 
+        /// <summary>EXTRA-13: o lobo do Chamado da alcateia, com a corrida da prévia.</summary>
+        public static void DrawSpirit(in SpiritWolf w, float grow, Texture2D palette, MagicRun run)
+        {
+            const float V = 0.1f;
+            float t = UnityEngine.Time.time, f = w.Stride, go = w.Moving ? 1f : 0f;
+            Matrix4x4 root = Matrix4x4.TRS(w.Position, Quaternion.Euler(0f, w.Heading * Mathf.Rad2Deg, 0f), Vector3.one * 1.12f * grow);
+            Matrix4x4 body = root * Matrix4x4.TRS(new Vector3(0f, 6.5f + go * 0.65f * Mathf.Abs(Mathf.Sin(f)), 0f) * V, Quaternion.identity, Vector3.one);
+            VoxArt.Draw("animals/wolf_body", body, palette);
+            VoxArt.Draw("animals/wolf_head", body * Matrix4x4.TRS(new Vector3(0f, 5f, 7f) * V, Quaternion.Euler(6f + (w.Prey != Entity.Null && !w.Moving ? 11f * Mathf.Sin(t * 9f) : 4f * go * Mathf.Sin(f * 2f)), 4f * Mathf.Sin(t * 4f), 0f), Vector3.one), palette);
+            VoxArt.Draw("animals/wolf_tail", body * Matrix4x4.TRS(new Vector3(0f, 4f, -7f) * V, Quaternion.Euler(0f, 22f * Mathf.Sin(8f * t), 0f), Vector3.one), palette);
+            for (int j = 0; j < 4; j++)
+            {
+                float a = f + (j is 1 or 2 ? Mathf.PI : 0f);
+                VoxArt.Draw("animals/wolf_leg", root * Matrix4x4.TRS(new Vector3(j % 2 == 1 ? 2f : -2f, 6.5f + Mathf.Max(0f, Mathf.Sin(a)) * 1.7f * go, (j >= 2 ? -5f : 5f) + 2f * Mathf.Sin(a) * go) * V, Quaternion.Euler(go * 28f * Mathf.Cos(a), 0f, 0f), Vector3.one), palette);
+            }
+            if (grow > 0.54f) run.Eyes(run.ToLocal(body.MultiplyPoint3x4(new Vector3(-3f, 8f, 14f) * V)), run.ToLocal(body.MultiplyPoint3x4(new Vector3(3f, 8f, 14f) * V)));
+        }
+
         /// <summary>EXTRA-13: o lobo acalmado que vai ser domado espera sentado diante do Druida.</summary>
         static bool Sits(in WildAnimal a) => a.Kind == WildAnimalKind.Wolf && a.Taming && !a.Tamed && !a.Moving && a.CalmUntil > Now()
             && math.distancesq(a.Position.xz, a.CalmAt.xz) < 2.25f;

@@ -1718,7 +1718,9 @@ namespace Hearth.Village
                 }
 
                 // BASE-5, 3.14: uma fera em cima dele ou de um dos seus: para e revida (o dano é da fauna, pela conta única).
-                if (!engaged && _fauna != null && _fauna.HoldsRaider(e, out float3 beast, out float touch))
+                float3 beast = default;
+                float touch = 0f;
+                if (!engaged && (_fauna != null && _fauna.HoldsRaider(e, out beast, out touch) || WildSpells.Holds(em, e, out beast, out touch)))
                 {
                     if (math.distance(r.Position, beast) <= touch) FaceAndStrike(ref r, beast, now);
                     else

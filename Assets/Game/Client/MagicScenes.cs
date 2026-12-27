@@ -200,7 +200,8 @@ namespace Hearth.Client
         {
             if (Fade < 0.99f && Scene != MagicScene.Wall) return;
             var hand = new Vector3(0f, 14f, 13f);
-            bool druid = Scene <= MagicScene.HealLand || Scene >= MagicScene.Roots && Scene <= MagicScene.OakSkin;
+            bool druid = Scene <= MagicScene.HealLand || Scene >= MagicScene.Roots && Scene <= MagicScene.OakSkin || Scene == MagicScene.Pack;
+            if (Scene == MagicScene.Storm && t > 1.1f && t < 1.84f) Halo(MagicFx.Blue, hand, 1, 4f, 1.2f);
             if (druid && Scene != MagicScene.Calm && t > 1.1f && t < 1.84f) Halo(MagicFx.Gold, hand, 1, 4f, 1.2f);
             switch (Scene)
             {
@@ -321,6 +322,20 @@ namespace Hearth.Client
                             E(MagicFx.Gold, T + new Vector3(11f * Mathf.Sin(a), 15f * q, 11f * Mathf.Cos(a)), new Vector3(6f * Mathf.Cos(a), 9f, -6f * Mathf.Sin(a)), 0.72f, R(0.85f, 2.6f));
                         }
                     break;
+                case MagicScene.Heart:
+                    Jet(T + Vector3.up * 16f, t + 0.2f, 0.52f);
+                    break;
+                case MagicScene.Pack:
+                    if (t > 1.54f && t < 3.04f)
+                        for (int j = -1; j <= 1; j++)
+                        {
+                            float q = t - 1.54f, a = 6f * q + 2.09f * j;
+                            E(MagicFx.Blue, T + new Vector3(19f * j + R(-1.2f, 1.2f), 1f, 18f * q + R(-1.2f, 1.2f)), new Vector3(6f * Mathf.Cos(a), 9f, -6f * Mathf.Sin(a)), 0.72f, R(0.85f, 2.6f));
+                        }
+                    break;
+                case MagicScene.Storm:
+                    if (t < StormFull) Drizzle(T, Sat(t / StormFull));
+                    break;
                 case MagicScene.CalmDragon:
                     if (t < 3.8f)
                     {
@@ -371,7 +386,7 @@ namespace Hearth.Client
 
         // ------------------------------------------------------------------ desenhar
 
-        static readonly int[] Accent = { 0xbedc5a, 0xffd687, 0x99e282, 0xff993d, 0xff993d, 0xff993d, 0xff993d, 0xff993d, 0xff993d, 0xff993d, 0xe9b951, 0xf9dc93, 0xc78548, 0xebb556 };
+        static readonly int[] Accent = { 0xbedc5a, 0xffd687, 0x99e282, 0xff993d, 0xff993d, 0xff993d, 0xff993d, 0xff993d, 0xff993d, 0xff993d, 0xe9b951, 0xf9dc93, 0xc78548, 0xebb556, 0xff993d, 0xff993d, 0x74d4ff, 0x8acbff };
 
         public void Draw(float t)
         {
@@ -408,6 +423,18 @@ namespace Hearth.Client
                 case MagicScene.Roots: Roots(t); break;
                 case MagicScene.Flock: Flock(t); break;
                 case MagicScene.Thorns: Creep(t, S(t, 1.28f, 1.84f), 0xc78548); break;
+                case MagicScene.Aegis:
+                    // O escudo é da Égide em quem ela protege (Shield); aqui fica só o que se junta na mão durante o preparo.
+                    Seal(new Vector3(0f, 17f, 23f), 11f, P(t, 0.35f, 0.9f, 1.2f, 1.5f), 0xffbc45, t * 2f, Quaternion.Euler(90f, 0f, 0f));
+                    break;
+                case MagicScene.Heart: Heart(t); break;
+                case MagicScene.Pack:
+                    for (int j = -1; j <= 1; j++) Seal(T + new Vector3(19f * j, 0.27f, 0f), 11f, P(t, 1f, 1.41f, 2.25f, 3.18f), 0x7edbff, t + j, Quaternion.identity);
+                    Lamp(T + Vector3.up * 5f, 0x5487ff, 1.4f * P(t, 1f, 1.7f, 2.6f, 3.4f), 26f);
+                    break;
+                case MagicScene.Storm:
+                    if (t < StormFull) Cloud(T, S(t, 0.42f, StormFull) * Fade, t, 0f);
+                    break;
                 case MagicScene.OakSkin:
                     Seal(T + Vector3.up * 0.32f, 17f, P(t, 1.1f, 1.71f, 2.72f, 3.64f), 0xe0ae58, t * 0.53f, Quaternion.identity);
                     Lamp(T + new Vector3(0f, 10f, -11f), 0xffc252, 2f * P(t, 1.84f, 2.72f, 3.08f, 4.16f), 27f);
@@ -600,7 +627,185 @@ namespace Hearth.Client
             else if (ended > 0.4f && _random.NextDouble() < 0.5) E(MagicFx.Earth, new Vector3(R(-6f, 6f), R(1f, 16f), R(-4f, 4f)), J(4f) + new Vector3(0f, R(-2f, 6f), 0f), R(0.7f, 1.2f), R(1f, 2f));
         }
 
+        /// <summary>Quando a nuvem da cena fica pronta: dali em diante quem a desenha é a da regra.</summary>
+        const float StormFull = 1.85f;
+        /// <summary>A altura da nuvem, em voxels.</summary>
+        const float StormHigh = 80f;
+
+        /// <summary>A nuvem em cima da área: 28 blocos que se fecham e, no fim, se afastam e somem.</summary>
+        public void Cloud(Vector3 centre, float q, float t, float ended)
+        {
+            float wide = Hearth.Village.WildSpells.StormRadius * 10f / 24f;
+            for (int j = 0; j < 28; j++)
+            {
+                float a = j * 2.39f + t * 0.12f, sj = Mathf.Sin(j), r = (10f + 14f * sj * sj) * wide * (j % 4 == 0 ? 0.45f : 0.95f);
+                float late = 0.6f * Mathf.Repeat(Mathf.Sin(j * 12.9f) * 43.7f, 1f), gone = S(ended, late, late + 0.9f);
+                if (gone > 0.98f) continue;
+                var off = new Vector3(Mathf.Cos(a) * r, StormHigh + sj * 4f, Mathf.Sin(a) * r);
+                off += new Vector3(off.x * 0.9f, 5f, off.z * 0.9f) * gone;
+                int rgb = j % 3 != 0 ? 0x454655 : 0x353a4c;
+                Box(centre + off, new Vector3(22f, 6f + 3.5f * Mathf.Cos(4f * j), 15f) * q * (1f - gone), rgb, 0f);
+            }
+        }
+
+        /// <summary>A chuva dela, num passo de 1/60 s.</summary>
+        public void Drizzle(Vector3 centre, float share)
+        {
+            float wide = Hearth.Village.WildSpells.StormRadius * 9f;
+            for (int j = Rate(31, 420f * share); j > 0; j--)
+            {
+                float a = R(0f, 6.28f), r = wide * Mathf.Sqrt(R(0f, 1f));
+                E(MagicFx.Steam, centre + new Vector3(r * Mathf.Cos(a) - 9f, StormHigh - 4f, r * Mathf.Sin(a)), new Vector3(9f, -76f, 0f), StormHigh / 76f, 0.95f, extra: true);
+            }
+        }
+
+        /// <summary>O raio: o lugar marcado no chão antes, e ele caindo da nuvem (<paramref name="v"/> segundos depois).</summary>
+        public void Bolt(Vector3 at, float mark, float v)
+        {
+            if (mark > 0f)
+            {
+                float r = Hearth.Village.WildSpells.StormWide * 10f;
+                Curve(at + Vector3.up * 0.6f, r, 0x75caff, 0.8f, 1.6f + 1.4f * mark, Quaternion.identity);
+                Curve(at + Vector3.up * 0.6f, r * mark, 0xa5e4ff, 0.6f, 2f, Quaternion.identity);
+            }
+            if (v < 0f) return;
+            if (v < 0.41f)
+            {
+                Vector3 prev = at + new Vector3(-10f, StormHigh - 2f, 0f);
+                for (int l = 0; l < 11; l++)
+                {
+                    float shake = 5f * Mathf.Sin(73f * l + at.x + (int)(v * 18f));
+                    Vector3 p = at + new Vector3(l < 10 ? -10f * (1f - l / 10f) + shake : 0f, (StormHigh - 4f) * (1f - l / 10f) + 0.8f, l < 10 ? 4f * Mathf.Cos(9f * l + at.z) : 0f);
+                    float wide = 1f - v * 2.41f;
+                    Rod(prev, p, 2.32f * wide, 0x84bdff, 3.6f);
+                    Rod(prev - Vector3.right * 0.86f, p - Vector3.right * 0.86f, 0.87f * wide, 0xe8feff, 4f);
+                    if (l is 3 or 5 or 7)
+                    {
+                        Vector3 sub = p + new Vector3(-7f, 0f, -8f);
+                        Rod(p, sub, 0.9f * wide, 0x96cdff, 3f);
+                        Rod(sub, sub + new Vector3(-2f, -8f, -7f), 0.7f * wide, 0x8eceff, 3f);
+                    }
+                    prev = p;
+                }
+            }
+            Burst(at, v / 0.76f, 29f, 0x75caff);
+            Lamp(at + Vector3.up * 24f, 0x89ccff, 2.9f * Bell(v, 0.02f, 0.14f), 71f);
+        }
+
+        /// <summary>As centelhas do raio que acabou de cair (um passo).</summary>
+        public void Sparks(Vector3 at)
+        {
+            for (int j = 0; j < 14; j++) E(MagicFx.Blue, at + Vector3.up, J(28f) + new Vector3(0f, 26f, 0f), R(0.23f, 0.76f), R(0.65f, 1.83f));
+        }
+
         // ------------------------------------------------------------------ o Mago
+
+        /// <summary>A Égide (cena própria, com quem ela protege na origem e o perigo à frente): os dezoito blocos, o selo e
+        /// o anel. Cada tiro arranca seis blocos e um terço do brilho; no último ela estilhaça.</summary>
+        /// <param name="hits">Há quanto tempo cada terço caiu (negativo: segue de pé).</param>
+        public void Shield(float age, float ended, float[] hits, float t)
+        {
+            var c = new Vector3(0f, 17f, 23f);
+            int lost = 0;
+            foreach (float h in hits) if (h >= 0f) lost++;
+            float v = S(age, 0f, 0.35f) * (1f - S(ended, 0f, 0.84f)), force = 1f - lost / 3f, blink = lost == 2 ? 0.6f + 0.4f * Mathf.Sin(t * 23f) : 1f;
+            Quaternion up = Quaternion.Euler(90f, 0f, 0f);
+            if (lost < 3)
+            {
+                Lamp(c, 0xffbc45, 1.75f * v * force, 38f);
+                if (lost == 0) Seal(c, 16f * v, v, 0xffbc45, t, up);
+                else
+                    for (int j = 0; j < 48; j += lost == 1 ? 1 : 2)
+                    {
+                        if (lost == 1 && j / 4 % 2 != 0) continue;
+                        float a = 2f * Mathf.PI * j / 48f + t * 0.5f, b = a + 2f * Mathf.PI / 48f;
+                        Rod(c + new Vector3(Mathf.Cos(a), Mathf.Sin(a), 0f) * 16f * v, c + new Vector3(Mathf.Cos(b), Mathf.Sin(b), 0f) * 16f * v, 0.42f, 0xffbc45, 2.2f * force * blink);
+                    }
+                Curve(c, 14f * v, 0xff4b16, 0.76f * v * force, 2f, up);
+            }
+            for (int j = 0; j < 18; j++)
+            {
+                float a = j * Mathf.PI / 9f + 0.34f * t, g = hits[j % 3], r = 17f * v + 7f * (1f - v), z = v;
+                Quaternion m = Quaternion.Euler(0f, 0f, a * Mathf.Rad2Deg);
+                Vector3 p = c + new Vector3(r * Mathf.Cos(a), r * Mathf.Sin(a), 0f);
+                if (g >= 0f)
+                {
+                    if (g > 0.9f) continue;
+                    p += new Vector3(Mathf.Cos(a) * 26f, Mathf.Sin(a) * 26f + 14f, -22f - 6f * (j % 2)) * g + new Vector3(0f, -70f * g * g, 0f);
+                    p.y = Mathf.Max(0.8f, p.y);
+                    m *= Quaternion.Euler(300f * g, 200f * g, 0f);
+                    z *= 1f - Mathf.Max(0f, (g - 0.5f) / 0.4f);
+                }
+                Box(p, new Vector3(5f, 5.1f, 4f) * z, 0x463743, 0f, m);
+                Box(p + m * new Vector3(0f, 0f, 2f), new Vector3(4f, 4f, 0.6f) * z, 0xbe7244, 0.42f * force + 0.1f, m);
+                Box(p + m * new Vector3(0f, 0f, 2.6f), new Vector3(2.6f, 1f, 0.7f) * z, 0xffbc45, 2f * force + 0.05f, m);
+            }
+            for (int i = 0; i < 3; i++)
+            {
+                float g = hits[i];
+                if (g < 0f || g >= 0.6f) continue;
+                Vector3 at = c + new Vector3((i - 1) * 7f, 4f - 5f * i, 1f);
+                Curve(at, (18f + (i == 2 ? 10f : 0f)) * g / 0.6f, 0xffbc45, 1.2f * (1f - g / 0.6f), 2f, up, 40);
+                Lamp(at, 0xfff3a2, 3f * Bell(g, 0.03f, 0.1f), 40f);
+            }
+        }
+
+        /// <summary>As faíscas do tiro que ela parou.</summary>
+        public void ShieldSparks(int hit)
+        {
+            Vector3 at = new Vector3(0f, 17f, 23f) + new Vector3((hit - 1) * 7f, 4f - 5f * hit, 1f);
+            for (int j = 0; j < (hit == 2 ? 120 : 50); j++) E(MagicFx.Magma, at + J(2f), new Vector3(R(-16f, 16f), R(2f, 30f), R(-34f, -4f)), R(0.4f, 0.8f), R(0.9f, 1.8f));
+        }
+
+        /// <summary>Coração da forja: três fitas de fogo da ponta do cajado até ela, o selo e o jorro que a acende.</summary>
+        void Heart(float t)
+        {
+            float v = P(t, 0.6f, 1.94f, 3.85f, 4.9f) * Fade;
+            Lamp(T + Vector3.up * 21f, 0xff4b16, (S(t, 0.4f, 0.9f) + 4f * v) * 0.52f * (1f - S(t, 4.4f, 5f)), 38f);
+            for (int j = 0; j < 50; j++)
+            {
+                float a = j * 2.4f, y = Mathf.Repeat(t * 22f + j * 7f, 20f), w = (1f - y / 20f) * (0.45f * S(t, 1f, 1.6f) + v) * (1f - S(t, 4.4f, 5f));
+                Box(T + new Vector3(7f * Mathf.Cos(a), 17f + y, 7f * Mathf.Sin(a)), new Vector3(2f * w, 6f * w, 2f * w), j % 2 != 0 ? 0xffbc45 : 0xff4b16, 2f);
+            }
+            Vector3 end = T + Vector3.up * 20f;
+            for (int j = 0; j < 3; j++)
+                for (int i = 0; i < 42; i++)
+                {
+                    float q = i / 41f, a = q * 9f + j * 2.094f - t * 6f;
+                    Vector3 b = Vector3.Lerp(Pose.Tip, end, q) + new Vector3(5f * Mathf.Cos(a), 7f * Mathf.Sin(Mathf.PI * q) + 4f * Mathf.Sin(a), 0f);
+                    Box(b, Vector3.one * 1.52f * P(t, 0.4f + q, 0.85f + q, 3f + q, 3.55f + q) * Fade, j == 0 ? 0xffbc45 : j == 1 ? 0xff4b16 : 0xfff3a2, 1.75f);
+                }
+            Seal(T + Vector3.up * 0.4f, 20f, v, 0xffbc45, 0.9f * t, Quaternion.identity);
+        }
+
+        /// <summary>A forja que segue acesa (cena própria, com ela na origem): o selo baixo e as labaredas.</summary>
+        public void Lit(float t, float left)
+        {
+            float v = Mathf.Min(1f, left);
+            Seal(Vector3.up * 0.4f, 20f, 0.55f * v, 0xffbc45, 0.4f * t, Quaternion.identity);
+            Lamp(Vector3.up * 21f, 0xff4b16, 1.1f * v, 34f);
+            for (int j = 0; j < 18; j++)
+            {
+                float a = j * 2.4f, y = Mathf.Repeat(t * 22f + j * 7f, 20f), w = (1f - y / 20f) * 0.7f * v;
+                Box(new Vector3(7f * Mathf.Cos(a), 17f + y, 7f * Mathf.Sin(a)), new Vector3(2f * w, 6f * w, 2f * w), j % 2 != 0 ? 0xffbc45 : 0xff4b16, 2f);
+            }
+        }
+
+        /// <summary>O lobo espiritual que surge (cena própria): os cubos claros em volta dele e a luz.</summary>
+        public void Arrive(float age)
+        {
+            Lamp(Vector3.up * 5f, 0x5487ff, 1.4f * Mathf.Min(1f, age), 19f);
+            float v = P(age, 0f, 0.25f, 0.5f, 0.95f);
+            if (v > 0.02f)
+                for (int l = 0; l < 15; l++) Box(new Vector3(8f * Mathf.Cos(l * 2.4f), 18f * Sat(age * 1.48f) + Mathf.Sin(l) * 2f, 10f * Mathf.Sin(l * 2.4f)), Vector3.one * 3.2f * v, 0xa5efff, 2.5f);
+        }
+
+        public void Eyes(Vector3 left, Vector3 right)
+        {
+            Box(left, Vector3.one * 1.24f, 0x89deff, 3f);
+            Box(right, Vector3.one * 1.24f, 0x89deff, 3f);
+        }
+
 
         /// <summary>O Passo de brasa: o selo e a coluna de brasas na saída, a fita que atravessa, o selo na chegada.</summary>
         void Ember(float t)

@@ -378,6 +378,66 @@ namespace Hearth.Voxels.Tests
             yield return Ending("espinheiros-fim", new[] { 0.3f, 0.9f, 1.3f, 1.8f });
         }
 
+        /// <summary>EXTRA-13, lotes 4 e 5: Égide (três tiros), Coração da forja, Alcateia e Tempestade.</summary>
+        [UnityTest, Timeout(480000)]
+        public IEnumerator Fortes()
+        {
+            yield return Stage(22f);
+            Time.captureFramerate = 60;
+            for (int i = 0; i < 60; i++) yield return null;
+            Entity clock = Colony.Ensure(_em);
+            double Now() => _em.GetComponentData<WorldTime>(clock).Seconds;
+            void Pass(float t)
+            {
+                WorldTime now = _em.GetComponentData<WorldTime>(clock);
+                now.Seconds += Hearth.Fighting.CombatClock.Rate(_em) / 60.0;
+                _em.SetComponentData(clock, now);
+            }
+            Vector3 at = At(8.5f, 4.5f), there = At(8.5f, 12.2f);
+            Entity mage = Caster(true, at);
+            Aim(at + new Vector3(0f, 1.4f, 2.6f), 7.6f);
+            Entity orc = _em.CreateEntity(typeof(Raider));
+            _em.SetComponentData(orc, new Raider { Kind = RaiderKind.Raider, State = RaiderState.Approach, Position = there, Heading = math.PI, Health = 600f, MaxHealth = 600f });
+            int shots = 0;
+            yield return Play("egide-de-cinzas", Spell.AshAegis, mage, Cell(at), mage, () => FireSpells.Aegis(_em, mage, Now()), t =>
+            {
+                Pass(t);
+                if (shots < 3 && t > 1.69f + 0.87f * shots) { shots++; FireSpells.AegisStops(_em, at, false); }
+                if (shots == 3 && _em.HasComponent<AshAegis>(mage)) _em.RemoveComponent<AshAegis>(mage);
+            }, new[] { 0.8f, 1.35f, 1.6f, 1.9f, 2.3f, 2.8f, 3.6f, 3.9f });
+            _em.DestroyEntity(orc);
+
+            Hearth.Voxels.Mechanics.MechanicsApi.TryPlace(_em, Hearth.Voxels.Mechanics.PartKind.Forge, Cell(At(8.5f, 10f)), 0, out Entity forge, built: true, check: false);
+            for (int i = 0; i < 60; i++) yield return null;
+            Aim(at + new Vector3(0f, 1.9f, 3f), 9f);
+            yield return Play("coracao-da-forja", Spell.ForgeHeart, mage, Cell(At(8.5f, 10f)), Entity.Null, () => FireSpells.Heart(_em, Cell(At(8.5f, 10f)), Now()), Pass,
+                new[] { 0.8f, 1.35f, 1.75f, 2.15f, 2.95f, 3.5f, 4.4f, 6f });
+
+            Vector3 home = At(31.5f, 4.5f);
+            Entity druid = Caster(false, home);
+            orc = _em.CreateEntity(typeof(Raider));
+            _em.SetComponentData(orc, new Raider { Kind = RaiderKind.Raider, State = RaiderState.Approach, Position = At(31.5f, 14.5f), Heading = math.PI, Health = 600f, MaxHealth = 600f });
+            Aim(home + new Vector3(0f, 1.4f, 4.4f), 9.6f);
+            using var wolves = _em.CreateEntityQuery(typeof(SpiritWolf));
+            yield return Play("chamado-da-alcateia", Spell.SpiritPack, druid, Cell(At(31.5f, 7.5f)), Entity.Null, () => WildSpells.Pack(_em, druid, Cell(At(31.5f, 7.5f)), Now()), t =>
+            {
+                Pass(t);
+                if (!wolves.IsEmpty) WildSpells.Prowl(_em, wolves, 1f / 60f, Now());
+            }, new[] { 1.35f, 1.85f, 2.15f, 2.55f, 2.95f, 3.5f, 4.4f, 5f });
+            DruidSpells.Clear(_em);
+
+            using var clouds = _em.CreateEntityQuery(typeof(StormCloud));
+            Aim(home + new Vector3(0f, 4.2f, 5f), 19f);
+            yield return Play("tempestade", Spell.Tempest, druid, Cell(At(31.5f, 11.5f)), Entity.Null, () => WildSpells.Storm(_em, druid, At(31.5f, 11.5f), Now()), t =>
+            {
+                Pass(t);
+                if (!clouds.IsEmpty) WildSpells.Rain(_em, clouds, Now());
+            }, new[] { 0.8f, 1.35f, 1.8f, 2.3f, 2.63f, 2.8f, 4.2f, 5.7f });
+            DruidSpells.Clear(_em);
+            yield return Ending("tempestade-fim", new[] { 0.3f, 0.7f, 1f, 1.4f });
+            Assert.IsTrue(_em.Exists(forge));
+        }
+
         IEnumerator Ending(string slug, float[] moments)
         {
             int next = 0;

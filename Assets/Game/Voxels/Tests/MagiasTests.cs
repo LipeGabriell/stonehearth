@@ -103,11 +103,11 @@ namespace Hearth.Voxels.Tests
             Spell[][] druid =
             {
                 new[] { Spell.Grow, Spell.Calm, Spell.WolfForm }, new[] { Spell.DeerForm, Spell.Roots }, new[] { Spell.OwlForm, Spell.Flock, Spell.Thorns },
-                new[] { Spell.HealLand, Spell.BearForm, Spell.OakSkin }, new Spell[0],
+                new[] { Spell.HealLand, Spell.BearForm, Spell.OakSkin }, new[] { Spell.SpiritPack, Spell.Tempest },
             };
             Spell[][] mage =
             {
-                new[] { Spell.Fireball }, new[] { Spell.FireLance, Spell.EmberStep }, new[] { Spell.FireWall }, new[] { Spell.CoolLava }, new[] { Spell.CallLava },
+                new[] { Spell.Fireball }, new[] { Spell.FireLance, Spell.EmberStep }, new[] { Spell.FireWall, Spell.AshAegis }, new[] { Spell.CoolLava, Spell.ForgeHeart }, new[] { Spell.CallLava },
             };
             Entity d = Druid(lair, new int3(20, Floor, 20), 0), m = Mage(lair, new int3(24, Floor, 20), 0);
             Assert.AreEqual(0, Xp(em, d), "quem termina o rito é Aprendiz");
@@ -141,7 +141,7 @@ namespace Hearth.Voxels.Tests
         {
             Spellbook b = Spellbook.New;
             foreach (SpellDef s in Spells.All)
-                Assert.AreEqual(s.Spell is Spell.Fireball or Spell.Grow or Spell.FireLance or Spell.EmberStep or Spell.Roots or Spell.OakSkin ? SpellMode.Auto : SpellMode.Command, b.Mode(s.Spell), s.Name);
+                Assert.AreEqual(s.Spell is Spell.Fireball or Spell.Grow or Spell.FireLance or Spell.EmberStep or Spell.Roots or Spell.OakSkin or Spell.AshAegis ? SpellMode.Auto : SpellMode.Command, b.Mode(s.Spell), s.Name);
             Assert.AreEqual(30f, b.Reserve, 1e-3f);
             foreach (SpellDef s in Spells.All)
                 foreach (SpellMode mode in new[] { SpellMode.Off, SpellMode.Auto, SpellMode.Command })
@@ -497,6 +497,121 @@ namespace Hearth.Voxels.Tests
             Assert.AreEqual(0, DruidSpells.Thorns(em).Length, "25 segundos");
         }
 
+        // ------------------------------------------------------------------ lote 4 · Égide e Coração da forja
+
+        [Test]
+        public void TheAegis_StopsThreeShots_OrOneStone_OrLastsItsTime()
+        {
+            using var lair = new Lair("Égide");
+            lair.Dragon.Enabled = false;
+            EntityManager em = lair.Em;
+            Entity m = Mage(lair, new int3(20, Floor, 24), TradeLevels.ExperiencedAt), friend = lair.Villager(new int3(24, Floor, 24));
+            float3 At() => em.GetComponentData<VillagerBody>(friend).Position;
+            Assert.IsFalse(FireMages.Order(em, m, MagePower.Aegis, default, Entity.Null, out _), "pede alguém");
+            Assert.IsTrue(FireMages.Order(em, m, MagePower.Aegis, new int3(24, Floor, 24), friend, out string why), why);
+            Assert.IsTrue(Until(lair, m, () => em.HasComponent<AshAegis>(friend), 60));
+            Assert.IsFalse(FireSpells.AegisStops(em, At() + new float3(4f, 0f, 0f), false), "longe dela, passa");
+            for (int left = 2; left >= 0; left--)
+            {
+                Assert.IsTrue(FireSpells.AegisStops(em, At(), false));
+                Assert.AreEqual(left, em.GetComponentData<AshAegis>(friend).Charges);
+            }
+            Assert.IsFalse(FireSpells.AegisStops(em, At(), false), "o quarto tiro passa");
+            lair.Tick();
+            Assert.IsFalse(em.HasComponent<AshAegis>(friend));
+            FireSpells.Aegis(em, friend, lair.Now);
+            Assert.IsTrue(FireSpells.AegisStops(em, At(), true));
+            Assert.AreEqual(0, em.GetComponentData<AshAegis>(friend).Charges, "a pedra gasta as três");
+            FireSpells.Aegis(em, friend, lair.Now);
+            lair.Tick((int)(FireSpells.AegisSeconds / Dt) - 2);
+            Assert.IsTrue(em.HasComponent<AshAegis>(friend));
+            lair.Tick(4);
+            Assert.IsFalse(em.HasComponent<AshAegis>(friend), "15 segundos");
+        }
+
+        [Test]
+        public void TheForgeHeart_IsFaster_AndPaysHalfTheFuel_ForFourHours()
+        {
+            using var lair = new Lair("Coração da forja");
+            lair.Dragon.Enabled = false;
+            EntityManager em = lair.Em;
+            Entity m = Mage(lair, new int3(20, Floor, 24), TradeLevels.SpecialistAt);
+            var at = new int3(26, Floor, 24);
+            Assert.AreEqual(PlaceError.None, MechanicsApi.TryPlace(em, PartKind.Smelter, at, 0, out Entity smelter, built: true, check: false));
+            lair.Tick();
+            int bar = System.Array.FindIndex(Recipes.All, x => x.Station == PartKind.Smelter && x.In2 == Item.Coal && x.N2 == 1);
+            RecipeDef Here() => Heat.AtStation(em, smelter, Recipes.All[bar]);
+            Assert.AreEqual(1, Here().N2);
+            Assert.AreEqual(0f, FireSpells.Faster(em, smelter));
+            Assert.IsFalse(FireMages.Order(em, m, MagePower.Heart, new int3(22, Floor, 28), Entity.Null, out _), "pede uma forja");
+            Assert.IsTrue(FireMages.Order(em, m, MagePower.Heart, at, Entity.Null, out string why), why);
+            Assert.IsTrue(Until(lair, m, () => em.HasComponent<ForgeHeart>(smelter), 120));
+            Assert.AreEqual(0.3f, FireSpells.Faster(em, smelter), 1e-4f);
+            int paid = 0;
+            for (int i = 0; i < 6; i++) { paid += Here().N2; FireSpells.Made(em, smelter); }
+            Assert.AreEqual(3, paid, "seis barras, três carvões");
+            Assert.AreEqual(Recipes.All[bar].N1, Here().N1, "o minério é o mesmo");
+            lair.Advance(4.0 * WorldTime.DayLength / 24.0);
+            lair.Tick();
+            Assert.IsFalse(em.HasComponent<ForgeHeart>(smelter), "4 horas");
+            Assert.AreEqual(1, Here().N2);
+        }
+
+        // ------------------------------------------------------------------ lote 5 · Alcateia e Tempestade
+
+        [Test]
+        public void ThePack_RunsToTheEnemy_BitesIt_FallsToIt_AndIsNotAnAnimal()
+        {
+            using var lair = new Lair("Alcateia");
+            lair.Dragon.Enabled = false;
+            EntityManager em = lair.Em;
+            Entity d = Druid(lair, new int3(20, Floor, 24), TradeLevels.MasterAt);
+            Spells.SetMode(em, d, Spell.Roots, SpellMode.Off);
+            Entity orc = Orc(em, new int3(34, Floor, 24), 500f);
+            using var wolves = em.CreateEntityQuery(typeof(SpiritWolf));
+            using var animals = em.CreateEntityQuery(typeof(WildAnimal));
+            int before = animals.CalculateEntityCount();
+            Assert.IsTrue(Druids.Order(em, d, DruidPower.Pack, Entity.Null, new int3(23, Floor, 24), out string why), why);
+            Assert.IsTrue(Until(lair, d, () => !wolves.IsEmpty, 80));
+            Assert.AreEqual(3, wolves.CalculateEntityCount());
+            Assert.AreEqual(before, animals.CalculateEntityCount(), "não é bicho do mundo");
+            Assert.IsTrue(Until(lair, d, () => X(em, orc).Health < 490f, 80), "chegam e mordem");
+            Assert.IsTrue(WildSpells.Holds(em, orc, out _, out _), "o orc para e luta com eles");
+            Assert.IsTrue(Until(lair, d, () => wolves.CalculateEntityCount() < 3, 200), "quem apanha cai");
+            em.DestroyEntity(orc);
+            lair.Tick((int)(WildSpells.PackSeconds / Dt));
+            Assert.IsTrue(wolves.IsEmpty, "45 segundos");
+        }
+
+        [Test]
+        public void TheStorm_MarksThenStrikes_EightTimes_AndPutsOutFire()
+        {
+            using var lair = new Lair("Tempestade");
+            lair.Dragon.Enabled = false;
+            EntityManager em = lair.Em;
+            Entity d = Druid(lair, new int3(20, Floor, 24), TradeLevels.MasterAt), friend = lair.Villager(new int3(32, Floor, 25));
+            Spells.SetMode(em, d, Spell.Roots, SpellMode.Off);
+            Entity orc = Orc(em, new int3(32, Floor, 24), 500f), outside = Orc(em, new int3(44, Floor, 24), 500f);
+            float was = em.GetComponentData<VillagerNeeds>(friend).Health;
+            Lava.TryState(em, out LavaState lava);
+            var fire = new int3(30, Floor - 1, 22);
+            Assert.IsTrue(Druids.Order(em, d, DruidPower.Storm, Entity.Null, new int3(32, Floor, 24), out string why), why);
+            using var clouds = em.CreateEntityQuery(typeof(StormCloud));
+            Assert.IsTrue(Until(lair, d, () => !clouds.IsEmpty, 100));
+            lava.Burning[fire] = new LavaBurning { Voxel = fire, Until = 1e9 };
+            Assert.AreEqual(500f, X(em, orc).Health, "primeiro a marca");
+            // Quem sai da marca não leva.
+            Walk(em, orc, 4f);
+            lair.Tick(4);
+            Assert.AreEqual(500f, X(em, orc).Health, 1e-3f, "saiu a tempo");
+            Assert.IsFalse(lava.Burning.ContainsKey(fire), "a chuva apaga");
+            lair.Tick(60);
+            Assert.IsTrue(clouds.IsEmpty, "12 segundos");
+            Assert.AreEqual(500f - 7f * SpellTargets.Power * WildSpells.StormWeight, X(em, orc).Health, 0.1f, "os outros sete raios");
+            Assert.AreEqual(500f, X(em, outside).Health, 1e-3f);
+            Assert.GreaterOrEqual(em.GetComponentData<VillagerNeeds>(friend).Health, was - 0.05f, "aliado não leva raio");
+        }
+
         [Test]
         public void SaveAndLoad_KeepTheThornsAndTheOakSkin()
         {
@@ -512,6 +627,10 @@ namespace Hearth.Voxels.Tests
                 DruidSpells.Cast(em, d, Spell.OakSkin, d, default, default, lair.Now);
                 DruidSpells.Cast(em, d, Spell.Thorns, Entity.Null, new int3(28, Floor, 24), default, lair.Now);
                 until = em.GetComponentData<OakSkin>(d).Until;
+                FireSpells.Aegis(em, d, lair.Now);
+                Assert.IsTrue(FireSpells.AegisStops(em, em.GetComponentData<VillagerBody>(d).Position, false));
+                WildSpells.Pack(em, d, new int3(23, Floor, 24), lair.Now);
+                WildSpells.Storm(em, d, VillagerBody.Centre(new int3(30, Floor, 24)), lair.Now);
                 json = UnityEngine.JsonUtility.ToJson(GameSave.Capture(em));
             }
             using var after = new Lair("Depois, as que ficam");
@@ -521,6 +640,11 @@ namespace Hearth.Voxels.Tests
             Assert.AreEqual(until, r.GetComponentData<OakSkin>(ColonyLog.Find(r, id)).Until, 1e-6);
             Assert.AreEqual(MageRules.WallLength, DruidSpells.Thorns(r).Length);
             Assert.AreEqual(SiegeRules.WoodSeconds, DruidSpells.Thorns(r)[3].Health, 1e-3f);
+            Assert.AreEqual(2, r.GetComponentData<AshAegis>(ColonyLog.Find(r, id)).Charges);
+            using var wolves = r.CreateEntityQuery(typeof(SpiritWolf));
+            Assert.AreEqual(3, wolves.CalculateEntityCount());
+            using var clouds = r.CreateEntityQuery(typeof(StormCloud));
+            Assert.AreEqual(ColonyLog.Find(r, id), clouds.GetSingleton<StormCloud>().By);
         }
 
         // ------------------------------------------------------------------ a experiência e o preparo

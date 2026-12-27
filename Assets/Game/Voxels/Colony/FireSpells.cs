@@ -1,11 +1,32 @@
 using System.Collections.Generic;
+using Hearth.Fighting;
 using Hearth.Voxels;
+using Hearth.Voxels.Construction;
+using Hearth.Voxels.Mechanics;
+using Unity.Collections;
 using Unity.Entities;
 using Unity.Mathematics;
 
 namespace Hearth.Village
 {
-    /// <summary>EXTRA-13, lote 2: a Lança de fogo e o Passo de brasa.</summary>
+    /// <summary>Égide de cinzas em alguém: para os tiros até acabar a carga ou o prazo (relógio do jogo).</summary>
+    public struct AshAegis : IComponentData
+    {
+        public double Until;
+        public byte Charges;
+        /// <summary>Para onde ela fica virada.</summary>
+        public float Heading;
+    }
+
+    /// <summary>Coração da forja numa forja ou fornalha, até Until (relógio do jogo).</summary>
+    public struct ForgeHeart : IComponentData
+    {
+        public double Until;
+        /// <summary>A última peça pagou o combustível ímpar: a próxima não paga.</summary>
+        public bool Paid;
+    }
+
+    /// <summary>EXTRA-13: as magias do Mago que não existiam.</summary>
     public static class FireSpells
     {
         public const float LanceCost = 15f, LancePrep = 2f, LanceReach = 14f, LanceRecharge = 8f, LanceWeight = 1.5f;
@@ -21,6 +42,93 @@ namespace Hearth.Village
 
         static readonly List<SpellTarget> s_near = new List<SpellTarget>();
         static readonly List<int3> s_path = new List<int3>(), s_goal = new List<int3>();
+
+        // ------------------------------------------------------------------ Égide de cinzas
+
+        public const float AegisCost = 20f, AegisPrep = 1f, AegisReach = 8f, AegisRecharge = 25f, AegisSeconds = 15f;
+        public const int AegisCharges = 3;
+        /// <summary>O que cai a até tantos blocos de quem ela protege bate nela.</summary>
+        const float AegisWide = 1.5f;
+
+        public static string AegisNoTarget(EntityManager em, Entity target) => DruidSpells.Friend(em, target) ? null : "escolha alguém da vila";
+
+        public static void Aegis(EntityManager em, Entity target, double now)
+        {
+            float3 at = em.GetComponentData<VillagerBody>(target).Position;
+            float heading = em.GetComponentData<VillagerBody>(target).Heading, near = float.MaxValue;
+            SpellTargets.Near(em, at, 24f, s_near);
+            foreach (SpellTarget t in s_near)
+                if (math.distance(t.At, at) < near) { near = math.distance(t.At, at); heading = math.atan2(t.At.x - at.x, t.At.z - at.z); }
+            var shield = new AshAegis { Until = now + AegisSeconds * CombatClock.Rate(em), Charges = AegisCharges, Heading = heading };
+            if (em.HasComponent<AshAegis>(target)) em.SetComponentData(target, shield); else em.AddComponentData(target, shield);
+        }
+
+        /// <summary>O tiro que cairia em alguém com a Égide para nela e gasta uma carga; pedra (o tiro que abre em
+        /// área) gasta as três. True: o tiro acabou ali.</summary>
+        public static bool AegisStops(EntityManager em, float3 lands, bool stone)
+        {
+            using var q = em.CreateEntityQuery(typeof(AshAegis), typeof(VillagerBody));
+            if (q.IsEmpty) return false;
+            using var all = q.ToEntityArray(Allocator.Temp);
+            foreach (Entity v in all)
+            {
+                if (math.distance(em.GetComponentData<VillagerBody>(v).Position, lands) > AegisWide) continue;
+                AshAegis a = em.GetComponentData<AshAegis>(v);
+                if (a.Charges == 0) continue;
+                a.Charges = (byte)(stone ? 0 : a.Charges - 1);
+                em.SetComponentData(v, a);
+                return true;
+            }
+            return false;
+        }
+
+        // ------------------------------------------------------------------ Coração da forja
+
+        public const float HeartCost = 30f, HeartPrep = 4f, HeartReach = 4f, HeartHours = 4f, HeartFaster = 0.3f;
+
+        /// <summary>A forja ou fornalha pronta naquele bloco (Null: nenhuma).</summary>
+        public static Entity ForgeAt(EntityManager em, int3 cell)
+        {
+            Entity part = MechanicsApi.PartAt(em, cell);
+            if (part == Entity.Null) part = MechanicsApi.PartAt(em, cell - new int3(0, 1, 0));
+            if (part == Entity.Null || !MechanicsSystem.IsBuilt(em, part)) return Entity.Null;
+            return em.GetComponentData<MechanicalPart>(part).Kind is PartKind.Forge or PartKind.Smelter ? part : Entity.Null;
+        }
+
+        public static string HeartNoTarget(EntityManager em, int3 cell)
+        {
+            Entity forge = ForgeAt(em, cell);
+            return forge == Entity.Null ? "escolha uma forja ou fornalha" : em.HasComponent<ForgeHeart>(forge) ? "esta já está acesa" : null;
+        }
+
+        public static void Heart(EntityManager em, int3 cell, double now)
+        {
+            Entity forge = ForgeAt(em, cell);
+            if (forge != Entity.Null) em.AddComponentData(forge, new ForgeHeart { Until = now + HeartHours * WorldTime.DayLength / 24.0 });
+        }
+
+        /// <summary>Quanto a mais se trabalha nesta oficina (a bigorna usa a forja dela).</summary>
+        public static float Faster(EntityManager em, Entity station)
+        {
+            if (station == Entity.Null || !em.Exists(station)) return 0f;
+            if (em.HasComponent<ForgeHeart>(station)) return HeartFaster;
+            if (!em.HasComponent<MechanicalPart>(station) || em.GetComponentData<MechanicalPart>(station).Kind != PartKind.Anvil) return 0f;
+            Entity forge = Smithing.ForgeNear(em, station);
+            return forge != Entity.Null && em.HasComponent<ForgeHeart>(forge) ? HeartFaster : 0f;
+        }
+
+        /// <summary>O combustível desta peça: metade. O que sobra ímpar se paga uma peça sim, outra não.</summary>
+        public static int Fuel(EntityManager em, Entity station, int count) =>
+            em.Exists(station) && em.HasComponent<ForgeHeart>(station) ? (count + (em.GetComponentData<ForgeHeart>(station).Paid ? 0 : 1)) / 2 : count;
+
+        /// <summary>Uma peça saiu dali.</summary>
+        public static void Made(EntityManager em, Entity station)
+        {
+            if (!em.Exists(station) || !em.HasComponent<ForgeHeart>(station)) return;
+            ForgeHeart h = em.GetComponentData<ForgeHeart>(station);
+            h.Paid = !h.Paid;
+            em.SetComponentData(station, h);
+        }
 
         // ------------------------------------------------------------------ a Lança
 

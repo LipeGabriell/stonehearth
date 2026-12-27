@@ -6,7 +6,8 @@ a ponta do cajado × 64; a força do gesto × 4096."""
 import json, struct, sys, pathlib
 ORDEM = ['fazer-crescer', 'acalmar-fera', 'curar-a-terra', 'bola-de-fogo', 'lanca-de-fogo', 'muro-de-chamas', 'esfriar-a-lava', 'chamar-a-lava', 'acalmar-o-dragao',
          'lanca-de-fogo',  # o Passo de brasa é o mesmo gesto, e quem o leva de um lugar ao outro é a cena
-         'raizes-aprisionadoras', 'revoada', 'espinheiros', 'pele-de-carvalho']
+         'raizes-aprisionadoras', 'revoada', 'espinheiros', 'pele-de-carvalho',
+         'egide-de-cinzas', 'coracao-da-forja', 'chamado-da-alcateia', 'tempestade']
 src = pathlib.Path(sys.argv[1]); out = []
 for nome in ORDEM:
     poses = json.loads((src / (nome + '.json')).read_text(encoding='utf-8'))['poses']

@@ -223,7 +223,14 @@ namespace Hearth.Fighting
             }
             if (_shots.IsEmptyIgnoreFilter) return;
             using NativeArray<Entity> shots = _shots.ToEntityArray(Allocator.Temp);
-            foreach (Entity e in shots) { _shotList.Add(em.GetComponentData<Projectile>(e)); _shotEntities.Add(e); }
+            foreach (Entity e in shots)
+            {
+                Projectile p = em.GetComponentData<Projectile>(e);
+                // EXTRA-13: o tiro que ia cair em quem está com a Égide de cinzas acaba nela.
+                if (p.Lands <= now && Hearth.Village.FireSpells.AegisStops(em, p.To, CombatSheets.Blob.Value.Strikes[p.Strike].Radius > 0f)) { em.DestroyEntity(e); continue; }
+                _shotList.Add(p);
+                _shotEntities.Add(e);
+            }
         }
 
         /// <summary>Os aldeões perto da luta entram no índice; o que levam é relido de meio em meio segundo.</summary>

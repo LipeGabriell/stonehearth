@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using Hearth.Fighting;
 using Hearth.Voxels;
 using Hearth.Voxels.Construction;
+using Hearth.Voxels.Mechanics;
 using Unity.Collections;
 using Unity.Entities;
 using Unity.Mathematics;
@@ -75,12 +76,14 @@ namespace Hearth.Village
                     VoxelReader w = VoxelReader.Create(em);
                     return Nav.IsStandable(ref w, cell) ? null : "não há chão livre ali";
                 }
+                case Spell.SpiritPack:
+                    return WildSpells.PackNoTarget(em, cell);
                 default:
                     return null;
             }
         }
 
-        static bool Friend(EntityManager em, Entity v) => v != Entity.Null && em.Exists(v) && em.HasComponent<Villager>(v) && !em.HasComponent<Captive>(v)
+        public static bool Friend(EntityManager em, Entity v) => v != Entity.Null && em.Exists(v) && em.HasComponent<Villager>(v) && !em.HasComponent<Captive>(v)
             && !em.HasComponent<Away>(v) && !em.GetComponentData<Villager>(v).IsTrader;
 
         // ------------------------------------------------------------------ lançar
@@ -104,6 +107,12 @@ namespace Hearth.Village
                 case Spell.OakSkin:
                     var skin = new OakSkin { Until = Until(em, now, OakSeconds) };
                     if (em.HasComponent<OakSkin>(target)) em.SetComponentData(target, skin); else em.AddComponentData(target, skin);
+                    break;
+                case Spell.SpiritPack:
+                    WildSpells.Pack(em, druid, cell, now);
+                    break;
+                case Spell.Tempest:
+                    WildSpells.Storm(em, druid, at, now);
                     break;
                 case Spell.Thorns:
                 {
@@ -138,6 +147,8 @@ namespace Hearth.Village
             Entity colony = Colony.Ensure(em);
             if (em.HasBuffer<SpellBind>(colony)) em.GetBuffer<SpellBind>(colony).Clear();
             Thorns(em).Clear();
+            using (var q = em.CreateEntityQuery(typeof(SpiritWolf))) em.DestroyEntity(q);
+            using (var q = em.CreateEntityQuery(typeof(StormCloud))) em.DestroyEntity(q);
         }
 
         /// <summary>Cercado pela Revoada: não acerta ninguém.</summary>
@@ -190,7 +201,12 @@ namespace Hearth.Village
 
         /// <summary>O mais ferido da vila (abaixo da metade) com um inimigo em cima. <paramref name="urgent"/>: abaixo
         /// de 30%, quando a reserva deixa de valer.</summary>
-        public static bool BestOak(EntityManager em, float3 from, out Entity target, out bool urgent)
+        public static bool BestOak(EntityManager em, float3 from, out Entity target, out bool urgent) => Worst(em, from, OakReach, false, out target, out urgent);
+
+        /// <summary>O mesmo para a Égide do Mago.</summary>
+        public static bool BestAegis(EntityManager em, float3 from, out Entity target, out bool urgent) => Worst(em, from, FireSpells.AegisReach, true, out target, out urgent);
+
+        static bool Worst(EntityManager em, float3 from, float reach, bool aegis, out Entity target, out bool urgent)
         {
             target = Entity.Null;
             float worst = OakBelow;
@@ -200,7 +216,8 @@ namespace Hearth.Village
             {
                 float health = em.GetComponentData<VillagerNeeds>(v).Health;
                 float3 at = em.GetComponentData<VillagerBody>(v).Position;
-                if (health >= worst || math.distance(at, from) > OakReach || em.HasComponent<KnockedOut>(v) || HasOak(em, v) || NoTarget(em, Spell.OakSkin, v, default, at) != null) continue;
+                if (health >= worst || math.distance(at, from) > reach || em.HasComponent<KnockedOut>(v)) continue;
+                if (aegis ? em.HasComponent<AshAegis>(v) || !Friend(em, v) : HasOak(em, v) || NoTarget(em, Spell.OakSkin, v, default, at) != null) continue;
                 SpellTargets.Near(em, at, OakDanger, s_near);
                 if (s_near.Count == 0) continue;
                 worst = health;
@@ -220,7 +237,17 @@ namespace Hearth.Village
     {
         readonly List<SpellTarget> _near = new List<SpellTarget>();
 
-        protected override void OnCreate() => RequireForUpdate<WorldTime>();
+        EntityQuery _skins, _shields, _hearts, _wolves, _clouds;
+
+        protected override void OnCreate()
+        {
+            _skins = GetEntityQuery(ComponentType.ReadOnly<OakSkin>());
+            _shields = GetEntityQuery(ComponentType.ReadOnly<AshAegis>());
+            _hearts = GetEntityQuery(ComponentType.ReadOnly<ForgeHeart>());
+            _wolves = GetEntityQuery(ComponentType.ReadOnly<SpiritWolf>());
+            _clouds = GetEntityQuery(ComponentType.ReadOnly<StormCloud>());
+            RequireForUpdate<WorldTime>();
+        }
 
         protected override void OnUpdate()
         {
@@ -231,10 +258,23 @@ namespace Hearth.Village
             double now = em.GetComponentData<WorldTime>(colony).Seconds;
             Binds(em, colony, dt, now);
             Thorns(em, colony, dt, now);
-            using var q = em.CreateEntityQuery(typeof(OakSkin));
-            if (q.IsEmpty) return;
-            using var skins = q.ToEntityArray(Allocator.Temp);
-            foreach (Entity v in skins) if (em.GetComponentData<OakSkin>(v).Until <= now) em.RemoveComponent<OakSkin>(v);
+            if (!_wolves.IsEmpty) WildSpells.Prowl(em, _wolves, dt, now);
+            if (!_clouds.IsEmpty) WildSpells.Rain(em, _clouds, now);
+            if (!_skins.IsEmpty)
+            {
+                using var skins = _skins.ToEntityArray(Allocator.Temp);
+                foreach (Entity v in skins) if (em.GetComponentData<OakSkin>(v).Until <= now) em.RemoveComponent<OakSkin>(v);
+            }
+            if (!_shields.IsEmpty)
+            {
+                using var shields = _shields.ToEntityArray(Allocator.Temp);
+                foreach (Entity v in shields) if (em.GetComponentData<AshAegis>(v).Until <= now || em.GetComponentData<AshAegis>(v).Charges == 0) em.RemoveComponent<AshAegis>(v);
+            }
+            if (!_hearts.IsEmpty)
+            {
+                using var hearts = _hearts.ToEntityArray(Allocator.Temp);
+                foreach (Entity f in hearts) if (em.GetComponentData<ForgeHeart>(f).Until <= now) em.RemoveComponent<ForgeHeart>(f);
+            }
         }
 
         static void Binds(EntityManager em, Entity colony, float dt, double now)
@@ -306,6 +346,14 @@ namespace Hearth.Village
         [System.Serializable] public class SkinDto { public int id; public double until; }
         public List<ThornDto> thorns = new List<ThornDto>();
         public List<SkinDto> skins = new List<SkinDto>();
+        [System.Serializable] public class ShieldDto { public int id, charges; public double until; public float heading; }
+        [System.Serializable] public class HeartDto { public int x, y, z; public double until; public bool paid; }
+        public List<ShieldDto> shields = new List<ShieldDto>();
+        public List<HeartDto> hearts = new List<HeartDto>();
+        [System.Serializable] public class WolfDto { public UnityEngine.Vector3 at; public float heading, health; public double born, until; public int by; }
+        [System.Serializable] public class CloudDto { public UnityEngine.Vector3 centre, mark; public double until, next, falls; public uint seed; public int bolt, by; }
+        public List<WolfDto> wolves = new List<WolfDto>();
+        public List<CloudDto> clouds = new List<CloudDto>();
 
         public static SpellFieldSave Capture(EntityManager em)
         {
@@ -314,10 +362,32 @@ namespace Hearth.Village
             using var q = em.CreateEntityQuery(typeof(OakSkin), typeof(Villager));
             using var all = q.ToEntityArray(Allocator.Temp);
             foreach (Entity v in all) save.skins.Add(new SkinDto { id = em.GetComponentData<Villager>(v).Id, until = em.GetComponentData<OakSkin>(v).Until });
+            using var q2 = em.CreateEntityQuery(typeof(AshAegis), typeof(Villager));
+            using var shields = q2.ToEntityArray(Allocator.Temp);
+            foreach (Entity v in shields)
+            {
+                AshAegis a = em.GetComponentData<AshAegis>(v);
+                save.shields.Add(new ShieldDto { id = em.GetComponentData<Villager>(v).Id, charges = a.Charges, until = a.Until, heading = a.Heading });
+            }
+            using var q3 = em.CreateEntityQuery(typeof(ForgeHeart), typeof(MechanicalPart));
+            using var hearts = q3.ToEntityArray(Allocator.Temp);
+            foreach (Entity f in hearts)
+            {
+                ForgeHeart h = em.GetComponentData<ForgeHeart>(f);
+                int3 at = em.GetComponentData<MechanicalPart>(f).Anchor;
+                save.hearts.Add(new HeartDto { x = at.x, y = at.y, z = at.z, until = h.Until, paid = h.Paid });
+            }
+            int Id(Entity v) => em.Exists(v) && em.HasComponent<Villager>(v) ? em.GetComponentData<Villager>(v).Id : 0;
+            using var q4 = em.CreateEntityQuery(typeof(SpiritWolf));
+            using var wolves = q4.ToComponentDataArray<SpiritWolf>(Allocator.Temp);
+            foreach (SpiritWolf w in wolves) save.wolves.Add(new WolfDto { at = w.Position, heading = w.Heading, health = w.Health, born = w.Born, until = w.Until, by = Id(w.By) });
+            using var q5 = em.CreateEntityQuery(typeof(StormCloud));
+            using var clouds = q5.ToComponentDataArray<StormCloud>(Allocator.Temp);
+            foreach (StormCloud c in clouds) save.clouds.Add(new CloudDto { centre = c.Centre, mark = c.Mark, until = c.Until, next = c.Next, falls = c.Falls, seed = c.Seed, bolt = c.Bolt, by = Id(c.By) });
             return save;
         }
 
-        /// <summary>Depois dos aldeões.</summary>
+        /// <summary>Depois dos aldeões e das peças.</summary>
         public static void Restore(EntityManager em, SpellFieldSave save)
         {
             if (save == null) return;
@@ -328,6 +398,23 @@ namespace Hearth.Village
             {
                 Entity v = ColonyLog.Find(em, s.id);
                 if (v != Entity.Null && em.Exists(v)) em.AddComponentData(v, new OakSkin { Until = s.until });
+            }
+            foreach (ShieldDto s in save.shields)
+            {
+                Entity v = ColonyLog.Find(em, s.id);
+                if (v != Entity.Null && em.Exists(v)) em.AddComponentData(v, new AshAegis { Until = s.until, Charges = (byte)s.charges, Heading = s.heading });
+            }
+            foreach (WolfDto w in save.wolves)
+            {
+                Entity e = em.CreateEntity(typeof(SpiritWolf), typeof(SpiritStep));
+                em.SetComponentData(e, new SpiritWolf { Position = w.at, Heading = w.heading, Health = w.health, Born = w.born, Until = w.until, By = ColonyLog.Find(em, w.by) });
+            }
+            foreach (CloudDto c in save.clouds)
+                em.SetComponentData(em.CreateEntity(typeof(StormCloud)), new StormCloud { Centre = c.centre, Mark = c.mark, Until = c.until, Next = c.next, Falls = c.falls, Seed = c.seed, Bolt = c.bolt, By = ColonyLog.Find(em, c.by), StruckAt = -1e9 });
+            foreach (HeartDto h in save.hearts)
+            {
+                Entity f = MechanicsApi.PartAt(em, new int3(h.x, h.y, h.z));
+                if (f != Entity.Null) em.AddComponentData(f, new ForgeHeart { Until = h.until, Paid = h.paid });
             }
         }
     }

@@ -122,6 +122,9 @@ namespace Hearth.Village
             else if (em.HasComponent<WildAnimal>(e)) { WildAnimal a = em.GetComponentData<WildAnimal>(e); a.Health -= points; em.SetComponentData(e, a); }
         }
 
+        /// <summary>Quantos pontos por segundo ele tira de um lobo espiritual.</summary>
+        public static float Strength(EntityManager em, Entity e) => em.HasComponent<Raider>(e) ? Combat.RaiderAttack(em.GetComponentData<Raider>(e).Kind) : 2f;
+
         /// <summary>Leva o corpo para um lugar (quem está preso ou lento volta para trás).</summary>
         public static void Move(EntityManager em, Entity e, float3 to)
         {

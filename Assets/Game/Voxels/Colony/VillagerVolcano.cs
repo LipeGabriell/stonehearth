@@ -38,7 +38,7 @@ namespace Hearth.Village
     }
 
     /// <summary>Os poderes do Mago, cada um uma ordem. A Bola é a lança de antes (EXTRA-13).</summary>
-    public enum MagePower : byte { Ball, Wall, Cool, Call, Calm, Lance, Step }
+    public enum MagePower : byte { Ball, Wall, Cool, Call, Calm, Lance, Step, Aegis, Heart }
 
     /// <summary>
     /// H4-6, as ordens físicas do vulcão: entrar no ninho e tirar uma peça do tesouro; levar um

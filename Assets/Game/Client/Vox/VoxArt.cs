@@ -279,6 +279,22 @@ namespace Hearth.Client
         public static void Draw(string path, Matrix4x4 matrix, Texture2D palette = null, bool shadows = true) =>
             Draw(Mesh(path), matrix, palette, shadows);
 
+        /// <summary>A paleta inteira multiplicada por uma cor (o lobo espiritual).</summary>
+        public static Texture2D Tinted(Color by, string name)
+        {
+            Color32[] px = s_baseTexture.GetPixels32();
+            for (int i = 0; i < px.Length; i++)
+            {
+                Color c = px[i];
+                px[i] = new Color(Mathf.Min(1f, c.r * by.r), Mathf.Min(1f, c.g * by.g), Mathf.Min(1f, c.b * by.b), c.a);
+            }
+            Texture2D made = Object.Instantiate(s_baseTexture);
+            made.name = name;
+            made.SetPixels32(px);
+            made.Apply(false, false);
+            return made;
+        }
+
         static Texture2D s_dryTexture;
         static float s_dryness;
 

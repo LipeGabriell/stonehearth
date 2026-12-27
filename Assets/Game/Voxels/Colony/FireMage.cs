@@ -231,6 +231,10 @@ namespace Hearth.Village
                 }
                 case MagePower.Lance:
                     return FireSpells.LanceNoTarget(em, em.GetComponentData<VillagerBody>(mage).Position, target);
+                case MagePower.Aegis:
+                    return FireSpells.AegisNoTarget(em, targetEntity);
+                case MagePower.Heart:
+                    return FireSpells.HeartNoTarget(em, target);
                 case MagePower.Step:
                     return FireSpells.CannotStep(em, em.GetComponentData<VillagerBody>(mage).Position, target);
                 case MagePower.Calm:
@@ -279,6 +283,12 @@ namespace Hearth.Village
                     break;
                 case MagePower.Step:
                     FireSpells.Step(em, mage, target);
+                    break;
+                case MagePower.Aegis:
+                    FireSpells.Aegis(em, targetEntity, now);
+                    break;
+                case MagePower.Heart:
+                    FireSpells.Heart(em, target, now);
                     break;
                 case MagePower.Cool:
                     Lava.Request(em, new LavaRequest { Kind = LavaRequestKind.Solidify, Voxel = target, Radius = MageRules.CoolRadius });

@@ -12,7 +12,7 @@ namespace Hearth.Village
     public enum DruidForm : byte { Human, Wolf, Bear, Deer, Owl }
 
     /// <summary>Os poderes, cada um uma ordem dada ao Druida. Salvos pelo número.</summary>
-    public enum DruidPower : byte { Human, Wolf, Bear, Deer, Owl, Grow, Calm, HealLand, Roots, OakSkin, Thorns, Flock }
+    public enum DruidPower : byte { Human, Wolf, Bear, Deer, Owl, Grow, Calm, HealLand, Roots, OakSkin, Thorns, Flock, Pack, Storm }
 
     /// <summary>O Druida (H4-5, Parte C): Vigor, forma, calado, e o voo da coruja. Os modos e a reserva das
     /// magias dele estão em <see cref="Spellbook"/>.</summary>
