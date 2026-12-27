@@ -139,7 +139,7 @@ namespace Hearth.Village
                     s.Seen |= 1 << i;
                     s.Pending = i + 1;
                     Set(em, s);
-                    ColonyLog.Post(em, $"{All[i].Title}: alguém espera uma resposta.", MessageKind.Decision);
+                    ColonyLog.PostQuiet(em, $"{All[i].Title}: alguém espera uma resposta.", MessageKind.Decision); // o cartão da escolha já está na tela
                     break;
                 }
             using var q = em.CreateEntityQuery(typeof(Lent));

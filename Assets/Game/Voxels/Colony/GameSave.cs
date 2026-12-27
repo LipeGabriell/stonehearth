@@ -314,6 +314,9 @@ namespace Hearth.Village
             public List<Travel.GroupSave> travel = new List<Travel.GroupSave>();
             /// <summary>EXTRA-2: os caminhos guardados nas linhas de carroça e os pontos da volta de quem chegou por eles.</summary>
             public Routes.RouteSave routes = new Routes.RouteSave();
+            /// <summary>EXTRA-4: a pintura do mapa (só as colunas vistas), e o bando a pé visto pela última vez.</summary>
+            public MapPaintSave mapPaint;
+            public MapSeen.Save looseSeen = new MapSeen.Save();
             /// <summary>H2-2: as carroças, as obras de caminho marcadas fora da vila e a trilha pisada.</summary>
             public List<Carts.CartSave> carts = new List<Carts.CartSave>();
             public List<RoadWorks.WorkSave> roadWorks = new List<RoadWorks.WorkSave>();
@@ -467,6 +470,8 @@ namespace Hearth.Village
             dto.postRaids = PostRaids.Capture(em, All(em, typeof(Raider)));
             dto.h26 = H26Save.Capture(em);
             dto.routes = Routes.Capture(em); // EXTRA-2
+            dto.mapPaint = em.World.GetExistingSystemManaged<MapPaintSystem>()?.Capture(); // EXTRA-4
+            dto.looseSeen = MapSeen.Capture(em, colony);
             dto.diplomacy = DiplomacySave.Capture(em, All(em, typeof(Raider))); // H3-2
             dto.government3 = GovernmentSave.Capture(em); // H3-3
             dto.pieces = PiecesSave.Capture(em); // Ofícios
@@ -1529,6 +1534,8 @@ namespace Hearth.Village
             RegionalDiscovery.Restore(em, colony, dto.regionalSites);
             Travel.Restore(em, dto.travel, raiders);
             Routes.Restore(em, dto.routes); // EXTRA-2: depois das vilas, dos postos e dos moradores
+            em.World.GetExistingSystemManaged<MapPaintSystem>()?.Restore(dto.mapPaint); // EXTRA-4
+            MapSeen.Restore(em, colony, dto.looseSeen);
             Ambushes.Restore(em, dto.ambush, raiders);
             VillageRecord.Restore(em, dto.record);
             if (dto.orcCamps != null) foreach (OrcPatrols.PartySave party in dto.orcCamps.patrols) OrcPatrols.Restore(em, party);

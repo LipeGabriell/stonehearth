@@ -205,7 +205,7 @@ namespace Hearth.Village
             float3 centre = VillagerBody.Centre(spot);
             foreach (var s in _standing)
             {
-                if (math.distance(s.at, centre) > TravelRules.QuietReach) continue;
+                if (math.distance(s.at, centre) > (Travel.Escaping(EntityManager, s.v) ? MapRules.FleeChase : TravelRules.QuietReach)) continue; // EXTRA-4: quem sai é perseguido até FleeChase
                 bool fights = Professions.Fights(EntityManager.GetComponentData<Villager>(s.v).Profession);
                 float d = math.distance(s.at, at);
                 if (fighter && !fights) continue;

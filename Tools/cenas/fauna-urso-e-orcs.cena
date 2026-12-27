@@ -1,0 +1,22 @@
+# BASE-5, 3.14: o urso enfrenta os orcs que passam perto da toca dele.
+mundo semente=12345
+vila aldeoes=2 comida=60
+hora h=11
+clima tipo=limpo
+ver-tudo sim
+carregar em=vila de=leste dist=20 raio=4
+esperar carregar
+velocidade x=1
+criar tipo=urso em=vila de=leste dist=16
+camera olhar=ultimo distancia=20 giro=30 inclinacao=50
+esperar 1s
+criar tipo=orc n=3 em=ultimo de=norte dist=8
+esperar ate=fera-e-orc max=40s
+esperar 0.8s
+capturar urso-1-orcs.png ui=nao
+esperar 1.5s
+capturar urso-2-luta.png ui=nao
+esperar 5s
+capturar urso-3-depois.png ui=nao
+criaturas
+despejar estado.txt

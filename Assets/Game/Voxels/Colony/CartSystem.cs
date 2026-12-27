@@ -165,7 +165,8 @@ namespace Hearth.Village
                         best = v;
                     }
                 if (best == Entity.Null) continue;
-                bool sentNow = Travel.Send(em, new List<Entity> { best }, c.Cell, TravelFaction.Village, "a carroça", TravelErrand.None, out _, out _);
+                bool sentNow = Travel.Send(em, new List<Entity> { best }, c.Cell, TravelFaction.Village, "a carroça", TravelErrand.None, out Entity fetching, out _);
+                if (sentNow) Travel.ByGame(em, fetching);
                 _fetchers[cart] = best; // e, se não partiu, a próxima olhada conta a falha
                 if (sentNow)
                 {
@@ -262,7 +263,7 @@ namespace Hearth.Village
             foreach (Entity w in RoadWorks.All(em))
             {
                 RoadWork rw = em.GetComponentData<RoadWork>(w);
-                if (rw.Done || (rw.Crew != Entity.Null && em.Exists(rw.Crew))) continue;
+                if (rw.Done || now < rw.WaitUntil || (rw.Crew != Entity.Null && em.Exists(rw.Crew))) continue;
                 if (rw.Crew != Entity.Null) { rw.Crew = Entity.Null; em.SetComponentData(w, rw); _ways.Remove(w); } // a frente acabou sem fazer: o caminho é visto de novo
                 waiting.Add(w);
             }

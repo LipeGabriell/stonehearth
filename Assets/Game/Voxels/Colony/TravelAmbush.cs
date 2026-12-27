@@ -81,7 +81,7 @@ namespace Hearth.Village
         /// Um grupo da vila (ou vizinho) que chega a um encontro com orcs em andamento entra nele:
         /// dois grupos de carroça que chegam juntos à tocaia fazem um encontro só.
         /// </summary>
-        void JoinMeetings(NativeArray<Entity> groups)
+        void JoinMeetings(NativeArray<Entity> groups, double now)
         {
             EntityManager em = EntityManager;
             using NativeArray<Entity> meetings = _meetings.ToEntityArray(Allocator.Temp);
@@ -101,6 +101,9 @@ namespace Hearth.Village
                     bool foe = false;
                     foreach (Entity s in _sides) foe |= TravelRules.Enemies(t.Faction, em.GetComponentData<TravelGroup>(s).Faction);
                     if (!foe) continue;
+                    bool fled = false; // EXTRA-4: acabou de largar esta luta
+                    foreach (Entity s in _sides) fled |= Fled(em, g, s, now);
+                    if (fled) continue;
                     if (!em.HasBuffer<TravelMeetingSide>(m)) em.AddBuffer<TravelMeetingSide>(m);
                     em.GetBuffer<TravelMeetingSide>(m).Add(new TravelMeetingSide { Group = g });
                     StartMeeting(g, ref t, m);
@@ -192,7 +195,7 @@ namespace Hearth.Village
             tc.Driver = Entity.Null;
             em.SetComponentData(g, tc);
             int3 home = Ambushes.NearestSettlement(em, em.GetComponentData<VillagerBody>(driver).Position, out string name);
-            Travel.Send(em, new List<Entity> { driver }, home, TravelFaction.Village, name, TravelErrand.None, out _, out _);
+            if (Travel.Send(em, new List<Entity> { driver }, home, TravelFaction.Village, name, TravelErrand.None, out Entity runs, out _)) Travel.ByGame(em, runs, home: true);
             ColonyLog.Post(em, $"{em.GetComponentData<Villager>(driver).Name} largou a carroça e fugiu para {name}.", MessageKind.Danger, spot, driver);
         }
 
@@ -230,7 +233,7 @@ namespace Hearth.Village
             foreach (var pair in home)
             {
                 int3 near = Ambushes.NearestSettlement(em, VillagerBody.Centre(pair.Key), out string name);
-                Travel.Send(em, pair.Value, near, TravelFaction.Village, name, TravelErrand.None, out _, out _);
+                if (Travel.Send(em, pair.Value, near, TravelFaction.Village, name, TravelErrand.None, out Entity back, out _)) Travel.ByGame(em, back, home: true);
             }
         }
 

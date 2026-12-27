@@ -1,7 +1,7 @@
 # Testes de regressao em copia isolada. Pode rodar com o projeto aberto no editor.
 [CmdletBinding()]
 param(
-    [ValidateSet('construcao','interface','hud','desempenho','h2','arte','nevoa','mundo','medidas','vulcao','rota','eventos','fogueira','fogueira-telas','mascote','mascote-telas','bancada','combate','cena','defeitos','oficios-telas','tudo')]
+    [ValidateSet('construcao','interface','hud','desempenho','h2','arte','nevoa','mundo','medidas','vulcao','rota','eventos','fogueira','fogueira-telas','mascote','mascote-telas','bancada','combate','cena','defeitos','mapa','mapa-telas','oficios-telas','cidade-telas','moradores-telas','ficha-telas','tudo')]
     [string]$Grupo = 'construcao',
     # Grupo cena: nome em Tools/cenas (sem .cena), caminho de um .cena, lista separada por virgula, ou 'todas'.
     [string]$Cena = 'todas',
@@ -46,6 +46,9 @@ $Cases = switch ($Grupo) {
         'TravelTests'
         'CartHallTests'
     }
+    # EXTRA-4: a pintura do mapa, os pinos, chamar de volta (e a luta largada); as telas em mapa-telas.
+    'mapa' { 'MapTests'; 'MapPerformanceTests' }
+    'mapa-telas' { 'MapScreenTests' }
     # Bancada de depuracao: os comandos (ajuda, sem excecao, chave desligada, marca no save).
     'bancada' { 'DebugBenchTests' }
     # O que as cenas mostraram (specs/CENAS-relatorio.md): a rodada curta dos consertos.
@@ -68,6 +71,13 @@ $Cases = switch ($Grupo) {
         'CombateTests'
         'CombateBancadaTests'
         'CombatePerformanceTests'
+        # Fase 2: a vila diante das fichas, a caça e o território.
+        'VillagerTests.Fichas_'
+        'VillagerTests.Caca_'
+        'VillagerTests.Territorio_'
+        'VillagerTests.Wolf_'
+        'VillagerTests.Predators_'
+        'FaunaPerformanceTests'
         'LegacyCombatTests'
         'OuroDeCombateTests'
         'LutaDeHojePerformanceTests'
@@ -90,6 +100,10 @@ $Cases = switch ($Grupo) {
     }
     # Interface lote 2: a familia Oficios (pranchas oficios-*), as telas e os pedidos feitos por elas.
     'oficios-telas' { 'OficiosTelas'; 'GameDemoCapture.WorkshopRecipeMenu'; 'GameDemoCapture.TradesMenu' }
+    # Interface lotes 3 a 5: a Cidade (com Vizinhos e Diario), os Moradores e a ficha do aldeao.
+    'cidade-telas' { 'CidadeTelas'; 'GameDemoCapture.StuckPanel'; 'GameDemoCapture.NeighborsMap'; 'ErrosDeConteudoTelas' }
+    'moradores-telas' { 'MoradoresTelas'; 'GameDemoCapture.CemMoradores' }
+    'ficha-telas' { 'FichaTelas'; 'GameDemoCapture.VillagerSheet'; 'GameDemoCapture.VillagerSheetTabs'; 'GameDemoCapture.PetSheets'; 'GameDemoCapture.Lacunas_' }
     'mascote-telas' { 'GameDemoCapture.PetSheets' }
     # EXTRA-3: a rodada curta do mascote (e o que ele toca: o lobo de guarda, a caça).
     'mascote' {
@@ -239,6 +253,8 @@ $Cases = switch ($Grupo) {
         # BASE-6, seção 6: os erros de conteúdo e as varreduras (pensamentos, itens, lava, roupa, texto usado como regra).
         'ErrosDeConteudoTests'
         'ErrosDeConteudoRegrasTests'
+        # EXTRA-4: a pintura do mapa, os pinos, quem vê os outros, chamar de volta, largar a luta, save.
+        'MapTests'
     }
     # Interface: a rodada curta do HUD B (estandartes, tecido, alertas) e do menu de Ofícios.
     'hud' {
@@ -272,6 +288,10 @@ $Cases = switch ($Grupo) {
         # Interface lote 2: a familia Oficios.
         'OficiosTelas'
         'GameDemoCapture.WorkshopRecipeMenu'
+        # Interface lotes 3 a 5.
+        'CidadeTelas'
+        'MoradoresTelas'
+        'FichaTelas'
         # 0,5×, 1×, 2×, 3× e a pausa, no jogo de verdade.
         'VelocidadeTests'
         # EXTRA-2: a ficha do caminho (prancha Caminho-B).
@@ -285,6 +305,8 @@ $Cases = switch ($Grupo) {
         # BASE-6, seção 6: armazém, estoque da Cidade, ficha de doente, avisos, lampião de cristal.
         'ErrosDeConteudoTelas'
         'ErrosDeConteudoLuzTests'
+        # EXTRA-4: o minimapa nas duas escalas, recolhido e com ficha, o mapa grande, a ficha do grupo.
+        'MapScreenTests'
     }
     'desempenho' {
         'GameScenarioTests.TwelveVillagers_StayWithinTheFrameBudget'
@@ -308,6 +330,8 @@ $Cases = switch ($Grupo) {
         'PetPerformanceTests'
         # EXTRA-2: planejar 8 trechos de 300 blocos não segura o quadro.
         'RoutePerformanceTests'
+        # EXTRA-4: pinos e pintura com 100 aldeões e 10 grupos.
+        'MapPerformanceTests'
         # H4-7: o segundo dos eventos com a erupção pondo o campo de basalto no chão.
         'WorldEventPerformanceTests'
         # H4-6 Fúria Vulcânica: o ataque furioso com rastro e magma.
@@ -381,7 +405,7 @@ foreach ($Folder in 'Assets','Packages','ProjectSettings') {
     robocopy (Join-Path $Repo $Folder) (Join-Path $Projeto $Folder) /MIR /XJ /MT:8 /NFL /NDL /NJH /NJS /NP /XD _Recovery | Out-Null
     if ($LASTEXITCODE -ge 8) { $Vaga.Tranca.Dispose(); throw "Erro ao copiar $Folder" }
 }
-$Mode = if ($Grupo -in 'interface','hud','arte','nevoa','fogueira-telas','mascote-telas','oficios-telas','cena') { 'PlayMode' } else { 'EditMode' }
+$Mode = if ($Grupo -in 'interface','hud','arte','nevoa','fogueira-telas','mascote-telas','mapa-telas','oficios-telas','cidade-telas','moradores-telas','ficha-telas','cena') { 'PlayMode' } else { 'EditMode' }
 $PriorScene = $env:HEARTH_SCENE
 if ($Grupo -eq 'cena') {
     # Os roteiros vao junto na copia (ela so leva Assets, Packages e ProjectSettings).

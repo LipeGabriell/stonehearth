@@ -171,6 +171,8 @@ namespace Hearth.Village
         public int3 Cell;
         public double At;
         public TrackKind Kind;
+        /// <summary>EXTRA-4: um morador passou por perto e viu: vai para o mapa enquanto durar.</summary>
+        [MarshalAs(UnmanagedType.U1)] public bool Seen;
     }
 
     /// <summary>The tracks' entity: the day a villager last told of one.</summary>
@@ -353,6 +355,8 @@ namespace Hearth.Village
             public bool sighted;
             public List<GameSave.V3> points = new List<GameSave.V3>();
             public List<GameSave.V3> seen = new List<GameSave.V3>();
+            /// <summary>EXTRA-4: onde e quando os nossos viram a patrulha.</summary>
+            public MapSeen.Save spotted = new MapSeen.Save();
         }
 
         /// <summary>As patrulhas de todos os acampamentos.</summary>
@@ -384,6 +388,7 @@ namespace Hearth.Village
             dto.sighted = p.Sighted;
             foreach (OrcWaypoint w in em.GetBuffer<OrcWaypoint>(e)) dto.points.Add(new GameSave.V3(w.Cell));
             foreach (OrcWorkSeen w in em.GetBuffer<OrcWorkSeen>(e)) dto.seen.Add(new GameSave.V3(w.Cell));
+            dto.spotted = MapSeen.Capture(em, e);
             return dto;
         }
 
@@ -400,6 +405,7 @@ namespace Hearth.Village
             });
             if (dto.points != null) foreach (GameSave.V3 c in dto.points) em.GetBuffer<OrcWaypoint>(e).Add(new OrcWaypoint { Cell = c.I });
             if (dto.seen != null) foreach (GameSave.V3 c in dto.seen) em.GetBuffer<OrcWorkSeen>(e).Add(new OrcWorkSeen { Cell = c.I });
+            MapSeen.Restore(em, e, dto.spotted);
         }
     }
 

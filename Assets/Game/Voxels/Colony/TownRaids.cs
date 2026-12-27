@@ -181,6 +181,42 @@ namespace Hearth.Village
             }
         }
 
+        /// <summary>A vila a que um grupo de socorro vai (Null: o grupo vai atacar uma vila, ou não é socorro).</summary>
+        static Entity HelpedBy(EntityManager em, Entity group)
+        {
+            foreach (TravelMember m in em.GetBuffer<TravelMember>(group, true))
+            {
+                if (!em.Exists(m.Member) || !em.HasComponent<TownRescue>(m.Member)) continue;
+                TownRescue r = em.GetComponentData<TownRescue>(m.Member);
+                return r.Assault || !em.Exists(r.Town) || !em.HasComponent<Town>(r.Town) ? Entity.Null : r.Town;
+            }
+            return Entity.Null;
+        }
+
+        /// <summary>EXTRA-4: a relação que cai se este socorro for chamado de volta: a do socorro ignorado.</summary>
+        public static float IgnoredCost(EntityManager em, Entity group)
+        {
+            Entity town = HelpedBy(em, group);
+            return town == Entity.Null ? 0f : Diplomacy.Of(em, town).Alliance ? DiplomacyRules.HelpIgnoredAlly : DiplomacyRules.HelpIgnored;
+        }
+
+        /// <summary>EXTRA-4: o socorro foi chamado de volta: conta como ignorado, e no fim do ataque não conta outra vez.</summary>
+        internal static void CalledBack(EntityManager em, Entity group)
+        {
+            Entity town = HelpedBy(em, group);
+            float cost = IgnoredCost(em, group);
+            var members = new List<Entity>();
+            foreach (TravelMember m in em.GetBuffer<TravelMember>(group, true)) if (em.Exists(m.Member) && em.HasComponent<TownRescue>(m.Member)) members.Add(m.Member);
+            foreach (Entity v in members) em.RemoveComponent<TownRescue>(v);
+            if (town == Entity.Null) return;
+            Diplomacy.Change(em, town, -cost);
+            Entity raid = EntityOf(em, town);
+            if (raid == Entity.Null) return;
+            TownRaid r = em.GetComponentData<TownRaid>(raid);
+            r.HelpSent = false;
+            em.SetComponentData(raid, r);
+        }
+
         /// <summary>Os lutadores livres da vila (de pé, em casa, de ofício de luta) vão à vila vizinha em viagem.</summary>
         public static bool SendHelp(EntityManager em, Entity town, out string why)
         {

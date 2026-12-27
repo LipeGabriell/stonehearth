@@ -681,7 +681,7 @@ namespace Hearth.Village
             var going = new List<Entity>();
             foreach (Entity v in who) if (!em.HasComponent<OnJourney>(v) && !em.HasComponent<Captive>(v)) going.Add(v);
             going.Sort((a, b) => em.HasComponent<KnockedOut>(a).CompareTo(em.HasComponent<KnockedOut>(b))); // quem está de pé primeiro
-            if (going.Count > 0) Travel.Send(em, going, banner, TravelFaction.Village, "a vila", TravelErrand.None, out _, out _);
+            if (going.Count > 0 && Travel.Send(em, going, banner, TravelFaction.Village, "a vila", TravelErrand.None, out Entity back, out _)) Travel.ByGame(em, back, home: true);
         }
 
         /// <summary>

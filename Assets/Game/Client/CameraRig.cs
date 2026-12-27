@@ -68,6 +68,7 @@ namespace Hearth.Client
 
         public void JumpTo(Vector3 focus)
         {
+            Follow = null; // quem vai a um lugar para de seguir (senão a vista voltava para o seguido)
             Focus = _targetFocus = focus;
             _groundY = focus.y;
         }

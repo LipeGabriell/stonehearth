@@ -19,6 +19,8 @@ Ele aprovou as seis recomendações ("Pode seguir").
 | 5 | O que o Salão dos Sete dá, com as sete peças expostas juntas? | Humor +6 para todos, 300 pontos no nível da vila, viajantes duas vezes mais frequentes e lutadores que aprendem 25% mais rápido. Nada que feche a vila aos ataques. | Sim. |
 | 6 | Os nomes dos senhores podem ser estes? Ira: Gorrak. Inveja: Ishka. Soberba: Hadrak. Gula: Brumgar. Luxúria: Selith. Avareza: Tarkun. Preguiça: Dromo. | Sim. São nomes inventados, iguais em todo mundo. | Sim. |
 
+**Também em 26/12, dele:** o acampamento de frente fica mais longe da vila. Passa de uns 74 blocos do estandarte para uns 170, nunca menos de 150 (número dele), com os prazos e as patrulhas acertados para a caminhada maior. Entra com o lote 1.
+
 ---
 
 ## 2. Resumo

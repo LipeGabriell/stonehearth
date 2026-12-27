@@ -481,7 +481,8 @@ namespace Hearth.Village
         }
 
         /// <summary>O grupo acabou sem chegar (rota não achada, condutor caído): a carroça para onde está, com a carga.</summary>
-        void CartStops(Entity g)
+        /// <param name="setOff">Falso: chamada de volta antes de partir (EXTRA-4); a carroça ainda está onde carregou.</param>
+        void CartStops(Entity g, bool setOff)
         {
             EntityManager em = EntityManager;
             TravelCart tc = em.GetComponentData<TravelCart>(g);
@@ -493,7 +494,7 @@ namespace Hearth.Village
             em.SetComponentData(cart, c);
             UnyokeOx(cart);
             TravelGroup t = em.GetComponentData<TravelGroup>(g);
-            bool home = t.State == TravelState.Planning; // nem saiu
+            bool home = t.State == TravelState.Planning || !setOff; // nem saiu
             if (t.Errand == TravelErrand.Deliver && home)
             {
                 Carts.Unload(em, cart, c.Cell);

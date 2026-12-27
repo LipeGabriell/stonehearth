@@ -243,7 +243,7 @@ namespace Hearth.Voxels.Tests
         {
             using var a = new ArenaDeCombate("C11", Curto);
             EntityManager em = a.Em;
-            a.Luta<WildFaunaSystem>();
+            a.Luta<WildFaunaSystem>().HuntsOn = false; // a cena guarda a conta da mordida; a caça e as brigas entre feras (BASE-5, 3.14) têm os testes delas
             var o = new OuroDeCombate("C11-fauna", "matilha, urso, urso-gigante, javali, lobo de guarda e boi (D1, D2, D3, D5, D8, D14)", Curto);
             void Bicho(string nome, WildAnimalKind k, int3 pes, byte variante = FaunaVariant.Normal, bool guarda = false, byte apelido = 0)
             {

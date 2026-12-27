@@ -480,6 +480,14 @@ namespace Hearth.Village
         {
             if (!em.Exists(town) || !em.HasComponent<Town>(town)) return;
             Contracts.CartBack(em, town); // H3-3: a entrega do contrato que não chegou pode sair de novo
+            TownDiplomacy gift = Diplomacy.Of(em, town);
+            if (gift.GiftCount > 0)
+            {
+                // O presente que voltou não chegou: a próxima entrega é só uma entrega.
+                gift.GiftCount = 0;
+                gift.GiftItem = default;
+                Diplomacy.Set(em, town, gift);
+            }
             Town t = em.GetComponentData<Town>(town);
             t.OnRoad = false;
             t.RoadBlocked = false;
@@ -491,7 +499,7 @@ namespace Hearth.Village
         public const double BlockedPatience = CartRules.BlockedPatience;
 
         /// <summary>Chamar a carroça de volta: ela dá meia-volta de onde está; a carga volta ao estoque ao chegar.</summary>
-        public static bool RecallCart(EntityManager em, Entity town, bool gaveUp = false)
+        public static bool RecallCart(EntityManager em, Entity town)
         {
             Town t = em.GetComponentData<Town>(town);
             if (!t.OnRoad) return false;
@@ -499,9 +507,7 @@ namespace Hearth.Village
             {
                 Cart c = em.GetComponentData<Cart>(cart);
                 if (c.Owner != town || c.Group == Entity.Null) continue;
-                Travel.Recall(em, c.Group);
-                ColonyLog.Post(em, $"A carroça para {t.Name} foi chamada de volta.", MessageKind.Trade);
-                return true;
+                return Recalls.Order(em, c.Group);
             }
             return false;
         }
@@ -774,7 +780,7 @@ namespace Hearth.Village
                         if (Alchemy.NeighbourAsks(em, ref _random, out Item potion, out int doses)) { t.RequestItem = potion; t.RequestCount = doses; }
                         t.RequestReward = TownPaths.Reward(t.RequestItem, t.RequestCount, TownPaths.Has(em, TownPath.Commerce));
                         t.RequestUntil = now + WorldTime.DayLength * 2;
-                        ColonyLog.Post(em, $"{t.Name} pede {t.RequestCount} {ItemCatalog.Name(t.RequestItem).ToLowerInvariant()}.", MessageKind.Trade);
+                        ColonyLog.Post(em, $"{t.Name} pede {ItemCatalog.CountName(t.RequestItem, t.RequestCount)}.", MessageKind.Trade);
                     }
                     else if (t.RequestCount > 0 && t.DeliveryAt <= 0 && now > t.RequestUntil)
                     {

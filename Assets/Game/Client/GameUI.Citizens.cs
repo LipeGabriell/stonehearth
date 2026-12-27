@@ -10,65 +10,93 @@ using UnityEngine.UIElements;
 namespace Hearth.Client
 {
     /// <summary>
-    /// The villagers' window, in two tabs. Lista: a search, the list flat or by trade, and one row
-    /// each (portrait, name and trait, trade and level, what they do now as a tag, the mood as a
-    /// tag, the sheet and the map at the end). Trabalhos: the work each one takes as a grid to
-    /// tick (carrying, building, digging, their trade's own), a switch per column for the whole
-    /// village, the cells a trade does not allow locked, and how many take each.
+    /// A janela Moradores (interface lote 4; pranchas moradores-lista, moradores-doentes,
+    /// moradores-familias e moradores-trabalhos). Lista: busca, filtros com a contagem (doentes, sem cama,
+    /// sem ofício, milícia, e o lugar quando há mais de um), por nome ou por família, em páginas do tamanho
+    /// da janela. Trabalhos: o que cada um aceita, para marcar, com a linha que suspende para todos.
     /// </summary>
     public partial class GameUI
     {
         // The list's order lives here, not in the window: it is rebuilt every few refreshes.
         CitizenSortKey _citizenSort = CitizenSortKey.Name;
         bool _citizenDescending;
-        bool _citizenGroup;
         string _citizenSearch = "";
         bool _typingCitizens;
-        float _citizenTableX;
+        /// <summary>A página da lista, das famílias e dos trabalhos (volta à primeira quando a escolha muda).</summary>
+        int _citizenPage, _familyPage, _jobsPage;
+
+        enum CitizenView { Name, Trade, Family }
+        CitizenView _citizenView;
+        enum CitizenFilter { All, Ill, NoBed, NoTrade, Militia }
+        CitizenFilter _citizenFilter;
+        /// <summary>Só quem mora neste lugar (Null: todos).</summary>
+        Entity _citizenPlace;
 
         void SortCitizensBy(CitizenSortKey key)
         {
             if (_citizenSort == key) _citizenDescending = !_citizenDescending;
             else { _citizenSort = key; _citizenDescending = false; }
+            _citizenPage = 0;
             RenderWindow();
         }
 
         void CitizensWindow()
         {
             if (_windowTab != "Trabalhos") _windowTab = "Lista";
-            Tabs(new[] { "Lista", "Trabalhos" });
+            _windowTitle.text = "Moradores · " + VillageName.Of(Em);
             if (_windowTab == "Trabalhos") JobsMatrix();
             else CitizenList();
         }
 
+        // ------------------------------------------------------------------ quem
+
         /// <summary>The villagers (traders left out), in the list's order.</summary>
-        List<CitizenRow> CitizenRows(EntityManager em, bool filtered)
+        List<CitizenRow> CitizenRows(EntityManager em)
         {
             using var q = em.CreateEntityQuery(typeof(Villager), typeof(VillagerStatus));
             using var all = q.ToEntityArray(Allocator.Temp);
             var rows = new List<CitizenRow>();
-            string find = (_citizenSearch ?? "").Trim();
             foreach (Entity v in all)
             {
                 Villager villager = em.GetComponentData<Villager>(v);
                 if (villager.IsTrader) continue;
-                string name = villager.Name.ToString();
-                if (filtered && find.Length > 0 && name.IndexOf(find, System.StringComparison.CurrentCultureIgnoreCase) < 0
-                    && Professions.Name(villager.Profession).IndexOf(find, System.StringComparison.CurrentCultureIgnoreCase) < 0) continue;
                 VillagerStatus status = em.GetComponentData<VillagerStatus>(v);
+                VillagerNeeds needs = em.GetComponentData<VillagerNeeds>(v);
                 rows.Add(new CitizenRow
                 {
-                    Entity = v, Name = name, Profession = villager.Profession, Experience = villager.Experience,
-                    Status = status.Text.ToString(), Stuck = status.IsProblem, Mood = em.GetComponentData<VillagerNeeds>(v).Mood,
-                    Health = em.GetComponentData<VillagerNeeds>(v).Health,
+                    Entity = v, Name = Lives.FullName(em, v), Profession = villager.Profession, Experience = villager.Experience,
+                    Status = status.Text.ToString(), Stuck = status.IsProblem, Mood = needs.Mood, Health = needs.Health,
                 });
             }
-            if (_citizenGroup)
-                rows.Sort((a, b) => a.Profession != b.Profession
-                    ? ((int)a.Profession).CompareTo((int)b.Profession)
-                    : CitizenSort.Compare(a, b, _citizenSort, _citizenDescending));
+            if (_citizenView == CitizenView.Trade)
+                rows.Sort((a, b) => a.Profession != b.Profession ? ((int)a.Profession).CompareTo((int)b.Profession) : CitizenSort.Compare(a, b, _citizenSort, _citizenDescending));
             else CitizenSort.Sort(rows, _citizenSort, _citizenDescending);
             return rows;
+        }
+
+        /// <summary>Quem tem cama (Villager.Id).</summary>
+        static HashSet<int> WithBed(EntityManager em)
+        {
+            var ids = new HashSet<int>();
+            using var q = em.CreateEntityQuery(typeof(BedOwner));
+            using var beds = q.ToComponentDataArray<BedOwner>(Allocator.Temp);
+            foreach (BedOwner b in beds) if (b.OwnerId != 0) ids.Add(b.OwnerId);
+            return ids;
+        }
+
+        static bool Fits(EntityManager em, in CitizenRow r, CitizenFilter filter, HashSet<int> bedded) => filter switch
+        {
+            CitizenFilter.Ill => em.HasComponent<Illness>(r.Entity),
+            CitizenFilter.NoBed => !bedded.Contains(em.GetComponentData<Villager>(r.Entity).Id),
+            CitizenFilter.NoTrade => r.Profession == Profession.Worker && !em.HasComponent<Child>(r.Entity),
+            CitizenFilter.Militia => Militia.Member(em, r.Entity),
+            _ => true,
+        };
+
+        static bool Found(in CitizenRow r, string find)
+        {
+            bool Has(string text) => PtBr.CompareInfo.IndexOf(text, find, System.Globalization.CompareOptions.IgnoreCase | System.Globalization.CompareOptions.IgnoreNonSpace) >= 0;
+            return find.Length == 0 || Has(r.Name) || Has(Professions.Name(r.Profession));
         }
 
         /// <summary>A search box: a magnifier, the typed text, a grey hint while empty.</summary>
@@ -96,267 +124,520 @@ namespace Hearth.Client
             return box;
         }
 
-        // ------------------------------------------------------------------ Lista
+        // ------------------------------------------------------------------ o alto da janela
 
-        const float ColFace = 40f, ColName = 170f, ColTrade = 160f, ColNeeds = 100f, ColStats = 98f, ColMood = 100f, ColActions = 122f;
+        /// <summary>Lista e Trabalhos à esquerda, o que é de cada uma à direita.</summary>
+        VisualElement CitizenHead()
+        {
+            var bar = Cozy.Row(0);
+            bar.style.marginBottom = 9;
+            VisualElement list = Cozy.Filtro("Lista", _windowTab == "Lista", () => { _windowTab = "Lista"; RenderWindow(); }, tamanho: 16f);
+            list.name = "moradores-aba-lista";
+            bar.Add(list);
+            VisualElement jobs = Cozy.Filtro("Trabalhos", _windowTab == "Trabalhos", () => { _windowTab = "Trabalhos"; RenderWindow(); }, tamanho: 16f);
+            jobs.name = "moradores-aba-trabalhos";
+            bar.Add(jobs);
+            bar.Add(Cozy.Grow());
+            Add(bar);
+            return bar;
+        }
+
+        /// <summary>O pé das listas: quais estão à vista e as setas de página.</summary>
+        VisualElement Pager(int first, int shown, int total, string many, int page, int pages, System.Action<int> go)
+        {
+            var foot = Cozy.Row(0);
+            foot.name = "moradores-pe";
+            foot.style.marginTop = 8;
+            foot.style.marginBottom = 0;
+            foot.style.height = 28;
+            foot.Add(Cozy.Txt(total == 0 ? "" : shown == total ? $"{total} {many}" : $"{first + 1} a {first + shown} de {total} {many}", 15f, Cozy.CremeSuave));
+            foot.Add(Cozy.Grow());
+            if (pages > 1)
+            {
+                Button back = Cozy.BotaoGuia("", () => { go(page - 1); RenderWindow(); }, antes: Cozy.Sinal.Esquerda, altura: 28f, ligado: page > 0);
+                back.name = "pagina-anterior";
+                foot.Add(back);
+                Label at = Cozy.Txt($"{page + 1} / {pages}", 15f);
+                at.name = "pagina";
+                at.style.minWidth = 62;
+                at.style.unityTextAlign = TextAnchor.MiddleCenter;
+                foot.Add(at);
+                Button next = Cozy.BotaoGuia("", () => { go(page + 1); RenderWindow(); }, antes: Cozy.Sinal.Direita, altura: 28f, ligado: page < pages - 1);
+                next.name = "pagina-seguinte";
+                foot.Add(next);
+            }
+            return foot;
+        }
+
+        /// <summary>A altura do corpo sem abas de janela, menos o que já foi tomado.</summary>
+        float CitizenHeight(float taken) => TownHeight(taken - 56f);
+
+        static int Pages(int total, int perPage) => Mathf.Max(1, (total + perPage - 1) / perPage);
+
+        // ------------------------------------------------------------------ Lista
 
         void CitizenList()
         {
             EntityManager em = Em;
-            List<CitizenRow> rows = CitizenRows(em, filtered: true);
-
-            var bar = Cozy.Row(0);
-            bar.style.marginBottom = 10;
-            TypeBox search = SearchBox(_citizenSearch, "Buscar nome ou ofício", 240f, typed => { _citizenSearch = typed; _typingCitizens = true; RenderWindow(); });
+            VisualElement bar = CitizenHead();
+            TypeBox search = SearchBox(_citizenSearch, "Buscar morador", 220f, typed => { _citizenSearch = typed; _citizenPage = _familyPage = 0; _typingCitizens = true; RenderWindow(); }, 36f);
+            search.name = "moradores-busca";
+            search.style.backgroundColor = Cozy.PocoFundo;
+            search.style.marginRight = 6;
             if (_typingCitizens) { _typingCitizens = false; search.schedule.Execute(() => search.Type()); }
-            search.style.marginRight = 10;
             bar.Add(search);
-            bar.Add(Cozy.Seg(new[] { "Todos juntos", "Por ofício" }, _citizenGroup ? 1 : 0, i => { _citizenGroup = i == 1; RenderWindow(); }, small: true));
-            bar.Add(Cozy.Grow());
-            int everyone = CitizenRows(em, filtered: false).Count;
-            string count = rows.Count == everyone ? $"{everyone} {(everyone == 1 ? "morador" : "moradores")}" : $"{rows.Count} de {everyone} moradores";
-            bar.Add(Cozy.Chip(count, Cozy.ChipKind.Plain, "icons/people"));
-            Add(bar);
-
-            VisualElement inset = Cozy.Inset();
-            var head = Cozy.Row(0);
-            head.style.marginBottom = 0;
-            head.style.height = 36;
-            head.style.backgroundColor = Cozy.Moldura;
-            head.style.paddingLeft = head.style.paddingRight = 12;
-            head.style.borderBottomWidth = 2;
-            head.style.borderBottomColor = Cozy.Moldura;
-            head.Add(Cell(Cozy.Space(1), ColFace));
-            foreach ((string label, float width, CitizenSortKey key) in new[]
+            foreach ((CitizenView view, string label) in new[] { (CitizenView.Name, "Por nome"), (CitizenView.Trade, "Por ofício"), (CitizenView.Family, "Por família") })
             {
-                ("Nome", ColName, CitizenSortKey.Name), ("Ofício", ColTrade, CitizenSortKey.Profession),
-                ("Vida · fome · sono", ColNeeds, CitizenSortKey.Health), ("Mente Corpo Esp.", ColStats, CitizenSortKey.Name),
-                ("Atividade", -1f, CitizenSortKey.Status), ("Ânimo", ColMood, CitizenSortKey.Mood),
-            })
-            {
-                if (width == ColStats || width == ColNeeds)
-                {
-                    // Icons for the attributes and the needs (names in the tooltips), lined up over their columns.
-                    var icons = Cozy.Row(0);
-                    (string icon, string tip)[] marks = width == ColStats
-                        ? new[] { ("icons/book", "Mente"), ("items/hammer", "Corpo"), ("uiicons/estrela", "Espírito") }
-                        : new[] { ("icons/heart", "Vida"), ("icons/apple", "Fome"), ("uiicons/vela", "Sono") };
-                    foreach ((string icon, string tip) in marks)
-                    {
-                        var slot = new VisualElement();
-                        slot.style.width = 32;
-                        slot.style.alignItems = Align.Center;
-                        VisualElement i = Cozy.Icon(icon, Cozy.CremeSuave, 15f);
-                        i.style.marginRight = 0;
-                        slot.Add(i);
-                        slot.tooltip = tip;
-                        icons.Add(slot);
-                    }
-                    if (width == ColNeeds)
-                    {
-                        CitizenSortKey needsKey = key;
-                        icons.RegisterCallback<ClickEvent>(_ => { Sounds.Ui("click", 0.3f); SortCitizensBy(needsKey); });
-                    }
-                    head.Add(Cell(icons, width));
-                    continue;
-                }
-                CitizenSortKey k = key;
-                bool on = _citizenSort == k;
-                Label l = Cozy.Txt(label + (on ? (_citizenDescending ? " ▼" : " ▲") : ""), 12f, on ? Cozy.Mel : Cozy.CremeSuave);
-                l.RegisterCallback<ClickEvent>(_ => { Sounds.Ui("click", 0.3f); SortCitizensBy(k); });
-                l.tooltip = "Ordenar por " + label.ToLowerInvariant();
-                head.Add(Cell(l, width));
+                CitizenView one = view;
+                VisualElement f = Cozy.Filtro(label, _citizenView == view, () => { _citizenView = one; _citizenPage = _familyPage = 0; RenderWindow(); }, familia: Cozy.Familia.Moradores);
+                f.name = "moradores-por-" + view;
+                bar.Add(f);
             }
-            VisualElement actionsHead = Cell(Cozy.Txt("Ações", 12f, Cozy.CremeSuave), ColActions, centre: true);
-            actionsHead.style.marginRight = 0;
-            head.Add(actionsHead);
-            inset.Add(head);
+            bar[bar.childCount - 1].style.marginRight = 0;
 
+            List<CitizenRow> everyone = CitizenRows(em);
+            HashSet<int> bedded = WithBed(em);
+            List<Entity> places = TownPlaces(em);
+            if (_citizenPlace != Entity.Null && !places.Contains(_citizenPlace)) _citizenPlace = Entity.Null;
+            string find = (_citizenSearch ?? "").Trim();
+            everyone.RemoveAll(r => !Found(r, find) || _citizenPlace != Entity.Null && Settlements.HomeOf(em, r.Entity) != _citizenPlace);
+
+            var filters = Cozy.Row(0);
+            filters.name = "moradores-filtros";
+            filters.style.marginBottom = 9;
+            foreach ((CitizenFilter filter, string label) in new[] { (CitizenFilter.All, "Todos"), (CitizenFilter.Ill, "Doentes"), (CitizenFilter.NoBed, "Sem cama"), (CitizenFilter.NoTrade, "Sem ofício"), (CitizenFilter.Militia, "Milícia") })
+            {
+                CitizenFilter one = filter;
+                int n = 0;
+                foreach (CitizenRow r in everyone) if (Fits(em, r, filter, bedded)) n++;
+                VisualElement f = Cozy.Filtro(label, _citizenFilter == filter, () => { _citizenFilter = one; _citizenPage = _familyPage = 0; RenderWindow(); }, n, Cozy.Familia.Moradores);
+                f.name = "moradores-filtro-" + filter;
+                filters.Add(f);
+            }
+            if (places.Count > 1)
+            {
+                filters.Add(Cozy.Grow());
+                Button where = Cozy.BotaoGuia(_citizenPlace == Entity.Null ? "Todos os lugares" : Settlements.Name(em, _citizenPlace), () =>
+                {
+                    int at = _citizenPlace == Entity.Null ? 0 : places.IndexOf(_citizenPlace) + 1;
+                    _citizenPlace = at < places.Count ? places[at] : Entity.Null;
+                    _citizenPage = _familyPage = 0;
+                    RenderWindow();
+                }, antes: Cozy.Sinal.Direita, altura: 36f, tamanho: 15f);
+                where.name = "moradores-lugar";
+                where.tooltip = "Mostrar só quem mora em cada lugar";
+                filters.Add(where);
+            }
+            Add(filters);
+
+            everyone.RemoveAll(r => !Fits(em, r, _citizenFilter, bedded));
+            if (_citizenView == CitizenView.Family) { FamilyGrid(em, everyone, bedded); return; }
+            bool ill = _citizenFilter == CitizenFilter.Ill;
+            float height = CitizenHeight(45f + 45f + 36f + 28f + 33f + (ill ? 66f : 0f));
+            int per = Mathf.Max(3, Mathf.FloorToInt(height / RowHeight));
+            int pages = Pages(everyone.Count, per);
+            _citizenPage = Mathf.Clamp(_citizenPage, 0, pages - 1);
+
+            VisualElement card = Cozy.Cartao(13f);
+            card.name = "moradores-tabela";
+            card.Add(CitizenHeader(ill));
             double now = em.GetComponentData<WorldTime>(Colony.Ensure(em)).Seconds;
-            for (int r = 0; r < rows.Count; r++)
+            int first = _citizenPage * per, shown = 0;
+            for (int i = first; i < everyone.Count && shown < per; i++, shown++)
+                card.Add(ill ? IllRow(em, everyone[i].Entity, now, i % 2 == 0) : CitizenRowView(em, everyone[i].Entity, now, i % 2 == 0));
+            if (everyone.Count == 0)
             {
-                if (_citizenGroup && (r == 0 || rows[r - 1].Profession != rows[r].Profession))
-                {
-                    Profession p = rows[r].Profession;
-                    int groupCount = 0;
-                    foreach (CitizenRow other in rows) if (other.Profession == p) groupCount++;
-                    var group = Cozy.Row(0);
-                    group.style.marginBottom = 0;
-                    group.style.height = 30;
-                    group.style.paddingLeft = 12;
-                    group.style.backgroundColor = Cozy.Moldura;
-                    VisualElement icon = Cozy.ProfessionIcon(p, 18f);
-                    icon.style.marginRight = 8;
-                    group.Add(icon);
-                    group.Add(Cozy.Heading($"{Professions.Name(p)} · {groupCount}", 15f));
-                    inset.Add(group);
-                }
-                inset.Add(CitizenRowView(em, rows[r].Entity, r == 0 || _citizenGroup && rows[r - 1].Profession != rows[r].Profession, now));
+                Label none = Cozy.Txt(ill && find.Length == 0 ? "Ninguém doente." : "Ninguém encontrado.", 16f, Cozy.CremeSuave);
+                none.name = "moradores-vazio";
+                none.style.marginTop = none.style.marginBottom = 12;
+                card.Add(none);
             }
-            if (rows.Count == 0)
-            {
-                var empty = Cozy.ListRow(true);
-                empty.Add(Cozy.Txt("Nenhum morador encontrado.", 13f, Cozy.CremeSuave));
-                inset.Add(empty);
-            }
-            const float minCitizenWidth = ColFace + ColName + ColTrade + ColNeeds + ColStats + ColMood + ColActions + 215f;
-            float lastX = _citizenTableX;
-            var scroll = new ScrollView(ScrollViewMode.Horizontal);
-            scroll.verticalScrollerVisibility = ScrollerVisibility.Hidden;
-            Cozy.StyleScroll(scroll);
-            scroll.style.alignSelf = Align.Stretch;
-            scroll.contentContainer.style.minWidth = Length.Percent(100);
-            inset.style.minWidth = minCitizenWidth;
-            inset.style.flexGrow = 1;
-            scroll.Add(inset);
-            scroll.horizontalScroller.valueChanged += value => _citizenTableX = value;
-            scroll.schedule.Execute(() => scroll.horizontalScroller.value = lastX);
-            Add(scroll);
+            Add(card);
+            if (ill) Add(InfirmaryBand(em));
+            Add(Pager(first, shown, everyone.Count, everyone.Count == 1 ? "morador" : "moradores", _citizenPage, pages, p => _citizenPage = p));
         }
 
-        /// <summary>A fixed-width cell of a table row (a negative width takes what is left).</summary>
-        static VisualElement Cell(VisualElement content, float width, bool centre = false)
+        const float RowHeight = 47f;
+        // Nome, ofício (ou estado), agora (ou tratamento), vida/fome/sono, ânimo, botões.
+        static readonly float[] CitizenColumns = { 2.35f, 1.55f, 2.3f, 0f, 1f, 0f };
+        const float NeedsWidth = 112f, ActionsWidth = 126f;
+
+        static VisualElement TableRow(bool odd, float height = RowHeight)
+        {
+            var row = Cozy.Row(0);
+            row.style.marginBottom = 0;
+            row.style.height = height;
+            row.style.flexShrink = 0;
+            row.style.paddingLeft = row.style.paddingRight = 8;
+            row.style.borderBottomWidth = 1;
+            row.style.borderBottomColor = Cozy.Hex(0x654A36);
+            if (odd) row.style.backgroundColor = Cozy.ZebraFundo;
+            return row;
+        }
+
+        static VisualElement Column(VisualElement row, float share, float width, VisualElement content)
         {
             var cell = new VisualElement();
             cell.style.flexDirection = FlexDirection.Row;
             cell.style.alignItems = Align.Center;
-            if (centre) cell.style.justifyContent = Justify.Center;
-            if (width > 0f) { cell.style.width = width; cell.style.flexShrink = 0; }
-            else { cell.style.flexGrow = 1; cell.style.flexShrink = 1; cell.style.minWidth = 0; }
             cell.style.marginRight = 10;
-            cell.Add(content);
+            if (share > 0f) { cell.style.flexGrow = share; cell.style.flexShrink = 1; cell.style.flexBasis = 0; cell.style.minWidth = 0; }
+            else { cell.style.width = width; cell.style.flexShrink = 0; }
+            if (content != null) cell.Add(content);
+            row.Add(cell);
             return cell;
         }
 
-        /// <summary>What a villager is doing now as a tag: a danger to their life in alarm red
-        /// with the hours left, a standstill in telha, the rest plain.</summary>
-        static VisualElement StatusChip(EntityManager em, Entity v, double now)
+        VisualElement CitizenHeader(bool ill)
         {
-            const double Hour = WorldTime.DayLength / 24.0;
-            if (em.HasComponent<KnockedOut>(v))
+            var row = TableRow(false, 32f);
+            row.style.backgroundColor = Cozy.ListaCabecalho;
+            void Title(string label, int column, CitizenSortKey? key)
             {
-                int hours = Mathf.Max(0, Mathf.CeilToInt((float)((em.GetComponentData<KnockedOut>(v).DiesAt - now) / Hour)));
-                VisualElement chip = Cozy.Chip($"Ferido · {hours} h", Cozy.ChipKind.Alarm);
-                chip.tooltip = "Precisa ser socorrido antes que o prazo acabe.";
-                return chip;
+                var one = Cozy.Row(0);
+                one.style.marginBottom = 0;
+                bool on = key.HasValue && _citizenSort == key.Value;
+                one.Add(Cozy.Txt(label, 15f, on ? Cozy.Mel : Cozy.Hex(0xEECA92)));
+                if (on)
+                {
+                    VisualElement arrow = Cozy.Simbolo(_citizenDescending ? Cozy.Sinal.Baixo : Cozy.Sinal.Cima, Cozy.Mel, 8f);
+                    arrow.style.marginLeft = 7;
+                    one.Add(arrow);
+                }
+                if (key.HasValue)
+                {
+                    CitizenSortKey k = key.Value;
+                    one.name = "ordenar-" + k;
+                    one.tooltip = "Ordenar por " + label.ToLowerInvariant();
+                    one.pickingMode = PickingMode.Position;
+                    one.RegisterCallback<ClickEvent>(_ => { Sounds.Ui("click", 0.3f); SortCitizensBy(k); });
+                }
+                Column(row, CitizenColumns[column], column == 3 ? NeedsWidth : ActionsWidth, one);
             }
-            if (em.HasComponent<Captive>(v))
+            Title("Nome", 0, CitizenSortKey.Name);
+            Title(ill ? "Estado" : "Ofício", 1, ill ? (CitizenSortKey?)null : CitizenSortKey.Profession);
+            Title(ill ? "Tratamento" : "Agora", 2, ill ? (CitizenSortKey?)null : CitizenSortKey.Status);
+            var icons = Cozy.Row(0);
+            icons.name = "ordenar-" + CitizenSortKey.Health;
+            icons.style.marginBottom = 0;
+            foreach ((string icon, string tip) in new[] { ("icons/heart", "Vida"), ("icons/apple", "Fome"), ("icons/lua", "Sono") })
             {
-                int hours = Mathf.Max(0, Mathf.CeilToInt((float)((em.GetComponentData<Captive>(v).KillAt - now) / Hour)));
-                VisualElement chip = Cozy.Chip($"Capturado · {hours} h", Cozy.ChipKind.Alarm);
-                chip.tooltip = "Pague o resgate ou envie lutadores em Defesa.";
-                return chip;
+                var slot = new VisualElement();
+                slot.style.width = 36;
+                slot.style.alignItems = Align.Center;
+                slot.Add(Cozy.Icon(icon, Cozy.Telha, 18f));
+                slot.tooltip = tip;
+                icons.Add(slot);
             }
-            VillagerStatus status = em.GetComponentData<VillagerStatus>(v);
-            VisualElement tag = Cozy.Chip(status.Text.ToString(), status.IsProblem ? Cozy.ChipKind.Bad : Cozy.ChipKind.Plain);
-            if (status.IsProblem) tag.tooltip = Capital(IdleReasons.Name(status.Shown));
-            return tag;
+            icons.pickingMode = PickingMode.Position;
+            icons.RegisterCallback<ClickEvent>(_ => { Sounds.Ui("click", 0.3f); SortCitizensBy(CitizenSortKey.Health); });
+            Column(row, 0f, NeedsWidth, icons);
+            Title("Ânimo", 4, CitizenSortKey.Mood);
+            Column(row, 0f, ActionsWidth, null).style.marginRight = 0;
+            return row;
         }
 
-        static Cozy.ChipKind MoodKind(MoodLevel level) =>
-            level >= MoodLevel.Happy ? Cozy.ChipKind.Good : level == MoodLevel.Content ? Cozy.ChipKind.Info : Cozy.ChipKind.Bad;
-
-        VisualElement CitizenRowView(EntityManager em, Entity v, bool first, double now)
+        /// <summary>O rosto e o nome: um clique leva a câmera até a pessoa.</summary>
+        VisualElement CitizenName(EntityManager em, Entity v, in Villager villager)
         {
-            Villager villager = em.GetComponentData<Villager>(v);
             Entity who = v;
-            VisualElement row = Cozy.ListRow(first, 48f);
-            row.style.position = Position.Relative;
-            if (v == ColonyRenderSystem.Selected) Cozy.Brackets(row, 12f, 3f);
-
-            VisualElement face = Portraits.Element(villager.VisualLook, villager.Profession, 36f);
-            face.RegisterCallback<ClickEvent>(e =>
+            var name = Cozy.Row(0);
+            name.style.marginBottom = 0;
+            name.style.flexShrink = 1;
+            name.style.minWidth = 0;
+            VisualElement face = Portraits.Element(villager.VisualLook, villager.Profession, 38f);
+            face.style.marginRight = 11;
+            name.Add(face);
+            Label n = Cozy.Curto(Cozy.Txt(Lives.FullName(em, v), 16f, v == ColonyRenderSystem.Selected ? Cozy.Mel : Cozy.Creme));
+            name.Add(n);
+            VillagerStats stats = villager.Stats;
+            name.tooltip = $"{Traits.Name(villager.Trait)}: {Traits.Description(villager.Trait)}.\nMente {stats.Mind} · Corpo {stats.Body} · Espírito {stats.Spirit} · aptidão no ofício {Mathf.RoundToInt(stats.Aptitude(villager.Profession))}";
+            name.pickingMode = PickingMode.Position;
+            name.RegisterCallback<ClickEvent>(e =>
             {
                 Focus(who);
                 if (e.clickCount >= 2 && _followed != who) ToggleFollow(who);
             });
-            face.tooltip = "Clique duas vezes para seguir.";
-            row.Add(Cell(face, ColFace));
+            return name;
+        }
 
-            var name = Cozy.Column();
-            Label n = Cozy.Txt(Lives.FullName(em, v), 14f);
-            name.Add(n);
-            Label trait = Cozy.Txt(Traits.Name(villager.Trait), 12f, Cozy.CremeSuave);
-            trait.tooltip = Capital(Traits.Description(villager.Trait)) + ".";
-            trait.style.marginTop = 1;
-            name.Add(trait);
-            name.RegisterCallback<ClickEvent>(_ => Focus(who));
-            row.Add(Cell(name, ColName));
+        static VisualElement TwoLines(string top, string under, Color? topColour = null)
+        {
+            var text = Cozy.Column();
+            text.style.flexShrink = 1;
+            text.style.minWidth = 0;
+            text.Add(Cozy.Curto(Cozy.Txt(top, 16f, topColour ?? Cozy.Creme)));
+            if (!string.IsNullOrEmpty(under)) text.Add(Cozy.Curto(Cozy.Txt(under, 13f, Cozy.CremeSuave)));
+            return text;
+        }
 
-            var trade = Cozy.Row(0);
-            trade.style.marginBottom = 0;
-            VisualElement icon = Cozy.ProfessionIcon(villager.Profession, 18f);
-            trade.Add(icon);
-            var tradeText = Cozy.Column();
-            tradeText.Add(Cozy.Txt(Professions.Name(villager.Profession), 13f));
-            tradeText.Add(Cozy.Txt(Professions.LevelName(villager.Experience), 12f, Cozy.CremeSuave));
-            if (villager.Profession != Profession.Worker)
-            {
-                // The way to the next level.
-                int xp = villager.Experience;
-                float toNext = xp >= 600 ? 1f : xp >= 200 ? (xp - 200) / 400f : xp / 200f;
-                VisualElement bar = Cozy.Meter(toNext, Cozy.Mel, 4f, 90f);
-                bar.tooltip = TradeLevels.Next(xp) == 0 ? $"{xp} de experiência: {Professions.LevelName(xp)}" : $"{xp} de experiência; {TradeLevels.Next(xp) - xp} para {TradeLevels.Name(Professions.Level(xp) + 1)}";
-                tradeText.Add(bar);
-            }
-            trade.Add(tradeText);
-            row.Add(Cell(trade, ColTrade));
+        /// <summary>O que a pessoa faz agora: um perigo de vida e um impedimento em terracota, com as horas que restam.</summary>
+        static (string Text, string Tip, bool Bad) Doing(EntityManager em, Entity v, double now)
+        {
+            const double Hour = WorldTime.DayLength / 24.0;
+            if (em.HasComponent<KnockedOut>(v))
+                return ($"Ferido, {Mathf.Max(0, Mathf.CeilToInt((float)((em.GetComponentData<KnockedOut>(v).DiesAt - now) / Hour)))} h para o socorro", "Precisa ser socorrido antes que o prazo acabe.", true);
+            if (em.HasComponent<Captive>(v))
+                return ($"Com os orcs, {Mathf.Max(0, Mathf.CeilToInt((float)((em.GetComponentData<Captive>(v).KillAt - now) / Hour)))} h", "Pague o resgate ou envie lutadores em Defesa.", true);
+            if (em.HasComponent<Child>(v)) return ("Criança, " + Mathf.FloorToInt(em.GetComponentData<Child>(v).AgeDays) + " dias", null, false);
+            if (em.HasComponent<Away>(v)) return ("Em expedição", null, false);
+            if (em.HasComponent<OnJourney>(v)) return (Capital(Travel.Status(em, v)), null, false);
+            VillagerStatus status = em.GetComponentData<VillagerStatus>(v);
+            string text = status.Text.ToString();
+            return (text.Length > 0 ? Capital(text) : "Sem tarefa", status.IsProblem ? Capital(IdleReasons.Name(status.Shown)) : null, status.IsProblem);
+        }
 
-            // Health, food and rest: three short bars side by side, under their icons (the weakest in telha).
+        static Color MoodText(MoodLevel level) => level >= MoodLevel.Content ? Cozy.Ganho : Cozy.Falta;
+
+        VisualElement CitizenRowView(EntityManager em, Entity v, double now, bool odd)
+        {
+            Villager villager = em.GetComponentData<Villager>(v);
             VillagerNeeds needs = em.GetComponentData<VillagerNeeds>(v);
+            Entity who = v;
+            VisualElement row = TableRow(odd);
+            row.name = "morador-" + villager.Id;
+            Column(row, CitizenColumns[0], 0f, CitizenName(em, v, villager));
+            bool child = em.HasComponent<Child>(v);
+            VisualElement trade = child ? TwoLines("Criança", null) : TwoLines(Professions.Name(villager.Profession), villager.Retired ? "Aposentadoria" : villager.Profession == Profession.Worker ? null : Capital(Professions.LevelName(villager.Experience)));
+            int xp = villager.Experience;
+            trade.tooltip = child ? null : TradeLevels.Next(xp) == 0 ? $"{xp} de experiência" : $"{xp} de experiência; {TradeLevels.Next(xp) - xp} para {TradeLevels.Name(Professions.Level(xp) + 1)}";
+            trade.pickingMode = PickingMode.Position;
+            Column(row, CitizenColumns[1], 0f, trade);
+            (string doing, string why, bool bad) = Doing(em, v, now);
+            Label status = Cozy.Curto(Cozy.Txt(doing, 16f, bad ? Cozy.Falta : Cozy.Creme));
+            status.tooltip = why ?? doing;
+            status.pickingMode = PickingMode.Position;
+            Column(row, CitizenColumns[2], 0f, status);
+            // Vida, fome e sono: três barras curtas (a que está baixa em terracota).
             var meters = Cozy.Row(0);
-            foreach ((float value, Color color, string what) in new[] { (needs.Health, Cozy.Broto, "vida"), (needs.Food, Cozy.Mel, "fome"), (needs.Energy, Cozy.Ceu, "sono") })
+            meters.style.marginBottom = 0;
+            foreach ((float value, Color color, string what) in new[] { (needs.Health, Cozy.Hex(0xA8CF6C), "Vida"), (needs.Food, Cozy.MedidaMel, "Fome"), (needs.Energy, Cozy.Ceu, "Sono") })
             {
-                var slot = new VisualElement();
-                slot.style.width = 32;
-                slot.style.alignItems = Align.Center;
-                VisualElement m = Cozy.Meter(value, value < 0.25f ? Cozy.Telha : color, 6f, 26f);
-                m.tooltip = $"{Capital(what)}: {Mathf.RoundToInt(value * 100f)}%";
-                slot.Add(m);
-                meters.Add(slot);
+                VisualElement m = Cozy.Medida(value, value < 0.25f ? Cozy.Falta : color, 8f);
+                m.style.width = 28;
+                m.style.marginLeft = m.style.marginRight = 4;
+                m.tooltip = $"{what}: {Mathf.RoundToInt(value * 100f)}%";
+                m.pickingMode = PickingMode.Position;
+                meters.Add(m);
             }
-            row.Add(Cell(meters, ColNeeds));
-
-            // The three main attributes (the rest is on the sheet), each under its icon.
-            VillagerStats stats = villager.Stats;
-            var main = Cozy.Row(0);
-            foreach (int value in new[] { stats.Mind, stats.Body, stats.Spirit })
-            {
-                Label l = Cozy.Txt(value.ToString(), 13f);
-                l.style.width = 32;
-                l.style.unityTextAlign = TextAnchor.MiddleCenter;
-                main.Add(l);
-            }
-            main.tooltip = $"Mente {stats.Mind} · Corpo {stats.Body} · Espírito {stats.Spirit}. Aptidão no ofício atual: {Mathf.RoundToInt(stats.Aptitude(villager.Profession))}.";
-            row.Add(Cell(main, ColStats));
-
-            row.Add(Cell(StatusChip(em, v, now), -1f));
-
-            float mood = em.GetComponentData<VillagerNeeds>(v).Mood;
-            MoodLevel level = MoodLevels.Of(mood);
-            VisualElement moodChip = Cozy.Chip(MoodLevels.Name(level), MoodKind(level));
-            moodChip.tooltip = $"Ânimo {Mathf.RoundToInt(mood * 100f)}%";
-            row.Add(Cell(moodChip, ColMood));
-
+            Column(row, 0f, NeedsWidth, meters);
+            MoodLevel level = MoodLevels.Of(needs.Mood);
+            Label mood = Cozy.Txt(MoodLevels.Name(level), 16f, MoodText(level));
+            mood.tooltip = $"Ânimo {Mathf.RoundToInt(needs.Mood * 100f)}%";
+            mood.pickingMode = PickingMode.Position;
+            Column(row, CitizenColumns[4], 0f, mood);
             var actions = Cozy.Row(0);
             actions.style.marginBottom = 0;
-            actions.style.justifyContent = Justify.FlexEnd;
-            actions.style.flexGrow = 1;
-            Button jobs = Cozy.Btn("Ofício", () => OpenTradeTree(who), Cozy.BtnKind.Secondary, small: true);
-            jobs.tooltip = "Trocar de ofício";
-            jobs.style.marginRight = 4;
-            actions.Add(jobs);
-            Button sheet = Cozy.Btn("", () => OpenSheet(who), Cozy.BtnKind.Secondary, "icons/ficha", small: true);
-            sheet.tooltip = "Ficha";
-            sheet.style.marginRight = 4;
-            actions.Add(sheet);
-            Button map = Cozy.Btn("", () => { CloseWindow(); Focus(who); }, Cozy.BtnKind.Secondary, "icons/olho", small: true);
-            map.tooltip = "Localizar na vila";
-            actions.Add(map);
-            VisualElement last = Cell(actions, ColActions);
-            last.style.marginRight = 0;
-            row.Add(last);
+            Button Act(string name, string tip, VisualElement icon, System.Action go)
+            {
+                Button b = Cozy.BotaoGuia("", go, altura: 36f);
+                b.Add(icon);
+                b.name = name + villager.Id;
+                b.tooltip = tip;
+                b.style.marginRight = 5;
+                actions.Add(b);
+                return b;
+            }
+            Act("morador-oficio-", "Trocar de ofício", Cozy.Icone("hammer", 24f), () => OpenTradeTree(who)).SetEnabled(!child);
+            Act("morador-ver-", "Localizar na vila", Cozy.Icon("icons/olho", Color.white, 20f), () => { CloseWindow(); Focus(who); });
+            Act("morador-ficha-", "Ficha", Cozy.Simbolo(Cozy.Sinal.Direita, Cozy.Creme, 14f), () => OpenSheet(who)).style.marginRight = 0;
+            Column(row, 0f, ActionsWidth, actions).style.marginRight = 0;
             return row;
+        }
+
+        /// <summary>Um doente: a doença e o dia, o que já recebeu e o que falta, e a ficha.</summary>
+        VisualElement IllRow(EntityManager em, Entity v, double now, bool odd)
+        {
+            Villager villager = em.GetComponentData<Villager>(v);
+            Illness ill = em.GetComponentData<Illness>(v);
+            VillagerNeeds needs = em.GetComponentData<VillagerNeeds>(v);
+            int today = em.GetComponentData<WorldTime>(Colony.Ensure(em)).Day;
+            Entity who = v;
+            VisualElement row = TableRow(odd);
+            row.name = "doente-" + villager.Id;
+            Column(row, CitizenColumns[0], 0f, CitizenName(em, v, villager));
+            string state = Colds.Name(ill.Kind) + (ill.StartedDay > 0 ? $" · dia {today - ill.StartedDay + 1}" : "");
+            Column(row, CitizenColumns[1], 0f, Cozy.Txt(state, 16f, Cozy.Falta));
+            string care;
+            if (Colds.NeedsTreatment(ill.Kind))
+            {
+                int left = Colds.TreatmentsLeft(ill, InInfirmary(em, v));
+                care = (ill.HalfTreatments > 0 ? $"{(ill.HalfTreatments / 2f).ToString("0.#", PtBr)} dada{(ill.HalfTreatments > 2 ? "s" : "")}, " : "") + (left == 1 ? "falta 1 dose" : $"faltam {left} doses")
+                    + (ill.TreatedDay == today ? " · a de hoje feita" : "");
+            }
+            else care = $"Repouso, passa em {Mathf.Max(0f, (float)((ill.Until - now) / WorldTime.DayLength)).ToString("0.#", PtBr)} dias";
+            Label c = Cozy.Curto(Cozy.Txt(Capital(care), 16f));
+            c.tooltip = Capital(care);
+            Column(row, CitizenColumns[2], 0f, c);
+            VisualElement life = Cozy.Medida(needs.Health, needs.Health < 0.25f ? Cozy.Falta : Cozy.Hex(0xA8CF6C), 8f);
+            life.style.width = 100;
+            life.tooltip = $"Vida: {Mathf.RoundToInt(needs.Health * 100f)}%";
+            life.pickingMode = PickingMode.Position;
+            Column(row, 0f, NeedsWidth, life);
+            MoodLevel level = MoodLevels.Of(needs.Mood);
+            Column(row, CitizenColumns[4], 0f, Cozy.Txt(MoodLevels.Name(level), 16f, MoodText(level)));
+            Button see = Cozy.BotaoGuia("Ver", () => { s_sheetTab = SheetNow; OpenSheet(who); }, altura: 34f, tamanho: 15f);
+            see.name = "doente-ver-" + villager.Id;
+            Column(row, 0f, ActionsWidth, see).style.marginRight = 0;
+            return row;
+        }
+
+        /// <summary>O que há para cuidar deles: as camas da enfermaria, o chá e quem cura.</summary>
+        VisualElement InfirmaryBand(EntityManager em)
+        {
+            int beds = 0, used = 0;
+            using (var q = em.CreateEntityQuery(typeof(BedUse)))
+            using (var all = q.ToEntityArray(Allocator.Temp))
+                foreach (Entity b in all) if (Colds.IsInfirmary(em, b)) beds++;
+            Entity healer = Entity.Null;
+            using (var q = em.CreateEntityQuery(typeof(Villager), typeof(VillagerTask)))
+            using (var all = q.ToEntityArray(Allocator.Temp))
+                foreach (Entity v in all)
+                {
+                    if (InInfirmary(em, v)) used++;
+                    Villager who = em.GetComponentData<Villager>(v);
+                    if (healer == Entity.Null && who.Profession == Profession.Healer && !who.IsTrader && !who.Retired) healer = v;
+                }
+            VisualElement slab = Cozy.Placa(9f);
+            slab.name = "enfermaria";
+            slab.style.marginTop = 8;
+            var row = Cozy.Row(0);
+            row.style.marginBottom = 0;
+            void Part(VisualElement icon, string text, Color? colour = null)
+            {
+                icon.style.marginRight = 10;
+                row.Add(icon);
+                Label l = Cozy.Txt(text, 17f, colour ?? Cozy.Creme);
+                l.style.marginRight = 34;
+                row.Add(l);
+            }
+            Part(Cozy.ItemIcon(Item.Bed, 34f), beds == 0 ? "Sem enfermaria" : $"Enfermaria {used} / {beds}", beds == 0 ? Cozy.Falta : (Color?)null);
+            row.Add(Cozy.Grow());
+            int tea = Colony.Stock(em).Get(Item.HerbalTea);
+            Part(Cozy.ItemIcon(Item.HerbalTea, 34f), tea == 1 ? "1 chá" : $"{tea} chás", tea == 0 ? Cozy.Falta : (Color?)null);
+            if (healer != Entity.Null)
+            {
+                Villager who = em.GetComponentData<Villager>(healer);
+                Part(Portraits.Element(who.VisualLook, who.Profession, 38f), Lives.FullName(em, healer));
+            }
+            else Part(Cozy.ProfessionIcon(Profession.Healer, 34f), "Sem curandeiro", Cozy.Falta);
+            row[row.childCount - 1].style.marginRight = 0;
+            slab.Add(row);
+            return slab;
+        }
+
+        // ------------------------------------------------------------------ famílias
+
+        /// <summary>Um quadro por família (quem não tem parente na lista vai em "Sozinhos"): os rostos abrem a
+        /// ficha, e "Ver" a árvore da família.</summary>
+        void FamilyGrid(EntityManager em, List<CitizenRow> rows, HashSet<int> bedded)
+        {
+            var families = new SortedDictionary<string, List<Entity>>(System.StringComparer.Create(PtBr, true));
+            foreach (CitizenRow r in rows)
+            {
+                string surname = Lives.Surname(em, r.Entity);
+                if (!families.TryGetValue(surname, out List<Entity> kin)) families[surname] = kin = new List<Entity>();
+                kin.Add(r.Entity);
+            }
+            var cards = new List<(string Name, List<Entity> People, bool Alone)>();
+            var alone = new List<Entity>();
+            foreach (var pair in families)
+                if (pair.Key.Length > 0 && pair.Value.Count > 1) cards.Add((pair.Key, pair.Value, false));
+                else alone.AddRange(pair.Value);
+            const int faces = 5;
+            for (int i = 0; i < alone.Count; i += faces) cards.Add(("Sozinhos", alone.GetRange(i, Mathf.Min(faces, alone.Count - i)), true));
+
+            const int per = 6;
+            int pages = Pages(cards.Count, per);
+            _familyPage = Mathf.Clamp(_familyPage, 0, pages - 1);
+            var grid = Cozy.Row(0);
+            grid.name = "familias";
+            grid.style.marginBottom = 0;
+            grid.style.flexWrap = Wrap.Wrap;
+            grid.style.alignItems = Align.Stretch;
+            int first = _familyPage * per, shown = 0;
+            float height = (CitizenHeight(45f + 45f + 36f) - 11f) / 2f;
+            for (int i = first; i < cards.Count && shown < per; i++, shown++)
+            {
+                (string name, List<Entity> people, bool single) = cards[i];
+                VisualElement card = FamilyCard(em, name, people, single, bedded, faces);
+                card.style.width = Length.Percent(32.6f);
+                card.style.minHeight = height;
+                card.style.marginRight = shown % 3 == 2 ? new Length(0) : Length.Percent(1.1f);
+                card.style.marginBottom = shown < 3 ? 11 : 0;
+                grid.Add(card);
+            }
+            if (cards.Count == 0)
+            {
+                Label none = Cozy.Txt("Ninguém encontrado.", 16f, Cozy.CremeSuave);
+                none.name = "moradores-vazio";
+                grid.Add(none);
+            }
+            Add(grid);
+            Add(Pager(first, shown, cards.Count, cards.Count == 1 ? "quadro" : "quadros", _familyPage, pages, p => _familyPage = p));
+        }
+
+        VisualElement FamilyCard(EntityManager em, string name, List<Entity> people, bool alone, HashSet<int> bedded, int most)
+        {
+            string house = null;
+            int noBed = 0;
+            foreach (Entity v in people)
+            {
+                int id = em.GetComponentData<Villager>(v).Id;
+                if (!bedded.Contains(id)) noBed++;
+                else if (!alone && string.IsNullOrEmpty(house)) house = HouseOf(em, id);
+            }
+            VisualElement card = Cozy.Quadro(name, Cozy.Familia.Moradores, alone ? null : house);
+            card.name = "familia-" + name;
+            var faces = Cozy.Row(0);
+            faces.style.marginTop = 8;
+            faces.style.marginBottom = 8;
+            faces.style.justifyContent = Justify.Center;
+            faces.style.alignItems = Align.FlexStart;
+            for (int i = 0; i < people.Count && i < most; i++)
+            {
+                if (i == most - 1 && people.Count > most)
+                {
+                    Label more = Cozy.Txt($"+{people.Count - i}", 17f, Cozy.CremeSuave);
+                    more.style.marginTop = 16;
+                    more.style.marginLeft = 6;
+                    faces.Add(more);
+                    break;
+                }
+                Entity who = people[i];
+                Villager person = em.GetComponentData<Villager>(who);
+                var one = Cozy.Column();
+                one.name = "familia-rosto-" + person.Id;
+                one.style.width = 64;
+                one.style.alignItems = Align.Center;
+                VisualElement face = Portraits.Element(person.VisualLook, person.Profession, 50f);
+                one.Add(face);
+                Label n = Cozy.Curto(Cozy.Txt(person.Name.ToString(), 13f, Cozy.CremeSuave));
+                n.style.maxWidth = 64;
+                n.style.marginTop = 3;
+                one.Add(n);
+                one.tooltip = $"{Lives.FullName(em, who)}, {Professions.Name(person.Profession).ToLowerInvariant()}";
+                one.pickingMode = PickingMode.Position;
+                one.RegisterCallback<ClickEvent>(_ => { Sounds.Ui("select", 0.3f); OpenSheet(who); });
+                faces.Add(one);
+            }
+            card.Add(faces);
+            card.Add(Cozy.Grow());
+            var foot = Cozy.Row(0);
+            foot.style.marginBottom = 0;
+            foot.Add(Cozy.Txt(noBed > 0 ? $"{noBed} sem cama" : people.Count == 1 ? "1 morador" : $"{people.Count} moradores", 16f, noBed > 0 ? Cozy.Falta : Cozy.CremeSuave));
+            foot.Add(Cozy.Grow());
+            if (!alone)
+            {
+                Entity head = people[0];
+                foreach (Entity v in people) if (!em.HasComponent<Child>(v)) { head = v; break; }
+                Button see = Cozy.BotaoGuia("Ver", () => { s_sheetTab = SheetLife; OpenSheet(head); }, altura: 34f, tamanho: 15f);
+                see.name = "familia-ver-" + name;
+                see.tooltip = "A árvore da família";
+                foot.Add(see);
+            }
+            card.Add(foot);
+            return card;
         }
 
         /// <summary>The sheet of a villager with the trade tree open over it.</summary>
@@ -372,17 +653,6 @@ namespace Hearth.Client
 
         // ------------------------------------------------------------------ Trabalhos
 
-        const float MatrixColumn = 96f;
-
-        static VisualElement WorkIcon(WorkKind kind, float size) => kind switch
-        {
-            WorkKind.Haul => Cozy.ItemIcon(Item.Crate, size),
-            WorkKind.Build => Cozy.ItemIcon(Item.Hammer, size),
-            WorkKind.Mine => Cozy.ItemIcon(Item.Pickaxe, size),
-            WorkKind.Chop => Cozy.ItemIcon(Item.Axe, size),
-            _ => Cozy.Icon("icons/estrela", Color.white, size),
-        };
-
         static string WorkColumnTip(WorkKind kind) => kind switch
         {
             WorkKind.Haul => "Leva coisas ao estoque e às obras",
@@ -392,182 +662,142 @@ namespace Hearth.Client
             _ => "O trabalho do próprio ofício",
         };
 
-        enum WorkMark { Yes, No, Suspended, Locked }
-
-        /// <summary>A box of the grid: broto with a check when taken (dimmer when the village has
-        /// it suspended), empty when not, a lock when the trade does not allow it.</summary>
-        static VisualElement MarkBox(WorkMark mark, float size = 30f)
-        {
-            var box = new VisualElement();
-            box.style.width = box.style.height = size;
-            box.style.alignItems = Align.Center;
-            box.style.justifyContent = Justify.Center;
-            switch (mark)
-            {
-                case WorkMark.Yes:
-                    box.style.backgroundColor = Cozy.Broto;
-                    Cozy.Border(box, Cozy.Moldura, 2f);
-                    box.Add(Cozy.Icon("uiicons/check", Cozy.Tinta, size * 0.62f));
-                    break;
-                case WorkMark.Suspended:
-                    box.style.backgroundColor = Cozy.Musgo;
-                    Cozy.Border(box, Cozy.Moldura, 2f);
-                    box.Add(Cozy.Icon("uiicons/check", Cozy.Tinta, size * 0.62f));
-                    break;
-                case WorkMark.Locked:
-                    box.style.backgroundColor = Cozy.Barra;
-                    Cozy.Border(box, Cozy.Moldura, 2f);
-                    box.Add(Cozy.Icon("icons/cadeado", Color.white, size * 0.46f));
-                    box.style.opacity = 0.6f;
-                    break;
-                default:
-                    box.style.backgroundColor = Cozy.Barra;
-                    Cozy.Border(box, new Color(Cozy.MadeiraClara.r, Cozy.MadeiraClara.g, Cozy.MadeiraClara.b, 0.6f), 2f);
-                    break;
-            }
-            return box;
-        }
-
-        VisualElement MatrixRow(bool first)
-        {
-            VisualElement row = Cozy.ListRow(first, 44f);
-            return row;
-        }
-
+        /// <summary>O que cada um aceita fazer: a linha "Toda a vila" suspende um trabalho sem mexer nas
+        /// escolhas de cada um; o que o ofício não permite fica com o cadeado.</summary>
         void JobsMatrix()
         {
             EntityManager em = Em;
             ColonyRules rules = WorkRules.Rules(em);
-            List<CitizenRow> rows = CitizenRows(em, filtered: false);
-            VisualElement inset = Cozy.Inset();
+            VisualElement bar = CitizenHead();
+            List<CitizenRow> rows = CitizenRows(em);
+            bar.Add(Cozy.Txt(rows.Count == 1 ? "1 morador" : $"{rows.Count} moradores", 15f, Cozy.CremeSuave));
 
-            // The columns: the kind of work's picture and name (in telha while suspended for all).
-            var head = Cozy.Row(0);
-            head.style.marginBottom = 0;
-            head.style.paddingLeft = head.style.paddingRight = 12;
-            head.style.paddingTop = 8;
-            head.style.paddingBottom = 8;
-            head.style.backgroundColor = Cozy.Moldura;
-            head.Add(Cell(Cozy.Space(1), ColFace));
-            head.Add(Cell(Cozy.Space(1), -1f));
-            for (int k = 0; k < WorkRules.Count; k++)
+            const float height = 40f;
+            int per = Mathf.Max(3, Mathf.FloorToInt((CitizenHeight(45f + 36f + 28f + 33f) - 2f * height) / height));
+            int pages = Pages(rows.Count, per);
+            _jobsPage = Mathf.Clamp(_jobsPage, 0, pages - 1);
+            VisualElement card = Cozy.Cartao(13f);
+            card.name = "moradores-trabalhos";
+            int columns = WorkRules.Count + 1; // e a milícia
+            VisualElement Line(string first, VisualElement who, System.Func<int, VisualElement> cell, bool odd, float h)
             {
+                VisualElement row = TableRow(odd, h);
+                if (who == null)
+                {
+                    Label l = Cozy.Txt(first, 16f, Cozy.Mel);
+                    Column(row, 2f, 0f, l);
+                }
+                else Column(row, 2f, 0f, who);
+                for (int k = 0; k < columns; k++)
+                {
+                    VisualElement box = Column(row, 1f, 0f, cell(k));
+                    box.style.justifyContent = Justify.Center;
+                    if (k == columns - 1) box.style.marginRight = 0;
+                }
+                return row;
+            }
+            string Name(int k) => k < WorkRules.Count ? WorkRules.Name((WorkKind)k) : "Milícia";
+            VisualElement head = Line("", null, k =>
+            {
+                bool off = k < WorkRules.Count && WorkRules.Suspended(rules, (WorkKind)k);
+                Label l = Cozy.Txt(Name(k), 15f, off ? Cozy.Falta : Cozy.Hex(0xEECA92));
+                l.tooltip = k < WorkRules.Count ? WorkColumnTip((WorkKind)k) + (off ? " (suspenso para todos)" : "") : "Pega a lança ou a funda quando a vila convoca";
+                l.pickingMode = PickingMode.Position;
+                return l;
+            }, false, 32f);
+            head.style.backgroundColor = Cozy.ListaCabecalho;
+            card.Add(head);
+            card.Add(Line("Toda a vila", null, k =>
+            {
+                if (k >= WorkRules.Count) return null;
                 var kind = (WorkKind)k;
                 bool off = WorkRules.Suspended(rules, kind);
-                var col = Cozy.Column();
-                col.style.alignItems = Align.Center;
-                VisualElement icon = WorkIcon(kind, 24f);
-                icon.style.marginRight = 0;
-                icon.style.marginBottom = 4;
-                col.Add(icon);
-                col.Add(Cozy.Txt(WorkRules.Name(kind), 12f, off ? Cozy.Telha : Cozy.Creme));
-                col.tooltip = WorkColumnTip(kind) + (off ? " · suspenso para todos" : "");
-                VisualElement cell = Cell(col, MatrixColumn, centre: true);
-                cell.style.marginRight = 0;
-                head.Add(cell);
-            }
-            inset.Add(head);
+                VisualElement box = Cozy.Caixa(!off, () => { WorkRules.SetSuspended(Em, kind, !off); RenderWindow(); _refresh = 0f; });
+                box.name = "todos-" + kind;
+                box.tooltip = (off ? "Suspenso para todos. Clique para ativar: " : "Ativo para a vila. Clique para suspender: ") + WorkRules.Name(kind).ToLowerInvariant() + ".";
+                return box;
+            }, false, height));
 
-            // For everyone: a switch per column suspends the work without touching anyone's boxes.
-            VisualElement all = MatrixRow(false);
-            all.style.backgroundColor = new Color(Cozy.Mel.r, Cozy.Mel.g, Cozy.Mel.b, 0.08f);
-            all.Add(Cell(Cozy.Space(1), ColFace));
-            Label everyone = Cozy.Txt("Toda a vila", 14f);
-            everyone.tooltip = "Suspenda ou retome um trabalho para toda a vila. As escolhas individuais são mantidas.";
-            all.Add(Cell(everyone, -1f));
-            for (int k = 0; k < WorkRules.Count; k++)
-            {
-                var kind = (WorkKind)k;
-                bool off = WorkRules.Suspended(rules, kind);
-                VisualElement sw = Cozy.Switch(!off, () => { WorkRules.SetSuspended(Em, kind, !off); RenderWindow(); _refresh = 0f; });
-                sw.tooltip = (off ? "Suspenso para todos. Clique para ativar: " : "Ativo para a vila. Clique para suspender: ") + WorkRules.Name(kind).ToLowerInvariant() + ".";
-                VisualElement cell = Cell(sw, MatrixColumn, centre: true);
-                cell.style.marginRight = 0;
-                all.Add(cell);
-            }
-            inset.Add(all);
-
-            var taking = new int[WorkRules.Count];
-            var able = new int[WorkRules.Count];
+            var taking = new int[columns];
+            var able = new int[columns];
             foreach (CitizenRow r in rows)
             {
-                Entity v = r.Entity;
-                Villager villager = em.GetComponentData<Villager>(v);
-                VisualElement row = MatrixRow(false);
-                row.style.position = Position.Relative;
-                if (v == ColonyRenderSystem.Selected) Cozy.Brackets(row, 12f, 3f);
-                Entity who = v;
-                VisualElement face = Portraits.Element(villager.VisualLook, villager.Profession, 32f);
-                face.RegisterCallback<ClickEvent>(_ => Focus(who));
-                row.Add(Cell(face, ColFace));
-                var name = Cozy.Column();
-                name.Add(Cozy.Txt(villager.Name.ToString(), 14f));
-                var trade = Cozy.Row(0);
-                trade.style.marginBottom = 0;
-                trade.style.marginTop = 1;
-                VisualElement ti = Cozy.ProfessionIcon(villager.Profession, 14f);
-                ti.style.marginRight = 4;
-                trade.Add(ti);
-                trade.Add(Cozy.Txt(Professions.Name(villager.Profession), 12f, Cozy.CremeSuave));
-                name.Add(trade);
-                row.Add(Cell(name, -1f));
+                Villager villager = em.GetComponentData<Villager>(r.Entity);
                 for (int k = 0; k < WorkRules.Count; k++)
                 {
+                    if (WorkRules.CannotBecause(villager, (WorkKind)k) != null) continue;
+                    able[k]++;
+                    if (WorkRules.Own(villager, (WorkKind)k)) taking[k]++;
+                }
+                if (!Militia.CanServe(em, r.Entity)) continue;
+                able[columns - 1]++;
+                if (Militia.Member(em, r.Entity)) taking[columns - 1]++;
+            }
+            int first = _jobsPage * per, shown = 0;
+            for (int i = first; i < rows.Count && shown < per; i++, shown++)
+            {
+                Entity who = rows[i].Entity;
+                Villager villager = em.GetComponentData<Villager>(who);
+                string person = villager.Name.ToString();
+                VisualElement row = Line(null, CitizenName(em, who, villager), k =>
+                {
+                    if (k >= WorkRules.Count)
+                    {
+                        string no = Militia.CannotServe(em, who);
+                        if (no != null) return Locked(Capital(no) + ".");
+                        bool on = Militia.Member(em, who);
+                        VisualElement mark = Cozy.Caixa(on, () => { if (Em.Exists(who) && !Militia.Mark(Em, who, !on, out string why)) Say(why); RenderWindow(); });
+                        mark.name = $"trabalho-Milicia-{villager.Id}";
+                        mark.tooltip = $"{person}: {(on ? "na milícia" : "fora da milícia")}";
+                        return mark;
+                    }
                     var kind = (WorkKind)k;
                     string cannot = WorkRules.CannotBecause(villager, kind);
-                    bool own = WorkRules.Own(villager, kind);
-                    bool suspended = WorkRules.Suspended(rules, kind);
-                    WorkMark mark = cannot != null ? WorkMark.Locked : !own ? WorkMark.No : suspended ? WorkMark.Suspended : WorkMark.Yes;
-                    if (cannot == null) { able[k]++; if (own) taking[k]++; }
-                    VisualElement box = MarkBox(mark);
-                    string person = villager.Name.ToString();
-                    box.tooltip = cannot ?? $"{person} · {WorkRules.Name(kind)}: {(own ? "aceita" : "não aceita")}" + (own && suspended ? ", suspenso para todos" : "");
-                    if (cannot == null)
-                        box.RegisterCallback<ClickEvent>(_ =>
-                        {
-                            if (!Em.Exists(who)) return;
-                            Sounds.Ui("click", 0.3f);
-                            Villager changed = Em.GetComponentData<Villager>(who);
-                            WorkRules.SetOwn(ref changed, kind, !WorkRules.Own(changed, kind));
-                            Em.SetComponentData(who, changed);
-                            RenderWindow();
-                            _refresh = 0f;
-                        });
-                    VisualElement cell = Cell(box, MatrixColumn, centre: true);
-                    cell.style.marginRight = 0;
-                    row.Add(cell);
-                }
-                inset.Add(row);
+                    if (cannot != null) return Locked(cannot);
+                    bool own = WorkRules.Own(villager, kind), suspended = WorkRules.Suspended(rules, kind);
+                    VisualElement box = Cozy.Caixa(own, () =>
+                    {
+                        if (!Em.Exists(who)) return;
+                        Villager changed = Em.GetComponentData<Villager>(who);
+                        WorkRules.SetOwn(ref changed, kind, !WorkRules.Own(changed, kind));
+                        Em.SetComponentData(who, changed);
+                        RenderWindow();
+                        _refresh = 0f;
+                    });
+                    if (suspended) box.style.opacity = 0.5f;
+                    box.name = $"trabalho-{kind}-{villager.Id}";
+                    box.tooltip = $"{person}, {WorkRules.Name(kind).ToLowerInvariant()}: {(own ? "aceita" : "não aceita")}" + (own && suspended ? ", suspenso para todos" : "");
+                    return box;
+                }, i % 2 == 0, height);
+                card.Add(row);
             }
+            card.Add(Line("Aceitam", null, k => Cozy.Txt($"{taking[k]} / {able[k]}", 16f), false, height));
+            Add(card);
 
-            // How many take each kind of work, of those who may.
-            VisualElement totals = MatrixRow(false);
-            totals.style.minHeight = 34;
-            totals.Add(Cell(Cozy.Space(1), ColFace));
-            totals.Add(Cell(Cozy.Txt("Aceitam o trabalho", 13f, Cozy.CremeSuave), -1f));
-            for (int k = 0; k < WorkRules.Count; k++)
-            {
-                VisualElement cell = Cell(Cozy.Txt($"{taking[k]}/{able[k]}", 14f), MatrixColumn, centre: true);
-                cell.style.marginRight = 0;
-                totals.Add(cell);
-            }
-            inset.Add(totals);
-            Add(inset);
-
-            // What the boxes mean.
+            VisualElement foot = Pager(first, shown, rows.Count, "moradores", _jobsPage, pages, p => _jobsPage = p);
             var legend = Cozy.Row(0);
-            legend.style.marginTop = 10;
-            legend.style.flexWrap = Wrap.Wrap;
-            foreach ((WorkMark mark, string label) in new[] { (WorkMark.Yes, "aceita"), (WorkMark.No, "não aceita"), (WorkMark.Suspended, "suspenso"), (WorkMark.Locked, "o ofício não permite") })
+            legend.style.marginBottom = 0;
+            foreach ((VisualElement sign, string label) in new[] { (Cozy.Caixa(true, null, 22f), "Aceita"), (Cozy.Caixa(false, null, 22f), "Não aceita"), (Locked(null, 22f), "O ofício não permite") })
             {
-                VisualElement box = MarkBox(mark, 26f);
-                box.style.marginRight = 6;
-                legend.Add(box);
-                Label l = Cozy.Txt(label, 13f);
-                l.style.marginRight = 16;
+                sign.style.marginRight = 7;
+                legend.Add(sign);
+                Label l = Cozy.Txt(label, 15f, Cozy.CremeSuave);
+                l.style.marginRight = 20;
                 legend.Add(l);
             }
-            Add(legend);
+            foot.Insert(0, legend);
+            Add(foot);
+        }
+
+        /// <summary>Uma caixa que o ofício não deixa marcar.</summary>
+        static VisualElement Locked(string why, float side = 28f)
+        {
+            VisualElement box = Cozy.Caixa(false, null, side);
+            box.Add(Cozy.Icone("cadeado", side * 0.6f));
+            box.style.opacity = 0.7f;
+            box.tooltip = why;
+            box.pickingMode = why != null ? PickingMode.Position : PickingMode.Ignore;
+            return box;
         }
     }
 }

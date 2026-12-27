@@ -129,6 +129,16 @@ namespace Hearth.Fighting
             }
         }
 
+        /// <summary>Do meio do corpo dele ao focinho, em blocos.</summary>
+        public static float FrontOf(EntityManager em, Entity e) => em.HasComponent<Fighter>(e) && CombatSheets.Ready ? CombatSheets.Blob.Value.Fighters[em.GetComponentData<Fighter>(e).Sheet].Front : 0f;
+
+        /// <summary>É inimigo da vila: a guarda vai até ele.</summary>
+        public static bool AgainstTheVillage(EntityManager em, Entity e)
+        {
+            ushort village = CombatSheets.IndexOf(CombatSheets.Side, "vila");
+            return village != SheetIds.None && CombatSheets.Blob.Value.Hostile((byte)village, em.GetComponentData<Fighter>(e).Side);
+        }
+
         /// <summary>O nome que o jogador lê ("Javali-rei").</summary>
         public static string Name(EntityManager em, Entity e) => CombatSheets.Name(CombatSheets.Fighter, em.GetComponentData<Fighter>(e).Sheet);
 

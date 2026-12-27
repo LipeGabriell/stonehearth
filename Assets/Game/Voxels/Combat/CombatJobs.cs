@@ -41,7 +41,7 @@ namespace Hearth.Fighting
         }
     }
 
-    enum CombatNoteKind : byte { Struck, Phase, Shoot, Summon, Zone, Impact }
+    enum CombatNoteKind : byte { Aimed, Phase, Shoot, Summon, Zone, Impact }
 
     /// <summary>O que a thread principal tem de fazer depois dos jobs: só o raro (criar, avisar, desenhar o acerto).</summary>
     struct CombatNote
@@ -54,13 +54,15 @@ namespace Hearth.Fighting
         public float2 Dir;
         public EffectBlob Effect;
         public CombatNumbers Numbers;
+        /// <summary>Quem ele mirou, no índice deste quadro.</summary>
+        public int Target;
     }
 
     struct NoteOrder : System.Collections.Generic.IComparer<CombatNote>
     {
         public int Compare(CombatNote a, CombatNote b)
         {
-            int c = a.Kind.CompareTo(b.Kind);
+            int c = ((byte)a.Kind).CompareTo((byte)b.Kind); // o CompareTo do enum aloca a cada comparação
             if (c == 0) c = a.Source.CompareTo(b.Source);
             if (c == 0) c = a.Strike.CompareTo(b.Strike);
             return c != 0 ? c : a.Part.CompareTo(b.Part);
@@ -276,7 +278,7 @@ namespace Hearth.Fighting
                     }
                     if (me.HasPlace || math.distance(c.Position, target.Position) > CombatIndex.Cell) continue; // longe, vai reto a ele
                     Taken.Remove(mine);
-                    if (CombatPlaces.Around(ref ground, target.Position, c.Radius + target.Radius, reach, c.Position, Taken, out int3 place))
+                    if (CombatPlaces.Around(ref ground, target.Position, math.max(c.Radius + target.Radius, Db.Value.Fighters[Fighters[c.Entity].Sheet].Front + target.Radius + 0.1f), reach, c.Position, Taken, out int3 place))
                     {
                         me.HasPlace = true;
                         me.Place = place;
@@ -488,7 +490,8 @@ namespace Hearth.Fighting
             {
                 float3 at = Contacts[t].Position;
                 goal = intent.HasPlace ? CombatGround.Centre(intent.Place) : at;
-                near = intent.HasPlace ? 0.1f : body.Radius + Contacts[t].Radius + 0.4f;
+                // Para no focinho: o corpo dele não entra no do alvo.
+                near = intent.HasPlace ? 0.1f : math.max(body.Radius + Contacts[t].Radius + 0.4f, sheet.Front + Contacts[t].Radius + 0.35f);
                 float2 to = at.xz - body.Position.xz;
                 if (math.lengthsq(to) > 0.01f) body.Heading = math.atan2(to.x, to.y);
             }
@@ -699,6 +702,8 @@ namespace Hearth.Fighting
     partial struct ChooseJob : IJobEntity
     {
         const float LookEvery = 0.2f;
+        /// <summary>De quanto em quanto tempo quem persegue um aldeão o faz correr de novo.</summary>
+        const float AimEvery = 1f;
 
         [ReadOnly] public BlobAssetReference<CombatBlob> Db;
         [ReadOnly] public NativeArray<CombatContact> Contacts;
@@ -748,6 +753,13 @@ namespace Hearth.Fighting
                 intent.NextLook = Now + LookEvery;
             }
             intent.Wake = false;
+            if (t >= 0 && Contacts[t].Person && (Contacts[t].Id != intent.AimedAt || Now >= intent.NextAim))
+            {
+                // Mirou alguém da vila: ele foge ou chama a guarda antes do primeiro golpe.
+                intent.AimedAt = Contacts[t].Id;
+                intent.NextAim = Now + AimEvery;
+                Notes.Enqueue(new CombatNote { Kind = CombatNoteKind.Aimed, Source = f.Id, Strike = SheetIds.None, At = body.Position, Target = t });
+            }
 
             if (cast.Active) return;
             if (intent.Ordered != SheetIds.None)

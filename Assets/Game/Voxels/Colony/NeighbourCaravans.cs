@@ -180,6 +180,8 @@ namespace Hearth.Village
             public bool helped;
             public List<GameSave.V3> route = new List<GameSave.V3>();
             public List<MemberSave> members = new List<MemberSave>();
+            /// <summary>EXTRA-4: onde e quando os nossos a viram.</summary>
+            public MapSeen.Save seen = new MapSeen.Save();
         }
 
         [Serializable]
@@ -206,6 +208,7 @@ namespace Hearth.Village
                 var dto = new CaravanSave
                 {
                     town = em.GetComponentData<Town>(c.Town).Name.ToString(), progress = t.Progress, goods = (int)c.Goods, stacks = c.Stacks, helped = c.Helped,
+                    seen = MapSeen.Capture(em, g),
                 };
                 foreach (TravelStep s in em.GetBuffer<TravelStep>(g)) dto.route.Add(new GameSave.V3(s.Cell));
                 foreach (TravelMember m in em.GetBuffer<TravelMember>(g))
@@ -244,6 +247,7 @@ namespace Hearth.Village
                 Entity g = travel.RestoreCaravan(town, members, route, dto.progress,
                     new NeighbourCaravan { Goods = (Item)dto.goods, Stacks = dto.stacks, Helped = dto.helped });
                 if (g == Entity.Null) foreach (Entity v in members) em.DestroyEntity(v);
+                else MapSeen.Restore(em, g, dto.seen);
             }
         }
     }
