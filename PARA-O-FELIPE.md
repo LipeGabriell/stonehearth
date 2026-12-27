@@ -1,6 +1,6 @@
 # Para quando você voltar
 
-Tudo aqui espera você ou o chat de arte. Nada disto para o resto do trabalho: onde faltava resposta, o jogo segue com o valor da coluna "Enquanto isso". Atualizado em 27/12/2026, 3h25.
+Tudo aqui espera você ou o chat de arte. Nada disto para o resto do trabalho: onde faltava resposta, o jogo segue com o valor da coluna "Enquanto isso". Atualizado em 27/12/2026, 4h50.
 
 ## 1. Decisões rápidas
 
@@ -9,7 +9,8 @@ Tudo aqui espera você ou o chat de arte. Nada disto para o resto do trabalho: o
 | 1 | No Reinado, o governante pode deixar o cargo em vida? Quem assume? | Pode. O herdeiro assume na hora; sem herdeiro, você nomeia e a vila passa pelos "Tempos incertos". | O botão fica apagado, com o motivo. |
 | 2 | A câmera pode se afastar até entrar na neblina? | Não. O limite fica na distância que o jogo desenha. | Sem limite novo. |
 | 3 | Voo da fênix: a cura vale para quem está na faixa do rasante, ou para quem está onde ela se desfaz? O chat de arte mostra o vídeo. | Onde ela se desfaz, em um círculo que você escolhe. | Essa magia ainda não entra no código. |
-| 4 | A geração nova vira o padrão? | Só depois de você andar por alguns mundos dela. Os mapas e os números vêm para cá quando a parte atual terminar. | O padrão continua o de hoje. |
+| 4 | Em 3 de 24 mundos Médios testados, nenhum lugar a 150 blocos ou mais da vila tem caminho a pé. Os orcs abrem passagem e atacam, mas os seus aldeões não chegam ao acampamento sem escada ou obra. Nesses mundos, o acampamento pode ficar mais perto? | Sim, só nesses casos raros e o mais longe que der (de 102 a 136 blocos nos três medidos). | Fica sempre a 150 ou mais. A geração nova vai garantir um lugar com caminho. |
+| 5 | A geração nova vira o padrão? | Só depois de você andar por alguns mundos dela. Os mapas e os números vêm para cá quando a parte atual terminar. | O padrão continua o de hoje. |
 
 ## 2. Para ver e ouvir
 
