@@ -382,7 +382,7 @@ namespace Hearth.Client
                 title = "Ataque anunciado";
                 chief = incoming.Chief;
                 string side = stands && camp.Built ? " " + CompassWord((float2)(camp.Center.xz - Defense.RallyPoint(em).xz)) : "";
-                detail = $"{incoming.Strength} {(incoming.Strength == 1 ? "orc chega" : "orcs chegam")}{side} em {hours.ToString("0.#", PtBr)} h" + (incoming.Chief ? ", com o chefe." : ".");
+                detail = $"{incoming.Strength} {(incoming.Strength == 1 ? "orc" : "orcs")}{side} {(incoming.Strength == 1 ? "chega" : "chegam")} em {hours.ToString("0.#", PtBr)} h" + (incoming.Chief ? ", com o chefe." : ".");
             }
             else if (raiders)
             {
