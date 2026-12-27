@@ -161,6 +161,9 @@ namespace Hearth.Village
         bool MageUrgent(Entity v)
         {
             EntityManager em = EntityManager;
+            float3 here = em.GetComponentData<VillagerBody>(v).Position;
+            if (Spells.AutoReady(em, v, Spell.EmberStep, _now) && FireSpells.BestStep(em, here, out int3 away)) return GiveMage(v, MagePower.Step, away);
+            if (Spells.AutoReady(em, v, Spell.FireLance, _now) && FireSpells.BestLance(em, here, out int3 lance)) return GiveMage(v, MagePower.Lance, lance);
             if (!Spells.AutoReady(em, v, Spell.FireWall, _now)) return false;
             if (em.HasBuffer<FireWallCell>(_colony) && em.GetBuffer<FireWallCell>(_colony).Length > 0) return false;
             float3 at = em.GetComponentData<VillagerBody>(v).Position;

@@ -176,6 +176,16 @@ namespace Hearth.Client
                 (flame ? R(3.4f, 5.6f) : ember ? R(0.7f, 1.5f) : R(1.05f, 1.78f)) * weight, extra: ember);
         }
 
+        /// <summary>O jorro de magma, chama e fumaça do Chamar a lava, no tamanho pedido.</summary>
+        void Jet(Vector3 at, float t, float k)
+        {
+            if (t <= 1.91f || t >= 4.9f) return;
+            float burst = Sat((3.8f - t) / 1.76f);
+            for (int j = 0; j < 4; j++) E(MagicFx.Magma, at + J(2f) * k, new Vector3(R(-18f, 18f), R(23f, 34f) + burst * 46f, R(-19f, 19f)) * k, 0.59f + burst * 1.12f, R(1.26f, 3.2f) * k);
+            for (int j = 0; j < 3; j++) Plain(MagicFx.Flame, at, 1.12f * k, k);
+            E(MagicFx.Smoke, at + (J(6f) + new Vector3(0f, 14f, 0f)) * k, new Vector3(12f, 20f, 4f) * k, R(0.66f, 1.45f), R(3f, 6f) * k, extra: true);
+        }
+
         /// <summary>Tantas por segundo, com a sobra guardada para o próximo passo.</summary>
         int Rate(int slot, float perSecond)
         {
@@ -266,14 +276,11 @@ namespace Hearth.Client
                     }
                     break;
                 case MagicScene.CallLava:
-                    if (t > 1.91f && t < 4.9f)
-                    {
-                        Vector3 at = T + Vector3.up;
-                        float burst = Sat((3.8f - t) / 1.76f);
-                        for (int j = 0; j < 4; j++) E(MagicFx.Magma, at + J(2f), new Vector3(R(-18f, 18f), R(23f, 34f) + burst * 46f, R(-19f, 19f)), 0.59f + burst * 1.12f, R(1.26f, 3.2f));
-                        for (int j = 0; j < 3; j++) Plain(MagicFx.Flame, at, 1.12f);
-                        E(MagicFx.Smoke, at + J(6f) + new Vector3(0f, 14f, 0f), new Vector3(12f, 20f, 4f), R(0.66f, 1.45f), R(3f, 6f), extra: true);
-                    }
+                    Jet(T + Vector3.up, t, 1f);
+                    break;
+                case MagicScene.Step:
+                    // O jorro do Chamar a lava a 0,67, na saída (adiantado) e na chegada (atrasado).
+                    Jet(t < 1.83f ? Vector3.zero : T, t < 1.83f ? t + 0.83f : t - 0.12f, 0.67f);
                     break;
                 case MagicScene.CalmDragon:
                     if (t < 3.8f)
@@ -325,7 +332,7 @@ namespace Hearth.Client
 
         // ------------------------------------------------------------------ desenhar
 
-        static readonly int[] Accent = { 0xbedc5a, 0xffd687, 0x99e282, 0xff993d, 0xff993d, 0xff993d, 0xff993d, 0xff993d, 0xff993d };
+        static readonly int[] Accent = { 0xbedc5a, 0xffd687, 0x99e282, 0xff993d, 0xff993d, 0xff993d, 0xff993d, 0xff993d, 0xff993d, 0xff993d };
 
         public void Draw(float t)
         {
@@ -334,13 +341,18 @@ namespace Hearth.Client
             if (gesture > 0.01f)
             {
                 int accent = Accent[(int)Scene];
+                // No Passo de brasa o brilho some com o corpo e volta com ele do outro lado.
+                float wide = Wide(t);
+                gesture *= wide;
+                force *= wide;
+                Vector3 there = Scene == MagicScene.Step && t > 1.77f ? T : Vector3.zero, tip = Pose.Tip + there, palm = Pose.Hand + there;
                 // Coladas ao corpo, estas duas pesam muito mais no jogo que na prévia (a luz daqui cai com o quadrado).
-                Lamp(Pose.Tip, accent, (0.7f + force * 1.1f) * gesture * 0.4f, 23f);
-                Lamp(Pose.Hand + Vector3.forward * 5f, accent, 0.95f * force * 0.25f, 24f);
+                Lamp(tip, accent, (0.7f + force * 1.1f) * gesture * 0.4f, 23f);
+                Lamp(palm + Vector3.forward * 5f, accent, 0.95f * force * 0.25f, 24f);
                 for (int j = 0; j < 8; j++)
                 {
                     float a = j * 2.4f + 3f * t;
-                    Box(Pose.Tip + new Vector3(3f * Mathf.Cos(a), 2f * Mathf.Sin(6f * t + j), 3f * Mathf.Sin(a)), Vector3.one * (0.37f + 0.63f * force) * gesture, accent, 2f);
+                    Box(tip + new Vector3(3f * Mathf.Cos(a), 2f * Mathf.Sin(6f * t + j), 3f * Mathf.Sin(a)), Vector3.one * (0.37f + 0.63f * force) * gesture, accent, 2f);
                 }
             }
             switch (Scene)
@@ -353,7 +365,37 @@ namespace Hearth.Client
                 case MagicScene.CoolLava: Cool(t); break;
                 case MagicScene.CallLava: Call(t); break;
                 case MagicScene.CalmDragon: Dragon(t); break;
+                case MagicScene.Step: Ember(t); break;
             }
+        }
+
+        /// <summary>A largura do corpo na cena: no Passo de brasa ele se estreita, some e reaparece.</summary>
+        public float Wide(float t) => Scene == MagicScene.Step ? 1f - P(t, 0.99f, 1.44f, 2.1f, 2.52f) : 1f;
+
+        /// <summary>O Passo de brasa: o selo e a coluna de brasas na saída, a fita que atravessa, o selo na chegada.</summary>
+        void Ember(float t)
+        {
+            for (int i = 0; i < 2; i++)
+            {
+                Vector3 p = T * i;
+                float v = P(t, 0.25f + i * 1.12f, 1f + i * 0.95f, 1.5f + i, 2.06f + i) * Fade;
+                Seal(p + Vector3.up * 0.5f, 14f, v, 0xffbc45, t * 1.7f, Quaternion.identity);
+                Burst(p, (t - 1.24f - i * 0.87f) / 0.85f, 22f);
+                Lamp(p + Vector3.up * 12f, 0xff4b16, 3f * v, 38f);
+                for (int j = 0; j < 34; j++)
+                {
+                    float a = j * 2.4f + 5f * t, y = Mathf.Repeat(t * 42f + j * 9f, 38f);
+                    Box(p + new Vector3(10f * Mathf.Cos(a), y, 10f * Mathf.Sin(a)), new Vector3(v, 6f * v * (1f - y / 40f), v), j % 3 != 0 ? 0xffbc45 : 0xff4b16, 2f);
+                }
+            }
+            for (int j = 0; j < 10; j++)
+                for (int l = 0; l < 15; l++)
+                {
+                    float q = (t - 1.31f - j * 0.019f - l * 0.014f) / 0.73f;
+                    if (q <= 0f || q >= 1f) continue;
+                    float a = q * 6f + j * 2.4f;
+                    Box(T * q + new Vector3(6f * Mathf.Cos(a), 11f + 7f * Mathf.Sin(a) + 10f * Mathf.Sin(Mathf.PI * q), 0f), new Vector3(0.96f, 0.96f, 2.6f), l < 5 ? 0xfff3a2 : l < 10 ? 0xffbc45 : 0xff4b16, 2f - l * 0.07f);
+                }
         }
 
         /// <summary>O jeito de cada célula, sempre o mesmo (a prévia usa sin(7,3x + 2,7z)).</summary>
@@ -418,7 +460,7 @@ namespace Hearth.Client
             }
         }
 
-        /// <summary>A Lança de fogo (EXTRA-13, lote 2): o visual está pronto, nada no jogo a chama ainda.</summary>
+        /// <summary>A Lança de fogo: os três selos, a haste e o risco que atravessa a linha.</summary>
         void Lance(float t)
         {
             const float impact = 2.13f;

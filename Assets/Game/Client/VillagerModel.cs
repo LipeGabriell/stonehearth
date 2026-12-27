@@ -364,7 +364,8 @@ namespace Hearth.Client
             if (casting)
             {
                 working = false;
-                root = Matrix4x4.TRS(body.Position, Quaternion.Euler(0f, spell.Heading * Mathf.Rad2Deg, 0f), Vector3.one);
+                root = Matrix4x4.TRS(body.Position, Quaternion.Euler(0f, spell.Heading * Mathf.Rad2Deg, 0f), new Vector3(spell.Wide, 1f, spell.Wide));
+                if (spell.Wide < 0.02f) return; // sumiu na brasa
             }
             if (use != Use.None) working = false; // a pose of its own: no tool swinging
             else if (working && task.Kind == TaskKind.Train)

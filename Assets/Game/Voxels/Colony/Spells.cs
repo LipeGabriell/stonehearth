@@ -14,6 +14,7 @@ namespace Hearth.Village
         None = 0,
         Grow = 1, Calm = 2, WolfForm = 3, DeerForm = 4, OwlForm = 5, HealLand = 6, BearForm = 7,
         Fireball = 8, FireWall = 9, CoolLava = 10, CallLava = 11, CalmDragon = 12,
+        FireLance = 13, EmberStep = 14,
     }
 
     /// <summary>Como uma magia sai: por ordem do jogador, sozinha, ou de jeito nenhum.</summary>
@@ -33,8 +34,9 @@ namespace Hearth.Village
         public readonly float Prep;
         /// <summary>Alcance em blocos (0: em si mesmo, ou no lugar).</summary>
         public readonly float Reach;
-        /// <summary>A recarga em segundos do relógio do jogo (0: nenhuma).</summary>
+        /// <summary>A recarga em segundos do relógio do jogo (0: nenhuma); com <see cref="Screen"/>, em segundos na tela em 1x.</summary>
         public readonly double Recharge;
+        public readonly bool Screen;
         /// <summary>Como começa quando o aldeão a aprende.</summary>
         public readonly SpellMode Start;
         /// <summary>Põe fogo no que toca: no automático, não sai perto da madeira da vila.</summary>
@@ -43,10 +45,10 @@ namespace Hearth.Village
         public readonly bool Special;
 
         public SpellDef(Spell spell, Profession trade, int level, string name, float cost, float prep, float reach, double recharge = 0,
-            SpellMode start = SpellMode.Command, bool fire = false, bool special = false)
+            SpellMode start = SpellMode.Command, bool fire = false, bool special = false, bool screen = false)
         {
             Spell = spell; Trade = trade; Level = level; Name = name; Cost = cost; Prep = prep; Reach = reach;
-            Recharge = recharge; Start = start; Fire = fire; Special = special;
+            Recharge = recharge; Start = start; Fire = fire; Special = special; Screen = screen;
         }
     }
 
@@ -133,6 +135,8 @@ namespace Hearth.Village
             new SpellDef(Spell.HealLand, Profession.Druid, TradeLevels.Specialist, "Curar a terra", ForestRules.HealLandCost, 5f, ForestRules.PowerReach),
             new SpellDef(Spell.BearForm, Profession.Druid, TradeLevels.Specialist, "Forma de urso", ForestRules.BearCost, 1f, 0f),
             new SpellDef(Spell.Fireball, Profession.FireMage, TradeLevels.Apprentice, "Bola de fogo", MageRules.BallCost, MageRules.BallPrep, MageRules.BallReach, MageRules.BallSeconds, SpellMode.Auto, fire: true),
+            new SpellDef(Spell.FireLance, Profession.FireMage, TradeLevels.Practitioner, "Lança de fogo", FireSpells.LanceCost, FireSpells.LancePrep, FireSpells.LanceReach, FireSpells.LanceRecharge, SpellMode.Auto, fire: true, screen: true),
+            new SpellDef(Spell.EmberStep, Profession.FireMage, TradeLevels.Practitioner, "Passo de brasa", FireSpells.StepCost, FireSpells.StepPrep, FireSpells.StepReach, FireSpells.StepRecharge, SpellMode.Auto, screen: true),
             new SpellDef(Spell.FireWall, Profession.FireMage, TradeLevels.Experienced, "Muro de chamas", MageRules.WallCost, 2.5f, MageRules.WallReach, MageRules.WallSeconds, fire: true),
             new SpellDef(Spell.CoolLava, Profession.FireMage, TradeLevels.Specialist, "Esfriar a lava", MageRules.CoolCost, 4f, MageRules.CoolReach),
             new SpellDef(Spell.CallLava, Profession.FireMage, TradeLevels.Master, "Chamar a lava", MageRules.CallCost, 5f, MageRules.CallReach, fire: true),
@@ -140,7 +144,7 @@ namespace Hearth.Village
         };
 
         /// <summary>O maior número de magia em uso.</summary>
-        public const Spell Last = Spell.CalmDragon;
+        public const Spell Last = Spell.EmberStep;
 
         static readonly SpellDef[] s_byNumber = ByNumber();
 
@@ -171,6 +175,8 @@ namespace Hearth.Village
             MagePower.Wall => Spell.FireWall,
             MagePower.Cool => Spell.CoolLava,
             MagePower.Call => Spell.CallLava,
+            MagePower.Lance => Spell.FireLance,
+            MagePower.Step => Spell.EmberStep,
             _ => Spell.CalmDragon,
         };
 
@@ -192,6 +198,8 @@ namespace Hearth.Village
             Spell.FireWall => MagePower.Wall,
             Spell.CoolLava => MagePower.Cool,
             Spell.CallLava => MagePower.Call,
+            Spell.FireLance => MagePower.Lance,
+            Spell.EmberStep => MagePower.Step,
             _ => MagePower.Calm,
         };
 
@@ -264,7 +272,7 @@ namespace Hearth.Village
 
         public static void Recharge(EntityManager em, Entity v, Spell s, double now)
         {
-            double wait = Def(s).Recharge;
+            double wait = Def(s).Recharge * (Def(s).Screen ? Hearth.Fighting.CombatClock.Rate(em) : 1f);
             if (wait > 0) SetRecharge(em, v, s, now + wait);
         }
 
@@ -382,6 +390,9 @@ namespace Hearth.Village
                     FireMages.WallCells(from, target, s_line);
                     foreach (int3 c in s_line) for (int y = -1; y <= 2; y++) into.Add(c + new int3(0, y, 0));
                     return;
+                case Spell.FireLance:
+                    FireSpells.LanceCells(em, from, target, into);
+                    return;
                 case Spell.CallLava:
                     if (!Lava.TryState(em, out LavaState lava)) return;
                     for (int i = 0; i < lava.Vents.Length; i++)
@@ -438,6 +449,12 @@ namespace Hearth.Village
             if (s == Spell.Fireball)
             {
                 if (FireMages.WoodAt(ref w, target, out int3 hit)) into.Add(hit);
+                return;
+            }
+            if (s == Spell.FireLance)
+            {
+                FireSpells.LanceLength(ref w, from, target, out _, out int3 end, out bool wood);
+                if (wood) into.Add(end);
                 return;
             }
             FireArea(em, s, from, target, s_area);

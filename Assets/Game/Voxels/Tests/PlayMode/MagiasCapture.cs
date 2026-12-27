@@ -27,7 +27,6 @@ namespace Hearth.Voxels.Tests
         [UnityTearDown]
         public IEnumerator TearDown()
         {
-            MagicRenderSystem.EndPreviews();
             GameBootstrap.AutoStartSeed = null;
             Time.captureFramerate = 0;
             if (_camera != null) Object.Destroy(_camera);
@@ -191,16 +190,7 @@ namespace Hearth.Voxels.Tests
             _em.SetComponentData(orc, new Raider { Kind = RaiderKind.Raider, State = RaiderState.Approach, Position = there, Heading = math.PI, Health = 60f, MaxHealth = 60f });
             yield return Play("bola-de-fogo", Spell.Fireball, mage, Cell(there), orc, null);
             if (ballOnly) yield break;
-            MagicRenderSystem.Preview(MagicScene.Lance, mage, at, there, orc);
-            for (int k = 0, f = 0; k < Moments.Length; f++)
-            {
-                Assert.Less(f, 600, "a cena da Lança não acabou");
-                yield return null;
-                if (f / 60f < Moments[k]) continue;
-                yield return Save($"magia-lanca-de-fogo-{k}");
-                k++;
-            }
-            MagicRenderSystem.EndPreviews();
+            yield return Play("lanca-de-fogo", Spell.FireLance, mage, Cell(there), orc, null);
             _em.DestroyEntity(orc);
             for (int i = 0; i < 60; i++) yield return null;
 
@@ -317,6 +307,26 @@ namespace Hearth.Voxels.Tests
             for (int i = 0; i < 60; i++) yield return null;
             Aim(at + new Vector3(0f, 1.9f, 3.6f), 9.6f);
             yield return Play("chamar-a-lava-dia", Spell.CallLava, mage, Cell(At(8.5f, 11f)), Entity.Null, null);
+        }
+
+        /// <summary>EXTRA-13, lote 2: a Lança num bando em linha e o Passo de brasa.</summary>
+        [UnityTest, Timeout(240000)]
+        public IEnumerator LancaEPasso()
+        {
+            yield return Stage(22f);
+            Time.captureFramerate = 60;
+            for (int i = 0; i < 60; i++) yield return null;
+            Vector3 at = At(8.5f, 4.5f), there = At(8.5f, 12.2f);
+            Entity mage = Caster(true, at);
+            Aim(at + new Vector3(0f, 1.4f, 3.6f), 8.6f);
+            Entity orc = _em.CreateEntity(typeof(Raider));
+            _em.SetComponentData(orc, new Raider { Kind = RaiderKind.Raider, State = RaiderState.Approach, Position = there, Heading = math.PI, Health = 60f, MaxHealth = 60f });
+            yield return Play("lanca-de-fogo", Spell.FireLance, mage, Cell(there), orc, () => FireSpells.Lance(_em, mage, at, Cell(there)));
+            Assert.AreEqual(60f - SpellTargets.Power * FireSpells.LanceWeight, _em.GetComponentData<Raider>(orc).Health, 1e-3f);
+            _em.DestroyEntity(orc);
+            Vector3 to = At(8.5f, 10.9f);
+            yield return Play("passo-de-brasa", Spell.EmberStep, mage, Cell(to), Entity.Null, () => FireSpells.Step(_em, mage, Cell(to)));
+            Assert.Less(math.distance(_em.GetComponentData<VillagerBody>(mage).Position, (float3)to), 0.8f, "do outro lado");
         }
 
         /// <summary>As poses aprovadas, no corpo do jogo (cabelo, barba, coroa e cajado): o que entra no quê.</summary>

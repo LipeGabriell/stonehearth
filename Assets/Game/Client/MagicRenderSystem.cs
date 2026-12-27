@@ -24,8 +24,8 @@ namespace Hearth.Client
         const float QuickFlight = 0.3f;
 
         /// <summary>O instante do efeito em cada cena da prévia, e onde o preparo começa nela.</summary>
-        static readonly float[] Impact = { 1.62f, 1.93f, 2.03f, 2.51f, 2.13f, 1.68f, 1.64f, 1.96f, 3.27f };
-        static readonly float[] Start = { 0f, 0f, 0f, 0.31f, 0.22f, 0f, 0f, 0f, 0f };
+        static readonly float[] Impact = { 1.62f, 1.93f, 2.03f, 2.51f, 2.13f, 1.68f, 1.64f, 1.96f, 3.27f, 1.44f };
+        static readonly float[] Start = { 0f, 0f, 0f, 0.31f, 0.22f, 0f, 0f, 0f, 0f, 0.25f };
 
         sealed class Live
         {
@@ -72,6 +72,8 @@ namespace Hearth.Client
             Spell.HealLand => MagicScene.HealLand,
             Spell.Fireball => MagicScene.Ball,
             Spell.FireWall => MagicScene.Wall,
+            Spell.FireLance => MagicScene.Lance,
+            Spell.EmberStep => MagicScene.Step,
             Spell.CoolLava => MagicScene.CoolLava,
             Spell.CallLava => MagicScene.CallLava,
             _ => MagicScene.CalmDragon,
@@ -105,7 +107,7 @@ namespace Hearth.Client
             Entity colony = Colony.Ensure(em);
             bool traces = em.HasBuffer<SpellTrace>(colony) && em.GetBuffer<SpellTrace>(colony, true).Length > 0;
             bool walls = em.HasBuffer<FireWallCell>(colony) && em.GetBuffer<FireWallCell>(colony, true).Length > 0;
-            if (!traces && !walls && _live.Count == 0 && MagicFx.Particles == 0 && _oldWall == null && Previews.Count == 0) return;
+            if (!traces && !walls && _live.Count == 0 && MagicFx.Particles == 0 && _oldWall == null) return;
             long began = System.Diagnostics.Stopwatch.GetTimestamp();
             if (!MagicFx.Begin()) return;
             float dt = UnityEngine.Time.deltaTime; // tempo de jogo: a pausa e a velocidade valem aqui
@@ -123,7 +125,6 @@ namespace Hearth.Client
                     wallRun |= l.Run.Scene == MagicScene.Wall && trace.State != TraceState.Lost;
                     _order.Add(l);
                 }
-            foreach (Live p in Previews) { p.Time += dt; p.Range = 0f; Ready(p, p.Time); _order.Add(p); }
             _order.Sort((a, b) => a.Range.CompareTo(b.Range));
             for (int i = 0; i < _order.Count; i++)
             {
@@ -249,6 +250,7 @@ namespace Hearth.Client
             run.Pose = SpellPoses.Of(run.Scene, t);
             run.Pose.Heading = run.Heading;
             run.Pose.Id = run.Id;
+            run.Pose.Wide = run.Wide(t);
             if (l.Caster != Entity.Null && t < SpellPoses.Length && run.Fade > 0f) SpellPoses.Set(l.Caster, run.Pose);
             if (run.Scene == MagicScene.Grow)
                 for (int i = 0; i < run.Cells.Count; i++)
@@ -293,20 +295,5 @@ namespace Hearth.Client
             Steps(_oldWall, ref _oldSteps, t, dt, GameSettings.ParticleShare);
             _oldWall.Draw(t);
         }
-
-        // ------------------------------------------------------------------ capturas e a Lança (lote 2)
-
-        static readonly List<Live> Previews = new List<Live>();
-
-        /// <summary>Capturas: uma cena solta, sem regra nenhuma por trás (a Lança só existe assim até o lote 2).</summary>
-        public static void Preview(MagicScene scene, Entity caster, Vector3 from, Vector3 to, Entity target)
-        {
-            Vector3 way = to - from;
-            var l = new Live { Run = new MagicRun { Id = 1000000 + Previews.Count, Scene = scene }, Caster = caster, Target = target };
-            l.Run.Place(from, Mathf.Atan2(way.x, way.z), to);
-            Previews.Add(l);
-        }
-
-        public static void EndPreviews() => Previews.Clear();
     }
 }

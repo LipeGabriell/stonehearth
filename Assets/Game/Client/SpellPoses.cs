@@ -5,7 +5,7 @@ using UnityEngine;
 namespace Hearth.Client
 {
     /// <summary>As cenas de magia que o pacote de arte trouxe, na ordem das poses (Tools/build/poses_magias.py).</summary>
-    public enum MagicScene : byte { Grow, Calm, HealLand, Ball, Lance, Wall, CoolLava, CallLava, CalmDragon }
+    public enum MagicScene : byte { Grow, Calm, HealLand, Ball, Lance, Wall, CoolLava, CallLava, CalmDragon, Step }
 
     /// <summary>O corpo de quem lança num instante, em voxels e virado para +Z (a tabela aprovada, 30 por segundo).</summary>
     public struct SpellPose
@@ -18,6 +18,8 @@ namespace Hearth.Client
         public float Force;
         /// <summary>Para onde a magia sai, em radianos: o corpo vira junto.</summary>
         public float Heading;
+        /// <summary>A largura do corpo (1; no Passo de brasa ele se estreita até sumir).</summary>
+        public float Wide;
         /// <summary>De qual cena é (a mais nova vale).</summary>
         public int Id;
     }
@@ -52,6 +54,8 @@ namespace Hearth.Client
         public static SpellPose Of(MagicScene scene, float t)
         {
             if (!Load()) return default;
+            // O Passo de brasa é o gesto da Lança (o 6 do gerador).
+            if (scene == MagicScene.Step) scene = MagicScene.Lance;
             float x = Mathf.Clamp(t * PerSecond, 0f, Rows - 1f);
             int a = (int)x, b = Mathf.Min(Rows - 1, a + 1);
             float f = x - a;
@@ -63,7 +67,7 @@ namespace Hearth.Client
             {
                 Torso = P(0), TorsoTurn = Q(3), Head = P(7), HeadTurn = Q(10), Staff = P(14), StaffTurn = Q(17), Hand = P(21), HandTurn = Q(24),
                 Boot = Mathf.Lerp(At(a, 28), At(b, 28), f) / 64f, BootLeft = Mathf.Lerp(At(a, 29), At(b, 29), f) / 64f,
-                Tip = P(30), Force = Mathf.Lerp(At(a, 33), At(b, 33), f) / 4096f,
+                Wide = 1f, Tip = P(30), Force = Mathf.Lerp(At(a, 33), At(b, 33), f) / 4096f,
             };
         }
 

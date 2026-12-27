@@ -229,6 +229,10 @@ namespace Hearth.Village
                     for (int i = 0; i < lava.Vents.Length; i++) if (Wakes(lava.Vents[i], target)) return null;
                     return $"nenhuma boca adormecida a até {MageRules.CallReach:0} blocos";
                 }
+                case MagePower.Lance:
+                    return FireSpells.LanceNoTarget(em, em.GetComponentData<VillagerBody>(mage).Position, target);
+                case MagePower.Step:
+                    return FireSpells.CannotStep(em, em.GetComponentData<VillagerBody>(mage).Position, target);
                 case MagePower.Calm:
                     if (!Dragon.State(em).Alive) return "não há dragão";
                     return InNest(em, mage) ? null : "só no ninho";
@@ -269,6 +273,12 @@ namespace Hearth.Village
                     break;
                 case MagePower.Wall:
                     Wall(em, from, target, now);
+                    break;
+                case MagePower.Lance:
+                    FireSpells.Lance(em, mage, from, target);
+                    break;
+                case MagePower.Step:
+                    FireSpells.Step(em, mage, target);
                     break;
                 case MagePower.Cool:
                     Lava.Request(em, new LavaRequest { Kind = LavaRequestKind.Solidify, Voxel = target, Radius = MageRules.CoolRadius });

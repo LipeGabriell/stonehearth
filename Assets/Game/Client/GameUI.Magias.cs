@@ -223,6 +223,8 @@ namespace Hearth.Client
                 Spell.Fireball => "campfire",
                 Spell.FireWall => "forno",
                 Spell.CoolLava => "neve",
+                Spell.FireLance => "raio",
+                Spell.EmberStep => "dir",
                 Spell.CallLava => "gota",
                 _ => "lua",
             }, spell == Spell.CallLava ? Cozy.Hex(0xF27A2A) : Color.white, size);
@@ -239,6 +241,8 @@ namespace Hearth.Client
             Spell.OwlForm => $"Voa de noite e mostra o que vê; gasta {ForestRules.OwlPerHour:0} por hora",
             Spell.HealLand => $"Raio {ForestRules.HealLandRadius:0} da mancha fica são por {ForestRules.HealLandDays:0} dias",
             Spell.Fireball => $"{MageRules.BallDamage:0} de dano a até {MageRules.BallReach:0} blocos, e queima madeira",
+            Spell.FireLance => $"{SpellTargets.Power * FireSpells.LanceWeight:0} de dano em todos numa linha de {FireSpells.LanceReach:0} blocos",
+            Spell.EmberStep => $"Some e reaparece a até {FireSpells.StepReach:0} blocos, sem atravessar parede",
             Spell.FireWall => $"{MageRules.WallLength} blocos por {MageRules.WallSeconds / CombatClock.Rate(em):0} s; quem passa perde {MageRules.WallHurt * 100f:0}% da vida",
             Spell.CoolLava => $"A lava vira basalto num raio de {MageRules.CoolRadius}",
             Spell.CallLava => $"Acorda uma boca de lava a até {MageRules.CallReach:0} blocos por {MageRules.CallDays:0} dia",
@@ -253,7 +257,7 @@ namespace Hearth.Client
 
         public bool SpellArmed => _spellBy != Entity.Null && Em.Exists(_spellBy);
 
-        static bool NeedsTarget(Spell s) => s is Spell.Grow or Spell.Calm or Spell.HealLand or Spell.Fireball or Spell.FireWall or Spell.CoolLava or Spell.CallLava;
+        static bool NeedsTarget(Spell s) => s is Spell.Grow or Spell.Calm or Spell.HealLand or Spell.Fireball or Spell.FireWall or Spell.CoolLava or Spell.CallLava or Spell.FireLance or Spell.EmberStep;
 
         /// <summary>Usar: as de alvo fecham a ficha e esperam o clique; as outras saem na hora.</summary>
         void BeginSpell(Entity v, Spell spell)
@@ -335,7 +339,7 @@ namespace Hearth.Client
                 float off = (to - ray.direction * along).magnitude;
                 if (off < bestOff) { bestOff = off; best = e; }
             }
-            if (spell == Spell.Fireball)
+            if (spell is Spell.Fireball or Spell.FireLance)
             {
                 using (var q = em.CreateEntityQuery(typeof(Raider)))
                 using (var all = q.ToEntityArray(Allocator.Temp))
@@ -396,6 +400,14 @@ namespace Hearth.Client
                 case Spell.FireWall:
                     FireMages.WallCells(from, cell, s_spellCells);
                     foreach (int3 c in s_spellCells) CubeFx.Add((Vector3)VillagerBody.Centre(c) + Vector3.up * 0.12f, 0.5f, SpellMark, true);
+                    break;
+                case Spell.FireLance:
+                    s_spellCells.Clear();
+                    FireSpells.LanceCells(em, from, cell, s_spellCells);
+                    foreach (int3 c in s_spellCells) CubeFx.Add(new Vector3(c.x + 0.5f, from.y + 0.12f, c.z + 0.5f), 0.3f, SpellMark, true);
+                    break;
+                case Spell.EmberStep:
+                    Ring(ref w, centre, 0.7f, FireSpells.CannotStep(em, from, cell) == null ? SpellMark : SpellBurnMark, 0.16f);
                     break;
                 default: Ring(ref w, centre, Spells.BallRadius, SpellMark, 0.18f); break;
             }

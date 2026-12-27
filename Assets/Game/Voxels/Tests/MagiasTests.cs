@@ -107,7 +107,7 @@ namespace Hearth.Voxels.Tests
             };
             Spell[][] mage =
             {
-                new[] { Spell.Fireball }, new Spell[0], new[] { Spell.FireWall }, new[] { Spell.CoolLava }, new[] { Spell.CallLava },
+                new[] { Spell.Fireball }, new[] { Spell.FireLance, Spell.EmberStep }, new[] { Spell.FireWall }, new[] { Spell.CoolLava }, new[] { Spell.CallLava },
             };
             Entity d = Druid(lair, new int3(20, Floor, 20), 0), m = Mage(lair, new int3(24, Floor, 20), 0);
             Assert.AreEqual(0, Xp(em, d), "quem termina o rito é Aprendiz");
@@ -141,7 +141,7 @@ namespace Hearth.Voxels.Tests
         {
             Spellbook b = Spellbook.New;
             foreach (SpellDef s in Spells.All)
-                Assert.AreEqual(s.Spell is Spell.Fireball or Spell.Grow ? SpellMode.Auto : SpellMode.Command, b.Mode(s.Spell), s.Name);
+                Assert.AreEqual(s.Spell is Spell.Fireball or Spell.Grow or Spell.FireLance or Spell.EmberStep ? SpellMode.Auto : SpellMode.Command, b.Mode(s.Spell), s.Name);
             Assert.AreEqual(30f, b.Reserve, 1e-3f);
             foreach (SpellDef s in Spells.All)
                 foreach (SpellMode mode in new[] { SpellMode.Off, SpellMode.Auto, SpellMode.Command })
@@ -273,6 +273,90 @@ namespace Hearth.Voxels.Tests
             Wait(60);
             Assert.IsTrue(Burning(), "três, e ninguém no caminho");
             Assert.AreEqual(MageRules.MaxBrasa - MageRules.WallCost, em.GetComponentData<FireMage>(m).Brasa, 1e-2f);
+        }
+
+        // ------------------------------------------------------------------ lote 2 · a Lança e o Passo
+
+        [Test]
+        public void TheLance_GoesThroughTheWholeLine_StopsAtAWall_AndByItselfWaitsForTwo()
+        {
+            using var lair = new Lair("Lança");
+            lair.Dragon.Enabled = false;
+            EntityManager em = lair.Em;
+            var at = new int3(20, Floor, 24);
+            Entity m = Mage(lair, at, TradeLevels.PractitionerAt);
+            Spells.SetMode(em, m, Spell.Fireball, SpellMode.Off);
+            Spells.SetMode(em, m, Spell.EmberStep, SpellMode.Off);
+            Spells.SetMode(em, m, Spell.FireLance, SpellMode.Command);
+            Entity near = Orc(em, new int3(26, Floor, 24), 500f), far = Orc(em, new int3(32, Floor, 24), 500f);
+            Entity side = Orc(em, new int3(28, Floor, 27), 500f), beyond = Orc(em, new int3(37, Floor, 24), 500f);
+            float Health(Entity e) => em.GetComponentData<Raider>(e).Health;
+            Hold(lair, m, at);
+            Assert.IsTrue(FireMages.Order(em, m, MagePower.Lance, new int3(26, Floor, 24), near, out string why), why);
+            Assert.IsTrue(Until(lair, m, () => Health(near) < 500f), "sai");
+            Assert.AreEqual(491f, Health(near), 1e-3f, "peso 1,5: 9 de dano");
+            Assert.AreEqual(491f, Health(far), 1e-3f, "e atravessa");
+            Assert.AreEqual(500f, Health(side), 1e-3f, "não pega quem está fora da linha");
+            Assert.AreEqual(500f, Health(beyond), 1e-3f, "nem a mais de 14");
+            Assert.That(Xp(em, m) - TradeLevels.PractitionerAt, Is.InRange(15, 16));
+
+            // Uma parede de pedra no meio: ela para ali.
+            for (int y = 0; y < 3; y++) for (int z = 23; z <= 25; z++) VoxelWorldBootstrap.RequestEdit(em, new int3(29, Floor + y, z), BlockIds.StoneBrick);
+            lair.Tick();
+            FireSpells.Lance(em, m, VillagerBody.Centre(at), new int3(26, Floor, 24));
+            Assert.AreEqual(482f, Health(near), 1e-3f);
+            Assert.AreEqual(491f, Health(far), 1e-3f, "a parede protege quem está atrás");
+            for (int y = 0; y < 3; y++) for (int z = 23; z <= 25; z++) VoxelWorldBootstrap.RequestEdit(em, new int3(29, Floor + y, z), BlockIds.Air);
+            lair.Tick();
+
+            // Sozinha: com um só na linha, não; com dois, sim; com uma tábua no caminho, não.
+            float3 from = VillagerBody.Centre(at);
+            Assert.IsTrue(FireSpells.BestLance(em, from, out _), "dois na linha");
+            VoxelWorldBootstrap.RequestEdit(em, new int3(27, Floor + 3, 24), BlockIds.Planks);
+            lair.Tick();
+            Assert.IsFalse(FireSpells.BestLance(em, from, out _), "perto da madeira da vila, não");
+            VoxelWorldBootstrap.RequestEdit(em, new int3(27, Floor + 3, 24), BlockIds.Air);
+            lair.Tick();
+            em.DestroyEntity(far);
+            Assert.IsFalse(FireSpells.BestLance(em, from, out _), "um só não paga a lança");
+        }
+
+        /// <summary>Aceite 6: nunca dentro de bloco, na lava, alto demais ou atrás de parede fechada.</summary>
+        [Test]
+        public void TheEmberStep_LandsOnlyOnFreeGround_OnThisSideOfAWall_AndByItselfWhenSurrounded()
+        {
+            using var lair = new Lair("Passo");
+            lair.Dragon.Enabled = false;
+            EntityManager em = lair.Em;
+            var at = new int3(24, Floor, 24);
+            float3 from = VillagerBody.Centre(at);
+            Entity m = Mage(lair, at, TradeLevels.PractitionerAt);
+            Spells.SetMode(em, m, Spell.Fireball, SpellMode.Off);
+            Spells.SetMode(em, m, Spell.FireLance, SpellMode.Off);
+            var to = new int3(31, Floor, 24);
+            Assert.IsNull(FireSpells.CannotStep(em, from, to));
+            Assert.IsNotNull(FireSpells.CannotStep(em, from, new int3(34, Floor, 24)), "a 10, longe demais");
+            Assert.IsNotNull(FireSpells.CannotStep(em, from, new int3(28, Floor - 1, 24)), "dentro do chão");
+            Assert.IsNotNull(FireSpells.CannotStep(em, from, new int3(28, Floor + 2, 24)), "no ar");
+            lair.Pool(new int3(27, Floor - 1, 28));
+            Assert.IsNotNull(FireSpells.CannotStep(em, from, new int3(27, Floor, 28)), "na lava");
+            // Uma parede fechada de ponta a ponta do chão do teste.
+            for (int z = 16; z <= 31; z++) for (int y = 0; y < 6; y++) VoxelWorldBootstrap.RequestEdit(em, new int3(28, Floor + y, z), BlockIds.StoneBrick);
+            lair.Tick(2);
+            Assert.IsNotNull(FireSpells.CannotStep(em, from, to), "atrás da parede, não");
+            Assert.IsNotNull(FireSpells.CannotStep(em, from, new int3(28, Floor, 24)), "nem dentro dela");
+
+            // Dois orcs em cima: ele sai sozinho, para longe deles.
+            Hold(lair, m, at);
+            Orc(em, new int3(25, Floor, 24), 500f);
+            Orc(em, new int3(24, Floor, 25), 500f);
+            float3 was = from;
+            Assert.IsTrue(Until(lair, m, () => math.distance(em.GetComponentData<VillagerBody>(m).Position, was) > 3f, 40), "saiu do cerco");
+            int3 feet = em.GetComponentData<VillagerBody>(m).Feet;
+            VoxelReader w = VoxelReader.Create(em);
+            Assert.IsTrue(Nav.IsStandable(ref w, feet), "em chão firme");
+            Assert.Less(feet.x, 28, "do lado de cá da parede");
+            Assert.AreEqual(MageRules.MaxBrasa - FireSpells.StepCost, em.GetComponentData<FireMage>(m).Brasa, 1e-2f);
         }
 
         // ------------------------------------------------------------------ a experiência e o preparo
