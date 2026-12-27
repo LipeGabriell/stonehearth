@@ -41,3 +41,18 @@ Tetos: 24 luzes acesas (12 no preset Baixo), 4 de magia, 4 com sombra. Sombras e
 ## Conferir
 
 `Tools/cenas/iluminacao-noite.cena` e `Tools/cenas/iluminacao-lugares.cena` têm as câmeras da prova visual. `medir` grava o custo em `medidas.txt`. As cenas são capturadas num alvo HDR, como a tela do jogo; num alvo de 8 bits o URP corta os claros antes da curva do fim, e o fogo sai mais apagado do que é (as capturas de `GameDemoCapture` ainda são assim).
+
+## Custo (27/12, preset Alto, 14 aldeões e seis luzes na tela, RTX 4060)
+
+| | Antes | Depois |
+| --- | --- | --- |
+| Placa, por quadro de noite em 1080p (só os pixels) | 0,51 ms | 0,53 a 0,56 ms |
+| Da câmera ao último pixel, 1600 × 900 (p10) | 9,2 a 10,7 ms | 8,7 a 10,3 ms |
+| Processador: `FireLights`, por quadro | não havia | 0,065 ms (de dia, 0,005) |
+
+Medido com outras rodadas abertas na máquina, por isso o p10 e não a mediana. Uma vila de 100 aldeões não foi medida à noite.
+
+## Falta
+
+- Ver o sopro novo do Rubro aceso numa captura: as duas luzes dele estão ligadas no desenho do sopro (`DragonFuryRenderSystem.Blow`), mas na cena de conferência ele não chegou a soprar.
+- Ver a lua quadrada: nenhuma câmera de jogo olha alto o bastante, e a captura feita para isso saiu com gente na frente.
