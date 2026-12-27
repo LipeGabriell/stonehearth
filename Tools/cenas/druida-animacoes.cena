@@ -127,7 +127,7 @@ pose nome=nenhuma quem=-1
 druida quem=-1 forma=humano
 esperar 5s
 # A coruja só existe à noite (é regra: ao amanhecer ela pousa).
-hora h=20
+noite
 druida quem=-1 forma=coruja
 esperar 5.5s
 esperar 1s
