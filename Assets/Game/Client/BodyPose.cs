@@ -66,7 +66,7 @@ namespace Hearth.Client
             float3 hip = new float3(0f, 5.5f - s.Drop, 0f);
             float aside = 2.8f + 1.7f * math.saturate(k * 4f);
             s.RightHand = hip + math.mul(s.Torso, new float3(11f + aside * 0.7f, 5f + 4f * k, 5f + 4f * k));
-            s.LeftHand = hip + math.mul(s.Torso, new float3(-11f - aside, 5f + 8f * k, 5f + 4f * k));
+            s.LeftHand = hip + math.mul(s.Torso, new float3(-15.6f, 5f + 8f * k, 5f + 4f * k));
             s.RightTurn = math.mul(s.Torso, Bone.Turn(-72f - 21f * k, 0f, 12f));
             s.LeftTurn = math.mul(s.Torso, Bone.Turn(-72f - 21f * k, 0f, -12f));
             s.LeftTool = "villager/tool_druidstaff";

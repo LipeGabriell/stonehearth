@@ -208,8 +208,8 @@ namespace Hearth.Client
                     nod = 10f * k;
                     s.RightFoot = new float3(3f, 1.5f, -4f * k);
                     s.LeftFoot = new float3(-3f, 1.5f, 3f * k);
-                    leftHand = new float3(-9f + 7f * k, 9f + 4f * k, 4f + 13f * k);
-                    rightHand = new float3((version == 2 ? 19f : 17f) - (version == 2 ? 11f : 9f) * k, 9f + 6f * k * k, 3f + 13f * k);
+                    leftHand = new float3(-9f + 7f * k * k, 9f + 4f * k, 4f + 13f * k + 10f * k * (1f - k));
+                    rightHand = new float3((version == 2 ? 19f : 17f) - (version == 2 ? 11f : 9f) * k + (version == 0 ? 0f : 10f * k * (1f - k)), 9f + 6f * k * k, 3f + 13f * k);
                     rightTurn = leftTurn = float3x3.identity;
                     if (version == 0)
                     {
