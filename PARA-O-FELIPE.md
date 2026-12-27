@@ -1,6 +1,6 @@
 # Para quando você voltar
 
-Tudo aqui espera você ou o chat de arte. Nada disto para o resto do trabalho: onde faltava resposta, o jogo segue com o valor da coluna "Enquanto isso". Atualizado em 27/12/2026, 2h58.
+Tudo aqui espera você ou o chat de arte. Nada disto para o resto do trabalho: onde faltava resposta, o jogo segue com o valor da coluna "Enquanto isso". Atualizado em 27/12/2026, 3h10.
 
 ## 1. Decisões rápidas
 
@@ -45,4 +45,5 @@ Escolhas de regra que fiz para não parar. Se discordar de alguma, é só dizer 
 - Quem termina o rito começa só com as magias do nível 1. Hoje ele já sai com todos os poderes.
 - No automático, o Mago nunca solta fogo perto da madeira da vila. Por ordem sua, solta.
 - O Despertar da floresta pede Mestre, Favor 80 e uma conversa com o espírito. Acalmar o dragão pede Mestre e ter visto o Rubro no ninho.
+- Em Acalmar fera, só o lobo que vai ser domado chega perto e senta, como na prévia. Os outros bichos param, abaixam a cabeça e vão embora.
 - Custos, danos e tempos de recarga são números de teste.
