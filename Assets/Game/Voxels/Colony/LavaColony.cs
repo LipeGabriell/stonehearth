@@ -155,7 +155,7 @@ namespace Hearth.Village
         /// <summary>Oficinas de fogo que a lava aquece: fornalha, forja, forno e forno de oleiro.</summary>
         public static bool IsHeated(PartKind kind) => kind is PartKind.Smelter or PartKind.Forge or PartKind.Oven or PartKind.Kiln;
 
-        static bool IsFuel(Item item) => item == Item.Log || item == Item.Coal;
+        static bool IsFuel(Item item) => ItemSheets.Of(item).Fuel;
 
         /// <summary>A peça (oficina de fogo) está a até 2 blocos de lava.</summary>
         public static bool StationHeated(EntityManager em, Entity station)

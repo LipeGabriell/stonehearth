@@ -15,6 +15,8 @@ namespace Hearth.Sheets
         public string Name;
         public SheetKind[] Kinds;
         public Func<SheetSet, SheetReport, Action> Build;
+        /// <summary>O que falta de arte ou de som, para o comando <c>fichas conferir</c> (procura arquivo por arquivo: não roda ao abrir o jogo).</summary>
+        public Func<SheetSet, string> Lacks;
         /// <summary>Um texto de abertura para o LEIA-ME da pasta.</summary>
         public string About;
     }

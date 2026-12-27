@@ -90,7 +90,7 @@ namespace Hearth.Village
         /// <summary>Poste de oferenda: 2 toras (Carpinteiro).</summary>
         public const int PostLogs = 2;
         /// <summary>Ferramenta de aço negro trabalha a tanto (a de ferro, 1,3); a espada dá ao Guarda tanto de ataque.</summary>
-        public const float BlackToolSpeed = 1.5f, BlackSwordAttack = 5.5f;
+        public const float BlackSwordAttack = 5.5f;
         /// <summary>Cinza como adubo: 1 por canteiro de 9 blocos, a próxima colheita cresce tanto mais rápido.</summary>
         public const int AshPerPlot = 1, AshPlotBlocks = 9;
         public const float AshGrowth = 1.25f;

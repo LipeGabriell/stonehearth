@@ -551,18 +551,12 @@ namespace Hearth.Voxels.Construction
         public static bool IsFood(Item item) => FoodValue(item) > 0f;
 
         /// <summary>Furniture carried as one piece (two fit in a wheelbarrow).</summary>
-        public static bool IsFurniture(Item item) =>
-            item == Item.Bed || item == Item.Table || item == Item.Chair || item == Item.Chest || item == Item.Crate || item == Item.Workbench ||
-            item is >= Item.Strongbox and <= Item.Smelter || item == Item.CrystalLamp || item == Item.Pedestal || item == Item.SilverBell || item == Item.AlchemyBench || item == Item.WeaponRack || item == Item.MayorDesk
-            || item == Item.Tent || item == Item.IceBox || item == Item.ColdChamber || item == Item.FurRug
-            || item == Item.OfferingPost || item == Item.IgneousAltar || item == Item.DragonSkull
-            || item == Item.StandingStone || item == Item.ContainmentMarker
-            || item == Item.Astrolabe; // H4-7
+        public static bool IsFurniture(Item item) => ItemSheets.Of(item).Furniture;
 
         /// <summary>Ore dug out of the rock, as it comes from the mine.</summary>
-        public static readonly Item[] Ores = { Item.Coal, Item.CopperOre, Item.IronOre, Item.GoldOre, Item.TinOre, Item.SilverOre };
+        public static Item[] Ores => ItemSheets.Ores;
 
-        public static bool IsOre(Item item) => (item >= Item.Coal && item <= Item.GoldOre) || item == Item.TinOre || item == Item.SilverOre;
+        public static bool IsOre(Item item) => ItemSheets.Of(item).Ore;
 
         /// <summary>What digging out one ore block gives.</summary>
         public static Item OreOf(ushort block) => block switch

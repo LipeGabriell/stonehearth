@@ -449,7 +449,7 @@ Ordem: (febre: comer perto ou cama) → comer → guardar carga → levantar ami
 ## 4. Economia e produção
 
 ### Fichas de conteúdo (`Sheets/`, `StreamingAssets/Fichas`; BASE-6)
-- **Itens** (`Fichas/itens`, `Construction/ItemSheets.cs`): cada item do enum tem uma ficha com nome, plural, valor, carga, cor, se é comida (quanto mata a fome, a ordem de comer, se é cru, o ânimo do prato), quanto estraga por dia, como se empilha e se resiste à lava. `ItemCatalog` só lê. Item novo: o nome no fim do enum, a ficha e o modelo.
+- **Itens** (`Fichas/itens`, `Construction/ItemSheets.cs`): cada item do enum tem uma ficha com nome, plural, valor, carga, cor, se é comida (quanto mata a fome, a ordem de comer, se é cru, o ânimo do prato), quanto estraga por dia, como se empilha, se resiste à lava, o tipo (um só para o armazém, o estoque da Cidade e as receitas), se é arma, roupa, ferramenta ou munição, se é móvel, quanto acelera a mina ou o corte, de onde vem e o ícone emprestado. `ItemCatalog`, `ItemKinds`, `CraftQualities` e `ItemSources` só leem. Item novo: o nome no fim do enum, a ficha e o modelo.
 - **O conferidor** (`SheetCheck`; ao abrir o jogo, `fichas conferir` na bancada e nos testes) recusa campo desconhecido, obrigatório ausente, nome que o código não tem e nome do código sem ficha, com arquivo, linha e id. `fichas recarregar` troca tudo com o jogo aberto; com erro, fica o que estava. O `LEIA-ME.md` de cada pasta lista os campos.
 - **O retrato** (`Tests/Ouro/catalogos.json`, `CatalogosTests`): o que toda função de catálogo responde. Mudou um valor de propósito: copie o retrato novo que o teste deixa.
 

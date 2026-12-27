@@ -204,25 +204,19 @@ namespace Hearth.Village
             return work is WorkKind.Mine or WorkKind.Chop;
         }
 
-        /// <summary>H4-6: a ferramenta de aço negro do mesmo trabalho (VolcanoRecipes.BlackToolSpeed).</summary>
+        /// <summary>H4-6: a ferramenta de aço negro do mesmo trabalho (1,5 na ficha).</summary>
         public static Item BlackTool(WorkKind work) => work == WorkKind.Mine ? Item.BlackPickaxe : Item.BlackAxe;
 
         /// <summary>O machado e a picareta comuns: ninguém precisa deles para cortar ou minerar, mas quem os tem trabalha mais rápido.</summary>
         public static Item CommonTool(WorkKind work) => work == WorkKind.Mine ? Item.Pickaxe : Item.Axe;
 
-        public const float CommonToolSpeed = 1.15f;
+        public static float CommonToolSpeed => ToolSpeed(Item.Axe);
 
         /// <summary>Quanto esta ferramenta acelera a mineração ou o corte (antes da qualidade); 1 no que não é picareta nem machado.</summary>
-        public static float ToolSpeed(Item tool) => tool switch
-        {
-            Item.Pickaxe or Item.Axe => CommonToolSpeed,
-            Item.IronPickaxe or Item.IronAxe => IronToolSpeed,
-            Item.BlackPickaxe or Item.BlackAxe => VolcanoRecipes.BlackToolSpeed,
-            _ => 1f,
-        };
+        public static float ToolSpeed(Item tool) => ItemSheets.Of(tool).ToolSpeed;
 
         /// <summary>How much faster an iron tool works.</summary>
-        public const float IronToolSpeed = 1.3f;
+        public static float IronToolSpeed => ToolSpeed(Item.IronAxe);
 
         /// <summary>The tool that makes a villager this profession; false for Worker.</summary>
         public static bool Tool(Profession p, out Item tool)

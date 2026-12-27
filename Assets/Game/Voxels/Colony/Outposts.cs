@@ -205,7 +205,7 @@ namespace Hearth.Village
         };
 
         /// <summary>The tools the supply rule carries (and that stay at the post).</summary>
-        public static bool IsTool(Item item) => item is Item.Pickaxe or Item.IronPickaxe or Item.Axe or Item.IronAxe or Item.BlackPickaxe or Item.BlackAxe;
+        public static bool IsTool(Item item) => Professions.ToolSpeed(item) > 1f;
     }
 
     [Serializable]

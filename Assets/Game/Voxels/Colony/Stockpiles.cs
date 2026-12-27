@@ -32,7 +32,7 @@ namespace Hearth.Village
         }
 
         /// <summary>O que uma peça desmontada devolve ao estoque: a própria peça pronta, o vaso, a galhada do troféu.</summary>
-        public static bool Stores(Item item) => ItemCatalog.IsFurniture(item) || item == Item.Vase || item == Item.WhiteAntler;
+        public static bool Stores(Item item) => ItemSheets.Of(item).BackToStock;
 
         public static string RemovePart(EntityManager em, Entity part, bool store)
         {

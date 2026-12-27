@@ -47,6 +47,9 @@ namespace Hearth.Voxels.Tests
             new[] { Armas, "\"cor\": \"AABEEC\"", "\"cor\": \"azul\"", "StarBlade", "\"cor\" espera seis dígitos RRGGBB, e há \"azul\"" },
             new[] { Armas, "\"plural\": \"lâminas estelares\",", "\"prural\": \"lâminas estelares\",", "StarBlade", "campo desconhecido \"prural\" em item. Você quis dizer \"plural\"?" },
             new[] { Armas, "\"plural\": \"lâminas estelares\",", "", "StarBlade", "falta o campo obrigatório \"plural\"" },
+            new[] { Armas, "\"tipo\": \"ferramenta\", \"valor\": 260", "\"valor\": 260", "StarBlade", "falta o campo obrigatório \"tipo\"" },
+            new[] { Armas, "\"tipo\": \"ferramenta\", \"valor\": 260", "\"tipo\": \"feramenta\", \"valor\": 260", "StarBlade", "\"tipo\" não conhece \"feramenta\". Você quis dizer \"ferramenta\"?" },
+            new[] { Comida, "\"tipo\": \"comida\", \"valor\": 6", "\"tipo\": \"outro\", \"valor\": 6", "Bread", "o que se come é do tipo comida, e o tipo escrito é outro" },
             new[] { Comida, "\"mata_fome\": 0.7, ", "", "Bread", "falta o campo obrigatório \"comida.mata_fome\"" },
             new[] { Comida, "\"estraga\": 0.5, \"so_no_frio\"", "\"so_no_frio\"", "Milk", "\"so_no_frio\" só vale no que estraga" },
         };

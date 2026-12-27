@@ -19,6 +19,7 @@ O `id` é o nome no código, e todo nome do código tem de ter a sua ficha.
 | `nome` | texto | obrigatório | O que o jogador lê. |
 | `um` | texto |  | Como se conta um: "1 pote de mel". Sem ele, o nome em minúsculas. |
 | `plural` | texto | obrigatório | Como se contam dois ou mais: "2 potes de mel". |
+| `tipo` | `comida`, `madeira`, `pedra`, `tecido`, `ferramenta`, `roupa`, `pocao`, `movel`, `outro` | obrigatório | O grupo dele no estoque da Cidade, no armazém e nas receitas. |
 | `valor` | número inteiro | obrigatório | Quanto vale, em moedas. |
 | `carga` | número inteiro | obrigatório | Quantos uma pessoa leva por viagem. |
 | `cor` | texto | obrigatório | A cor do volume dele no mundo e nas telas, em seis dígitos: RRGGBB. |
@@ -27,6 +28,15 @@ O `id` é o nome no código, e todo nome do código tem de ter a sua ficha.
 | `so_no_frio` | `true` ou `false` | `false` | Baú e pote não ajudam a conservar: só a caixa de gelo e a câmara fria. |
 | `pilha` | `lado-a-lado`, `toras`, `sacos` | `lado-a-lado` | Como se empilha no estoque. |
 | `resiste_a_lava` | `true` ou `false` | `false` | Não queima no chão tomado pela lava. |
+| `minerio` | `true` ou `false` | `false` | Sai de um veio da rocha comum. |
+| `combustivel` | `true` ou `false` | `false` | Numa receita da fornalha, da forja ou do forno, a lava por perto o dispensa. |
+| `movel` | `true` ou `false` | `false` | Um móvel inteiro: tem qualidade, cabem dois num carrinho e volta ao estoque. |
+| `volta_ao_estoque` | `true` ou `false` | `false` | A peça posta com ele o devolve ao ser desmontada. Todo móvel já volta. |
+| `equipamento` | `arma`, `roupa`, `ferramenta`, `municao` |  | Arma, roupa e ferramenta duram e guardam autor e qualidade; munição se gasta. |
+| `acelera` | número | `1` | Multiplica a velocidade de minerar (picareta) ou de cortar (machado). |
+| `vem_de` | texto |  | De onde vem o que nenhuma receita faz (a aba Como fazer). {rocha} e {fragmentos}: quantos dão uma pedra. |
+| `icone_provisorio` | texto |  | O desenho emprestado de um item que ainda não tem o seu. |
+| `cor_provisoria` | texto |  | A cor desse desenho, se não for a do item. |
 
 ### comida
 
@@ -38,3 +48,4 @@ Só no que se come.
 | `ordem` | número inteiro | obrigatório | O lugar na ordem de escolher o que comer: o menor vem antes. Os crus ficam no fim. |
 | `cru` | `true` ou `false` | `false` | Só se come quando não há outra comida. |
 | `prato` | `trabalho`, `passo` |  | O que um prato quente melhora até a pessoa dormir. |
+| `fruta` | `true` ou `false` | `false` | Dá-se de presente a um amigo. |

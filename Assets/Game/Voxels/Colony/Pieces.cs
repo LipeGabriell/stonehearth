@@ -107,17 +107,13 @@ namespace Hearth.Village
             (math.hash(new int4(makerId, day, piece, 0x0F1C105)) >> 8) / (float)(1 << 24);
 
         /// <summary>Equipamento e ferramenta (dura e muda de mão): guarda autoria mesmo comum.</summary>
-        public static bool IsGear(Item item) => IsWeapon(item) || IsArmor(item) || IsTool(item);
+        public static bool IsGear(Item item) => ItemSheets.Of(item).Gear is ItemGear.Weapon or ItemGear.Clothing or ItemGear.Tool;
 
-        public static bool IsWeapon(Item item) => item is Item.Sword or Item.BlackSword or Item.StarBlade or Item.WoodenSword or Item.Bow
-            or Item.Longbow or Item.Crossbow or Item.MilitiaSpear or Item.Sling or Item.Shield;
+        public static bool IsWeapon(Item item) => ItemSheets.Of(item).Gear == ItemGear.Weapon;
 
-        public static bool IsArmor(Item item) => item is Item.Helmet or Item.Vest or Item.ScaleArmor or Item.ScaleVest
-            or Item.FurCoat or Item.SalamanderSuit or Item.HerbMask;
+        public static bool IsArmor(Item item) => ItemSheets.Of(item).Gear == ItemGear.Clothing;
 
-        public static bool IsTool(Item item) => item is Item.IronPickaxe or Item.IronAxe or Item.BlackPickaxe or Item.BlackAxe
-            or Item.Pickaxe or Item.Axe or Item.Saw or Item.Chisel or Item.Compass or Item.Crook or Item.EngineerSquare
-            or Item.FishingRod or Item.Hoe or Item.Lute or Item.Spindle or Item.TanningKnife;
+        public static bool IsTool(Item item) => ItemSheets.Of(item).Gear == ItemGear.Tool;
 
         public static bool IsPotion(Item item) => Alchemy.Of(item, out _);
 

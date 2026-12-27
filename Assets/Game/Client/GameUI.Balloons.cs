@@ -469,7 +469,7 @@ namespace Hearth.Client
         static VisualElement Thing(Item item) => Cozy.ItemIcon(item, IconSize + 6f);
 
         /// <summary>The fruit of a cue (an apple when it does not say).</summary>
-        static Item FruitOf(Item item) => item == Item.Orange || item == Item.Berries ? item : Item.Apple;
+        static Item FruitOf(Item item) => ItemSheets.Of(item).Fruit ? item : Item.Apple;
 
         /// <summary>Goods on a stall's balloon, a different one now and then.</summary>
         static readonly Item[] Goods = { Item.Bread, Item.ApplePie, Item.Cloth, Item.Pot, Item.Vase, Item.Honey, Item.Candle, Item.Chair };
