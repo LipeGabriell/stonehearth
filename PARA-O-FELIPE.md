@@ -1,6 +1,6 @@
 # Para quando você voltar
 
-Tudo aqui espera você ou o GPT. Nada disto para o resto do trabalho: onde faltava resposta, o jogo segue com o valor da coluna "Enquanto isso". Atualizado em 27/12/2026, 1h20.
+Tudo aqui espera você ou o GPT. Nada disto para o resto do trabalho: onde faltava resposta, o jogo segue com o valor da coluna "Enquanto isso". Atualizado em 27/12/2026, 1h30.
 
 ## 1. Decisões rápidas
 
@@ -34,4 +34,8 @@ O pedido pronto está em `PROMPT_ASTRA_LOTE_3.md`. O mais importante, em ordem:
 
 Escolhas de regra que fiz para não parar. Se discordar de alguma, é só dizer o número.
 
-Nenhuma nova até agora.
+**1. Contratar mestres de outras vilas** (`specs/EXTRA-12-contratar-mestres.md`):
+- O contrato dura 15 dias e custa 150 moedas o Especialista ou 300 o Mestre.
+- Quem trabalha perto do Mestre aprende três vezes mais rápido.
+- No fim você renova, convida para ficar ou deixa ir.
+- O "mestre visitante" de 120 moedas sai do jogo, porque o contrato ocupa o lugar dele.
