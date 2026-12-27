@@ -117,8 +117,8 @@ namespace Hearth.Client
             icon.style.flexShrink = 0;
             Texture2D t = Sprite(path);
             string name = path.Substring(path.LastIndexOf('/') + 1);
-            if (path.StartsWith("icones/")) tint = Color.white; // os do guia vão como são
-            Texture2D own = path.StartsWith("uiicons/") || path.StartsWith("itemicons/") || path.StartsWith("icones/") ? null : Sprite("uiicons/" + name);
+            if (path.StartsWith("icones/") || path.StartsWith("marcas/")) tint = Color.white; // os do guia e as marcas vão como são
+            Texture2D own = path.StartsWith("uiicons/") || path.StartsWith("itemicons/") || path.StartsWith("icones/") || path.StartsWith("marcas/") ? null : Sprite("uiicons/" + name);
             if (own != null)
             {
                 t = own;
@@ -479,6 +479,21 @@ namespace Hearth.Client
                     dragger.style.backgroundColor = MadeiraClara;
                     dragger.style.borderLeftWidth = dragger.style.borderRightWidth = dragger.style.borderTopWidth = dragger.style.borderBottomWidth = 0;
                     dragger.style.borderTopLeftRadius = dragger.style.borderTopRightRadius = dragger.style.borderBottomLeftRadius = dragger.style.borderBottomRightRadius = 0;
+                }
+                if (s != view.verticalScroller) continue;
+                // O trilho por dentro tinha a largura do Unity e passava da barra, por cima da moldura ao lado.
+                s.style.minWidth = 0;
+                s.slider.style.width = 8;
+                s.slider.style.minWidth = 0;
+                s.slider.Query<VisualElement>(className: "unity-base-field__input").ForEach(e => { e.style.width = 8; e.style.minWidth = 0; });
+                s.slider.Query<VisualElement>(className: "unity-base-slider__drag-container").ForEach(e => { e.style.width = 8; e.style.minWidth = 0; });
+                foreach (VisualElement part in new[] { tracker, dragger })
+                {
+                    if (part == null) continue;
+                    part.style.width = 8;
+                    part.style.minWidth = 0;
+                    part.style.left = 0;
+                    part.style.marginLeft = part.style.marginRight = 0;
                 }
             }
         }

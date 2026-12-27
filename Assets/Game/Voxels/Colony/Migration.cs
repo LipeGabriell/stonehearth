@@ -25,6 +25,31 @@ namespace Hearth.Village
         /// <summary>Sem o sistema de viagem (testes): o clã anda como número pela rota.</summary>
         public bool Numbers;
         public double QuietSince;
+        /// <summary>F-001: a rota a pé (degraus de 2) está pronta; até lá, a do mapa é a linha traçada.</summary>
+        public bool Planned;
+        /// <summary>F-001: quantos pares de borda e lugar já se provaram sem caminho.</summary>
+        public int Tries;
+        /// <summary>F-001: quem pede a rota em segundo plano, com os trechos já achados (ClanPlan); não salvo.</summary>
+        public Entity Planner;
+        /// <summary>O melhor lugar de onde o bando ainda não chega à vila a pé (quanto falta, 0: nenhum),
+        /// para o último caso; e se é ele que está sendo usado.</summary>
+        public int2 SpareEdge, SpareDestination;
+        public float SpareGap;
+        public bool LastResort;
+        /// <summary>De lugar nenhum se chega a pé à vila (um planalto sem saída): vale o primeiro lugar com
+        /// caminho desde a borda; de lá o bando abre caminho (RaidSystem.Besiege).</summary>
+        public bool Isolated;
+        /// <summary>Quantas tentativas ao todo: com a mancha contada, quase todas custam nada; isolada, cada uma é uma busca.</summary>
+        public int MostTries => Isolated ? WorldEventRules.ClanIsolatedTries : WorldEventRules.ClanMostTries;
+        /// <summary>A volta do lugar à vila sendo medida no terreno sem as obras (não salvo).</summary>
+        public bool HomeNatural;
+    }
+
+    /// <summary>F-001: os trechos já achados da rota do clã (na entidade que a planeja).</summary>
+    [InternalBufferCapacity(0)]
+    public struct ClanPlan : IBufferElementData
+    {
+        public int3 Cell;
     }
 
     /// <summary>A rota prevista do clã, célula por célula (para a partida e para o mapa).</summary>
@@ -150,60 +175,14 @@ namespace Hearth.Village
         public static bool Prepare(EntityManager em, double now)
         {
             WorldEventState s = WorldEvents.Of(em);
-            Random r = WorldEvents.Roll(em, s.Count, 0xC1A7u);
-            int2 world = WorldEvents.WorldSizeInVoxels(em);
-            WorldMap map = WorldEvents.Map(em);
-            TerrainContext ctx = VoxelWorldBootstrap.TerrainContextOf(em);
-            float2 cradle = (float2)Banners.HomeCell(em).xz;
-            float2 ring = new float2(math.cmin((float2)world) * 0.3f, math.cmin((float2)world) * 0.42f);
-            if (map.HasPlan && WorldPlan.TryFind(map.Plan, PlaceKind.Cradle, out PlanPlace place))
-            {
-                cradle = place.Centre;
-                ring = WorldPlanRules.Ring(PlaceKind.Swamp, WorldSizes.OfVoxels(world)); // o anel do meio
-            }
-            List<float2> keep = Meteors.Keep(em);
-            bool camp = OrcCamps.Has(em, out _, out OrcCamp main);
+            if (!Choose(em, 0, out int2 edge, out float2 dest)) return false;
             DragonData dragon = Dragon.State(em);
-            float2 dest = default;
-            bool found = false;
-            for (int tries = 0; tries < 64 && !found; tries++)
-            {
-                float a = r.NextFloat(0f, 2f * math.PI), d = r.NextFloat(ring.x, ring.y);
-                dest = cradle + new float2(math.cos(a), math.sin(a)) * d;
-                if (math.any(dest < 24f) || math.any(dest > (float2)world - 24f)) continue;
-                if (Meteors.Nearest(keep, dest) < 120f) continue;
-                if (camp && math.distance(dest, (float2)main.Location) < 150f) continue;
-                if (dragon.Alive && math.distance(dest, dragon.Volcano) < dragon.Territory + 30f) continue;
-                if (TerrainGenerator.Column((int)dest.x, (int)dest.y, ctx).HasWater) continue;
-                found = true;
-            }
-            if (!found) return false;
-            // A borda: um ponto de terra num dos lados (nunca o do mar), longe do berço.
-            int2 edge = default;
-            found = false;
-            for (int tries = 0; tries < 48 && !found; tries++)
-            {
-                int side = r.NextInt(4);
-                if (map.IsCreated && side == map.CoastSide) continue;
-                float u = r.NextFloat(0.2f, 0.8f);
-                float2 p = side switch
-                {
-                    0 => new float2(6f, u * world.y),
-                    1 => new float2(world.x - 7f, u * world.y),
-                    2 => new float2(u * world.x, 6f),
-                    _ => new float2(u * world.x, world.y - 7f),
-                };
-                if (map.Blocks.Made && !Hearth.Voxels.Geo.GeoBridge.Landing(map, side, u, out p)) continue; // sem terra na borda, desembarcam
-                if (TerrainGenerator.SurfaceHeight((int)p.x, (int)p.y, ctx) <= WorldMap.SeaLevel) continue;
-                edge = (int2)math.floor(p);
-                found = true;
-            }
-            if (!found) return false;
-            var route = Trace(em, (float2)edge, dest, dragon, ctx);
+            var route = Trace(em, (float2)edge, dest, dragon, VoxelWorldBootstrap.TerrainContextOf(em));
             if (route.Count < 2) return false;
             DynamicBuffer<ClanRoute> buffer = Route(em);
             buffer.Clear();
             foreach (int3 c in route) buffer.Add(new ClanRoute { Cell = c });
+            Random r = WorldEvents.Roll(em, s.Count, 0xC1A8u);
             var m = new MigrationState
             {
                 Clan = s.Count, Edge = edge, Destination = (int2)math.floor(dest),
@@ -218,24 +197,222 @@ namespace Hearth.Village
             return true;
         }
 
+        /// <summary>A borda e o lugar de uma tentativa: o lugar muda a cada uma, a borda a cada
+        /// WorldEventRules.ClanTriesPerEdge (para o aviso dos sinais valer enquanto der).</summary>
+        static bool Choose(EntityManager em, int attempt, out int2 edge, out float2 dest, Entity planner = default)
+        {
+            // De onde não se chega a pé à vila (a mancha já contada), nem se tenta.
+            TravelSystem travel = planner == Entity.Null ? null : em.World.GetExistingSystemManaged<TravelSystem>();
+            edge = default;
+            dest = default;
+            int count = WorldEvents.Of(em).Count;
+            Random r = WorldEvents.Roll(em, count, 0xC1A7u + (uint)attempt * 7919u);
+            Random side4 = WorldEvents.Roll(em, count, 0xED6Eu + (uint)(attempt / WorldEventRules.ClanTriesPerEdge) * 7919u);
+            int2 world = WorldEvents.WorldSizeInVoxels(em);
+            WorldMap map = WorldEvents.Map(em);
+            TerrainContext ctx = VoxelWorldBootstrap.TerrainContextOf(em);
+            float2 cradle = (float2)Banners.HomeCell(em).xz;
+            float2 ring = new float2(math.cmin((float2)world) * 0.3f, math.cmin((float2)world) * 0.42f);
+            if (map.HasPlan && WorldPlan.TryFind(map.Plan, PlaceKind.Cradle, out PlanPlace place))
+            {
+                cradle = place.Centre;
+                ring = WorldPlanRules.Ring(PlaceKind.Swamp, WorldSizes.OfVoxels(world)); // o anel do meio
+            }
+            List<float2> keep = Meteors.Keep(em);
+            bool camp = OrcCamps.Has(em, out _, out OrcCamp main);
+            DragonData dragon = Dragon.State(em);
+            bool found = false;
+            for (int tries = 0; tries < 64 && !found; tries++)
+            {
+                float a = r.NextFloat(0f, 2f * math.PI), d = r.NextFloat(ring.x, ring.y);
+                dest = cradle + new float2(math.cos(a), math.sin(a)) * d;
+                if (math.any(dest < 24f) || math.any(dest > (float2)world - 24f)) continue;
+                if (Meteors.Nearest(keep, dest) < 120f) continue;
+                if (camp && math.distance(dest, (float2)main.Location) < 150f) continue;
+                if (dragon.Alive && math.distance(dest, dragon.Volcano) < dragon.Territory + 30f) continue;
+                if (TerrainGenerator.Column((int)dest.x, (int)dest.y, ctx).HasWater) continue;
+                if (travel != null && !travel.Reaches(planner, (int2)math.floor(dest))) continue;
+                found = true;
+            }
+            if (!found) return false;
+            // A borda: um ponto de terra num dos lados (nunca o do mar), longe do berço.
+            found = false;
+            for (int tries = 0; tries < 48 && !found; tries++)
+            {
+                int side = side4.NextInt(4);
+                if (map.IsCreated && side == map.CoastSide) continue;
+                float u = side4.NextFloat(0.2f, 0.8f);
+                float2 p = side switch
+                {
+                    0 => new float2(6f, u * world.y),
+                    1 => new float2(world.x - 7f, u * world.y),
+                    2 => new float2(u * world.x, 6f),
+                    _ => new float2(u * world.x, world.y - 7f),
+                };
+                if (map.Blocks.Made && !Hearth.Voxels.Geo.GeoBridge.Landing(map, side, u, out p)) continue; // sem terra na borda, desembarcam
+                if (TerrainGenerator.SurfaceHeight((int)p.x, (int)p.y, ctx) <= WorldMap.SeaLevel) continue;
+                if (travel != null && !travel.Reaches(planner, (int2)math.floor(p))) continue;
+                edge = (int2)math.floor(p);
+                found = true;
+            }
+            return found;
+        }
+
+        /// <summary>
+        /// F-001 (22/12): o clã também sobe só 2 blocos. Enquanto duram os sinais, a rota a pé da
+        /// borda ao lugar (contornando o território do dragão) é procurada em segundo plano, um
+        /// trecho por vez; sem caminho, outro lugar, e depois outra borda. True quando acabou:
+        /// rota pronta (Planned) ou nenhuma (Tries chegou a MostTries).
+        /// Sem o sistema de viagem (testes) vale a linha traçada.
+        /// </summary>
+        static bool Plan(EntityManager em)
+        {
+            MigrationState m = Of(em);
+            TravelSystem travel = em.World.GetExistingSystemManaged<TravelSystem>();
+            if (m.Planned || m.Tries >= m.MostTries || travel == null) return true;
+            if (m.Planner == Entity.Null || !em.Exists(m.Planner))
+            {
+                m.Planner = em.CreateEntity(typeof(ClanPlan));
+                em.SetName(m.Planner, "ClanPlan");
+                Set(em, m);
+            }
+            // Primeiro, de onde se chega a pé à vila (o mundo todo, uma vez); o que está fora nem tem a rota pedida.
+            if (!travel.FloodLater(m.Planner, HomeGround(em, travel))) return false;
+            if (!m.LastResort && !m.Isolated && em.GetBuffer<ClanPlan>(m.Planner).Length == 0 && !Walks(em, travel, m)) return Another(em, m);
+            List<float2> points = Points((float2)m.Edge, (float2)m.Destination, Dragon.State(em));
+            DynamicBuffer<ClanPlan> plan = em.GetBuffer<ClanPlan>(m.Planner);
+            // Em que trecho está: o que já foi achado termina na coluna de um dos pontos.
+            int leg = 1;
+            int3 from = default;
+            bool fresh = plan.Length == 0; // lido antes: achar o chão muda entidades e invalida o buffer
+            if (!fresh)
+            {
+                from = plan[plan.Length - 1].Cell;
+                for (int i = 1; i < points.Count - 1; i++) if (((int2)math.floor(points[i])).Equals(from.xz)) leg = i + 1;
+            }
+            if (!fresh && ((int2)math.floor(points[points.Count - 1])).Equals(from.xz)) return FromThere(em, travel, m, from);
+            bool ground = travel.GroundAt(WorldEvents.Cell(em, points[leg]), out int3 to);
+            if (ground && fresh) ground = travel.GroundAt(WorldEvents.Cell(em, points[0]), out from);
+            var route = new List<int3>();
+            RouteAnswer answer = ground ? travel.RouteLater(m.Planner, from, to, route, nearWithin: CampRules.AnyDistance) : RouteAnswer.None;
+            if (answer == RouteAnswer.Waiting) return false;
+            if (answer == RouteAnswer.Found && !route[route.Count - 1].Equals(to)) answer = RouteAnswer.None; // só chegou perto
+            plan = em.GetBuffer<ClanPlan>(m.Planner);
+            if (answer != RouteAnswer.Found)
+            {
+                return Another(em, m);
+            }
+            for (int i = fresh ? 0 : 1; i < route.Count; i++) plan.Add(new ClanPlan { Cell = route[i] });
+            return false; // o trecho seguinte, ou a volta do lugar à vila (FromThere)
+        }
+
+        /// <summary>O clã só se instala onde um bando chega a pé à vila (a mesma regra do acampamento de
+        /// H1-1: RaidSystem.FindSite). Não chega: outro lugar; e o melhor deles fica para o último caso.</summary>
+        static bool FromThere(EntityManager em, TravelSystem travel, MigrationState m, int3 from)
+        {
+            if (!m.LastResort)
+            {
+                int3 home = HomeGround(em, travel);
+                var way = new List<int3>();
+                RouteAnswer answer = travel.RouteLater(m.Planner, from, home, way, nearWithin: CampRules.AnyDistance, natural: m.HomeNatural);
+                if (answer == RouteAnswer.Waiting) return false;
+                float gap = answer == RouteAnswer.Found ? math.distance((float3)way[way.Count - 1], (float3)home) : float.MaxValue * 0.5f;
+                if (gap > (m.HomeNatural ? CampRules.SiteNear : 0f))
+                {
+                    if (m.Isolated)
+                    {
+                        UnityEngine.Debug.LogWarning($"[Orcs] the village at {home} is cut off on foot by the ground itself: the clan settles at {m.Destination}, {gap:0} blocks short");
+                        m.SpareGap = gap;
+                        m.LastResort = true;
+                        return Settle(em, m);
+                    }
+                    if (m.SpareGap <= 0f || gap < m.SpareGap) { m.SpareGap = gap; m.SpareEdge = m.Edge; m.SpareDestination = m.Destination; }
+                    if (!m.HomeNatural) { m.HomeNatural = true; Set(em, m); return false; }
+                    return Another(em, m);
+                }
+            }
+            return Settle(em, m);
+        }
+
+        /// <summary>A borda, o desvio do dragão e o lugar estão todos na mancha de onde se chega à vila?</summary>
+        static bool Walks(EntityManager em, TravelSystem travel, in MigrationState m)
+        {
+            foreach (float2 p in Points((float2)m.Edge, (float2)m.Destination, Dragon.State(em)))
+                if (!travel.Reaches(m.Planner, (int2)math.floor(p))) return false;
+            return true;
+        }
+
+        static int3 HomeGround(EntityManager em, TravelSystem travel) =>
+            travel.GroundAt(Banners.HomeCell(em), out int3 ground) ? ground : Banners.HomeCell(em);
+
+        /// <summary>Esta tentativa não serve: a próxima; acabadas, o melhor lugar que sobrou (o log diz) ou nada.</summary>
+        static bool Another(EntityManager em, MigrationState m)
+        {
+            em.GetBuffer<ClanPlan>(m.Planner).Clear();
+            m.HomeNatural = false;
+            if (m.LastResort) { m.Tries = m.MostTries; Forget(em, m); Set(em, m); return true; }
+            m.Tries++;
+            while (m.Tries < m.MostTries && !TryNext(em, ref m))
+            {
+                // Nem um lugar ou uma borda da mancha: a vila está isolada pelo próprio relevo.
+                if (!m.Isolated && m.SpareGap <= 0f) { m.Isolated = true; m.Tries = 0; }
+                else m.Tries++;
+            }
+            if (m.Tries >= m.MostTries && m.SpareGap > 0f)
+            {
+                UnityEngine.Debug.LogWarning($"[Orcs] no place for the clan walks all the way to the village: {m.SpareDestination} stops {m.SpareGap:0} blocks short");
+                m.LastResort = true;
+                m.Tries = m.MostTries - 1;
+                Head(em, ref m, m.SpareEdge, (float2)m.SpareDestination + 0.5f);
+            }
+            if (m.Tries >= m.MostTries) Forget(em, m);
+            Set(em, m);
+            return m.Tries >= m.MostTries;
+        }
+
+        static void Forget(EntityManager em, in MigrationState m) => em.World.GetExistingSystemManaged<TravelSystem>()?.ForgetFlood(m.Planner);
+
+        /// <summary>A rota do clã está pronta: vai para o mapa e para a partida.</summary>
+        static bool Settle(EntityManager em, MigrationState m)
+        {
+            var route = new List<int3>();
+            foreach (ClanPlan c in em.GetBuffer<ClanPlan>(m.Planner)) route.Add(c.Cell);
+            Forget(em, m);
+            em.DestroyEntity(m.Planner);
+            DynamicBuffer<ClanRoute> buffer = Route(em);
+            buffer.Clear();
+            foreach (int3 c in route) buffer.Add(new ClanRoute { Cell = c });
+            m.Planner = Entity.Null;
+            m.Planned = true;
+            m.Length = Travel.Length(route);
+            Set(em, m);
+            return true;
+        }
+
+        /// <summary>Outra tentativa: o lugar (e a borda) dela, com a linha traçada no mapa até a rota vir.</summary>
+        static bool TryNext(EntityManager em, ref MigrationState m)
+        {
+            if (!Choose(em, m.Tries, out int2 edge, out float2 dest, m.Isolated ? Entity.Null : m.Planner)) return false;
+            Head(em, ref m, edge, dest);
+            return true;
+        }
+
+        static void Head(EntityManager em, ref MigrationState m, int2 edge, float2 dest)
+        {
+            m.Edge = edge;
+            m.Destination = (int2)math.floor(dest);
+            DynamicBuffer<ClanRoute> buffer = Route(em);
+            buffer.Clear();
+            foreach (int3 c in Trace(em, (float2)edge, dest, Dragon.State(em), VoxelWorldBootstrap.TerrainContextOf(em))) buffer.Add(new ClanRoute { Cell = c });
+            WorldEventState s = WorldEvents.Of(em);
+            s.Where = (float2)edge;
+            WorldEvents.Set(em, s);
+        }
+
         /// <summary>A rota: em linha (passos de um bloco, 4 vizinhos) pelo chão, contornando o território do dragão.</summary>
         static List<int3> Trace(EntityManager em, float2 a, float2 b, in DragonData dragon, in TerrainContext ctx)
         {
-            var points = new List<float2> { a };
-            if (dragon.Alive)
-            {
-                // Passa perto demais do território: um desvio pela beira, do lado mais perto da reta.
-                float2 ab = b - a;
-                float t = math.saturate(math.dot(dragon.Volcano - a, ab) / math.max(1f, math.lengthsq(ab)));
-                float2 closest = a + ab * t;
-                float keep = dragon.Territory + 40f;
-                if (math.distance(closest, dragon.Volcano) < keep)
-                {
-                    float2 away = math.normalizesafe(closest - dragon.Volcano, math.normalizesafe(new float2(-ab.y, ab.x)));
-                    points.Add(dragon.Volcano + away * keep);
-                }
-            }
-            points.Add(b);
+            List<float2> points = Points(a, b, dragon);
             var cells = new List<int3>();
             int2 at = (int2)math.floor(a);
             for (int k = 1; k < points.Count; k++)
@@ -254,9 +431,31 @@ namespace Hearth.Village
             return cells;
         }
 
+        /// <summary>Os pontos da rota: a borda, o desvio do território do dragão (se a reta passa por ele) e o lugar.</summary>
+        static List<float2> Points(float2 a, float2 b, in DragonData dragon)
+        {
+            var points = new List<float2> { a };
+            if (dragon.Alive)
+            {
+                // Passa perto demais do território: um desvio pela beira, do lado mais perto da reta.
+                float2 ab = b - a;
+                float t = math.saturate(math.dot(dragon.Volcano - a, ab) / math.max(1f, math.lengthsq(ab)));
+                float2 closest = a + ab * t;
+                float keep = dragon.Territory + 40f;
+                if (math.distance(closest, dragon.Volcano) < keep)
+                {
+                    float2 away = math.normalizesafe(closest - dragon.Volcano, math.normalizesafe(new float2(-ab.y, ab.x)));
+                    points.Add(dragon.Volcano + away * keep);
+                }
+            }
+            points.Add(b);
+            return points;
+        }
+
         /// <summary>Sinais: batedores onde nunca andaram, rastros na borda, o recado da vila mais perto dela.</summary>
         public static void Signs(EntityManager em, double now, bool newHour, bool newDay)
         {
+            Plan(em);
             if (!newDay) return;
             MigrationState m = Of(em);
             int day = WorldEvents.Of(em).Day - (int)(WorldEvents.Of(em).SignsAt / WorldTime.DayLength);
@@ -288,11 +487,26 @@ namespace Hearth.Village
 
         // ------------------------------------------------------------------ a viagem
 
-        /// <summary>O clã entra pela borda: de 12 a 16 guerreiros e 2 carroças, em viagem (BASE-2), devagar.</summary>
+        /// <summary>O clã entra pela borda: de 12 a 16 guerreiros e 2 carroças, em viagem (BASE-2), devagar.
+        /// A rota a pé ainda sendo procurada (o evento forçado): ele entra quando ela vier (During).
+        /// Nenhum lugar com caminho: não vem.</summary>
         public static void Start(EntityManager em, double now)
         {
             MigrationState m = Of(em);
             m.DepartAt = now;
+            Set(em, m);
+            if (!Plan(em)) return;
+            m = Of(em);
+            if (!m.Planned && em.World.GetExistingSystemManaged<TravelSystem>() != null)
+            {
+                if (m.Planner != Entity.Null && em.Exists(m.Planner)) em.DestroyEntity(m.Planner);
+                m.Planner = Entity.Null;
+                m.Dispersed = true;
+                m.Carts = 0;
+                Set(em, m);
+                ColonyLog.Post(em, "O clã orc não achou caminho para entrar e foi embora.", MessageKind.Goal, WorldEvents.Cell(em, (float2)m.Edge));
+                return;
+            }
             m.Departed = true;
             DynamicBuffer<ClanRoute> buffer = Route(em);
             var route = new List<int3>();
@@ -363,6 +577,7 @@ namespace Hearth.Village
         {
             MigrationState m = Of(em);
             if (m.Dispersed || m.Arrived) return true;
+            if (!m.Departed) { Start(em, now); return Of(em).Dispersed; }
             if (m.Fallen * 2 >= m.Start) { Disperse(em, now); return true; }
             if (m.Numbers)
             {
@@ -379,6 +594,16 @@ namespace Hearth.Village
                 return true;
             }
             if (travel == null) return false;
+            if (em.GetComponentData<TravelGroup>(m.Group).Homeward)
+            {
+                // F-001: o caminho foi cortado e não há outro a pé: o clã deu meia-volta, com as carroças.
+                m.Dispersed = true;
+                m.Carts = 0;
+                Set(em, m);
+                foreach (Entity o in ClanOrcs(em, m.Clan)) em.DestroyEntity(o);
+                ColonyLog.Post(em, "O clã orc ficou sem caminho e voltou para a borda.", MessageKind.Goal, travel.LeadOf(m.Group));
+                return true;
+            }
             bool held = em.HasComponent<GroupHeld>(m.Group);
             int3 lead = travel.LeadOf(m.Group);
             if (!held)
@@ -486,9 +711,13 @@ namespace Hearth.Village
             em.SetName(e, "ClanCamp");
             TerrainContext ctx = VoxelWorldBootstrap.TerrainContextOf(em);
             int2 loc = m.Destination;
+            // O totem fica no fim da rota (de lá o bando sai para a vila).
+            int3 centre = new int3(loc.x, TerrainGenerator.SurfaceHeight(loc.x, loc.y, ctx) + 1, loc.y);
+            DynamicBuffer<ClanRoute> walked = Route(em);
+            if (m.Planned && walked.Length > 0 && walked[walked.Length - 1].Cell.xz.Equals(loc)) centre = walked[walked.Length - 1].Cell;
             em.SetComponentData(e, new ClanCamp
             {
-                Clan = m.Clan, Location = loc, Center = new int3(loc.x, TerrainGenerator.SurfaceHeight(loc.x, loc.y, ctx) + 1, loc.y),
+                Clan = m.Clan, Location = loc, Center = centre,
                 Warriors = warriors, Supply = CampRules.StartSupply, Alert = CampRules.StartAlert, Founded = now,
                 GrowAt = now + CampRules.GrowEveryDays * WorldTime.DayLength, LastDay = (int)(now / WorldTime.DayLength),
             });
@@ -645,10 +874,11 @@ namespace Hearth.Village
             c.BandPending = true;
             em.SetComponentData(e, c);
             var route = new List<int3>();
-            RouteAnswer answer = travel.RouteLater(e, c.Center, Banners.HomeCell(em), route, climb: true);
+            RouteAnswer answer = travel.RouteLater(e, c.Center, Banners.HomeCell(em), route, nearWithin: CampRules.AnyDistance); // F-001: sem escalar
             if (answer == RouteAnswer.Waiting) return;
             c = em.GetComponentData<ClanCamp>(e);
             c.BandPending = false;
+            if (route.Count == 1) route.Add(route[0]); // cercado no acampamento: abre caminho dali
             if (answer != RouteAnswer.Found || route.Count < 2) { c.Alert -= 10f; em.SetComponentData(e, c); return; }
             int size = math.max(1, c.Warriors - CampRules.GuardsLeft);
             var band = new List<Entity>();

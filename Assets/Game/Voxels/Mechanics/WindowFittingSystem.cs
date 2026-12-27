@@ -29,6 +29,7 @@ namespace Hearth.Voxels.Mechanics
             using var occupied = new NativeHashSet<int3>(footprint.Length, Allocator.Temp);
             var world = VoxelReader.Create(em);
             var room = em.GetComponentData<BuildingSpec>(site).Room;
+            if (room.WallHeight < PartCatalog.Headroom(kind)) return false; // F-003: o suporte com as lanças não cabe sob o teto
             foreach (int3 p in footprint)
             {
                 if (math.any(p.xz <= room.Corner.xz) || math.any(p.xz >= room.Corner.xz + room.Size - 1)
@@ -88,8 +89,8 @@ namespace Hearth.Voxels.Mechanics
                         var model = em.GetComponentData<MechanicalPart>(fitted);
                         model.OpeningStyle = o.Style;
                         em.SetComponentData(fitted, model);
-                        // A reinforced door hangs only once its iron has been brought.
-                        if (o.Door && PartStyles.Reinforced(PartKind.Door, o.Style))
+                        // A reinforced door hangs only once its iron has been brought (H4-5: and an ancient one, its logs).
+                        if (o.Door && (PartStyles.Reinforced(PartKind.Door, o.Style) || PartStyles.IsAncient(PartKind.Door, o.Style)))
                             em.AddComponentData(fitted, Hearth.Village.ObjectCosts.For(PartKind.Door, o.Style));
                     }
                 openings.Dispose();

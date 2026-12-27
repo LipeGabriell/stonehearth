@@ -279,13 +279,44 @@ namespace Hearth.Client
         public static void Draw(string path, Matrix4x4 matrix, Texture2D palette = null, bool shadows = true) =>
             Draw(Mesh(path), matrix, palette, shadows);
 
+        static Texture2D s_dryTexture;
+        static float s_dryness;
+
+        /// <summary>
+        /// A vegetação (o que é desenhado por DrawInstanced: árvores, moitas, tufos) acompanha a secura:
+        /// os verdes da paleta dela vão para a palha, os do pinheiro bem menos; flor, fruta e casca ficam.
+        /// A paleta de todos os outros modelos não muda.
+        /// </summary>
+        public static void SetDryness(float dry)
+        {
+            dry = Mathf.Clamp01(dry);
+            if (dry == s_dryness || (Mathf.Abs(dry - s_dryness) < 0.03f && dry > 0f && dry < 1f)) return;
+            s_dryness = dry;
+            if (dry <= 0f || !EnsureData()) return;
+            var colors = (Color32[])s_base.Clone();
+            var straw = new Color(0.80f, 0.66f, 0.36f);
+            foreach (var pair in s_index)
+            {
+                Color c = s_base[pair.Value];
+                if (c.g <= c.r * 1.03f || c.g <= c.b * 1.08f || pair.Key.StartsWith("SAGE") || pair.Key.StartsWith("SHIRT")) continue; // só os verdes de folha
+                float amount = pair.Key.StartsWith("PINE") ? 0.3f : pair.Key.StartsWith("LEAF") ? 0.8f : 0.62f;
+                float light = Mathf.Max(c.r, c.g, c.b) / 0.8f * 1.08f;
+                colors[pair.Value] = Color.Lerp(c, new Color(straw.r * light, straw.g * light, straw.b * light, 1f), amount * dry);
+            }
+            Texture2D made = MakeTexture(colors, "Vox palette, dry plants");
+            if (s_dryTexture == null) { s_dryTexture = made; return; }
+            s_dryTexture.SetPixels32(made.GetPixels32());
+            s_dryTexture.Apply(false, false);
+            Object.Destroy(made);
+        }
+
         /// <summary>Many copies of one model with the shared palette, in batches (trees, bushes).</summary>
         public static void DrawInstanced(Mesh mesh, List<Matrix4x4> matrices)
         {
             if (mesh == null || s_material == null || matrices.Count == 0) return;
             if (ClipProbe.Recording && s_paths.TryGetValue(mesh, out string path))
                 foreach (Matrix4x4 m in matrices) ClipProbe.Note(path, m);
-            s_props.SetTexture(BaseMap, s_baseTexture);
+            s_props.SetTexture(BaseMap, s_dryness > 0f && s_dryTexture != null ? s_dryTexture : s_baseTexture);
             var rp = new RenderParams(s_material) { matProps = s_props, shadowCastingMode = ShadowCastingMode.On, receiveShadows = true };
             for (int start = 0; start < matrices.Count; start += 1023)
             {

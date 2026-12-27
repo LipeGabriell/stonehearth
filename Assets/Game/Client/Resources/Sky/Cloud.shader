@@ -8,6 +8,7 @@ Shader "Hearth/Cloud"
         _CloudLight ("Lit colour", Color) = (1, 1, 1, 1)
         _CloudShade ("Shaded colour", Color) = (0.78, 0.82, 0.9, 1)
         _Fade ("Shown (dithered in squares)", Range(0, 1)) = 1
+        _Near ("No cloud closer to the eye than this (blocks; dithered in squares)", Float) = 0
     }
     SubShader
     {
@@ -28,6 +29,7 @@ Shader "Hearth/Cloud"
             float4 _CloudLight;
             float4 _CloudShade;
             float _Fade;
+            float _Near;
             CBUFFER_END
 
             struct Attributes { float4 positionOS : POSITION; float3 normalOS : NORMAL; };
@@ -53,7 +55,9 @@ Shader "Hearth/Cloud"
 
             half4 Frag(Varyings i) : SV_Target
             {
-                clip(_Fade - Bayer(i.positionCS.xy));
+                float eye = distance(i.positionWS, _WorldSpaceCameraPos);
+                float shown = _Near > 0.0 ? saturate((eye - _Near) / (_Near * 0.35 + 1.0)) : 1.0;
+                clip(min(_Fade, shown) - Bayer(i.positionCS.xy));
                 float3 n = normalize(i.normalWS);
                 // Three tones by face, no gradients: top, sides, underside.
                 float3 c = n.y > 0.5 ? _CloudLight.rgb : n.y < -0.5 ? _CloudShade.rgb * 0.95 : lerp(_CloudShade.rgb, _CloudLight.rgb, abs(n.x) > 0.5 ? 0.55 : 0.35);

@@ -110,10 +110,10 @@ namespace Hearth.Client
     {
         public const string WillBurn = "vai queimar";
 
-        public static bool Burns(EntityManager em, PartKind kind, int3 anchor, byte orientation)
+        public static bool Burns(EntityManager em, PartKind kind, int3 anchor, byte orientation, byte style = 0)
         {
-            if (!Fire.Wooden(kind) || !Lava.TryState(em, out LavaState lava) || lava.Cells.Count == 0) return false;
-            var part = new MechanicalPart { Kind = kind, Anchor = anchor, Orientation = orientation };
+            var part = new MechanicalPart { Kind = kind, Anchor = anchor, Orientation = orientation, OpeningStyle = style };
+            if (!Fire.Wooden(part) || !Lava.TryState(em, out LavaState lava) || lava.Cells.Count == 0) return false;
             using var cells = new NativeList<int3>(16, Allocator.Temp);
             return Fire.NearLava(lava.Cells, part, cells);
         }

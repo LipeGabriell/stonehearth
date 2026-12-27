@@ -44,6 +44,7 @@ namespace Hearth.Voxels
         Material _material;
         Material _waterMaterial;
         Texture2D _palette;
+        Hearth.Village.MapPaintSystem _paint;
 
         /// <summary>For tests and profiling: subchunk water meshes built in the last update.</summary>
         public int WaterMeshesBuiltLastUpdate { get; private set; }
@@ -103,8 +104,9 @@ namespace Hearth.Voxels
             var world = SystemAPI.GetSingleton<VoxelWorldState>();
             var registry = SystemAPI.GetSingleton<BlockRegistry>();
 
+            _paint ??= World.GetExistingSystemManaged<Hearth.Village.MapPaintSystem>();
             EnsureMaterial(registry);
-            if (_tintedSeason != SeasonTint) TintGrass(registry);
+            if (_tintedSeason != SeasonTint || Mathf.Abs(_tintedDrought - DroughtTint) > 0.03f || (_tintedDrought != DroughtTint && DroughtTint is 0f or 1f)) TintGrass(registry);
             MeshesBuiltLastUpdate = RebuildDirty(config, world, registry);
             WaterMeshesBuiltLastUpdate = RebuildWater(config, world, registry);
             Draw(config, world);
@@ -114,12 +116,19 @@ namespace Hearth.Voxels
         public static int SeasonTint;
         int _tintedSeason;
 
+        /// <summary>Quanto a grama secou (0 verde, 1 palha), pela secura do mundo; o cliente dita, aos poucos.</summary>
+        public static float DroughtTint;
+        float _tintedDrought;
+        static readonly Color32 DryGrass = new Color32(203, 172, 96, 255);
+
         /// <summary>Autumn yellows the grass and winter frosts it: the palette's grass texels change,
         /// no mesh is rebuilt (still flat colours, no texture).</summary>
         void TintGrass(BlockRegistry registry)
         {
             if (_palette == null) return;
             _tintedSeason = SeasonTint;
+            _tintedDrought = DroughtTint;
+            float dry = 0.82f * Mathf.Clamp01(DroughtTint);
             ref BlockDefinitionsBlob blocks = ref registry.Value.Value;
             Color32 towards = SeasonTint == 2 ? new Color32(196, 164, 84, 255) : new Color32(222, 228, 232, 255);
             float amount = SeasonTint == 2 ? 0.45f : SeasonTint == 3 ? 0.55f : 0f;
@@ -127,9 +136,9 @@ namespace Hearth.Voxels
             {
                 ref BlockDefinition def = ref blocks.Blocks[grass];
                 _palette.SetPixel(BlockCatalog.PaletteIndex(grass, BlockFace.Top) % BlockCatalog.PaletteWidth,
-                    BlockCatalog.PaletteIndex(grass, BlockFace.Top) / BlockCatalog.PaletteWidth, Color32.Lerp(def.Top, towards, amount));
+                    BlockCatalog.PaletteIndex(grass, BlockFace.Top) / BlockCatalog.PaletteWidth, Color32.Lerp(Color32.Lerp(def.Top, towards, amount), DryGrass, dry));
                 _palette.SetPixel(BlockCatalog.PaletteIndex(grass, BlockFace.Side) % BlockCatalog.PaletteWidth,
-                    BlockCatalog.PaletteIndex(grass, BlockFace.Side) / BlockCatalog.PaletteWidth, Color32.Lerp(def.Side, towards, amount * 0.8f));
+                    BlockCatalog.PaletteIndex(grass, BlockFace.Side) / BlockCatalog.PaletteWidth, Color32.Lerp(Color32.Lerp(def.Side, towards, amount * 0.8f), DryGrass, dry * 0.85f));
             }
             _palette.Apply(false, false);
         }
@@ -194,6 +203,7 @@ namespace Hearth.Voxels
             {
                 entities[i] = allEntities[i];
                 coords[i] = EntityManager.GetComponentData<SubchunkCoord>(allEntities[i]).Value;
+                _paint?.Seen(coords[i].xz); // EXTRA-4: a coluna desenhada entra na pintura do mapa
             }
 
             int texel = BlockCatalog.PaletteIndex(BlockIds.Water, BlockFace.Top);
@@ -259,6 +269,7 @@ namespace Hearth.Voxels
             {
                 entities[i] = allEntities[i];
                 coords[i] = EntityManager.GetComponentData<SubchunkCoord>(allEntities[i]).Value;
+                _paint?.Seen(coords[i].xz); // EXTRA-4: a coluna desenhada entra na pintura do mapa
             }
 
             Mesh.MeshDataArray meshData = Mesh.AllocateWritableMeshData(count);

@@ -115,6 +115,8 @@ namespace Hearth.Voxels.Tests
                 { ThoughtKind.EarthShook, -3 }, { ThoughtKind.AshInTheAir, -3 },
                 // H4-6 Fúria Vulcânica: o rugido do dragão (valor de teste).
                 { ThoughtKind.DragonRoar, -6 },
+                // BASE-6: a febre e a podridão com o seu pensamento, no mesmo peso do resfriado (que as duas mostravam).
+                { ThoughtKind.HasAFever, -4 }, { ThoughtKind.HasRot, -4 },
             };
             foreach (ThoughtKind k in System.Enum.GetValues(typeof(ThoughtKind)))
             {

@@ -66,8 +66,6 @@ namespace Hearth.Village
         /// <summary>Orc a até tanto do assentamento defendido: o guardião do pacto ainda tem luta ali.</summary>
         public const float GuardianFightReach = 60f;
         public const int WhiteDeerMin = 2, WhiteDeerMax = 4, BoarsMin = 4, BoarsMax = 7;
-        public const float WhiteDeerHealth = 20f, WhiteDeerDefense = 0.5f;
-        public const float BoarHealth = 28f, BoarAttack = 3f, BoarDefense = 1f, BoarReach = 4f;
         public const float BoarRegrowDays = 5f;
         public const int WhiteDeerMeat = 3, BoarMeat = 3;
         public const float SawDeerAgainDays = 10f, SawDeerReach = 14f;
@@ -81,6 +79,8 @@ namespace Hearth.Village
         // ------------------------------------------------------------ o Druida
         public const float RiteDays = 3f, RiteRetryDays = 5f, DruidAgainDays = 20f;
         public const int RiteFood = 6, StaffLogs = 2;
+        /// <summary>O cajado de um Druida morto fica no chão tantos dias; depois volta para a árvore-mãe.</summary>
+        public const double StaffDays = 3.0;
         public const float VigorMax = 100f, VigorPerHour = 10f, VigorStart = 50f;
         public const float WolfCost = 20f, WolfPerHour = 5f, BearCost = 25f, BearPerHour = 8f;
         public const float DeerCost = 15f, DeerPerHour = 3f, OwlCost = 15f, OwlPerHour = 6f;
@@ -137,6 +137,12 @@ namespace Hearth.Village
         public int RiteId;
         public double RiteStart, RiteRetryFrom;
         public int RiteFood;
+        /// <summary>De onde sai o cajado do rito em curso (0: das toras, 1: da árvore-mãe, 2: do estoque).</summary>
+        public byte RiteStaff;
+        /// <summary>Quantos cajados de Druidas mortos a árvore-mãe guarda para o próximo.</summary>
+        public byte StaffsKept;
+        /// <summary>Quando um cajado caiu no chão (0: nenhum caído).</summary>
+        public double StaffFellAt;
         public int LavaDay;
         public bool HeartKilled;
         /// <summary>O último dia em que um aldeão viu o espírito (o desenho dele).</summary>
@@ -604,7 +610,7 @@ namespace Hearth.Village
                     if (s.RiteId != 0) return "um rito já está em curso";
                     if (now < s.RiteRetryFrom) return "o rito falhou há pouco";
                     if (now < s.DruidAgainFrom) return "a floresta ainda chora o último Druida";
-                    if (Colony.Stock(em).Get(Item.AncientLog) < ForestRules.StaffLogs) return $"faltam {ForestRules.StaffLogs} toras ancestrais para o cajado";
+                    if (!Druids.StaffWaits(em) && Colony.Stock(em).Get(Item.AncientLog) < ForestRules.StaffLogs) return $"faltam {ForestRules.StaffLogs} toras ancestrais para o cajado";
                     return null;
                 default:
                     return null;
@@ -639,9 +645,14 @@ namespace Hearth.Village
         /// soma 5 (uma por dia); a receita vem com 40 e com 60; a muda com 60; o pacto com 40; o Druida
         /// com 80. Devolve a resposta (para o diário) e o que o aldeão recebe na mão.
         /// </summary>
-        public static string Answer(EntityManager em, Entity v, in SpiritOrder order, double now, out Item gift)
+        public static string Answer(EntityManager em, Entity v, in SpiritOrder order, double now, out Item gift) =>
+            Answer(em, v, order, now, out gift, out _);
+
+        /// <param name="accepted">A oferenda foi aceita: quem a trouxe a entrega. A frase é só para ler.</param>
+        public static string Answer(EntityManager em, Entity v, in SpiritOrder order, double now, out Item gift, out bool accepted)
         {
             gift = default;
+            accepted = false;
             ForestState s = Of(em);
             int day = (int)(now / WorldTime.DayLength) + 1;
             bool first = !s.Known;
@@ -660,6 +671,7 @@ namespace Hearth.Village
                     if (s.PactBranches) { s.BranchesDue = now + ForestRules.SapEveryDays * WorldTime.DayLength; s.BranchMisses = 0; }
                     Set(em, s);
                     Change(em, ForestRules.Offering, null);
+                    accepted = true;
                     return intro + $" Aceita a oferenda ({ItemCatalog.CountName(order.Offer, order.Count)}): +{ForestRules.Offering}.";
                 case SpiritAsk.Recipe:
                     if (s.Favor < ForestRules.RecipeFrom) return intro + $" Ainda não ensina (pede Favor {ForestRules.RecipeFrom}).";
@@ -731,9 +743,9 @@ namespace Hearth.Village
         [System.Serializable] public class CellSave { public int x, y, z; public double at; public float days; public int stage; public bool standing; }
 
         public bool placed;
-        public int favor, lastDay, plantDay, plantedToday, offerDay, branchMisses, whiteDeer, boars, boarsOrigin, guardiansOrigin, druidId, riteId, riteFood, lavaDay, mood, taught, spirit;
+        public int favor, lastDay, plantDay, plantedToday, offerDay, branchMisses, whiteDeer, boars, boarsOrigin, guardiansOrigin, druidId, riteId, riteFood, riteStaff, staffsKept, lavaDay, mood, taught, spirit;
         public bool known, found, pactGuard, pactBranches, saplingGiven, heartKilled;
-        public double branchesDue, nextSapling, nextGuardian, nextBoar, druidAgainFrom, riteStart, riteRetryFrom;
+        public double branchesDue, nextSapling, nextGuardian, nextBoar, druidAgainFrom, riteStart, riteRetryFrom, staffFellAt;
         public List<TreeSave> trees = new List<TreeSave>();
         public List<GuardSave> guardians = new List<GuardSave>();
         public List<int> sapOrders = new List<int>();
@@ -753,6 +765,7 @@ namespace Hearth.Village
                 save.whiteDeer = s.WhiteDeer; save.boars = s.Boars; save.boarsOrigin = s.BoarsOrigin; save.guardiansOrigin = s.GuardiansOrigin;
                 save.nextGuardian = s.NextGuardian; save.nextBoar = s.NextBoar; save.druidId = s.DruidId; save.druidAgainFrom = s.DruidAgainFrom;
                 save.riteId = s.RiteId; save.riteStart = s.RiteStart; save.riteRetryFrom = s.RiteRetryFrom; save.riteFood = s.RiteFood;
+                save.riteStaff = s.RiteStaff; save.staffsKept = s.StaffsKept; save.staffFellAt = s.StaffFellAt;
                 save.lavaDay = s.LavaDay; save.heartKilled = s.HeartKilled; save.spirit = (int)s.Spirit;
             }
             if (em.HasBuffer<AncientTreeState>(colony))
@@ -801,6 +814,7 @@ namespace Hearth.Village
                     WhiteDeer = save.whiteDeer, Boars = save.boars, BoarsOrigin = save.boarsOrigin, GuardiansOrigin = save.guardiansOrigin,
                     NextGuardian = save.nextGuardian, NextBoar = save.nextBoar, DruidId = save.druidId, DruidAgainFrom = save.druidAgainFrom,
                     RiteId = save.riteId, RiteStart = save.riteStart, RiteRetryFrom = save.riteRetryFrom, RiteFood = save.riteFood,
+                    RiteStaff = (byte)save.riteStaff, StaffsKept = (byte)save.staffsKept, StaffFellAt = save.staffFellAt,
                     LavaDay = save.lavaDay, HeartKilled = save.heartKilled, Spirit = (ForestSpiritKind)save.spirit,
                 });
             DynamicBuffer<AncientTreeState> trees = em.AddBuffer<AncientTreeState>(colony);

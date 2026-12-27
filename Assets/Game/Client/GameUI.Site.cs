@@ -85,12 +85,14 @@ namespace Hearth.Client
             var item = ObjectCosts.For(Em.GetComponentData<MechanicalPart>(part).Kind).Cost1;
             if (ready && StockpileOps.Stores(item))
                 actions.Add(Cozy.Button("Guardar", () => Remove(true), Cozy.Honey, 12));
-            actions.Add(Cozy.Button(ready ? "Excluir" : "Cancelar instalação", () =>
+            string asked = $"excluir:{part.Index}:{part.Version}";
+            if (Kept(asked, false))
             {
                 actions.Clear();
                 actions.Add(Cozy.Button(ready ? "Excluir sem recuperar" : "Confirmar cancelamento", () => Remove(false), Cozy.Terracotta, 12));
-                actions.Add(Cozy.Button("Voltar", RenderWindow, Cozy.CreamDark, 12));
-            }, Cozy.Terracotta, 12));
+                actions.Add(Cozy.Button("Voltar", () => { Keep(asked, false); RenderWindow(); }, Cozy.CreamDark, 12));
+            }
+            else actions.Add(Cozy.Button(ready ? "Excluir" : "Cancelar instalação", () => { Keep(asked, true); RenderWindow(); }, Cozy.Terracotta, 12));
             Add(actions);
         }
 

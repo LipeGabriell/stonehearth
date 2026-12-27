@@ -11,6 +11,16 @@ namespace Hearth.Voxels
     /// </summary>
     public struct VoxelReader
     {
+        struct EpochKey { }
+        static readonly Unity.Burst.SharedStatic<int> s_epoch = Unity.Burst.SharedStatic<int>.GetOrCreate<VoxelReader, EpochKey>();
+
+        /// <summary>
+        /// Os buffers já lidos deixaram de valer, sem mudança de entidade nenhuma: EntityManager.CompleteAllTrackedJobs
+        /// invalida todos eles como uma mudança estrutural, mas não mexe em EntityOrderVersion, que é por onde o
+        /// leitor percebia. Quem chama aquilo no meio do jogo avisa aqui, e cada leitor vivo busca os seus de novo.
+        /// </summary>
+        public static void Invalidate() => s_epoch.Data++;
+
         EntityManager _em;
         BufferLookup<VoxelCell> _jobCells;
         byte _inJob;
@@ -81,7 +91,7 @@ namespace Hearth.Voxels
         {
             public int3 Sub;
             public DynamicBuffer<VoxelCell> Cells;
-            public int Order;
+            public int Order, Epoch;
             public byte Valid;
         }
         FixedList4096Bytes<Cached> _cache;
@@ -154,10 +164,11 @@ namespace Hearth.Voxels
             if (!VoxelMath.IsVoxelInWorld(voxel, _config)) return BlockIds.Air;
             int3 sub = VoxelMath.WorldToSubchunk(voxel, _config.SubchunkSize);
             int order = _inJob != 0 ? 0 : _em.EntityOrderVersion;
+            int epoch = _inJob != 0 ? 0 : s_epoch.Data;
             if (_cache.Length == 0) _cache.Length = 8;
             int slot = (sub.x & 1) | ((sub.y & 1) << 1) | ((sub.z & 1) << 2);
             ref Cached c = ref _cache.ElementAt(slot);
-            if (c.Valid == 0 || !c.Sub.Equals(sub) || c.Order != order)
+            if (c.Valid == 0 || !c.Sub.Equals(sub) || c.Order != order || c.Epoch != epoch)
             {
                 if (!_loaded.TryGetValue(sub, out Entity entity)) return BlockIds.Air;
                 if (_inJob != 0) c.Cells = _jobCells[entity];
@@ -168,6 +179,7 @@ namespace Hearth.Voxels
                 }
                 c.Sub = sub;
                 c.Order = order;
+                c.Epoch = epoch;
                 c.Valid = 1;
             }
             return c.Cells[VoxelMath.LocalIndex(voxel - sub * _config.SubchunkSize, _config.SubchunkSize)].Block;

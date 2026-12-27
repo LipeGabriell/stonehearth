@@ -67,112 +67,105 @@ namespace Hearth.Client
             // Opening the tab works the lines out at once; after that, once an hour.
             _bottlenecks.Refresh(em, force: !_stuckFresh);
             _stuckFresh = true;
-            var places = new List<Entity> { Settlements.Village(em) };
-            foreach (Entity post in Outposts.All(em))
-            {
-                Outpost p = em.GetComponentData<Outpost>(post);
-                if (p.Phase == OutpostPhase.Founded && p.Place != Entity.Null && em.Exists(p.Place)) places.Add(p.Place);
-            }
-            var columns = Cozy.Row(0);
-            columns.style.alignItems = Align.FlexStart;
-            VisualElement left = Cozy.Column(), right = Cozy.Column();
-            left.style.flexGrow = 1;
-            left.style.flexBasis = 0;
-            left.style.minWidth = 0;
-            columns.Add(left);
-            if (places.Count > 1)
-            {
-                right.style.flexGrow = 1;
-                right.style.flexBasis = 0;
-                right.style.minWidth = 0;
-                right.style.marginLeft = 20;
-                columns.Add(right);
-            }
+            List<Entity> places = TownPlaces(em);
+            var cards = Cozy.Row(0);
+            cards.name = "travando-lugares";
+            cards.style.marginBottom = 0;
+            cards.style.flexWrap = Wrap.Wrap;
+            cards.style.alignItems = Align.FlexStart;
             for (int i = 0; i < places.Count; i++)
             {
-                VisualElement column = i == 0 ? left : right;
-                VisualElement section = StuckSection(em, places[i]);
-                if (column.childCount > 0) section.style.marginTop = 18;
-                column.Add(section);
+                VisualElement card = StuckSection(em, places[i]);
+                card.style.width = places.Count == 1 ? Length.Percent(100) : Length.Percent(49.5f);
+                card.style.marginRight = places.Count > 1 && i % 2 == 0 ? Length.Percent(1) : new Length(0);
+                card.style.marginBottom = 11;
+                cards.Add(card);
             }
-            Add(columns);
+            Add(cards);
+            var foot = Cozy.Row(0);
+            foot.style.marginBottom = 0;
+            var when = new WorldTime { Seconds = _bottlenecks.WorkedAt };
+            foot.Add(Cozy.Txt($"Atualizado às {(int)when.Hour:00}:{(int)((when.Hour - (int)when.Hour) * 60f) / 10 * 10:00}", 15f, Cozy.CremeSuave));
+            foot.Add(Cozy.Grow());
+            Button again = Cozy.BotaoGuia("Atualizar", () => { _stuckFresh = false; RefreshStuck(); RenderWindow(); }, altura: 36f);
+            again.name = "travando-atualizar";
+            foot.Add(again);
+            Add(foot);
         }
 
         VisualElement StuckSection(EntityManager em, Entity place)
         {
-            string name = Settlements.Name(em, place);
             var lines = new List<Bottleneck>();
             foreach (Bottleneck b in _bottlenecks.Lines)
                 if (b.Place == place && !_bottlenecks.IsSilenced(b.Key)) lines.Add(b);
-            VisualElement section = Cozy.Section(name, "icons/flag", extra: lines.Count.ToString());
-            VisualElement list = Cozy.Inset();
-            foreach (Bottleneck b in lines) list.Add(StuckRow(b, list.childCount == 0));
-            section.Add(list);
+            VisualElement card = Section(Settlements.Name(em, place), lines.Count == 0 ? null : lines.Count == 1 ? "1 pendência" : $"{lines.Count} pendências");
+            foreach (Bottleneck b in lines) card.Add(StuckRow(b));
             if (lines.Count == 0)
             {
-                Label none = Cozy.Txt($"Nada travando em {name}", 14f, Cozy.Creme);
-                none.style.unityTextAlign = TextAnchor.MiddleCenter;
-                none.style.marginTop = 40;
-                none.style.marginBottom = 40;
-                section.Add(none);
+                Label none = Cozy.Txt("Nada travando", 17f, Cozy.Ganho);
+                none.style.marginTop = none.style.marginBottom = 8;
+                card.Add(none);
             }
-            return section;
+            return card;
         }
 
-        /// <summary>A line: its picture, what and where, "grave" for the worst, the moon that silences it.</summary>
-        VisualElement StuckRow(Bottleneck b, bool first)
+        static string StuckGo(BottleneckKind kind) => kind switch
         {
-            var row = Cozy.ListRow(first, 52);
-            row.tooltip = "Ir até lá";
+            BottleneckKind.NoFood => "Ver estoque",
+            BottleneckKind.NoBed => "Ver morador",
+            BottleneckKind.SiteStopped => "Ver obra",
+            BottleneckKind.OrdersStopped => "Ver pedidos",
+            BottleneckKind.Idle => "Ver moradores",
+            BottleneckKind.CartStopped => "Ver carroça",
+            BottleneckKind.PenNoCouple or BottleneckKind.PastureEnding => "Ver cercado",
+            _ => "Ir até lá",
+        };
+
+        /// <summary>A line: its picture, what and why, the button that goes there, the moon that silences it.</summary>
+        VisualElement StuckRow(Bottleneck b)
+        {
             VisualElement icon = b.Kind switch
             {
-                BottleneckKind.NoFood => Cozy.ItemIcon(Item.Bread, 28f),
-                BottleneckKind.NoBed => Cozy.ItemIcon(Item.Bed, 28f),
-                BottleneckKind.NoPlace => Cozy.ItemIcon(b.Item, 28f),
-                BottleneckKind.SiteStopped => Cozy.Icon("icons/house", Cozy.Telha, 28f),
-                BottleneckKind.OrdersStopped => Cozy.Icon("icons/hammer", Cozy.Mel, 28f),
-                BottleneckKind.Idle => Cozy.Icon("icons/people", Cozy.Ceu, 28f),
-                BottleneckKind.CartStopped => Cozy.Icon("icons/pouch", Cozy.Mel, 28f),
-                BottleneckKind.PenNoCouple => Cozy.Icon(KindIcon(b.Target != Entity.Null && Em.Exists(b.Target) && Em.HasComponent<Pen>(b.Target) ? Em.GetComponentData<Pen>(b.Target).Kind : AnimalKind.Sheep), Cozy.Creme, 28f),
-                BottleneckKind.Freezing => Cozy.ItemIcon(Item.FurCoat, 28f), // H4-3 (provisório: o ícone do casaco)
-                _ => Cozy.Icon("icons/folha", Cozy.Broto, 28f),
+                BottleneckKind.NoFood => Cozy.Icone("bread", 34f),
+                BottleneckKind.NoBed => Cozy.ItemIcon(Item.Bed, 34f),
+                BottleneckKind.NoPlace => Cozy.ItemIcon(b.Item, 34f),
+                BottleneckKind.SiteStopped => Cozy.Icone("house", 34f),
+                BottleneckKind.OrdersStopped => Cozy.Icone("hammer", 34f),
+                BottleneckKind.Idle => Cozy.Icone("people", 34f),
+                BottleneckKind.CartStopped => Cozy.Icon("icons/pouch", Cozy.Mel, 32f),
+                BottleneckKind.PenNoCouple => Cozy.Icon(KindIcon(b.Target != Entity.Null && Em.Exists(b.Target) && Em.HasComponent<Pen>(b.Target) ? Em.GetComponentData<Pen>(b.Target).Kind : AnimalKind.Sheep), Cozy.Creme, 32f),
+                BottleneckKind.Freezing => Cozy.ItemIcon(Item.FurCoat, 34f), // H4-3 (provisório: o ícone do casaco)
+                _ => Cozy.Icone("wheat", 34f),
             };
-            icon.style.marginRight = 12;
-            row.Add(icon);
-            var words = Cozy.Column();
-            words.pickingMode = PickingMode.Ignore;
-            words.Add(Cozy.Txt(b.Title, 14f, Cozy.Creme));
-            Label where = Cozy.Txt(b.Detail, 11f, Cozy.CremeSuave);
-            where.style.marginTop = 1;
-            words.Add(where);
-            row.Add(words);
-            row.Add(Cozy.Grow());
+            var right = Cozy.Row(0);
+            right.style.marginBottom = 0;
             if (b.Grave)
             {
-                VisualElement grave = Cozy.Chip("grave", Cozy.ChipKind.Alarm);
-                grave.style.marginRight = 12;
-                row.Add(grave);
+                Label grave = Cozy.Txt("Grave", 15f, Cozy.Falta);
+                grave.style.marginRight = 10;
+                right.Add(grave);
             }
+            Bottleneck line = b;
+            Button go = Cozy.BotaoGuia(StuckGo(b.Kind), () => GoToStuck(line), altura: 34f, tamanho: 15f);
+            go.name = "travando-ir";
+            right.Add(go);
             string key = b.Key;
-            Button quiet = Cozy.Btn("", () =>
+            Button quiet = Cozy.BotaoGuia("", () =>
             {
                 _bottlenecks.Silence(key);
                 RefreshStuck();
                 RenderWindow();
-            }, Cozy.BtnKind.Secondary, "icons/lua", small: true);
+            }, altura: 34f);
+            quiet.name = "travando-silenciar";
+            quiet.Add(Cozy.Icon("icons/lua", Cozy.Creme, 20f));
             quiet.tooltip = $"Silenciar por {BottleneckRules.SilenceDays:0} dias";
-            // The moon silences; the rest of the line goes to the problem.
-            quiet.RegisterCallback<ClickEvent>(e => e.StopPropagation());
-            row.Add(quiet);
-            Color rest = new Color(0, 0, 0, 0), lit = new Color(Cozy.MadeiraClara.r, Cozy.MadeiraClara.g, Cozy.MadeiraClara.b, 0.35f);
-            row.RegisterCallback<PointerEnterEvent>(_ => row.style.backgroundColor = lit);
-            row.RegisterCallback<PointerLeaveEvent>(_ => row.style.backgroundColor = rest);
-            Bottleneck line = b;
-            row.RegisterCallback<ClickEvent>(_ =>
-            {
-                Sounds.Ui("select", 0.3f);
-                GoToStuck(line);
-            });
+            quiet.style.marginLeft = 6;
+            right.Add(quiet);
+            // O lugar já está na faixa do quadro.
+            string detail = b.Detail ?? "", place = Em.Exists(b.Place) ? Settlements.Name(Em, b.Place) : "";
+            if (place.Length > 0 && detail.StartsWith(place)) detail = detail.Substring(place.Length).TrimStart(' ', '·');
+            VisualElement row = Cozy.Entrada(icon, b.Title, Capital(detail), right, b.Grave ? Cozy.Falta : (Color?)null, 6f);
+            row.Query<Label>().ForEach(l => { if (l.parent != right) l.style.whiteSpace = WhiteSpace.Normal; });
             return row;
         }
 
@@ -197,13 +190,17 @@ namespace Hearth.Client
                     return;
                 case BottleneckKind.OrdersStopped:
                     _ordersBlocked = true;
-                    _ordersTrade = null;
+                    _craftFilter = null;
+                    _stationFilter = null;
                     OpenWindow("oficina", "Pedidos");
                     return;
                 case BottleneckKind.Idle:
                     OpenWindow("moradores");
                     return;
                 case BottleneckKind.CartStopped:
+                    // Falta rampa ou ponte: direto ao lugar, com a ferramenta na mão (como o alerta).
+                    if (b.Target != Entity.Null && em.Exists(b.Target) && em.HasComponent<Outpost>(b.Target)
+                        && BarrierOf(em, em.GetComponentData<Outpost>(b.Target).Cart, out CartBarrier barrier)) { GoToBarrier(barrier.Cell, barrier.Bridge); return; }
                     _outpostSelected = b.Target;
                     OpenWindow("postos");
                     return;

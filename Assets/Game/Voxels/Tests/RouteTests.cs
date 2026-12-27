@@ -699,7 +699,7 @@ namespace Hearth.Voxels.Tests
             var points = new List<int3> { r.Detour(170), r.Detour(270) };
             Entity orc = r.W.Raids.Spawn(r.W.Along(200), RaiderKind.Raider);
             var today = new List<int3>();
-            Assert.IsTrue(r.W.Travel.RouteOnFoot(r.W.Along(200), r.W.Along(140), today, climb: true));
+            Assert.IsTrue(r.W.Travel.RouteOnFoot(r.W.Along(200), r.W.Along(140), today));
             Entity band = SendBy(r.Em, new List<Entity> { orc }, r.W.Along(140), points, out string why, TravelFaction.Orcs, TravelErrand.None);
             Assert.AreNotEqual(Entity.Null, band, why);
             Assert.IsFalse(r.Em.HasBuffer<TravelVia>(band), "no points for orcs");

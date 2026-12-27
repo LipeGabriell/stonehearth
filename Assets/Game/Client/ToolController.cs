@@ -158,7 +158,13 @@ namespace Hearth.Client
         public byte DoorStyle, WindowStyle;
         /// <summary>The door's leaf (PartStyles.Leaf) and, for furniture in hand, its tier (PartStyles).</summary>
         public byte DoorLeaf, PlaceStyle;
-        byte StyleInHand => PartStyles.HasTiers(PlaceKind) ? PlaceStyle : (byte)0;
+        /// <summary>H4-5: a porta e o portão de madeira ancestral.</summary>
+        public bool AncientWood;
+        public byte StyleInHand => PartStyles.HasTiers(PlaceKind) ? PlaceStyle : AncientWood && PlaceCatalog.AncientChoice(PlaceKind) ? PartStyles.Ancient(0) : (byte)0;
+        /// <summary>O estilo da porta escolhida em Construir: o batente, a folha e a madeira.</summary>
+        public byte DoorInHand => AncientWood ? PartStyles.Ancient(PartStyles.Door(DoorStyle, DoorLeaf)) : PartStyles.Door(DoorStyle, DoorLeaf);
+        /// <summary>O cursor está dizendo por que a peça não pode (ou não serve) ali.</summary>
+        bool _ruleShown;
         /// <summary>The blueprint the Blueprint tool builds.</summary>
         public Blueprint ChosenBlueprint;
         /// <summary>The crop new fields grow (and that a click on a field gives it).</summary>
@@ -208,8 +214,6 @@ namespace Hearth.Client
             if (PartCatalog.OnWall(kind) && _hasHover && _hover.Normal.y == 0) Orientation = Hearth.Village.WallPieces.Facing(_hover.Normal);
         }
 
-        static string WallRefusal(PlaceError error) =>
-            error == PlaceError.TooHigh ? "Fica alto demais para alguém pendurar." : "Precisa de uma parede de 2 × 2 blocos atrás.";
 
         public void SetTool(Tool tool)
         {
@@ -387,7 +391,8 @@ namespace Hearth.Client
                     else
                     {
                         int3 destination = _hover.Voxel + _hover.Normal;
-                        TurnToWall(Em.GetComponentData<MechanicalPart>(_movingPart).Kind);
+                        PartKind movingKind = Em.GetComponentData<MechanicalPart>(_movingPart).Kind;
+                        TurnToWall(movingKind);
                         string busy = Hearth.Village.StockpileOps.PartBusy(Em, _movingPart, false);
                         if (busy != null) { Message = busy; return; }
                         PlaceError moved = MechanicsApi.TryMove(Em, _movingPart, destination, Orientation);
@@ -396,8 +401,8 @@ namespace Hearth.Client
                             PlaceError.Blocked => "O novo local está bloqueado.",
                             PlaceError.Occupied => "O novo local já está ocupado.",
                             PlaceError.NotLoaded => "O novo local ainda não foi carregado.",
-                            PlaceError.NeedsWall or PlaceError.TooHigh => WallRefusal(moved),
                             PlaceError.LinkedPart => "Desconecte a corrente antes de mover esta peça.",
+                            PlaceError.NeedsWall or PlaceError.TooHigh or PlaceError.NeedsLava or PlaceError.LowCeiling => $"{Capital(PartCatalog.Name(movingKind))}: {PlaceCatalog.Why(moved, movingKind)}.",
                             _ => "Não foi possível mover o objeto."
                         };
                         if (moved == PlaceError.None) _movingPart = Entity.Null;
@@ -529,7 +534,7 @@ namespace Hearth.Client
                     if (m.leftButton.wasPressedThisFrame && !overUi)
                     {
                         History.Begin(Em);
-                        PlanCheck check = ConstructionApi.SubmitOpening(Em, house, wall, !OpeningIsWindow, out _, OpeningIsWindow ? WindowStyle : PartStyles.Door(DoorStyle, DoorLeaf));
+                        PlanCheck check = ConstructionApi.SubmitOpening(Em, house, wall, !OpeningIsWindow, out _, OpeningIsWindow ? WindowStyle : DoorInHand);
                         History.End(Em);
                         Message = check.Ok ? (OpeningIsWindow ? "Janela planejada." : "Porta planejada.") : "Não cabe uma abertura aqui (perto demais do canto ou da borda).";
                         Sounds.Ui(check.Ok ? "confirm" : "error", 0.45f);
@@ -787,7 +792,8 @@ namespace Hearth.Client
                     Entity planned = PartCatalog.CoinCost(PlaceKind) == 0 && !PartCatalog.OnWall(PlaceKind) ? RoomPlanAt(spot) : Entity.Null;
                     if (planned != Entity.Null)
                     {
-                        bool fits = SiteFixture.Fits(Em, planned, PlaceKind, spot, Orientation);
+                        PlaceError rule = MechanicsApi.Rule(Em, PlaceKind, spot, Orientation);
+                        bool fits = rule == PlaceError.None && SiteFixture.Fits(Em, planned, PlaceKind, spot, Orientation);
                         ObjectArtRenderSystem.DrawPreview(PlaceKind, spot, Orientation, fits, StyleInHand);
                         if (!fits) ShowPlacementBounds(spot, false);
                         if (m.leftButton.wasPressedThisFrame && !overUi)
@@ -810,7 +816,9 @@ namespace Hearth.Client
                             if (!fits)
                             {
                                 History.End(Em);
-                                Message = "Espaço ocupado. Clique na base de um móvel planejado para removê-lo.";
+                                Message = rule != PlaceError.None ? $"{Capital(PartCatalog.Name(PlaceKind))}: {PlaceCatalog.Why(rule, PlaceKind)}."
+                                    : Em.GetComponentData<BuildingSpec>(planned).Room.WallHeight < PartCatalog.Headroom(PlaceKind) ? $"{Capital(PartCatalog.Name(PlaceKind))}: {PlaceCatalog.Why(PlaceError.LowCeiling, PlaceKind)}."
+                                    : "Espaço ocupado. Clique na base de um móvel planejado para removê-lo.";
                                 Sounds.Ui("error", 0.3f);
                                 break;
                             }
@@ -825,7 +833,12 @@ namespace Hearth.Client
                     PlaceError can = MechanicsApi.CanPlace(Em, PlaceKind, feet, Orientation);
                     ObjectArtRenderSystem.DrawPreview(PlaceKind, feet, Orientation, can == PlaceError.None, StyleInHand);
                     if (can != PlaceError.None) ShowPlacementBounds(feet, false);
-                    if (LavaCursor.Burns(Em, PlaceKind, feet, Orientation)) { LavaCursor.Mark(feet); Message = $"{Capital(PartCatalog.Name(PlaceKind))}: {LavaCursor.WillBurn}"; } // H4-6
+                    // A regra da peça (lava, céu aberto, uma só, o território do dragão), dita antes do clique.
+                    string rules = PlaceCatalog.IsRule(can) ? PlaceCatalog.Why(can, PlaceKind) : can == PlaceError.None ? PlaceCatalog.Warning(Em, PlaceKind, feet) : null;
+                    if (rules != null) Message = $"{Capital(PartCatalog.Name(PlaceKind))}: {rules}.";
+                    else if (_ruleShown) Message = "";
+                    _ruleShown = rules != null;
+                    if (LavaCursor.Burns(Em, PlaceKind, feet, Orientation, StyleInHand)) { LavaCursor.Mark(feet); Message = $"{Capital(PartCatalog.Name(PlaceKind))}: {LavaCursor.WillBurn}"; } // H4-6
                     if (m.leftButton.wasPressedThisFrame && !overUi)
                     {
                         bool placed;
@@ -840,8 +853,8 @@ namespace Hearth.Client
                             PlaceError error = MechanicsApi.TryPlace(Em, PlaceKind, feet, Orientation, out _, built: false, style: StyleInHand);
                             placed = error == PlaceError.None;
                             Message = placed ? $"No projeto: {PartCatalog.Name(PlaceKind)}. Os aldeões trazem o material."
-                                : error is PlaceError.NeedsWall or PlaceError.TooHigh ? WallRefusal(error)
-                                : error == PlaceError.OnePerPlace ? "Já há uma mesa do prefeito neste lugar." : "Não cabe aqui (" + error + ").";
+                                : $"Não dá aqui: {PlaceCatalog.Why(error, PlaceKind)}.";
+                            _ruleShown = false;
                         }
                         Sounds.Ui(placed ? "place" : "error", 0.45f);
                     }

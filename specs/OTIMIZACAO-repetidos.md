@@ -401,10 +401,10 @@ Cada janela calcula um número barato dos dados que mostra. Igual ao anterior, n
 
 1. **Muro cai rápido demais na mão do chefe orc, e a velocidade depende do FPS (F2).** `BreakIn` soma 3 segundos de trabalho por chamada, contando com uma chamada a cada 3 s. Sem caminho, ele é chamado a cada quadro. Corrigir o prazo deixa os muros bem mais resistentes do que hoje. **Pergunta para o Felipe:** qual dureza ele quer, dentro da regra de a vila nunca ficar invencível?
 2. **Lutador de guarda demora até 2 s para ver o orc, e sem caminho volta ao serviço civil (J3, J6).** São atrasos por relógio, então dá para corrigir sem esperar a otimização.
-3. **Os avisos do canto param depois de 40 mensagens.** O diário guarda 40 e `UpdateBulletins` (GameUI.Hud.cs) só vê novidade quando o tamanho cresce. Lido no código, falta ver em jogo.
+3. **Os avisos do canto param depois de 40 mensagens.** *Consertado em 26/12.* O diário guarda 40 e `UpdateBulletins` (GameUI.Hud.cs) só vê novidade quando o tamanho cresce. Lido no código, falta ver em jogo.
 4. **Previsão do tempo e linha de evento atrasam.** `_forecastTimer` (GameUI.Hud.cs:2078) e `_eventTimer` (GameUI.WorldEvents.cs:30) descontam o tempo de um quadro, mas são chamados a cada 0,4 s. A 100 FPS, "1 segundo" vira uns 40.
-5. **A janela refeita apaga escolha em andamento**: a confirmação de excluir peça e a quantidade a comprar voltam ao começo em até 1,2 s. A assinatura (H9) alivia, e guardar a escolha fora da janela resolve.
-6. **Obra sem rota joga material no chão em ciclo (F8).** Além do custo, os aldeões trabalham à toa.
+5. **A janela refeita apaga escolha em andamento** *Consertado em 26/12.*: a confirmação de excluir peça e a quantidade a comprar voltam ao começo em até 1,2 s. A assinatura (H9) alivia, e guardar a escolha fora da janela resolve.
+6. **Obra sem rota joga material no chão em ciclo (F8).** *Consertado em 26/12.* Além do custo, os aldeões trabalham à toa.
 
 ---
 

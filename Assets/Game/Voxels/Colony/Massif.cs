@@ -22,28 +22,13 @@ namespace Hearth.Village
     /// <summary>Os números das criaturas do maciço gelado (H4-3, Parte C).</summary>
     public static class MassifFaunaRules
     {
-        public const float GoatHealth = 14f, SnowWolfFactor = 1.3f;
         /// <summary>A cabra sobe degraus de tantos blocos (aldeão e lobo, de 2).</summary>
         public const int GoatClimb = 3;
-        public const float GiantHealth = 120f, GiantAttack = 5f, GiantDefense = 1.5f;
-        /// <summary>O urso-gigante ataca quem chega a 12 blocos da toca; persegue até 40 e volta.</summary>
-        public const float GiantReach = 12f, GiantChase = 40f;
+        /// <summary>O urso-gigante persegue até 40 da toca e volta (vida, golpe e alcance estão na ficha dele).</summary>
+        public const float GiantChase = 40f;
         public const float GiantReturnDays = 20f;
         public const int GiantMeat = 6;
         public const int SnowPack = 3;
-
-        public static float Health(WildAnimalKind kind, byte variant) => kind switch
-        {
-            WildAnimalKind.Bear => variant == FaunaVariant.Giant ? GiantHealth : 24f,
-            WildAnimalKind.Wolf => FaunaRules.WolfHealth * (variant == FaunaVariant.Snow ? SnowWolfFactor : 1f),
-            WildAnimalKind.Deer => variant == FaunaVariant.Goat ? GoatHealth : 8f,
-            _ => 8f,
-        };
-
-        /// <summary>O golpe de um bicho num aldeão.</summary>
-        public static float Attack(WildAnimalKind kind, byte variant) => kind == WildAnimalKind.Bear
-            ? (variant == FaunaVariant.Giant ? GiantAttack : FaunaRules.BearAttack)
-            : FaunaRules.WolfAttack * (variant == FaunaVariant.Snow ? SnowWolfFactor : 1f);
     }
 
     /// <summary>Os números do troll e do elemental de gelo (H4-3, Parte C).</summary>
@@ -399,9 +384,9 @@ namespace Hearth.Village
                     troll.Standing = true;
                     _posts.Add(($"{MassifCreatureRules.TrollWarning}: {em.GetComponentData<Villager>(v).Name} entrou no território dele.", v, true));
                 }
+                // Quem leva a oferenda à mesa também é atacado no caminho: a passagem só vale depois de o
+                // troll comer (spec H4-3; F-020, decisão de 22/12).
                 VillagerTask task = em.GetComponentData<VillagerTask>(v);
-                // Quem leva a oferenda à mesa não é atacado no caminho (leitura assumida: ele vem dar de comer).
-                if (task.Kind == TaskKind.Offering) { if (troll.Target == id) troll.Target = 0; visitors[k] = t; continue; }
                 bool mining = task.Kind == TaskKind.Mine && Massif.InTerritory(s, task.Target);
                 if (troll.Target == 0 && (mining || now - t.Since > MassifCreatureRules.TrollPatience))
                 {
@@ -616,7 +601,7 @@ namespace Hearth.Village
                 if (!Professions.Fights(who.Profession) || who.Retired) continue;
                 float reach = Combat.Reach(who.Profession, who.IronSword) + (c.Kind == MassifCreatureKind.Troll ? 0.6f : 0f);
                 if (math.distance(em.GetComponentData<VillagerBody>(v).Position, c.Position) > reach) continue;
-                float attack = Combat.Attack(who.Profession, who.IronSword) * Pieces.GearFactor(em, v, weapon: true) + Alchemy.AttackBonus(em, v, living: c.Kind == MassifCreatureKind.Troll);
+                float attack = Combat.Armed(em, v, who.Profession, who.IronSword) * Pieces.GearFactor(em, v, weapon: true) + Combat.ArrowBonus(em, v) + Alchemy.AttackBonus(em, v, living: c.Kind == MassifCreatureKind.Troll);
                 c.Health -= Combat.Hit(attack, Massif.DefenseOf(c.Kind)) * dt;
                 c.LastHit = now;
             }

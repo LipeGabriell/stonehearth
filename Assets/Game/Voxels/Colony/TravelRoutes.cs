@@ -303,8 +303,8 @@ namespace Hearth.Village
             if (!CanPlan) return 0;
             _previewVia.Clear();
             if (points != null) _previewVia.AddRange(points);
-            _preview = Start(from, to, false, !cart, cart, -1, _previewVia, stats: true);
-            _previewFree = Start(from, to, false, !cart, cart, -1, null, stats: true);
+            _preview = Start(from, to, !cart, cart, -1, via: _previewVia, stats: true);
+            _previewFree = Start(from, to, !cart, cart, -1, stats: true);
             _previewCart = cart;
             return ++_previewTicket;
         }
@@ -380,6 +380,8 @@ namespace Hearth.Village
             _preview?.Dispose();
             _previewFree?.Dispose();
             _preview = _previewFree = null;
+            _wayHome?.Dispose(); // EXTRA-4
+            _wayHome = null;
         }
     }
 }

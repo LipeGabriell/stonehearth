@@ -1,18 +1,34 @@
-# H3-1: uma cidade satélite pronta num chão aberto a ~80 blocos, com a mesa do prefeito e o prefeito.
+# H3-1: uma cidade satélite pronta num chão aberto a ~80 blocos, com a estrada até ela, a mesa do
+# prefeito e o prefeito; a janela Cidade com a câmera nela mostra a satélite.
 mundo semente=12345
 vila aldeoes=14 comida=150 tora=60 pedra=60
 hora h=10
 carregar em=vila de=leste dist=80 raio=3
 esperar carregar
 cidade em=vila de=leste dist=80 livre=sim moradores=5
+estrada para=posto1
+esperar 3s
 camera olhar=posto1 distancia=30 giro=30 inclinacao=50
 esperar 8s
 capturar cidade.png
+esperar 4s
+camera olhar=carroca distancia=30
+esperar 2s
+capturar cidade-carroca.png
 camera olhar=mesa-prefeito distancia=16
 esperar 2s
 capturar mesa-do-prefeito.png
 janela cidade
 esperar 2s
 capturar janela-cidade.png
+janela cidade aba=Estoque
+esperar 1s
+capturar janela-cidade-estoque.png
+janela fechar
+camera olhar=vila distancia=40
+esperar 2s
+janela cidade
+esperar 2s
+capturar janela-capital.png
 janela fechar
 despejar estado.txt

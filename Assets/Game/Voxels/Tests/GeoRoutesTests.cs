@@ -36,11 +36,11 @@ namespace Hearth.Voxels.Tests
                 if (place.Kind == PlaceKind.Cradle) continue;
                 string name = $"{WorldPlan.Name(place.Kind)} em {(int2)place.Centre}";
                 float2 back = math.normalizesafe(cradle.Centre - place.Centre);
-                int3 end = TravelMeasures.Stand(w, (int2)math.round(place.IsTown ? place.Centre : place.Kind == PlaceKind.FrozenMassif ? (float2)w.Context.Map.Massif.DenMouth.xz : place.Shape.Toward(back, 1f)), middle);
+                int3 end = TravelMeasures.Stand(w, (int2)math.round(place.IsTown ? place.Centre : place.Kind == PlaceKind.FrozenMassif ? (float2)Geo.GeoBridge.DenFoot(w.Context.Map.Massif) : place.Shape.Toward(back, 1f)), middle);
                 bool walk = w.Travel.RouteOnFoot(home, end, route);
                 string line = $"{name}: a pé {(walk ? $"{route.Count} células" : "NÃO")}";
                 if (!walk) bad.Add($"{name}: sem caminho a pé");
-                if (!w.Travel.RouteOnFoot(end, home, route, climb: true)) bad.Add($"{name}: os orcs não chegam à vila");
+                if (!w.Travel.RouteOnFoot(end, home, route)) bad.Add($"{name}: os orcs não chegam à vila");
                 if (place.IsTown)
                 {
                     bool cart = w.Travel.CartRouteNow(home, end, route);

@@ -141,8 +141,8 @@ namespace Hearth.Village
             return false;
         }
 
-        /// <summary>Quem esteve na mancha (Miasma acima de 0, ou dentro) veste a máscara de ervas e o colete
-        /// de escamas do estoque; pela regra do antídoto, leva 1 dose.</summary>
+        /// <summary>Quem esteve na mancha (Miasma acima de 0, ou dentro) põe a máscara de ervas do estoque (o
+        /// colete de escamas é roupa de corpo: BodyClothing.cs); pela regra do antídoto, leva 1 dose.</summary>
         bool TryDressForBlight(Entity v)
         {
             EntityManager em = EntityManager;
@@ -150,11 +150,9 @@ namespace Hearth.Village
             Miasma m = em.GetComponentData<Miasma>(v);
             if (!m.Inside && m.Value <= 0f) return false;
             Equipment gear = em.HasComponent<Equipment>(v) ? em.GetComponentData<Equipment>(v) : default;
-            Item want = !gear.Mask && Available(v, Item.HerbMask, 1) ? Item.HerbMask
-                : !gear.ScaleVest && !gear.Coat && !gear.Suit && !gear.Scales && Available(v, Item.ScaleVest, 1) ? Item.ScaleVest : default;
-            if (want == Item.HerbMask || want == Item.ScaleVest)
+            if (!gear.Mask && Available(v, Item.HerbMask, 1))
             {
-                Begin(v, new VillagerTask { Kind = TaskKind.Equip, Item = want, Count = 1 }, "vestindo " + ItemCatalog.Name(want).ToLowerInvariant());
+                Begin(v, new VillagerTask { Kind = TaskKind.Equip, Item = Item.HerbMask, Count = 1 }, "vestindo " + ItemCatalog.Name(Item.HerbMask).ToLowerInvariant());
                 return true;
             }
             if (m.Inside && Alchemy.Rule(em, Potion.Antidote) == PotionRule.EnterBlight && !em.HasComponent<CarriedPotion>(v) && Spare(v, Potion.Antidote))
@@ -165,17 +163,6 @@ namespace Hearth.Village
             return false;
         }
 
-        /// <summary>A máscara e o colete de escamas postos (chamado pelo vestir de sempre).</summary>
-        static bool PutOnSwampGear(EntityManager em, Entity v, Item item, ref Equipment gear)
-        {
-            if (item == Item.HerbMask) { gear.Mask = true; gear.MaskLeft = SwampRules.MaskDays; return true; }
-            if (item != Item.ScaleVest) return false;
-            // No lugar do colete acolchoado (que volta ao estoque).
-            if (gear.Vest) StockpileOps.Drop(em, Item.Vest, 1, em.GetComponentData<VillagerBody>(v).Feet);
-            gear.Vest = false;
-            gear.ScaleVest = true;
-            return true;
-        }
 
         // ------------------------------------------------------------------ trabalho
 

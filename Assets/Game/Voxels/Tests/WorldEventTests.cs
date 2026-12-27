@@ -593,6 +593,29 @@ namespace Hearth.Voxels.Tests
 
         // ------------------------------------------------------------------ 9 · migração
 
+        /// <summary>F-001 (22/12): o clã sobe só 2 blocos, como os aldeões: durante os sinais a rota a pé
+        /// toma o lugar da linha traçada, da borda ao lugar, sem degrau maior que isso.</summary>
+        [Test]
+        public void TheClansRoad_IsWalked_WithNoStepHigherThanTwo()
+        {
+            using var land = new Land("Migração a pé");
+            EntityManager em = land.Em;
+            TravelSystem travel = land.World.CreateSystemManaged<TravelSystem>();
+            travel.PlanAtOnce = true;
+            land.SetDay(70, 6f);
+            Assert.IsTrue(WorldEvents.Force(em, WorldEventKind.Migration, land.Now));
+            for (int i = 0; i < 400 && !Migration.Of(em).Planned && Migration.Of(em).Tries < Migration.Of(em).MostTries; i++) WorldEvents.Second(em, land.Now);
+            MigrationState m = Migration.Of(em);
+            Assert.IsTrue(m.Planned, $"uma rota a pé ({m.Tries} tentativas)");
+            Debug.Log($"[Migração] rota a pé na tentativa {m.Tries + 1}, {m.Length:0} blocos");
+            DynamicBuffer<ClanRoute> route = Migration.Route(em);
+            Assert.AreEqual(m.Edge, route[0].Cell.xz, "da borda");
+            Assert.AreEqual(m.Destination, route[route.Length - 1].Cell.xz, "ao lugar");
+            Assert.IsTrue(!m.LastResort || m.Isolated, "um lugar de onde o bando chega à vila a pé (ou o relevo isola a vila)");
+            for (int i = 0; i + 1 < route.Length; i++)
+                Assert.LessOrEqual(math.abs(route[i + 1].Cell.y - route[i].Cell.y), CharacterScale.MaxClimb, $"degrau em {route[i].Cell}");
+        }
+
         [Test]
         public void AMigration_Travels2To4Days_InterceptedAndDispersedLeavesNoCampAndTheCarts_NotInterceptedMakesTwoCampsNeverThree()
         {
@@ -645,6 +668,26 @@ namespace Hearth.Voxels.Tests
         }
 
         // ------------------------------------------------------------------ 10 · meteoros
+
+        /// <summary>Cenas, defeito 15: "pular fase" (F9) nos sinais e de novo na chuva: o relógio vai até a noite
+        /// marcada, as quedas acontecem nela, e o evento segue para o que ficou.</summary>
+        [Test]
+        public void SkippingAPhase_MakesTheMeteorsFall()
+        {
+            using var land = new Land("Pular fase");
+            EntityManager em = land.Em;
+            Assert.AreEqual(land.Now, WorldEvents.SkipPhase(em, land.Now), "sem evento, nada muda");
+            Assert.IsTrue(WorldEvents.Force(em, WorldEventKind.Meteors, land.Now));
+            double night = WorldEvents.Of(em).EventAt;
+            WorldEvents.SkipPhase(em, land.Now);
+            Assert.AreEqual(WorldEventPhase.Event, WorldEvents.Of(em).Phase);
+            Assert.AreEqual(night, land.Now, 1e-3, "o relógio foi até a noite da chuva");
+            WorldEvents.SkipPhase(em, land.Now);
+            foreach (MeteorCrater c in Meteors.Craters(em)) Assert.IsTrue(c.Fallen, "todas caíram");
+            Assert.AreNotEqual(WorldEventPhase.Event, WorldEvents.Of(em).Phase, "a chuva acabou");
+            for (int i = 0; i < 60 && WorldEvents.Of(em).Phase != WorldEventPhase.Idle; i++) WorldEvents.SkipPhase(em, land.Now);
+            Assert.AreEqual(WorldEventPhase.Idle, WorldEvents.Of(em).Phase, "e o evento acaba");
+        }
 
         [Test]
         public void AMeteorShower_Drops3To6_NoneWithin80OfASettlement_EachCraterHasSkyIron_AndAnOrcBandTakesTheNearestIn2Days()

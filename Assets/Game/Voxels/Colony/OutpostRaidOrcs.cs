@@ -302,11 +302,13 @@ namespace Hearth.Village
             }
             Entity place = em.GetComponentData<Outpost>(post).Place;
             SmashNearby(ref r, now);
+            steps = em.GetBuffer<RaiderStep>(e);
             if (r.HasGate && r.Next >= steps.Length)
             {
                 ForceGate(ref r, dt, now);
                 return;
             }
+            if (AtSiege(r, steps) && Besiege(e, ref r, site, dt, now, ref world)) return;
             bool loaded = r.LootCount > 0 || r.Carrying != Entity.Null;
             Entity pile = Entity.Null;
             int3 pileCell = default;
@@ -328,6 +330,7 @@ namespace Hearth.Village
                 Step(ref r, steps, dt);
                 return;
             }
+            if (!MayPlan(r, steps, now)) return;
             r.RepathAt = now + 2.0;
             int3 goal = site;
             if (pile != Entity.Null) goal = pileCell;
@@ -348,7 +351,9 @@ namespace Hearth.Village
             Nav.WorkSpots(ref world, goal, _goals);
             _goals.Add(goal);
             if (!FindPath(r.Feet, ref world, steps, ref r) && !ToTheGate(ref world, steps, ref r)
-                && !BreakIn(ref r, goal, 2f, ref world)) ComeCloser(ref r, goal, steps, ref world);
+                && !Besiege(e, ref r, goal, dt, now, ref world)) ComeCloser(ref r, goal, em.GetBuffer<RaiderStep>(e), ref world);
+            steps = em.GetBuffer<RaiderStep>(e);
+            if (r.Next >= steps.Length) NoWay(ref r, steps);
             if (r.Next < steps.Length) Step(ref r, steps, dt);
         }
 

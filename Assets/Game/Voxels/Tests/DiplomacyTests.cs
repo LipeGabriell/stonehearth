@@ -153,6 +153,18 @@ namespace Hearth.Voxels.Tests
             Em.SetComponentData(town, t);
             Assert.AreEqual(4, TownLots.Houses(t), "a town of 60 wants 4 houses");
             Assert.AreEqual(8, Em.GetBuffer<TownResident>(town).Length, "2 known residents a house");
+            // Cenas: "Priscila" duas vezes na mesma vila. Em 40 vilas de sorteio, nenhum nome se repete.
+            var names = new HashSet<string>();
+            foreach (TownResident r in Em.GetBuffer<TownResident>(town)) Assert.IsTrue(names.Add(r.Name.ToString()), $"{r.Name} twice");
+            for (int k = 0; k < 40; k++)
+            {
+                Entity other = Em.CreateEntity(typeof(Town));
+                Em.SetComponentData(other, new Town { Location = new int2(31 + k * 17, 900 - k * 13), Population = 60, Produces1 = Item.Bread, Produces2 = Item.Log });
+                Residents.Ensure(Em, other);
+                names.Clear();
+                foreach (TownResident r in Em.GetBuffer<TownResident>(other)) Assert.IsTrue(names.Add(r.Name.ToString()), $"{r.Name} twice in town {k}");
+                Em.DestroyEntity(other);
+            }
             CameraAt(gate.xz, true);
             List<Entity> folk = Folk(town);
             Assert.AreEqual(8, folk.Count, "all eight in the streets");

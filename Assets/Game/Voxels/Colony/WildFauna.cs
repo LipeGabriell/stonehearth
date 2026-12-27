@@ -1,3 +1,4 @@
+using Hearth.Fighting;
 using Hearth.Voxels;
 using Hearth.Voxels.Construction;
 using Unity.Collections;
@@ -11,7 +12,7 @@ namespace Hearth.Village
     /// <summary>H4-5: o cervo-branco e o javali-de-musgo, só na floresta ancestral (a população fica
     /// na floresta, AncientForests).</summary>
     public enum WildAnimalKind : byte { Deer, Wolf, Bear, Rabbit, WhiteDeer, MossBoar }
-    public enum WildAnimalState : byte { Roam, Flee, Hunt }
+    public enum WildAnimalState : byte { Roam, Flee, Hunt, Eat }
 
     /// <summary>
     /// A physical wild animal in the world, backed by <see cref="FaunaPopulation"/>.
@@ -101,13 +102,26 @@ namespace Hearth.Village
         [System.NonSerialized] public float3 ChargeAt;
         /// <summary>Desde quando está longe do dono sem caminho a pé até ele (0: não está).</summary>
         [System.NonSerialized] public double ApartSince;
+        // BASE-5, 3.14 · a caça.
+        /// <summary>O fôlego já gasto na arrancada (0: inteiro; 1: acabou).</summary>
+        public float Winded;
+        /// <summary>Não salvos: está na arrancada; viu a fera com os próprios olhos; até quando ainda corre do susto.</summary>
+        [System.NonSerialized] public bool Running, Scared;
+        [System.NonSerialized] public double ScaredUntil;
     }
 
     /// <summary>What its den asks of a wolf or bear this frame (see PredatorLair).</summary>
     struct PredatorOrder
     {
-        public const byte None = 0, Roam = 1, Home = 2, Raid = 3, Leash = 4;
+        public const byte None = 0, Roam = 1, Home = 2, Raid = 3, Leash = 4, Hunt = 5;
         public byte Mode;
+        /// <summary>Na caça: o ponto em que ela está, na arrancada ou não, o passo pedido (0: o do estado) e para onde olhar parado.</summary>
+        public HuntPhase Phase;
+        public bool Running;
+        public float Speed;
+        public float3 Look;
+        /// <summary>Há uma fera ou um orc a enfrentar: Quarry é o lugar diante dele.</summary>
+        public bool Foe;
         public float3 Den, PackCentre, Quarry;
         public float Range;
     }
@@ -249,11 +263,30 @@ namespace Hearth.Village
         public float3 At;
         public Profession Job;
         public Entity Training;
-        public bool Watchdog, HasBait, IronSword;
+        public bool Watchdog, HasBait;
+        /// <summary>Uma fera, para quem é presa: 1 quieta ou de espreita, 2 correndo.</summary>
+        public byte Beast;
+        /// <summary>Uma presa que viu a fera e foge para Dir: assusta as outras.</summary>
+        public bool Alarm;
+        public float2 Dir;
+        /// <summary>O ataque do ofício com a arma que ele tem (Combat.Armed), e o que a flecha soma.</summary>
+        public float Attack, Arrow;
         /// <summary>H4-2: óleo de rastejante na arma (+1 de ataque contra lobo e urso).</summary>
         public bool Oil;
         /// <summary>Ofícios: o fator da qualidade da melhor arma que ele leva.</summary>
         public float Weapon;
+
+        /// <summary>Quem bate, nos números da conta única. O ofício decide: o miliciano e o Druida ficam de fora daqui (D3, D5).</summary>
+        public CombatNumbers Numbers()
+        {
+            CombatNumbers n = CombatNumbers.Plain(1f, Job == Profession.Trapper ? SwampCreatureRules.HunterAttack : Attack, 0f);
+            n.Traits = CombatTraits.Person | (Job == Profession.Trapper ? CombatTraits.Hunter : 0);
+            n.WeaponFactor = Weapon;
+            n.Ammo = Arrow;
+            n.Oil = Oil ? AlchemyRules.OilAttack : 0f;
+            return n;
+        }
+
         public static int2 Cell(float3 at) => (int2)math.floor(at.xz / 12f);
     }
 
@@ -263,13 +296,16 @@ namespace Hearth.Village
     {
         public NativeParallelMultiHashMap<int2, FaunaContact>.ParallelWriter Grid;
         [ReadOnly] public ComponentLookup<PotionEffect> Effects;
-        [ReadOnly] public BufferLookup<Piece> Gear;
+        [ReadOnly] public ComponentLookup<Equipment> Gear;
+        [ReadOnly] public BufferLookup<Piece> Worn;
         void Execute(Entity e, in Villager who, in VillagerBody body, in VillagerNeeds needs, in VillagerTask task)
         {
+            Equipment gear = Gear.HasComponent(e) ? Gear[e] : default;
             if (!who.IsTrader)
-                Grid.Add(FaunaContact.Cell(body.Position), new FaunaContact { Id = e, At = body.Position, Job = who.Profession, IronSword = who.IronSword,
+                Grid.Add(FaunaContact.Cell(body.Position), new FaunaContact { Id = e, At = body.Position, Job = who.Profession,
+                    Attack = Combat.Armed(who.Profession, who.IronSword, gear), Arrow = Combat.ArrowBonus(who.Profession, gear),
                     Oil = Effects.HasComponent(e) && Effects[e].Kind == Potion.Oil,
-                    Weapon = Gear.TryGetBuffer(e, out DynamicBuffer<Piece> worn) ? GearQuality.Best(worn, weapon: true) : 1f,
+                    Weapon = Worn.TryGetBuffer(e, out DynamicBuffer<Piece> worn) ? GearQuality.Best(worn, weapon: true, Combat.BladeOf(who.Profession, gear)) : 1f,
                     Training = task.Kind == TaskKind.Tame ? task.Entity : Entity.Null, HasBait = task.Step >= 2 });
         }
     }
@@ -298,6 +334,10 @@ namespace Hearth.Village
         [ReadOnly] public NativeParallelMultiHashMap<int2, FaunaContact> Flock;
         [ReadOnly] public NativeArray<Entity> Ids;
         [ReadOnly] public NativeArray<PredatorOrder> Orders;
+        /// <summary>As fichas dos bichos (Beasts.IndexOf).</summary>
+        [ReadOnly] public NativeArray<BeastCard> Cards;
+        /// <summary>Segundos do relógio do jogo por segundo de ficha: os prazos do bicho são guardados no relógio do jogo.</summary>
+        public float Rate;
         /// <summary>H4-4: o incenso aceso (lobos não chegam a menos de 10 blocos dele).</summary>
         [ReadOnly] public NativeArray<float3> Incense;
         public float3 PackCenter;
@@ -312,6 +352,7 @@ namespace Hearth.Village
         {
             WildAnimal a = Animals[index];
             PredatorOrder order = Orders[index];
+            BeastCard card = Cards[Beasts.IndexOf(a.Kind, a.Variant)];
             FaunaContactResult result = default;
             Events[index] = result;
             if (a.Health <= 0f || a.Aboard) return; // EXTRA-3: o mascote na estrada com o dono
@@ -322,13 +363,20 @@ namespace Hearth.Village
             a.Moving = false;
             FaunaContact nearest = default;
             // A bear goes for whoever comes near; a sow with her cub, from further (EXTRA-1 E).
-            float aggro = a.Kind == WildAnimalKind.Bear ? (a.Variant == FaunaVariant.Giant ? MassifFaunaRules.GiantReach : a.Cub ? FaunaRules.SowWithCubReach : FaunaRules.BearReach) : 12f;
+            float aggro = a.Prey ? 12f : a.Cub && a.Variant != FaunaVariant.Giant ? FaunaRules.SowWithCubReach : card.Notice;
             // H4-5: o javali-de-musgo ataca quem chega a 4 blocos, ou quem já o feriu (de qualquer distância a que o veja).
-            if (a.Kind == WildAnimalKind.MossBoar) aggro = a.Health < a.MaxHealth ? 12f : ForestRules.BoarReach;
+            if (a.Kind == WildAnimalKind.MossBoar && a.Health < a.MaxHealth) aggro = 12f;
             bool calmed = Now < a.CalmUntil;
             float best = math.max(144f, aggro * aggro);
             int span = aggro > 12f ? 2 : 1;
             bool protectedFlock = false, calming = false;
+            // O susto da presa: a fera mais perto que ela percebe, e quem do bando já foge.
+            float fright = float.MaxValue, flockAt = float.MaxValue;
+            float3 beast = default;
+            float2 herd = default;
+            a.Running = a.Scared = false;
+            // Umas presas são mais atentas que outras (sempre a mesma: sai do lugar em que nasceu, não de sorteio).
+            float wary = HuntRules.LeastWary + (HuntRules.MostWary - HuntRules.LeastWary) * (math.hash(math.floor(a.Den)) & 0xFFFF) / 65535f;
             int2 cell = FaunaContact.Cell(a.Position);
             for (int dx = -span; dx <= span; dx++)
             for (int dz = -span; dz <= span; dz++)
@@ -337,6 +385,17 @@ namespace Hearth.Village
                 do
                 {
                     float d = math.distancesq(a.Position, person.At);
+                    if (person.Beast != 0)
+                    {
+                        float sees = person.Beast == 2 ? card.Prey.Sees : card.Prey.SeesStalker * wary;
+                        if (a.Prey && !a.Tamed && d < sees * sees && d < fright) { fright = d; beast = person.At; }
+                        continue;
+                    }
+                    if (person.Alarm)
+                    {
+                        if (a.Prey && !a.Tamed && person.Id != Ids[index] && d < card.Prey.Herd * card.Prey.Herd && d < flockAt) { flockAt = d; herd = person.Dir; }
+                        continue;
+                    }
                     if (person.Watchdog) { if (d < 64f) protectedFlock = true; continue; }
                     bool handler = a.Taming && person.Training == Ids[index];
                     if (handler && person.HasBait && d <= 144f) { calming = true; continue; }
@@ -347,8 +406,7 @@ namespace Hearth.Village
                     if (d < 64 && (fighter || p == Profession.Shepherd || p == Profession.Trapper)) protectedFlock = true;
                     float reach = p == Profession.Trapper ? Combat.BowReach : fighter ? Combat.Reach(p) : 0f;
                     if (reach > 0 && d <= reach * reach)
-                        a.Health -= Combat.Hit(p == Profession.Trapper ? 1.5f * person.Weapon : Combat.Attack(p, person.IronSword) * person.Weapon + (person.Oil ? AlchemyRules.OilAttack : 0f),
-                            a.Kind == WildAnimalKind.MossBoar ? ForestRules.BoarDefense : 0.5f) * Dt;
+                        a.Health -= CombatMath.Resolve(person.Numbers(), card.Numbers, new Blow { Weight = Dt }).Points;
                 } while (Grid.TryGetNextValue(out person, ref iterator));
             }
             if (a.Health <= 0f) { Animals[index] = a; return; }
@@ -369,7 +427,7 @@ namespace Hearth.Village
                 }
             }
             bool huntingStock = victim.Id != Entity.Null;
-            bool close = best <= Combat.MeleeReach * Combat.MeleeReach;
+            bool close = best <= card.Reach * card.Reach;
             if (!close || !huntingStock) a.AtPen = 0f;
             if (a.Tamed || calming)
             {
@@ -391,11 +449,30 @@ namespace Hearth.Village
                 float3 away = math.normalizesafe(a.Position - nearest.At, new float3(1, 0, 0));
                 if (best < 400f) a.WanderTarget = a.Position + away * 6f;
             }
+            else if (a.Prey && (fright < float.MaxValue || flockAt < float.MaxValue || Now < a.ScaredUntil))
+            {
+                // Foge da fera: para longe dela, ou para onde vai o bando; e ainda um pouco depois de perdê-la de vista.
+                a.State = WildAnimalState.Flee;
+                a.Scared = fright < float.MaxValue;
+                float2 away = a.Scared ? math.normalizesafe(a.Position.xz - beast.xz, new float2(1f, 0f)) : flockAt < float.MaxValue ? herd : new float2(math.sin(a.Heading), math.cos(a.Heading));
+                if (best < 64f) away = math.normalizesafe(away + math.normalizesafe(a.Position.xz - nearest.At.xz) * 0.7f, away);
+                if (a.Scared || flockAt < float.MaxValue) a.ScaredUntil = Now + HuntRules.ScaredFor * Rate;
+                a.WanderTarget = a.Position + new float3(away.x, 0f, away.y) * 6f;
+                a.Running = card.Run > 0f;
+            }
             else if (a.Prey && best < 25f && !a.Unafraid)
             {
                 a.State = WildAnimalState.Flee;
                 float3 away = math.normalizesafe(a.Position - nearest.At, new float3(1, 0, 0));
                 a.WanderTarget = a.Position + away * 6f;
+            }
+            else if (order.Mode == PredatorOrder.Hunt && best > 16f)
+            {
+                // Na caça não liga para gente, a não ser em cima dela.
+                a.State = order.Phase == HuntPhase.Eat ? WildAnimalState.Eat : order.Phase == HuntPhase.Stalk ? WildAnimalState.Roam : WildAnimalState.Hunt;
+                a.WanderTarget = order.Quarry;
+                a.Running = order.Running && card.Run > 0f;
+                a.NextDecision = 0;
             }
             else if (!a.Prey && best < aggro * aggro)
             {
@@ -412,8 +489,8 @@ namespace Hearth.Village
                     if (close && Now >= a.NextBite)
                     {
                         result.Hurt = nearest.Id;
-                        a.NextBite = Now + 2.4;
-                        a.BackOffUntil = Now + 0.65;
+                        a.NextBite = Now + card.Every * Rate;
+                        a.BackOffUntil = Now + card.Back * Rate;
                     }
                     if (Now < a.BackOffUntil) a.WanderTarget = a.Position + away * 2.5f;
                     else if (Now < a.NextBite) a.WanderTarget = nearest.At + away * 2.6f;
@@ -424,6 +501,12 @@ namespace Hearth.Village
                     if (!huntingStock) result.Hurt = nearest.Id;
                     else if ((a.AtPen += Dt) >= 10f) { result.Livestock = victim.Id; a.AtPen = 0; }
                 }
+            }
+            else if (order.Foe)
+            {
+                a.State = WildAnimalState.Hunt;
+                a.WanderTarget = order.Quarry;
+                a.NextDecision = 0;
             }
             else if (order.Mode == PredatorOrder.Raid)
             {
@@ -481,7 +564,15 @@ namespace Hearth.Village
             }
 
             // EXTRA-3: o mascote anda no passo que a conta dele pediu (o da espécie).
-            float speed = a.SteerSpeed > 0f ? a.SteerSpeed : a.State == WildAnimalState.Flee ? 4.2f : a.State == WildAnimalState.Hunt ? 3.4f : 1.6f;
+            float speed = a.SteerSpeed > 0f ? a.SteerSpeed : order.Mode == PredatorOrder.Hunt && order.Speed > 0f && a.State != WildAnimalState.Flee ? order.Speed : a.State == WildAnimalState.Roam ? card.Calm : card.Pace;
+            if (a.Running)
+            {
+                // A arrancada gasta o fôlego; sem ele, o passo cai.
+                speed = a.Winded < 1f ? card.Run : card.Run * HuntRules.WindedPace;
+                a.Winded = math.min(1f, a.Winded + Dt / card.Breath);
+            }
+            else if (a.Winded > 0f) a.Winded = math.max(0f, a.Winded - Dt / (4f * math.max(0.1f, card.Breath)));
+            if (a.Prey && a.Running && a.Health <= a.MaxHealth * 0.5f) speed *= card.Prey.HurtTimes;
             float3 delta = a.WanderTarget - a.Position;
             delta.y = 0f;
             float distance = math.length(delta);
@@ -501,8 +592,20 @@ namespace Hearth.Village
                     leashed = leashed || Lairs.InsideModel(den, (int3)math.floor(next));
                 }
                 // H4-3: a cabra-montês sobe degraus de 3, onde aldeão e lobo não sobem.
+                int3 ground = default;
                 int climb = a.Variant == FaunaVariant.Goat ? MassifFaunaRules.GoatClimb : Nav.MaxClimb;
-                if (!leashed && Nav.TryStandNear(ref world, (int2)math.floor(next.xz), (int)math.floor(a.Position.y), climb, out int3 ground))
+                bool stands = !leashed && Nav.TryStandNear(ref world, (int2)math.floor(next.xz), (int)math.floor(a.Position.y), climb, out ground);
+                // Correndo, desvia do que está na frente em vez de parar nele.
+                for (int k = 0; k < 4 && !stands && !leashed && a.Running; k++)
+                {
+                    float turn = (k % 2 == 0 ? 1f : -1f) * (k < 2 ? 0.9f : 1.7f);
+                    math.sincos(turn, out float s, out float c);
+                    var bent = new float2(delta.x * c - delta.z * s, delta.x * s + delta.z * c) / distance;
+                    next = a.Position + new float3(bent.x, 0f, bent.y) * step;
+                    stands = Nav.TryStandNear(ref world, (int2)math.floor(next.xz), (int)math.floor(a.Position.y), climb, out ground);
+                    if (stands) delta = new float3(bent.x, 0f, bent.y) * distance;
+                }
+                if (stands)
                 {
                     next.y = ground.y;
                     a.Position = next;
@@ -512,6 +615,9 @@ namespace Hearth.Village
                 }
                 else a.NextDecision = 0;
             }
+            // Parado diante de quem enfrenta, ou da presa caída: de frente para ela.
+            if (!a.Moving && (order.Foe || (order.Mode == PredatorOrder.Hunt && order.Phase == HuntPhase.Eat)) && math.distancesq(order.Look.xz, a.Position.xz) > 0.01f)
+                a.Heading = math.atan2(order.Look.x - a.Position.x, order.Look.z - a.Position.z);
             Animals[index] = a;
             Events[index] = result;
         }
@@ -686,7 +792,7 @@ namespace Hearth.Village
                 // X-006: na toca, nascem diante da boca (para o lado da vila), fora do modelo dela.
                 bool atDen = false;
                 if (loaded && Nav.TryStandNear(ref world, lair.At.xz + Lairs.MouthDirection(lair.At, banner.xz) * Lairs.MouthCells, lair.At.y, 8, out from)) place = atDen = true;
-                else if (lair.Raiding) place = EdgeToward(ref world, lair, out from);
+                else if (lair.Raiding || lair.Hunting) place = EdgeToward(ref world, lair, out from);
                 if (!place) continue;
                 for (int n = bodies; n < lair.Count; n++)
                 {
@@ -826,8 +932,7 @@ namespace Hearth.Village
 
         public static Entity Spawn(EntityManager em, int2 region, WildAnimalKind kind, float3 at, float heading, byte variant = FaunaVariant.Normal)
         {
-            float hp = kind == WildAnimalKind.WhiteDeer ? ForestRules.WhiteDeerHealth : kind == WildAnimalKind.MossBoar ? ForestRules.BoarHealth // H4-5
-                : MassifFaunaRules.Health(kind, variant); // H4-3
+            float hp = Beasts.Health(kind, variant);
             Entity e = em.CreateEntity(typeof(WildAnimal));
             em.SetName(e, kind.ToString());
             em.SetComponentData(e, new WildAnimal
@@ -898,15 +1003,25 @@ namespace Hearth.Village
             using var flock = new NativeParallelMultiHashMap<int2, FaunaContact>(math.max(1, stock.CalculateEntityCount()), Allocator.TempJob);
             using var snapshot = q.ToComponentDataArray<WildAnimal>(Allocator.TempJob);
             var animals = snapshot;
-            using var grid = new NativeParallelMultiHashMap<int2, FaunaContact>(math.max(1, people.CalculateEntityCount() + animals.Length), Allocator.TempJob);
+            using var grid = new NativeParallelMultiHashMap<int2, FaunaContact>(math.max(1, people.CalculateEntityCount() + animals.Length * 2), Allocator.TempJob);
             int wolves = 0;
             float3 center = default;
+            NativeArray<BeastCard> cards = Beasts.Table;
+            float rate = CombatClock.Rate(em);
+            Entity colony = Colony.Ensure(em);
+            ThinkHunts(em, colony, entities, animals, em.GetComponentData<WorldTime>(colony), now / rate, dt);
+            ThinkFoes(em, colony, entities, animals, now / rate);
             using var orders = Orders(em, animals);
+            HuntOrders(entities, animals, orders);
+            FoeOrders(em, entities, animals, orders);
             // In spring a sow walks with her cub, and is the fiercer for it.
             bool spring = em.GetComponentData<WorldTime>(Colony.Ensure(em)).Season == Season.Spring;
             for (int i = 0; i < animals.Length; i++)
             {
                 var a = animals[i];
+                // Quem é presa percebe a fera (a que corre, de mais longe) e o bando que já foge.
+                if (a.Prey) { if (a.Scared && a.Health > 0f) grid.Add(FaunaContact.Cell(a.Position), new FaunaContact { Id = entities[i], At = a.Position, Alarm = true, Dir = new float2(math.sin(a.Heading), math.cos(a.Heading)) }); }
+                else if (!a.Tamed && a.Health > 0f) grid.Add(FaunaContact.Cell(a.Position), new FaunaContact { Id = entities[i], At = a.Position, Beast = (byte)(a.Running || a.State == WildAnimalState.Hunt ? 2 : 1) });
                 if (a.Kind == WildAnimalKind.Bear) { a.Cub = a.Female && spring && !a.Tamed; animals[i] = a; continue; }
                 if (a.Kind != WildAnimalKind.Wolf || a.Health <= 0 || a.Pet != 0) continue; // EXTRA-3: o lobo-mascote anda pela conta do mascote
                 if (!a.Tamed) { if (a.Lair == 0) { wolves++; center += a.Position; } continue; }
@@ -947,7 +1062,7 @@ namespace Hearth.Village
             GuardWolves.Steer(em, animals);
             using var events = new NativeArray<FaunaContactResult>(animals.Length, Allocator.TempJob);
             var view = VoxelReader.Create(em).ForJobs(GetBufferLookup<VoxelCell>(true));
-            JobHandle indexed = new IndexVillagersJob { Grid = grid.AsParallelWriter(), Effects = GetComponentLookup<PotionEffect>(true), Gear = GetBufferLookup<Piece>(true) }.ScheduleParallel(Dependency);
+            JobHandle indexed = new IndexVillagersJob { Grid = grid.AsParallelWriter(), Effects = GetComponentLookup<PotionEffect>(true), Gear = GetComponentLookup<Equipment>(true), Worn = GetBufferLookup<Piece>(true) }.ScheduleParallel(Dependency);
             JobHandle livestock = stock.IsEmpty ? Dependency :
                 new IndexLivestockJob { Grid = flock.AsParallelWriter() }.ScheduleParallel(Dependency);
             // EXTRA-3: o mascote que é presa é alvo do lobo selvagem como bicho de cercado.
@@ -962,11 +1077,13 @@ namespace Hearth.Village
             new WildMovementJob
             {
                 Ids = entities, Orders = orders, Grid = grid, Animals = animals, Flock = flock, Wolves = wolves, PackCenter = center / math.max(1, wolves), Events = events,
-                Terrain = view, Dt = dt, Now = now, Seed = _random.NextUInt(), Incense = incense,
+                Terrain = view, Cards = cards, Rate = rate, Dt = dt, Now = now, Seed = _random.NextUInt(), Incense = incense,
             }.Schedule(animals.Length, 4, JobHandle.CombineDependencies(indexed, livestock)).Complete();
             // The guard wolves' fights, and the oxen that butt the wolves at them (EXTRA-1 C and D).
             GuardWolves.Fight(em, animals, dt);
             GuardWolves.OxenFightBack(em, animals, dt);
+            HuntBites(entities, animals, now, rate);
+            FoeBlows(em, entities, animals, dt, now, rate);
 
             // Resolve competing claims in one place. Two wolves cannot take the same sheep twice.
             System.Collections.Generic.List<Entity> carried = null;
@@ -977,6 +1094,7 @@ namespace Hearth.Village
                 int3 at = (int3)math.floor(a.Position);
                 if (a.Health <= 0f)
                 {
+                    if (TakenByAPack(em, colony, e, a, entities, animals, now / rate)) { em.DestroyEntity(e); continue; }
                     if (a.Lair != 0) Lairs.Lost(em, Colony.Ensure(em), a.Lair, now);
                     if (a.Pet != 0 && a.Tamed) Pets.Died(em, a, at);
                     else if (a.Tamed) GuardWolves.Died(em, a, at);
@@ -1022,15 +1140,18 @@ namespace Hearth.Village
                 bool boar = a.Kind == WildAnimalKind.MossBoar;
                 bool bear = a.Kind == WildAnimalKind.Bear || boar;
                 Defense.WarnVictim(em, v, a.Position, boar ? "um javali-de-musgo" : a.Variant == FaunaVariant.Giant ? "o urso-gigante" : bear ? "um urso" : "um lobo", now);
-                float exposure = bear ? dt : 1.8f;
+                BeastCard card = cards[Beasts.IndexOf(a.Kind, a.Variant)];
+                Blow blow = card.Blow(dt);
                 if (!Professions.Fights(who.Profession) && who.Profession != Profession.Trapper && Defense.FacesThreat(em, v))
                 {
-                    a.Health -= 0.65f * exposure;
+                    a.Health -= 0.65f * blow.Weight;
                     em.SetComponentData(e, a);
                 }
-                n.Health = math.max(0.1f, n.Health - Combat.WoundRate(boar ? ForestRules.BoarAttack : MassifFaunaRules.Attack(a.Kind, a.Variant), 1f, who.Stats.MaxHealth) / Druids.HealthFactor(em, v) * exposure * Defense.Exposure(em, v, now));
+                CombatNumbers him = CombatVillagers.NumbersOf(em, v);
+                him.Exposure = Defense.Exposure(em, v, now);
+                n.Health = CombatMath.PersonAfter(n.Health, CombatMath.Resolve(card.Numbers, him, blow).Share, 0.1f, false, out bool falls);
                 em.SetComponentData(v, n);
-                if (n.Health <= 0.1f) Defense.KnockDown(em, v, now);
+                if (falls) Defense.KnockDown(em, v, now);
             }
             if (carried != null) foreach (Entity pet in carried) Pets.CarriedOff(em, pet);
         }

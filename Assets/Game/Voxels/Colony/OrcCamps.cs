@@ -53,17 +53,18 @@ namespace Hearth.Village
         public const float EnterCampReach = 4f;
 
         /// <summary>
-        /// PROVISIONAL (a rule for the orcs only, until the owner decides how far a walk reaches on
-        /// natural relief): an orc band plans its way with a profile that climbs walls of any height,
-        /// like the climber; each block climbed above a normal step takes as long as walking this
-        /// many blocks.
+        /// F-001 (22/12): os orcs sobem só 2 blocos, como os aldeões, e não escalam paredão. Sem caminho
+        /// até a vila, o bando vai até onde a caminhada chega mais perto, a qualquer distância, e de lá
+        /// abre caminho no mundo (RaidSystem.Besiege): nenhuma construção do jogador a deixa fora de alcance.
         /// </summary>
-        public const float ClimbWalkPerBlock = 3f;
+        public const float AnyDistance = float.MaxValue;
 
         // ------------------------------------------------------------------ the ground
 
         /// <summary>The centre is the free spot nearest the camp's place, at most this far.</summary>
         public const int CenterSearch = 12;
+        /// <summary>Chão editado (cavado, aterrado): o centro é o chão mais alto de pé na coluna, a até tantos blocos da altura gerada.</summary>
+        public const int EditedGroundSearch = 48;
         /// <summary>One tent for every two warriors, up to four.</summary>
         public const int WarriorsPerTent = 2, MostTents = 4;
         /// <summary>How far round the totem the camp reaches (no border marks it: decided 19/12).</summary>

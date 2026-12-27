@@ -320,26 +320,26 @@ Todos lidos no código, nenhum reproduzido. "Acesso" é o ramo `worktree-agent-a
 
 | # | O que acontece | Onde | Situação |
 | --- | --- | --- | --- |
-| E1 | Quem veste armadura de escamas, colete de escamas ou traje e sente frio, sem casaco no estoque, vai buscar um colete. O colete é gasto e não é vestido. Como ele continua sem colete, busca o próximo, até acabar o estoque | `VillagerFrost.cs:327` pede; `VillagerJobs.cs:1599` recusa depois de gastar | Aberto |
-| E2 | Dá para usar duas roupas de corpo. O lutador com colete de escamas põe a armadura de escamas por cima e soma +3 e +1,25 de defesa. O casaco e o traje também entram por cima das escamas | `VillagerJobs.cs:1557` e `:1577`, `VillagerFrost.cs:327`, `VillagerHeat.cs:107`; soma em `Defense.cs:331` | Aberto |
+| E1 | Quem veste armadura de escamas, colete de escamas ou traje e sente frio, sem casaco no estoque, vai buscar um colete. O colete é gasto e não é vestido. Como ele continua sem colete, busca o próximo, até acabar o estoque | `VillagerFrost.cs:327` pede; `VillagerJobs.cs:1599` recusa depois de gastar | Consertado (26/12) |
+| E2 | Dá para usar duas roupas de corpo. O lutador com colete de escamas põe a armadura de escamas por cima e soma +3 e +1,25 de defesa. O casaco e o traje também entram por cima das escamas | `VillagerJobs.cs:1557` e `:1577`, `VillagerFrost.cs:327`, `VillagerHeat.cs:107`; soma em `Defense.cs:331` | Consertado (26/12) |
 | E3 | Tenda, caixa de gelo, câmara fria, tapete de pele, poste de oferenda, altar ígneo e crânio do dragão não têm botão no Colocar. Sem o altar, o jogador não chega ao Mago de Fogo | `GameUI.Submenus.cs:57` | Consertado no Acesso |
-| E4 | A podridão aparece na faixa da ficha como "Resfriado", que passa em infinitos dias e pode virar febre. A etiqueta de cima diz certo | `GameUI.FichaVida.cs:191` | Aberto |
-| E5 | Quem está com febre ou podridão tem o pensamento "Está resfriado" | `VillagerSystem.cs:448` | Aberto |
+| E4 | A podridão aparece na faixa da ficha como "Resfriado", que passa em infinitos dias e pode virar febre. A etiqueta de cima diz certo | `GameUI.FichaVida.cs:191` | Consertado (26/12) |
+| E5 | Quem está com febre ou podridão tem o pensamento "Está resfriado" | `VillagerSystem.cs:448` | Consertado (26/12) |
 | E6 | Na nevasca, o relógio e a previsão mostram sol (ou lua) | `GameUI.Hud.cs:90` | Aberto |
-| E7 | 28 pensamentos sem fala. 13 deles são ruins, e o aldeão reclama com "Hoje foi um dia calmo" | `Thoughts.cs:243`, usado em `VillagerSystem.cs:353` | Aberto |
-| E8 | O lampião de cristal ilumina o trabalho (até 12 blocos na caverna) e não acende luz na tela | `Ambience.cs:141` só conhece a lamparina e o poste | Aberto |
-| E9 | O estoque da Cidade e a janela do armazém classificam por listas diferentes: discordam em 23 itens. "Outros" tem 92 itens numa e 82 na outra. Onze armas, roupas e ferramentas caem em "Outros" no armazém. A regra do "Barro" nunca vale, porque procura com maiúscula | `GameUI.Town.cs:360-374`, `GameUI.Storage.cs:37` | Aberto (o Acesso mexe em poucos itens) |
-| E10 | Minério e barra de ferro-do-céu queimam na lava, embora a regra diga que minério e metal resistem. A escama de dragão também queima | `LavaColony.cs:278` | Aberto; a escama é decisão sua |
-| E11 | "Como fazer" manda procurar no mercado 33 dos 55 insumos brutos, inclusive escama de dragão. Também cita o apicultor, que deixou de existir; o menu ainda fala do oleiro | `GameUI.RecipeTree.cs:277`, `GameUI.Submenus.cs:113` | Consertado no Acesso, menos o oleiro |
-| E12 | Seis regras dependem do texto que o jogador lê. Mudar a frase muda o jogo, e há um script que troca frases depois de cada integração | `CartSystem.cs:147` ("perto"), `Towns.cs:391` ("falta"), `VillagerForest.cs:356`, `GameUI.FichaVida.cs:81` ("com febre"), `Sounds.cs:124`, `GameUI.Town.cs:373` | Funciona hoje; frágil |
-| E13 | A lista de reservas de poção comporta 15 e já há 14. A segunda poção nova quebra | `Alchemy.cs:117` | Aberto |
-| E14 | O peixe cru vale como comida no catálogo e nas telas, mas ninguém o come. Peixe cego e carne crua são comidos | `Colony.cs:1277` e `:1289` | Pode ser de propósito; perguntar |
+| E7 | 28 pensamentos sem fala. 13 deles são ruins, e o aldeão reclama com "Hoje foi um dia calmo" | `Thoughts.cs:243`, usado em `VillagerSystem.cs:353` | Consertado (26/12) |
+| E8 | O lampião de cristal ilumina o trabalho (até 12 blocos na caverna) e não acende luz na tela | `Ambience.cs:141` só conhece a lamparina e o poste | Consertado (26/12) |
+| E9 | O estoque da Cidade e a janela do armazém classificam por listas diferentes: discordam em 23 itens. "Outros" tem 92 itens numa e 82 na outra. Onze armas, roupas e ferramentas caem em "Outros" no armazém. A regra do "Barro" nunca vale, porque procura com maiúscula | `GameUI.Town.cs:360-374`, `GameUI.Storage.cs:37` | Consertado (26/12) |
+| E10 | Minério e barra de ferro-do-céu queimam na lava, embora a regra diga que minério e metal resistem. A escama de dragão também queima | `LavaColony.cs:278` | Consertado (26/12) |
+| E11 | "Como fazer" manda procurar no mercado 33 dos 55 insumos brutos, inclusive escama de dragão. Também cita o apicultor, que deixou de existir; o menu ainda fala do oleiro | `GameUI.RecipeTree.cs:277`, `GameUI.Submenus.cs:113` | Consertado (o oleiro em 26/12; o resto no Acesso) |
+| E12 | Seis regras dependem do texto que o jogador lê. Mudar a frase muda o jogo, e há um script que troca frases depois de cada integração | `CartSystem.cs:147` ("perto"), `Towns.cs:391` ("falta"), `VillagerForest.cs:356`, `GameUI.FichaVida.cs:81` ("com febre"), `Sounds.cs:124`, `GameUI.Town.cs:373` | Consertado (26/12) |
+| E13 | A lista de reservas de poção comporta 15 e já há 14. A segunda poção nova quebra | `Alchemy.cs:117` | Consertado (26/12) |
+| E14 | O peixe cru vale como comida no catálogo e nas telas, mas ninguém o come. Peixe cego e carne crua são comidos | `Colony.cs:1277` e `:1289` | Consertado (26/12) |
 
 **Cuidado na integração do Acesso:** o `PlaceCatalog.cs` dele foi escrito antes da EXTRA-10. Ainda cita o santuário, que saiu, e não tem o troféu da galhada. O teste de varredura que ele traz deve acusar o troféu, o que mostra o valor de conferir por varredura.
 
-**Documento atrasado:** a fórmula da velocidade de trabalho no `MECANICAS.md` (linha 357) lista 8 fatores e o código tem 23.
+**Documento atrasado (acertado em 26/12):** a fórmula da velocidade de trabalho no `MECANICAS.md` (linha 357) lista 8 fatores e o código tem 23.
 
-**Código morto:** o ramo `colocar` em `GameUI.Hud.cs:496` nunca é alcançado e ainda recebe manutenção. A Fase C2 o apaga.
+**Código morto (apagado em 26/12):** o ramo `colocar` em `GameUI.Hud.cs:496` nunca é alcançado e ainda recebe manutenção. A Fase C2 o apaga.
 
 **Já conhecido em `LACUNAS.md`, e causado pelo mesmo problema:** aço negro e flecha de obsidiana só tinham a receita (M-045 e M-046, resolvidos no Acesso), e as vilas do frio, do brejo e da mata continuam desligadas com bens provisórios, embora os bens delas já existam (M-036, `TownKinds.cs:46`).
 

@@ -236,7 +236,8 @@ namespace Hearth.Client
             head.Add(extra);
             if (fechar != null)
             {
-                Button close = Btn("", fechar, BtnKind.Secondary, "icons/x", iconTint: Creme);
+                Button close = Btn("", fechar);
+                close.Add(Simbolo(Sinal.Fechar, Creme, 13f));
                 close.name = "fechar";
                 close.style.width = close.style.height = 38;
                 close.tooltip = "Fechar (Esc)";
@@ -426,6 +427,7 @@ namespace Hearth.Client
             ficha.style.width = LarguraFichaLateral;
             ficha.style.maxWidth = Length.Percent(45);
             ficha.style.paddingLeft = ficha.style.paddingRight = ficha.style.paddingTop = ficha.style.paddingBottom = 3;
+            ficha.style.overflow = Overflow.Hidden; // a barra de rolagem não passa da moldura
             ficha.pickingMode = PickingMode.Position;
             ficha.Add(Cabecalho(titulo, out rotulo, out _, out _, fechar, chaveIcone));
             corpo = new ScrollView(ScrollViewMode.Vertical);

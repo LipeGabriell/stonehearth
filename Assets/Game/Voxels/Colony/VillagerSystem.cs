@@ -37,6 +37,17 @@ namespace Hearth.Village
         bool _recheck;
         public void RequestRecheck() { _recheck = true; _scheduleTimer = 0; }
 
+        /// <summary>Quem luta ou foge agora: decide neste quadro, sem esperar a vez nem o limite de buscas (BASE-5, seção 6).</summary>
+        readonly HashSet<Entity> _urgent = new HashSet<Entity>();
+        readonly List<Entity> _alarmed = new List<Entity>();
+
+        /// <summary>Alguém foi atacado: a guarda olha em volta neste mesmo quadro, e ele, se luta, larga o que faz e reage.</summary>
+        public void Alarm(Entity v)
+        {
+            _nextWatch = 0;
+            _alarmed.Add(v);
+        }
+
         EntityQuery _villagers, _stockpiles, _groundItems, _sites, _fields, _objects, _orders;
         ConstructionSystem _construction;
         VoxelReader _w;
@@ -120,16 +131,22 @@ namespace Hearth.Village
             _stepKind = nextKind;
         }
 
-        readonly Dictionary<Entity, (int3 Feet, bool Rescue)> _moveOrders = new();
+        readonly Dictionary<Entity, (int3 Feet, bool Rescue, bool Quiet)> _moveOrders = new();
+        /// <summary>Ordens de quem viaja que não acharam caminho (a viagem pergunta e resolve; nada vai ao diário).</summary>
+        readonly HashSet<Entity> _orderFailed = new();
+
+        /// <summary>A última ordem calada deste aldeão não achou caminho? (A resposta vale uma vez.)</summary>
+        public bool TookNoWay(Entity v) => _orderFailed.Remove(v);
 
         public static bool CanDirect(EntityManager em, Entity v) =>
             em.HasComponent<Villager>(v) && !em.GetComponentData<Villager>(v).IsTrader &&
             !em.HasComponent<Away>(v) && !em.HasComponent<KnockedOut>(v) && !em.HasComponent<Captive>(v) && !em.HasComponent<Travelling>(v);
 
-        public bool OrderMove(Entity v, int3 feet, bool rescue = false)
+        /// <param name="quiet">Ordem do próprio jogo (quem viaja): sem caminho, não vai ao diário (TookNoWay).</param>
+        public bool OrderMove(Entity v, int3 feet, bool rescue = false, bool quiet = false)
         {
             if (!CanDirect(EntityManager, v)) return false;
-            _moveOrders[v] = (feet, rescue);
+            _moveOrders[v] = (feet, rescue, quiet);
             return true;
         }
 
@@ -152,11 +169,13 @@ namespace Hearth.Village
                 string name = EntityManager.GetComponentData<Villager>(v).Name.ToString();
                 if (task.Kind is TaskKind.TendStall or TaskKind.Craft or TaskKind.Sleep or TaskKind.Eat or TaskKind.HelpUp)
                 {
+                    if (pair.Value.Quiet) continue;
                     ColonyLog.Post(EntityManager, $"{name} está ocupado e não pode sair agora.", MessageKind.Work, null, v);
                     continue;
                 }
                 if (!Nav.IsStandable(ref _w, pair.Value.Feet) || !StartWalk(v, pair.Value.Feet))
                 {
+                    if (pair.Value.Quiet) { _orderFailed.Add(v); continue; }
                     ColonyLog.Post(EntityManager, $"{name} não encontrou caminho até lá.", MessageKind.Work, pair.Value.Feet, v);
                     continue;
                 }
@@ -249,6 +268,7 @@ namespace Hearth.Village
             if (_packOrders.Count > 0) ApplyPackOrders(); // lacunas M-003 a M-005
             FindContagious(villagers);
             CheckWatch(villagers);
+            KeepNoAccessReasons();
             if (_recheck)
             {
                 _recheck = false;
@@ -330,7 +350,8 @@ namespace Hearth.Village
                 VillagerTask task = em.GetComponentData<VillagerTask>(v);
                 if (task.Kind == TaskKind.None)
                 {
-                    if (Nav.Expansions > PathBudget) continue; // out of path budget: decide next frame
+                    bool urgent = _urgent.Remove(v);
+                    if (Nav.Expansions > PathBudget && !urgent) continue; // out of path budget: decide next frame (quem luta não espera)
                     float wait = _think.TryGetValue(v, out float t) ? t - _dt : 0f;
                     _think[v] = wait;
                     if (wait > 0f) continue;
@@ -372,7 +393,7 @@ namespace Hearth.Village
             }
             bool complaint = worst.Value < 0 && em.GetComponentData<VillagerNeeds>(who).Mood < 0.5f;
             ThoughtKind kind = complaint ? worst.Kind : best.Kind;
-            if (kind == ThoughtKind.None) return;
+            if (kind == ThoughtKind.None || Thoughts.Comment(kind).Length == 0) return;
             ColonyLog.Post(em, $"{em.GetComponentData<Villager>(who).Name}: \"{Thoughts.Comment(kind)}\"", MessageKind.Villager, null, who);
         }
 
@@ -446,7 +467,11 @@ namespace Hearth.Village
             Thoughts.Set(thoughts, ThoughtKind.ColdOutside, band == WarmthBand.Chilly);
             Thoughts.Set(thoughts, ThoughtKind.Freezing, band >= WarmthBand.Freezing);
             Thoughts.Set(thoughts, ThoughtKind.Nauseous, Swamps.Nauseous(Swamps.MiasmaOf(em, v))); // H4-4
-            Thoughts.Set(thoughts, ThoughtKind.HasACold, em.HasComponent<Illness>(v));
+            // Cada doença com o seu pensamento: a de agora fica, as outras saem.
+            ThoughtKind ill = em.HasComponent<Illness>(v) ? Colds.ThoughtOf(em.GetComponentData<Illness>(v).Kind) : ThoughtKind.None;
+            Thoughts.Set(thoughts, ThoughtKind.HasACold, ill == ThoughtKind.HasACold);
+            Thoughts.Set(thoughts, ThoughtKind.HasAFever, ill == ThoughtKind.HasAFever);
+            Thoughts.Set(thoughts, ThoughtKind.HasRot, ill == ThoughtKind.HasRot);
             Thoughts.Set(thoughts, ThoughtKind.HasAFamily, em.HasComponent<Family>(v));
             Thoughts.Set(thoughts, ThoughtKind.WearsAWeddingRing, Rings.Wears(em, v)); // EXTRA-10
             Thoughts.Set(thoughts, ThoughtKind.LostTheBanner, _bannerOut); // H1-4
@@ -510,7 +535,7 @@ namespace Hearth.Village
             if (task.Kind is TaskKind.Mine or TaskKind.Chop && EntityManager.HasComponent<ToolGrade>(v))
             {
                 ToolGrade tools = EntityManager.GetComponentData<ToolGrade>(v);
-                if (task.Kind == TaskKind.Mine ? tools.IronPickaxe : tools.IronAxe) iron = Professions.IronToolSpeed;
+                iron = tools.Speed(task.Kind == TaskKind.Mine); // H4-6: e a de aço negro
             }
             float dark = InTheDark(v, villager) ? Lighting.DarkFactor : 1f;
             // H4-1: na caverna a noite não conta; conta o claro (vela, lamparina, cristal) ou o escuro.

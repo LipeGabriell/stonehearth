@@ -100,10 +100,27 @@ namespace Hearth.Village
                 float dist = Float("dist", 40f);
                 float2 dir = Direction(from);
                 int2 xz = p.xz + (int2)math.round(dir * dist);
-                p = Ground(xz);
+                p = Under(p) && FloorNear(xz, p.y, out int3 floor) ? floor : Ground(xz);
             }
             if (Bool("livre", false)) p = OpenSpot(p, Int("lado", 9));
             return p;
+        }
+
+        /// <summary>O ponto está debaixo da terra (um salão, o ninho)? Quem se desloca dele fica no mesmo andar, não na superfície lá em cima.</summary>
+        bool Under(int3 p) => p.y + 8 < TerrainGenerator.Column(p.x, p.z, VoxelWorldBootstrap.TerrainContextOf(Em)).Surface;
+
+        /// <summary>O chão desta coluna a até 6 blocos da altura dada, num salão carregado.</summary>
+        bool FloorNear(int2 xz, int y, out int3 floor)
+        {
+            VoxelReader reader = VoxelReader.Create(Em);
+            for (int d = 6; d >= -6; d--)
+            {
+                floor = new int3(xz.x, y + d, xz.y);
+                int3 below = floor - new int3(0, 1, 0);
+                if (reader.IsLoaded(floor) && reader.IsLoaded(below) && !reader.IsSolid(floor) && reader.IsSolid(below)) return true;
+            }
+            floor = default;
+            return false;
         }
 
         /// <summary>Um chão aberto e plano perto do ponto (sem árvore nem bloco acima, desnível até 1
@@ -217,8 +234,10 @@ namespace Hearth.Village
                 case "coracao":
                     if (!map.Swamp.Exists) throw new BenchError("Este mundo não tem pântano.");
                     return Ground(map.Swamp.Heart);
+                case "bruxa": // o pé da escada, onde ela fica e onde se fala com ela
+                    if (!map.Swamp.Exists) throw new BenchError("Este mundo não tem pântano.");
+                    return Swamp.HutDoor(map.Swamp);
                 case "cabana":
-                case "bruxa":
                     if (!map.Swamp.Exists) throw new BenchError("Este mundo não tem pântano.");
                     return Ground(map.Swamp.Hut);
                 case "floresta":
@@ -267,6 +286,12 @@ namespace Hearth.Village
                         WorldEventState ev = WorldEvents.Of(Em);
                         if (ev.Phase == WorldEventPhase.Idle) throw new BenchError("Nenhum evento em curso.");
                         return Ground((int2)math.round(ev.Where));
+                    }
+                case "boca":
+                    {
+                        DynamicBuffer<EruptionVent> vents = Eruption.Vents(Em);
+                        if (vents.Length == 0) throw new BenchError("Nenhuma boca de erupção (evento tipo=erupcao).");
+                        return vents[math.clamp(index - 1, 0, vents.Length - 1)].Cell;
                     }
                 case "meteoro":
                     {
@@ -332,6 +357,7 @@ namespace Hearth.Village
             switch (kind)
             {
                 case "orc": Each<Raider>(_ => true, r => r.Position); break;
+                case "caca": if (Em.World.GetExistingSystemManaged<WildFaunaSystem>()?.HuntSpot(out float3 prey) == true) See(prey); break;
                 case "troll": Each<MassifCreature>(m => m.Kind == MassifCreatureKind.Troll, m => m.Position); break;
                 case "elemental-gelo": Each<MassifCreature>(m => m.Kind == MassifCreatureKind.IceElemental, m => m.Position); break;
                 case "rastejante": Each<DeepCreature>(m => m.Kind == DeepCreatureKind.Crawler, m => m.Position); break;
@@ -361,7 +387,7 @@ namespace Hearth.Village
                 if (reader.IsSolid(below) && !reader.IsSolid(p) && !Tree(reader.Block(below))) return p;
             }
             TerrainContext ctx = VoxelWorldBootstrap.TerrainContextOf(Em);
-            return new int3(xz.x, TerrainGenerator.SurfaceHeight(xz.x, xz.y, ctx) + 1, xz.y);
+            return new int3(xz.x, TerrainGenerator.Column(xz.x, xz.y, ctx).Surface + 1, xz.y); // a coluna tem o cone do vulcão
         }
 
         // --------------------------------------------------------------- entidades

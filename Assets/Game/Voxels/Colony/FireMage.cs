@@ -75,17 +75,28 @@ namespace Hearth.Village
     {
         public static PlaceError CanPlace(EntityManager em, int3 anchor, byte orientation)
         {
-            using (var q = em.CreateEntityQuery(typeof(MechanicalPart)))
-            using (var parts = q.ToEntityArray(Allocator.Temp))
-                foreach (Entity e in parts)
-                    if (em.GetComponentData<MechanicalPart>(e).Kind == PartKind.IgneousAltar) return PlaceError.OnePerPlace;
-            if (!Lava.TryState(em, out LavaState lava)) return PlaceError.NeedsLava;
+            if (Placed(em)) return PlaceError.OnePerPlace;
+            return NearLava(em, anchor, orientation) ? PlaceError.None : PlaceError.NeedsLava;
+        }
+
+        /// <summary>Já há um altar no mundo (pronto ou por montar).</summary>
+        public static bool Placed(EntityManager em)
+        {
+            using var q = em.CreateEntityQuery(typeof(MechanicalPart));
+            using var parts = q.ToComponentDataArray<MechanicalPart>(Allocator.Temp);
+            foreach (MechanicalPart p in parts) if (p.Kind == PartKind.IgneousAltar) return true;
+            return false;
+        }
+
+        public static bool NearLava(EntityManager em, int3 anchor, byte orientation)
+        {
+            if (!Lava.TryState(em, out LavaState lava)) return false;
             var cells = new NativeList<int3>(16, Allocator.Temp);
             PartCatalog.Footprint(PartKind.IgneousAltar, anchor, orientation, cells);
             int3 lo = cells[0], hi = cells[0];
             foreach (int3 c in cells) { lo = math.min(lo, c); hi = math.max(hi, c); }
             cells.Dispose();
-            return Lava.Near(lava.Cells, lo, hi, MageRules.AltarLavaReach) ? PlaceError.None : PlaceError.NeedsLava;
+            return Lava.Near(lava.Cells, lo, hi, MageRules.AltarLavaReach);
         }
 
         public static Entity Find(EntityManager em)
@@ -130,10 +141,13 @@ namespace Hearth.Village
             Villager who = em.GetComponentData<Villager>(v);
             if (who.Profession != Profession.Worker)
             {
+                // A ferramenta do ofício que ele deixa fica para outro.
+                Belongings.LeaveTrade(em, v, ref who);
                 TradeExperience kept = em.HasComponent<TradeExperience>(v) ? em.GetComponentData<TradeExperience>(v) : default;
                 TradeExperience.Switch(ref who, ref kept, Profession.Worker);
                 em.SetComponentData(v, who);
                 if (em.HasComponent<TradeExperience>(v)) em.SetComponentData(v, kept); else em.AddComponentData(v, kept);
+                Pieces.Shed(em, v);
             }
             Entity altarPart = MechanicsApi.PartAt(em, altar);
             if (altarPart != Entity.Null && em.HasComponent<AltarUsed>(altarPart)) Trade.TakeFromStock(em, Item.Catalyst, MageRules.AltarCatalyst);

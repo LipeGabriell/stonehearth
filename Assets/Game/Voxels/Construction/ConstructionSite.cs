@@ -114,7 +114,7 @@ namespace Hearth.Voxels.Construction
             BlockReason.WaitingForSupport => "sem apoio",
             BlockReason.NoMaterial => "falta material",
             BlockReason.NoScaffoldMaterial => "falta tora para andaime",
-            BlockReason.Unreachable => "fora de alcance, sem lugar para andaime",
+            BlockReason.Unreachable => "sem acesso, nem lugar para andaime",
             BlockReason.TreeInTheWay => "uma árvore no caminho: falta cortá-la",
             BlockReason.NeedsIronPickaxe => "cristal só sai com picareta de ferro",
             _ => "",

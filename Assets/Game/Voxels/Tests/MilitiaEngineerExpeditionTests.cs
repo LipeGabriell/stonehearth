@@ -786,10 +786,35 @@ namespace Hearth.Voxels.Tests
                 w.Village();
                 Entity c = Cartographer(w);
                 List<Entity> members = Members(w, c, Profession.Worker);
+                // O que é deles: a bússola do cartógrafo e o machado de ferro do outro.
+                foreach (Entity m in members)
+                {
+                    // Cada um com a sua peça rara: o registro volta com ela.
+                    bool worker = w.Em.GetComponentData<Villager>(m).Profession == Profession.Worker;
+                    if (worker) w.Em.SetComponentData(m, new ToolGrade { IronAxe = true });
+                    var maker = new Villager { Id = 900, Profession = Profession.Smith };
+                    maker.Name = "Brita";
+                    Pieces.Add(w.Em, m, Pieces.Made(maker, worker ? Item.IronAxe : Item.Compass, CraftQuality.Rare));
+                }
                 int before = 0;
                 using (var q = w.Em.CreateEntityQuery(typeof(Villager))) before = q.CalculateEntityCount();
                 Assert.IsTrue(Journeys.Send(w.Em, c, new int2(0, -1), w.FarFeet, out string why), why);
                 RunExpedition(w, members);
+                Entity survivor = members.Find(m => w.Em.Exists(m));
+                Assert.AreNotEqual(Entity.Null, survivor);
+                Item left = w.Em.GetComponentData<Villager>(survivor).Profession == Profession.Worker ? Item.Compass : Item.IronAxe;
+                int back = 0;
+                for (int i = 0; i < 200 && back == 0; i++)
+                {
+                    w.Tick();
+                    using var q = w.Em.CreateEntityQuery(typeof(GroundItem));
+                    using var ground = q.ToComponentDataArray<GroundItem>(Allocator.Temp);
+                    foreach (GroundItem g in ground) if (g.Item == left) back += g.Count;
+                    back += Colony.Stock(w.Em).Get(left);
+                }
+                Assert.AreEqual(1, back, "quem voltou trouxe o que era do morto");
+                Assert.AreEqual(1, Pieces.Count(w.Em, Settlements.Village(w.Em), left), "com o registro da peça");
+                Assert.AreEqual(0, Pieces.Reconcile(w.Em), "nenhum registro sobra");
                 Assert.AreEqual(Entity.Null, Party(w.Em));
                 using (var q = w.Em.CreateEntityQuery(typeof(Villager)))
                     Assert.AreEqual(before - 1, q.CalculateEntityCount(), "um não voltou");

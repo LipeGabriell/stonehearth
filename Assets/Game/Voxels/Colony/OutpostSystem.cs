@@ -56,6 +56,7 @@ namespace Hearth.Village
 
         CartSurface Surface()
         {
+            VoxelReader.Invalidate(); // como em TravelSystem.Surface
             _cells.Update(this);
             _water.Update(this);
             VoxelWorldState world = _state.GetSingleton<VoxelWorldState>();
@@ -126,7 +127,7 @@ namespace Hearth.Village
                         PostRaids.TakenLife(em, e, now);
                         if (em.Exists(e)) PostRaids.ReliefLife(em, e, now);
                         break;
-                    case OutpostPhase.Ruin: Fall(e); break;
+                    case OutpostPhase.Ruin: Fall(e); Leftovers(e); break;
                 }
                 if (em.Exists(e)) Cart(e, now);
             }
@@ -187,8 +188,11 @@ namespace Hearth.Village
                 bool listed = false;
                 foreach (OutpostTraveller t in keep) if (t.Villager == c) listed = true;
                 if (listed) continue;
-                if (Travel.Send(em, new List<Entity> { c }, p.Site, TravelFaction.Village, Outposts.Name(em, e), TravelErrand.None, out _, out _))
+                if (Travel.Send(em, new List<Entity> { c }, p.Site, TravelFaction.Village, Outposts.Name(em, e), TravelErrand.None, out Entity kid, out _))
+                {
+                    Travel.ByGame(em, kid);
                     keep.Add(new OutpostTraveller { Villager = c, ToPost = true });
+                }
             }
         }
 
@@ -357,7 +361,7 @@ namespace Hearth.Village
             Entity place = Settlements.Found(em, p.Site);
             if (place == Entity.Null)
             {
-                ColonyLog.Post(em, $"Não cabe mais um posto: {Outposts.Name(em, e)} não pôde ser fundado.", MessageKind.Danger, p.Site);
+                ColonyLog.Post(em, $"Não cabe mais um posto: {Outposts.Name(em, e)} não pôde ser fundado.", MessageKind.Danger, p.Site, cue: MessageCue.Refused);
                 return;
             }
             p.Place = place;
@@ -421,6 +425,38 @@ namespace Hearth.Village
             Settlements.MakeRuin(em, p.Place);
         }
 
+        /// <summary>
+        /// F-016: a ruína com alguma coisa nas pilhas pergunta ao jogador se manda buscar (uma vez:
+        /// Asked fica até ele escolher). Sem nada lá (buscado, ou refundado em cima), a decisão
+        /// acaba; a carroça que estava indo dá a volta.
+        /// </summary>
+        void Leftovers(Entity e)
+        {
+            EntityManager em = EntityManager;
+            Outpost p = Get(e);
+            bool any = Outposts.RuinLeft(em, e).Count > 0;
+            if (any && p.Leftovers == RuinChoice.None)
+            {
+                p.Leftovers = RuinChoice.Asked;
+                Set(e, p);
+                ColonyLog.Post(em, $"Sobrou carga em {Outposts.Name(em, e)}.", MessageKind.Work, p.Site);
+                return;
+            }
+            if (any || p.Leftovers == RuinChoice.None) return;
+            bool fetching = p.Leftovers == RuinChoice.Fetch;
+            if (fetching && !p.CartRetired && p.CartAt == CartEnd.Post && p.Leg == CartLeg.Going)
+            {
+                // Nada mais lá (refundado em cima, ou buscado por outro caminho): a carroça a caminho dá a volta.
+                Outposts.IgnoreRuin(em, e);
+                p = Get(e);
+            }
+            p.Leftovers = RuinChoice.None;
+            Set(e, p);
+            // Nada mais a carregar lá: quem estava carregando volta com o que já está na carroça.
+            if (fetching && !p.CartRetired && p.CartAt == CartEnd.Post && p.Leg == CartLeg.Loading)
+                em.GetBuffer<OutpostManifest>(e).Clear();
+        }
+
         // ------------------------------------------------------------------ hunger and the lookout
 
         /// <summary>Nothing to eat at the post: told once; a resident hungrier than LeaveHunger with
@@ -451,7 +487,7 @@ namespace Hearth.Village
                 {
                     if (em.HasComponent<OnJourney>(v) || em.HasComponent<Captive>(v) || em.HasComponent<KnockedOut>(v)) continue;
                     if (em.GetComponentData<VillagerNeeds>(v).Food >= OutpostRules.LeaveHunger || CarriesFood(v)) continue;
-                    if (!Outposts.GoHome(em, e, v, out _)) continue;
+                    if (!Outposts.GoHome(em, e, v, out _, byGame: true)) continue;
                     Marks.OnLeftPostForHunger(em, v, p.Place);
                     Thoughts.Add(em, v, ThoughtKind.StarvedAtPost, now);
                     ColonyLog.Post(em, $"{em.GetComponentData<Villager>(v).Name} passou fome em {Outposts.Name(em, e)} e voltou para a vila.", MessageKind.Danger, p.Site, v);
@@ -567,6 +603,15 @@ namespace Hearth.Village
         {
             EntityManager em = EntityManager;
             Outpost p = Get(e);
+            if (p.CartAt == CartEnd.Post && p.Phase == OutpostPhase.Ruin && p.Leftovers == RuinChoice.Fetch)
+            {
+                // F-016: na ruína, quem trouxe a carroça a carrega com o que sobrou (VillagerSystem.RuinFetch).
+                p.Leg = CartLeg.Loading;
+                p.LegSince = now;
+                Set(e, p);
+                SetManifest(e, RuinLoad(e));
+                return;
+            }
             if (p.CartAt == CartEnd.Post && p.Phase != OutpostPhase.Founded)
             {
                 // Nobody lives there yet to unload it: the wait starts once the post is founded.
@@ -588,8 +633,21 @@ namespace Hearth.Village
             p.Leg = CartLeg.Parked;
             p.Trip = 0;
             p.NextRoute = now;
+            if (p.Phase == OutpostPhase.Ruin && p.Leftovers == RuinChoice.Fetch && Outposts.RuinLeft(em, e).Count > 0)
+            {
+                // F-016: ainda sobrou lá (não coube, ou a hora de carregar acabou): ela volta.
+                p.Leg = CartLeg.Going;
+                p.CartAt = CartEnd.Post;
+                p.Trip = 1;
+                p.Progress = 0f;
+                p.NextRoute = now;
+                em.GetBuffer<OutpostRoad>(e).Clear();
+                Set(e, p);
+                return;
+            }
             if (p.Phase is OutpostPhase.Ruin or OutpostPhase.Lost)
             {
+                p.Fetcher = Entity.Null;
                 p.CartRetired = true;
                 Set(e, p);
                 Outposts.FreeCart(em, e);
@@ -599,12 +657,43 @@ namespace Hearth.Village
             Set(e, p);
         }
 
+        /// <summary>F-016: o que a carroça leva da ruína: tudo o que sobrou nas pilhas, até onde cabe.</summary>
+        List<(Item Item, int Count)> RuinLoad(Entity e)
+        {
+            EntityManager em = EntityManager;
+            var load = new List<(Item Item, int Count)>();
+            int room = Carts.Capacity(em, Get(e).Cart) - Outposts.Stacks(CargoList(e));
+            foreach (var (item, count) in Outposts.RuinLeft(em, e))
+            {
+                int n = math.min(count, room * OutpostRules.StackSize);
+                if (n <= 0) break;
+                load.Add((item, n));
+                room -= Outposts.Stacks(n);
+            }
+            return load;
+        }
+
+        List<(Item Item, int Count)> CargoList(Entity e)
+        {
+            var list = new List<(Item, int)>();
+            foreach (OutpostCargo c in EntityManager.GetBuffer<OutpostCargo>(e, true)) list.Add((c.Item, c.Count));
+            return list;
+        }
+
         void Loading(Entity e, double now)
         {
             Outpost p = Get(e);
             bool done = ManifestCount(e) == 0 || now - p.LegSince >= OutpostRules.LoadWait;
-            if (!done) return;
+            if (!done || now < p.HoldUntil) return; // EXTRA-4: chamada de volta, a linha espera
             EntityManager.GetBuffer<OutpostManifest>(e).Clear();
+            if (p.CartAt == CartEnd.Post && p.Phase == OutpostPhase.Ruin && p.Leftovers == RuinChoice.Fetch && CargoCount(e) == 0
+                && Outposts.RuinLeft(EntityManager, e).Count > 0)
+            {
+                // F-016: a hora passou sem nada na carroça (ninguém chegou às pilhas): ela volta e a
+                // decisão volta para o jogador, em vez de ir e vir vazia.
+                p.Leftovers = RuinChoice.Asked;
+                ColonyLog.Post(EntityManager, $"Não deu para carregar nada em {Outposts.Name(EntityManager, e)}.", MessageKind.Work, p.Site);
+            }
             if (p.CartAt == CartEnd.Village && CargoCount(e) == 0 && BringBackStacks(e) < OutpostRules.BringBackStacks)
             {
                 // Nothing was put in after all: it stays.
@@ -618,7 +707,7 @@ namespace Hearth.Village
                 Day(ref p, now);
                 p.TripsToday++;
             }
-            else Cities.LoadTax(EntityManager, e); // H3-1: o cofre da cidade vai com a carga
+            else if (p.Phase != OutpostPhase.Ruin) Cities.LoadTax(EntityManager, e); // H3-1: o cofre da cidade vai com a carga
             p.Leg = CartLeg.Going;
             p.CartAt = p.CartAt == CartEnd.Village ? CartEnd.Post : CartEnd.Village;
             p.Trip = (byte)(p.CartAt == CartEnd.Post ? 1 : 2);
@@ -641,7 +730,7 @@ namespace Hearth.Village
         void Parked(Entity e, double now)
         {
             Outpost p = Get(e);
-            if (p.Phase != OutpostPhase.Founded || p.CartAt != CartEnd.Village || now < p.NextRoute) return;
+            if (p.Phase != OutpostPhase.Founded || p.CartAt != CartEnd.Village || now < p.NextRoute || now < p.HoldUntil) return;
             Day(ref p, now);
             p.NextRoute = now + Step * 4;
             if (p.TripsToday >= OutpostRules.MostTripsPerDay) { Set(e, p); return; }
@@ -734,7 +823,8 @@ namespace Hearth.Village
             EntityManager em = EntityManager;
             Outpost p = Get(e);
             if (p.LastTravel > now) p.LastTravel = now;
-            if (p.CartAt == CartEnd.Post && p.Phase is OutpostPhase.Ruin or OutpostPhase.Lost)
+            bool fetching = p.Phase == OutpostPhase.Ruin && p.Leftovers == RuinChoice.Fetch; // F-016
+            if (p.CartAt == CartEnd.Post && (p.Phase is OutpostPhase.Ruin or OutpostPhase.Lost) && !fetching)
             {
                 Set(e, p);
                 Outposts.CartHome(em, e);
@@ -768,7 +858,13 @@ namespace Hearth.Village
                 em.RemoveComponent<CartArrived>(cart);
                 if (Near(arrived.Cell, target))
                 {
-                    Cities.OnCartArrived(em, e, p.CartAt == CartEnd.Village, CargoCount(e), now); // H3-1: entrega, ligação, imposto
+                    if (p.CalledBack)
+                    {
+                        // EXTRA-4: chamada de volta: não é entrega nem ligação, e o imposto volta para o cofre.
+                        p.CalledBack = false;
+                        if (p.CartAt == CartEnd.Post) Cities.TaxBack(em, e);
+                    }
+                    else if (p.Phase != OutpostPhase.Ruin) Cities.OnCartArrived(em, e, p.CartAt == CartEnd.Village, CargoCount(e), now); // H3-1: entrega, ligação, imposto
                     em.GetBuffer<OutpostRoad>(e).Clear();
                     p.RouteBlocked = false;
                     p.BlockedSince = 0;
@@ -790,12 +886,16 @@ namespace Hearth.Village
             if (now < p.NextRoute) { Set(e, p); return; }
             p.NextRoute = now + OutpostRules.RetryRoute;
             Set(e, p);
-            // A escolta da carroça (H2-3) vai junto: Carts.Go a acrescenta.
-            if (Carts.Go(em, cart, target, null, e, TravelErrand.None, Outposts.Name(em, e), out _, out string why))
+            // A escolta da carroça (H2-3) vai junto: Carts.Go a acrescenta. F-016: à ruína e de volta,
+            // com quem foi mandado buscar (escolhido na saída da vila: o condutor dela).
+            List<Entity> crew = p.Phase == OutpostPhase.Ruin && Carts.CanDrive(em, p.Fetcher) ? new List<Entity> { p.Fetcher } : null;
+            if (Carts.Go(em, cart, target, crew, e, TravelErrand.None, Outposts.Name(em, e), out Entity group, out string why))
             {
                 p = Get(e);
                 p.RouteBlocked = false;
                 p.Progress = 0;
+                if (fetching && p.CartAt == CartEnd.Post && group != Entity.Null && em.Exists(group) && em.GetBuffer<TravelMember>(group).Length > 0)
+                    p.Fetcher = em.GetBuffer<TravelMember>(group)[0].Member;
                 Set(e, p);
                 return;
             }

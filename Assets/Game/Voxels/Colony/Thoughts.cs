@@ -130,6 +130,10 @@ namespace Hearth.Village
         // EXTRA-10 (110 em diante).
         /// <summary>EXTRA-10: usa a aliança de um casamento que dura.</summary>
         WearsAWeddingRing = 110,
+        /// <summary>De cama com febre (estado). O resfriado é <see cref="HasACold"/>.</summary>
+        HasAFever = 111,
+        /// <summary>De cama com a podridão do pântano (estado).</summary>
+        HasRot = 112,
     }
 
     /// <summary>
@@ -196,6 +200,8 @@ namespace Hearth.Village
             ThoughtKind.DragonFire => "O dragão queimou a vila",
             ThoughtKind.DragonRoar => "O rugido do dragão",
             ThoughtKind.HasACold => "Está resfriado",
+            ThoughtKind.HasAFever => "Está com febre",
+            ThoughtKind.HasRot => "Está com podridão",
             ThoughtKind.WearsAWeddingRing => "Usa a aliança do casamento",
             ThoughtKind.PlayedWithPet => "Brincou com o mascote",
             ThoughtKind.HasAFamily => "Tem uma família",
@@ -279,7 +285,37 @@ namespace Hearth.Village
             ThoughtKind.DreamtWell => "Dormi como nunca.",
             ThoughtKind.EarthShook => "O chão balançou de novo.",
             ThoughtKind.AshInTheAir => "Essa cinza não deixa respirar.",
-            _ => "Hoje foi um dia calmo.",
+            ThoughtKind.WellFed => "Hoje comi bem, estou de barriga cheia.",
+            ThoughtKind.Rested => "Acordei com o corpo descansado.",
+            ThoughtKind.Cheerful => "Acordei de bom humor.",
+            ThoughtKind.SatInAFineChair => "Aquela cadeira é boa de sentar.",
+            ThoughtKind.Festival => "Hoje tem festa da colheita!",
+            ThoughtKind.CozyVillage => "Dá gosto morar nesta vila.",
+            ThoughtKind.HasACold => "Esse resfriado não me larga.",
+            ThoughtKind.HasAFever => "Estou ardendo em febre e não consigo sair da cama.",
+            ThoughtKind.HasRot => "Essa podridão do pântano está me consumindo.",
+            ThoughtKind.PlayedWithPet => "Brinquei com o bicho até cansar.",
+            ThoughtKind.HasAFamily => "Tenho para quem voltar no fim do dia.",
+            ThoughtKind.RemembersCaptivity => "Ainda sonho com o cativeiro.",
+            ThoughtKind.TookInAChild => "A casa ganhou vida com a criança.",
+            ThoughtKind.ChildNearby => "É bom ter os filhos por perto.",
+            ThoughtKind.FounderAtHome => "Eu vi esta cidade nascer.",
+            ThoughtKind.AnimalTaken => "Levaram um animal de que eu gostava muito.",
+            ThoughtKind.LostAnAnimal => "Mataram um animal de que eu gostava muito.",
+            ThoughtKind.StarvedAtPost => "Passei fome naquele posto e não quero voltar para lá.",
+            ThoughtKind.LostPost => "Os orcs tomaram o nosso posto.",
+            ThoughtKind.LongVigil => "Faz horas que estou de vigia e quero voltar para casa.",
+            ThoughtKind.DefendedTheVillage => "Lutamos e ninguém da vila se perdeu.",
+            ThoughtKind.HomelandAtWar => "A minha terra agora é inimiga, e isso dói.",
+            ThoughtKind.DragonSlain => "Vencemos o dragão, e eu estava aqui para ver!",
+            ThoughtKind.DragonFire => "O dragão queimou a nossa vila.",
+            ThoughtKind.DragonRoar => "O rugido do dragão me gelou o sangue.",
+            ThoughtKind.UncertainTimes => "Ninguém sabe quem vai mandar amanhã.",
+            ThoughtKind.HardDecree => "Esse decreto pesa nas nossas costas.",
+            ThoughtKind.RoyalFeast => "Tem festa no reino!",
+            ThoughtKind.PromiseKept => "Prometeram na assembleia e cumpriram.",
+            ThoughtKind.PromiseBroken => "Prometeram na assembleia e não cumpriram.",
+            _ => "", // um pensamento sem fala não vai ao diário (ErrosDeConteudoTests varre todos)
         };
 
         /// <summary>Mood change, in hundredths.</summary>
@@ -322,7 +358,7 @@ namespace Hearth.Village
             ThoughtKind.DragonSlain => DragonRules.SlayerThought,
             ThoughtKind.DragonFire => -10,
             ThoughtKind.DragonRoar => -6,
-            ThoughtKind.HasACold => -4,
+            ThoughtKind.HasACold or ThoughtKind.HasAFever or ThoughtKind.HasRot => -4,
             ThoughtKind.WearsAWeddingRing => RingRules.Mood,
             ThoughtKind.PlayedWithPet => PetRules.PlayMood, // EXTRA-3 (a espécie pode trocar: Pets.Played)
             ThoughtKind.HasAFamily => 3,

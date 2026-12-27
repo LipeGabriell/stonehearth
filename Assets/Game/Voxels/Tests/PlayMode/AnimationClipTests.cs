@@ -212,7 +212,9 @@ namespace Hearth.Voxels.Tests
                     ClipProbe.Owner = $"forma#{k}";
                     Assert.IsTrue(ForestRenderSystem.DrawDruidForm(em, forms[k], t));
                 }
-                List<ClipProbe.Hit> hits = ClipProbe.Overlaps(ClipProbe.Frame, (a, b) => a.Owner == b.Owner);
+                Hunting(At, t, f);
+                // Cada bicho com ele mesmo; e na caçada (BASE-5, 3.14), também um com o outro.
+                List<ClipProbe.Hit> hits = ClipProbe.Overlaps(ClipProbe.Frame, (a, b) => a.Owner.StartsWith("caçada") ? b.Owner.StartsWith("caçada") && a.Owner != b.Owner : a.Owner == b.Owner);
                 foreach (ClipProbe.Hit h in hits)
                     Note(worst, $"{h.OwnerA}: {h.PathA} x {h.PathB}", h.Voxels, $"{h.WhereModel} {h.Where}");
                 foreach (ClipProbe.Instance inst in ClipProbe.Frame)
@@ -230,6 +232,36 @@ namespace Hearth.Voxels.Tests
                 report.AppendLine($"{pair.Key}: up to {pair.Value.voxels} voxels, in {pair.Value.frames} of {frames} frames, e.g. {pair.Value.where}");
             Debug.Log("[AnimationClip H4]\n" + report);
             Assert.AreEqual(0, worst.Count, "creature art clipping:\n" + report);
+        }
+
+        /// <summary>A matilha mordendo o cervo que corre e comendo em volta dele e do coelho, no lugar em que o jogo põe cada um.</summary>
+        static void Hunting(System.Func<float, float, float, Vector3> at, float t, int f)
+        {
+            float stride = f * Mathf.PI / 12f;
+            void Around(string name, Vector3 prey, WildAnimalKind kind, bool eating, int wolves)
+            {
+                float touch = Hearth.Fighting.Beasts.Of(kind).Front + Hearth.Fighting.Beasts.Of(WildAnimalKind.Wolf).Front + HuntRules.Gap + (eating ? HuntRules.SeatGap : 0f);
+                for (int k = 0; k < wolves; k++)
+                {
+                    float turn = eating ? k * 2f * Mathf.PI / Mathf.Max(3, wolves) + 0.6f : Mathf.PI + (k - 1) * Mathf.PI / 3f;
+                    var off = new Vector3(Mathf.Sin(turn), 0f, Mathf.Cos(turn));
+                    ClipProbe.Owner = $"caçada {name} lobo{k}";
+                    WildFaunaRenderSystem.Draw(new WildAnimal
+                    {
+                        Kind = WildAnimalKind.Wolf, State = eating ? WildAnimalState.Eat : WildAnimalState.Hunt, Moving = !eating, Stride = eating ? k : stride + k,
+                        Position = prey + off * touch, Heading = Mathf.Atan2(-off.x, -off.z),
+                    }, t);
+                }
+            }
+            ClipProbe.Owner = "caçada correndo cervo";
+            WildFaunaRenderSystem.Draw(new WildAnimal { Kind = WildAnimalKind.Deer, State = WildAnimalState.Flee, Moving = true, Stride = stride, Position = at(28.5f, 0f, 20.5f) }, t);
+            Around("correndo", at(28.5f, 0f, 20.5f), WildAnimalKind.Deer, false, 3);
+            ClipProbe.Owner = "caçada caído cervo";
+            WildFaunaRenderSystem.DrawFallen(new Carcass { Kind = WildAnimalKind.Deer, Position = at(38.5f, 0f, 20.5f), Heading = 0.4f });
+            Around("caído", at(38.5f, 0f, 20.5f), WildAnimalKind.Deer, true, 5);
+            ClipProbe.Owner = "caçada caído coelho";
+            WildFaunaRenderSystem.DrawFallen(new Carcass { Kind = WildAnimalKind.Rabbit, Position = at(48.5f, 0f, 20.5f) });
+            Around("caído", at(48.5f, 0f, 20.5f), WildAnimalKind.Rabbit, true, 3);
         }
 
         [UnityTest, Timeout(600000)]
@@ -280,6 +312,11 @@ namespace Hearth.Voxels.Tests
                 PartCatalog.Footprint(kind, o + at, orientation, cells);
                 var set = new HashSet<Vector3Int>();
                 foreach (int3 c in cells) set.Add(new Vector3Int(c.x, c.y, c.z));
+                // F-003 (22/12): o suporte ocupa 2 de altura; acima disso (as lanças em pé, até 4,5) é só
+                // desenho, e a colocação guarda esses blocos livres (PartCatalog.Headroom).
+                for (int i = 0; i < cells.Length; i++)
+                    for (int h = 1; cells[i].y == o.y + at.y && h < PartCatalog.Headroom(kind); h++)
+                        set.Add(new Vector3Int(cells[i].x, cells[i].y + h, cells[i].z));
                 cells.Dispose();
                 parts[$"{kind}#{e.Index}"] = set;
                 return e;
@@ -314,6 +351,12 @@ namespace Hearth.Voxels.Tests
             Put(PartKind.Door, new int3(30, 0, 25));
             Put(PartKind.Door, new int3(33, 0, 25), style: PartStyles.Door(PartStyles.WorkedSurround, 2));
             Put(PartKind.Door, new int3(38, 0, 25), style: PartStyles.Door(PartStyles.WorkedSurround, PartStyles.ReinforcedLeaf));
+            // F-003 (22/12): o poço 07A, que ocupa 2 x 2 (o modelo inteiro dentro dos seus blocos).
+            int3 wellAt = new int3(-5, 0, 9);
+            Entity well = Put(PartKind.Well, wellAt);
+            // F-003: o suporte de armas, 3 x 1 x 2, com lanças em pé e (F-004) fundas penduradas.
+            Entity rack = Put(PartKind.WeaponRack, new int3(-4, 0, 16));
+            Militia.SetRack(em, rack, new WeaponRack { Spears = 2, Slings = 2 });
 
             // Villagers: one of each trade at work, two carrying, one asleep on the floor and one in
             // bed, one standing, a trader; one at each station where the game puts them to work (a
@@ -386,6 +429,44 @@ namespace Hearth.Voxels.Tests
             var tasks = new Dictionary<Entity, VillagerTask>();
             foreach (var t in trainees)
                 tasks[t.Key] = new VillagerTask { Kind = TaskKind.Train, Entity = t.Value, Target = em.GetComponentData<MechanicalPart>(t.Value).Anchor, Timer = 9999f };
+            // O lugar de uso serve para qualquer um: os cinco cabelos com e sem barba, os chapéus dos ofícios,
+            // o elmo e a galhada com a coroa de folhas, todos no mesmo ponto (aldeão com aldeão não conta).
+            void Everyone(string name, float3 feet, float heading, VillagerTask task)
+            {
+                for (int k = 0; k < 10; k++) Stand(k, Profession.Worker, Appearance.Make(k % 5, k % 10, k % 5, k >= 5, 0), false);
+                Profession[] hats = { Profession.Farmer, Profession.Cook, Profession.Smith, Profession.Archer, Profession.Trapper, Profession.Mason, Profession.Druid, Profession.FireMage };
+                for (int k = 0; k < hats.Length; k++) Stand(10 + k, hats[k], Appearance.Make(k % 5, k % 10, hats[k] == Profession.Archer ? 0 : 1, true, 0), false); // o Arqueiro de cabelo curto: o comprido roça na aljava (PENDENCIAS)
+                Stand(18, Profession.Guard, Appearance.Make(0, 1, 1, true, 0), true);
+                Stand(19, Profession.Worker, Appearance.Make(1, 3, 1, true, 0), false);
+                void Stand(int k, Profession job, uint face, bool helmet)
+                {
+                    Entity user = ColonySetup.SpawnVillager(em, $"{name}{k}", o, job, (uint)(60 + k));
+                    Villager who = em.GetComponentData<Villager>(user);
+                    who.Face = face;
+                    em.SetComponentData(user, who);
+                    if (helmet) em.AddComponentData(user, new Equipment { Helmet = true });
+                    poses.Add((user, feet, heading, true, false, -1, Entity.Null)); // como no jogo: trabalhando (e o modelo fica de pé)
+                    tasks[user] = task;
+                }
+            }
+            {
+                // Tirando água do poço, de uma célula livre ao lado dele (não dentro), virado para ele.
+                Workplaces.Spots(em, ref reader, well, spots);
+                Assert.Greater(spots.Count, 0, "a free cell beside the well");
+                int3 facing = Workplaces.Facing(em, well, spots[0]);
+                float3 feet = Workplaces.WellStandPoint(spots[0], facing); // onde o jogo o põe
+                float3 d = (float3)facing + 0.5f - feet;
+                Everyone("Poco", feet, math.atan2(d.x, d.z), new VillagerTask { Kind = TaskKind.WaterField, Step = 1, Block = 1, Extra = o + wellAt, Timer = 9999f });
+            }
+            {
+                // Pegando a arma no suporte, de uma célula livre ao lado dele, virado para ele.
+                Workplaces.Spots(em, ref reader, rack, spots);
+                Assert.Greater(spots.Count, 0, "a free cell beside the rack");
+                int3 facing = Workplaces.Facing(em, rack, spots[0]);
+                float3 feet = Workplaces.RackStandPoint(spots[0], facing); // onde o jogo o põe
+                float3 d = (float3)facing + 0.5f - feet;
+                Everyone("Suporte", feet, math.atan2(d.x, d.z), new VillagerTask { Kind = TaskKind.Militia, Entity = rack, Target = em.GetComponentData<MechanicalPart>(rack).Anchor, Timer = 9999f });
+            }
             foreach (var (piece, name, task, sleeping) in new[]
             {
                 (bed, "NaCama", new VillagerTask { Kind = TaskKind.Sleep, Entity = bed, Step = 1, Timer = 9999f }, true),
@@ -483,6 +564,10 @@ namespace Hearth.Voxels.Tests
                         em.SetComponentData(p.v, new Carrying { Item = p.carry < 0 ? Item.Log : (Item)p.carry, Count = p.carry < 0 ? 0 : 1 });
                 }
             }
+
+            // O chapéu do prefeito (um por vila) em quem está no suporte, onde a folga é menor.
+            foreach (var p in poses)
+                if (em.GetComponentData<Villager>(p.v).Name.ToString() == "Suporte19") Mayors.Appoint(em, em.GetComponentData<Villager>(p.v).Id);
 
             ObjectArtRenderSystem.ShowWork = true;
             // Doors stand open: in the game they open as someone comes within reach (2.4 blocks),

@@ -35,7 +35,7 @@ namespace Hearth.Voxels.Tests
             foreach (int2 offset in new[] { new int2(side, 0), new int2(-side, 0), new int2(side, 6), new int2(-side, 6), new int2(side + 4, 0), new int2(-side - 4, 0) })
             {
                 int2 at = _w.Far + offset;
-                if (!TerrainGenerator.Column(at.x, at.y, _w.Context).HasWater) return at;
+                if (!TerrainGenerator.Column(at.x, at.y, _w.Context).HasWater) return _w.Yard(at); // F-001: ligado à estrada sem escalar
             }
             Assert.Fail("no dry ground beside the road's end");
             return default;
@@ -115,7 +115,7 @@ namespace Hearth.Voxels.Tests
                 if (g != Entity.Null && Em.GetComponentData<RoadAmbush>(g).WaitSince > 0) break;
             }
             Assert.AreNotEqual(Entity.Null, g, "the road band left the camp");
-            Assert.Greater(Em.GetComponentData<RoadAmbush>(g).WaitSince, 0.0, "and waits at the stretch");
+            Assert.Greater(Em.GetComponentData<RoadAmbush>(g).WaitSince, 0.0, "and waits at the stretch: " + Describe());
             return g;
         }
 

@@ -80,6 +80,8 @@ namespace Hearth.Village
             if (!ClearOfBlocks(ref w, feet, Body)) return false;
             if (w.IsLava(feet)) return false; // H4-6: célula com lava é chão proibido
             if (w.IsFireWall(feet)) return false; // H4-6: o muro de chamas barra os orcs
+            // 22/12: o orc não anda pelo fundo da água funda (faz uma passagem: RaidSystem.Besiege).
+            if (w.Barred && w.Water(feet + new int3(0, 1, 0)) > 0) return false;
             int3 below = feet - new int3(0, 1, 0);
             return w.IsSolid(below) || IsLadder(ref w, feet) || IsLadder(ref w, below);
         }

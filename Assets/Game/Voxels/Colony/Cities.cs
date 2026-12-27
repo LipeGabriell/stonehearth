@@ -397,6 +397,16 @@ namespace Hearth.Village
             Set(em, post, c);
         }
 
+        /// <summary>EXTRA-4: a carroça que levava o imposto foi chamada de volta: ele volta para o cofre da cidade.</summary>
+        public static void TaxBack(EntityManager em, Entity post)
+        {
+            if (!IsCity(em, post)) return;
+            City c = Get(em, post);
+            c.Coffer += c.TaxInCart;
+            c.TaxInCart = 0;
+            Set(em, post, c);
+        }
+
         /// <summary>Os orcs saquearam a carroça da linha (H2-3): o imposto que ela levava some.</summary>
         public static void LoseTax(EntityManager em, Entity post)
         {
@@ -445,7 +455,7 @@ namespace Hearth.Village
             Add("Entregas", r.Deliveries >= CityRules.CharterDeliveries, $"{r.Deliveries}/{CityRules.CharterDeliveries} viagens");
 
             float mood = Mood(em, residents);
-            Add("Humor médio", residents.Count > 0 && mood >= CityRules.CharterMood, $"{mood:0.00}/{CityRules.CharterMood:0.0}");
+            Add("Ânimo médio", residents.Count > 0 && mood >= CityRules.CharterMood, $"{mood:0.00}/{CityRules.CharterMood:0.0}");
 
             float age = r.FoundedAt <= 0 && !em.HasComponent<PostRecord>(post) ? 0f : (float)((Now(em) - r.FoundedAt) / WorldTime.DayLength);
             float charterDays = TownPaths.CharterAgeDays(em); // H3-3: 10 dias com Expansão

@@ -89,12 +89,13 @@ namespace Hearth.Village
         {
             Town t = em.GetComponentData<Town>(town);
             int3 banner = Banners.HomeCell(em);
-            RouteAnswer answer = travel.RouteLater(town, Trade.TownGate(em, t), banner, scratch, climb: true);
+            RouteAnswer answer = travel.RouteLater(town, Trade.TownGate(em, t), banner, scratch, nearWithin: CampRules.AnyDistance); // F-001: sem escalar
             if (answer == RouteAnswer.Waiting) return;
             TownDiplomacy d = Diplomacy.Of(em, town);
             d.WarBandPending = false;
             Diplomacy.Set(em, town, d);
             if (answer != RouteAnswer.Found) return;
+            if (scratch.Count == 1) scratch.Add(scratch[0]); // cercados em casa: abrem caminho dali
             int size = math.min(BandSize(t.Population), Available(t, d));
             var members = new List<Entity>();
             for (int i = 0; i < size; i++)

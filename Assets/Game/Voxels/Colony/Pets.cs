@@ -828,7 +828,7 @@ namespace Hearth.Village
                     {
                         WildAnimal w = animals[j];
                         if (w.Tamed || w.Health <= 0f || !(w.Kind == WildAnimalKind.Wolf || w.Kind == WildAnimalKind.Bear || w.Kind == WildAnimalKind.MossBoar)) continue;
-                        s_foes.Add(new Foe { At = w.Position, Attack = w.Kind == WildAnimalKind.MossBoar ? ForestRules.BoarAttack : MassifFaunaRules.Attack(w.Kind, w.Variant), Reach = Combat.MeleeReach, Beast = true });
+                        s_foes.Add(new Foe { At = w.Position, Attack = Hearth.Fighting.Beasts.Of(w).Numbers.Attack, Reach = Combat.MeleeReach, Beast = true });
                     }
                     Entity colony = Colony.Ensure(em);
                     DragonData dragon = em.HasComponent<DragonData>(colony) ? em.GetComponentData<DragonData>(colony) : default;

@@ -64,7 +64,8 @@ namespace Hearth.Village
 
         public static void Register()
         {
-            DebugBench.Register(F, "criar", "tipo=lobo [n=1] [em=aqui] [vida=]", "Cria criaturas: " + string.Join(", ", Kinds.Keys) + ". (dragão: comando dragao)", Create);
+            DebugBench.Register(F, "criar", "tipo=lobo [n=1] [em=aqui] [vida=] | ficha=javali-rei [n=1] [camadas=] [em=aqui]", "Cria um lutador das fichas de combate (ficha=), ou criaturas: " + string.Join(", ", Kinds.Keys) + ". (dragão: comando dragao)", Create);
+            DebugBench.Register(F, "cacada", "[presa=veado] [lobos=3] [em=aqui] [longe=16] [vindos=oeste]", "Uma presa no ponto e uma matilha a tantos blocos dela, já caçando (sem olhar hora nem fome). presa= veado, cabra-montes, coelho ou lebre-das-neves.", StartHunt);
             DebugBench.Register(F, "orcs atacar", "[n=6] [em=vila] [de=norte] [dist=45]", "N orcs (misto: saqueador, escalador, sequestrador, chefe) chegando à vila pelo lado dado.", c => VillageAttack(c));
             DebugBench.Register(F, "orcs acampamento", "[em=aqui]", "Funda o acampamento orc no ponto (se ainda não há um). Precisa do chão carregado para erguer.", Camp);
             DebugBench.Register(F, "orcs patrulha", "", "A patrulha do acampamento sai agora.", Patrol);
@@ -84,8 +85,41 @@ namespace Hearth.Village
 
         static float Heading(ref Random r) => r.NextFloat(0f, 2f * math.PI);
 
+        static string StartHunt(BenchCall c)
+        {
+            EntityManager em = c.Em;
+            var preys = new Dictionary<string, Kind>();
+            foreach (string name in new[] { "veado", "cabra-montes", "coelho", "lebre-das-neves" }) preys[name] = Kinds[name];
+            string presa = c.Str("presa", "veado");
+            Kind k = c.Pick("presa", presa, preys);
+            int wolves = math.clamp(c.Int("lobos", 3), 1, 8), far = math.clamp(c.Int("longe", 16), 4, 60);
+            int3 at = c.Pos("em", "aqui");
+            int2 side = c.Str("vindos", "oeste") switch { "norte" => new int2(0, 1), "sul" => new int2(0, -1), "leste" => new int2(1, 0), _ => new int2(-1, 0) };
+            int3 den = c.Ground(at.xz + side * far, at.y);
+            WildFaunaSystem fauna = em.World.GetExistingSystemManaged<WildFaunaSystem>() ?? throw new BenchError("Este mundo não tem fauna.");
+            int lair = Lairs.Add(em, Colony.Ensure(em), WildAnimalKind.Wolf, den, wolves, c.Now);
+            if (lair < 0) throw new BenchError("A matilha não se instala no território do dragão.");
+            Entity prey = WildFaunaSystem.Spawn(em, Regions.Of(at.xz), (WildAnimalKind)k.Value, VillagerBody.Centre(at), 0f, k.Variant);
+            WildAnimal p = em.GetComponentData<WildAnimal>(prey);
+            p.Marked = true; // não some por falta de gente perto
+            em.SetComponentData(prey, p);
+            for (int i = 0; i < wolves; i++)
+            {
+                int3 spot = c.Ground(den.xz + new int2(-side.y, side.x) * (i * 2 - wolves + 1) - side * 3, den.y);
+                Entity e = WildFaunaSystem.Spawn(em, Regions.Of(spot.xz), WildAnimalKind.Wolf, VillagerBody.Centre(spot), math.atan2(-side.x, -side.y));
+                WildAnimal a = em.GetComponentData<WildAnimal>(e);
+                a.Lair = lair;
+                a.Den = VillagerBody.Centre(den);
+                em.SetComponentData(e, a);
+            }
+            fauna.Send(lair, prey);
+            DebugBench.LastSpot = at;
+            return $"{wolves} {(wolves == 1 ? "lobo" : "lobos")} a {far} blocos, atrás de {presa} em {at} (toca {lair}).";
+        }
+
         static string Create(BenchCall c)
         {
+            if (c.Has("ficha")) return Hearth.Fighting.CombatBench.Create(c); // BASE-5
             string name = c.Word("tipo", "lobo");
             Kind k = c.Pick("tipo", name, Kinds);
             int n = math.clamp(c.Int("n", 1), 1, 60);

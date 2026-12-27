@@ -148,7 +148,7 @@ namespace Hearth.Client
                 prices.Add(PriceCell("MUNDO", Money(quote), Cozy.Ceu));
                 prices.Add(PriceCell("PEDIDO", Money(ask), Cozy.Mel));
                 summary.Add(prices);
-                summary.Add(Cozy.Text(expanded ? "Fechar detalhes ▴" : "Ver mercado ▾", 10f, Cozy.InkSoft));
+                summary.Add(Cozy.Text(expanded ? "Fechar detalhes ▲" : "Ver mercado ▼", 10f, Cozy.InkSoft));
                 select.Add(summary);
                 card.Add(select);
 

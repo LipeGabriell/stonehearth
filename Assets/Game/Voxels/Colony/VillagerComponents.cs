@@ -70,7 +70,7 @@ namespace Hearth.Village
 
         public static string Effect(int i) => i switch
         {
-            0 => "acelera a fabricação de itens e influencia a aptidão de carpinteiros, cozinheiros e oleiros",
+            0 => "acelera a fabricação de itens e influencia a aptidão de carpinteiros, cozinheiros e tecelões",
             1 => "acelera a construção e o trabalho no campo; também influencia a aptidão de vários ofícios físicos",
             _ => "influencia a aptidão de pescadores, pastores e curandeiros",
         };
@@ -562,17 +562,45 @@ namespace Hearth.Village
         }
     }
 
-    /// <summary>Iron tools the villager carries for shared jobs.</summary>
+    /// <summary>A picareta e o machado que o aldeão leva para os trabalhos de todos: um de cada, o melhor que achou.</summary>
     public struct ToolGrade : IComponentData
     {
         public bool IronPickaxe, IronAxe;
+        /// <summary>As comuns (madeira e pedra), até achar melhor.</summary>
+        public bool Pickaxe, Axe;
+        /// <summary>H4-6: as de aço negro (no lugar das de ferro, que voltam ao estoque).</summary>
+        public bool BlackPickaxe, BlackAxe;
+        /// <summary>Tira o que pede picareta de ferro (cristal, obsidiana…): a de ferro ou a de aço negro.</summary>
+        public bool HardPick => IronPickaxe || BlackPickaxe;
 
         public bool Has(Item tool) => tool switch
         {
+            Item.Pickaxe => Pickaxe,
+            Item.Axe => Axe,
             Item.IronPickaxe => IronPickaxe,
             Item.IronAxe => IronAxe,
+            Item.BlackPickaxe => BlackPickaxe,
+            Item.BlackAxe => BlackAxe,
             _ => false,
         };
+
+        /// <summary>A picareta (ou o machado) dele; default sem nenhuma.</summary>
+        public Item Best(bool mining) => mining
+            ? BlackPickaxe ? Item.BlackPickaxe : IronPickaxe ? Item.IronPickaxe : Pickaxe ? Item.Pickaxe : default
+            : BlackAxe ? Item.BlackAxe : IronAxe ? Item.IronAxe : Axe ? Item.Axe : default;
+
+        /// <summary>Quanto a ferramenta dele acelera a mineração (ou o corte): nenhuma 1, comum 1,15, ferro 1,3, aço negro 1,5.</summary>
+        public float Speed(bool mining) => Professions.ToolSpeed(Best(mining));
+
+        /// <summary>Fica com esta no lugar da que tinha para o mesmo trabalho; devolve a que largou (default: nenhuma).</summary>
+        public Item Take(Item tool)
+        {
+            bool mining = tool is Item.Pickaxe or Item.IronPickaxe or Item.BlackPickaxe;
+            Item old = Best(mining);
+            if (mining) { Pickaxe = tool == Item.Pickaxe; IronPickaxe = tool == Item.IronPickaxe; BlackPickaxe = tool == Item.BlackPickaxe; }
+            else { Axe = tool == Item.Axe; IronAxe = tool == Item.IronAxe; BlackAxe = tool == Item.BlackAxe; }
+            return old == tool ? default : old;
+        }
     }
 
     public static class Retirement
@@ -624,6 +652,8 @@ namespace Hearth.Village
         /// <summary>How much a repeat in the last five meals lowers a food's appeal: enough that
         /// with bread, apples and berries in stock three meals in a row are three different foods.</summary>
         public const float RepeatPenalty = 0.36f;
+        /// <summary>Carne e peixe crus ficam abaixo de qualquer outra comida: só na falta de tudo.</summary>
+        public const float RawPenalty = 10f;
 
         /// <summary>How much a villager fancies a food now: its filling value, less for each time it
         /// was eaten in the last five meals.</summary>
@@ -636,7 +666,7 @@ namespace Hearth.Village
             int repeats = 0;
             for (int i = 0; i < memory.Length; i++) if (memory[i].Food == food) repeats++;
             float taste = tastes.LovesFood == food && food != default ? 0.2f : tastes.DislikesFood == food && food != default ? -0.4f : 0f;
-            return ItemCatalog.FoodValue(food) - RepeatPenalty * repeats + taste;
+            return ItemCatalog.FoodValue(food) - RepeatPenalty * repeats + taste - (ItemCatalog.IsRaw(food) ? RawPenalty : 0f);
         }
 
         public static void Remember(DynamicBuffer<MealMemory> memory, Item food)
@@ -968,6 +998,9 @@ namespace Hearth.Village
 
     public static class ObjectCosts
     {
+        /// <summary>H4-5: as toras ancestrais de uma porta ou de um portão.</summary>
+        public const int AncientLogs = 2;
+
         /// <summary>What villagers must bring to build a placed object (Stonehearth's measure: one
         /// to three of something; wood is whole logs).</summary>
         /// <summary>The same for a piece of a given design (PartStyles). Every tier of furniture
@@ -975,8 +1008,8 @@ namespace Hearth.Village
         /// finish it, the fine one cloth. A reinforced door takes iron.</summary>
         public static ObjectBuild For(PartKind kind, byte style)
         {
-            if (PartStyles.Reinforced(kind, style)) return PartStyles.IsAncient(kind, style) ? Cost(Item.IronBar, 1, Item.AncientLog, 2) : Cost(Item.IronBar, 1);
-            if (PartStyles.IsAncient(kind, style)) return Cost(Item.AncientLog, 2); // H4-5: a porta e o portão ancestrais
+            if (PartStyles.Reinforced(kind, style)) return PartStyles.IsAncient(kind, style) ? Cost(Item.IronBar, 1, Item.AncientLog, AncientLogs) : Cost(Item.IronBar, 1);
+            if (PartStyles.IsAncient(kind, style)) return Cost(Item.AncientLog, AncientLogs); // H4-5: a porta e o portão ancestrais
             byte tier = PartStyles.Tier(kind, style);
             ObjectBuild bill = For(kind);
             if (!PartStyles.HasTiers(kind) || tier == PartStyles.Rough) return bill;

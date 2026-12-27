@@ -175,6 +175,9 @@ namespace Hearth.Village
         public List<int> fighters = new List<int>();
         [System.Serializable] public class TieDto { public int x, y, z, kind, name, keeper; }
         public List<TieDto> ties = new List<TieDto>();
+        /// <summary>Quem tem a ordem de levar um animal ao poste (x, y, z) e, se já o puxa, onde o animal está.</summary>
+        [System.Serializable] public class LeadDto { public int id, x, y, z, kind; public bool led; public float ax, ay, az; }
+        public List<LeadDto> leads = new List<LeadDto>();
         public bool lifeSet; public int salamanders, beetles, elementals; public double nextElemental;
         [System.Serializable] public class CreatureDto { public int kind; public float x, y, z, hx, hy, hz, health, maxHealth; public double curled; }
         public List<CreatureDto> creatures = new List<CreatureDto>();
@@ -214,6 +217,21 @@ namespace Hearth.Village
                     OfferingTie t = em.GetComponentData<OfferingTie>(e);
                     save.ties.Add(new TieDto { x = a.x, y = a.y, z = a.z, kind = (int)t.Kind, name = t.Name, keeper = t.KeeperId });
                 }
+            using (var q = em.CreateEntityQuery(typeof(TieOrder), typeof(Villager)))
+            using (var all = q.ToEntityArray(Allocator.Temp))
+                foreach (Entity v in all)
+                {
+                    TieOrder o = em.GetComponentData<TieOrder>(v);
+                    if (!em.Exists(o.Post)) continue;
+                    int3 a = em.GetComponentData<MechanicalPart>(o.Post).Anchor;
+                    var lead = new LeadDto { id = em.GetComponentData<Villager>(v).Id, x = a.x, y = a.y, z = a.z };
+                    if (em.Exists(o.Animal) && em.GetComponentData<Animal>(o.Animal).Yoke == v)
+                    {
+                        Animal an = em.GetComponentData<Animal>(o.Animal);
+                        lead.led = true; lead.kind = (int)an.Kind; lead.ax = an.Position.x; lead.ay = an.Position.y; lead.az = an.Position.z;
+                    }
+                    save.leads.Add(lead);
+                }
             if (em.HasComponent<VolcanoLifeState>(colony))
             {
                 VolcanoLifeState l = em.GetComponentData<VolcanoLifeState>(colony);
@@ -234,6 +252,34 @@ namespace Hearth.Village
                     save.sulfurAt.Add(r.At);
                 }
             return save;
+        }
+
+        /// <summary>A oferenda no meio do caminho: a ordem volta a quem a tinha, com a corda no mesmo animal.</summary>
+        static void RestoreLeads(EntityManager em, DragonSave save)
+        {
+            foreach (LeadDto lead in save.leads)
+            {
+                Entity v = ColonyLog.Find(em, lead.id);
+                Entity post = MechanicsApi.PartAt(em, new int3(lead.x, lead.y, lead.z));
+                if (v == Entity.Null || post == Entity.Null) continue;
+                var order = new TieOrder { Post = post };
+                if (lead.led)
+                {
+                    using var q = em.CreateEntityQuery(typeof(Animal));
+                    using var all = q.ToEntityArray(Allocator.Temp);
+                    foreach (Entity e in all)
+                    {
+                        Animal a = em.GetComponentData<Animal>(e);
+                        if ((int)a.Kind != lead.kind || a.Yoke != Entity.Null || math.distance(a.Position, new float3(lead.ax, lead.ay, lead.az)) > 0.01f) continue;
+                        a.Yoke = v;
+                        a.Offered = true;
+                        em.SetComponentData(e, a);
+                        order.Animal = e;
+                        break;
+                    }
+                }
+                if (em.HasComponent<TieOrder>(v)) em.SetComponentData(v, order); else em.AddComponentData(v, order);
+            }
         }
 
         public static void Restore(EntityManager em, DragonSave save)
@@ -268,6 +314,7 @@ namespace Hearth.Village
                         var value = new OfferingTie { Kind = (AnimalKind)tie.kind, Name = (byte)tie.name, KeeperId = tie.keeper };
                         if (em.HasComponent<OfferingTie>(e)) em.SetComponentData(e, value); else em.AddComponentData(e, value);
                     }
+            RestoreLeads(em, save);
             if (save.lifeSet)
                 VolcanoLife.Save(em, new VolcanoLifeState { Set = true, Salamanders = save.salamanders, Beetles = save.beetles, Elementals = save.elementals, NextElementalAt = save.nextElemental });
             foreach (CreatureDto c in save.creatures)

@@ -33,7 +33,10 @@ namespace Hearth.Client
 
         Mesh _mesh, _stormMesh;
         Material _material, _stormMaterial;
-        static readonly int FadeId = Shader.PropertyToID("_Fade");
+        static readonly int FadeId = Shader.PropertyToID("_Fade"), NearId = Shader.PropertyToID("_Near");
+        /// <summary>Com a câmera olhando um chão desta altura para cima (blocos), as nuvens entre ela e o
+        /// chão somem: começa na primeira e é inteiro na segunda. Mais baixo, ela sobe nas nuvens como sempre.</summary>
+        const float PeakFrom = 45f, PeakFull = 62f;
         /// <summary>A storm's clouds: a dense heavy layer below the usual ones, brought in square by square.</summary>
         const int StormCount = 130;
         const float StormBelow = 14f;
@@ -68,6 +71,12 @@ namespace Hearth.Client
             Drift += Wind.Direction * (Speed(Wind.Strength) * Time.deltaTime);
             Vector2 drift = Drift;
             Vector3 eye = Camera.transform.position;
+            // Junto de um cume, nada de nuvem até um pouco além do ponto que a câmera olha.
+            float near = 0f;
+            if (Camera.TryGetComponent(out CameraRig rig))
+                near = Mathf.InverseLerp(PeakFrom, PeakFull, rig.Focus.y) * (rig.Distance + 30f);
+            _material.SetFloat(NearId, near);
+            _stormMaterial.SetFloat(NearId, near);
             var rp = new RenderParams(_material) { shadowCastingMode = ShadowCastingMode.Off, receiveShadows = false };
             float ox = Mathf.Floor((eye.x - drift.x) / Tile), oz = Mathf.Floor((eye.z - drift.y) / Tile);
             for (int j = -1; j <= 1; j++)
@@ -76,7 +85,7 @@ namespace Hearth.Client
                 var at = new Vector3((ox + i) * Tile + drift.x, Base, (oz + j) * Tile + drift.y);
                 Graphics.RenderMesh(rp, _mesh, 0, Matrix4x4.Translate(at));
             }
-            float storm = DayNight.Storm;
+            float storm = Mathf.Max(DayNight.Storm, DayNight.Blizzard);
             if (storm > 0.01f && _stormMesh != null)
             {
                 _stormMaterial.SetColor(LightId, Shaded * 1.15f);

@@ -216,13 +216,19 @@ namespace Hearth.Client
                     Label n = Cozy.Txt(Capital(Crops.Name(crop)), 10f, crop == chosen ? Cozy.Mel : Cozy.Creme);
                     n.pickingMode = PickingMode.Ignore;
                     tile.Add(n);
-                    Label m = Cozy.Txt(crop == Crop.Fallow ? "—" : growth <= 0f ? "parado" : $"{days.ToString("0.0", PtBr)} d" + (liked ? " ★" : ""), 9f, liked ? Cozy.Mel : Cozy.CremeSuave);
+                    Label m = Cozy.Txt(crop == Crop.Fallow ? "—" : growth <= 0f ? "parado" : $"{days.ToString("0.0", PtBr)} d", 9f, liked ? Cozy.Mel : Cozy.CremeSuave);
                     m.pickingMode = PickingMode.Ignore;
-                    tile.Add(m);
+                    var time_ = Cozy.Row(2);
+                    time_.style.alignItems = Align.Center;
+                    time_.style.marginBottom = 0;
+                    time_.pickingMode = PickingMode.Ignore;
+                    time_.Add(m);
+                    if (liked && growth > 0f) time_.Add(Cozy.Icon("icons/estrela", Cozy.Mel, 10f)); // a estação preferida
+                    tile.Add(time_);
                     tile.tooltip = crop == Crop.Fallow ? "O campo descansa: nada é plantado nem colhido."
                         : $"{Capital(Crops.Name(crop))}: {Crops.DaysToGrow(crop).ToString("0.##", PtBr)} dias no ritmo normal"
                           + (growth > 0f ? $", agora uns {days.ToString("0.0", PtBr)}." : "; no inverno nada cresce.")
-                          + $" Rende {ItemCatalog.CountName(yield, count)} por quadrado. Na estação preferida ({WorldTime.SeasonName(Crops.Likes(crop)).ToLowerInvariant()} ★), cresce 50% mais rápido.";
+                          + $" Rende {ItemCatalog.CountName(yield, count)} por quadrado. Na estação preferida ({WorldTime.SeasonName(Crops.Likes(crop)).ToLowerInvariant()}), cresce 50% mais rápido.";
                     crops.Add(tile);
                 }
                 box.Add(crops);

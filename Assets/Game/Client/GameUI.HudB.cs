@@ -180,7 +180,6 @@ namespace Hearth.Client
                     {
                         _stationFilter = null;
                         _craftFilter = job;
-                        _ordersTrade = null;
                         _ordersBlocked = false;
                         _recipeSearch = "";
                         OpenWindow("oficina", "Receitas");
@@ -268,7 +267,7 @@ namespace Hearth.Client
             var speed = Cozy.Row(0);
             speed.style.marginLeft = 14;
             speed.style.marginBottom = 0;
-            string[] labels = { "❚❚", "½", "1×", "2×", "3×" };
+            string[] labels = { "", "½", "1×", "2×", "3×" };
             string[] names = { "Pausa", "0,5×", "1×", "2×", "3×" };
             float[] scales = { 0f, 0.5f, 1f, 2f, 3f };
             for (int i = 0; i < labels.Length; i++)
@@ -281,6 +280,7 @@ namespace Hearth.Client
                 b.style.paddingLeft = b.style.paddingRight = 6;
                 b.tooltip = $"Velocidade: {names[i]} ({i + 1})";
                 b.name = "velocidade-" + i;
+                if (i == 0) b.Add(PauseBars());
                 _speedButtons.Add(b);
                 speed.Add(b);
             }
@@ -307,6 +307,7 @@ namespace Hearth.Client
             _dryness.pickingMode = PickingMode.Ignore;
             _forecast.Add(_dryness);
             column.Add(_forecast);
+            _colunaDoRelogio = column;
 
             // O corte da vista (o subterrâneo), que ficava no canto de baixo.
             var layers = Cozy.PainelHud(Cozy.Row(0), 8f, 3f);
@@ -344,6 +345,26 @@ namespace Hearth.Client
             _hud.Add(topRight);
         }
 
+        /// <summary>As duas barras da pausa, desenhadas: o símbolo de texto não existe nas fontes do jogo, e quando a
+        /// fonte de reserva do sistema falhava o botão saía vazio.</summary>
+        static VisualElement PauseBars()
+        {
+            var bars = new VisualElement { name = "barras-da-pausa", pickingMode = PickingMode.Ignore };
+            bars.style.flexDirection = FlexDirection.Row;
+            bars.style.justifyContent = Justify.Center;
+            bars.style.alignSelf = Align.Center;
+            for (int i = 0; i < 2; i++)
+            {
+                var bar = new VisualElement { pickingMode = PickingMode.Ignore };
+                bar.style.width = 5;
+                bar.style.height = 14;
+                bar.style.marginLeft = bar.style.marginRight = 2;
+                bar.style.backgroundColor = Cozy.Creme;
+                bars.Add(bar);
+            }
+            return bars;
+        }
+
         /// <summary>Um número do resumo: o ícone e o valor (o tooltip diz o que é).</summary>
         static Label Contador(VisualElement bar, VisualElement icone, string dica)
         {
@@ -374,6 +395,8 @@ namespace Hearth.Client
             public bool Perigo;
             public double Ate;
             public System.Action Abrir;
+            /// <summary>O botão do alerta (null: o clique na linha faz tudo) e o texto inteiro, sem corte.</summary>
+            public string Botao;
         }
 
         VisualElement _alertas;
@@ -388,9 +411,11 @@ namespace Hearth.Client
         /// duas vezes (só renova). O alerta sai quando o tempo do jogo passa de <paramref name="ate"/>
         /// ou com <see cref="TirarAlerta"/>. Não pausa nem decide nada: quem pausa é quem o mostra.
         /// </summary>
-        public void Alertar(string chave, string icone, string titulo, bool perigo, double ate, System.Action abrir)
+        /// <param name="botao">O que o clique faz, escrito num botão ao pé do alerta (a linha ganha altura e o
+        /// texto não é cortado).</param>
+        public void Alertar(string chave, string icone, string titulo, bool perigo, double ate, System.Action abrir, string botao = null)
         {
-            var novo = new Alerta { Chave = chave, Icone = icone, Titulo = titulo, Perigo = perigo, Ate = ate, Abrir = abrir };
+            var novo = new Alerta { Chave = chave, Icone = icone, Titulo = titulo, Perigo = perigo, Ate = ate, Abrir = abrir, Botao = botao };
             int i = _listaAlertas.FindIndex(a => a.Chave == chave);
             if (i >= 0) _listaAlertas[i] = novo;
             else
@@ -439,6 +464,26 @@ namespace Hearth.Client
                 t.style.overflow = Overflow.Hidden;
                 t.style.textOverflow = TextOverflow.Ellipsis;
                 t.pickingMode = PickingMode.Ignore;
+                if (a.Botao != null)
+                {
+                    t.style.whiteSpace = WhiteSpace.Normal;
+                    t.style.textOverflow = TextOverflow.Clip;
+                    var corpo = Cozy.Column();
+                    corpo.style.flexGrow = 1;
+                    corpo.style.flexShrink = 1;
+                    corpo.Add(t);
+                    Button botao = Cozy.Btn(a.Botao, () => alerta.Abrir?.Invoke(), Cozy.BtnKind.Primary, small: true);
+                    botao.name = "alerta-botao-" + a.Chave;
+                    botao.style.alignSelf = Align.FlexStart;
+                    botao.style.marginLeft = 8;
+                    botao.style.marginTop = 6;
+                    botao.RegisterCallback<ClickEvent>(e => e.StopPropagation());
+                    corpo.Add(botao);
+                    linha.Add(corpo);
+                    _alertas.Add(linha);
+                    linha.RegisterCallback<ClickEvent>(_ => { Sounds.Ui("open", 0.3f); alerta.Abrir?.Invoke(); });
+                    continue;
+                }
                 linha.Add(t);
                 linha.Add(Cozy.Txt("›", 18f, Cozy.Mel));
                 linha.tooltip = a.Titulo + "\nClique para reabrir.";

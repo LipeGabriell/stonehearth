@@ -82,6 +82,8 @@ namespace Hearth.Village
             public double sawWhiteDeer = double.MinValue; public bool longbow;
             /// <summary>H4-7: a lâmina estelar do Guarda.</summary>
             public bool starBlade;
+            /// <summary>H4-6: a espada e as ferramentas de aço negro; a flecha de obsidiana.</summary>
+            public bool blackSword, obsidianArrow, blackPickaxe, blackAxe, pickaxe, axe;
             /// <summary>H4-4: o Miasma (-1: nunca entrou), a última conta, se estava dentro; a máscara e o que resta; o colete de
             /// escamas; o veneno de aranha (até quando); o puxão do sapo; o trato com a bruxa pendente (-1: nenhum).</summary>
             public float miasma = -1f; public double miasmaSince; public bool miasmaInside, mask, scaleVest; public float maskLeft;
@@ -89,7 +91,7 @@ namespace Hearth.Village
             public bool ironPickaxe, ironAxe;
             public float illness; public double illUntil;
             /// <summary>The illness: kind, treatments (in halves), last treated and last reckoned day, bed and tea this cold; immune until.</summary>
-            public int illKind, illHalfTreatments, illTreatedDay, illCountedDay; public bool illSleptInBed, illHadTea; public double immuneUntil;
+            public int illKind, illHalfTreatments, illTreatedDay, illCountedDay, illStartedDay; public bool illSleptInBed, illHadTea; public double immuneUntil;
             public int partner, happyDays, children; public float childAge = -1f;
             /// <summary>EXTRA-10: as alianças que usa (a do casamento e as herdadas).</summary>
             public int ringWedding, ringsKept;
@@ -108,6 +110,8 @@ namespace Hearth.Village
             public int titlesTold;
             /// <summary>A craftsman lent by a clan: when they go home (0 for a villager of the village).</summary>
             public double lentUntil;
+            /// <summary>O que traz de quem morreu na viagem, com o registro de cada peça.</summary>
+            public List<PiecesSave.LoadDto> comradeGear = new List<PiecesSave.LoadDto>();
             /// <summary>Mood samples for the trend arrow (0 in older saves: the arrow starts steady).</summary>
             public float moodHourAgo, moodLastSample; public double moodSampledAt;
             /// <summary>H3-4: titles and marks (bits), a strong tradition, the main stats (a child's come from the parents).</summary>
@@ -318,6 +322,9 @@ namespace Hearth.Village
             public List<Travel.GroupSave> travel = new List<Travel.GroupSave>();
             /// <summary>EXTRA-2: os caminhos guardados nas linhas de carroça e os pontos da volta de quem chegou por eles.</summary>
             public Routes.RouteSave routes = new Routes.RouteSave();
+            /// <summary>EXTRA-4: a pintura do mapa (só as colunas vistas), e o bando a pé visto pela última vez.</summary>
+            public MapPaintSave mapPaint;
+            public MapSeen.Save looseSeen = new MapSeen.Save();
             /// <summary>H2-2: as carroças, as obras de caminho marcadas fora da vila e a trilha pisada.</summary>
             public List<Carts.CartSave> carts = new List<Carts.CartSave>();
             public List<RoadWorks.WorkSave> roadWorks = new List<RoadWorks.WorkSave>();
@@ -347,6 +354,8 @@ namespace Hearth.Village
             public MassifSave massif = new MassifSave();
             /// <summary>H4-6: a lava, o que arde, o dragão, as criaturas do vulcão, o altar e o Mago.</summary>
             public VolcanoSave volcano = new VolcanoSave();
+            /// <summary>BASE-5: a luta das fichas (quem luta, o golpe em preparação, as áreas no chão).</summary>
+            public Hearth.Fighting.CombatSave combat = new Hearth.Fighting.CombatSave();
             /// <summary>H4-5: a floresta ancestral (Favor, pactos, guardiões, árvores, rito) e as mudas ancestrais.</summary>
             public ForestSave forest = new ForestSave();
             /// <summary>H4-4: o pântano (mancha, raízes, coração, bruxa, populações, ninhos, sangrias, marcos, incenso).</summary>
@@ -416,6 +425,7 @@ namespace Hearth.Village
                 coldStore = ColdStoreSave.Capture(em),
                 massif = MassifSave.Capture(em),
                 volcano = VolcanoSave.Capture(em),
+                combat = Hearth.Fighting.CombatSave.Capture(em),
                 forest = ForestSave.Capture(em),
                 swamp = SwampSave.Capture(em),
                 worldEvents = WorldEventSave.Capture(em, All(em, typeof(Raider))), // H4-7
@@ -477,6 +487,8 @@ namespace Hearth.Village
             dto.postRaids = PostRaids.Capture(em, All(em, typeof(Raider)));
             dto.h26 = H26Save.Capture(em);
             dto.routes = Routes.Capture(em); // EXTRA-2
+            dto.mapPaint = em.World.GetExistingSystemManaged<MapPaintSystem>()?.Capture(); // EXTRA-4
+            dto.looseSeen = MapSeen.Capture(em, colony);
             dto.diplomacy = DiplomacySave.Capture(em, All(em, typeof(Raider))); // H3-2
             dto.government3 = GovernmentSave.Capture(em); // H3-3
             dto.pieces = PiecesSave.Capture(em); // Ofícios
@@ -632,7 +644,7 @@ namespace Hearth.Village
                 {
                     Illness ill = em.GetComponentData<Illness>(e);
                     vd.illness = ill.Severity; vd.illUntil = ill.Until; vd.illKind = (int)ill.Kind;
-                    vd.illHalfTreatments = ill.HalfTreatments; vd.illTreatedDay = ill.TreatedDay; vd.illCountedDay = ill.CountedDay;
+                    vd.illHalfTreatments = ill.HalfTreatments; vd.illTreatedDay = ill.TreatedDay; vd.illCountedDay = ill.CountedDay; vd.illStartedDay = ill.StartedDay;
                     vd.illSleptInBed = ill.SleptInBed; vd.illHadTea = ill.HadTea;
                 }
                 if (em.HasComponent<Immunity>(e)) vd.immuneUntil = em.GetComponentData<Immunity>(e).Until;
@@ -641,7 +653,8 @@ namespace Hearth.Village
                 vd.ringWedding = rings.Wedding; vd.ringsKept = rings.Kept;
                 vd.childAge = em.HasComponent<Child>(e) ? em.GetComponentData<Child>(e).AgeDays : -1f;
                 if (em.HasComponent<Equipment>(e)) { vd.helmet = em.GetComponentData<Equipment>(e).Helmet; vd.vest = em.GetComponentData<Equipment>(e).Vest; vd.coat = em.GetComponentData<Equipment>(e).Coat; vd.suit = em.GetComponentData<Equipment>(e).Suit; vd.scales = em.GetComponentData<Equipment>(e).Scales; vd.longbow = em.GetComponentData<Equipment>(e).Longbow;
-                    vd.mask = em.GetComponentData<Equipment>(e).Mask; vd.maskLeft = em.GetComponentData<Equipment>(e).MaskLeft; vd.scaleVest = em.GetComponentData<Equipment>(e).ScaleVest; vd.starBlade = em.GetComponentData<Equipment>(e).StarBlade; }
+                    vd.mask = em.GetComponentData<Equipment>(e).Mask; vd.maskLeft = em.GetComponentData<Equipment>(e).MaskLeft; vd.scaleVest = em.GetComponentData<Equipment>(e).ScaleVest; vd.starBlade = em.GetComponentData<Equipment>(e).StarBlade;
+                    vd.blackSword = em.GetComponentData<Equipment>(e).BlackSword; vd.obsidianArrow = em.GetComponentData<Equipment>(e).ObsidianArrow; }
                 // H4-4: o Miasma, o veneno, o puxão e o trato com a bruxa.
                 if (em.HasComponent<Miasma>(e)) { Miasma mi = em.GetComponentData<Miasma>(e); vd.miasma = mi.Value; vd.miasmaSince = mi.Since; vd.miasmaInside = mi.Inside; }
                 if (em.HasComponent<SpiderPoison>(e)) vd.poisonUntil = em.GetComponentData<SpiderPoison>(e).Until;
@@ -694,11 +707,17 @@ namespace Hearth.Village
                     vd.assaultHealth = a.LastHealth;
                 }
                 if (em.HasComponent<Lent>(e)) vd.lentUntil = em.GetComponentData<Lent>(e).Until;
+                if (em.HasBuffer<ComradeGear>(e))
+                    foreach (ComradeGear g in em.GetBuffer<ComradeGear>(e, true)) vd.comradeGear.Add(new PiecesSave.LoadDto(g));
                 if (em.HasComponent<ToolGrade>(e))
                 {
                     ToolGrade tools = em.GetComponentData<ToolGrade>(e);
                     vd.ironPickaxe = tools.IronPickaxe;
                     vd.ironAxe = tools.IronAxe;
+                    vd.blackPickaxe = tools.BlackPickaxe;
+                    vd.blackAxe = tools.BlackAxe;
+                    vd.pickaxe = tools.Pickaxe;
+                    vd.axe = tools.Axe;
                 }
                 if (em.HasComponent<TradeExperience>(e))
                     foreach (ushort xp in em.GetComponentData<TradeExperience>(e).ByProfession) vd.xpBy.Add(xp);
@@ -1221,14 +1240,14 @@ namespace Hearth.Village
                     em.AddComponentData(e, new Illness
                     {
                         Severity = v.illness, Until = v.illUntil, Kind = (IllnessKind)v.illKind, HalfTreatments = (byte)v.illHalfTreatments,
-                        TreatedDay = v.illTreatedDay, CountedDay = v.illCountedDay, SleptInBed = v.illSleptInBed, HadTea = v.illHadTea,
+                        TreatedDay = v.illTreatedDay, CountedDay = v.illCountedDay, StartedDay = v.illStartedDay, SleptInBed = v.illSleptInBed, HadTea = v.illHadTea,
                     });
                 if (v.immuneUntil > 0) em.AddComponentData(e, new Immunity { Until = v.immuneUntil });
                 if (v.partner != 0) em.AddComponentData(e, new Family { PartnerId = v.partner, HappyDays = v.happyDays, Children = v.children });
                 Rings.Set(em, e, new FamilyRings { Wedding = (byte)v.ringWedding, Kept = (byte)v.ringsKept });
                 if (v.childAge >= 0f) em.AddComponentData(e, new Child { AgeDays = v.childAge });
-                if (v.helmet || v.vest || v.coat || v.suit || v.scales || v.longbow || v.mask || v.scaleVest || v.starBlade)
-                    em.AddComponentData(e, new Equipment { Helmet = v.helmet, Vest = v.vest, Coat = v.coat, Suit = v.suit, Scales = v.scales, Longbow = v.longbow, Mask = v.mask, MaskLeft = v.maskLeft, ScaleVest = v.scaleVest, StarBlade = v.starBlade });
+                if (v.helmet || v.vest || v.coat || v.suit || v.scales || v.longbow || v.mask || v.scaleVest || v.starBlade || v.blackSword || v.obsidianArrow)
+                    em.AddComponentData(e, new Equipment { Helmet = v.helmet, Vest = v.vest, Coat = v.coat, Suit = v.suit, Scales = v.scales, Longbow = v.longbow, Mask = v.mask, MaskLeft = v.maskLeft, ScaleVest = v.scaleVest, StarBlade = v.starBlade, BlackSword = v.blackSword, ObsidianArrow = v.obsidianArrow });
                 if (v.miasma >= 0f) em.AddComponentData(e, new Miasma { Value = v.miasma, Since = v.miasmaSince, Inside = v.miasmaInside });
                 if (v.poisonUntil > 0) em.AddComponentData(e, new SpiderPoison { Until = v.poisonUntil });
                 if (v.tonguedUntil > 0) em.AddComponentData(e, new Tongued { Until = v.tonguedUntil });
@@ -1302,9 +1321,14 @@ namespace Hearth.Village
                 if (v.meals != null)
                     foreach (int m in v.meals) em.GetBuffer<MealMemory>(e).Add(new MealMemory { Food = (Item)m });
                 em.SetComponentData(e, new MealBuff { Kind = (BuffKind)v.buff, Until = v.buffUntil });
-                var tools = new ToolGrade { IronPickaxe = v.ironPickaxe, IronAxe = v.ironAxe };
+                var tools = new ToolGrade { IronPickaxe = v.ironPickaxe, IronAxe = v.ironAxe, BlackPickaxe = v.blackPickaxe, BlackAxe = v.blackAxe, Pickaxe = v.pickaxe, Axe = v.axe };
                 em.SetComponentData(e, tools);
                 if (v.lentUntil > 0) em.AddComponentData(e, new Lent { Until = v.lentUntil });
+                if (v.comradeGear != null && v.comradeGear.Count > 0)
+                {
+                    DynamicBuffer<ComradeGear> load = em.AddBuffer<ComradeGear>(e);
+                    foreach (PiecesSave.LoadDto g in v.comradeGear) load.Add(g.Gear());
+                }
                 if (v.xpBy != null && v.xpBy.Count > 0)
                 {
                     var kept = new TradeExperience();
@@ -1433,6 +1457,7 @@ namespace Hearth.Village
             ColdStoreSave.Restore(em, dto.coldStore); // H4-3: o gelo das caixas
             MassifSave.Restore(em, dto.massif); // H4-3: o maciço e as criaturas
             VolcanoSave.Restore(em, dto.volcano); // H4-6: a lava, o que arde, o dragão, o Mago
+            Hearth.Fighting.CombatSave.Restore(em, dto.combat); // BASE-5: depois dos aldeões, pelo id deles
             SwampSave.Restore(em, dto.swamp); // H4-4: depois das peças (os marcos e o incenso pela posição)
             // Beds go back to their owners.
             // Beds set aside for travellers (the parts are back by now).
@@ -1536,6 +1561,8 @@ namespace Hearth.Village
             RegionalDiscovery.Restore(em, colony, dto.regionalSites);
             Travel.Restore(em, dto.travel, raiders);
             Routes.Restore(em, dto.routes); // EXTRA-2: depois das vilas, dos postos e dos moradores
+            em.World.GetExistingSystemManaged<MapPaintSystem>()?.Restore(dto.mapPaint); // EXTRA-4
+            MapSeen.Restore(em, colony, dto.looseSeen);
             Ambushes.Restore(em, dto.ambush, raiders);
             VillageRecord.Restore(em, dto.record);
             OrcPatrols.Restore(em, dto.orcPatrol);

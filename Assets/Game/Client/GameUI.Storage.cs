@@ -31,34 +31,6 @@ namespace Hearth.Client
         /// <summary>Captures: the storage window's item-by-item list open.</summary>
         void ShowStorageItems() { _storageItems = true; RenderWindow(); }
 
-        /// <summary>The kinds of things, as the storage's filter groups them.</summary>
-        static readonly string[] StorageKinds = { "Comida", "Madeira", "Pedra e minério", "Ferramentas e armas", "Móveis e objetos", "Outros" };
-
-        static int KindOf(Item item)
-        {
-            if (ItemCatalog.IsFurniture(item)) return 4;
-            if (ItemCatalog.IsFood(item) || item == Item.Grain || item == Item.Flour) return 0;
-            switch (item)
-            {
-                case Item.Log: case Item.Sapling:
-                    return 1;
-                case Item.Stone: case Item.StoneBrick: case Item.DarkStone: case Item.Sandstone: case Item.Clay: case Item.ClayBrick:
-                case Item.Coal: case Item.CopperOre: case Item.IronOre: case Item.GoldOre: case Item.TinOre: case Item.SilverOre:
-                case Item.IronBar: case Item.CopperBar: case Item.BronzeBar:
-                    return 2;
-                case Item.Axe: case Item.Pickaxe: case Item.Hoe: case Item.Saw: case Item.Ladle: case Item.IronPickaxe: case Item.IronAxe:
-                case Item.WoodenSword: case Item.Sword: case Item.Hammer: case Item.Chisel: case Item.FishingRod: case Item.Crook: case Item.Snare: case Item.Bow:
-                case Item.Shield: case Item.Helmet: case Item.Vest: case Item.Spindle: case Item.Smoker: case Item.Bandage:
-                case Item.Lute: case Item.Sling: case Item.MilitiaSpear: case Item.TanningKnife: case Item.Crossbow: case Item.EngineerSquare:
-                    return 3;
-                case Item.Bed: case Item.Table: case Item.Chair: case Item.Chest: case Item.Crate: case Item.Wheelbarrow: case Item.Vase:
-                case Item.Pot: case Item.Trophy: case Item.Candle: case Item.Lantern: case Item.Compass: case Item.Chain:
-                    return 4;
-                default:
-                    return 5;
-            }
-        }
-
         static IEnumerable<Item> AllItems()
         {
             foreach (Item item in System.Enum.GetValues(typeof(Item)))
@@ -158,6 +130,7 @@ namespace Hearth.Client
                     count.style.bottom = 1;
                     tile.Add(count);
                     tile.tooltip = $"{ItemCatalog.Name(s.Item)} · {s.Count}" + (ItemCatalog.IsFood(s.Item) && s.Spoil > 0.6f ? " · quase estragando" : "")
+                        + (ToolNote(s.Item).Length > 0 ? "\n" + Capital(ToolNote(s.Item)) : "")
                         + PiecesNote(em, Settlements.Of(em, sp.Min), s.Item); // Ofícios: qualidade e autor das peças do lugar
                     if (ItemCatalog.IsFood(s.Item) && s.Spoil > 0.6f) Cozy.Border(tile, Cozy.Terracotta, 2f, 0f);
                 }
@@ -190,13 +163,12 @@ namespace Hearth.Client
             tLabel.style.width = 110;
             takes.Add(tLabel);
             takes.Add(Cozy.Button("Tudo", () => SetStorage(pile, (ref Stockpile s2) => { s2.Allowed = 0; s2.Allowed2 = 0; s2.Allowed3 = 0; s2.Allowed4 = 0; }), sp.TakesAll ? Cozy.Honey : Cozy.CreamDark, 12f));
-            for (int k = 0; k < StorageKinds.Length; k++)
+            foreach (ItemKind group in ItemKinds.All)
             {
-                int group = k;
                 int all = 0, on = 0;
-                foreach (Item item in AllItems()) if (KindOf(item) == group) { all++; if (sp.Accepts(item)) on++; }
+                foreach (Item item in AllItems()) if (ItemKinds.Of(item) == group) { all++; if (sp.Accepts(item)) on++; }
                 Color fill = on == all ? Cozy.Honey : on > 0 ? Cozy.MadeiraClara : Cozy.CreamDark;
-                Button b = Cozy.Button(StorageKinds[k], () => ToggleKind(pile, group), fill, 12f);
+                Button b = Cozy.Button(ItemKinds.Name(group), () => ToggleKind(pile, group), fill, 12f);
                 b.tooltip = on == all ? "Tudo aceito" : on > 0 ? "Alguns itens aceitos" : "Nenhum item aceito";
                 takes.Add(b);
             }
@@ -273,14 +245,14 @@ namespace Hearth.Client
             s.Allowed4 = c4;
         }
 
-        void ToggleKind(Entity pile, int group)
+        void ToggleKind(Entity pile, ItemKind group)
         {
             SetStorage(pile, (ref Stockpile s) =>
             {
                 Stockpile before = s;
                 bool allOn = true;
-                foreach (Item item in AllItems()) if (KindOf(item) == group && !before.Accepts(item)) allOn = false;
-                SetAccepts(ref s, item => KindOf(item) == group ? !allOn : before.Accepts(item));
+                foreach (Item item in AllItems()) if (ItemKinds.Of(item) == group && !before.Accepts(item)) allOn = false;
+                SetAccepts(ref s, item => ItemKinds.Of(item) == group ? !allOn : before.Accepts(item));
             });
         }
 

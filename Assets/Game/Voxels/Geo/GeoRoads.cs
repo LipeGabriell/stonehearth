@@ -11,6 +11,21 @@ namespace Hearth.Voxels.Geo
         public float2 At;
         /// <summary>1: estrada (larga, de um em um bloco, com vau nos rios); 0: trilha, só se a pé não se chega.</summary>
         public byte Road;
+        /// <summary>A altura dos pés de quem chega; e a quantas colunas, e com que diferença de altura, já se chegou. Um paredão
+        /// ao lado do destino não é chegar.</summary>
+        public int Feet, Wide, Tall;
+
+        public bool Reached(int side, NativeArray<short> ground, NativeArray<byte> seen)
+        {
+            for (int z = -Wide; z <= Wide; z++)
+            for (int x = -Wide; x <= Wide; x++)
+            {
+                int2 p = math.clamp((int2)At + new int2(x, z), 0, side - 1);
+                int i = p.x + p.y * side;
+                if (seen[i] != 0 && math.abs(ground[i] + 1 - Feet) <= Tall) return true;
+            }
+            return false;
+        }
     }
 
     /// <summary>
@@ -86,23 +101,14 @@ namespace Hearth.Voxels.Geo
             for (int t = 0; t < Targets.Length; t++)
             {
                 GeoTarget target = Targets[t];
-                if (target.Road == 0 && Near(target.At)) continue;
+                if (target.Road == 0 && target.Reached(Side, Ground, Seen)) continue;
                 int end = Closest(target.At, n, cost);
                 if (end < 0) continue;
                 path.Clear();
                 if (target.Road == 0) path.Add(target.At);
                 for (int i = end; i >= 0; i = from[i]) path.Add((new float2(i % n, i / n) + 0.5f) * Cell);
-                Lay(path, target.Road != 0);
+                Lay(path, target.Road != 0, target.Feet - 1);
             }
-        }
-
-        /// <summary>O destino, ou uma coluna a poucos passos dele, já se alcança.</summary>
-        bool Near(float2 at)
-        {
-            for (int z = -3; z <= 3; z++)
-            for (int x = -3; x <= 3; x++)
-                if (Seen[Index((int2)at + new int2(x, z))] != 0) return true;
-            return false;
         }
 
         int At(float2 p, int n) { int2 c = math.clamp((int2)(p / Cell), 2, n - 3); return c.x + c.y * n; }
@@ -132,7 +138,7 @@ namespace Hearth.Voxels.Geo
         }
 
         /// <summary>Abre um caminho nos blocos.</summary>
-        void Lay(NativeList<float2> raw, bool road)
+        void Lay(NativeList<float2> raw, bool road, int goal)
         {
             // Alisado, e um ponto a cada bloco.
             var line = new NativeList<float2>(raw.Length * Cell * 2, Allocator.Temp);
@@ -168,6 +174,8 @@ namespace Hearth.Voxels.Geo
             for (int s = m - 2; s >= 0; s--) { low[s] = math.min(low[s], low[s + 1] + Slope); high[s] = math.max(high[s], high[s + 1] - Slope); }
             // Na água o nível é o dela: a rampa começa na margem.
             for (int s = 0; s < m; s++) level[s] = math.lerp(low[s], high[s], 0.35f);
+            // A trilha acaba na altura do destino.
+            if (!road) for (int s = 0; s < m; s++) level[s] = math.clamp(level[s], goal - Slope * s, goal + Slope * s);
 
             // De cada coluna, o ponto mais perto do caminho.
             float half = road ? RoadHalf : TrailHalf;

@@ -31,6 +31,9 @@ namespace Hearth.Village
             _ => false,
         };
 
+        /// <summary>A peça que está lá: a porta e o portão de madeira ancestral (H4-5) não queimam.</summary>
+        public static bool Wooden(in MechanicalPart p) => Wooden(p.Kind) && !PartStyles.IsAncient(p.Kind, p.OpeningStyle);
+
         /// <summary>
         /// O ponto único onde a madeira queimada some do mundo (bloco ou peça): o que é árvore, o que
         /// era da vila. A floresta ancestral (H4-5) liga aqui o −20 de Favor por dia quando o que
@@ -88,7 +91,7 @@ namespace Hearth.Village
                 MechanicalPart p = parts[i];
                 bool near = false;
                 for (int k = 0; k < centres.Length; k++) near |= math.cmax(math.abs(p.Anchor.xz - centres[k].xz)) <= radius + PartReach;
-                if (!near || !Wooden(p.Kind)) continue;
+                if (!near || !Wooden(p)) continue;
                 cells.Clear();
                 PartCatalog.Footprint(p.Kind, p.Anchor, p.Orientation, cells);
                 bool hit = false;
@@ -196,7 +199,7 @@ namespace Hearth.Village
 
     /// <summary>
     /// A lava na colônia: a madeira em peça que a lava toca arde 10 s e some (sem destroço); o que
-    /// está no chão numa célula de lava some (salvo pedra, minério, metal e obsidiana); o que
+    /// está no chão numa célula de lava some (salvo pedra, minério, metal, obsidiana e escama de dragão); o que
     /// queimou vai ao ponto único <see cref="Fire.Burned"/>. Barato sem lava: só olha a cada
     /// quarto de segundo.
     /// </summary>
@@ -257,10 +260,10 @@ namespace Hearth.Village
                 foreach (Entity e in parts)
                 {
                     MechanicalPart p = em.GetComponentData<MechanicalPart>(e);
-                    if (!Fire.Wooden(p.Kind) || em.HasComponent<BurningPart>(e)) continue;
+                    if (!Fire.Wooden(p) || em.HasComponent<BurningPart>(e)) continue;
                     if (Fire.NearLava(lava.Cells, p, _scratch)) em.AddComponentData(e, new BurningPart { Until = now + LavaRules.BurnSeconds });
                 }
-            // O que está no chão numa célula de lava some (pedra, minério, metal e obsidiana ficam).
+            // O que está no chão numa célula de lava some (pedra, minério, metal, obsidiana e escama de dragão ficam).
             if (!_ground.IsEmpty)
             {
                 using var ground = _ground.ToEntityArray(Allocator.Temp);
@@ -274,11 +277,13 @@ namespace Hearth.Village
             }
         }
 
-        /// <summary>O que não queima no chão: pedra, minério, metal e obsidiana.</summary>
+        /// <summary>O que não queima no chão: pedra, minério, metal e obsidiana, e a escama de dragão com a
+        /// armadura feita dela.</summary>
         public static bool Survives(Item item) =>
             item == Item.Stone || item == Item.DarkStone || item == Item.Sandstone || item == Item.StoneBrick || ItemCatalog.IsOre(item)
             || item == Item.IronBar || item == Item.CopperBar || item == Item.BronzeBar || item == Item.SilverBar || item == Item.GoldBar
-            || item == Item.Obsidian || item == Item.BlackIronOre || item == Item.BlackSteelBar || item == Item.IgneousCrystal || item == Item.IgneousCore;
+            || item == Item.Obsidian || item == Item.BlackIronOre || item == Item.BlackSteelBar || item == Item.IgneousCrystal || item == Item.IgneousCore
+            || item == Item.SkyIronOre || item == Item.SkyIronBar || item == Item.DragonScale || item == Item.ScaleArmor;
 
         /// <summary>A peça some, sem destroço; um contêiner perde o que guardava.</summary>
         public static void BurnPart(EntityManager em, Entity part, in MechanicalPart p)

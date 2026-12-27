@@ -34,8 +34,8 @@ namespace Hearth.Voxels.Geo
                 foreach (PlanPlace q in places)
                 {
                     if (q.IsTown) targets.Add(new GeoTarget { At = q.Centre, Road = 1 });
-                    else if (q.Kind == PlaceKind.Volcano) targets.Add(new GeoTarget { At = q.Shape.Toward(math.normalizesafe(w.Plan.Cradle - q.Centre), 1.05f) });
-                    else if (q.Kind != PlaceKind.Cradle) targets.Add(new GeoTarget { At = q.Centre });
+                    else if (q.Kind == PlaceKind.Volcano) targets.Add(OnGround(map.Blocks, q.Shape.Toward(math.normalizesafe(w.Plan.Cradle - q.Centre), 1.05f)));
+                    else if (q.Kind != PlaceKind.Cradle) targets.Add(OnGround(map.Blocks, q.Centre));
                 }
                 Open(w.Plan, map.Blocks, targets, seen, default);
             }
@@ -83,8 +83,7 @@ namespace Hearth.Voxels.Geo
         /// dragão, o coração e a palafita do pântano e o espírito da floresta, se a pé ainda não se chega.</summary>
         public static void Trails(ref WorldMap map)
         {
-            var targets = new List<GeoTarget>();
-            foreach (float2 at in Goals(map)) targets.Add(new GeoTarget { At = at });
+            List<GeoTarget> targets = Goals(map);
             // Uma trilha pode cortar outra: repete enquanto algum destino ficar sem caminho.
             for (int pass = 0; pass < TrailPasses && Unreached(map) > 0; pass++)
             {
@@ -96,40 +95,42 @@ namespace Hearth.Voxels.Geo
         const int TrailPasses = 4;
 
         /// <summary>Os pontos a que todo mundo tem de deixar chegar a pé.</summary>
-        public static List<float2> Goals(in WorldMap map)
+        public static List<GeoTarget> Goals(in WorldMap map)
         {
-            var goals = new List<float2>();
-            foreach (PlanPlace q in map.Plan) if (q.IsTown || q.Kind == PlaceKind.Desert) goals.Add(q.Centre);
+            var goals = new List<GeoTarget>();
+            foreach (PlanPlace q in map.Plan) if (q.IsTown || q.Kind == PlaceKind.Desert) goals.Add(OnGround(map.Blocks, q.Centre));
             if (map.Massif.Has)
             {
-                goals.Add((float2)map.Massif.DenMouth.xz + 0.5f);
-                goals.Add((float2)map.Massif.Table.xz + 0.5f);
+                goals.Add(new GeoTarget { At = (float2)DenFoot(map.Massif) + 0.5f, Feet = map.Massif.DenMouth.y, Wide = 1, Tall = 1 });
+                goals.Add(new GeoTarget { At = (float2)map.Massif.Table.xz + 0.5f, Feet = map.Massif.Table.y - 1, Wide = 2, Tall = 1 });
             }
             if (map.Volcano.Has && map.Volcano.Tunnels.Length > 0)
             {
                 VolcanoTunnel nest = map.Volcano.Tunnels[0];
-                goals.Add(nest.A.xz + math.normalizesafe(nest.A.xz - nest.B.xz) * (nest.Radius + 1f));
+                goals.Add(OnGround(map.Blocks, nest.A.xz + math.normalizesafe(nest.A.xz - nest.B.xz) * (nest.Radius + 1f)));
             }
             if (map.Swamp.Exists)
             {
-                goals.Add(map.Swamp.HeartCentre + new float2(0f, -4f));
-                goals.Add((float2)Swamp.HutDoor(map.Swamp).xz + 0.5f);
+                goals.Add(OnGround(map.Blocks, map.Swamp.HeartCentre + new float2(0f, -4f)));
+                goals.Add(OnGround(map.Blocks, (float2)Swamp.HutDoor(map.Swamp).xz + 0.5f));
             }
-            if (map.Forest.Exists) goals.Add((float2)map.Forest.Spirit.xz + 0.5f);
+            if (map.Forest.Exists) goals.Add(OnGround(map.Blocks, (float2)map.Forest.Spirit.xz + 0.5f));
             return goals;
         }
+
+        /// <summary>Um destino no chão, ou na água rasa em volta dele: chega-se a duas colunas, sem degrau maior que o passo.</summary>
+        static GeoTarget OnGround(in GeoBlocks blocks, float2 at) =>
+            new GeoTarget { At = at, Feet = blocks.Ground[blocks.Index((int2)at)] + 1, Wide = 2, Tall = ReachJob.CharacterScaleClimb };
+
+        /// <summary>A coluna de onde se entra na toca, na frente da boca.</summary>
+        public static int2 DenFoot(in MassifSite s) => s.DenMouth.xz + (int2)math.sign((float2)(s.DenMouth.xz - s.Den.xz));
 
         /// <summary>Os destinos (Goals) a que não se chega a pé.</summary>
         public static int Unreached(in WorldMap map)
         {
             int lost = 0;
             using NativeArray<byte> seen = Walk(map.Blocks, map.GeoPlan.Cradle);
-            foreach (float2 at in Goals(map))
-            {
-                bool near = false;
-                for (int k = 0; k < 169 && !near; k++) near = seen[map.Blocks.Index((int2)at + new int2(k % 13 - 6, k / 13 - 6))] != 0;
-                if (!near) lost++;
-            }
+            foreach (GeoTarget goal in Goals(map)) if (!goal.Reached(map.Blocks.Side, map.Blocks.Ground, seen)) lost++;
             return lost;
         }
 

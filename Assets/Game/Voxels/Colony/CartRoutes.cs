@@ -32,10 +32,6 @@ namespace Hearth.Village
         public int CartStepMs;
         /// <summary>De carroça, sem abrir degrau (as caravanas vizinhas não abrem caminho).</summary>
         [MarshalAs(UnmanagedType.U1)] public bool Shut;
-        /// <summary>With Walk: an orc band's way (H1-1, PROVISIONAL), up and down walls of any
-        /// height where a step will not do, each block climbed costing CampRules.ClimbWalkPerBlock
-        /// blocks of walking.</summary>
-        [MarshalAs(UnmanagedType.U1)] public bool Climb;
         /// <summary>On foot, and a wall too high to climb may be crossed by a new ladder (the
         /// group builds it, BASE-2): each new ladder block weighs as TravelRules.LadderBlockWeight
         /// steps, within MostSteps. Ladders already standing are always walked.</summary>
@@ -134,19 +130,19 @@ namespace Hearth.Village
 
         /// <summary>A step on foot between neighbouring cells: up or down at most MaxClimb, with
         /// headroom over the lower one for the climb.</summary>
-        public bool FootStep(int3 from, int3 to, bool climb = false)
+        public bool FootStep(int3 from, int3 to)
         {
             int3 low = from.y < to.y ? from : to;
             TerrainColumn column = TerrainGenerator.Column(low.x, low.z, TerrainContext.For(Config.Seed, Map));
-            return FootStep(from, to, climb, column, column);
+            return FootStep(from, to, column, column);
         }
 
         /// <summary>The same, with the two cells' generated columns at hand (the search keeps them:
         /// working a column out again for every step was most of a long search's time).</summary>
-        public bool FootStep(int3 from, int3 to, bool climb, in TerrainColumn fromColumn, in TerrainColumn toColumn)
+        public bool FootStep(int3 from, int3 to, in TerrainColumn fromColumn, in TerrainColumn toColumn)
         {
             int h = math.abs(from.y - to.y);
-            if (math.csum(math.abs(from.xz - to.xz)) != 1 || (h > CharacterScale.MaxClimb && !climb)) return false;
+            if (math.csum(math.abs(from.xz - to.xz)) != 1 || h > CharacterScale.MaxClimb) return false;
             int3 low = from.y < to.y ? from : to;
             TerrainColumn column = from.y < to.y ? fromColumn : toColumn;
             for (int k = 0; k < h; k++)
@@ -291,6 +287,18 @@ namespace Hearth.Village
         public float CartSeconds(int3 from, int3 to, int kind) =>
             CartSeconds(from, to, kind, TerrainGenerator.Column(to.x, to.z, TerrainContext.For(Config.Seed, Map)));
 
+        /// <summary>A água gerada ou guardada numa célula (a das áreas carregadas, só com Loaded).</summary>
+        public byte WaterAmount(int3 at, in TerrainColumn column)
+        {
+            var key = Key(at);
+            if (Loaded.TryGetValue(key.Subchunk, out Entity e) && Water.HasBuffer(e))
+            {
+                DynamicBuffer<WaterCell> water = Water[e];
+                return key.LocalIndex < water.Length ? water[key.LocalIndex].Amount : (byte)0;
+            }
+            return WaterKept.TryGetValue(key, out byte amount) ? amount : (byte)TerrainGenerator.WaterAt(at.y, column);
+        }
+
         bool Clear(int3 at, in TerrainColumn column)
         {
             if (Solid(at, column)) return false;
@@ -304,7 +312,7 @@ namespace Hearth.Village
             return TerrainGenerator.WaterAt(at.y, column) == 0;
         }
 
-        bool Solid(int3 at, in TerrainColumn column)
+        public bool Solid(int3 at, in TerrainColumn column)
         {
             var key = Key(at);
             ushort block;
@@ -455,13 +463,8 @@ namespace Hearth.Village
                     else if (req.Walk)
                     {
                         next.y = Surface.FootHeight(next.xz, current.At.y, column);
-                        // Climbing (orcs, H1-1): no step up or down will do, so up or down the face to the column's top.
-                        if (next.y == CartSurface.Blocked && req.Climb) next.y = Surface.FootHeight(next.xz, CartSurface.Blocked, column);
-                        if (req.Climb)
-                        {
-                            if (next.y == CartSurface.Blocked || !Surface.FootStep(current.At, next, true, here, column)) continue;
-                        }
-                        else if (next.y == CartSurface.Blocked || !Surface.FootStep(current.At, next, false, here, column))
+                        // Ninguém escala paredão (F-001, 22/12: os orcs também sobem só MaxClimb).
+                        if (next.y == CartSurface.Blocked || !Surface.FootStep(current.At, next, here, column))
                         {
                             // Too high to climb (on foot, BASE-2): a ladder standing there, or (when allowed) one to build.
                             next.y = Surface.LadderHeight(next.xz, current.At.y, column);
@@ -479,8 +482,6 @@ namespace Hearth.Village
                     }
                     int climb = math.abs(next.y - current.At.y);
                     int cost = req.Cart ? current.Cost + cartCost : current.Cost + 10 + (req.Walk ? 3 * climb : climb > 1 ? 15 + 6 * climb : 3 * climb);
-                    int up = next.y - current.At.y;
-                    if (req.Climb && up > CharacterScale.MaxClimb) cost += (int)(10 * CampRules.ClimbWalkPerBlock) * up;
                     if (newLadder > 0) cost += newLadder * 10 * TravelRules.LadderBlockWeight;
                     if (nodes.TryGetValue(next, out Node prior) && prior.Cost <= cost) continue;
                     nodes[next] = new Node { Previous = current.At, Cost = cost, Steps = nodes[current.At].Steps + 1 };

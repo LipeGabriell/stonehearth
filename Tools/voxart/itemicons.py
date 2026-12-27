@@ -163,8 +163,11 @@ def main():
     names = item_names()
     tmp = os.path.join(OUT, "_render")
     for name in names:
-        path = icons.wiki_icons(tmp, [name], [], size=SIZE * 4)[0]
         dest = os.path.join(OUT, name.lower() + ".png")
+        # An icon of another size is an approved drawing (Modelos-Astra/sprites): never redrawn.
+        if os.path.exists(dest) and Image.open(dest).size != (SIZE, SIZE):
+            continue
+        path = icons.wiki_icons(tmp, [name], [], size=SIZE * 4)[0]
         fill(Image.open(path).convert("RGBA")).save(dest)
         os.remove(path)
         meta = dest + ".meta"

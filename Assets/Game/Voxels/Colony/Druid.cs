@@ -128,7 +128,7 @@ namespace Hearth.Village
         {
             DruidForm.Wolf => ForestRules.WolfAttack,
             DruidForm.Bear => ForestRules.BearAttack,
-            _ => Combat.Attack(p, better),
+            _ => Combat.Armed(em, v, p, better),
         };
 
         public static float DefenseOf(EntityManager em, Entity v, Profession p, in Equipment gear) =>
@@ -416,12 +416,65 @@ namespace Hearth.Village
         public static void Make(EntityManager em, Entity v)
         {
             Villager who = em.GetComponentData<Villager>(v);
+            // A ferramenta do ofício que ele deixa fica para outro.
+            Belongings.LeaveTrade(em, v, ref who);
             who.Profession = Profession.Druid;
             who.Experience = 0;
             em.SetComponentData(v, who);
+            if (em.HasComponent<VillagerBody>(v)) Pieces.Shed(em, v);
             var d = new Druid { Vigor = ForestRules.VigorStart };
             if (em.HasComponent<Druid>(v)) em.SetComponentData(v, d);
             else em.AddComponentData(v, d);
+        }
+
+        // ------------------------------------------------------------------ o cajado de quem morreu
+
+        public const byte FromTree = 1, FromStock = 2;
+
+        /// <summary>Há um cajado à espera do próximo Druida: na árvore-mãe ou no estoque (não pede toras).</summary>
+        public static bool StaffWaits(EntityManager em) =>
+            AncientForests.Of(em).StaffsKept > 0 || Colony.Stock(em).Get(Hearth.Voxels.Construction.Item.DruidStaff) > 0;
+
+        /// <summary>Um cajado caiu no chão: a floresta o chama de volta em 3 dias (StaffHome).</summary>
+        public static void StaffFell(EntityManager em)
+        {
+            Entity colony = Colony.Ensure(em);
+            if (!em.HasComponent<ForestState>(colony)) return;
+            ForestState s = em.GetComponentData<ForestState>(colony);
+            s.StaffFellAt = em.GetComponentData<WorldTime>(colony).Seconds;
+            em.SetComponentData(colony, s);
+        }
+
+        public static void KeepStaff(EntityManager em)
+        {
+            Entity colony = Colony.Ensure(em);
+            if (!em.HasComponent<ForestState>(colony)) return;
+            ForestState s = em.GetComponentData<ForestState>(colony);
+            s.StaffsKept++;
+            em.SetComponentData(colony, s);
+        }
+
+        /// <summary>O cajado que ninguém pegou em 3 dias volta para a árvore-mãe. Recolhido, não há o que buscar.</summary>
+        public static void StaffHome(EntityManager em, double now)
+        {
+            Entity colony = Colony.Ensure(em);
+            ForestState s = em.GetComponentData<ForestState>(colony);
+            if (s.StaffFellAt <= 0 || now - s.StaffFellAt < ForestRules.StaffDays * WorldTime.DayLength) return;
+            using var q = em.CreateEntityQuery(typeof(GroundItem));
+            using var all = q.ToEntityArray(Allocator.Temp);
+            int back = 0;
+            foreach (Entity e in all)
+            {
+                GroundItem g = em.GetComponentData<GroundItem>(e);
+                if (g.Item != Hearth.Voxels.Construction.Item.DruidStaff) continue;
+                if (g.ReservedBy != Entity.Null && em.Exists(g.ReservedBy)) return; // alguém já vai buscá-lo
+                back += g.Count;
+                em.DestroyEntity(e);
+            }
+            s.StaffFellAt = 0;
+            s.StaffsKept = (byte)math.min(255, s.StaffsKept + back);
+            em.SetComponentData(colony, s);
+            if (back > 0) ColonyLog.Post(em, "O cajado do Druida voltou para a árvore-mãe, à espera do próximo.", MessageKind.Work);
         }
 
         /// <summary>Quantos druidas vivos (na floresta, um só).</summary>

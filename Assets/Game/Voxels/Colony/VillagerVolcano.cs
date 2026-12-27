@@ -10,7 +10,13 @@ namespace Hearth.Village
     public struct StealOrder : IComponentData { }
 
     /// <summary>H4-6: a ordem de amarrar um animal de rebanho no poste de oferenda.</summary>
-    public struct TieOrder : IComponentData { public Entity Post; }
+    public struct TieOrder : IComponentData
+    {
+        public Entity Post;
+        /// <summary>O animal que ele já puxa pela corda (Null: ainda vai buscar). A ordem fica até amarrar,
+        /// e sobrevive a uma parada para comer, a uma queda e ao save.</summary>
+        public Entity Animal;
+    }
 
     /// <summary>H4-6: a ordem do rito (o aldeão escolhido, o altar).</summary>
     public struct RiteOrder : IComponentData { public Entity Altar; }
@@ -62,14 +68,20 @@ namespace Hearth.Village
             if (em.HasComponent<TieOrder>(v))
             {
                 Entity post = em.GetComponentData<TieOrder>(v).Post;
-                em.RemoveComponent<TieOrder>(v);
-                if (!em.Exists(post)) return false;
-                Begin(v, new VillagerTask { Kind = TaskKind.TieOffering, Entity = post, Target = em.GetComponentData<MechanicalPart>(post).Anchor }, "levando um animal ao poste de oferenda");
+                if (!Dragon.CanTie(em, post, out string no)) { EndTie(v, no); return false; }
+                Begin(v, new VillagerTask { Kind = TaskKind.TieOffering, Entity = post, Target = em.GetComponentData<MechanicalPart>(post).Anchor }, "buscando um animal no cercado");
                 return true;
             }
             if (em.HasComponent<RiteOrder>(v))
             {
                 Entity altar = em.GetComponentData<RiteOrder>(v).Altar;
+                // Antes de ir, veste o traje de salamandra que houver no estoque (sem ele o rito falha).
+                if (!Heat.Suited(em, v) && Available(v, Item.SalamanderSuit, 1))
+                {
+                    if (CoolingDown(v, TaskKind.Equip)) return false;
+                    Begin(v, new VillagerTask { Kind = TaskKind.Equip, Item = Item.SalamanderSuit, Count = 1 }, "vestindo o traje de salamandra");
+                    return true;
+                }
                 em.RemoveComponent<RiteOrder>(v);
                 if (!em.Exists(altar)) return false;
                 Begin(v, new VillagerTask { Kind = TaskKind.Rite, Entity = altar, Target = em.GetComponentData<MechanicalPart>(altar).Anchor }, "indo ao altar ígneo");
@@ -104,21 +116,61 @@ namespace Hearth.Village
             Begin(v, new VillagerTask { Kind = TaskKind.Haul, Step = 2 }, "guardando " + ItemCatalog.Name(item).ToLowerInvariant());
         }
 
-        /// <summary>Leva o animal do cercado mais perto ao poste e o amarra lá.</summary>
+        /// <summary>A ordem da oferenda acabou sem amarrar: o animal volta sozinho ao cercado (Pens.Wander).</summary>
+        void EndTie(Entity v, string why)
+        {
+            if (EntityManager.HasComponent<TieOrder>(v)) EntityManager.RemoveComponent<TieOrder>(v);
+            ColonyLog.Post(EntityManager, "Oferenda não amarrada: " + why + ".", MessageKind.Work, null, v);
+        }
+
+        /// <summary>Vai ao cercado, põe a corda no animal mais perto do poste, anda com ele ao lado até lá e o
+        /// amarra. Interrompido, retoma de onde parou (a ordem guarda o animal).</summary>
         void DoTieOffering(Entity v, VillagerTask task)
         {
             EntityManager em = EntityManager;
-            if (!em.Exists(task.Entity)) { Finish(v); return; }
+            if (!em.HasComponent<TieOrder>(v)) { Finish(v); return; }
+            TieOrder order = em.GetComponentData<TieOrder>(v);
+            if (!Dragon.CanTie(em, order.Post, out string no)) { EndTie(v, no); Finish(v); return; }
+            bool led = em.Exists(order.Animal) && em.GetComponentData<Animal>(order.Animal).Offered && em.GetComponentData<Animal>(order.Animal).Yoke == v;
+            if (!led && task.Step >= 3) { Next(v, ref task, 0); return; }
             if (task.Step <= 1)
             {
-                if (!WalkToStation(v, task.Entity, task.Target)) { Fail(v, task.Target, "sem caminho até o poste"); return; }
-                Next(v, ref task, 2, 4f);
-                SetStatus(v, "amarrando o animal no poste");
+                if (led) { Next(v, ref task, 3); return; }
+                Entity animal = Dragon.NearestOffering(em, order.Post);
+                if (animal == Entity.Null) { EndTie(v, "não há animal de rebanho"); Finish(v); return; }
+                Pen p = em.GetComponentData<Pen>(em.GetComponentData<Animal>(animal).Pen);
+                if (!Nav.TryStandNear(ref _w, p.Min.xz - 1, p.Min.y, 3, out int3 spot) || !StartWalk(v, spot))
+                { EndTie(v, "sem caminho até o cercado"); Fail(v, p.Min, "sem caminho até o cercado"); return; }
+                order.Animal = animal;
+                em.SetComponentData(v, order);
+                Next(v, ref task, 2, 2f);
+                SetStatus(v, "buscando um animal no cercado");
                 return;
             }
+            if (task.Step == 2)
+            {
+                if (!Work(v, ref task, em.Exists(order.Animal) ? (int3)math.floor(em.GetComponentData<Animal>(order.Animal).Position) : task.Target)) return;
+                if (!em.Exists(order.Animal) || em.GetComponentData<Animal>(order.Animal).Yoke != Entity.Null) { Next(v, ref task, 0); return; }
+                Animal a = em.GetComponentData<Animal>(order.Animal);
+                a.Yoke = v;
+                a.Offered = true;
+                em.SetComponentData(order.Animal, a);
+                Next(v, ref task, 3);
+                return;
+            }
+            if (task.Step == 3)
+            {
+                if (!WalkToStation(v, order.Post, task.Target)) { EndTie(v, "sem caminho até o poste"); Fail(v, task.Target, "sem caminho até o poste"); return; }
+                Next(v, ref task, 4, 4f);
+                SetStatus(v, "levando um animal ao poste de oferenda");
+                return;
+            }
+            // No poste: espera o animal chegar e o amarra.
+            if (math.distance(em.GetComponentData<Animal>(order.Animal).Position, em.GetComponentData<VillagerBody>(v).Position) > 2.5f) return;
+            SetStatus(v, "amarrando o animal no poste");
             if (!Work(v, ref task, task.Target)) return;
-            if (!Dragon.TieOffering(em, task.Entity, out string why))
-                ColonyLog.Post(em, "Oferenda não amarrada: " + why + ".", MessageKind.Work, task.Target, v);
+            if (Dragon.TieOffering(em, order.Post, order.Animal, out string why)) em.RemoveComponent<TieOrder>(v);
+            else EndTie(v, why);
             Finish(v);
         }
 

@@ -155,6 +155,46 @@ namespace Hearth.Voxels.Tests
             Assert.AreEqual(to.y, hall.Em.GetComponentData<Cart>(cart).Cell.y);
         }
 
+        /// <summary>Cenas, defeito 2: a mesma falta de rampa avisa uma vez só (com o que fazer), por mais que se tente;
+        /// feita a rampa, a marca sai sozinha e o diário diz que o caminho abriu.</summary>
+        [Test]
+        public void TheSameMissingRamp_IsToldOnce_AndTheMarkGoesWhenTheWayOpens()
+        {
+            using var hall = new CartHall("CartTests.Told");
+            hall.Fill(new int3(40, CartHall.Floor, CartHall.MinZ), new int3(CartHall.MaxX, CartHall.Floor + 3, CartHall.MaxZ), BlockIds.Stone);
+            int3 from = At(20), to = At(56, 4);
+            Entity cart = Hearth.Village.Carts.Make(hall.Em, from);
+            Entity driver = hall.Villager(from, 63);
+            int Said(string part)
+            {
+                int n = 0;
+                foreach (ColonyMessage m in hall.Em.GetBuffer<ColonyMessage>(Colony.Ensure(hall.Em))) if (m.Text.ToString().Contains(part)) n++;
+                return n;
+            }
+            int Marks()
+            {
+                using var q = hall.Em.CreateEntityQuery(typeof(CartBarrier));
+                return q.CalculateEntityCount();
+            }
+            for (int i = 0; i < 4; i++)
+            {
+                Assert.IsFalse(Hearth.Village.Carts.Go(hall.Em, cart, to, new List<Entity> { driver }, Entity.Null, TravelErrand.None, "a borda", out _, out string why));
+                Assert.AreEqual("falta rampa", why);
+                hall.Rest(driver);
+                hall.Tick(4);
+            }
+            Assert.AreEqual(1, Said("não partiu"), "one line, however often it tries");
+            Assert.AreEqual(1, Said("faça uma rampa ali"), "and what to do");
+            Assert.AreEqual(1, Marks());
+
+            var cells = new List<PlannedVoxel>();
+            Assert.IsTrue(hall.Travel.PlanRamp(At(40 - 4 * CartRules.RampRun - 1), At(44, 4), cells, out string no), no);
+            Apply(hall, cells);
+            for (int i = 0; i < 200 && Marks() > 0; i++) hall.Tick();
+            Assert.AreEqual(0, Marks(), "the mark goes by itself");
+            Assert.AreEqual(1, Said("está aberto"));
+        }
+
         /// <summary>Aceite 5 (e a recusa no cursor): um rio de 2 de fundo barra e marca "falta ponte"; a
         /// ponte com vão maior que 24 ou margens em níveis diferentes é recusada; feita a ponte, a carroça
         /// atravessa pelo tabuleiro.</summary>
@@ -263,6 +303,48 @@ namespace Hearth.Voxels.Tests
             }
         }
 
+
+        /// <summary>F8: uma obra fora da vila a que a carroça não chega. Nada sai do estoque nem vai ao chão, o diário
+        /// diz uma vez, e a frente parte quando o terreno muda.</summary>
+        [Test]
+        public void ARoadWorkTheCartCannotReach_TakesNothingFromTheStock_AndGoesWhenTheGroundChanges()
+        {
+            using var hall = new CartHall("CartTests.NoWay");
+            int3 low = new int3(36, CartHall.Floor - 2, CartHall.MinZ), high = new int3(39, CartHall.Floor - 1, CartHall.MaxZ);
+            hall.Fill(low, high, BlockIds.Air); // um fosso de lado a lado
+            StockpileOps.Deposit(hall.Em.GetBuffer<StockpileSlot>(hall.Pile), Item.Stone, 20);
+            StockpileOps.Deposit(hall.Em.GetBuffer<StockpileSlot>(hall.Pile), Item.Bread, 10);
+            Entity cart = Hearth.Village.Carts.Make(hall.Em, At(20));
+            var people = new[] { hall.Villager(At(21), 63), hall.Villager(At(22), 64) };
+            hall.Tick(2);
+            int stone = Colony.Stock(hall.Em).Get(Item.Stone);
+            var cells = new List<PlannedVoxel>();
+            for (int x = 50; x < 54; x++) cells.Add(new PlannedVoxel { Voxel = At(x, -1), Block = BlockIds.Road });
+            Assert.IsTrue(RoadWorks.Mark(hall.Em, RoadWorkKind.Road, At(50), At(53), cells, At(49), out Entity work, out string why), why);
+            int Ground()
+            {
+                int n = 0;
+                using var q = hall.Em.CreateEntityQuery(typeof(GroundItem));
+                using var all = q.ToComponentDataArray<GroundItem>(Allocator.Temp);
+                foreach (GroundItem g in all) n += g.Count;
+                return n;
+            }
+            int onGround = 0, told = 0;
+            for (int i = 0; i < 2400; i++) // vários minutos: a frente tentava a cada 30 s
+            {
+                foreach (Entity v in people) hall.Rest(v);
+                hall.Tick();
+                onGround = math.max(onGround, Ground());
+            }
+            foreach (ColonyMessage m in hall.Em.GetBuffer<ColonyMessage>(Colony.Ensure(hall.Em))) if (m.Kind != MessageKind.Info && m.Text.ToString().Contains("caminho") || m.Text.ToString().Contains("não partiu")) told++;
+            Assert.AreEqual(0, onGround, "nenhum material no chão");
+            Assert.AreEqual(stone, Colony.Stock(hall.Em).Get(Item.Stone), "a pedra ficou no estoque");
+            Assert.IsFalse(Hearth.Village.Carts.InUse(hall.Em, cart));
+            Assert.LessOrEqual(told, 1, "dito uma vez só");
+            hall.Fill(low, high, BlockIds.Stone);
+            for (int i = 0; i < 4800 && !hall.Em.GetComponentData<RoadWork>(work).Done; i++) { foreach (Entity v in people) hall.Rest(v); hall.Tick(); }
+            Assert.IsTrue(hall.Em.GetComponentData<RoadWork>(work).Done, "tapado o fosso, a frente vai e faz");
+        }
     }
 
     /// <summary>H2-2 na estrada de teste de BASE-2 (300 blocos a partir do estandarte) e no relevo natural em volta.</summary>

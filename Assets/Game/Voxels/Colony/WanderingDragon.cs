@@ -496,7 +496,7 @@ namespace Hearth.Village
                 float dist = math.distance(at, d.Position);
                 if (dist < nearestD) { nearestD = dist; nearest = v; }
                 if (!Combat.Fighter(em, v) || dist > Combat.Reach(who.Profession, who.IronSword) + 2f) continue;
-                float attack = Combat.AttackOf(em, v, who.Profession, who.IronSword) * Pieces.GearFactor(em, v, weapon: true) + Alchemy.AttackBonus(em, v, living: true);
+                float attack = Combat.AttackOf(em, v, who.Profession, who.IronSword) * Pieces.GearFactor(em, v, weapon: true) + Combat.ArrowBonus(em, v) + Alchemy.AttackBonus(em, v, living: true);
                 Hurt(em, ref d, Combat.Hit(attack, DragonRules.Defense) * dt, at, now);
                 if (d.Gone) return;
             }

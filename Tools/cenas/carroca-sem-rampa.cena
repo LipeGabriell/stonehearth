@@ -1,0 +1,26 @@
+# H2-2: a carroça que não passa num desnível: um aviso só, com para onde ela ia e o botão que leva ao
+# lugar com a ferramenta Rampa na mão; feita a estrada com rampas, o aviso sai sozinho e ela parte.
+mundo semente=12345
+vila aldeoes=8 comida=100
+hora h=8
+revelar
+enviar carroca vila=acampamento
+esperar ate=sem-rampa max=90s
+esperar 2s
+enviar carroca vila=acampamento
+esperar 20s
+capturar aviso.png
+clicar alerta-botao-carroca
+esperar 3s
+capturar lugar-da-rampa.png
+despejar parada.txt
+estrada vila=acampamento
+esperar ate=caminho-aberto max=150s
+esperar 1s
+capturar aviso-saiu.png
+enviar carroca vila=acampamento
+esperar 25s
+camera olhar=carroca distancia=30
+esperar 2s
+capturar partiu.png
+despejar estado.txt

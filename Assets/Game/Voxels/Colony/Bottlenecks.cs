@@ -99,6 +99,9 @@ namespace Hearth.Village
         readonly Dictionary<Entity, (int remaining, double since)> _sites = new Dictionary<Entity, (int, double)>();
         double _workedAt = double.NegativeInfinity;
 
+        /// <summary>Quando as linhas foram refeitas (segundos do mundo).</summary>
+        public double WorkedAt => double.IsNegativeInfinity(_workedAt) ? 0 : _workedAt;
+
         static double Hour => WorldTime.DayLength / 24.0;
 
         /// <summary>The lines not silenced.</summary>
@@ -237,6 +240,17 @@ namespace Hearth.Village
                         Spot = at, HasSpot = tasks.Length > 0, Key = "obra:" + site.Index + ":" + site.Version,
                     });
                 }
+            // As obras de caminho fora da vila a que a carroça não chega: esperam o terreno mudar.
+            foreach (Entity w in RoadWorks.All(em))
+            {
+                RoadWork rw = em.GetComponentData<RoadWork>(w);
+                if (rw.Done || !rw.NoWay) continue;
+                Lines.Add(new Bottleneck
+                {
+                    Kind = BottleneckKind.SiteStopped, Place = village, Title = "Obra parada: " + RoadWorks.Name(rw.Kind),
+                    Detail = "a carroça não tem caminho até lá", Spot = rw.Stand, HasSpot = true, Key = "obra-de-caminho:" + rw.Id,
+                });
+            }
             var goneSites = new List<Entity>();
             foreach (Entity e in _sites.Keys) if (!sitesSeen.Contains(e)) goneSites.Add(e);
             foreach (Entity e in goneSites) _sites.Remove(e);
@@ -249,7 +263,7 @@ namespace Hearth.Village
                 {
                     ProductionOrder o = em.GetComponentData<ProductionOrder>(e);
                     string why = o.Blocked.ToString();
-                    if (o.Finished || o.Paused || why.Length == 0 || why == "pausado") continue;
+                    if (o.Finished || o.Paused || why.Length == 0) continue;
                     if (Lasting("pedido:" + e.Index + ":" + e.Version + ":" + why, now, seen) < BottleneckRules.OrderHours * Hour) continue;
                     Entity place = o.Settlement != Entity.Null && people.ContainsKey(o.Settlement) ? o.Settlement : village;
                     if (!orders.TryGetValue(place, out var reasons)) orders[place] = reasons = new Dictionary<string, int>();
@@ -417,7 +431,7 @@ namespace Hearth.Village
                     foreach (Entity e in parts)
                     {
                         MechanicalPart p = em.GetComponentData<MechanicalPart>(e);
-                        if (!Fire.Wooden(p.Kind)) continue;
+                        if (!Fire.Wooden(p)) continue;
                         int d = LavaDistance(lava.Cells, p.Anchor, LavaRules.HouseFireReach);
                         if (d == int.MaxValue) continue;
                         Lines.Add(new Bottleneck

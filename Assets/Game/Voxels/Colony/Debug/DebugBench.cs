@@ -111,6 +111,7 @@ namespace Hearth.Village
             BenchTime.Register();
             BenchVillage.Register();
             BenchCreatures.Register();
+            Hearth.Fighting.CombatBench.Register();
             BenchWorldCommands.Register();
             BenchSystems.Register();
             BenchRead.Register();
@@ -257,7 +258,7 @@ namespace Hearth.Village
         // --------------------------------------------------------------- condições de espera (roteiros)
 
         /// <summary>Uma condição para "esperar ate=…": combate, orcs, sem-orcs, noite, dia, evento,
-        /// evento-depois, dragao-voando, nevasca, seca, chuva, caido. Desconhecida: lança BenchError.</summary>
+        /// evento-depois, dragao-voando, nevasca, seca, chuva, caido, cacada-persegue, cacada-come, sem-cacada, fera-e-orc. Desconhecida: lança BenchError.</summary>
         public static bool Condition(EntityManager em, string name)
         {
             string n = Normalize(name);
@@ -266,9 +267,23 @@ namespace Hearth.Village
             switch (n)
             {
                 case "combate": return Count<Raider>(em) > 0 && (Defense.RaidersAround(em) || Count<KnockedOut>(em) > 0 || AnyRaiderNear(em, 50f));
+                case "assalto": return CampAssaults.Has(em, out _, out CampAssault assault) && assault.Phase == AssaultPhase.Fighting;
+                case "sem-rampa": return Count<CartBarrier>(em) > 0;
+                case "caminho-aberto": return Count<CartBarrier>(em) == 0;
+                case "encontro": return Count<TravelMeeting>(em) > 0;
                 case "orcs": return Count<Raider>(em) > 0;
                 case "sem-orcs": return Count<Raider>(em) == 0 || !AnyRaiderNear(em, 80f);
                 case "caido": return Count<KnockedOut>(em) > 0;
+                case "cacada-persegue": return Hunting(em, HuntPhase.Chase);
+                case "cacada-come": return Hunting(em, HuntPhase.Eat);
+                case "sem-cacada": return (em.World.GetExistingSystemManaged<WildFaunaSystem>()?.HuntCount ?? 0) == 0;
+                case "fera-e-orc":
+                    {
+                        WildFaunaSystem fauna = em.World.GetExistingSystemManaged<WildFaunaSystem>();
+                        if (fauna == null) return false;
+                        foreach (Entity r in BenchCall.All<Raider>(em)) if (fauna.HoldsRaider(r, out _, out _)) return true;
+                        return false;
+                    }
                 case "acampamento": return OrcCamps.Has(em, out _, out OrcCamp camp) && camp.Built;
                 case "meteoros":
                     {
@@ -287,6 +302,8 @@ namespace Hearth.Village
                 default: throw new BenchError($"Condição desconhecida: {name}");
             }
         }
+
+        static bool Hunting(EntityManager em, HuntPhase phase) => em.World.GetExistingSystemManaged<WildFaunaSystem>()?.AnyHuntIn(phase) == true;
 
         public static int Count<T>(EntityManager em) where T : unmanaged, IComponentData
         {

@@ -28,7 +28,9 @@ namespace Hearth.Client
         /// <summary>Four days in icons, as on the chosen mockup (Tempo C).</summary>
         readonly WeatherKind[] _forecastDays = new WeatherKind[4];
         readonly float[] _forecastDryness = new float[3];
-        float _forecastTimer;
+        /// <summary>A próxima conta da previsão (relógio de parede: o HUD só é refeito de vez em quando, e
+        /// descontar o tempo de um quadro por vez levava uns 10 s para fazer 1).</summary>
+        float _forecastAt;
         VisualElement _submenu, _unitFrame, _bulletins, _immigrant, _pause;
         readonly List<Button> _speedButtons = new List<Button>();
         readonly Dictionary<string, Button> _barButtons = new Dictionary<string, Button>();
@@ -39,11 +41,6 @@ namespace Hearth.Client
         ScrollView _windowBody;
         string _windowKind = "", _windowTab = "";
 
-        // Workshop window.
-        int _orderRecipe;
-        OrderMode _orderMode = OrderMode.Once;
-        int _orderAmount = 1;
-
         Entity _followed = Entity.Null;
 
         struct Bulletin
@@ -52,14 +49,18 @@ namespace Hearth.Client
             public float Until;
         }
         readonly List<Bulletin> _bulletinCards = new List<Bulletin>();
-        int _lastMessageCount = -1;
+        /// <summary>Quantas linhas do diário já viraram cartão (ColonyLog.Posted; -1: ainda não se sabe).</summary>
+        int _lastPosted = -1;
+        /// <summary>O tutorial guardado por falta de espaço na coluna, e a altura que ele pede de volta.</summary>
+        bool _tutorialFolded;
+        float _tutorialHeight = 120f;
 
         /// <summary>Start counting bulletins from now (a new or loaded game).</summary>
         void ResetBulletins()
         {
             foreach (Bulletin b in _bulletinCards) b.Card.RemoveFromHierarchy();
             _bulletinCards.Clear();
-            _lastMessageCount = Em.GetBuffer<ColonyMessage>(Colony.Ensure(Em)).Length;
+            _lastPosted = ColonyLog.Posted;
         }
 
         // ------------------------------------------------------------------ building
@@ -70,6 +71,7 @@ namespace Hearth.Client
             BuildCommandBar();
             BuildUnitFrame();
             BuildViewControls();
+            BuildMinimapa(); // EXTRA-4: embaixo à direita, por baixo das janelas
             BuildBulletins();
             BuildWindow();
 
@@ -92,6 +94,7 @@ namespace Hearth.Client
             WeatherKind.Rain => "icons/chuva",
             WeatherKind.Storm => "icons/tempestade",
             WeatherKind.Snow => "icons/neve",
+            WeatherKind.Blizzard => "icons/nevasca",
             WeatherKind.Fog or WeatherKind.Wind => "icons/nuvem",
             _ => night ? "icons/lua" : "icons/sol",
         };
@@ -493,72 +496,7 @@ namespace Hearth.Client
                     AddSubButton("Escavar", "icons/ore", false, KeyBindings.Label(GameAction.Mine), () => UseTool(Tool.Mine), "Marque uma área para os moradores autorizados a minerar escavarem até 3 camadas.");
                     AddSubButton("Plantar árvore", "icons/sapling", false, "", () => UseTool(Tool.PlantTree), "Clique no chão para marcar o local. Precisa de 1 muda no estoque e de um agricultor praticante para plantar.");
                     break;
-                default: // colocar
-                    AddGroup("Oficinas", DeepKnowledge.AlchemyUnlocked(Em)
-                        ? new[] { PartKind.Workbench, PartKind.Oven, PartKind.Millstone, PartKind.Smelter, PartKind.Forge, PartKind.Anvil, PartKind.MasonBench, PartKind.Loom, PartKind.Kiln, PartKind.AlchemyBench }
-                        : new[] { PartKind.Workbench, PartKind.Oven, PartKind.Millstone, PartKind.Smelter, PartKind.Forge, PartKind.Anvil, PartKind.MasonBench, PartKind.Loom, PartKind.Kiln });
-                    AddGroup("Treino", new[] { PartKind.TrainingDummy, PartKind.ApprenticeBench });
-                    AddGroup("Criação", new[] { PartKind.Fence, PartKind.Gate, PartKind.Beehive, PartKind.Well });
-                    // No wooden watchtower to place any more: towers are built of blocks, with a lookout post on top.
-                    AddGroup("Defesa", new[] { PartKind.Trap, PartKind.TrophyStand });
-                    AddGroup("Praça", new[] { PartKind.Statue, PartKind.Fountain });
-                    AddGroup("Móveis", new[] { PartKind.Bed, PartKind.Table, PartKind.Chair, PartKind.Chest, PartKind.Crate, PartKind.Strongbox, PartKind.MarketStall });
-                    AddGroup("Enfeites", new[] { PartKind.Rug, PartKind.FlowerPot, PartKind.Lamp, PartKind.LampPost, PartKind.Vase, PartKind.ClothBanner, PartKind.AntlerTrophy, PartKind.CrystalLamp, PartKind.Pedestal, PartKind.SilverBell, PartKind.StandingStone, PartKind.ContainmentMarker, PartKind.Astrolabe });
-                    AddGroup("Engenharia", new[] { PartKind.WaterWheel, PartKind.Windmill, PartKind.Windmill2, PartKind.Windmill3, PartKind.Windmill4, PartKind.Shaft, PartKind.VerticalShaft, PartKind.Gearbox, PartKind.HandCrank, PartKind.ChainSprocket });
-                    {
-                        // Laying a chain between two sprockets already placed.
-                        Button chain = Cozy.Button("Ligar com corrente", () => UseTool(Tool.Chain), null, 12f);
-                        chain.tooltip = $"Clique numa roda dentada e depois em outra: eixos paralelos, alinhadas, até {Chains.Reach} blocos e nada no caminho. Gasta uma corrente de ferro do estoque.";
-                        _subRow.Add(chain);
-                    }
-                    break;
             }
-        }
-
-        /// <summary>H4-2, provisório até o painel de alquimia (mockup): o efeito, a regra de uso e a
-        /// reserva mínima da poção, no cartão da receita.</summary>
-        void AddPotionRule(VisualElement card, Potion potion)
-        {
-            EntityManager em = Em;
-            card.Add(Cozy.Txt(Alchemy.Effect(potion), 12f, Cozy.CremeSuave, wrap: true));
-            var rule = Cozy.Row(4);
-            rule.style.marginTop = 4;
-            rule.style.flexWrap = Wrap.Wrap;
-            rule.Add(Cozy.Txt("Uso:", 12f));
-            rule.Add(Cozy.Btn(Alchemy.RuleName(Alchemy.Rule(em, potion)), () => { Alchemy.NextRule(Em, potion); RenderWindow(); }, Cozy.BtnKind.Secondary, small: true));
-            int reserve = Alchemy.Reserve(em, potion);
-            rule.Add(Cozy.Txt("Guardar", 12f));
-            rule.Add(Cozy.Button("−", () => { Alchemy.SetReserve(Em, potion, reserve - 1); RenderWindow(); }));
-            rule.Add(Cozy.Txt(reserve.ToString(), 13f));
-            rule.Add(Cozy.Button("+", () => { Alchemy.SetReserve(Em, potion, reserve + 1); RenderWindow(); }));
-            card.Add(rule);
-            card.Add(Gap(12));
-        }
-
-        void AddGroup(string title, PartKind[] kinds)
-        {
-            var group = Cozy.Column();
-            group.style.marginLeft = group.style.marginRight = 6;
-            group.Add(Cozy.Text(title, 11f, Cozy.InkSoft, bold: true));
-            var row = Cozy.Row(0);
-            row.style.flexWrap = Wrap.Wrap;
-            foreach (PartKind k in kinds)
-            {
-                PartKind part = k;
-                ObjectBuild cost = ObjectCosts.For(part);
-                string price = $"{cost.Need1} {ItemCatalog.Name(cost.Cost1).ToLowerInvariant()}" + (cost.Need2 > 0 ? $" + {cost.Need2} {ItemCatalog.Name(cost.Cost2).ToLowerInvariant()}" : "")
-                               + (PartCatalog.CoinCost(part) > 0 ? $" + {PartCatalog.CoinCost(part)} moedas" : "");
-                Button b = Cozy.Button(Capital(PartCatalog.Name(part)), () =>
-                {
-                    ToolController.Instance.PlaceKind = part;
-                    ToolController.Instance.Orientation = 0;
-                    UseTool(Tool.Place);
-                }, null, 12f);
-                b.tooltip = $"Custa {price}. R gira.";
-                row.Add(b);
-            }
-            group.Add(row);
-            _subRow.Add(group);
         }
 
         void AddSubButton(string label, string icon, bool item, string key, System.Action action, string tip = null)
@@ -587,6 +525,7 @@ namespace Hearth.Client
         void BuildUnitFrame()
         {
             _unitFrame = Cozy.Panel(Cozy.Row(0), 8f);
+            _unitFrame.name = "cartao-do-aldeao";
             _unitFrame.style.paddingTop = 22;
             _unitFrame.style.position = Position.Absolute;
             _unitFrame.style.left = 24;
@@ -601,9 +540,11 @@ namespace Hearth.Client
         void BuildBulletins()
         {
             _bulletins = Cozy.Column();
+            _bulletins.name = "avisos";
             _bulletins.style.position = Position.Absolute;
             _bulletins.style.top = TopoLivre + 4;
-            // Never down over the bar: what does not fit is cut (the oldest bulletins go first anyway).
+            // Never down over the bar: when they do not fit, the oldest bulletins go first, then the
+            // tutorial waits (FitBulletins); no card is squeezed.
             _bulletins.style.maxHeight = Length.Percent(100f * (900f - TopoLivre - 4f - BaseLivre) / 900f);
             _bulletins.style.overflow = Overflow.Hidden;
             _bulletins.style.left = 10;
@@ -612,15 +553,18 @@ namespace Hearth.Client
             _tutorial = Cozy.Panel(Cozy.Column(), 10f);
             _tutorial.style.display = DisplayStyle.None;
             _tutorial.style.marginBottom = 6;
+            _tutorial.style.flexShrink = 0;
             _tutorial.pickingMode = PickingMode.Position;
             _bulletins.Add(_tutorial);
             _immigrant = Cozy.Panel(Cozy.Column(), 10f);
             _immigrant.style.display = DisplayStyle.None;
             _immigrant.style.marginBottom = 6;
+            _immigrant.style.flexShrink = 0;
             _bulletins.Add(_immigrant);
             _encounter = Cozy.Panel(Cozy.Column(), 10f);
             _encounter.style.display = DisplayStyle.None;
             _encounter.style.marginBottom = 6;
+            _encounter.style.flexShrink = 0;
             _encounter.pickingMode = PickingMode.Position;
             _bulletins.Add(_encounter);
             _hud.Add(_bulletins);
@@ -682,6 +626,7 @@ namespace Hearth.Client
             _windowOverlay.style.left = _windowOverlay.style.right = _windowOverlay.style.top = _windowOverlay.style.bottom = 0;
             _window.Add(_windowOverlay);
             _hud.Add(_window);
+            WatchWindowHeld();
         }
 
         VisualElement _windowIcon, _windowFoot, _windowOverlay, _windowExtra;
@@ -719,7 +664,7 @@ namespace Hearth.Client
             if (tab != "") _windowTab = tab;
             else if (changed) _windowTab = kind switch { "cidade" => "Geral", "oficina" => "Receitas", "moradores" => "Lista", _ => "" };
             _window.style.display = DisplayStyle.Flex;
-            _window.style.width = kind switch { "postos" => 1400, "fundar" => 900, "moradores" => 1200, "oficina" => 880, "ficha" => 1120, "caixa" => 420, "barraca" => 420, "cama" => 460, "maquina" => 460, "armazem" => 520, "cercado" => 820, "animal" => 420, "vila" => 420, "arvore" => 400, "obra" => 460, "casa" => 460, "escada" => 360, "instalar" => 430, "chao" => 360, "moita" => 380, "rocha" => 400, "campo" => 460, "selvagem" => 460, "acampamento" => 440, "fogueira" => 460, "dragao" => 520, _ => 900 };
+            _window.style.width = kind switch { "postos" => 1400, "fundar" => 900, "moradores" => 1176, "cidade" => 1176, "oficina" => 1330, "ficha" => 1172, "caixa" => 420, "barraca" => 420, "cama" => 460, "maquina" => 460, "armazem" => 520, "cercado" => 820, "animal" => 420, "vila" => 420, "arvore" => 400, "obra" => 460, "casa" => 460, "escada" => 360, "instalar" => 430, "chao" => 360, "moita" => 380, "rocha" => 400, "campo" => 460, "selvagem" => 460, "acampamento" => 440, "fogueira" => 460, "dragao" => 520, _ => 900 };
             // The sheet shows everything at once (no scrolling): it takes the screen's height.
             // The founding window sits on the left: the marker's spot shows beside it in the world.
             _window.style.left = kind == "obra" ? new Length(12) : kind == "fundar" ? new Length(40) : Length.Percent(50);
@@ -730,6 +675,8 @@ namespace Hearth.Client
             _window.style.maxHeight = Length.Percent(100f * (900f - TopoLivre - BaseLivre) / 900f);
             if (changed) Sounds.Ui("open", 0.35f);
             if (changed) _stuckFresh = false;
+            if (changed) ResetTownWindow();
+            if (changed) _kept.Clear();
             RenderWindow();
         }
 
@@ -746,9 +693,11 @@ namespace Hearth.Client
             {
                 _window.style.display = DisplayStyle.None;
                 _windowKind = "";
+                TuckBehindWindow();
                 Sounds.Ui("close", 0.35f);
                 closed = true;
             }
+            else if (!closed && FecharGrupo()) closed = true; // EXTRA-4: sem janela aberta, a ficha do grupo
             return closed;
         }
 
@@ -767,6 +716,8 @@ namespace Hearth.Client
             // para o topo). Outra janela ou outra aba começa do topo.
             string here = _windowKind + "|" + _windowTab;
             Vector2 scroll = here != _scrollOf ? Vector2.zero : _scrollPending ?? _windowBody.scrollOffset;
+            if (here != _scrollOf) _kept.Clear();
+            KeepInnerScrolls(here == _scrollOf);
             _scrollOf = here;
             _scrollPending = scroll;
             int turn = ++_scrollTurn;
@@ -862,32 +813,13 @@ namespace Hearth.Client
                     ExpeditionWindow();
                     break;
                 case "oficina":
-                    _windowTitle.text = _stationFilter.HasValue ? "Ofícios · " + PartCatalog.Name(_stationFilter.Value) : _craftFilter.HasValue ? Professions.Name(_craftFilter.Value) : "Ofícios";
-                    int open = 0;
-                    using (var q = Em.CreateEntityQuery(typeof(ProductionOrder)))
-                    using (var orders = q.ToComponentDataArray<ProductionOrder>(Allocator.Temp))
-                        foreach (ProductionOrder o in orders) if (!o.Finished && InWorkshop(Recipes.All[o.Recipe])) open++;
-                    Tabs(new[] { "Receitas", "Como fazer", $"Pedidos ({open})" });
-                    if (_windowTab == "Receitas") RecipesTab();
-                    else if (_windowTab == "Como fazer") RecipeTreeTab();
-                    else OrdersTab();
+                    WorkshopWindow(); // GameUI.Workshop.cs
                     break;
                 default:
-                    _windowTitle.text = "Cidade";
-                    if (_windowTab != "Travando") _stuckFresh = false; // back on the tab: worked out again at once
-                    Tabs(new[] { "Geral", "Travando", "Estoque", "Metas", "Diário", "Vizinhos", "Mapa" });
-                    switch (_windowTab)
-                    {
-                        case "Travando": StuckTab(); break;
-                        case "Estoque": StockTab(); break;
-                        case "Metas": GoalsTab(); break;
-                        case "Diário": DiaryTab(); break;
-                        case "Vizinhos": TownsTab(); break;
-                        case "Mapa": MapTab(); break;
-                        default: OverviewTab(); break;
-                    }
+                    TownWindow(); // GameUI.Town.cs
                     break;
             }
+            PaintHead(); // GameUI.Janela.cs
             _windowTabs.style.display = _windowTabs.childCount > 0 ? DisplayStyle.Flex : DisplayStyle.None;
             _windowFoot.style.display = _windowFoot.childCount > 0 ? DisplayStyle.Flex : DisplayStyle.None;
             // Layout runs after this, so restore the scroll once the new content is measured (e de novo um
@@ -896,10 +828,13 @@ namespace Hearth.Client
             {
                 if (turn != _scrollTurn) return;
                 _windowBody.scrollOffset = scroll;
+                TuckBehindWindow();
+                RestoreInnerScrolls(last: false);
                 _windowBody.schedule.Execute(() =>
                 {
                     if (turn != _scrollTurn) return;
                     _windowBody.scrollOffset = scroll;
+                    RestoreInnerScrolls(last: true);
                     _scrollPending = null;
                 });
             });
@@ -910,8 +845,6 @@ namespace Hearth.Client
         {
             "Lista" => "icones/people",
             "Trabalhos" => "icones/hammer",
-            "Receitas" => "icones/book",
-            "Pedidos" => "icones/notepad",
             "Geral" => "icones/flag",
             "Travando" => "icones/aviso",
             "Estoque" => "icons/pouch",
@@ -1114,378 +1047,6 @@ namespace Hearth.Client
             return grid;
         }
 
-        // ------------------------------------------------------------------ workshop
-
-        /// <summary>The station the workshop window was opened from (a double click on it): only
-        /// its recipes are listed. Null for all of them (the K key, the bar button).</summary>
-        Profession? _craftFilter;
-        /// <summary>Is the workshop window open on this trade's recipes?</summary>
-        public bool CraftListed(Profession job) => WindowOpen && _windowKind == "oficina" && _craftFilter == job;
-        bool InWorkshop(RecipeDef r) => Recipes.InWorkshop(r, _craftFilter, _stationFilter);
-        Entity _workshopPart;
-        PartKind? _stationFilter;
-
-        string _recipeSearch = "";
-        /// <summary>Order list filter: a trade, or blocked orders only (null for all).</summary>
-        Profession? _ordersTrade;
-        bool _ordersBlocked;
-
-        /// <summary>Open the recipes made at one station.</summary>
-        public void OpenWorkshop(Entity part)
-        {
-            if (!Em.Exists(part) || !Em.HasComponent<MechanicalPart>(part)) return;
-            _craftFilter = _ordersTrade = null;
-            _ordersBlocked = false;
-            _recipeSearch = "";
-            _workshopPart = part;
-            _stationFilter = Em.GetComponentData<MechanicalPart>(part).Kind;
-            if (Recipes.All[_orderRecipe].Station != _stationFilter.Value)
-                for (int i = 0; i < Recipes.All.Length; i++)
-                    if (Recipes.All[i].Station == _stationFilter.Value) { SelectOrderRecipe(i); break; }
-            OpenWindow("oficina", "Receitas");
-        }
-
-        void RecipesTab()
-        {
-            if (_stationFilter.HasValue && Em.HasComponent<MechanicalPart>(_workshopPart))
-            {
-                PartActions(_workshopPart);
-                var station = _workshopPart;
-                var part = Em.GetComponentData<MechanicalPart>(station);
-                var row = Cozy.Row(4);
-                row.style.flexWrap = Wrap.Wrap;
-                row.Add(Cozy.Txt("Uso", 13f, Cozy.Creme));
-                void Choice(int id, string name) => row.Add(Cozy.Button(name, () =>
-                {
-                    Recipes.AssignStation(Em, station, id);
-                    RenderWindow();
-                }, part.OwnerId == id ? Cozy.Honey : Cozy.CreamDark, 12));
-                Choice(0, "Livre");
-                using var q = Em.CreateEntityQuery(typeof(Villager));
-                using var residents = q.ToComponentDataArray<Villager>(Allocator.Temp);
-                foreach (var person in residents)
-                    if (!person.IsTrader && !person.Retired && System.Array.Exists(Recipes.All, r => r.Station == part.Kind && r.Profession == person.Profession))
-                        Choice(person.Id, person.Name.ToString());
-                Add(row);
-            }
-            EntityManager em = Em;
-            var crafters = new HashSet<Profession>();
-            using (var q = em.CreateEntityQuery(typeof(Hearth.Village.Villager)))
-            using (var all = q.ToComponentDataArray<Hearth.Village.Villager>(Allocator.Temp))
-                foreach (Hearth.Village.Villager v in all) crafters.Add(v.Profession);
-            ColonyStock stock = em.GetComponentData<ColonyStock>(Colony.Ensure(em));
-
-            var columns = Cozy.Row(0);
-            columns.style.alignItems = Align.FlexStart;
-
-            // Left: recipes as tiles, grouped by who makes them.
-            var left = Cozy.Column();
-            left.style.width = Length.Percent(46);
-            left.style.flexShrink = 0;
-            left.style.marginRight = 14;
-            // Search by name, as the Stonehearth workshop has.
-            var search = SearchBox(_recipeSearch, "Buscar receita", 240f, typed =>
-            {
-                _recipeSearch = typed;
-                _typingSearch = true;
-                RenderWindow();
-            });
-            search.style.marginBottom = 10;
-            // The list is drawn anew as one types: the new box keeps the keyboard.
-            if (_typingSearch) { _typingSearch = false; search.schedule.Execute(() => search.Type()); }
-            left.Add(search);
-            bool Matches(RecipeDef r) => InWorkshop(r)
-                && (string.IsNullOrWhiteSpace(_recipeSearch) || MatchesRecipe(r, _recipeSearch.Trim()));
-            int first = System.Array.FindIndex(Recipes.All, r => Matches(r));
-            if (first < 0)
-            {
-                Add(left);
-                VisualElement empty = Cozy.Inset(12f);
-                empty.Add(Cozy.Txt("Nenhuma receita encontrada.", 14f));
-                Add(empty);
-                return;
-            }
-            if (!Matches(Recipes.All[_orderRecipe])) SelectOrderRecipe(first);
-            var groups = new List<Profession>();
-            foreach (RecipeDef r in Recipes.All)
-                if (!groups.Contains(r.Profession) && Matches(r)) groups.Add(r.Profession);
-            foreach (Profession group in groups)
-            {
-                VisualElement groupCard = Cozy.Inset(8f);
-                groupCard.style.marginBottom = 8;
-                var heading = Cozy.Row(0);
-                heading.style.marginBottom = 5;
-                heading.Add(Cozy.ProfessionIcon(group, 18f));
-                heading.Add(Cozy.Heading(Professions.Name(group), 16f));
-                if (!crafters.Contains(group))
-                {
-                    heading.Add(Cozy.Grow());
-                    heading.Add(Cozy.Chip("Sem artesão", Cozy.ChipKind.Plain));
-                }
-                groupCard.Add(heading);
-                var tiles = Cozy.Row(0);
-                tiles.style.flexWrap = Wrap.Wrap;
-                for (int i = 0; i < Recipes.All.Length; i++)
-                {
-                    if (Recipes.All[i].Profession != group) continue;
-                    if (!Matches(Recipes.All[i])) continue;
-                    int index = i;
-                    VisualElement tile = Cozy.Tile(52f, 52f, () => { SelectOrderRecipe(index); _recipePath.Clear(); _recipeOwner = Entity.Null; RenderWindow(); },
-                        chosen: _orderRecipe == i);
-                    tile.style.marginRight = tile.style.marginBottom = 4;
-                    VisualElement icon = Cozy.ItemIcon(Recipes.All[i].Out, 32f);
-                    icon.style.marginRight = 0;
-                    tile.Add(icon);
-                    tile.name = "recipe-" + Recipes.All[i].Out;
-                    tile.tooltip = RecipeDetails(em, i, Recipes.All[i]);
-                    tiles.Add(tile);
-                }
-                groupCard.Add(tiles);
-                left.Add(groupCard);
-            }
-            columns.Add(left);
-
-            // Right: the chosen recipe and the order.
-            RecipeDef def = Recipes.All[_orderRecipe];
-            VisualElement card = Cozy.Inset(12f);
-            card.style.flexGrow = 1;
-            card.style.flexBasis = 0;
-            card.style.minWidth = 0;
-
-            var recipeHead = Cozy.Row(0);
-            VisualElement picture = Cozy.ItemIcon(def.Out, 46f);
-            picture.style.marginRight = 10;
-            recipeHead.Add(picture);
-            VisualElement summary = Cozy.Column();
-            summary.style.flexGrow = 1;
-            summary.style.flexShrink = 1;
-            Label name = Cozy.Heading(def.Name, 19f);
-            name.style.whiteSpace = WhiteSpace.Normal;
-            summary.Add(name);
-            summary.Add(Cozy.Txt($"{ItemCatalog.CountName(def.Out, def.OutCount)} por lote", 13f));
-            summary.Add(Cozy.Txt($"No estoque: {stock.Get(def.Out)}", 12f, Cozy.CremeSuave));
-            recipeHead.Add(summary);
-            var guide = Cozy.Btn("Como fazer", () => ShowRecipeTree(_orderRecipe), small: true);
-            guide.name = "recipe-guide";
-            recipeHead.Add(guide);
-            card.Add(recipeHead);
-
-            string power = def.Station == PartKind.Millstone ? " · até 3× com energia" : "";
-            Label timing = Cozy.Txt($"{Professions.Name(def.Profession)} · {Capital(PartCatalog.Name(def.Station))} · {def.Seconds.ToString("0.#", PtBr)} s{power}",
-                12f, Cozy.CremeSuave, wrap: true);
-            timing.tooltip = "Tempo de trabalho por lote. O deslocamento e a busca de ingredientes levam tempo extra.";
-            timing.style.marginTop = 6;
-            card.Add(timing);
-            card.Add(Gap(12));
-
-            var ingredients = Cozy.Column();
-            card.Add(Cozy.SectionHead("Ingredientes por lote"));
-            AddIngredient(ingredients, def.In1, def.N1, stock);
-            if (def.N2 > 0) AddIngredient(ingredients, def.In2, def.N2, stock);
-            if (def.Alchemy) AddIngredient(ingredients, Item.Flask, def.OutCount, stock); // H4-2: um frasco por dose
-            card.Add(ingredients);
-            card.Add(Gap(12));
-            if (def.Alchemy && Alchemy.Of(def.Out, out Potion potion)) AddPotionRule(card, potion);
-
-            var modes = Cozy.Row(4);
-            modes.style.flexWrap = Wrap.Wrap;
-            foreach ((OrderMode mode, string label) in new[] { (OrderMode.Once, "Por lotes"), (OrderMode.KeepStock, "Manter estoque"), (OrderMode.Repeat, "Repetir") })
-            {
-                OrderMode m = mode;
-                bool current = _orderMode == m;
-                Button b = Cozy.Btn(label, () => { _orderMode = m; RenderWindow(); }, current ? Cozy.BtnKind.Primary : Cozy.BtnKind.Secondary, small: true);
-                modes.Add(b);
-            }
-            card.Add(modes);
-            if (_orderMode == OrderMode.Repeat)
-            {
-                card.Add(Cozy.Txt("Um lote por vez, até pausar ou cancelar.", 12f, Cozy.CremeSuave, wrap: true));
-            }
-            else
-            {
-                var amount = Cozy.Row(2);
-                amount.style.marginTop = 6;
-                amount.style.flexWrap = Wrap.Wrap;
-                amount.Add(Cozy.Button("−", () => { _orderAmount = Mathf.Max(1, _orderAmount - 1); RenderWindow(); }));
-                var n = new TypeBox(_orderAmount.ToString(), 3) { name = "recipe-amount" };
-                n.style.width = 55;
-                amount.Add(n);
-                amount.Add(Cozy.Button("+", () => { _orderAmount = Mathf.Min(99, _orderAmount + 1); RenderWindow(); }));
-                string OrderInstruction() => _orderMode == OrderMode.Once
-                    ? $"{(_orderAmount == 1 ? "lote" : "lotes")} · {ItemCatalog.CountName(def.Out, _orderAmount * def.OutCount)}"
-                    : "unidades no estoque";
-                var units = Cozy.Txt(OrderInstruction(), 12f, Cozy.CremeSuave);
-                amount.Add(units);
-                n.Changed += text =>
-                {
-                    if (int.TryParse(text, out int value)) _orderAmount = Mathf.Clamp(value, 1, 99);
-                    units.text = OrderInstruction();
-                };
-                n.RegisterCallback<FocusOutEvent>(_ => n.value = _orderAmount.ToString());
-                card.Add(amount);
-            }
-            string missing = Recipes.Missing(em, _orderRecipe);
-            if (missing != null)
-            {
-                Label why = Cozy.Txt(Recipes.ForVillage(em, _orderRecipe) ? Capital(missing) + " para iniciar." : Capital(missing) + ".", 13f, Cozy.Terracotta, wrap: true);
-                why.style.marginTop = 8;
-                card.Add(why);
-            }
-            Button order = Cozy.Stamp("Adicionar pedido", () =>
-            {
-                ProductionApi.AddOrder(Em, _orderRecipe, _orderMode, _orderAmount);
-                Sounds.Ui("confirm", 0.4f);
-                _windowTab = "Pedidos";
-                RenderWindow();
-            }, enabled: Recipes.ForVillage(em, _orderRecipe));
-            order.name = "add-production-order";
-            order.style.marginTop = 10;
-            card.Add(order);
-            columns.Add(card);
-            Add(columns);
-        }
-
-        static void AddIngredient(VisualElement row, Item item, int need, in ColonyStock stock)
-        {
-            int have = stock.Get(item);
-            var line = Cozy.Row(0);
-            line.Add(Cozy.ItemIcon(item, 24f));
-            line.Add(Cozy.Txt(ItemCatalog.CountName(item, need), 13f));
-            line.Add(Cozy.Grow());
-            line.Add(Cozy.Txt($"{have} no estoque", 12f, have >= need ? Cozy.CremeSuave : Cozy.Telha));
-            row.Add(line);
-        }
-
-        static string RecipeDetails(EntityManager em, int index, RecipeDef recipe)
-        {
-            string input = ItemCatalog.CountName(recipe.In1, recipe.N1);
-            if (recipe.N2 > 0) input += $" + {ItemCatalog.CountName(recipe.In2, recipe.N2)}";
-            string text = $"{recipe.Name}\n1 lote: {input} → {ItemCatalog.CountName(recipe.Out, recipe.OutCount)}\nTrabalho base: {recipe.Seconds:0.#} s";
-            if (recipe.Station == PartKind.Millstone) text += " · até 3× com energia";
-            if (recipe.Knowledge != Knowledge.None && !DeepKnowledge.Has(em, recipe.Knowledge)) text += $"\nPede a {DeepKnowledge.Name(recipe.Knowledge).ToLowerInvariant()}, de uma ruína.";
-            else if (!Recipes.ForVillage(em, index)) text += "\nReceita exclusiva de outra origem.";
-            return text;
-        }
-
-        /// <summary>Who has batches of an order in their queue or in hand.</summary>
-        /// <summary>Where an order is made and by whom: the station's kind, each maker with the
-        /// bench they will really use (their own or a free one), or who it waits for.</summary>
-        public string WorkersOn(Entity order)
-        {
-            EntityManager em = Em;
-            RecipeDef r = Recipes.All[em.GetComponentData<ProductionOrder>(order).Recipe];
-            bool station = Recipes.IsStation(r.Station);
-            var names = new List<string>();
-            bool anyOfTrade = false;
-            using var q = em.CreateEntityQuery(typeof(Hearth.Village.Villager), typeof(QueuedCraft));
-            using var all = q.ToEntityArray(Allocator.Temp);
-            foreach (Entity v in all)
-            {
-                var person = em.GetComponentData<Hearth.Village.Villager>(v);
-                anyOfTrade |= person.Profession == r.Profession && !person.Retired && !person.IsTrader;
-                bool on = em.HasComponent<CraftBag>(v) && em.GetComponentData<CraftBag>(v).Order == order
-                          && em.GetComponentData<VillagerTask>(v).Kind == TaskKind.Craft;
-                foreach (QueuedCraft job in em.GetBuffer<QueuedCraft>(v)) on |= job.Order == order;
-                if (!on) continue;
-                string name = person.Name.ToString();
-                if (station)
-                {
-                    Entity bench = Recipes.StationFor(em, r.Station, person.Id);
-                    if (bench == Entity.Null) name += " (sem bancada)";
-                    else if (em.GetComponentData<MechanicalPart>(bench).OwnerId == person.Id) name += " (bancada própria)";
-                    else name += " (bancada livre)";
-                }
-                names.Add(name);
-            }
-            string who = names.Count > 0 ? string.Join(", ", names)
-                : anyOfTrade ? "aguarda " + Professions.Name(r.Profession).ToLowerInvariant()
-                : "sem " + Professions.Name(r.Profession).ToLowerInvariant();
-            return station ? $"{PartCatalog.Name(r.Station)}: {who}" : who;
-        }
-
-        void OrdersTab()
-        {
-            EntityManager em = Em;
-            List<Entity> orders = ProductionApi.InOrder(em);
-            orders.RemoveAll(e => !InWorkshop(Recipes.All[em.GetComponentData<ProductionOrder>(e).Recipe]));
-            // Filters: by trade, or only what is blocked.
-            var filters = Cozy.Row(4);
-            filters.style.flexWrap = Wrap.Wrap;
-            filters.style.marginBottom = 6;
-            filters.Add(Cozy.Button("Todos", () => { _ordersTrade = null; _ordersBlocked = false; RenderWindow(); },
-                !_ordersTrade.HasValue && !_ordersBlocked ? Cozy.Honey : Cozy.CreamDark, 11f));
-            var trades = new List<Profession>();
-            foreach (Entity e in orders)
-            {
-                Profession p = Recipes.All[em.GetComponentData<ProductionOrder>(e).Recipe].Profession;
-                if (!trades.Contains(p)) trades.Add(p);
-            }
-            foreach (Profession p in trades)
-            {
-                Profession trade = p;
-                filters.Add(Cozy.Button(Professions.Name(p), () => { _ordersTrade = trade; _ordersBlocked = false; RenderWindow(); },
-                    _ordersTrade == p ? Cozy.Honey : Cozy.CreamDark, 11f));
-            }
-            filters.Add(Cozy.Button("Parados", () => { _ordersBlocked = true; _ordersTrade = null; RenderWindow(); },
-                _ordersBlocked ? Cozy.Terracotta : Cozy.CreamDark, 11f));
-            Add(filters);
-            int shown = 0;
-            var list = Cozy.Inset();
-            foreach (Entity e in orders)
-            {
-                ProductionOrder o = em.GetComponentData<ProductionOrder>(e);
-                if (o.Finished && o.Automatic) continue;
-                if (_ordersTrade.HasValue && Recipes.All[o.Recipe].Profession != _ordersTrade.Value) continue;
-                if (_ordersBlocked && (o.Finished || o.Blocked.Length == 0)) continue;
-                RecipeDef r = Recipes.All[o.Recipe];
-                VisualElement row = Cozy.ListRow(shown++ == 0, 56f);
-                row.style.flexWrap = Wrap.Wrap;
-                row.Add(Cozy.ItemIcon(r.Out, 30f));
-                string progress = o.Mode switch
-                {
-                    OrderMode.Once => $"{o.Made}/{o.Amount}",
-                    OrderMode.Repeat => $"{o.Made} feitos, repetindo",
-                    _ => $"manter {o.Amount} no estoque",
-                };
-                var text = Cozy.Column();
-                text.style.flexGrow = 1;
-                text.style.marginLeft = 6;
-                text.style.minWidth = 190;
-                text.style.marginRight = 8;
-                text.Add(Cozy.Heading(r.Name, 16f));
-                string state = o.Finished ? "Concluído" : o.Paused ? "Pausado" : o.Blocked.Length > 0
-                    ? Capital(o.Blocked.ToString()) : o.Assigned > 0 ? "Em produção" : "Na fila";
-                string workers = o.Finished ? "" : WorkersOn(e);
-                text.Add(Cozy.Txt($"{state} · {progress}" + (o.Automatic ? " · automático" : "")
-                    + (workers.Length > 0 ? $" · {workers}" : ""), 12f, o.Blocked.Length > 0 && !o.Finished ? Cozy.Telha : Cozy.CremeSuave, wrap: true));
-                row.Add(text);
-                Entity order = e;
-                OrderCraftLine(text, row, e, o); // Ofícios: insumos, artesão e chances
-                if (!o.Finished)
-                {
-                    row.Add(Cozy.Button("▲", () => { ProductionApi.Move(Em, order, -1); RenderWindow(); }, Cozy.CreamDark, 11f));
-                    row.Add(Cozy.Button("▼", () => { ProductionApi.Move(Em, order, +1); RenderWindow(); }, Cozy.CreamDark, 11f));
-                    row.Add(Cozy.Button("Topo", () => { ProductionApi.Move(Em, order, int.MinValue); RenderWindow(); }, Cozy.CreamDark, 11f));
-                    Button urgent = Cozy.Button(o.Urgent ? "Urgente ✓" : "Urgente", () => { ProductionApi.SetUrgent(Em, order, !o.Urgent); RenderWindow(); },
-                        o.Urgent ? Cozy.Terracotta : Cozy.CreamDark, 12f);
-                    urgent.tooltip = "Passa na frente da fila de quem faz isto, sem apagar os outros pedidos.";
-                    row.Add(urgent);
-                    row.Add(Cozy.Button(o.Paused ? "Retomar" : "Pausar", () => { ProductionApi.SetPaused(Em, order, !o.Paused); RenderWindow(); },
-                        o.Paused ? Cozy.Sage : Cozy.CreamDark, 12f));
-                }
-                Button cancel = Cozy.Button(o.Finished ? "Remover" : "Cancelar", () => { if (Em.Exists(order)) Em.DestroyEntity(order); RenderWindow(); }, Cozy.CreamDark, 12f);
-                row.Add(cancel);
-                list.Add(row);
-            }
-            if (shown == 0)
-            {
-                VisualElement empty = Cozy.ListRow(true);
-                empty.Add(Cozy.Txt(_ordersBlocked || _ordersTrade.HasValue ? "Nenhum pedido neste filtro." : "Nenhum pedido na fila.", 13f, Cozy.CremeSuave));
-                list.Add(empty);
-            }
-            Add(list);
-        }
-
         // ------------------------------------------------------------------ town
 
         /// <summary>When the village stops work to eat and to sleep (the notebook's policy), with
@@ -1500,30 +1061,23 @@ namespace Hearth.Client
             for (int need = 0; need < 2; need++)
             {
                 int n = need;
-                var row = Cozy.Row(4);
-                row.style.alignItems = Align.Center;
-                row.style.marginBottom = 3;
-                Label title = own
-                    ? Cozy.Text(n == 0 ? "Comer com fome de:" : "Dormir com cansaço de:", 11f, Cozy.Ink)
-                    : Cozy.Text(n == 0 ? "Para de trabalhar para comer com fome de:" : "Para de trabalhar para dormir com cansaço de:", 12f, Cozy.Ink);
-                title.style.width = own ? 130 : 290;
-                row.style.flexWrap = Wrap.Wrap;
-                row.Add(title);
                 float[] choices = n == 0 ? NeedsPolicy.Choices : NeedsPolicy.SleepChoices;
                 float current = n == 0 ? (own && mine.EatBelow > 0f ? mine.EatBelow : village.EatBelow) : (own && mine.SleepBelow > 0f ? mine.SleepBelow : village.SleepBelow);
-                if (own)
+                bool follows = own && (n == 0 ? mine.EatBelow <= 0f : mine.SleepBelow <= 0f);
+                box.Add(Cozy.Txt(n == 0 ? "Para o trabalho para comer com fome de" : "Para o trabalho para dormir com cansaço de", 15f, Cozy.Creme, wrap: true));
+                var row = Cozy.Row(0);
+                row.style.flexWrap = Wrap.Wrap;
+                row.style.marginTop = 5;
+                row.style.marginBottom = 9;
+                void Choice(string label, bool on, float value)
                 {
-                    bool follows = n == 0 ? mine.EatBelow <= 0f : mine.SleepBelow <= 0f;
-                    Button vila = Cozy.Button("como a vila", () => SetPolicy(villager, n, 0f), follows ? Cozy.Sage : Cozy.CreamDark, 11f);
-                    row.Add(vila);
+                    VisualElement f = Cozy.Filtro(label, on, () => SetPolicy(villager, n, value), familia: Cozy.Familia.Cidade, altura: 32f, tamanho: 14f);
+                    f.name = (n == 0 ? "comer-" : "dormir-") + label;
+                    f.style.marginBottom = 4;
+                    row.Add(f);
                 }
-                for (int i = 0; i < choices.Length; i++)
-                {
-                    float value = choices[i];
-                    bool on = Mathf.Abs(current - value) < 0.001f && !(own && (n == 0 ? mine.EatBelow <= 0f : mine.SleepBelow <= 0f));
-                    if (!own) on = Mathf.Abs(current - value) < 0.001f;
-                    row.Add(Cozy.Button(NeedsPolicy.ChoiceName(i), () => SetPolicy(villager, n, value), on ? Cozy.Honey : Cozy.CreamDark, 11f));
-                }
+                if (own) Choice("Como a vila", follows, 0f);
+                for (int i = 0; i < choices.Length; i++) Choice(Capital(NeedsPolicy.ChoiceName(i)), !follows && Mathf.Abs(current - choices[i]) < 0.001f, choices[i]);
                 box.Add(row);
             }
             return box;
@@ -1544,311 +1098,6 @@ namespace Hearth.Client
                 NeedsPolicy.Set(Em, p);
             }
             RenderWindow();
-        }
-
-        /// <summary>Kinds of message the diary hides, one bit per MessageKind.</summary>
-        int _diaryHidden;
-
-        void DiaryTab()
-        {
-            // Filters: one chip per kind, coloured when shown.
-            var filters = Cozy.Row(4);
-            filters.style.flexWrap = Wrap.Wrap;
-            filters.style.marginBottom = 6;
-            for (int k = 0; k < MessageKinds.Count; k++)
-            {
-                int bit = 1 << k;
-                bool shown = (_diaryHidden & bit) == 0;
-                (string _, Color colour) = KindLook((MessageKind)k);
-                Button chip = Cozy.Button(MessageKinds.Name((MessageKind)k), () => { _diaryHidden ^= bit; RenderWindow(); },
-                    shown ? colour : Cozy.CreamDark, 11f);
-                chip.style.opacity = shown ? 1f : 0.6f;
-                filters.Add(chip);
-            }
-            Add(filters);
-
-            DynamicBuffer<ColonyMessage> log = Em.GetBuffer<ColonyMessage>(Colony.Ensure(Em));
-            var byDay = new Dictionary<int, List<ColonyMessage>>();
-            var days = new List<int>();
-            int listed = 0;
-            for (int i = 0; i < log.Length; i++)
-            {
-                ColonyMessage message = log[i];
-                if ((_diaryHidden & (1 << (int)message.Kind)) != 0) continue;
-                listed++;
-                int day = new WorldTime { Seconds = message.Time }.Day;
-                if (!byDay.TryGetValue(day, out List<ColonyMessage> entries))
-                {
-                    entries = new List<ColonyMessage>();
-                    byDay.Add(day, entries);
-                    days.Add(day);
-                }
-                entries.Add(message);
-            }
-            days.Sort((a, b) => b.CompareTo(a));
-            int today = Em.GetComponentData<WorldTime>(Colony.Ensure(Em)).Day;
-            foreach (int day in days)
-            {
-                List<ColonyMessage> entries = byDay[day];
-                var dayTime = new WorldTime { Seconds = (day - 1) * WorldTime.DayLength };
-                var card = Cozy.Panel(Cozy.Column(), 10f);
-                card.style.marginBottom = 8;
-                var heading = Cozy.Row(2);
-                heading.style.alignItems = Align.Center;
-                heading.style.marginBottom = 5;
-                string dayTitle = day == today ? $"Hoje · dia {day}" : $"Dia {day}";
-                heading.Add(Cozy.Text($"{dayTitle} · {WorldTime.SeasonName(dayTime.Season)}", 15f, Cozy.WoodDark, bold: true));
-                heading.Add(Cozy.Grow());
-                heading.Add(Cozy.Chip($"{entries.Count} {(entries.Count == 1 ? "registro" : "registros")}", Cozy.ChipKind.Plain));
-                card.Add(heading);
-
-                for (int i = entries.Count - 1; i >= 0; i--)
-                {
-                    ColonyMessage message = entries[i];
-                    (string icon, Color colour) = KindLook(message.Kind);
-                    var row = Cozy.Row(6);
-                    row.style.alignItems = Align.FlexStart;
-                    row.style.marginBottom = i > 0 ? 4 : 0;
-                    row.Add(Cozy.Icon(icon, colour, 16f));
-                    WorldTime happened = new WorldTime { Seconds = message.Time };
-                    int minute = (int)((happened.Hour - (int)happened.Hour) * 60f) / 10 * 10;
-                    Label when = Cozy.Text($"{(int)happened.Hour:00}:{minute:00}", 11f, Cozy.InkSoft);
-                    when.style.width = 42;
-                    row.Add(when);
-                    var text = Cozy.Text(message.Text.ToString(), 13f, Cozy.Ink);
-                    text.style.whiteSpace = WhiteSpace.Normal;
-                    text.style.flexGrow = 1;
-                    text.style.flexShrink = 1;
-                    row.Add(text);
-                    if (HasPlace(message)) row.Add(Cozy.Button("Ver", () => GoTo(message), Cozy.CreamDark, 10f));
-                    card.Add(row);
-                }
-                Add(card);
-            }
-            if (listed == 0) Add(Cozy.Text(log.Length == 0 ? "Nada ainda." : "Nada nestas categorias.", 12f, Cozy.InkSoft));
-        }
-
-        void MapTab()
-        {
-            EntityManager em = Em;
-            Entity colony = Colony.Ensure(em);
-            using var configQuery = em.CreateEntityQuery(typeof(VoxelWorldConfig));
-            if (configQuery.IsEmpty)
-            {
-                Add(Cozy.Text("O mapa ainda não está disponível.", 13f, Cozy.InkSoft));
-                return;
-            }
-
-            VoxelWorldConfig config = configQuery.GetSingleton<VoxelWorldConfig>();
-            int2 worldSize = config.WorldSizeInColumns * config.SubchunkSize.xz;
-            int2 regionCount = (worldSize + Regions.Size - 1) / Regions.Size;
-            int3 banner = em.GetComponentData<ColonyBanner>(colony).Cell;
-            int2 home = Regions.Of(banner.xz);
-            int count = math.max(regionCount.x, regionCount.y);
-            float tile = math.min(36f, (420f - (count - 1) * 2f) / count);
-            tile = math.max(18f, tile);
-
-            var knownTowns = new List<(Entity Entity, Town Town)>();
-            using (var townQuery = em.CreateEntityQuery(typeof(Town)))
-            using (var towns = townQuery.ToEntityArray(Allocator.Temp))
-                foreach (Entity e in towns)
-                {
-                    Town t = em.GetComponentData<Town>(e);
-                    if (t.Known) knownTowns.Add((e, t));
-                }
-
-            int mapped = 0;
-            for (int z = 0; z < regionCount.y; z++)
-            for (int x = 0; x < regionCount.x; x++)
-                if (Journeys.Known(em, colony, new int2(x, z))) mapped++;
-
-            var outer = Cozy.Panel(Cozy.Column(), 12f);
-            outer.Add(Cozy.Text("O mundo conhecido", 17f, Cozy.WoodDark, bold: true));
-            outer.Add(Cozy.Text($"{mapped} {(mapped == 1 ? "região mapeada" : "regiões mapeadas")} · {knownTowns.Count} {(knownTowns.Count == 1 ? "povo conhecido" : "povos conhecidos")}", 12f, Cozy.InkSoft));
-
-            var content = Cozy.Row(12f);
-            content.style.alignItems = Align.FlexStart;
-            content.style.marginTop = 10;
-
-            var map = Cozy.Column();
-            map.style.flexShrink = 0;
-            map.style.paddingLeft = map.style.paddingRight = map.style.paddingTop = map.style.paddingBottom = 8;
-            map.style.backgroundColor = Cozy.Barra;
-            Cozy.Border(map, Cozy.Moldura, 2f, 5f);
-            var north = Cozy.Text("Norte ↑", 11f, Cozy.InkSoft, bold: true);
-            north.style.unityTextAlign = TextAnchor.MiddleCenter;
-            north.style.marginBottom = 5;
-            map.Add(north);
-
-            var settlements = new Dictionary<int2, Outpost>();
-            using (var posts = em.CreateEntityQuery(ComponentType.ReadOnly<Outpost>()))
-            using (var data = posts.ToComponentDataArray<Outpost>(Allocator.Temp))
-                foreach (Outpost item in data) settlements[Outposts.Region(item)] = item;
-            var foundDens = new List<PredatorLair>();
-            if (em.HasBuffer<PredatorLair>(colony))
-                foreach (PredatorLair den in em.GetBuffer<PredatorLair>(colony))
-                    if (den.Found) foundDens.Add(den);
-            var grid = Cozy.Column();
-            for (int z = regionCount.y - 1; z >= 0; z--)
-            {
-                var row = Cozy.Row(0);
-                for (int x = 0; x < regionCount.x; x++)
-                {
-                    int2 region = new int2(x, z);
-                    bool isHome = region.Equals(home);
-                    bool explored = Journeys.Known(em, colony, region);
-                    var cell = new VisualElement();
-                    cell.style.width = tile;
-                    cell.style.height = tile;
-                    cell.style.marginRight = 2;
-                    cell.style.marginBottom = 2;
-                    cell.style.alignItems = Align.Center;
-                    cell.style.justifyContent = Justify.Center;
-                    cell.style.backgroundColor = isHome ? Cozy.Musgo : explored ? Cozy.MadeiraClara : Cozy.Fundo;
-                    Cozy.Border(cell, explored || isHome ? Cozy.MadeiraClara : Cozy.Moldura, 1f, 3f);
-
-                    string markerTip = null;
-                    if (isHome)
-                    {
-                        cell.Add(Cozy.Icon("icons/flag", Cozy.Mel, 18f));
-                        markerTip = "A vila fica aqui.";
-                    }
-                    foreach ((Entity townEntity, Town town) in knownTowns)
-                    {
-                        if (!Regions.Of(town.Location).Equals(region)) continue;
-                        cell.Add(Cozy.Icon("icons/church", Cozy.Creme, 16f));
-                        int2 place = town.Location;
-                        cell.RegisterCallback<ClickEvent>(_ =>
-                        {
-                            int height = TerrainGenerator.SurfaceHeight(place.x, place.y, VoxelWorldBootstrap.TerrainContextOf(Em));
-                            Rig?.JumpTo(new Vector3(place.x + 0.5f, height + 1, place.y + 0.5f));
-                            CloseWindow();
-                        });
-                        markerTip = markerTip == null ? $"{town.Name}: {town.Description}." : markerTip + $" {town.Name}: {town.Description}.";
-                    }
-
-                    if (settlements.TryGetValue(region, out Outpost post))
-                    {
-                        bool satellite = Cities.IsCityPlace(em, post.Place); // H3-1
-                        int3 site = post.Site;
-                        cell.RegisterCallback<ClickEvent>(_ =>
-                        {
-                            Rig?.JumpTo(new Vector3(site.x + 0.5f, site.y, site.z + 0.5f));
-                            CloseWindow();
-                        });
-                        if (post.Phase == OutpostPhase.Taken)
-                        {
-                            // H2-4: a marca dos orcs e os dias que faltam para esvaziarem o posto.
-                            Entity taken = PostRaids.PostAt(em, site);
-                            int left = taken == Entity.Null ? 0 : PostRaids.DaysLeft(em, taken, em.GetComponentData<WorldTime>(colony).Seconds);
-                            cell.Add(Cozy.Text($"O{left}", 13f, Cozy.Telha, bold: true));
-                            markerTip = (markerTip == null ? "" : markerTip + " ") + $"Posto tomado pelos orcs: esvaziam em {left} {(left == 1 ? "dia" : "dias")}.";
-                        }
-                        else
-                        {
-                            cell.Add(Cozy.Text(satellite ? "C" : "P", 13f, Cozy.Creme, bold: true));
-                            markerTip = (markerTip == null ? "" : markerTip + " ") + (satellite ? "Cidade." : "Posto avançado.");
-                        }
-                    }
-                    // H4-5 (provisório até o mockup do mapa): o círculo de pedras, achada a floresta, na cor da faixa.
-                    if (AncientForests.Has(em) && AncientForests.Of(em).Found && AncientForests.Exists(em)
-                        && Regions.Of((int2)math.floor(((float3)AncientForests.Map(em).Forest.Spirit).xz)).Equals(region))
-                    {
-                        ForestState fs = AncientForests.Of(em);
-                        ForestMood mood = AncientForests.MoodOf(fs.Favor);
-                        cell.Add(Cozy.Text("F", 13f, !fs.Known ? Cozy.Creme : mood <= ForestMood.Wary ? Cozy.Telha : mood >= ForestMood.Friendly ? Cozy.Broto : Cozy.Mel, bold: true));
-                        markerTip = (markerTip == null ? "" : markerTip + " ") + (fs.Known ? $"Floresta ancestral: {AncientForests.MoodName(mood).ToLowerInvariant()}." : "Floresta ancestral.");
-                    }
-                    foreach (PredatorLair den in foundDens)
-                    {
-                        if (!Regions.Of(den.At.xz).Equals(region)) continue;
-                        bool bear = den.Kind == WildAnimalKind.Bear;
-                        cell.Add(Cozy.Text(bear ? "U" : "L", 13f, Cozy.Telha, bold: true));
-                        markerTip = (markerTip == null ? "" : markerTip + " ") + (bear ? "Toca de urso." : "Toca de lobos.");
-                    }
-                    cell.tooltip = markerTip ?? (explored
-                        ? $"Região {x + 1}, {z + 1}. Mapeada pelo cartógrafo."
-                        : "Área ainda não mapeada. Uma expedição pode revelar esta região.");
-                    row.Add(cell);
-                }
-                grid.Add(row);
-            }
-            map.Add(grid);
-            var south = Cozy.Text("Sul ↓", 11f, Cozy.InkSoft, bold: true);
-            south.style.unityTextAlign = TextAnchor.MiddleCenter;
-            south.style.marginTop = 3;
-            map.Add(south);
-            content.Add(map);
-
-            var side = Cozy.Column();
-            side.style.flexGrow = 1;
-            side.style.minWidth = 230;
-            side.Add(Cozy.Text("Como ler", 14f, Cozy.WoodDark, bold: true));
-            side.Add(MapLegend(Cozy.Musgo, "Sua vila"));
-            side.Add(MapLegend(Cozy.MadeiraClara, "Região mapeada"));
-            side.Add(MapLegend(Cozy.Fundo, "Ainda não explorada"));
-            var townLegend = Cozy.Row(6f);
-            townLegend.Add(Cozy.Icon("icons/church", Cozy.Creme, 16f));
-            townLegend.Add(Cozy.Text("Povo conhecido", 11f, Cozy.InkSoft));
-            side.Add(townLegend);
-            side.Add(Cozy.Text("Clique em um povoado para visitá-lo.", 11f, Cozy.InkSoft));
-
-            var explore = Cozy.Panel(Cozy.Column(), 10f);
-            explore.style.marginTop = 10;
-            explore.Add(Cozy.Text("Escolha um rumo", 13f, Cozy.WoodDark, bold: true));
-            explore.Add(Cozy.Text("A viagem dura 2 dias. Ao voltar, o cartógrafo mapeia a área e traz recursos.", 11f, Cozy.InkSoft));
-
-            Entity cartographer = FindAvailableCartographer(em);
-            if (cartographer == Entity.Null)
-            {
-                explore.Add(Cozy.Text(HasCartographer(em)
-                    ? "Seu cartógrafo está em expedição. Você pode esperar a volta ou designar outra pessoa."
-                    : "Para explorar, designe um morador como cartógrafo.", 11f, Cozy.InkSoft));
-                Button citizens = Cozy.Button("Ver moradores", () => OpenWindow("moradores"), Cozy.Sage, 11f);
-                explore.Add(citizens);
-            }
-            else
-            {
-                var compass = Cozy.Column();
-                compass.style.alignItems = Align.Center;
-                compass.style.marginTop = 5;
-                AddCompassRow(compass, em, cartographer,
-                    ("NO", new int2(-1, 1)), ("N", new int2(0, 1)), ("NE", new int2(1, 1)));
-                AddCompassRow(compass, em, cartographer,
-                    ("O", new int2(-1, 0)), ("Vila", int2.zero), ("L", new int2(1, 0)));
-                AddCompassRow(compass, em, cartographer,
-                    ("SO", new int2(-1, -1)), ("S", new int2(0, -1)), ("SE", new int2(1, -1)));
-                explore.Add(compass);
-                // EXTRA-2: traçar o caminho da expedição (o rumo do último ponto vale para o destino de prévia).
-                int3 at = em.GetComponentData<VillagerBody>(cartographer).Feet;
-                IReadOnlyList<int3> drawn = WayDraft("expedicao");
-                int2 toward = drawn == null ? int2.zero : (int2)math.sign(drawn[drawn.Count - 1].xz - at.xz);
-                explore.Add(WayButton("expedicao", "a expedição", at, Journeys.DestinationFor(em, cartographer, toward), false, () => OpenWindow("cidade", "Mapa")));
-            }
-            side.Add(explore);
-            AddRegionalDiscoveryPanel(side);
-
-            if (knownTowns.Count > 0)
-            {
-                side.Add(Cozy.Text("Na aba Vizinhos, veja amizade, pedidos e comércio.", 11f, Cozy.InkSoft));
-                Button neighbors = Cozy.Button("Ver vizinhos", () => SelectTab("Vizinhos"), Cozy.CreamDark, 11f);
-                neighbors.style.marginTop = 4;
-                side.Add(neighbors);
-            }
-            content.Add(side);
-            outer.Add(content);
-            Add(outer);
-        }
-
-        static VisualElement MapLegend(Color color, string label)
-        {
-            var row = Cozy.Row(6f);
-            var swatch = Cozy.Swatch(color, 14f);
-            swatch.style.borderTopWidth = swatch.style.borderBottomWidth = swatch.style.borderLeftWidth = swatch.style.borderRightWidth = 1;
-            swatch.style.borderTopColor = swatch.style.borderBottomColor = swatch.style.borderLeftColor = swatch.style.borderRightColor = Cozy.Moldura;
-            row.Add(swatch);
-            row.Add(Cozy.Text(label, 11f, Cozy.InkSoft));
-            return row;
         }
 
         static Entity FindAvailableCartographer(EntityManager em)
@@ -1941,7 +1190,7 @@ namespace Hearth.Client
             if (step == _tutorialShown) return;
             _tutorialShown = step;
             _tutorial.Clear();
-            _tutorial.style.display = step < 0 ? DisplayStyle.None : DisplayStyle.Flex;
+            _tutorial.style.display = step < 0 || _tutorialFolded ? DisplayStyle.None : DisplayStyle.Flex;
             if (step < 0) return;
             Guides.Entry e = Guides.Steps[step];
             _tutorial.Add(Cozy.Text($"{step + 1}/{Guides.Steps.Length}  ·  {e.Title}", 13f, Cozy.WoodDark, bold: true));
@@ -2018,11 +1267,14 @@ namespace Hearth.Client
             }
             // One banner raised at a time (HUD B), only when the open thing changes.
             AtualizarEstandartes(tools);
+            RefreshCartBarriers();
             VencerAlertas();
+            RefreshRuinAlerts(); // F-016
+            TuckBehindWindow(); // GameUI.Janela.cs
             // Windows rebuild less often than the frame, so clicks land on what was drawn.
             _windowAge += 1;
             // (Not while something is typed in it: the box would be made anew and lose the keyboard.)
-            if (_windowAge >= 3 && !Cozy.Typing && !_treeHeld)
+            if (_windowAge >= 3 && !Cozy.Typing && !_treeHeld && !WindowHeld())
             {
                 _windowAge = 0;
                 RenderWindow();
@@ -2031,7 +1283,8 @@ namespace Hearth.Client
 
         int _windowAge;
 
-        void CountPeople(out int people, out float mood)
+        /// <param name="place">Só quem mora neste assentamento (Null: todos).</param>
+        void CountPeople(out int people, out float mood, Entity place = default)
         {
             EntityManager em = Em;
             people = 0;
@@ -2041,6 +1294,7 @@ namespace Hearth.Client
             foreach (Entity v in all)
             {
                 if (em.GetComponentData<Hearth.Village.Villager>(v).IsTrader) continue;
+                if (place != Entity.Null && Settlements.HomeOf(em, v) != place) continue;
                 people++;
                 mood += em.GetComponentData<VillagerNeeds>(v).Mood;
             }
@@ -2075,10 +1329,9 @@ namespace Hearth.Client
             _clock.tooltip = $"{WorldTime.SeasonName(time.Season)}, dia {time.DayOfSeason} de {WorldTime.DaysPerSeason}; agora: {WeatherSystem.Name(kind)}."
                              + (time.Season == Season.Winter ? " No inverno nada cresce nem se planta." : "")
                              + (weather.Drought ? $" Seca: lavoura sem água a {Mathf.RoundToInt(WeatherSystem.DroughtGrowth * 100f)}%, rios a {Mathf.RoundToInt(WeatherRules.SpringFactor(weather.Dryness) * 100f)}%." : "");
-            _forecastTimer -= Time.unscaledDeltaTime;
-            if (_forecastTimer <= 0f)
+            if (Time.unscaledTime >= _forecastAt || _forecastAt > Time.unscaledTime + 1f)
             {
-                _forecastTimer = 1f;
+                _forecastAt = Time.unscaledTime + 0.35f; // cada vez que o HUD é refeito (0,4 s), no máximo
                 WeatherSystem.Forecast(weather, time.Seconds, _forecastDays);
                 int droughtOn = WeatherSystem.ForecastDryness(weather, time.Seconds, _forecastDryness);
                 // H4-7: a previsão mostra 1 dia além de hoje; com o astrolábio, 3.
@@ -2107,7 +1360,10 @@ namespace Hearth.Client
             }
             float[] scales = { 0f, 0.5f, 1f, 2f, 3f };
             for (int i = 0; i < _speedButtons.Count; i++) Cozy.SetActive(_speedButtons[i], Mathf.Approximately(scales[i], scale));
-            CountPeople(out int people, out float mood);
+            VisualElement bars = _speedButtons.Count > 0 ? _speedButtons[0].Q("barras-da-pausa") : null;
+            if (bars != null) foreach (VisualElement bar in bars.Children()) bar.style.backgroundColor = _speedButtons[0].style.color.value;
+            // Com a câmera num posto ou numa cidade, o resumo é de lá: o nome, a comida e quem mora lá.
+            CountPeople(out int people, out float mood, watched != colony ? watched : Entity.Null);
             _people.text = people.ToString();
             MoodLevel townLevel = MoodLevels.Of(mood);
             _mood.text = people > 0 ? $"{Mathf.RoundToInt(mood * 100f)}%" : "–";
@@ -2229,6 +1485,7 @@ namespace Hearth.Client
             string text = !ViewSlice.Active ? "Superfície" : Rig != null ? Rig.LayerName() : $"Camada {ViewSlice.Level}";
             if (_followed != Entity.Null && Em.Exists(_followed) && Em.HasComponent<Hearth.Village.Villager>(_followed))
                 text += " · seguindo " + Em.GetComponentData<Hearth.Village.Villager>(_followed).Name;
+            else if (GrupoSeguido() != Entity.Null) text += " · seguindo o grupo"; // EXTRA-4
             if (_layerLabel.text != text) _layerLabel.text = text;
         }
 
@@ -2310,14 +1567,17 @@ namespace Hearth.Client
         void UpdateBulletins()
         {
             DynamicBuffer<ColonyMessage> log = Em.GetBuffer<ColonyMessage>(Colony.Ensure(Em));
-            if (_lastMessageCount < 0 || log.Length < _lastMessageCount) _lastMessageCount = log.Length;
+            // As linhas novas contadas pelo total recebido: o diário guarda só as últimas, e cheio ele não cresce.
+            if (_lastPosted < 0 || _lastPosted > ColonyLog.Posted) _lastPosted = ColonyLog.Posted;
             float now = Time.unscaledTime;
-            for (int i = _lastMessageCount; i < log.Length; i++)
+            for (int i = log.Length - Mathf.Min(log.Length, ColonyLog.Posted - _lastPosted); i < log.Length; i++)
             {
                 ColonyMessage message = log[i];
+                if (message.Quiet || message.PauseOnArrival) continue; // um alerta já mostra isto: o mesmo fato não sai nos dois lados
                 (string icon, Color colour) = KindLook(message.Kind);
                 var card = Cozy.Panel(Cozy.Row(4), 8f);
                 card.style.marginBottom = 4;
+                card.style.flexShrink = 0;
                 card.style.borderLeftWidth = 5;
                 card.style.borderLeftColor = colour;
                 card.Add(Cozy.Icon(icon, colour, 16f));
@@ -2330,7 +1590,7 @@ namespace Hearth.Client
                 _bulletins.Add(card);
                 _bulletinCards.Add(new Bulletin { Card = card, Until = now + 7f });
             }
-            _lastMessageCount = log.Length;
+            _lastPosted = ColonyLog.Posted;
             for (int i = _bulletinCards.Count - 1; i >= 0; i--)
             {
                 Bulletin b = _bulletinCards[i];
@@ -2342,6 +1602,68 @@ namespace Hearth.Client
                     continue;
                 }
                 b.Card.style.opacity = Mathf.Clamp01(left / 1.2f);
+            }
+            FitBulletins();
+        }
+
+        /// <summary>
+        /// A coluna da esquerda cabe entre o resumo e a barra: sem espaço, saem os cartões do diário mais
+        /// velhos (a linha fica no diário), depois o tutorial espera a vez; os pedidos que pedem resposta
+        /// ficam sempre inteiros.
+        /// </summary>
+        void FitBulletins()
+        {
+            float whole = _bulletins.parent != null ? _bulletins.parent.resolvedStyle.height : 0f;
+            float room = whole * (900f - TopoLivre - 4f - BaseLivre) / 900f;
+            if (float.IsNaN(room) || room <= 0f) return;
+            // Com alguém selecionado, a coluna acaba acima do cartão dele.
+            float full = room, frame = _unitFrame.resolvedStyle.display == DisplayStyle.None ? 0f : _unitFrame.resolvedStyle.height;
+            if (frame > 0f) room = Mathf.Min(room, _unitFrame.layout.yMin - _bulletins.layout.yMin - 8f);
+            float used = 0f, asks = 0f;
+            foreach (VisualElement card in _bulletins.Children())
+            {
+                if (card.resolvedStyle.display == DisplayStyle.None) continue;
+                float h = card.resolvedStyle.height;
+                if (float.IsNaN(h) || h <= 0f) return; // um cartão novo ainda sem medida: no próximo quadro
+                used += h + card.resolvedStyle.marginBottom;
+                if (card == _tutorial) _tutorialHeight = h + card.resolvedStyle.marginBottom;
+                if (card == _immigrant || card == _encounter) asks += h + card.resolvedStyle.marginBottom;
+            }
+            // Os pedidos que esperam resposta não saem: se só eles já não cabem acima do cartão, ele vai para o lado.
+            bool aside = frame > 0f && asks > room;
+            _unitFrame.style.left = aside ? 10 + 330 + 12 : 24;
+            if (aside) room = full;
+            // O que ainda não coube não mostra só a beirada: espera sair o que está na frente.
+            float down = 0f;
+            foreach (VisualElement card in _bulletins.Children())
+            {
+                if (card.resolvedStyle.display == DisplayStyle.None) continue;
+                down += card.resolvedStyle.height + card.resolvedStyle.marginBottom;
+                bool fits = card == _immigrant || card == _encounter || down <= room + 1f;
+                card.style.visibility = fits ? Visibility.Visible : Visibility.Hidden;
+            }
+            if (used > room + 1f)
+            {
+                if (_bulletinCards.Count > 1)
+                {
+                    _bulletinCards[0].Card.RemoveFromHierarchy();
+                    _bulletinCards.RemoveAt(0);
+                }
+                else if (!_tutorialFolded && _tutorial.resolvedStyle.display != DisplayStyle.None)
+                {
+                    _tutorialFolded = true;
+                    _tutorial.style.display = DisplayStyle.None;
+                }
+                else if (_bulletinCards.Count == 1)
+                {
+                    _bulletinCards[0].Card.RemoveFromHierarchy();
+                    _bulletinCards.Clear();
+                }
+            }
+            else if (_tutorialFolded && _bulletinCards.Count == 0 && used + _tutorialHeight <= room)
+            {
+                _tutorialFolded = false;
+                _tutorialShown = -2; // redesenhado (e mostrado, se ainda houver passo)
             }
         }
 
@@ -2365,6 +1687,7 @@ namespace Hearth.Client
             if (KeyBindings.Pressed(GameAction.Diary)) OnCommand("diario");
             if (KeyBindings.Pressed(GameAction.Defense)) OnCommand("defesa");
             if (KeyBindings.Pressed(GameAction.OutpostCamera)) CycleOutpostCamera();
+            if (KeyBindings.Pressed(GameAction.Minimap)) RecolherMinimapa();
             if (KeyBindings.Pressed(GameAction.Chop)) UseTool(Tool.Chop);
             if (KeyBindings.Pressed(GameAction.Mine)) UseTool(Tool.Mine);
             if (KeyBindings.Pressed(GameAction.Stockpile)) UseTool(Tool.Stockpile);

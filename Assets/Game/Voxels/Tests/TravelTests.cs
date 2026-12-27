@@ -95,6 +95,27 @@ namespace Hearth.Voxels.Tests
             Assert.IsTrue(Travel.RouteOnFoot(Banner, new int3(Far.x, level, Far.y), Path), "a road on foot along the strip");
         }
 
+        /// <summary>
+        /// F-001 (22/12): os orcs sobem só 2 blocos. O acampamento dos testes fica num pátio no nível
+        /// da estrada, encostado nela: o corte da estrada pelos morros deixa dos lados paredões que só
+        /// a escalada (que saiu) vencia. O pátio vai do lugar do acampamento (com folga em volta do
+        /// raio dele) até o meio da estrada.
+        /// </summary>
+        public int2 Yard(int2 centre)
+        {
+            int r = CampRules.CampRadius + 2, level = Banner.y;
+            int x0 = math.min(centre.x - r, Banner.x), x1 = math.max(centre.x + r, Banner.x);
+            for (int x = x0; x <= x1; x++)
+            for (int z = centre.y - r; z <= centre.y + r; z++)
+            {
+                int surface = TerrainGenerator.SurfaceHeight(x, z, Context);
+                for (int y = level; y <= math.max(surface, level) + 12; y++) VoxelWorldBootstrap.RequestEdit(Em, new int3(x, y, z), BlockIds.Air);
+                for (int y = surface + 1; y < level; y++) VoxelWorldBootstrap.RequestEdit(Em, new int3(x, y, z), BlockIds.Stone);
+            }
+            _edit.Update(World.Unmanaged);
+            return centre;
+        }
+
         public void Tick(int frames = 1)
         {
             for (int i = 0; i < frames; i++)
@@ -571,6 +592,89 @@ namespace Hearth.Voxels.Tests
             Assert.IsFalse(Em.HasComponent<OnJourney>(v));
         }
 
+        /// <summary>
+        /// Cenas, defeito 1, no mundo em que apareceu (semente 12345, médio): o acampamento 13 blocos abaixo da
+        /// vila, a uns 70, tudo na área viva dela. Seis descem com a escada e chegam, sem parar por madeira.
+        /// </summary>
+        [Test]
+        public void TheScenesWorld_SixGoDownToTheCamp_WithTheirLadders()
+        {
+            using var w = new TravelWorld("Cenas.Mundo", road: false, config: VoxelWorldBootstrap.ConfigFor(12345, WorldSize.Medium));
+            EntityManager em = w.Em;
+            w.Banner = w.Feet(new int2(1340, 1295));
+            w.Village();
+            Entity colony = Colony.Ensure(em);
+            int3 camp = w.Feet(new int2(1290, 1338));
+            Entity place = em.CreateEntity(typeof(CampStructure));
+            StreamAnchors.Put(em, place, AnchorKind.OrcCamp, w.Column(camp.xz));
+            w.Tick(40);
+            using (var q = em.CreateEntityQuery(typeof(Stockpile), typeof(StockpileSlot)))
+            using (var piles = q.ToEntityArray(Allocator.Temp)) StockpileOps.Deposit(em.GetBuffer<StockpileSlot>(piles[0]), Item.Log, 20);
+            var party = new List<Entity>();
+            for (int i = 0; i < 6; i++) party.Add(ColonySetup.SpawnVillager(em, "Seis" + i, w.Feet(new int2(1337 + i % 3, 1290 + i / 3)), Profession.Guard, 90u + (uint)i));
+            w.Tick(4);
+            Assert.IsTrue(Hearth.Village.Travel.Send(em, party, camp, TravelFaction.Village, "o acampamento", TravelErrand.Home, out Entity g, out string why), why);
+            var route = new List<int3>();
+            foreach (TravelStep s in em.GetBuffer<TravelStep>(g)) route.Add(s.Cell);
+            Assert.Greater(w.Travel.LadderBlocks(route, 0, out _), 0, "it takes ladders to get there");
+            bool stopped = false;
+            for (int i = 0; i < 4000 && em.Exists(g); i++)
+            {
+                foreach (Entity v in party)
+                {
+                    VillagerNeeds n = em.GetComponentData<VillagerNeeds>(v);
+                    n.Food = n.Energy = 1f;
+                    em.SetComponentData(v, n);
+                }
+                w.Tick();
+                if (em.Exists(g) && em.GetComponentData<TravelGroup>(g).Blocked) stopped = true;
+            }
+            foreach (ColonyMessage m in em.GetBuffer<ColonyMessage>(colony)) UnityEngine.Debug.Log("[Cenas] " + m.Text);
+            Assert.IsFalse(stopped, "never short of wood nor cut");
+            Assert.IsFalse(em.Exists(g), "they arrived");
+            // Saídos da estrada, andam o que falta até o ponto (e depois, livres, voltam para casa pela mesma escada).
+            var nearest = new float[party.Count];
+            for (int i = 0; i < nearest.Length; i++)
+            {
+                VillagerBody b = em.GetComponentData<VillagerBody>(party[i]);
+                nearest[i] = math.distance(b.Position, VillagerBody.Centre(camp));
+                Assert.LessOrEqual(b.Feet.y, camp.y + 3, $"{i} off the road below the cliff, at {b.Feet}");
+            }
+            for (int t = 0; t < 200; t++)
+            {
+                w.Tick();
+                for (int i = 0; i < nearest.Length; i++)
+                    nearest[i] = math.min(nearest[i], math.distance(em.GetComponentData<VillagerBody>(party[i]).Position, VillagerBody.Centre(camp)));
+            }
+            for (int i = 0; i < nearest.Length; i++) Assert.Less(nearest[i], 8f, $"{i} got to the camp");
+        }
+
+        /// <summary>
+        /// Cenas, defeito 2, no mundo em que apareceu: a carroça para Bosque Alto (uns 900 blocos em linha reta)
+        /// não tem caminho no relevo em degraus, e a busca diz isso sem varrer a mesma terra dezenas de vezes;
+        /// com a estrada feita, a rota sai, e também depressa.
+        /// </summary>
+        [Test]
+        public void TheScenesWorld_ACartsFarSearch_IsShort_WithAndWithoutTheRoad()
+        {
+            using var w = new TravelWorld("Cenas.Carroça", road: false, config: VoxelWorldBootstrap.ConfigFor(12345, WorldSize.Medium));
+            w.Banner = w.Feet(new int2(1340, 1295));
+            w.Village();
+            int3 from = w.Feet(new int2(1337, 1292)), to = w.Feet(new int2(582, 1844));
+            var route = new List<int3>();
+            var clock = System.Diagnostics.Stopwatch.StartNew();
+            Assert.IsFalse(w.Travel.CartRouteNow(from, to, route), "no cart gets there over the steps");
+            UnityEngine.Debug.Log($"[Cenas] sem estrada: {w.Travel.CartSearchCells} células, {clock.ElapsedMilliseconds} ms");
+            Assert.Less(w.Travel.CartSearchCells, 2 * TravelRules.WalkSearchBudget, "it says so without going over the same land again and again");
+            int blocks = w.Travel.LayRoadNow(from, to);
+            Assert.Greater(blocks, 900, "the road was laid");
+            w.Tick(20);
+            clock.Restart();
+            Assert.IsTrue(w.Travel.CartRouteNow(from, to, route), "the road takes the cart there");
+            UnityEngine.Debug.Log($"[Cenas] com estrada de {blocks} blocos: {w.Travel.CartSearchCells} células, {clock.ElapsedMilliseconds} ms, rota de {route.Count}");
+            Assert.Less(w.Travel.CartSearchCells, 2 * TravelRules.WalkSearchBudget);
+        }
+
         // ------------------------------------------------------------------ ladders (BASE-2, paredões)
 
         /// <summary>
@@ -769,6 +873,34 @@ namespace Hearth.Voxels.Tests
             Entity v = hall.Villager(from, 42);
             Assert.IsTrue(Travel.Send(hall.Em, new List<Entity> { v }, to, TravelFaction.Village, "a borda", TravelErrand.None, out _, out string why), why);
             Assert.AreEqual(0, hall.Carried(v), "nothing to build: no logs taken");
+        }
+
+        /// <summary>
+        /// F-001 (22/12): os orcs sobem só 2 blocos, como os aldeões, e não põem escada. O paredão de
+        /// 6 sem volta barra o caminho deles (o aldeão passaria pondo escada); o bando diante dele vai
+        /// até onde a caminhada chega mais perto (CampRules.AnyDistance) e para ao pé do paredão.
+        /// </summary>
+        [Test]
+        public void AnOrcBand_DoesNotClimbAWallSixHigh_AndGoesOnlyAsNearAsItWalks()
+        {
+            using var hall = new Hall("TravelTests.OrcWall");
+            Assert.IsFalse(TravelRules.BuildsLadders(TravelFaction.Orcs), "orc não põe escada");
+            Assert.IsTrue(TravelRules.BuildsLadders(TravelFaction.Village));
+            var route = new List<int3>();
+            Entity asker = hall.Em.CreateEntity();
+            Assert.AreEqual(RouteAnswer.None, hall.Travel.RouteLater(asker, Below, Above, route), "sem escalar e sem escada: nenhum caminho");
+            Assert.IsTrue(hall.Travel.RouteOnFoot(Below, Above, route, ladders: true), "quem põe escada passa");
+
+            Entity band = hall.Em.CreateEntity();
+            Assert.AreEqual(RouteAnswer.Found, hall.Travel.RouteLater(band, Below, Above, route, nearWithin: CampRules.AnyDistance), "até onde chega mais perto");
+            for (int i = 0; i + 1 < route.Count; i++)
+                Assert.LessOrEqual(math.abs(route[i + 1].y - route[i].y), CharacterScale.MaxClimb, "nenhum passo de mais de 2");
+            int3 end = route[route.Count - 1];
+            Assert.AreEqual(Hall.Floor, end.y, "fica embaixo");
+            Assert.AreEqual(Hall.LedgeX - 1, end.x, "ao pé do paredão");
+
+            Entity far = hall.Em.CreateEntity();
+            Assert.AreEqual(RouteAnswer.None, hall.Travel.RouteLater(far, Below, Above, route, nearWithin: 4f), "longe demais do alvo: nada");
         }
 
         /// <summary>BASE-2, walls (c): saved half way up the ladder, loaded, and finished with no block
@@ -1199,7 +1331,7 @@ namespace Hearth.Voxels.Tests
         /// <summary>
         /// Two levels (19/12): planned worlds of the three sizes and three seeds, from the cradle's
         /// middle to the near edge of every other place: found or not, cells, ladder blocks and
-        /// logs (walkers), the orcs' climbing road, the whole search's time, and the worst frame
+        /// logs (walkers), the orcs' road (no ladders, F-001), the whole search's time, and the worst frame
         /// the travel system takes with the plan in the background.
         /// </summary>
         [Test, Timeout(7200000)]
@@ -1230,7 +1362,7 @@ namespace Hearth.Voxels.Tests
                 float length = Hearth.Village.Travel.Length(route);
                 if (walk) blocks = w.Travel.LadderBlocks(route, 0, out logs);
                 clock.Restart();
-                bool climb = w.Travel.RouteOnFoot(start, end, route, climb: true);
+                bool climb = w.Travel.RouteOnFoot(start, end, route);
                 double climbMs = clock.Elapsed.TotalMilliseconds;
                 // The same road planned in the background, as the game plans it: the worst frame.
                 w.Travel.PlanAtOnce = false;
@@ -1249,6 +1381,67 @@ namespace Hearth.Voxels.Tests
                     + $"em segundo plano: {frames} quadros, pior quadro {frame:0.0} ms");
             }
             Debug.Log($"[Medida2] resumo {size} {seed}: {found} de {places} com rota a pé; busca mais longa {worstSearch:0} ms");
+        }
+
+        /// <summary>
+        /// 22/12: o acampamento orc só nasce de onde um bando chega a pé ao estandarte. Nos três tamanhos
+        /// e nos dois relevos, com três estandartes no berço de cada semente: quantos alcançam, quantos
+        /// caíram no último caso e quanto a escolha custa (tempo até a resposta, e o que prende o quadro).
+        /// E o lugar do clã que migra, pela mesma regra.
+        /// </summary>
+        [Test, Timeout(1800000)]
+        public void Measure_CampSites([Values(WorldSize.Small, WorldSize.Medium, WorldSize.Large)] WorldSize size,
+            [Values(TerrainStyles.Highlands, TerrainStyles.Natural)] byte style, [Values(12345u, 7u, 2024u, 99u)] uint seed)
+        {
+            VoxelWorldConfig config = VoxelWorldBootstrap.ConfigFor(seed, size);
+            config.TerrainStyle = style;
+            int reach = 0, last = 0, routes = 0;
+            double worst = 0, frame = 0, total = 0;
+            var gaps = new System.Text.StringBuilder();
+            using var w = new TravelWorld("TravelMeasures.CampSites", road: false, config: config);
+            Assert.IsTrue(WorldPlan.TryFind(w.Context.Map.Plan, PlaceKind.Cradle, out PlanPlace cradle), "a cradle");
+            int2 middle = (int2)math.round(cradle.Centre);
+            Entity colony = Colony.Ensure(w.Em);
+            w.Em.AddComponentData(colony, new ColonyBanner());
+            Defense.SetRules(w.Em, new DefenseRules { Difficulty = Difficulty.Normal });
+            w.Raids = w.World.CreateSystemManaged<RaidSystem>();
+            var route = new List<int3>();
+            foreach (int2 off in new[] { new int2(0, 0), new int2(40, 24), new int2(-32, 40) })
+            {
+                int3 home = Stand(w, middle + off, middle + new int2(64, 0));
+                w.Em.SetComponentData(colony, new ColonyBanner { Cell = home });
+                if (w.Em.HasComponent<OrcCamp>(colony)) w.Em.RemoveComponent<OrcCamp>(colony);
+                w.Travel.PlanAtOnce = false;
+                for (int i = 0; i < 60000 && !w.Em.HasComponent<OrcCamp>(colony); i++)
+                {
+                    var clock = System.Diagnostics.Stopwatch.StartNew();
+                    w.Raids.Update();
+                    frame = math.max(frame, clock.Elapsed.TotalMilliseconds);
+                    if (!w.Em.HasComponent<OrcCamp>(colony)) System.Threading.Thread.Sleep(1);
+                }
+                Assert.IsTrue(w.Em.HasComponent<OrcCamp>(colony), "um acampamento");
+                w.Travel.PlanAtOnce = true;
+                int2 at = w.Em.GetComponentData<OrcCamp>(colony).Location;
+                Assert.IsTrue(w.Travel.GroundAt(w.Feet(at), out int3 camp));
+                w.Travel.GroundAt(home, out int3 goal);
+                bool walks = w.Travel.RouteLater(w.Em.CreateEntity(), camp, goal, route, nearWithin: CampRules.AnyDistance) == RouteAnswer.Found && route[route.Count - 1].Equals(goal);
+                Assert.AreEqual(w.Raids.SiteGap <= 0f, walks, "o que a escolha diz é o que a viagem acha");
+                if (walks) reach++;
+                else { last++; gaps.Append($" {w.Raids.SiteGap:0}"); }
+                routes += w.Raids.SiteRoutes;
+                total += w.Raids.SiteMs;
+                worst = math.max(worst, w.Raids.SiteMs);
+            }
+            Debug.Log($"[MedidaAcampamento] {size} {TerrainStyles.Name(style)} semente {seed}: alcança {reach}, último caso {last}{(last > 0 ? " (faltam" + gaps + ")" : "")}, "
+                + $"rotas {routes}, em segundo plano {total / 3:0} ms em média e {worst:0} no pior, maior quadro {frame:0.0} ms");
+
+            // O clã: a borda, o lugar e a volta do lugar à vila.
+            if (!WorldEvents.Force(w.Em, WorldEventKind.Migration, w.Now)) { Debug.Log($"[MedidaClã] {size} {TerrainStyles.Name(style)} semente {seed}: o evento não coube"); return; }
+            var time = System.Diagnostics.Stopwatch.StartNew();
+            for (int i = 0; i < 400 && !Migration.Of(w.Em).Planned && Migration.Of(w.Em).Tries < Migration.Of(w.Em).MostTries; i++) WorldEvents.Second(w.Em, w.Now);
+            MigrationState m = Migration.Of(w.Em);
+            Debug.Log($"[MedidaClã] {size} {TerrainStyles.Name(style)} semente {seed}: {(m.Planned ? m.LastResort ? $"{(m.Isolated ? "vila isolada pelo relevo" : "último caso")}, faltam {m.SpareGap:0}" : "alcança" : "sem lugar, o clã não vem")}, "
+                + $"tentativa {m.Tries + 1}, {m.Length:0} blocos, {time.ElapsedMilliseconds} ms em segundo plano");
         }
 
         /// <summary>Ground to stand on at a spot, or the nearest towards another (every 8 blocks).</summary>

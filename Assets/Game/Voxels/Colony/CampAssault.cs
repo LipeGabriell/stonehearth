@@ -298,6 +298,14 @@ namespace Hearth.Village
             em.SetComponentData(colony, a);
         }
 
+        /// <summary>O ataque não saiu (a viagem já disse por quê, uma vez): ninguém mais é dele.</summary>
+        public static void CallOff(EntityManager em)
+        {
+            foreach (Entity v in Members(em)) em.RemoveComponent<Assaulting>(v);
+            Entity colony = Colony.Ensure(em);
+            if (em.HasComponent<CampAssault>(colony)) em.RemoveComponent<CampAssault>(colony);
+        }
+
         /// <summary>Is this fighter below the line they fall back at (the village's own, by Courage)?</summary>
         public static bool Spent(EntityManager em, Entity v)
         {
@@ -520,7 +528,10 @@ namespace Hearth.Village
                 if (!Travel.InGroup(em, v, out _, out TravelGroup t)) continue;
                 onRoad = true;
                 if (t.State != TravelState.Planning) a.Departed = true;
+                // Voltando antes de chegar (sem caminho há meio dia, chamado de volta): já é a volta para casa.
+                if (t.Homeward) a.Phase = AssaultPhase.Homeward;
             }
+            if (a.Phase == AssaultPhase.Homeward) { a.Retreating = true; return; }
             if (!onRoad && !a.Departed)
             {
                 // No way there (the road planner said so, and the log too): the attack never left.

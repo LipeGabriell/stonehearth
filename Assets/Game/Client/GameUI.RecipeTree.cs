@@ -40,10 +40,10 @@ namespace Hearth.Client
             _recipePath.Clear();
             _recipeOwner = owner;
             _recipeTrade = trade;
-            _stationFilter = null; _craftFilter = null;
+            if (!InWorkshop(Recipes.All[index])) { _stationFilter = null; _craftFilter = null; }
             _recipeSearch = "";
             SelectOrderRecipe(index);
-            OpenWindow("oficina", "Como fazer");
+            OpenWindow("oficina", GuideView);
         }
 
         void RecipeTreeTab()
@@ -55,49 +55,75 @@ namespace Hearth.Client
             void Navigate(int next)
             {
                 SelectOrderRecipe(next);
-                _stationFilter = null; _craftFilter = null;
+                if (!InWorkshop(Recipes.All[next])) { _stationFilter = null; _craftFilter = null; }
                 _recipeSearch = "";
                 _scrollOf = null; // outra receita: do topo
                 RenderWindow();
             }
             Button Link(string label, int next)
             {
-                var link = Cozy.Btn(label, () => { _recipePath.Push(index); Navigate(next); }, small: true);
+                Button link = Cozy.BotaoGuia(label, () => { _recipePath.Push(index); Navigate(next); }, altura: 30f, tamanho: 14f);
                 link.name = "source-" + Recipes.All[next].Out;
                 return link;
             }
 
-            var head = Cozy.Row(8);
-            head.style.alignItems = Align.Center;
+            var columns = Cozy.Row(0);
+            columns.name = "oficina-colunas";
+            columns.style.marginBottom = 0;
+            columns.style.alignItems = Align.Stretch;
+            columns.style.height = WorkshopHeight();
+
+            // À esquerda: a peça e o material de um lote, até o que se colhe ou minera.
+            var left = Cozy.Cartao(14f);
+            left.name = "guia-materiais";
+            left.style.flexGrow = 1;
+            left.style.flexShrink = 1;
+            left.style.flexBasis = 0;
+            left.style.minWidth = 0;
+            left.style.marginRight = 14;
+            columns.Add(left);
+            var head = Cozy.Row(0);
+            head.style.marginBottom = 8;
+            head.style.flexShrink = 0;
+            VisualElement picture = Cozy.Vitrine(root.Out, 82f);
+            picture.style.marginRight = 13;
+            head.Add(picture);
+            var about = Cozy.Column();
+            about.style.flexGrow = 1;
+            about.style.flexShrink = 1;
+            about.style.flexBasis = 0;
+            about.style.minWidth = 0;
+            about.Add(Cozy.Curto(Cozy.Heading(root.Name, 23f)));
+            about.Add(Cozy.Txt($"{ItemCatalog.CountName(root.Out, root.OutCount)} por lote · {root.Seconds.ToString("0.#", PtBr)} s", 16f));
+            about.Add(Cozy.Txt($"{stock.Get(root.Out)} no estoque", 14f, Cozy.CremeSuave));
+            head.Add(about);
             if (_recipePath.Count > 0)
-                head.Add(Cozy.Btn("‹ Voltar", () => Navigate(_recipePath.Pop()), small: true));
+                head.Add(Cozy.BotaoGuia("Voltar", () => Navigate(_recipePath.Pop()), antes: Cozy.Sinal.Esquerda));
             else if (_recipeOwner != Entity.Null && em.HasComponent<Villager>(_recipeOwner))
-                head.Add(Cozy.Btn("‹ " + Professions.Name(_recipeTrade), () =>
+                head.Add(Cozy.BotaoGuia(Professions.Name(_recipeTrade), () =>
                 {
                     _sheetOf = ColonyRenderSystem.Selected = _recipeOwner;
                     _jobPick = _recipeTrade;
                     _jobGrid = true;
                     OpenWindow("ficha");
-                }, small: true));
-            head.Add(Cozy.ItemIcon(root.Out, 42f));
-            head.Add(Cozy.Heading(root.Name, 20f));
-            head.Add(Cozy.Grow());
-            Label stored = Cozy.Txt($"{stock.Get(root.Out)} no estoque", 13f, Cozy.CremeSuave);
-            stored.style.marginRight = 12;
-            head.Add(stored);
-            var openRecipe = Cozy.Btn("Ver receita", () => { _windowTab = "Receitas"; Navigate(index); }, Cozy.BtnKind.Primary, small: true);
-            openRecipe.name = "recipe-open";
-            head.Add(openRecipe);
-            Add(head);
+                }, antes: Cozy.Sinal.Esquerda));
+            left.Add(head);
+            var others = Cozy.Row(0);
+            others.style.flexWrap = Wrap.Wrap;
+            others.style.marginBottom = 0;
+            others.style.flexShrink = 0;
             for (int i = 0; i < Recipes.All.Length; i++)
             {
                 if (i == index || Recipes.All[i].Out != root.Out || !Recipes.ForVillage(em, i)) continue;
                 int alternative = i;
-                var swap = Cozy.Btn("Outra receita · " + Recipes.All[i].Name, () => Navigate(alternative), small: true);
-                swap.style.alignSelf = Align.FlexStart;
-                Add(swap);
+                Button swap = Cozy.BotaoGuia("Também: " + Recipes.All[i].Name, () => Navigate(alternative), altura: 30f, tamanho: 14f);
+                swap.style.marginRight = swap.style.marginBottom = 7;
+                others.Add(swap);
             }
-            Add(Gap(8));
+            if (others.childCount > 0) left.Add(others);
+            left.Add(Cozy.SectionHead("Material para um lote"));
+            ScrollView inputs = InnerScroll("rolagem-guia");
+            left.Add(inputs);
 
             var skills = new Dictionary<Profession, int>();
             using (var q = em.CreateEntityQuery(typeof(Villager)))
@@ -114,14 +140,6 @@ namespace Hearth.Client
                 foreach (var part in parts)
                     if (MechanicsSystem.IsBuilt(em, part)) built.Add(em.GetComponentData<MechanicalPart>(part).Kind);
 
-            var columns = Cozy.Row(12);
-            columns.style.alignItems = Align.FlexStart;
-            var inputs = Cozy.Inset(12f);
-            inputs.style.flexGrow = 1;
-            inputs.style.flexBasis = 0;
-            inputs.style.minWidth = 0;
-            columns.Add(inputs);
-            inputs.Add(Cozy.SectionHead("Materiais para um lote"));
             var remaining = new Dictionary<Item, int>();
             var branch = new HashSet<Item> { root.Out };
             void Need(Item item, int quantity, int depth)
@@ -132,33 +150,36 @@ namespace Hearth.Client
                 int missing = quantity - used;
                 remaining[item] = available - used;
                 int recipe = Recipes.Making(item);
-                var box = Cozy.Column();
-                box.style.marginLeft = 18 * depth;
-                box.style.marginTop = 8;
-                box.style.paddingLeft = 9;
-                box.style.borderLeftWidth = 3;
-                box.style.borderLeftColor = missing > 0 ? Cozy.Mel : Cozy.Sage;
-                var row = Cozy.Row(4);
-                row.style.alignItems = Align.Center;
-                row.Add(Cozy.ItemIcon(item, 26f));
-                row.Add(Cozy.Txt(Capital(ItemCatalog.Name(item)), 14f));
-                row.Add(Cozy.Grow());
-                row.Add(Cozy.Txt(missing > 0 ? $"{used}/{quantity} · {(missing == 1 ? "falta 1" : "faltam " + missing)}" : $"{quantity}/{quantity} · pronto",
-                    12f, missing > 0 ? Cozy.Mel : Cozy.Sage));
-                box.Add(row);
-                inputs.Add(box);
+                // Cada degrau: o que o de cima pede. O que falta em terracota, com a parte que já há.
+                string note = null;
+                if (recipe >= 0) note = Professions.Name(Recipes.All[recipe].Profession) + " · " + PartCatalog.Name(Recipes.All[recipe].Station);
+                VisualElement right = Cozy.Row(0);
+                right.style.marginBottom = 0;
+                Label parcial = Cozy.Parcial(quantity, used);
+                parcial.style.minWidth = 64;
+                parcial.style.unityTextAlign = TextAnchor.MiddleRight;
+                if (recipe >= 0)
+                {
+                    Button steps = Link("Ver etapas", recipe);
+                    steps.style.marginRight = 10;
+                    right.Add(steps);
+                }
+                right.Add(parcial);
+                VisualElement row = Cozy.LinhaGuia(Cozy.ItemIcon(item, 38f), Capital(ItemCatalog.Name(item)), note, Cozy.CremeSuave, right, 5f);
+                row.style.marginLeft = 26 * depth;
+                inputs.Add(row);
                 if (recipe < 0)
                 {
-                    if (missing > 0) box.Add(Cozy.Txt(GatherHint(item), 12f, Cozy.CremeSuave, wrap: true));
+                    if (missing > 0 && ItemSources.Hint(item) is string hint)
+                    {
+                        Label from = Cozy.Txt(hint, 14f, Cozy.CremeSuave, wrap: true);
+                        from.style.marginLeft = 26 * depth + 49;
+                        from.style.marginTop = 3;
+                        inputs.Add(from);
+                    }
                     return;
                 }
                 RecipeDef maker = Recipes.All[recipe];
-                var how = Cozy.Row(4);
-                how.style.alignItems = Align.Center;
-                how.Add(Cozy.Txt(Professions.Name(maker.Profession) + " · " + PartCatalog.Name(maker.Station), 12f, Cozy.CremeSuave, wrap: true));
-                how.Add(Cozy.Grow());
-                how.Add(Link("Ver etapas", recipe));
-                box.Add(how);
                 if (missing == 0 || !branch.Add(item)) return;
                 int batches = (missing + maker.OutCount - 1) / maker.OutCount;
                 Need(maker.In1, batches * maker.N1, depth + 1);
@@ -169,18 +190,26 @@ namespace Hearth.Client
             Need(root.In1, root.N1, 0);
             Need(root.In2, root.N2, 0);
 
-            var work = Cozy.Inset(12f);
-            work.style.marginLeft = 12;
-            work.style.width = 342;
-            work.style.flexShrink = 0;
-            columns.Add(work);
-            void Check(string title, bool ok)
+            var side = Cozy.Cartao(14f);
+            side.name = "guia-quem";
+            side.style.width = 440;
+            side.style.flexShrink = 0;
+            columns.Add(side);
+            ScrollView work = InnerScroll("rolagem-guia-quem");
+            side.Add(work);
+            void Check(string title, bool ok, Button act = null)
             {
-                var row = Cozy.Row(4);
+                var row = Cozy.Row(0);
                 row.style.marginTop = 6;
-                row.Add(Cozy.Txt(title, 14f, Cozy.Creme, wrap: true));
-                row.Add(Cozy.Grow());
-                row.Add(Cozy.Txt(ok ? "Pronto" : "Falta", 12f, ok ? Cozy.Sage : Cozy.Mel));
+                row.style.marginBottom = 4;
+                Label what = Cozy.Txt(title, 17f, Cozy.Creme, wrap: true);
+                what.style.flexShrink = 1;
+                what.style.flexGrow = 1;
+                row.Add(what);
+                VisualElement state = ok ? Cozy.Simbolo(Cozy.Sinal.Certo, Cozy.Ganho, 16f) : Cozy.Txt("Falta", 16f, Cozy.Falta);
+                state.style.marginLeft = 10;
+                if (act != null) row.Add(act);
+                row.Add(state);
                 work.Add(row);
             }
             work.Add(Cozy.SectionHead("Quem faz"));
@@ -189,7 +218,7 @@ namespace Hearth.Client
             string rank = root.MinLevel == 0 ? "" : " " + TradeLevels.Name(root.MinLevel);
             Check(Professions.Name(job) + rank, qualified);
             if (!qualified && skills.ContainsKey(job))
-                work.Add(Cozy.Txt("Ganhe experiência com receitas mais simples.", 12f, Cozy.CremeSuave, wrap: true));
+                work.Add(Cozy.Txt("Ganhe experiência com receitas mais simples.", 14f, Cozy.CremeSuave, wrap: true));
             else if (!qualified)
             {
                 int required = Professions.ParentLevel(job);
@@ -197,14 +226,15 @@ namespace Hearth.Client
                 {
                     string parent = Professions.Name(Professions.Parent(job));
                     if (Professions.AltParent(job, out Profession other)) parent += " ou " + Professions.Name(other);
-                    work.Add(Cozy.Txt("Antes · " + parent + $" ({TradeLevels.Name(required)})", 12f, Cozy.CremeSuave, wrap: true));
+                    work.Add(Cozy.Txt("Antes, " + parent.ToLowerInvariant() + " " + TradeLevels.Name(required), 14f, Cozy.CremeSuave, wrap: true));
                 }
                 if (Professions.Tool(job, out Item tool))
                 {
-                    Check(Capital(ItemCatalog.Name(tool)), stock.Get(tool) > 0);
                     int source = Recipes.Making(tool);
-                    if (source >= 0 && source != index) work.Add(Link("Como fazer · " + ItemCatalog.Name(tool), source));
-                    else if (source == index) work.Add(Cozy.Txt("Use o serrote inicial ou compre um no mercado.", 12f, Cozy.CremeSuave, wrap: true));
+                    Button how = source >= 0 && source != index ? Link("Como fazer", source) : null;
+                    if (how != null) how.style.marginLeft = 8;
+                    Check(Capital(ItemCatalog.Name(tool)), stock.Get(tool) > 0, how);
+                    if (source == index && ItemSources.FirstTool(tool, stock.Get(tool)) is string gone) work.Add(Cozy.Txt(gone, 14f, Cozy.Falta, wrap: true));
                 }
             }
             if (!qualified)
@@ -228,7 +258,7 @@ namespace Hearth.Client
                 if (candidate != Entity.Null)
                 {
                     string name = em.GetComponentData<Villager>(candidate).Name.ToString();
-                    var inspect = Cozy.Btn("Ver ofício · " + name, () =>
+                    Button inspect = Cozy.BotaoGuia("Ver " + name, () =>
                     {
                         if (!Em.Exists(candidate)) { RenderWindow(); return; }
                         _sheetOf = ColonyRenderSystem.Selected = candidate;
@@ -236,7 +266,8 @@ namespace Hearth.Client
                         _jobGrid = true;
                         _treeFramed = false;
                         OpenWindow("ficha");
-                    }, small: true);
+                    }, altura: 34f, tamanho: 15f);
+                    inspect.style.alignSelf = Align.FlexStart;
                     inspect.name = "recipe-trade";
                     inspect.style.marginTop = 6;
                     work.Add(inspect);
@@ -246,13 +277,11 @@ namespace Hearth.Client
             work.Add(Cozy.SectionHead("Onde fazer"));
             void Station(PartKind kind, bool ready)
             {
-                Check(Capital(PartCatalog.Name(kind)), ready);
-                if (ready) return;
+                if (ready) { Check(Capital(PartCatalog.Name(kind)), true); return; }
                 var cost = ObjectCosts.For(kind);
                 string price = ItemCatalog.CountName(cost.Cost1, cost.Need1);
                 if (cost.Need2 > 0) price += " + " + ItemCatalog.CountName(cost.Cost2, cost.Need2);
-                work.Add(Cozy.Txt("Montar · " + price, 12f, Cozy.CremeSuave, wrap: true));
-                work.Add(Cozy.Btn("Colocar " + PartCatalog.Name(kind), () =>
+                Button place = Cozy.BotaoGuia("Colocar", () =>
                 {
                     var tools = ToolController.Instance;
                     if (tools == null) return;
@@ -260,38 +289,27 @@ namespace Hearth.Client
                     tools.PlaceKind = kind;
                     tools.Orientation = 0;
                     tools.SetTool(Tool.Place);
-                }, small: true));
+                }, altura: 30f, tamanho: 14f);
+                place.tooltip = "Colocar " + PartCatalog.Name(kind);
+                place.style.marginLeft = 8;
+                Check(Capital(PartCatalog.Name(kind)), false, place);
+                work.Add(Cozy.Txt("Custa " + price, 14f, Cozy.CremeSuave, wrap: true));
             }
             Station(root.Station, built.Contains(root.Station));
             if (root.Forged)
             {
                 Station(PartKind.Forge, Recipes.AnvilWithForge(em));
-                work.Add(Cozy.Txt("A forja precisa ficar perto da bigorna.", 12f, Cozy.CremeSuave));
+                work.Add(Cozy.Txt($"A forja fica a até {Smithing.ForgeReach:0} blocos da bigorna.", 14f, Cozy.CremeSuave, wrap: true));
             }
             if (Recipes.All[index].Knowledge != Knowledge.None && !DeepKnowledge.Has(em, Recipes.All[index].Knowledge))
-                work.Add(Cozy.Txt($"Pede a {DeepKnowledge.Name(Recipes.All[index].Knowledge).ToLowerInvariant()}, de uma ruína.", 13f, Cozy.Mel));
-            else if (!Recipes.ForVillage(em, index)) work.Add(Cozy.Txt("Receita de outra origem.", 13f, Cozy.Mel));
+                work.Add(Cozy.Txt($"Pede a {DeepKnowledge.Name(Recipes.All[index].Knowledge).ToLowerInvariant()}, de uma ruína.", 14f, Cozy.Falta, wrap: true));
+            else if (!Recipes.ForVillage(em, index)) work.Add(Cozy.Txt(Capital(Recipes.Missing(em, index)) + ".", 14f, Cozy.Falta, wrap: true));
+            Button open = Cozy.BotaoGuia("Ver receita", () => { _windowTab = RecipesView; Navigate(index); }, Cozy.BotaoTipo.Escolhido);
+            open.name = "recipe-open";
+            open.style.marginTop = 8;
+            side.Add(open);
             Add(columns);
+            Add(WorkshopFoot(null, "Voltar às receitas", "voltar-receitas", () => { _windowTab = RecipesView; Navigate(index); }));
         }
-
-        static string GatherHint(Item item) => item switch
-        {
-            Item.Log => "Marque árvores para cortar.",
-            Item.Stone => $"Escave rocha ({BuildCredit.RockPerStone} blocos) ou junte {BuildCredit.LoosePerStone} fragmentos.",
-            Item.IronOre or Item.TinOre or Item.CopperOre or Item.Coal => "Escave um veio desse minério.",
-            Item.Clay => "Escave argila.",
-            Item.Grain => "Fazendeiro · plante trigo.",
-            Item.Dye => "Fazendeiro · plante flor de tinta.",
-            Item.Flax or Item.Pumpkin or Item.Carrot or Item.Turnip => "Fazendeiro · plante em um campo.",
-            Item.Hide => "Caçador · cace animais que fornecem pele.",
-            Item.Wool => "Pastor · crie ovelhas.",
-            Item.Egg => "Pastor · crie galinhas.",
-            Item.Milk => "Pastor · ordenhe as vacas.",
-            Item.Fish => "Pescador · pesque na água.",
-            Item.Wax => "Apicultor · colha nas colmeias.",
-            Item.Apple => "Colha numa macieira.",
-            Item.Herbs or Item.Berries => "Colha em arbustos de frutinhas.",
-            _ => "Procure no mercado.",
-        };
     }
 }

@@ -44,7 +44,7 @@ namespace Hearth.Village
         public const int FieldPointsPerFrame = 1;
         /// <summary>Cinza num raio de 700 do vulcão por 10 dias; a lavoura cresce pela metade nos 5 primeiros;
         /// o canteiro que ficou sob ela dá a colheita seguinte 25% mais rápido.</summary>
-        public const float AshRadius = 700f, AshDays = 10f, AshSlowDays = 5f, AshGrowth = 0.5f, AshBonus = 1.25f;
+        public const float AshRadius = 700f, AshDays = 10f, AshSlowDays = 5f, AshGrowth = 0.5f, AshBonus = VolcanoRecipes.AshGrowth;
         /// <summary>O céu sob a cinza (número para o céu, que é de outra frente): a luz cai a tanto.</summary>
         public const float AshLight = 0.65f;
         /// <summary>Elementais: até 6 vivos na erupção (3 fora dela); a Ira do dragão vai a 60 no primeiro dia.</summary>
@@ -88,6 +88,8 @@ namespace Hearth.Village
         public const float LandingSearch = 120f;
 
         // ------------------------------------------------------------ migração orc
+        /// <summary>F-001: lugares tentados por borda, e quantos ao todo, até o clã desistir por falta de caminho a pé.</summary>
+        public const int ClanTriesPerEdge = 3, ClanMostTries = 48, ClanIsolatedTries = 12;
         public const int ClanMin = 12, ClanMax = 16, ClanCarts = 2;
         public const float ClanDaysMin = 2f, ClanDaysMax = 4f;
         /// <summary>Grupo ou posto do jogador a até 40 blocos do caminho é atacado de passagem.</summary>
@@ -352,6 +354,34 @@ namespace Hearth.Village
             return true;
         }
 
+        /// <summary>
+        /// O painel de desenvolvedor: adianta o relógio até a próxima virada do evento em curso (o começo dele,
+        /// a última queda da chuva de meteoros, o fim) e roda as fases. Trazer a hora marcada para agora não
+        /// servia: o que os sinais planejaram para aquela noite, como as quedas, continuava marcado para depois.
+        /// Devolve para onde o relógio foi (now quando não há evento).
+        /// </summary>
+        public static double SkipPhase(EntityManager em, double now)
+        {
+            WorldEventState s = Of(em);
+            if (s.Phase == WorldEventPhase.Idle) return now;
+            double to = now + WorldTime.DayLength;
+            if (s.Phase == WorldEventPhase.Signs) to = math.max(now, s.EventAt);
+            else if (s.Phase == WorldEventPhase.Event)
+                switch (s.Kind)
+                {
+                    case WorldEventKind.Meteors:
+                        to = now;
+                        foreach (MeteorCrater c in Meteors.Craters(em)) if (!c.Fallen && c.FallAt > to) to = c.FallAt;
+                        break;
+                    case WorldEventKind.Eruption: to = math.max(now, s.EventAt + WorldEventRules.EruptionDays * WorldTime.DayLength); break;
+                    case WorldEventKind.WanderingDragon: to = math.max(now, s.EventAt + WorldEventRules.WandererDays * WorldTime.DayLength); break;
+                }
+            Entity colony = Colony.Ensure(em);
+            em.SetComponentData(colony, new WorldTime { Seconds = to });
+            Second(em, to);
+            return to;
+        }
+
         /// <summary>Começa os sinais de um evento: o lugar, o aviso com pausa e a linha no HUD.</summary>
         static void Begin(EntityManager em, WorldEventKind kind, double now, bool forced)
         {
@@ -549,7 +579,7 @@ namespace Hearth.Village
         public static int3 Cell(EntityManager em, float2 where)
         {
             int2 c = (int2)math.floor(where);
-            return new int3(c.x, TerrainGenerator.SurfaceHeight(c.x, c.y, VoxelWorldBootstrap.TerrainContextOf(em)) + 1, c.y);
+            return new int3(c.x, TerrainGenerator.Column(c.x, c.y, VoxelWorldBootstrap.TerrainContextOf(em)).Surface + 1, c.y); // com o cone do vulcão
         }
 
         public static int DaysTo(double now, double at) => (int)math.max(0.0, math.ceil((at - now) / WorldTime.DayLength - 0.001));

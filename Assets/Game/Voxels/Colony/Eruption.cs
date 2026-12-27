@@ -148,7 +148,8 @@ namespace Hearth.Village
             {
                 float a = start + i * (2f * math.PI / n) + r.NextFloat(-0.4f, 0.4f);
                 float2 p = site.Shape.Toward(new float2(math.cos(a), math.sin(a)), WorldEventRules.VentSlope);
-                int y = VolcanoShape.Ground(site, map, p);
+                // No chão de verdade: perto da base o terreno pode passar por cima do cone, e a boca ficava enterrada.
+                int y = math.max(VolcanoShape.Ground(site, map, p), Ground(em, (int2)math.floor(p)));
                 var vent = new int3((int)math.floor(p.x), y + 1, (int)math.floor(p.y));
                 vents = Vents(em);
                 vents.Add(new EruptionVent { Cell = vent });
@@ -430,11 +431,13 @@ namespace Hearth.Village
             foreach (Entity e in all)
             {
                 MechanicalPart p = em.GetComponentData<MechanicalPart>(e);
-                if (Fire.Wooden(p.Kind)) parts.Add((e, p));
+                if (Fire.Wooden(p)) parts.Add((e, p));
             }
         }
 
-        static int Ground(EntityManager em, int2 col) => TerrainGenerator.SurfaceHeight(col.x, col.y, VoxelWorldBootstrap.TerrainContextOf(em));
+        /// <summary>Pela coluna inteira, que tem o cone: SurfaceHeight dá o terreno de antes dele, e na encosta
+        /// a lava e o campo de basalto procuravam o chão dezenas de blocos abaixo.</summary>
+        static int Ground(EntityManager em, int2 col) => TerrainGenerator.Column(col.x, col.y, VoxelWorldBootstrap.TerrainContextOf(em)).Surface;
 
         static bool ColumnLoaded(ref VoxelReader w, int2 col, int y)
         {

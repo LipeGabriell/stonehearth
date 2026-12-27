@@ -93,6 +93,20 @@ namespace Hearth.Village
             _ => "Trabalhador",
         };
 
+        /// <summary>O ofício no plural e em minúsculas, para contar gente ("2 ferreiros").</summary>
+        public static string Plural(Profession p) => p switch
+        {
+            Profession.Mason => "artesãos de pedra",
+            Profession.Weaver => "tecelões",
+            Profession.FireMage => "magos de fogo",
+            Profession.Fisher => "pescadores",
+            Profession.Shepherd => "pastores",
+            Profession.Trapper => "caçadores",
+            Profession.Tanner => "curtidores",
+            Profession.Worker => "trabalhadores",
+            _ => Name(p).ToLowerInvariant() + "s",
+        };
+
         /// <summary>
         /// The trade tree, as Stonehearth's (the Ascendancy's): the worker at the root (anyone
         /// chops, mines, builds and hauls); carpenter, mason, farmer, trapper, footman (guard),
@@ -189,6 +203,23 @@ namespace Hearth.Village
             };
             return work is WorkKind.Mine or WorkKind.Chop;
         }
+
+        /// <summary>H4-6: a ferramenta de aço negro do mesmo trabalho (VolcanoRecipes.BlackToolSpeed).</summary>
+        public static Item BlackTool(WorkKind work) => work == WorkKind.Mine ? Item.BlackPickaxe : Item.BlackAxe;
+
+        /// <summary>O machado e a picareta comuns: ninguém precisa deles para cortar ou minerar, mas quem os tem trabalha mais rápido.</summary>
+        public static Item CommonTool(WorkKind work) => work == WorkKind.Mine ? Item.Pickaxe : Item.Axe;
+
+        public const float CommonToolSpeed = 1.15f;
+
+        /// <summary>Quanto esta ferramenta acelera a mineração ou o corte (antes da qualidade); 1 no que não é picareta nem machado.</summary>
+        public static float ToolSpeed(Item tool) => tool switch
+        {
+            Item.Pickaxe or Item.Axe => CommonToolSpeed,
+            Item.IronPickaxe or Item.IronAxe => IronToolSpeed,
+            Item.BlackPickaxe or Item.BlackAxe => VolcanoRecipes.BlackToolSpeed,
+            _ => 1f,
+        };
 
         /// <summary>How much faster an iron tool works.</summary>
         public const float IronToolSpeed = 1.3f;
@@ -597,7 +628,7 @@ namespace Hearth.Village
         public bool NeedsWater;
         /// <summary>H4-2: adubo alquímico; a próxima colheita daqui cresce 50% mais rápido.</summary>
         public bool Fertilized;
-        /// <summary>H4-7: ficou sob a cinza da erupção; a próxima colheita daqui cresce 25% mais rápido.</summary>
+        /// <summary>H4-6: cinza espalhada pelo lavrador, ou (H4-7) ficou sob a da erupção; a próxima colheita daqui cresce 25% mais rápido.</summary>
         public bool Ashen;
     }
 
@@ -785,10 +816,17 @@ namespace Hearth.Village
         public MessageKind Kind;
         public bool HasAt;
         public bool PauseOnArrival;
+        /// <summary>Só no diário: a tela já mostra isto de outro jeito (um alerta com botão).</summary>
+        public bool Quiet;
         public int3 At;
         /// <summary>Villager.Id of who it is about; 0 for nobody (ids are saved, entities are not).</summary>
         public int Who;
+        /// <summary>O som próprio da notícia. Quem escreve a mensagem diz qual é: a tela nunca lê o texto para saber.</summary>
+        public MessageCue Cue;
     }
+
+    /// <summary>O que uma notícia do diário toca quando chega (None: o som comum de mensagem).</summary>
+    public enum MessageCue : byte { None, GoalMet, Trader, Refused }
 
     public static class ColonyLog
     {
@@ -805,6 +843,22 @@ namespace Hearth.Village
             log[log.Length - 1] = msg;
         }
 
+        /// <summary>Quantas linhas o diário já recebeu (a tela mostra as novas mesmo com ele cheio).</summary>
+        public static int Posted { get; private set; }
+
+        /// <summary>Uma linha só do diário, sem cartão: quem avisa na tela é um alerta com botão.</summary>
+        public static void PostQuiet(EntityManager em, string text, MessageKind kind, int3? at = null)
+        {
+            int before = Posted;
+            Post(em, text, kind, at);
+            if (Posted == before) return;
+            using var q = em.CreateEntityQuery(typeof(ColonyMessage));
+            var log = em.GetBuffer<ColonyMessage>(q.GetSingletonEntity());
+            var msg = log[log.Length - 1];
+            msg.Quiet = true;
+            log[log.Length - 1] = msg;
+        }
+
         public static void Post(EntityManager em, string text) => Post(em, text, MessageKind.Info);
 
         /// <summary>How many messages the log holds now.</summary>
@@ -814,13 +868,13 @@ namespace Hearth.Village
             return query.IsEmpty ? 0 : em.GetBuffer<ColonyMessage>(query.GetSingletonEntity()).Length;
         }
 
-        public static void Post(EntityManager em, string text, MessageKind kind, int3? at = null, Entity who = default)
+        public static void Post(EntityManager em, string text, MessageKind kind, int3? at = null, Entity who = default, MessageCue cue = MessageCue.None)
         {
             int id = who != Entity.Null && em.Exists(who) && em.HasComponent<Villager>(who) ? em.GetComponentData<Villager>(who).Id : 0;
-            Post(em, text, kind, at, id);
+            Post(em, text, kind, at, id, cue);
         }
 
-        public static void Post(EntityManager em, string text, MessageKind kind, int3? at, int whoId)
+        public static void Post(EntityManager em, string text, MessageKind kind, int3? at, int whoId, MessageCue cue = MessageCue.None)
         {
             using var query = em.CreateEntityQuery(typeof(ColonyMessage));
             if (query.IsEmpty) return;
@@ -833,8 +887,9 @@ namespace Hearth.Village
             log.Add(new ColonyMessage
             {
                 Text = fixedText, Time = time, Kind = kind,
-                HasAt = at.HasValue, At = at ?? default, Who = whoId,
+                HasAt = at.HasValue, At = at ?? default, Who = whoId, Cue = cue,
             });
+            Posted++;
             if (log.Length > Capacity) log.RemoveAt(0);
         }
 

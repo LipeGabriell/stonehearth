@@ -92,27 +92,6 @@ namespace Hearth.Village
             felt.Warned = true;
             Alerts.Warn(em, $"{em.GetComponentData<Villager>(v).Name} está cercado pela lava e pede socorro: uma ponte de pedra ou o Mago.", feet, v);
         }
-
-        /// <summary>Quem está no quente sem traje veste o traje de salamandra do estoque.</summary>
-        bool TryDressForHeat(Entity v)
-        {
-            EntityManager em = EntityManager;
-            if (!em.HasComponent<HeatFelt>(v) || !em.GetComponentData<HeatFelt>(v).Hot || em.HasComponent<Child>(v)) return false;
-            if (Heat.Suited(em, v) || CoolingDown(v, TaskKind.Equip) || !Available(v, Item.SalamanderSuit, 1)) return false;
-            Begin(v, new VillagerTask { Kind = TaskKind.Equip, Item = Item.SalamanderSuit, Count = 1 }, "vestindo o traje de salamandra");
-            return true;
-        }
-
-        /// <summary>O traje no lugar do colete ou do casaco (que volta ao estoque).</summary>
-        void PutOnSuit(Entity v, ref Equipment gear)
-        {
-            EntityManager em = EntityManager;
-            int3 feet = em.GetComponentData<VillagerBody>(v).Feet;
-            if (gear.Coat) StockpileOps.Drop(em, Item.FurCoat, 1, feet);
-            else if (gear.Vest) StockpileOps.Drop(em, Item.Vest, 1, feet);
-            gear.Coat = false;
-            gear.Vest = false;
-            gear.Suit = true;
-        }
+        // O traje de salamandra, a quem está no quente: BodyClothing.cs (TryDress).
     }
 }

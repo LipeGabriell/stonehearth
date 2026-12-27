@@ -42,6 +42,7 @@ namespace Hearth.Village
             double now = em.GetComponentData<WorldTime>(colony).Seconds;
             if (now < _next && now >= _next - 2.0) return;
             _next = now + 1.0;
+            Edited();
             Made();
             Deliveries();
             Oxen(now);
@@ -123,6 +124,7 @@ namespace Hearth.Village
         void Fetch(double now)
         {
             EntityManager em = EntityManager;
+
             foreach (Entity cart in Carts.All(em))
             {
                 Cart c = em.GetComponentData<Cart>(cart);
@@ -137,11 +139,19 @@ namespace Hearth.Village
                     c.Group = Entity.Null;
                     em.SetComponentData(cart, c);
                 }
-                bool waiting = c.Owner != Entity.Null && c.Group == Entity.Null && c.Why.Length > 0 && c.Why.ToString().Contains("perto");
-                if (!waiting) { _idle.Remove(cart); _fetchers.Remove(cart); continue; }
+                bool waiting = c.Owner != Entity.Null && c.Group == Entity.Null && c.Hold == CartHold.NoDriverNear;
+                if (!waiting) { _idle.Remove(cart); _fetchers.Remove(cart); _fetchWait.Remove(cart); continue; }
                 if (!_idle.TryGetValue(cart, out double since)) { _idle[cart] = now; continue; }
                 if (now - since < FetchAfter) continue;
-                if (_fetchers.TryGetValue(cart, out Entity sent) && em.Exists(sent) && (em.HasComponent<OnJourney>(sent) || Near(em, sent, c.Cell))) continue;
+                if (_fetchers.TryGetValue(cart, out Entity sent))
+                {
+                    if (em.Exists(sent) && (em.HasComponent<OnJourney>(sent) || Near(em, sent, c.Cell))) continue;
+                    // Foi e não chegou: a espera dobra a cada vez, e acaba quando o terreno muda ali.
+                    _fetchers.Remove(cart);
+                    int strikes = (_fetchWait.TryGetValue(cart, out var was) ? was.Strikes : 0) + 1;
+                    _fetchWait[cart] = (now, now + math.min(FetchAgain * (1 << math.min(strikes - 1, 6)), WorldTime.DayLength), strikes);
+                }
+                if (_fetchWait.TryGetValue(cart, out var wait) && now < wait.Until && (now - wait.Failed < FetchAgain || !Changed(c.Cell, c.Cell))) continue;
                 Entity best = Entity.Null;
                 float d = float.MaxValue;
                 using (var q = em.CreateEntityQuery(ComponentType.ReadOnly<Villager>(), ComponentType.ReadOnly<VillagerBody>()))
@@ -155,13 +165,85 @@ namespace Hearth.Village
                         best = v;
                     }
                 if (best == Entity.Null) continue;
-                if (Travel.Send(em, new List<Entity> { best }, c.Cell, TravelFaction.Village, "a carroça", TravelErrand.None, out _, out _))
+                bool sentNow = Travel.Send(em, new List<Entity> { best }, c.Cell, TravelFaction.Village, "a carroça", TravelErrand.None, out Entity fetching, out _);
+                if (sentNow) Travel.ByGame(em, fetching);
+                _fetchers[cart] = best; // e, se não partiu, a próxima olhada conta a falha
+                if (sentNow)
                 {
-                    _fetchers[cart] = best;
                     ColonyLog.Post(em, $"{em.GetComponentData<Villager>(best).Name} foi buscar a carroça parada.", MessageKind.Villager, c.Cell, best);
                 }
             }
         }
+
+        /// <summary>Segundos até mandar de novo quem não conseguiu chegar à carroça parada (dobra a cada falha).</summary>
+        public const double FetchAgain = 60.0;
+        readonly Dictionary<Entity, (double Failed, double Until, int Strikes)> _fetchWait = new Dictionary<Entity, (double, double, int)>();
+
+        // ------------------------------------------------------------------ o caminho até a obra
+
+        /// <summary>A última resposta sobre o caminho até cada obra: de onde, se há, quando foi vista e se o terreno
+        /// mudou desde então.</summary>
+        readonly Dictionary<Entity, (int3 From, bool Found, double At, bool Stale)> _ways = new Dictionary<Entity, (int3, bool, double, bool)>();
+        /// <summary>As colunas mexidas desde a última olhada (uma vez por segundo).</summary>
+        readonly HashSet<int2> _edited = new HashSet<int2>();
+        /// <summary>Uma mudança no terreno a até tantos blocos do trecho entre a carroça e a obra vale outra olhada.</summary>
+        public const int WayMargin = 64;
+        /// <summary>Uma resposta vale para uma carroça a até tantos blocos de onde ela foi pedida.</summary>
+        public const float WaySamePlace = 8f;
+
+        void Edited()
+        {
+            _edited.Clear();
+            TravelSystem travel = World.GetExistingSystemManaged<TravelSystem>();
+            if (travel == null) return;
+            _edited.UnionWith(travel.Edited);
+            travel.Edited.Clear();
+            if (_edited.Count == 0 || _ways.Count == 0) return;
+            var stale = new List<Entity>();
+            foreach (var pair in _ways)
+                if (!pair.Value.Stale && (!EntityManager.Exists(pair.Key) || Changed(pair.Value.From, EntityManager.GetComponentData<RoadWork>(pair.Key).Stand))) stale.Add(pair.Key);
+            foreach (Entity e in stale)
+            {
+                if (!EntityManager.Exists(e)) { _ways.Remove(e); continue; }
+                var way = _ways[e];
+                way.Stale = true;
+                _ways[e] = way;
+            }
+        }
+
+        bool Changed(int3 a, int3 b)
+        {
+            int2 low = math.min(a.xz, b.xz) - WayMargin, high = math.max(a.xz, b.xz) + WayMargin;
+            foreach (int2 c in _edited) if (math.all(c >= low) && math.all(c <= high)) return true;
+            return false;
+        }
+
+        /// <summary>
+        /// Há caminho de carroça até a obra? Perguntado antes de tirar qualquer coisa do estoque, em
+        /// segundo plano, e guardado até o terreno mudar (e, com obras mexendo no chão o tempo todo, no
+        /// máximo uma busca por CrewRetry). A que não tem caminho é olhada de novo uma vez por dia: um rio
+        /// que seca não mexe em bloco nenhum.
+        /// </summary>
+        RouteAnswer WayTo(Entity work, int3 from, double now)
+        {
+            if (_ways.TryGetValue(work, out var known) && math.distance((float3)known.From, (float3)from) <= WaySamePlace
+                && (known.Found || now - known.At < WorldTime.DayLength) && (!known.Stale || now - known.At < CartRules.CrewRetry))
+                return known.Found ? RouteAnswer.Found : RouteAnswer.None;
+            TravelSystem travel = World.GetExistingSystemManaged<TravelSystem>();
+            if (travel == null) return RouteAnswer.Waiting;
+            Travel.EnsureEdits(EntityManager);
+            RouteAnswer answer = travel.CartWay(work, from, EntityManager.GetComponentData<RoadWork>(work).Stand, _wayRoute);
+            if (answer == RouteAnswer.Waiting) return answer;
+            _ways[work] = (from, answer == RouteAnswer.Found, now, false);
+            RoadWork w = EntityManager.GetComponentData<RoadWork>(work);
+            bool blocked = answer != RouteAnswer.Found;
+            if (blocked && !w.NoWay)
+                ColonyLog.Post(EntityManager, $"A carroça não tem caminho até {(w.Kind == RoadWorkKind.Boardwalk ? "o passadiço marcado" : "a " + RoadWorks.Name(w.Kind) + " marcada")}. A obra espera até o terreno mudar.", MessageKind.Work, w.Stand);
+            if (w.NoWay != blocked) { w.NoWay = blocked; EntityManager.SetComponentData(work, w); }
+            return answer;
+        }
+
+        readonly List<int3> _wayRoute = new List<int3>();
 
         static bool Near(EntityManager em, Entity v, int3 cell) =>
             em.HasComponent<VillagerBody>(v) && math.distance(em.GetComponentData<VillagerBody>(v).Position, VillagerBody.Centre(cell)) <= CartRules.DriverReach;
@@ -181,9 +263,26 @@ namespace Hearth.Village
             foreach (Entity w in RoadWorks.All(em))
             {
                 RoadWork rw = em.GetComponentData<RoadWork>(w);
-                if (!rw.Done && (rw.Crew == Entity.Null || !em.Exists(rw.Crew))) waiting.Add(w);
+                if (rw.Done || now < rw.WaitUntil || (rw.Crew != Entity.Null && em.Exists(rw.Crew))) continue;
+                if (rw.Crew != Entity.Null) { rw.Crew = Entity.Null; em.SetComponentData(w, rw); _ways.Remove(w); } // a frente acabou sem fazer: o caminho é visto de novo
+                waiting.Add(w);
             }
             if (waiting.Count == 0) return;
+            // A rota antes do material: sem caminho, nada sai do estoque, e a obra marcada não é tentada de novo à toa.
+            Entity cart = Carts.Free(em, em.GetComponentData<ColonyBanner>(SystemAPI.GetSingletonEntity<ColonyBanner>()).Cell);
+            if (cart != Entity.Null)
+            {
+                int3 from = em.GetComponentData<Cart>(cart).Cell;
+                bool asking = false;
+                for (int i = waiting.Count - 1; i >= 0; i--)
+                {
+                    RouteAnswer way = WayTo(waiting[i], from, now);
+                    if (way == RouteAnswer.Waiting) asking = true;
+                    if (way != RouteAnswer.Found) waiting.RemoveAt(i);
+                }
+                if (asking) _nextCrew = now; // a resposta vem nos próximos segundos
+                if (waiting.Count == 0) return;
+            }
             int3 banner = em.GetComponentData<ColonyBanner>(SystemAPI.GetSingletonEntity<ColonyBanner>()).Cell;
             waiting.Sort((a, b) => math.distancesq((float3)em.GetComponentData<RoadWork>(a).Stand, (float3)banner)
                 .CompareTo(math.distancesq((float3)em.GetComponentData<RoadWork>(b).Stand, (float3)banner)));

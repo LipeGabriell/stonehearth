@@ -372,6 +372,42 @@ namespace Hearth.Voxels.Tests
             yield return Capture("outposts-found-A.png");
         }
 
+        /// <summary>F-016: a ruína de um posto com o que sobrou, a escolha Buscar ou Ignorar na janela dos
+        /// postos, e o alerta que pergunta.</summary>
+        [UnityTest, Timeout(600000)]
+        public IEnumerator RuinChoiceWindow()
+        {
+            GameBootstrap.AutoStartSeed = 12345;
+            SceneManager.LoadScene("Game");
+            for (int i = 0; i < 4000 && !GameBootstrap.Playing; i++) yield return null;
+            Assert.IsTrue(GameBootstrap.Playing);
+            var em = World.DefaultGameObjectInjectionWorld.EntityManager;
+            var banner = UnityEngine.Object.FindAnyObjectByType<GameBootstrap>().Banner;
+            _scene = new RenderTexture(1600, 900, 24, RenderTextureFormat.ARGB32);
+            _ui = new RenderTexture(1600, 900, 0, RenderTextureFormat.ARGB32);
+            Camera.main.targetTexture = _scene;
+            GameUI.Instance.RenderTo(_ui);
+            TerrainContext context = VoxelWorldBootstrap.TerrainContextOf(em);
+            int3 site = new int3(banner.x + 170, TerrainGenerator.SurfaceHeight(banner.x + 170, banner.z, context) + 1, banner.z);
+            Entity post = Outposts.FoundForTests(em, site, null);
+            Assert.AreNotEqual(Entity.Null, post);
+            Outposts.Rename(em, post, "Pedra Funda");
+            Entity pile = StockpileOps.Create(em, site + new int3(2, 0, 2), new int2(3, 2));
+            StockpileOps.Deposit(em.GetBuffer<StockpileSlot>(pile), Item.Stone, 34);
+            StockpileOps.Deposit(em.GetBuffer<StockpileSlot>(pile), Item.Log, 12);
+            for (int i = 0; i < 10; i++) yield return null;
+            Outpost p = em.GetComponentData<Outpost>(post);
+            p.Phase = OutpostPhase.Ruin;
+            p.Leftovers = RuinChoice.Asked;
+            em.SetComponentData(post, p);
+            for (int i = 0; i < 90; i++) yield return null;
+            Debug.Log($"[Ruína] {em.GetComponentData<Outpost>(post).Phase} {em.GetComponentData<Outpost>(post).Leftovers}, sobrou {Outposts.RuinLeft(em, post).Count}");
+            yield return Capture("ruina-alerta.png");
+            GameUI.Instance.OpenWindow("postos");
+            for (int i = 0; i < 10; i++) yield return null;
+            yield return Capture("ruina-escolha.png");
+        }
+
         /// <summary>EXTRA-2, a ficha do caminho (specs/mockups/Caminho-B.png, com as peças do guia): a
         /// linha de carroça de um posto com três pontos, o mapa com os trechos e a rota livre, a
         /// ficha lateral com cada trecho, o total e a diferença para a rota livre.</summary>
@@ -450,6 +486,122 @@ namespace Hearth.Voxels.Tests
             }
             yield return new WaitForSecondsRealtime(1.5f); // the forecast is read once a second
             yield return Capture("tempo-C.png");
+        }
+
+        /// <summary>
+        /// Cenas (specs/CENAS-relatorio.md): com o tutorial, um pedido de morada, um encontro e o diário já cheio
+        /// recebendo linhas, nenhum cartão da esquerda é espremido e a linha nova aparece; a secura e o ícone
+        /// do tempo mudam em menos de um segundo; a carroça sem rampa vira um alerta só, com o botão que leva ao
+        /// lugar com a ferramenta Rampa na mão.
+        /// </summary>
+        [UnityTest, Timeout(900000)]
+        public IEnumerator AvisosInteiros()
+        {
+            GameBootstrap.AutoStartSeed = 12345;
+            SceneManager.LoadScene("Game");
+            for (int i = 0; i < 4000 && !GameBootstrap.Playing; i++) yield return null;
+            Assert.IsTrue(GameBootstrap.Playing, "the game started");
+            var em = World.DefaultGameObjectInjectionWorld.EntityManager;
+            Entity colony = Colony.Ensure(em);
+            _scene = new RenderTexture(1600, 900, 24, RenderTextureFormat.ARGB32);
+            _ui = new RenderTexture(1600, 900, 0, RenderTextureFormat.ARGB32);
+            Camera.main.targetTexture = _scene;
+            GameUI.Instance.RenderTo(_ui);
+            DevControls.SetHour(9.7f);
+            double now = em.GetComponentData<WorldTime>(colony).Seconds;
+            var asks = new PendingImmigrant { Active = true, Until = now + WorldTime.DayLength, Look = 7u, Person = -1 };
+            asks.Name.CopyFromTruncated("Simão");
+            if (em.HasComponent<PendingImmigrant>(colony)) em.SetComponentData(colony, asks);
+            else em.AddComponentData(colony, asks);
+            EncounterState met = Encounters.Of(em);
+            met.Pending = 1;
+            Encounters.Set(em, met);
+            for (int i = 0; i < ColonyLog.Capacity; i++) ColonyLog.Post(em, $"Linha antiga {i}.");
+            yield return new WaitForSecondsRealtime(1f);
+            var root = GameUI.Instance.GetComponent<UIDocument>().rootVisualElement;
+            VisualElement column = root.Q("avisos");
+            for (int turn = 0; turn < 3; turn++)
+            {
+                string line = $"Notícia {turn}: a vila cresceu e agora é uma Aldeia, e um arauto espera a escolha do caminho em Cidade, na aba Geral.";
+                ColonyLog.Post(em, line, MessageKind.Goal);
+                for (int i = 0; i < 12; i++) yield return null;
+                // O cartão do pedido é refeito a cada 0,4 s, e no quadro em que nasce ainda não tem tamanho.
+                bool Measured() => column.Query<Button>().ToList().TrueForAll(b => !float.IsNaN(b.worldBound.height));
+                for (int i = 0; i < 20 && !Measured(); i++) yield return null;
+                float limit = column.worldBound.yMax + 0.5f;
+                foreach (VisualElement card in column.Children())
+                {
+                    if (card.resolvedStyle.display == DisplayStyle.None) continue;
+                    Rect whole = card.worldBound;
+                    Assert.LessOrEqual(whole.yMax, limit, "the card ends inside the column");
+                    card.Query<VisualElement>().ForEach(e =>
+                    {
+                        if (e.resolvedStyle.display == DisplayStyle.None || !(e is Label || e is Button)) return;
+                        Assert.LessOrEqual(e.worldBound.yMax, whole.yMax + 1f, $"\"{(e as TextElement)?.text}\" inside its card");
+                        if (e is Button b) Assert.GreaterOrEqual(b.worldBound.height, 20f, $"the button \"{b.text}\" is whole");
+                    });
+                }
+                if (turn == 0) yield return Capture("avisos-inteiros.png");
+            }
+
+            // Com um aldeão selecionado, nenhum cartão cobre o dele; e a pausa tem as duas barras à vista.
+            using (var vq = em.CreateEntityQuery(typeof(Villager), typeof(VillagerBody)))
+            using (var all = vq.ToEntityArray(Allocator.Temp)) ColonyRenderSystem.Selected = all[0];
+            em.SetComponentData(colony, new PendingImmigrant { Person = -1 });
+            for (int turn = 0; turn < 3; turn++)
+            {
+                if (turn == 2) em.SetComponentData(colony, asks); // os dois pedidos juntos: o cartão do aldeão vai para o lado
+                ColonyLog.Post(em, $"Mais uma linha no diário, com texto bastante para ocupar duas linhas do cartão ({turn}).", MessageKind.Goal);
+                yield return new WaitForSecondsRealtime(1f);
+                VisualElement frame = root.Q("cartao-do-aldeao");
+                Assert.AreEqual(DisplayStyle.Flex, frame.resolvedStyle.display, "someone is selected");
+                foreach (VisualElement card in column.Children())
+                    if (card.resolvedStyle.display != DisplayStyle.None)
+                        Assert.IsFalse(card.worldBound.Overlaps(frame.worldBound), $"a card over the villager's ({turn}): {card.worldBound} and {frame.worldBound}");
+                yield return Capture($"avisos-e-aldeao-{turn}.png");
+            }
+            ColonyRenderSystem.Selected = Entity.Null;
+            GameSpeed.Set(em, 0f);
+            yield return new WaitForSecondsRealtime(0.8f);
+            VisualElement bars = root.Q("velocidade-0").Q("barras-da-pausa");
+            Assert.AreEqual(2, bars.childCount);
+            foreach (VisualElement bar in bars.Children())
+            {
+                Assert.Greater(bar.worldBound.height, 8f, "a bar to see");
+                Color ink = bar.resolvedStyle.backgroundColor, ground = root.Q("velocidade-0").resolvedStyle.backgroundColor;
+                Assert.Greater(Mathf.Abs(ink.grayscale - ground.grayscale), 0.25f, "over a button of another tone");
+            }
+            yield return Capture("avisos-pausa.png");
+            GameSpeed.Set(em, 1f);
+
+            // A secura e o tempo no canto, em menos de um segundo.
+            WeatherSystem.Set(em, WeatherKind.Drought, 72f);
+            yield return new WaitForSecondsRealtime(0.9f);
+            bool dry = false;
+            root.Query<Label>().ForEach(l => dry |= l.text == "100");
+            Assert.IsTrue(dry, "the dryness by the clock is the one now");
+            yield return Capture("avisos-seca.png");
+
+            // A carroça sem rampa.
+            Entity cart = Carts.Make(em, Carts.ParkingSpot(em));
+            Entity mark = em.CreateEntity(typeof(CartBarrier));
+            int3 at = Carts.ParkingSpot(em) + new int3(20, 0, 0);
+            em.SetComponentData(mark, new CartBarrier { Cell = at, Cart = cart, Destination = "Bosque Alto", To = at });
+            yield return new WaitForSecondsRealtime(1f);
+            var buttons = new System.Collections.Generic.List<Button>();
+            root.Query<Button>().ForEach(b => { if (b.name != null && b.name.StartsWith("alerta-botao-carroca")) buttons.Add(b); });
+            Assert.AreEqual(1, buttons.Count, "one alert, one button");
+            yield return Capture("avisos-carroca.png");
+            using (var press = NavigationSubmitEvent.GetPooled()) { press.target = buttons[0]; buttons[0].SendEvent(press); }
+            for (int i = 0; i < 4; i++) yield return null;
+            Assert.AreEqual(Tool.Ramp, ToolController.Instance.Current, "with the ramp tool in hand");
+            Assert.Less(Vector2.Distance(new Vector2(Camera.main.GetComponent<CameraRig>().Focus.x, Camera.main.GetComponent<CameraRig>().Focus.z), new Vector2(at.x, at.z)), 3f, "looking at the place");
+            ToolController.Instance.SetTool(Tool.Select);
+            em.DestroyEntity(mark);
+            yield return new WaitForSecondsRealtime(1f);
+            bool left = false;
+            root.Query<Button>().ForEach(b => left |= b.name != null && b.name.StartsWith("alerta-botao-carroca"));
+            Assert.IsFalse(left, "the alert goes with the mark");
         }
 
         /// <summary>H1-1, Acampamento A (specs/mockups/Acampamento-A.png): the camp's sheet beside it.</summary>
@@ -927,12 +1079,16 @@ namespace Hearth.Voxels.Tests
                     using (T e = PointerEventBase<T>.GetPooled(new Event { type = type, button = 0, mousePosition = at, delta = delta }))
                         Canvas().panel.visualTree.SendEvent(e);
                 }
+                // A janela refeita só tem escala e lugar depois do layout.
+                bool Measured() => !float.IsNaN(Canvas()[0].resolvedStyle.scale.value.x) && !float.IsNaN(Canvas().worldBound.width);
+                for (int i = 0; i < 20 && !Measured(); i++) yield return null;
                 using (WheelEvent e = WheelEvent.GetPooled(new Event { type = EventType.ScrollWheel, mousePosition = Canvas().worldBound.center, delta = new Vector2(0f, -3f) }))
                 {
                     e.target = Canvas();
                     Vector3 before = Canvas()[0].resolvedStyle.scale.value;
                     Canvas().SendEvent(e);
                     yield return null;
+                    for (int i = 0; i < 20 && !Measured(); i++) yield return null;
                     Assert.Greater(Canvas()[0].resolvedStyle.scale.value.x, before.x, "the wheel zooms in");
                 }
                 VisualElement tree = Canvas()[0];
@@ -1035,21 +1191,25 @@ namespace Hearth.Voxels.Tests
             GameUI.Instance.OpenWindow("moradores", "Lista");
             for (int i = 0; i < 10; i++) yield return null;
             VisualElement root = GameUI.Instance.GetComponent<UIDocument>().rootVisualElement;
-            var rows = root.Query<Button>().Where(b => b.tooltip == "Localizar na vila").ToList();
-            Assert.AreEqual(ImmigrationCheck.MostPeople, rows.Count, "uma linha por morador");
             var body = (ScrollView)typeof(GameUI).GetField("_windowBody", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance).GetValue(GameUI.Instance);
             yield return Capture("moradores-100-topo.png");
-            body.verticalScroller.value = body.verticalScroller.highValue;
-            for (int i = 0; i < 5; i++) yield return null;
-            // Refeita duas vezes seguidas, a janela fica onde estava.
-            var render = typeof(GameUI).GetMethod("RenderWindow", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance);
-            render.Invoke(GameUI.Instance, null);
-            render.Invoke(GameUI.Instance, null);
-            for (int i = 0; i < 5; i++) yield return null;
-            // A janela pode ter sido refeita na captura: as linhas de agora.
-            rows = root.Query<Button>().Where(b => b.tooltip == "Localizar na vila").ToList();
-            Rect view = body.contentViewport.worldBound, last = rows[rows.Count - 1].worldBound;
-            Assert.IsTrue(last.yMin >= view.yMin && last.yMax <= view.yMax, $"a rolagem chega ao último: linha {last}, janela {view}");
+            // Em páginas do tamanho da janela (prancha moradores-lista): cada um aparece uma vez, e nada rola.
+            var seen = new System.Collections.Generic.HashSet<string>();
+            for (int page = 0; page < 60; page++)
+            {
+                foreach (VisualElement row in root.Query<VisualElement>().Where(e => e.name != null && e.name.StartsWith("morador-ver-")).ToList())
+                    Assert.IsTrue(seen.Add(row.name), "ninguém em duas páginas: " + row.name);
+                Assert.LessOrEqual(body.contentContainer.layout.height, body.contentViewport.layout.height + 1.5f, "a página cabe na janela");
+                Button next = root.Q<Button>("pagina-seguinte");
+                if (next == null || !next.enabledSelf) break;
+                using (var submit = NavigationSubmitEvent.GetPooled())
+                {
+                    submit.target = next;
+                    next.SendEvent(submit);
+                }
+                for (int i = 0; i < 4; i++) yield return null;
+            }
+            Assert.AreEqual(ImmigrationCheck.MostPeople, seen.Count, "uma linha por morador");
             yield return Capture("moradores-100-fim.png");
             GameUI.Instance.OpenWindow("moradores", "Trabalhos");
             for (int i = 0; i < 10; i++) yield return null;
@@ -1733,7 +1893,61 @@ namespace Hearth.Voxels.Tests
             GameUI.Instance.RenderTo(_ui);
             GameUI.Instance.SendMessage("OpenSubmenu", "colocar");
             for (int i = 0; i < 10; i++) yield return null;
+            // Um botão por peça do catálogo, de verdade na tela (a varredura de PlaceCatalogTests cobre o resto).
+            VisualElement root = GameUI.Instance.GetComponent<UIDocument>().rootVisualElement;
+            var em = World.DefaultGameObjectInjectionWorld.EntityManager;
+            for (int c = 0; c < PlaceCatalog.Categories.Length; c++)
+                foreach (PartKind kind in PlaceCatalog.Shown(em, c)) Assert.IsNotNull(root.Q("place-" + kind), $"{kind} no menu Colocar");
+            StringAssert.Contains("Só depois de matar o dragão", root.Q("place-" + PartKind.DragonSkull).tooltip);
             yield return Capture("place-menu.png");
+            // O portão na mão: a escolha da madeira; o altar: a descrição com a regra.
+            ToolController.Instance.PlaceKind = PartKind.Gate;
+            ToolController.Instance.AncientWood = true;
+            ToolController.Instance.SetTool(Tool.Place);
+            GameUI.Instance.SendMessage("OpenSubmenu", "colocar");
+            for (int i = 0; i < 10; i++) yield return null;
+            Assert.IsNotNull(root.Q("ancient-choice"), "a madeira do portão");
+            Assert.IsTrue(PartStyles.IsAncient(PartKind.Gate, ToolController.Instance.StyleInHand));
+            Readable(root);
+            yield return Capture("place-menu-portao-ancestral.png");
+            ToolController.Instance.PlaceKind = PartKind.DragonSkull;
+            ToolController.Instance.SetTool(Tool.Place);
+            GameUI.Instance.SendMessage("OpenSubmenu", "colocar");
+            for (int i = 0; i < 10; i++) yield return null;
+            Assert.IsNull(root.Q("ancient-choice"));
+            Readable(root);
+            yield return Capture("place-menu-cranio.png");
+            // Construir: os blocos e a porta.
+            ToolController.Instance.SetTool(Tool.Blocks);
+            GameUI.Instance.SendMessage("ShowBuildTool", "blocos");
+            for (int i = 0; i < 10; i++) yield return null;
+            Assert.IsNotNull(root.Q("material-" + BlockIds.Obsidian), "o bloco de obsidiana");
+            Assert.IsNotNull(root.Q("material-" + BlockIds.AncientPlanks), "o bloco de madeira ancestral");
+            yield return Capture("build-menu-blocos.png");
+            GameUI.Instance.SendMessage("ShowBuildTool", "porta");
+            for (int i = 0; i < 10; i++) yield return null;
+            Assert.IsNotNull(root.Q("ancient-choice"), "a madeira da porta");
+            Assert.IsTrue(PartStyles.IsAncient(PartKind.Door, ToolController.Instance.DoorInHand));
+            yield return Capture("build-menu-porta-ancestral.png");
+            ToolController.Instance.AncientWood = false;
+            ToolController.Instance.SetTool(Tool.Select);
+        }
+
+        /// <summary>O cartão da peça na mão: as linhas uma embaixo da outra, inteiras e dentro do cartão.</summary>
+        static void Readable(VisualElement root)
+        {
+            VisualElement card = root.Q("place-card");
+            Assert.IsNotNull(card, "o cartão da peça");
+            float bottom = 0f;
+            foreach (VisualElement part in card.Children())
+            {
+                Assert.GreaterOrEqual(part.worldBound.yMin, bottom - 1f, "uma linha por cima da outra");
+                Assert.LessOrEqual(part.worldBound.yMax, card.worldBound.yMax + 1f, "linha fora do cartão");
+                bottom = part.worldBound.yMax;
+                foreach (VisualElement inside in part.Query<Label>().ToList())
+                    Assert.LessOrEqual(inside.worldBound.yMax, part.worldBound.yMax + 1f, "texto fora da linha: " + ((Label)inside).text);
+            }
+            Assert.LessOrEqual(card.worldBound.yMax, card.parent.worldBound.yMax + 1f, "cartão fora do painel");
         }
 
         /// <summary>The map keeps unknown towns hidden until a cartographer makes contact.</summary>
@@ -2774,6 +2988,15 @@ namespace Hearth.Voxels.Tests
             GameUI.Instance.RenderTo(_ui);
             yield return Capture("game-menu.png");
             var boot = UnityEngine.Object.FindAnyObjectByType<GameBootstrap>();
+            // BASE-5: com uma ficha errada, o menu dá lugar à lista de erros; consertada, volta.
+            var files = Hearth.Sheets.SheetLibrary.ReadFolder(Hearth.Sheets.SheetLibrary.Folder);
+            for (int i = 0; i < files.Count; i++) files[i] = (files[i].File, files[i].Text.Replace("\"recarga\": 12", "\"recarda\": 12").Replace("\"lado\": \"vila\"", "\"lado\": \"vilas\""));
+            typeof(Hearth.Sheets.SheetLibrary).GetProperty("Current").SetValue(null, null);
+            Assert.IsFalse(Hearth.Sheets.SheetLibrary.Use(files, out _));
+            boot.SendMessage("ShowMainMenu");
+            yield return Capture("game-ficha-errada.png");
+            Assert.IsTrue(Hearth.Sheets.SheetLibrary.Reload(out Hearth.Sheets.SheetReport fixedNow), fixedNow.Text());
+            boot.SendMessage("ShowMainMenu");
             // (by reflection: SendMessage would reach GameUI.ShowWorlds first, a different method)
             typeof(GameBootstrap).GetMethod("ShowWorlds", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance).Invoke(boot, null);
             yield return Capture("game-worlds.png");

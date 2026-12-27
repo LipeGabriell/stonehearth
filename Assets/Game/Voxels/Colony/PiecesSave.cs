@@ -22,6 +22,34 @@ namespace Hearth.Village
             public int item, quality, makerLevel, makerTrade, makerId, count; public bool signed; public string makerName;
         }
 
+        /// <summary>Uma coisa que alguém traz de um companheiro morto (quality −1: sem registro).</summary>
+        [Serializable]
+        public class LoadDto
+        {
+            public int item, n, quality = -1, makerLevel, makerTrade, makerId; public bool signed; public string makerName;
+            public LoadDto() { }
+            public LoadDto(in ComradeGear g)
+            {
+                item = (int)g.Item; n = g.Count;
+                if (g.Record.Count <= 0) return;
+                quality = (int)g.Record.Quality; makerLevel = g.Record.MakerLevel; makerTrade = (int)g.Record.MakerTrade; makerId = g.Record.MakerId;
+                signed = g.Record.Signed != 0; makerName = g.Record.MakerName.ToString();
+            }
+
+            public ComradeGear Gear()
+            {
+                var g = new ComradeGear { Item = (Item)item, Count = n };
+                if (quality < 0) return g;
+                g.Record = new Piece
+                {
+                    Item = g.Item, Quality = (CraftQuality)quality, MakerLevel = (byte)makerLevel, MakerTrade = (Profession)makerTrade, MakerId = makerId,
+                    Count = 1, Signed = (byte)(signed ? 1 : 0),
+                };
+                g.Record.MakerName.CopyFromTruncated(makerName ?? "");
+                return g;
+            }
+        }
+
         public List<PieceDto> pieces = new List<PieceDto>();
 
         public static PiecesSave Capture(EntityManager em)

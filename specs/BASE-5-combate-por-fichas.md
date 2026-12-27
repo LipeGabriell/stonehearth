@@ -144,7 +144,7 @@ As lutas resolvidas por sorteio, sem corpo no mundo, também não mudam: a vila 
 | # | Diferença | Onde | Tipo |
 | --- | --- | --- | --- |
 | D1 | Lobo, urso e javali batem como se todo mundo tivesse defesa 1. Elmo, colete, escamas, qualidade, pele de pedra, cicatriz e a defesa do Druida urso não contam. | `WildFaunaSystem.OnUpdate` | E |
-| D2 | A lâmina estelar (6,5) só vale contra orcs e contra o errante. Contra Rubro, guardião, troll e o resto, o Guarda bate com 3 ou 4,5. | Quem usa `Combat.Attack` em vez de `AttackOf` | E |
+| D2 | A lâmina estelar (6,5) só vale contra orcs e contra o errante. Contra Rubro, guardião, troll e o resto, o Guarda bate com 3 ou 4,5. **Corrigida em 26/12**, fora da migração: a lâmina, a espada de aço negro e a flecha de obsidiana valem em toda luta. | Quem usa `Combat.Attack` em vez de `AttackOf` | E |
 | D3 | O miliciano não fere Rubro, criaturas do vulcão nem do pântano: entra na conta com ataque 0. Troll, elemental de gelo, rastejante, sentinela e guardião nem o contam. Contra lobo e urso, ele só revida quando é mordido. O alarme ainda o manda lutar contra o troll (`CheckWatch`). | `GroundFight`, `TakeBlows`, `TakeHits` | E |
 | D4 | O miliciano que só ficou perto do Rubro ganha a marca Matador de dragão, porque `Dragon.Fought` roda antes do dano. | `DragonSystem.GroundFight` | B |
 | D5 | O Druida em forma de lobo ou urso bate 0 no Rubro e no vulcão, e não é contado no maciço, na caverna nem contra bichos. | idem | E |
@@ -183,10 +183,10 @@ As lutas resolvidas por sorteio, sem corpo no mundo, também não mudam: a vila 
 ### 3.1 As partes
 
 ```
-fichas em texto (StreamingAssets/Combate)
+fichas em texto (StreamingAssets/Fichas/combate)
         │ carregar e conferir, uma vez ou quando se manda recarregar
         ▼
-CombatDatabase (BlobAsset, lido em Burst)
+CombatSheets.Blob (BlobAsset, lido em Burst)
         │
 cérebro de cada lutador ──► intenção: quem, de que jeito, o que está liberado
         │
@@ -195,7 +195,7 @@ escolher alvo ─► escolher golpe ─► aviso ─► acerto ─► conta úni
    desenho e som leem o golpe em andamento                       quedas, saque, avisos, diário
 ```
 
-Nomes de tipos em inglês, como no resto do código. Textos e fichas em português. Tudo mora em `Assets/Game/Voxels/Combat/`, no assembly `Hearth.Voxels`.
+Nomes de tipos em inglês, como no resto do código. Textos e fichas em português. A luta mora em `Assets/Game/Voxels/Combat/`; o carregador, o conferidor, os ids e a recarga, que servem ao jogo inteiro (BASE-6), em `Assets/Game/Voxels/Sheets/`, sem nada de combate dentro. Os dois ficam no assembly `Hearth.Voxels`.
 
 ### 3.2 Formato da ficha: JSON
 
@@ -212,23 +212,28 @@ Nomes de tipos em inglês, como no resto do código. Textos e fichas em portugu�
 O ponto fraco do JSON é o erro que passa calado. Por isso o carregador é **rígido**: campo desconhecido, campo obrigatório ausente e nome que não existe são erros com arquivo e linha.
 
 - **Biblioteca:** Newtonsoft (`com.unity.nuget.newtonsoft-json`), que já vem instalada em 3.2.2 como dependência de outro pacote. Ela passa a ser dependência direta em `Packages/manifest.json`. O `JsonUtility` usado no save ignora campo desconhecido e não aponta a linha.
-- **Lugar:** `Assets/StreamingAssets/Combate/`. No Windows são arquivos comuns, tanto no editor quanto ao lado do `.exe`. O `testar.ps1` copia `Assets` inteiro, então as fichas vão junto para a cópia isolada.
+- **Lugar:** `Assets/StreamingAssets/Fichas/combate/`, dentro da pasta comum das fichas do jogo (BASE-6, 3.1). No Windows são arquivos comuns, tanto no editor quanto ao lado do `.exe`. O `testar.ps1` copia `Assets` inteiro, então as fichas vão junto para a cópia isolada.
 - **Burst:** ao carregar, tudo vira um `BlobAssetReference<CombatBlob>`, como já se faz com os blocos (`BlockRegistry.CreateDefault`). Depois disso, texto nenhum é lido durante a luta.
 - **Recarregar:** o comando `fichas recarregar` confere tudo primeiro. Com erro, mantém as fichas em uso e mostra os erros. Sem erro, troca o blob entre dois quadros e libera o antigo.
 
 ```
-Combate/
-  lutadores/  rubro.json  guardiao.json  lobo.json  orc.json ...   uma ficha por arquivo
+Fichas/combate/
+  lutadores/  rubro.json  guardiao.json  lobo.json  orc.json ...   uma ficha ou uma lista por arquivo
   classes/    guarda.json  arqueiro.json  cavaleiro.json  miliciano.json  mago.json ...
   equipamento/ armas.json  protecao.json  maquinas.json
+  camadas/        patentes, clãs, elmo
   estados.json    veneno, fogo, medo, atordoado ...
+  areas.json      o que fica no chão, e o estado que põe em quem pisa
   lados.json      quem ataca quem
-  LEIA-ME.md      cada peça com os campos dela (gerado pelo conferidor)
+  bancada/        o javali-rei, o boneco de treino: só a bancada os cria
+  LEIA-ME.md      cada peça com os campos dela (gerado a partir dos desenhos das fichas)
 ```
 
 ### 3.3 A ficha por dentro
 
-Obrigatórios: `id`, `nome`, `lado`, `vida`, `defesa` e `golpes` (a lista pode ser vazia). O resto tem padrão escrito no `LEIA-ME.md`. Distâncias em blocos, tempos em segundos de jogo.
+Obrigatórios: `id`, `nome`, `lado`, `vida`, `defesa` e `golpes` (a lista pode ser vazia). O resto tem padrão escrito no `LEIA-ME.md`. Distâncias em blocos, tempos em segundos.
+
+**Um relógio só para a ficha (decidido em 26/12).** Um segundo escrito numa ficha é um segundo na tela em 1×, para aviso, recarga, estado, passo e golpe: um aviso de 2 s dura 2 s. A pausa e a velocidade (`GameSpeed`) valem sozinhas. Quem escreve ficha não precisa saber do relógio do jogo. No código, `CombatClock` é a única conta: o relógio do jogo (`WorldTime`, que anda dois segundos por segundo na tela em 1×) dividido pelo ritmo do calendário. Ao migrar algo que hoje conta pelo `WorldTime`, o número é dividido por dois na ficha para a luta sair igual (a mordida do lobo, de 2,4 s do relógio, virou `recarga` 1.2). As cenas de ouro rodam nesse ritmo desde então.
 
 O Rubro, com o mergulho completo (os outros golpes abreviados):
 
@@ -301,7 +306,7 @@ O javali-rei do resumo:
       "movimento": { "tipo": "avanca-na-forma", "passo": 9, "ao_bater": { "estado": "atordoado", "segundos": 3 } },
       "efeitos": [ { "tipo": "dano", "peso": 3 }, { "tipo": "empurrar", "blocos": 3 } ] },
     { "id": "javali-rei.chamado", "nome": "Chamado", "aviso": { "segundos": 1 },
-      "forma": { "tipo": "eu" }, "efeitos": [ { "tipo": "invocar", "ficha": "javali-de-musgo", "n": 2, "raio": 6 } ] }
+      "forma": { "tipo": "eu" }, "efeitos": [ { "tipo": "invocar", "ficha": "javali-de-musgo", "n": 2, "raio": 6, "teto": 2 } ] }
   ]
 }
 ```
@@ -355,7 +360,7 @@ pontos do aldeão = Resistência × 1,2 × fator da forma (lobo 1,5; urso 2,5)
 | --- | --- | --- |
 | 1. Base | arma, forma do Druida ou ficha | classe mais peças, ou ficha |
 | 2. Degrau e decreto | + milícia, + Recrutamento | |
-| 3. Qualidade | × fator da arma | × fator da proteção |
+| 3. Qualidade | × fator da arma na mão, + flecha de obsidiana | × fator da proteção |
 | 4. Título e marca | + título e marca, pelo tipo do alvo | + cicatriz |
 | 5. Poção | + óleo, se o alvo é vivo | + pele de pedra |
 | 6. Estados e fase | + e depois × dos estados e da fase | idem |
@@ -373,8 +378,10 @@ O `peso` é em segundos de golpe, como já é hoje no lobo (1,8) e no pântano (
 **O bloco `herdado`.** Cada diferença da tabela 2.4 vira um campo explícito na ficha, para a luta ficar igual sem esconder a esquisitice:
 
 ```json
-"herdado": { "defesa_do_alvo": 1, "nao_ve_parede": true, "so_oficio": true, "alcance_sem_besta": true, "ignora_defender_se": true, "aviso_sem_origem": true }
+"herdado": { "defesa_do_alvo": 1, "milicia": "de-fora", "druida": "de-fora", "ignora_defender_se": true }
 ```
+
+Os campos da fase 1 são os da conta: `defesa_do_alvo`, `defesa_do_civil`, `ataque_contra_civil`, `ignora_defender_se`, `sem_cicatriz`, `sem_pele_de_pedra`, `sem_forma`, `milicia` e `druida` (`conta`, `bate-zero`, `de-fora`), `sem_aposentado`, `cacador_sem_oleo`, `conta_como_orc`, `defesa_usada`, `ataque_contra_animais` e `defesa_contra_animais`. Os que não mudam a conta (parede, alcance da besta, origem do aviso) entram com a primeira ficha migrada que os usa. O bloco de cada lutador de hoje já está escrito e provado em `Tests/Legado/FichasDeAntes.cs`: ao migrar, ele passa de lá para a ficha.
 
 A Fase 7 apaga esses campos um a um. Enquanto existir algum, o conferidor lista quantos faltam. Ficha nova não pode usar o bloco.
 
@@ -505,6 +512,16 @@ Regras para o mundo continuar em pé:
 7. **Difícil de assistir não é regra:** sem sangue nem morte demorada; a presa cai e a matilha come em volta, no tom do jogo.
 
 Entra em três lotes, logo depois das fases 5 (feras e presas), 4 (regiões) e 6 (orcs). O primeiro é a caçada do lobo ao cervo.
+
+**Como ficou (fase 2, lote 3, 26/12).** `Colony/Hunts.cs`; os números estão em `Fichas/combate/lutadores/feras.json` (`caca`, `territorio.feras`) e `presas.json` (`presa`), e as regras gerais em `HuntRules`.
+
+- **Quando:** de manhã (5h às 9h30) e no fim da tarde (15h30 às 20h30), uma refeição por dia por matilha, até 3 perseguições. Escolhe presa a até 90 blocos da toca e a mais de 12 de qualquer pessoa. Sem presa com corpo, vale a conta da virada do dia, como antes; a presa que se viu cair é a refeição do dia, e a conta não tira outra.
+- **Como:** trota até 20 blocos, espreita a 1,9 por segundo, dispara a 8, e o primeiro vai nela enquanto os outros cortam a frente e fecham os lados. Presa e lobo têm arrancada e fôlego: quem é visto de longe perde a presa, e cerca de uma presa em cada quatro é atenta o bastante para fugir antes do bote. Desiste em 18 s e descansa 45. A presa corre em bando, desvia do que está na frente e fica mais lenta ferida.
+- **Comer:** a presa caída fica deitada enquanto a matilha come em volta (12 s). Do cervo sobram 1 de carne e o couro no chão; do coelho, nada.
+- **Piso e teto:** nenhuma espécie desce de 2 por região, nem na conta do dia, e uma região não perde mais de 2 presas por dia para as caçadas que se veem.
+- **Território:** o urso enfrenta lobo e orc que chegam a 8 blocos dele, dentro do território da toca. O orc para e revida, e os que estão a até 7 blocos ajudam. Lobo de outra toca é posto para fora a 14 blocos. Orc morto por fera não dá título, troféu nem favor à vila.
+- **Decisão devagar:** começar caçada, uma vez por segundo; escolher quem enfrentar, três vezes por segundo.
+- **Ainda não:** urso caçando peixe ou cervo ferido, a carcaça atraindo outros bichos, presa indo para o mato ou a água, filhote com a mãe, as criaturas das regiões, os orcs caçando para comer, e o save no meio de uma caçada (ela recomeça).
 
 ### 3.15 Ataques em área e a esquiva
 
@@ -728,6 +745,7 @@ Entram na bancada que já existe (`DebugBench`, console no F10), numa família n
 | `fase quem= id=furia` | força a fase |
 | `estado id=veneno-de-aranha em= [seg=]` | aplica um estado |
 | `duelo a=guarda b=lobo [n=20]` | luta sem desenho e diz quem ganha, em quanto tempo, com que vida |
+| `perigo` `[mostrar sim]` | as áreas marcadas agora, quem está dentro, quando cai, a saída reservada de cada um; `mostrar` as desenha |
 | `conta de=lobo em=aldeao` | mostra a conta aberta, passo por passo da tabela 3.6 |
 
 Uma cena nova em `Tools/cenas`: `combate-fichas.cena`, com captura de cada forma de aviso.
@@ -786,7 +804,7 @@ As esquisitices de 2.4 entram nas cenas de propósito, para o bloco `herdado` se
 | **2. Rubro e errante** | Fichas `rubro` e `errante`, entidade com corpo, cérebros, classes e armas da vila como ficha | As duas lutas iguais, com números editáveis | `DragonFuryRules`; `DragonSystem.GroundFight`, `Wound`, `Cone` e a parte de dano de `Breath`; `DragonFury.Choose`, `Resolve`, `DiveStrike`, `Explode`, `Intimidate`, `WingBlast`; `DragonDread`, `DragonFireTrail`, `DragonMagmaMark`; `WanderingDragon.Ground`; o `switch` de `DragonFuryRenderSystem` | 3 lotes |
 | **3. Guardião** | Ficha `guardiao`, desarme, guardião do pacto | Floresta igual | `AncientForestSystem.TakeHits` e `Hurt`, o dano de `Defend`, `Disarmed` | 1 lote |
 | **4. Criaturas dos lugares** | Vulcão e maciço num lote; pântano e cavernas em outro | Regiões iguais | `Wound`/`TakeBlows` de `Massif.cs` e `VolcanoLife.cs`; `Hurt`/`TakeHits` do pântano; `Hurt` e o dano de `Creatures` da caverna; `SpiderPoison`, `SalamanderBurn`, `Tongued`; as constantes de vida, ataque e defesa | 2 lotes |
-| **5. Fauna** | Lobo, urso, javali e variantes, lobo de guarda, mascote, boi. O movimento segue em `WildMovementJob` | Bichos iguais | O dano dentro de `WildMovementJob`, o trecho de ferimento de `WildFaunaSystem`, `GuardWolves.Fight`, `OxenFightBack`, `s_foes`, a grade própria da fauna | 2 lotes |
+| **5. Fauna** (feita antes da 2, em 26/12: predadores e presas; faltam mascote e as fichas do lobo de guarda e do boi) | Lobo, urso, javali e variantes, lobo de guarda, mascote, boi. O movimento segue em `WildMovementJob` | Bichos iguais | O dano dentro de `WildMovementJob`, o trecho de ferimento de `WildFaunaSystem`, `GuardWolves.Fight`, `OxenFightBack`, `s_foes`, a grade própria da fauna | 2 lotes |
 | **6. Orcs, vila, máquinas e Mago** | Orcs e soldados como ficha e camadas; balista e catapulta como projétil; lança e muro | Ataque à vila, posto, estrada e acampamento iguais | O dano de `UpdateRaiders`, `HitBystander`, `_aim`, `_engineHit`, `_better`; `War.RaiderAttack` e `RaiderDefense`; `Combat.Attack`, `Defense`, `Raider*`, `Engine*`; `Ballistas` dos dragões; `FireMages.Lance` e `HurtCrossers` | 3 lotes |
 | **7. Faxina e correções** | As diferenças que o Felipe aprovar, um commit por grupo, cada um com a tabela antes e depois | A luta com as correções | O bloco `herdado`, `LegacyCombat`, as cenas de ouro (regravadas uma vez e mantidas como guarda) | 2 lotes |
 

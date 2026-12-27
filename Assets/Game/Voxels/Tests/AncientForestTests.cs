@@ -671,6 +671,60 @@ namespace Hearth.Voxels.Tests
             StringAssert.Contains("falhou há pouco", AncientForests.CannotAsk(em, SpiritAsk.Druid, v) ?? "");
         }
 
+        /// <summary>O cajado de quem morreu: no chão perto dele; em 3 dias volta para a árvore-mãe (no save também),
+        /// e o próximo Druida o recebe no rito, sem gastar toras. Recolhido ao estoque, sai de lá.</summary>
+        [Test]
+        public void TheDeadDruidsStaff_FallsNearby_GoesBackToTheMotherTreeInThreeDays_AndTheNextOneReceivesIt()
+        {
+            using var f = new Forest("Cajado", dt: 60f);
+            f.RunVillagers = false;
+            EntityManager em = f.Em;
+            int3 spirit = f.Map.Forest.Spirit;
+            f.Load(((float3)spirit).xz, 20);
+            Entity v = Adult(f, ((float3)spirit).xz);
+            Druids.Make(em, v);
+            int3 feet = em.GetComponentData<VillagerBody>(v).Feet;
+            int OnGround()
+            {
+                int n = 0;
+                using var q = em.CreateEntityQuery(typeof(GroundItem));
+                using var all = q.ToComponentDataArray<GroundItem>(Allocator.Temp);
+                foreach (GroundItem g in all) if (g.Item == Item.DruidStaff && math.distance((float3)g.Cell, (float3)feet) < 4f) n += g.Count;
+                return n;
+            }
+            Defense.Die(em, v, "de febre, sem tratamento");
+            Assert.AreEqual(1, OnGround(), "o cajado no chão, perto dele");
+            for (int i = 0; i < 24 * 2; i++) f.Tick();
+            Assert.AreEqual(1, OnGround(), "dois dias: ainda lá");
+            for (int i = 0; i < 26; i++) f.Tick();
+            Assert.AreEqual(0, OnGround(), "três dias: voltou para a árvore-mãe");
+            Assert.AreEqual(1, AncientForests.Of(em).StaffsKept);
+            var save = UnityEngine.JsonUtility.FromJson<ForestSave>(UnityEngine.JsonUtility.ToJson(ForestSave.Capture(em)));
+            ForestSave.Restore(em, save);
+            Assert.AreEqual(1, AncientForests.Of(em).StaffsKept, "no save");
+            // O próximo, passado o luto da floresta: nenhuma tora no estoque.
+            ForestState s = AncientForests.Of(em);
+            s.DruidId = 0;
+            s.DruidAgainFrom = 0;
+            AncientForests.Set(em, s);
+            f.Favor = 85;
+            Entity next = Adult(f, ((float3)spirit).xz);
+            Assert.IsNull(AncientForests.CannotAsk(em, SpiritAsk.Druid, next), "o cajado está à espera: não pede toras");
+            Assert.IsTrue(AncientForestSystem.BeginRite(em, next, ForestRules.RiteFood, f.Now, out string why), why);
+            Assert.AreEqual(0, AncientForests.Of(em).StaffsKept, "separado para ele");
+            f.Favor = -50;
+            f.Tick(2);
+            Assert.AreEqual(1, AncientForests.Of(em).StaffsKept, "o rito falhou: a árvore-mãe o guarda");
+            s = AncientForests.Of(em);
+            s.RiteRetryFrom = 0;
+            AncientForests.Set(em, s);
+            f.Favor = 85;
+            Assert.IsTrue(AncientForestSystem.BeginRite(em, next, ForestRules.RiteFood, f.Now, out why), why);
+            for (int i = 0; i < 24 * 4 && !Druids.Is(em, next); i++) f.Tick();
+            Assert.IsTrue(Druids.Is(em, next), "Druida, com o cajado do anterior");
+            Assert.AreEqual(0, AncientForests.Of(em).StaffsKept);
+        }
+
         // ------------------------------------------------------------------ 10 · Vigor
 
         [Test]

@@ -13,7 +13,8 @@ namespace Hearth.Client
 
         /// <summary>A wild wolf or bear nobody in the village has in sight. Tamed wolves and prey always show.</summary>
         public static bool Unseen(EntityManager em, in WildAnimal a) => a.Aboard || // EXTRA-3: o mascote na estrada com o dono
-            (a.Kind == WildAnimalKind.Wolf || a.Kind == WildAnimalKind.Bear) && !a.Tamed && !Sight.Sees(em, a.Position);
+            // A matilha que caça uma presa à vista também se vê: quem percebeu a presa percebe a perseguição.
+            (a.Kind == WildAnimalKind.Wolf || a.Kind == WildAnimalKind.Bear) && !a.Tamed && !a.Running && a.State != WildAnimalState.Eat && !Sight.Sees(em, a.Position);
 
         public static bool Hover(Ray ray, float reach, out Entity animal)
         {

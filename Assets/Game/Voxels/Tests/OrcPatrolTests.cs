@@ -35,7 +35,7 @@ namespace Hearth.Voxels.Tests
             foreach (int2 offset in new[] { new int2(side, 0), new int2(-side, 0), new int2(side, 6), new int2(-side, 6), new int2(side + 4, 0), new int2(-side - 4, 0) })
             {
                 int2 at = _w.Far + offset;
-                if (!TerrainGenerator.Column(at.x, at.y, _w.Context).HasWater) return at;
+                if (!TerrainGenerator.Column(at.x, at.y, _w.Context).HasWater) return _w.Yard(at); // F-001: ligado à estrada sem escalar
             }
             Assert.Fail("no dry ground beside the road's end");
             return default;
@@ -118,7 +118,7 @@ namespace Hearth.Voxels.Tests
         float3 Leader() => Em.GetComponentData<Raider>(Members()[0]).Position;
 
         /// <summary>Ground near a patrol orc, a few blocks off, that it can see.</summary>
-        int3 InSight(float blocks)
+        int3 InSight(float blocks, int3 not = default)
         {
             VoxelReader world = VoxelReader.Create(Em);
             float3 from = Leader();
@@ -128,6 +128,7 @@ namespace Hearth.Voxels.Tests
                 int2 xz = (int2)math.floor(from.xz + new float2(math.cos(a), math.sin(a)) * blocks);
                 if (!Nav.TryStandNear(ref world, xz, (int)math.floor(from.y), 2, out int3 feet)) continue;
                 if (math.distance(VillagerBody.Centre(feet), from) > PatrolRules.SightReach - 2f) continue;
+                if (math.distance((float3)feet, (float3)not) < 3f) continue;
                 if (Combat.Sees(ref world, from, VillagerBody.Centre(feet))) return feet;
             }
             Assert.Fail($"no ground in sight near the patrol at {from}");
@@ -260,7 +261,7 @@ namespace Hearth.Voxels.Tests
             _w.Tick(5);
             Assert.IsTrue(SendOut());
             AwayFromTheCamp();
-            int3 other = InSight(5f);
+            int3 other = InSight(5f, not: site); // no pátio plano a patrulha pode parar no mesmo ponto
             Work(other);
             for (int i = 0; i < 60 && PartyNow.State != PatrolState.Investigating; i++) _w.Tick();
             Assert.AreEqual(PatrolState.Investigating, PartyNow.State);
