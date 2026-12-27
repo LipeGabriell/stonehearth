@@ -19,6 +19,7 @@ namespace Hearth.Voxels
                 case BlockIds.Grass: case BlockIds.GrassDark: case BlockIds.ColdGrass: case BlockIds.Moss: case BlockIds.DeadGrass:
                 case BlockIds.Dirt: case BlockIds.Farmland: case BlockIds.Mud: case BlockIds.CorruptMud: case BlockIds.Peat:
                 case BlockIds.Sand: case BlockIds.SandDark: case BlockIds.Sandstone: case BlockIds.SandstoneDark: case BlockIds.Clay:
+                case BlockIds.WillowLeaves: case BlockIds.AncientLeaves: case BlockIds.Reed:
                     return Ground(day, 0.53f);
                 case BlockIds.Road: case BlockIds.Trail:
                     return Mauve(day, 0.47f); // a estrada da prévia puxa para o vinho
@@ -28,7 +29,7 @@ namespace Hearth.Voxels
                 case BlockIds.Snow: case BlockIds.Ice:
                     return Ground(day, 0.66f);
                 case BlockIds.Water:
-                    return Tint(day, 0.55f, 0.48f, 0.5f);
+                    return Tint(day, 0.52f, 0.50f, 0.42f);
                 default:
                     return Tint(day, 0.86f, 0.82f, 0.90f); // o que se constrói guarda a cor, um pouco mais frio
             }
@@ -46,7 +47,7 @@ namespace Hearth.Voxels
         static Color32 Ground(Color32 c, float dark)
         {
             float l = Light(c);
-            return Rgb(dark * (l + (c.r - l) * 0.8f), dark * (l + (c.g - l) * 0.6f), dark * (l + (c.b - l) * 0.1f) + 2f);
+            return Rgb(dark * (l + (c.r - l) * 0.8f), dark * (l + (c.g - l) * 0.6f), dark * (l + (c.b - l) * 0.1f));
         }
 
         static Color32 Mauve(Color32 c, float dark)
@@ -60,8 +61,8 @@ namespace Hearth.Voxels
         /// <summary>A cor da noite de uma folha, casca ou flor da vegetação, pelo nome dela na paleta.</summary>
         public static Color32 Plant(string name, Color32 c)
         {
-            if (name.StartsWith("PINE")) return Tint(c, 0.80f, 0.93f, 0.98f); // a tinta das copas da prévia
-            if (c.g <= c.r * 1.03f || c.g <= c.b * 1.08f) return Tint(c, 0.90f, 0.85f, 0.95f); // casca, flor, fruta
+            if (name.StartsWith("PINE")) return Tint(c, 0.78f, 0.90f, 0.94f); // a tinta das copas da prévia (0,80 0,93 0,98), um fio abaixo
+            if (c.g <= c.r * 1.03f || c.g <= c.b * 1.08f) return Light(c) > 170f ? Tint(c, 0.70f, 0.67f, 0.74f) : Tint(c, 0.88f, 0.83f, 0.93f); // casca, flor, fruta (a bétula é quase branca)
             // As outras folhas vão para perto das do pinheiro, sem ficar iguais.
             float l = Light(c) * 0.62f;
             return Rgb((l + (c.r - Light(c)) * 0.56f) * 0.86f, l + (c.g - Light(c)) * 0.43f, l * 0.98f + (c.b - Light(c)) * 0.12f);

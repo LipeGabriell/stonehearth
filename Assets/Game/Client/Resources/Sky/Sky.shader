@@ -156,7 +156,7 @@ Shader "Hearth/Sky"
                 float low = 1.0 - saturate(abs(d.y) * 2.2);
                 float glow = pow(toward, 3.0) * low;
                 colour = lerp(colour, _SkyGlow.rgb, saturate(glow) * _SkyGlow.a);
-                float ring = 1.0 - smoothstep(0.0,0.32,abs(d.y));
+                float ring = 1.0 - smoothstep(0.0,0.24,abs(d.y));
                 colour = lerp(colour, _SkyRing.rgb, saturate(ring) * _SkyRing.a);
 
                 // Direction-space wisps stay continuous across the six sky faces.

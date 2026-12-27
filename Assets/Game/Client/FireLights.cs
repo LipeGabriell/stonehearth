@@ -38,8 +38,8 @@ namespace Hearth.Client
         /// <summary>A luz faz sombra a até tanto do ponto que a câmera olha (o mapa de blocos vai um pouco além).</summary>
         const float ShadowReach = 44f;
 
-        // As cores da receita, da prévia.
-        public static readonly Color Ember = Cozy.Hex(0xFF9A40), Blaze = Cozy.Hex(0xFF7426), Seal = Cozy.Hex(0xFF6A1E),
+        // As cores da receita, da prévia (Hearth, a lenha da fogueira, fica entre a brasa e o chão em chamas).
+        public static readonly Color Ember = Cozy.Hex(0xFF9A40), Blaze = Cozy.Hex(0xFF7426), Seal = Cozy.Hex(0xFF6A1E), Hearth = Cozy.Hex(0xFF8833),
             Phoenix = Cozy.Hex(0xFFB050), Gold = Cozy.Hex(0xFFCF74), Heal = Cozy.Hex(0xFFD067);
 
         struct Ask
@@ -87,11 +87,12 @@ namespace Hearth.Client
         public static float Dimmed => s_dim;
 
         /// <summary>Há quem feche o quadro (FireLightManager); sem ele, nos testes sem tela, ninguém acende nada.</summary>
-        internal static bool Active;
+        public static bool Active;
 
         /// <summary>Testes: quantas luzes foram para o shader e quantas com sombra.</summary>
         public static int Lit { get; private set; }
         public static int WithShadow { get; private set; }
+        public static int LitMagic { get; private set; }
 
         /// <summary>Testes: há uma luz acesa a até tanto deste ponto?</summary>
         public static bool LitNear(Vector3 at, float reach)
@@ -103,10 +104,10 @@ namespace Hearth.Client
         /// <summary>
         /// Uma chama acesa neste quadro. id: sempre o mesmo para a mesma chama (é por ele que ela não pisca);
         /// power: 1 é um lampião, 2 uma fogueira grande; radius em blocos (a prévia mede em voxels: 10 por bloco).
-        /// always: ilumina também de dia (dentro de caverna).
+        /// always: ilumina também de dia (dentro de caverna), com pouco mais de metade da força.
         /// </summary>
         public static void Add(int id, Vector3 at, Color color, float power, float radius, bool always = false) =>
-            Ask_(id, at, color, always ? power : power * s_night, radius, false, false);
+            Ask_(id, at, color, always ? power * Mathf.Lerp(0.55f, 1f, s_night) : power * s_night, radius, false, false);
 
         /// <summary>Uma luz de magia (no máximo quatro por quadro: ficam as mais fortes, todas com sombra).</summary>
         public static void Magic(int id, Vector3 at, Color color, float power, float radius) =>
@@ -124,10 +125,10 @@ namespace Hearth.Client
             if (power <= 0.02f) return;
             if (!s_byId.TryGetValue(id, out int i)) { Ask_(id, at, color, power, radius, magic, true); return; }
             ref Ask a = ref s_asks[i];
-            // O meio anda até a média; a força cresce cada vez menos, até o dobro de uma chama.
+            // O meio anda até a média; a força cresce cada vez menos, até uma vez e meia a de uma chama.
             float was = a.Color.magnitude, one = new Vector3(color.r, color.g, color.b).magnitude * power;
             a.At = Vector3.Lerp(a.At, at, 1f / ++a.Spots);
-            a.Color *= Mathf.Min(1f + 0.12f, Mathf.Max(1f, 2f * one / Mathf.Max(was, 1e-4f)));
+            a.Color *= Mathf.Min(1.1f, Mathf.Max(1f, 1.5f * one / Mathf.Max(was, 1e-4f)));
         }
 
         /// <summary>Uma magia grande escurece o ambiente e a lua (0,66 canalizando, 0,82 no rasante), aos poucos.</summary>
@@ -153,7 +154,7 @@ namespace Hearth.Client
         }
 
         /// <summary>Escolhe as luzes do quadro e as entrega aos shaders (FireLightManager chama, depois de todo desenho).</summary>
-        internal static void Flush(Camera cam, Vector3 focus, float dt)
+        public static void Flush(Camera cam, Vector3 focus, float dt)
         {
             using var _ = s_marker.Auto();
             s_dim = Mathf.MoveTowards(s_dim, s_dimAsked, dt * 0.6f);
@@ -269,7 +270,7 @@ namespace Hearth.Client
 
         static void Send()
         {
-            int n = 0, shadows = 0;
+            int n = 0, shadows = 0, magic = 0;
             for (int h = 0; h < Slots; h++)
             {
                 ref Held l = ref s_held[h];
@@ -278,10 +279,12 @@ namespace Hearth.Client
                 s_at[n] = new Vector4(l.At.x, l.At.y, l.At.z, 1f / (l.Radius * l.Radius));
                 s_color[n] = new Vector4(c.x, c.y, c.z, l.Place >= 0 && FireShadowMap.Ready ? l.Place + 1 + Mathf.Min(0.99f, l.Shadow * 0.99f) : 0f);
                 if (l.Place >= 0) shadows++;
+                if (l.Magic) magic++;
                 n++;
             }
             Lit = n;
             WithShadow = shadows;
+            LitMagic = magic;
             Shader.SetGlobalVector(NightId, new Vector4(s_night, n, 0f, 0f));
             if (n == 0) return;
             Shader.SetGlobalVectorArray(LampAt, s_at);
@@ -343,7 +346,7 @@ namespace Hearth.Client
         }
 
         /// <summary>Tudo apagado (outro mundo, fim do jogo): nada fica nos shaders.</summary>
-        internal static void Reset()
+        public static void Reset()
         {
             for (int h = 0; h < Slots; h++) { s_held[h] = default; s_held[h].Place = -1; }
             for (int p = 0; p < Shadowed; p++) { s_places[p] = -1; s_boxCount[p] = 0; }
@@ -351,7 +354,7 @@ namespace Hearth.Client
             s_byId.Clear();
             s_night = 0f;
             s_dim = s_dimAsked = 1f;
-            Lit = WithShadow = 0;
+            Lit = WithShadow = LitMagic = 0;
             Shader.SetGlobalVector(NightId, Vector4.zero);
             Shader.SetGlobalVectorArray(LampAt, s_at);
             Shader.SetGlobalVectorArray(LampColor, s_color);
@@ -406,7 +409,7 @@ namespace Hearth.Client
         public static void Create()
         {
             if (s_map != null) return;
-            s_map = new Texture2D(Words, Places, UnityEngine.Experimental.Rendering.GraphicsFormat.R32_UInt, UnityEngine.Experimental.Rendering.TextureCreationFlags.None)
+            s_map = new Texture2D(Words, Places, UnityEngine.Experimental.Rendering.GraphicsFormat.R8G8B8A8_UNorm, UnityEngine.Experimental.Rendering.TextureCreationFlags.None)
             {
                 name = "Fire shadow blocks", filterMode = FilterMode.Point, wrapMode = TextureWrapMode.Clamp, hideFlags = HideFlags.DontSave,
             };

@@ -36,7 +36,7 @@ half4 HearthShade(InputData inputData, SurfaceData surfaceData, float3 positionW
                 float up = 0.5 + 0.5 * inputData.normalWS.y;
                 float3 light = lerp(_HearthAmbLow.rgb, _HearthAmbHigh.rgb, up) * occlusion.indirectAmbientOcclusion;
                 light += _HearthMoon.rgb * (saturate(dot(inputData.normalWS, sky.direction)) * sky.shadowAttenuation);
-                display = own * light * cave;
+                display = own * light * LinearToSRGB(cave); // o escuro da caverna é medido em luz linear
             }
             if (night < 0.999) display = lerp(HearthToDisplay(day.rgb), display, night);
             // A luz do fogo também levanta as cores escuras: 26/255 somados à cor antes de multiplicar.

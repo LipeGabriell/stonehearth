@@ -56,7 +56,7 @@ namespace Hearth.Client
                     int3 c = trail[i].Cell;
                     if (math.distance((float3)c, eye) > DrawReach) continue;
                     var foot = new Vector3(c.x + 0.5f, c.y, c.z + 0.5f);
-                    FireLights.Patch(2, foot + Vector3.up * 0.9f, FireLights.Blaze, 1.1f, 6f);
+                    FireLights.Patch(2, foot + Vector3.up * 0.9f, FireLights.Blaze, 0.9f, 5.5f);
                     if (flames < TrailFlames && (c.x + c.z) % 2 == 0) { CubeFx.Fire(foot, 0.6f, t, c.x * 31 + c.z * 7, 10, 4); flames++; }
                     else CubeFx.Add(foot + Vector3.up * 0.06f, 0.5f, CubeFx.EmberSteps[(c.x + c.z) & 3], true);
                 }

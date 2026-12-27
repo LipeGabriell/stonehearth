@@ -23,7 +23,7 @@ float4 _HearthLampAt[HEARTH_LAMPS];      // xyz: onde, w: 1/raio²
 float4 _HearthLampColor[HEARTH_LAMPS];   // rgb: cor vezes força, w: sombra (inteiro: o lugar + 1; fração: quanto)
 float4 _HearthLampBoxes[HEARTH_SHADOWED]; // x: a primeira caixa, y: quantas
 float4 _HearthBoxes[HEARTH_BOXES * 3];   // do mundo para a caixa (-0,5 a 0,5), três linhas
-Texture2D<uint> _HearthSolid;            // um bit por bloco: 128 palavras por pedaço de 16³
+Texture2D<float4> _HearthSolid;          // um bit por bloco: por pedaço de 16³, 128 texels de quatro bytes
 
 // ---------------------------------------------------------------- tela e linear
 
@@ -55,7 +55,8 @@ bool HearthSolidAt(int3 cell)
     int3 s = cell >> 4, l = cell & 15;
     uint slot = (uint)((s.x & 7) | ((s.z & 7) << 3) | ((s.y & 3) << 6));
     uint i = (uint)(l.x | (l.z << 4) | (l.y << 8));
-    return ((_HearthSolid.Load(int3(i >> 5, slot, 0)) >> (i & 31)) & 1) != 0;
+    uint bits = (uint)(_HearthSolid.Load(int3(i >> 5, slot, 0))[(i >> 3) & 3] * 255.0 + 0.5);
+    return ((bits >> (i & 7)) & 1) != 0;
 }
 
 // 1: a chama vê este ponto; 0: há um bloco ou um modelo no caminho. Anda de bloco em bloco.
@@ -118,7 +119,8 @@ float3 HearthFire(float3 positionWS, float3 normalWS, half ao)
     return sum;
 }
 
-// O que brilha por si (fogo, brasa, magia): de noite, a cor própria vezes 1,3 a 1,9, sem luz nenhuma por cima.
+// O que brilha por si (fogo, brasa, magia): de noite, a cor própria vezes 1,15 a 1,5,
+// sem luz nenhuma por cima (a prévia vai até 1,9 nos cubos dela, de cores mais escuras que as de CubeFx).
 half3 HearthGlow(half3 colour)
 {
     float night = _HearthNight.x;
@@ -126,7 +128,7 @@ half3 HearthGlow(half3 colour)
     float3 s = LinearToSRGB(max((float3)colour, 0.0));
     float strength = max(s.r, max(s.g, s.b));
     if (strength <= 1.0) return lerp(colour, (half3)HearthFromDisplay(HearthKnee(s)), night);
-    float3 display = s / strength * lerp(1.3, 1.9, saturate((strength - 1.4) / 1.8));
+    float3 display = s / strength * lerp(1.15, 1.5, saturate((strength - 1.4) / 1.8));
     return lerp(colour, (half3)HearthFromDisplay(HearthKnee(display)), night);
 }
 

@@ -101,7 +101,7 @@ namespace Hearth.Client
             {
                 int3 p = pair.Key;
                 CubeFx.Fire(new Vector3(p.x + 0.5f, p.y + 0.2f, p.z + 0.5f), 0.7f, t, p.x * 31 + p.z * 17 + p.y);
-                FireLights.Patch(1, new Vector3(p.x + 0.5f, p.y + 1.3f, p.z + 0.5f), FireLights.Blaze, 1.1f, 6f);
+                FireLights.Patch(1, new Vector3(p.x + 0.5f, p.y + 1.3f, p.z + 0.5f), FireLights.Blaze, 0.9f, 5.5f);
             }
             if (!_burningParts.IsEmpty)
             {
@@ -109,7 +109,7 @@ namespace Hearth.Client
                 foreach (MechanicalPart part in parts)
                 {
                     CubeFx.Fire(new Vector3(part.Anchor.x + 0.5f, part.Anchor.y, part.Anchor.z + 0.5f), 1f, t, part.Anchor.x * 13 + part.Anchor.z);
-                    FireLights.Patch(1, new Vector3(part.Anchor.x + 0.5f, part.Anchor.y + 1.2f, part.Anchor.z + 0.5f), FireLights.Blaze, 1.3f, 6f);
+                    FireLights.Patch(1, new Vector3(part.Anchor.x + 0.5f, part.Anchor.y + 1.2f, part.Anchor.z + 0.5f), FireLights.Blaze, 1f, 5.5f);
                 }
             }
         }

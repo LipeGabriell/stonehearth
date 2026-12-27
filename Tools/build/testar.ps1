@@ -301,6 +301,8 @@ $Cases = switch ($Grupo) {
         # BASE-6, seção 6: armazém, estoque da Cidade, ficha de doente, avisos, lampião de cristal.
         'ErrosDeConteudoTelas'
         'ErrosDeConteudoLuzTests'
+        # As luzes do fogo e da noite (specs/ILUMINACAO.md).
+        'IluminacaoTests'
         # EXTRA-4: o minimapa nas duas escalas, recolhido e com ficha, o mapa grande, a ficha do grupo.
         'MapScreenTests'
     }

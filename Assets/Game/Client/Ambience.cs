@@ -65,7 +65,7 @@ namespace Hearth.Client
             VillageFire state = VillageFires.Of(em);
             var (height, size) = Flame(state.Level);
             // A luz da receita (FireLights): o raio cresce com o nível, de uns 9 a 16 blocos.
-            FireLights.Add(FireId, foot + new Vector3(0, height + 1.1f, 0), FireLights.Ember, (1.9f + 0.15f * state.Level) * FireLights.Flicker(FireId, t),
+            FireLights.Add(FireId, foot + new Vector3(0, height + 1.1f, 0), FireLights.Hearth, (1.9f + 0.15f * state.Level) * FireLights.Flicker(FireId, t),
                 FireRules.GlowRange(state.Level) * 0.42f);
             if (VoxArt.Ready)
             {
@@ -99,8 +99,8 @@ namespace Hearth.Client
         {
             (height, range, colour) = kind switch
             {
-                Hearth.Voxels.Mechanics.PartKind.Lamp => (0.75f, 7f, FireLights.Phoenix),
-                Hearth.Voxels.Mechanics.PartKind.LampPost => (1.6f, 7f, FireLights.Phoenix),
+                Hearth.Voxels.Mechanics.PartKind.Lamp => (0.75f, 7f, FireLights.Ember),
+                Hearth.Voxels.Mechanics.PartKind.LampPost => (1.6f, 7f, FireLights.Ember),
                 Hearth.Voxels.Mechanics.PartKind.CrystalLamp => (1.6f, CaveRules.CrystalLampRadius, Cozy.Hex(0xA6E4F2)),
                 _ => (0f, 0f, Color.black),
             };

@@ -22,9 +22,9 @@ namespace Hearth.Client
             SkyGlow = Shader.PropertyToID("_SkyGlow"), SunDir = Shader.PropertyToID("_SunDir"), MoonDir = Shader.PropertyToID("_MoonDir"),
             SunTint = Shader.PropertyToID("_SunTint"), NightId = Shader.PropertyToID("_Night"),
             SkyRing = Shader.PropertyToID("_SkyRing");
-        // O céu da receita: (12,15,34) no alto, (58,38,56) na beira do horizonte, (23,27,44) na névoa e na
+        // O céu da receita: (12,15,34) no alto, um violeta escuro na beira do horizonte, (23,27,44) na névoa e na
         // serra da frente, que são a mesma cor: a terra longe some nela.
-        static readonly Color NightRing = Cozy.Hex(0x3A2638), NightZenith = Cozy.Hex(0x0C0F22), NightFog = Cozy.Hex(0x171B2C);
+        static readonly Color NightRing = Cozy.Hex(0x30233C), NightZenith = Cozy.Hex(0x0C0F22), NightFog = Cozy.Hex(0x171B2C);
         /// <summary>O nevoeiro e a chuva da noite: mais claros que o céu limpo, para a vila se ler por dentro deles.</summary>
         static readonly Color NightHaze = Cozy.Hex(0x343A52);
         static readonly Color NightCloudLit = Cozy.Hex(0x3E3A5C), NightCloudShade = Cozy.Hex(0x232338);
@@ -104,6 +104,7 @@ namespace Hearth.Client
             RenderSettings.fogMode = FogMode.Linear;
         }
 
+        const float MoonShadowNear = 60f;
         const float NightBloom = 0.32f;
 
         void OnDisable()
@@ -194,7 +195,7 @@ namespace Hearth.Client
             Shader.SetGlobalFloat(NightId, night * (1f - Rain) * (1f - Blizzard));
             // At night a dim violet rim all round the horizon, behind the far ridges (Sky.shader).
             Color ring = NightRing;
-            ring.a = night * 0.9f * (1f - 0.7f * Rain) * (1f - Blizzard);
+            ring.a = night * 0.8f * (1f - 0.7f * Rain) * (1f - Blizzard);
             Shader.SetGlobalVector(SkyRing, ring.linear);
             // The clouds: lit tops in the light's colour, shaded sides toward the sky's.
             // By day white and pale blue; at night lilac tops over deep violet-blue, as moonlit
@@ -329,7 +330,7 @@ namespace Hearth.Client
             if (_nightImage != null) _nightImage.weight = night;
             float dim = FireLights.Dimmed * brightness;
             // A chuva e a tempestade tiram a lua antes do ambiente: a vila ainda se lê.
-            float ambient = dim * (1f - 0.1f * Mathf.Clamp01(Rain)) * (1f - 0.1f * Storm);
+            float ambient = dim * (1f - 0.05f * Mathf.Clamp01(Rain)) * (1f - 0.05f * Storm);
             Vector3 flash = new Vector3(FlashLight.r, FlashLight.g, FlashLight.b) * (Flash * 0.8f * brightness);
             Shader.SetGlobalVector(AmbHigh, AmbientHigh * ambient + flash);
             Shader.SetGlobalVector(AmbLow, AmbientLow * ambient + flash * 0.5f);
@@ -382,11 +383,16 @@ namespace Hearth.Client
                 Sun.color = light;
                 // Apagada de todo, o URP deixa de tratá-la como a principal: fica um fio.
                 Sun.intensity = Mathf.Max(0.001f, intensity * brightness * share);
+                // A lua vem baixa: sem afastar o plano de perto da sombra, o que é alto e cruza esse plano (barranco,
+                // copa) saía com a sombra errada, cortada em arco onde muda a cascata.
+                Sun.shadowNearPlane = moon ? MoonShadowNear : 0.2f;
                 Sun.shadowStrength = Mathf.Lerp(moon ? 0.95f : 0.75f, 0.35f, Rain);
             }
             // A high ambient, as a diorama has: the side in shade stays at about half the light.
+            // Na troca do sol pela lua o ambiente segura um pouco a claridade.
+            float dusk = 1f + 0.45f * (1f - share);
             RenderSettings.ambientLight = (Color.Lerp(sky, Color.white, 0.4f) * Mathf.Lerp(0.6f, 0.95f, Mathf.InverseLerp(0.35f, 1.1f, intensity))
-                + FlashLight * (Flash * 0.5f)) * brightness;
+                + FlashLight * (Flash * 0.5f)) * (brightness * dusk);
             // De noite a terra longe some na cor da serra da frente; com chuva, neve ou nevoeiro, numa mais clara.
             Color nightSky = Color.Lerp(NightFog, NightHaze, Mathf.Max(Fog, Mathf.Clamp01(Rain) * 0.6f));
             nightSky = Color.Lerp(nightSky, BlizzardSky * 0.45f, Blizzard * 0.9f);
