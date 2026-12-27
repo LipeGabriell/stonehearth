@@ -1,0 +1,21 @@
+# BASE-5, fase 2: um predador das fichas (o javali-rei) chega; quem trabalha corre, os guardas vão até ele.
+mundo semente=12345
+vila aldeoes=4 comida=60
+hora h=11
+clima tipo=limpo
+ver-tudo sim
+carregar em=vila de=leste dist=20 raio=4
+esperar carregar
+velocidade x=1
+aldeoes n=6 oficio=guarda nivel=2 em=vila de=leste dist=6
+aldeoes n=3 em=vila de=leste dist=13
+criar ficha=javali-rei em=vila de=leste dist=22
+camera olhar=ultimo distancia=26 giro=30 inclinacao=50
+esperar 0.8s
+capturar guardas-1-chegam.png ui=nao
+esperar 2.5s
+capturar guardas-2-luta.png ui=nao
+esperar 5s
+capturar guardas-3-luta.png
+estado
+despejar estado.txt

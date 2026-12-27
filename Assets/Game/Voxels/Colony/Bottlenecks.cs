@@ -99,6 +99,9 @@ namespace Hearth.Village
         readonly Dictionary<Entity, (int remaining, double since)> _sites = new Dictionary<Entity, (int, double)>();
         double _workedAt = double.NegativeInfinity;
 
+        /// <summary>Quando as linhas foram refeitas (segundos do mundo).</summary>
+        public double WorkedAt => double.IsNegativeInfinity(_workedAt) ? 0 : _workedAt;
+
         static double Hour => WorldTime.DayLength / 24.0;
 
         /// <summary>The lines not silenced.</summary>

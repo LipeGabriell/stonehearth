@@ -44,6 +44,7 @@ namespace Hearth.Voxels
         Material _material;
         Material _waterMaterial;
         Texture2D _palette;
+        Hearth.Village.MapPaintSystem _paint;
 
         /// <summary>For tests and profiling: subchunk water meshes built in the last update.</summary>
         public int WaterMeshesBuiltLastUpdate { get; private set; }
@@ -103,6 +104,7 @@ namespace Hearth.Voxels
             var world = SystemAPI.GetSingleton<VoxelWorldState>();
             var registry = SystemAPI.GetSingleton<BlockRegistry>();
 
+            _paint ??= World.GetExistingSystemManaged<Hearth.Village.MapPaintSystem>();
             EnsureMaterial(registry);
             if (_tintedSeason != SeasonTint || Mathf.Abs(_tintedDrought - DroughtTint) > 0.03f || (_tintedDrought != DroughtTint && DroughtTint is 0f or 1f)) TintGrass(registry);
             MeshesBuiltLastUpdate = RebuildDirty(config, world, registry);
@@ -201,6 +203,7 @@ namespace Hearth.Voxels
             {
                 entities[i] = allEntities[i];
                 coords[i] = EntityManager.GetComponentData<SubchunkCoord>(allEntities[i]).Value;
+                _paint?.Seen(coords[i].xz); // EXTRA-4: a coluna desenhada entra na pintura do mapa
             }
 
             int texel = BlockCatalog.PaletteIndex(BlockIds.Water, BlockFace.Top);
@@ -266,6 +269,7 @@ namespace Hearth.Voxels
             {
                 entities[i] = allEntities[i];
                 coords[i] = EntityManager.GetComponentData<SubchunkCoord>(allEntities[i]).Value;
+                _paint?.Seen(coords[i].xz); // EXTRA-4: a coluna desenhada entra na pintura do mapa
             }
 
             Mesh.MeshDataArray meshData = Mesh.AllocateWritableMeshData(count);

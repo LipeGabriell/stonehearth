@@ -43,7 +43,7 @@ namespace Hearth.Voxels.Tests
             config.WorldSizeInColumns = new int2(4, 4);
             VoxelWorldBootstrap.CreateWorld(Em, config);
             Entity colony = Colony.Ensure(Em);
-            Colony.SetClock(Em, new ColonyClock { FixedDeltaTime = dt, TimeScale = 1f });
+            Colony.SetClock(Em, new ColonyClock { FixedDeltaTime = dt, TimeScale = 1f, CalendarRate = WorldTime.DefaultCalendarRate });
             Em.AddComponentData(colony, new ColonyRules { VillagersDoTheWork = true });
             Em.AddComponentData(colony, new ColonyBanner { Cell = new int3(24, Floor, 24) });
             using (var q = Em.CreateEntityQuery(typeof(LavaSettings)))
@@ -100,7 +100,7 @@ namespace Hearth.Voxels.Tests
             foreach (SystemBase s in _fights) if (s.Enabled) s.Update();
             Entity colony = Colony.Ensure(Em);
             WorldTime t = Em.GetComponentData<WorldTime>(colony);
-            t.Seconds += Dt;
+            t.Seconds += Dt * WorldTime.DefaultCalendarRate; // como no jogo em 1x: dois segundos do relógio por segundo na tela
             Em.SetComponentData(colony, t);
         }
 

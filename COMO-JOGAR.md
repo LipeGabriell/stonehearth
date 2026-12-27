@@ -28,8 +28,10 @@ Quando um morador sofrer um ataque, o aviso pausa a partida. **Defender-se** red
 
 ## Quando a vila crescer
 
-- **Cidade → Mapa** mostra as regiões conhecidas. Envie o cartógrafo para explorar, clique nos povoados ou procure uma entrada de caverna no Diário de exploração.
+- **Cidade → Mapa** mostra as regiões conhecidas; aproxime com a roda do mouse para ver o terreno já visto. Os botões de cima ligam e desligam território, vizinhos, ameaças e gente. Envie o cartógrafo para explorar, clique nos povoados ou procure uma entrada de caverna no Diário de exploração.
 - Em **Cidade → Geral**, funde um posto em uma região mapeada. Reserve 12 toras, um carrinho de mão e comida. Designe moradores e acompanhe o retorno da carga.
+- Quem está na estrada aparece no mapa e no minimapa, com as horas que faltam. Clique no pino para ver o grupo, **Seguir** com a câmera ou **Chamar de volta**. Antes de confirmar, a ficha mostra o que se perde e quanto demora cada caminho; no meio de uma luta, você escolhe entre voltar quando ela acabar ou voltar agora, com quem e o que fica para trás.
+- Bandos de orcs e caravanas só aparecem no mapa quando alguém da vila os vê, e somem 2 horas depois.
 - Para desbloquear o **Centro Regional**, mantenha duas cidades satélites conectadas e seguras, alcance a pontuação indicada e leve a fogueira da vila ao nível 4, a Chama da capital.
 - A seca de verão desacelera os campos sem água. Mantenha um canal abastecido. Se o rebanho adoecer, confira o alimento no cercado e o tratamento disponível na ficha.
 - Se o chefe orc ocupar o estandarte por 12 segundos, a vila cai. Em **Defesa**, a ordem **Expulsar orcs** leva os combatentes disponíveis para fora da vila por meio dia.
@@ -53,7 +55,7 @@ A interface segue o jeito dos jogos de colônia no estilo do Stonehearth: o mund
 
 - **Embaixo, no meio:** a barra de comandos — Cidade, Moradores, Construir, Colocar, Colher, Zonas, Ofícios, Vizinhos e Diário. Os de ferramenta abrem uma fileira de opções logo acima.
 - **Embaixo, à esquerda:** o quadro do aldeão selecionado (busto, vida, ofício, o que está fazendo), com **Ficha** e **Seguir**.
-- **Embaixo, à direita:** o corte do subterrâneo e a velocidade do jogo.
+- **Embaixo, à direita:** o minimapa, com o que a vila já viu. A roda do mouse sobre ele troca a escala, um clique leva a câmera até lá e dois abrem o mapa grande. **X** recolhe e abre.
 - **Em cima, à direita:** o relógio com a barra do dia (clique para o menu) e os números da vila.
 - **Em cima, à esquerda:** avisos que somem sozinhos (clique para abrir o diário) e o pedido de quem quer morar na vila.
 - **Seleção:** passar o mouse sobre um aldeão, um móvel, uma oficina ou um estoque desenha uma borda branca (dá para clicar).
@@ -69,6 +71,7 @@ A interface segue o jeito dos jogos de colônia no estilo do Stonehearth: o mund
 | Selecionar aldeão | clique nele, ou no rosto dele na janela Moradores |
 | Cancelar ferramenta / fechar janela | clique com o botão direito (sem arrastar) ou Esc |
 | Cidade, Moradores, Ofícios, Vizinhos, Diário | I, C, K, T, J |
+| Recolher e abrir o minimapa | X |
 | Construir, Colocar, Zonas (abrem as opções) | B, P, Z |
 | Cortar árvores, Escavar, Estoque, Campo, Escada | H, M, O, F, L |
 | Velocidade: pausa, 1×, 2×, 4× | 1, 2, 3, 4 |

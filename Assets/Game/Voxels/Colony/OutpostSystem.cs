@@ -188,8 +188,11 @@ namespace Hearth.Village
                 bool listed = false;
                 foreach (OutpostTraveller t in keep) if (t.Villager == c) listed = true;
                 if (listed) continue;
-                if (Travel.Send(em, new List<Entity> { c }, p.Site, TravelFaction.Village, Outposts.Name(em, e), TravelErrand.None, out _, out _))
+                if (Travel.Send(em, new List<Entity> { c }, p.Site, TravelFaction.Village, Outposts.Name(em, e), TravelErrand.None, out Entity kid, out _))
+                {
+                    Travel.ByGame(em, kid);
                     keep.Add(new OutpostTraveller { Villager = c, ToPost = true });
+                }
             }
         }
 
@@ -484,7 +487,7 @@ namespace Hearth.Village
                 {
                     if (em.HasComponent<OnJourney>(v) || em.HasComponent<Captive>(v) || em.HasComponent<KnockedOut>(v)) continue;
                     if (em.GetComponentData<VillagerNeeds>(v).Food >= OutpostRules.LeaveHunger || CarriesFood(v)) continue;
-                    if (!Outposts.GoHome(em, e, v, out _)) continue;
+                    if (!Outposts.GoHome(em, e, v, out _, byGame: true)) continue;
                     Marks.OnLeftPostForHunger(em, v, p.Place);
                     Thoughts.Add(em, v, ThoughtKind.StarvedAtPost, now);
                     ColonyLog.Post(em, $"{em.GetComponentData<Villager>(v).Name} passou fome em {Outposts.Name(em, e)} e voltou para a vila.", MessageKind.Danger, p.Site, v);
@@ -681,7 +684,7 @@ namespace Hearth.Village
         {
             Outpost p = Get(e);
             bool done = ManifestCount(e) == 0 || now - p.LegSince >= OutpostRules.LoadWait;
-            if (!done) return;
+            if (!done || now < p.HoldUntil) return; // EXTRA-4: chamada de volta, a linha espera
             EntityManager.GetBuffer<OutpostManifest>(e).Clear();
             if (p.CartAt == CartEnd.Post && p.Phase == OutpostPhase.Ruin && p.Leftovers == RuinChoice.Fetch && CargoCount(e) == 0
                 && Outposts.RuinLeft(EntityManager, e).Count > 0)
@@ -727,7 +730,7 @@ namespace Hearth.Village
         void Parked(Entity e, double now)
         {
             Outpost p = Get(e);
-            if (p.Phase != OutpostPhase.Founded || p.CartAt != CartEnd.Village || now < p.NextRoute) return;
+            if (p.Phase != OutpostPhase.Founded || p.CartAt != CartEnd.Village || now < p.NextRoute || now < p.HoldUntil) return;
             Day(ref p, now);
             p.NextRoute = now + Step * 4;
             if (p.TripsToday >= OutpostRules.MostTripsPerDay) { Set(e, p); return; }
@@ -855,7 +858,13 @@ namespace Hearth.Village
                 em.RemoveComponent<CartArrived>(cart);
                 if (Near(arrived.Cell, target))
                 {
-                    if (p.Phase != OutpostPhase.Ruin) Cities.OnCartArrived(em, e, p.CartAt == CartEnd.Village, CargoCount(e), now); // H3-1: entrega, ligação, imposto
+                    if (p.CalledBack)
+                    {
+                        // EXTRA-4: chamada de volta: não é entrega nem ligação, e o imposto volta para o cofre.
+                        p.CalledBack = false;
+                        if (p.CartAt == CartEnd.Post) Cities.TaxBack(em, e);
+                    }
+                    else if (p.Phase != OutpostPhase.Ruin) Cities.OnCartArrived(em, e, p.CartAt == CartEnd.Village, CargoCount(e), now); // H3-1: entrega, ligação, imposto
                     em.GetBuffer<OutpostRoad>(e).Clear();
                     p.RouteBlocked = false;
                     p.BlockedSince = 0;

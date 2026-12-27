@@ -21,7 +21,8 @@ namespace Hearth.Client
         static Quality s_picture;
         static float s_volume, s_brightness, s_renderScale;
         static int s_shadows, s_antialias, s_particles, s_frameCap, s_viewDistance;
-        static bool s_plantSway, s_windStreaks, s_clouds, s_cloudShadows, s_vsync, s_showFps;
+        static bool s_plantSway, s_windStreaks, s_clouds, s_cloudShadows, s_vsync, s_showFps, s_miniOpen, s_miniFar;
+        static Hearth.Village.MapLayers s_mapLayers;
 
         static void Load()
         {
@@ -44,6 +45,9 @@ namespace Hearth.Client
             s_frameCap = PlayerPrefs.GetInt(Prefix + "frameCap", 0);
             s_showFps = PlayerPrefs.GetInt(Prefix + "showFps", 1) != 0;
             s_viewDistance = Mathf.Clamp(PlayerPrefs.GetInt(Prefix + "viewDistance", 1), 0, 3);
+            s_miniOpen = PlayerPrefs.GetInt(Prefix + "miniOpen", 1) != 0;
+            s_miniFar = PlayerPrefs.GetInt(Prefix + "miniFar", 0) != 0;
+            s_mapLayers = (Hearth.Village.MapLayers)PlayerPrefs.GetInt(Prefix + "mapLayers", (int)Hearth.Village.MapLayers.All) & Hearth.Village.MapLayers.All;
         }
 
         /// <summary>What a quality sets: sharpness, shadows (0 off .. 3 far), soft edges (1, 2, 4),
@@ -86,6 +90,9 @@ namespace Hearth.Client
             SaveInt("frameCap", s_frameCap);
             SaveInt("showFps", s_showFps ? 1 : 0);
             SaveInt("viewDistance", s_viewDistance);
+            SaveInt("miniOpen", s_miniOpen ? 1 : 0);
+            SaveInt("miniFar", s_miniFar ? 1 : 0);
+            SaveInt("mapLayers", (int)s_mapLayers);
             PlayerPrefs.Save();
         }
 
@@ -136,6 +143,13 @@ namespace Hearth.Client
         public static int ViewRadius => ViewDistance switch { 0 => 4, 1 => 6, 2 => 9, _ => 12 };
         /// <summary>A bancada de depuração (F10, Tools/cenas/LEIA-ME.md): desligada por padrão.</summary>
         public static bool Bench { get => PlayerPrefs.GetInt(Prefix + "bancada", 0) != 0; set { PlayerPrefs.SetInt(Prefix + "bancada", value ? 1 : 0); PlayerPrefs.Save(); Hearth.Village.DebugBench.Enabled = value || Hearth.Village.DebugBench.ReadCommandLine(); } }
+        /// <summary>EXTRA-4: o minimapa aberto (senão, só o cabeçalho), a escala dele e as camadas do mapa (as mesmas
+        /// no mapa grande).</summary>
+        public static bool MiniOpen { get { Load(); return s_miniOpen; } set { Load(); s_miniOpen = value; SaveAll(); } }
+        public static bool MiniFar { get { Load(); return s_miniFar; } set { Load(); s_miniFar = value; SaveAll(); } }
+        public static Hearth.Village.MapLayers MapLayers { get { Load(); return s_mapLayers; } set { Load(); s_mapLayers = value; SaveAll(); } }
+        /// <summary>Testes: como ao abrir o jogo de novo, tudo é lido outra vez das preferências.</summary>
+        public static void Reload() => s_loaded = false;
         /// <summary>The frames a second and the slowest frame, in a corner (F3).</summary>
         public static bool ShowFps { get { Load(); return s_showFps; } set { Load(); s_showFps = value; SaveAll(); } }
         /// <summary>Frames a second at most (0: no cap).</summary>

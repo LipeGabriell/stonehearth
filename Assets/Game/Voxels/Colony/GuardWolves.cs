@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using Hearth.Fighting;
 using Hearth.Voxels;
 using Hearth.Voxels.Construction;
 using Unity.Collections;
@@ -33,6 +34,9 @@ namespace Hearth.Village
         }
 
         public static float Attack(in WildAnimal a) => FaunaRules.WolfAttack + (a.Name != 0 ? FaunaRules.GuardNamedAttack : 0f);
+
+        /// <summary>O lobo de guarda nos números da conta única.</summary>
+        static CombatNumbers Numbers(in WildAnimal a) => Beasts.Tame(Attack(a), FaunaRules.WolfDefense, a.MaxHealth);
 
         static bool Retreating(in WildAnimal a) => a.Health < a.MaxHealth * FaunaRules.GuardRetreat;
 
@@ -135,8 +139,7 @@ namespace Hearth.Village
                         if (j == i || !Beast(w)) continue;
                         float d = math.distancesq(w.Position, g.Position);
                         if (d > reach) continue;
-                        bool bear = w.Kind == WildAnimalKind.Bear;
-                        g.Health -= Combat.Hit(bear ? FaunaRules.BearAttack : FaunaRules.WolfAttack, FaunaRules.WolfDefense) * dt;
+                        g.Health -= CombatMath.Resolve(Beasts.Of(w).Numbers, Numbers(g), new Blow { Weight = dt }).Points;
                         if (d < best) { best = d; target = j; }
                     }
                     if (!raiders.IsCreated)
@@ -160,7 +163,7 @@ namespace Hearth.Village
                         if (target >= 0)
                         {
                             WildAnimal w = animals[target];
-                            w.Health -= Combat.Hit(Attack(g), w.Kind == WildAnimalKind.Bear ? FaunaRules.BearDefense : FaunaRules.WolfDefense) * dt;
+                            w.Health -= CombatMath.Resolve(Numbers(g), Beasts.Of(w).Numbers, new Blow { Weight = dt }).Points;
                             animals[target] = w;
                         }
                         else if (orc >= 0)
@@ -203,14 +206,14 @@ namespace Hearth.Village
                     float d = math.distancesq(w.Position, ox.Position);
                     if (d > reach) continue;
                     bitten = true;
-                    ox.Health -= Combat.Hit(FaunaRules.WolfAttack, HerdRules.OxDefense) * dt;
+                    ox.Health -= CombatMath.Resolve(Beasts.Of(w).Numbers, Beasts.Tame(HerdRules.OxAttack, HerdRules.OxDefense, HerdRules.OxHealth), new Blow { Weight = dt }).Points;
                     if (d < best) { best = d; target = j; }
                 }
                 if (!bitten) continue;
                 if (target >= 0)
                 {
                     WildAnimal w = animals[target];
-                    w.Health -= Combat.Hit(HerdRules.OxAttack, FaunaRules.WolfDefense) * dt;
+                    w.Health -= CombatMath.Resolve(Beasts.Tame(HerdRules.OxAttack, HerdRules.OxDefense, HerdRules.OxHealth), Beasts.Of(w).Numbers, new Blow { Weight = dt }).Points;
                     animals[target] = w;
                 }
                 if (ox.Health > 0f) { em.SetComponentData(e, ox); continue; }

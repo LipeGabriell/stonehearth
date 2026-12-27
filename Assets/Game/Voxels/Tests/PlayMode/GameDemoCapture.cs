@@ -525,6 +525,9 @@ namespace Hearth.Voxels.Tests
                 string line = $"Notícia {turn}: a vila cresceu e agora é uma Aldeia, e um arauto espera a escolha do caminho em Cidade, na aba Geral.";
                 ColonyLog.Post(em, line, MessageKind.Goal);
                 for (int i = 0; i < 12; i++) yield return null;
+                // O cartão do pedido é refeito a cada 0,4 s, e no quadro em que nasce ainda não tem tamanho.
+                bool Measured() => column.Query<Button>().ToList().TrueForAll(b => !float.IsNaN(b.worldBound.height));
+                for (int i = 0; i < 20 && !Measured(); i++) yield return null;
                 float limit = column.worldBound.yMax + 0.5f;
                 foreach (VisualElement card in column.Children())
                 {
@@ -1076,12 +1079,16 @@ namespace Hearth.Voxels.Tests
                     using (T e = PointerEventBase<T>.GetPooled(new Event { type = type, button = 0, mousePosition = at, delta = delta }))
                         Canvas().panel.visualTree.SendEvent(e);
                 }
+                // A janela refeita só tem escala e lugar depois do layout.
+                bool Measured() => !float.IsNaN(Canvas()[0].resolvedStyle.scale.value.x) && !float.IsNaN(Canvas().worldBound.width);
+                for (int i = 0; i < 20 && !Measured(); i++) yield return null;
                 using (WheelEvent e = WheelEvent.GetPooled(new Event { type = EventType.ScrollWheel, mousePosition = Canvas().worldBound.center, delta = new Vector2(0f, -3f) }))
                 {
                     e.target = Canvas();
                     Vector3 before = Canvas()[0].resolvedStyle.scale.value;
                     Canvas().SendEvent(e);
                     yield return null;
+                    for (int i = 0; i < 20 && !Measured(); i++) yield return null;
                     Assert.Greater(Canvas()[0].resolvedStyle.scale.value.x, before.x, "the wheel zooms in");
                 }
                 VisualElement tree = Canvas()[0];
@@ -1184,26 +1191,25 @@ namespace Hearth.Voxels.Tests
             GameUI.Instance.OpenWindow("moradores", "Lista");
             for (int i = 0; i < 10; i++) yield return null;
             VisualElement root = GameUI.Instance.GetComponent<UIDocument>().rootVisualElement;
-            var rows = root.Query<Button>().Where(b => b.tooltip == "Localizar na vila").ToList();
-            Assert.AreEqual(ImmigrationCheck.MostPeople, rows.Count, "uma linha por morador");
             var body = (ScrollView)typeof(GameUI).GetField("_windowBody", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance).GetValue(GameUI.Instance);
             yield return Capture("moradores-100-topo.png");
-            body.verticalScroller.value = body.verticalScroller.highValue;
-            for (int i = 0; i < 5; i++) yield return null;
-            // Refeita duas vezes seguidas, a janela fica onde estava.
-            var render = typeof(GameUI).GetMethod("RenderWindow", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance);
-            render.Invoke(GameUI.Instance, null);
-            render.Invoke(GameUI.Instance, null);
-            for (int i = 0; i < 5; i++) yield return null;
-            // A janela se refaz sozinha de tempos em tempos: as linhas de agora, já medidas (no quadro em que nascem, o tamanho é NaN).
-            for (int i = 0; i < 30; i++)
+            // Em páginas do tamanho da janela (prancha moradores-lista): cada um aparece uma vez, e nada rola.
+            var seen = new System.Collections.Generic.HashSet<string>();
+            for (int page = 0; page < 60; page++)
             {
-                rows = root.Query<Button>().Where(b => b.tooltip == "Localizar na vila").ToList();
-                if (rows.Count > 0 && rows[rows.Count - 1].worldBound.height > 0f) break;
-                yield return null;
+                foreach (VisualElement row in root.Query<VisualElement>().Where(e => e.name != null && e.name.StartsWith("morador-ver-")).ToList())
+                    Assert.IsTrue(seen.Add(row.name), "ninguém em duas páginas: " + row.name);
+                Assert.LessOrEqual(body.contentContainer.layout.height, body.contentViewport.layout.height + 1.5f, "a página cabe na janela");
+                Button next = root.Q<Button>("pagina-seguinte");
+                if (next == null || !next.enabledSelf) break;
+                using (var submit = NavigationSubmitEvent.GetPooled())
+                {
+                    submit.target = next;
+                    next.SendEvent(submit);
+                }
+                for (int i = 0; i < 4; i++) yield return null;
             }
-            Rect view = body.contentViewport.worldBound, last = rows[rows.Count - 1].worldBound;
-            Assert.IsTrue(last.yMin >= view.yMin && last.yMax <= view.yMax, $"a rolagem chega ao último: linha {last}, janela {view}");
+            Assert.AreEqual(ImmigrationCheck.MostPeople, seen.Count, "uma linha por morador");
             yield return Capture("moradores-100-fim.png");
             GameUI.Instance.OpenWindow("moradores", "Trabalhos");
             for (int i = 0; i < 10; i++) yield return null;
