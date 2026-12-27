@@ -177,7 +177,27 @@ namespace Hearth.Voxels.Tests
             stock.Sort();
             Debug.Log($"[Stress] aba Travando com a capital e três cidades ({stuck.Lines.Count} linhas): mediana {takes[takes.Count / 2]:0.00} ms, p95 {takes[takes.Count * 95 / 100]:0.00} ms, pior {takes[takes.Count - 1]:0.00} ms, o primeiro {first:0.0} ms; "
                       + $"contas do estoque: mediana {stock[stock.Count / 2]:0.00} ms, pior {stock[stock.Count - 1]:0.00} ms");
-            Assert.Less(takes[takes.Count / 2] + stock[stock.Count / 2], 2.0, "abaixo de 2 ms no quadro em que roda");
+            // No jogo a conta da hora sai em fatias, uma por chamada: as mesmas linhas, e pouco em cada quadro.
+            stuck.Refresh(em, force: true);
+            string whole = string.Join("|", stuck.Lines.ConvertAll(l => l.Key));
+            var slices = new System.Collections.Generic.List<double>();
+            int calls = 0;
+            for (int hour = 0; hour < 60; hour++)
+            {
+                clock = em.GetComponentData<WorldTime>(colony);
+                clock.Seconds += BottleneckRules.EveryHours * WorldTime.DayLength / 24.0;
+                em.SetComponentData(colony, clock);
+                do
+                {
+                    var one = System.Diagnostics.Stopwatch.StartNew();
+                    stuck.Refresh(em);
+                    if (hour > 0) { slices.Add(one.Elapsed.TotalMilliseconds); calls++; }
+                } while (stuck.Working);
+                if (hour == 0) Assert.AreEqual(whole, string.Join("|", stuck.Lines.ConvertAll(l => l.Key)), "em fatias, as mesmas linhas");
+            }
+            slices.Sort();
+            Debug.Log($"[Stress] a conta da hora em fatias: {calls / 59f:0.0} por conta; cada uma, mediana {slices[slices.Count / 2]:0.00} ms, p95 {slices[slices.Count * 95 / 100]:0.00} ms, pior {slices[slices.Count - 1]:0.00} ms");
+            Assert.Less(slices[slices.Count * 95 / 100] + stock[stock.Count / 2], 2.0, "abaixo de 2 ms no quadro em que roda");
         }
     }
 }

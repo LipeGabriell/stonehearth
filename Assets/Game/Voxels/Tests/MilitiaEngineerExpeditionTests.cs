@@ -706,7 +706,7 @@ namespace Hearth.Voxels.Tests
                     if (!turned && Travel.InGroup(w.Em, c, out _, out TravelGroup t) && t.Homeward)
                     {
                         turned = true;
-                        Banners.Set(w.Em, new BannerState { Place = BannerPlace.Town, Cell = w.Banner });
+                        Banners.Set(w.Em, new BannerState { Place = BannerPlace.Town, Cell = w.Banner, Town = w.Em.CreateEntity(typeof(Town)) }); // sem vila que o guarde, ele voltaria sozinho
                     }
                     return false;
                 });
