@@ -474,7 +474,9 @@ namespace Hearth.Client
             titulo.style.flexShrink = 1;
             titulo.style.whiteSpace = WhiteSpace.Normal;
             cabeca.Add(titulo);
-            Button fechar = Cozy.Btn("", () => { _mapaEscolha = null; RenderWindow(); }, Cozy.BtnKind.Secondary, "icons/x", small: true, iconTint: Cozy.Creme);
+            Button fechar = Cozy.BotaoGuia("", () => { _mapaEscolha = null; RenderWindow(); }, altura: 32f);
+            fechar.name = "mapa-ficha-fechar";
+            fechar.Add(Cozy.Simbolo(Cozy.Sinal.Fechar, Cozy.Creme, 13f));
             fechar.tooltip = "Fechar";
             cabeca.Add(fechar);
             cartao.Add(cabeca);
