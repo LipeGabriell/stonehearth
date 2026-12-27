@@ -215,14 +215,15 @@ namespace Hearth.Village
             float3 from = stops[math.min(day, stops.Length - 1)].At, to = stops[math.min(day + 1, stops.Length - 1)].At;
             d.Leg = day;
             bool fly = inDay < FlyHours * Hour;
-            if (d.Raiding) { Raid(em, ref d, now); Save(em, d); return d.Gone; }
+            // Caído vem antes do ataque: a balista que o derruba é também a que o faz atacar.
             if (d.Grounded)
             {
                 Ground(em, ref d, 1f, now);
-                if (now >= d.GroundedUntil) { d.Grounded = false; d.FlightDamage = 0f; }
+                if (now >= d.GroundedUntil) { d.Grounded = false; d.FlightDamage = 0f; d.PassAt = math.max(d.PassAt, now + PassSeconds); }
                 Save(em, d);
                 return d.Gone;
             }
+            if (d.Raiding) { Raid(em, ref d, now); Save(em, d); return d.Gone; }
             if (fly)
             {
                 d.InAir = true;
@@ -468,12 +469,19 @@ namespace Hearth.Village
                 damage += Combat.EngineAttack(PartKind.Ballista) * dt;
                 from = (float3)p.Anchor;
             }
-            if (damage <= 0f) return;
+            if (damage > 0f) BallistaHit(em, ref d, damage, from, now);
+        }
+
+        /// <summary>O dano de balista num voo: com 120, cai por 60 s no chão embaixo dele.</summary>
+        public static void BallistaHit(EntityManager em, ref WandererData d, float damage, float3 from, double now)
+        {
             d.FlightDamage += damage;
             Hurt(em, ref d, damage, from, now);
             if (d.Gone) return;
             if (d.InAir && d.FlightDamage >= DragonRules.FallDamage)
             {
+                d.Position = Dragon.Landing(em, d.Position, d.Raiding && math.distance(d.Position.xz, d.Target.xz) < 1f ? d.Target.y : float.NaN);
+                d.InAir = false;
                 d.Grounded = true;
                 d.GroundedUntil = now + DragonRules.FallSeconds;
                 Alerts.Warn(em, $"{d.Name} caiu! Por um minuto todos o alcançam.", (int3)math.floor(d.Position));

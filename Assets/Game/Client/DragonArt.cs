@@ -39,6 +39,9 @@ namespace Hearth.Client
             public float Heading;
             public int Passes;
             public double Breath;
+            // Derrubado no ar: de onde caiu (o jogo já o tem no chão), e quando.
+            public float3 High, Drop;
+            public double HighAt = -1e9, FellAt = -1e9;
         }
 
         static readonly Dictionary<int, Body> s_bodies = new Dictionary<int, Body>();
@@ -70,6 +73,45 @@ namespace Hearth.Client
             return special != DragonSpecial.None && since >= 0f && since < 4f;
         }
 
+        // ------------------------------------------------------------------ a queda de quem uma balista derruba
+
+        /// <summary>Quanto dura a descida (segundos de tela) e o tempo de se pôr de pé depois do baque.</summary>
+        static float FallTime(Body b) => 0.25f * math.sqrt(math.max(0f, b.Drop.y));
+        const float GetsUp = 1.6f;
+
+        /// <summary>Percebe a queda (estava no ar, agora está caído bem abaixo) e diz em que ponto dela ele está.
+        /// O jogo o põe no chão no mesmo passo; aqui ele despenca de onde se via.</summary>
+        static bool Falling(Body b, bool inAir, bool down, float3 at, double now, float rate, out float s)
+        {
+            s = 0f;
+            if (inAir) { b.High = at; b.HighAt = now; b.FellAt = -1e9; return false; }
+            if (down && now - b.HighAt < 2.0 && now >= b.HighAt && b.High.y - at.y > 2f)
+            {
+                b.Drop = b.High - at;
+                b.FellAt = now;
+            }
+            b.HighAt = -1e9;
+            s = (float)((now - b.FellAt) / rate);
+            return down && s >= 0f && s < FallTime(b) + GetsUp;
+        }
+
+        /// <summary>A pose e o deslocamento da queda: as da queda dele próprio, do alto ao baque, e se levanta.</summary>
+        static DragonPose Fall(Body b, double t, float s, out Vector3 offset, out bool landed)
+        {
+            float time = FallTime(b), q = math.saturate(s / time);
+            landed = s >= time;
+            offset = b.Drop * (1f - q * q);
+            float act = landed ? math.lerp(DragonPose.DiveHit, DragonPose.DiveEnd, (s - time) / GetsUp) : math.lerp(DragonPose.DiveFall, DragonPose.DiveHit, q);
+            return DragonPose.Of(DragonAct.Dive, t, act, !landed);
+        }
+
+        /// <summary>Há quantos segundos de tela ele bateu no chão, derrubado (para a poeira); negativo ou grande se não caiu.</summary>
+        public static float Thud(int who, double now, float rate)
+        {
+            Body b = Of(who);
+            return (float)((now - b.FellAt) / rate) - FallTime(b);
+        }
+
         /// <summary>Acabou de bater as asas e sai do chão (3,5 s de tela).</summary>
         static bool Leaving(Body b, in DragonData d, float since) =>
             b.Last == DragonSpecial.WingBeat && since >= 0f && since < 3.5f && d.State == DragonState.Flying;
@@ -91,6 +133,12 @@ namespace Hearth.Client
             Body b = Of(Rubro);
             Watch(b, d, f, now);
             double t = now / rate;
+            if (Falling(b, d.InAir, d.State == DragonState.Grounded && now >= d.StunnedUntil, d.Position, now, rate, out float falling) && f.Special == DragonSpecial.None)
+            {
+                DragonPose fall = Fall(b, t, falling, out Vector3 from, out bool down);
+                Draw(false, d.Position, d.Heading, false, fall, Rubro, now, down, from);
+                return;
+            }
             bool air = d.InAir;
             float3 at = d.Position;
             float heading = d.Heading;
@@ -146,6 +194,12 @@ namespace Hearth.Client
         {
             Body b = Of(Wanderer);
             Puffed(b, d.Raiding, d.Passes, d.NextBreath, d.Position, d.Heading, now);
+            if (Falling(b, d.InAir, d.Grounded, d.Position, now, rate, out float falling))
+            {
+                DragonPose fall = Fall(b, now / rate, falling, out Vector3 from, out bool down);
+                Draw(true, d.Position, d.Heading, false, fall, Wanderer, now, down, from);
+                return;
+            }
             float since = (float)((now - b.Released) / rate);
             bool blowing = b.Last == DragonSpecial.Breath && since >= 0f && since < DragonPose.After;
             DragonPose pose = DragonPose.Of(blowing ? DragonAct.Breath : d.InAir ? DragonAct.Fly : DragonAct.Idle, now / rate, since, d.InAir);

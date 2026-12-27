@@ -550,6 +550,37 @@ namespace Hearth.Voxels.Tests
             Assert.IsTrue(WanderingDragon.Of(em).TookNest);
         }
 
+        /// <summary>A balista que derruba o errante também o faz atacar: ele tem de ficar os 60 s no chão antes, e não
+        /// voltar ao ar no segundo seguinte.</summary>
+        [Test]
+        public void AWanderingDragonBroughtDown_StaysOnTheGroundForAMinute_AndOnlyThenAttacks()
+        {
+            using var land = new Land("Errante caido", Volcano);
+            EntityManager em = land.Em;
+            land.SetDay(70, 6f);
+            Assert.IsTrue(WorldEvents.Force(em, WorldEventKind.WanderingDragon, land.Now));
+            Wander(land, 0);
+            double now = WorldEvents.Of(em).EventAt + 10.0;
+            WanderingDragon.During(em, now);
+            WandererData d = WanderingDragon.Of(em);
+            Assert.IsTrue(d.InAir, "em viagem");
+            WanderingDragon.BallistaHit(em, ref d, DragonRules.FallDamage, d.Position, now);
+            d.Raiding = true;
+            d.Target = d.Position;
+            WanderingDragon.Save(em, d);
+            Assert.IsTrue(d.Grounded && !d.InAir, "caído, e não no ar");
+            for (int s = 1; s < (int)DragonRules.FallSeconds; s++)
+            {
+                WanderingDragon.During(em, now + s);
+                d = WanderingDragon.Of(em);
+                Assert.IsTrue(d.Grounded && !d.InAir, $"no chão aos {s} s");
+                Assert.AreEqual(0, d.Passes, "sem ataque");
+            }
+            WanderingDragon.During(em, now + DragonRules.FallSeconds + 0.5);
+            WanderingDragon.During(em, now + DragonRules.FallSeconds + 1.5);
+            Assert.IsTrue(WanderingDragon.Of(em).InAir, "e volta ao ar, para atacar");
+        }
+
         static int Count(EntityManager em, Item item)
         {
             int n = 0;

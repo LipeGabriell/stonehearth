@@ -321,6 +321,38 @@ namespace Hearth.Voxels.Tests
             Assert.AreEqual(DragonState.Flying, den.D.State, "e decolou");
         }
 
+        /// <summary>Derrubado por balista ele fica no chão, onde a espada chega: antes "caía" 8 blocos acima dele.
+        /// Sobre uma casa, escorrega para o lado, e não para em cima do telhado.</summary>
+        [Test]
+        public void BroughtDownByTheBallista_ItLandsWhereSwordsReachIt([Values(false, true)] bool overAHouse)
+        {
+            using var den = new Den(overAHouse ? "Telhado" : "Baque");
+            if (overAHouse)
+            {
+                for (int x = 22; x <= 26; x++) for (int z = 22; z <= 26; z++)
+                {
+                    VoxelWorldBootstrap.RequestEdit(den.Em, new int3(x, Floor + 4, z), BlockIds.Stone);
+                    if (x == 22 || x == 26 || z == 22 || z == 26) for (int y = 0; y < 4; y++) VoxelWorldBootstrap.RequestEdit(den.Em, new int3(x, Floor + y, z), BlockIds.Stone);
+                }
+                den.Tick();
+            }
+            den.Furious(DragonState.Raiding, Town);
+            DragonData d = den.D;
+            d.Fury = false;
+            d.FlightDamage = 0f;
+            den.SetD(d);
+            Hearth.Village.Dragon.BallistaHit(den.Em, DragonRules.FallDamage);
+            d = den.D;
+            Assert.AreEqual(DragonState.Grounded, d.State, "caiu");
+            Assert.AreEqual(Town.y, d.Position.y, 1e-3f, "no chão");
+            Assert.LessOrEqual(math.distance(d.Position.xz, Town.xz), overAHouse ? 5f : 1e-3f, "embaixo de onde voava");
+            if (overAHouse) Assert.Greater(math.cmax(math.abs(d.Position.xz - Town.xz)), 2.5f, "fora da casa");
+            Entity guard = den.Villager((int3)math.floor(d.Position) + new int3(overAHouse ? 0 : 2, 0, overAHouse ? -2 : 0), Profession.Guard);
+            float health = d.Health;
+            for (int i = 0; i < 8; i++) { den.Heal(guard); den.Tick(); }
+            Assert.Less(den.D.Health, health, "a espada chega nele");
+        }
+
         // ------------------------------------------------------------------ (4) ninho bloqueado e (5) a fuga
 
         [Test]

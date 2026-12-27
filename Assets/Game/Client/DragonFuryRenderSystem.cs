@@ -66,7 +66,8 @@ namespace Hearth.Client
 
             DragonFuryState f = em.HasComponent<DragonFuryState>(colony) ? em.GetComponentData<DragonFuryState>(colony) : default;
             if (near) After(d, now, rate);
-            if (near && d.State == DragonState.Grounded && d.StunnedUntil > 0) Crash(d, (float)((now - (d.StunnedUntil - DragonFuryRules.DiveStun)) / rate));
+            if (near && d.State == DragonState.Grounded && d.StunnedUntil > 0) Crash(d.Position, (float)((now - (d.StunnedUntil - DragonFuryRules.DiveStun)) / rate));
+            if (near && d.State == DragonState.Grounded) Crash(d.Position, DragonArt.Thud(DragonArt.Rubro, now, rate));
             if (f.Special == DragonSpecial.None || math.distance(f.At, eye) > DrawReach) return;
             float p = f.Progress(now);
             // Pisca mais rápido perto do fim do aviso (quadrado: liga e desliga, sem esmaecer).
@@ -187,7 +188,7 @@ namespace Hearth.Client
         }
 
         /// <summary>O baque da queda: a terra que salta em volta.</summary>
-        static void Crash(in DragonData d, float s)
+        public static void Crash(float3 at, float s)
         {
             if (s <= 0f || s > 0.95f) return;
             for (int k = 0; k < 300; k++)
@@ -196,7 +197,7 @@ namespace Hearth.Client
                 if (age <= 0f || age >= 0.72f) continue;
                 float a = Hash(k, 11) * 2f * Mathf.PI, v = 7f + 18f * Hash(k, 13), left = 1f - age / 0.72f;
                 var p = new Vector3(Mathf.Cos(a) * (17f + age * 78f), 1f + v * Mathf.Sin(age * Mathf.PI / 0.72f), Mathf.Sin(a) * (25f + age * 76f));
-                CubeFx.Add((Vector3)d.Position + p * Unit, 6f * left * Unit, k % 3 == 0 ? DustLight : k % 3 == 1 ? DustPale : DustDeep, false);
+                CubeFx.Add((Vector3)at + p * Unit, 6f * left * Unit, k % 3 == 0 ? DustLight : k % 3 == 1 ? DustPale : DustDeep, false);
             }
         }
 

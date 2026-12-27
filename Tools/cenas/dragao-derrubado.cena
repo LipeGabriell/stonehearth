@@ -1,0 +1,41 @@
+# O Rubro derrubado por uma balista (120 de dano num voo): despenca de onde voa, bate no chão e se levanta, com os
+# guardas em volta batendo nele. Em 0,5x, um segundo daqui é meio da tela.
+mundo semente=12345
+vila aldeoes=6 comida=100
+hora h=11
+clima tipo=limpo
+ver-tudo sim
+carregar em=vila de=leste dist=34 raio=3
+esperar carregar
+aldeoes n=5 oficio=guarda nivel=3 em=vila de=leste dist=34 livre=sim lado=17
+camera olhar=ultimo distancia=46 giro=30 inclinacao=40
+esperar 2s
+dragao estado=atacando em=ultimo vida=600
+velocidade x=0.5
+esperar 1s
+pausar
+capturar 1-no-ar.png ui=nao
+velocidade x=0.5
+dragao estado=derrubado
+esperar 0.6s
+pausar
+capturar 2-cai.png ui=nao
+velocidade x=0.5
+esperar 0.5s
+pausar
+capturar 3-cai.png ui=nao
+velocidade x=0.5
+esperar 0.5s
+pausar
+capturar 4-baque.png ui=nao
+velocidade x=0.5
+esperar 1.2s
+pausar
+capturar 5-levanta.png ui=nao
+velocidade x=0.5
+esperar 4s
+pausar
+capturar 6-luta-no-chao.png ui=nao
+velocidade x=1
+esperar 5s
+despejar estado.txt

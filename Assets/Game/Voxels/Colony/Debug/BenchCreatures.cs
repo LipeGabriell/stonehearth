@@ -72,7 +72,7 @@ namespace Hearth.Village
             DebugBench.Register(F, "orcs estrada", "[em=] [alerta=60]", "Bando de estrada: o trecho em em= fica conhecido dos orcs e o Alerta do acampamento vai a 60 (o bando sai e espera a carroça).", c => RoadBand(c));
             DebugBench.Register(F, "orcs posto", "[n=4] [posto=1]", "Um bando de N orcs já na área do posto, indo ao marco (como o teste do posto atacado).", c => PostBand(c));
             DebugBench.Register(F, "orcs vizinha", "[vila=1] [n=4]", "Ataque orc à vila vizinha N (TownRaids.Start).", NeighbourRaid);
-            DebugBench.Register(F, "dragao", "[estado=voando|pousado|dormindo|acordado|atacando] [vida=600] [ira=0] [em=] [especial=rugido|queda|sopro|asas|magma]", "O dragão do vulcão: voando, pousado (no chão, vulnerável), dormindo ou atacando um lugar, com vida e Ira. especial= o põe na Fúria e só escolhe aquele golpe (especial=nenhum volta ao sorteio).", DragonCmd);
+            DebugBench.Register(F, "dragao", "[estado=voando|pousado|dormindo|acordado|atacando|derrubado] [vida=600] [ira=0] [em=] [especial=rugido|queda|sopro|asas|magma]", "O dragão do vulcão: voando, pousado (no chão, vulnerável), dormindo ou atacando um lugar, com vida e Ira. derrubado: uma balista o derruba agora, de onde ele voa. especial= o põe na Fúria e só escolhe aquele golpe (especial=nenhum volta ao sorteio).", DragonCmd);
             DebugBench.Register(F, "remover", "[raio=20] [em=aqui] [tipo=todos|orcs|bichos]", "Tira as criaturas num raio (vida a zero: o jogo conta a morte normalmente).", Remove);
         }
 
@@ -348,6 +348,15 @@ namespace Hearth.Village
             }
             string state = DebugBench.Normalize(c.Str("estado", c.Positional(0, "voando")));
             double now = c.Now;
+            if (state == "derrubado")
+            {
+                // O golpe que o derruba de verdade, pela regra: ele tem de estar no ar.
+                if (!d.InAir) throw new BenchError("Ele não está no ar (dragao estado=atacando ou voando antes).");
+                Dragon.BallistaHit(em, DragonRules.FallDamage);
+                d = Dragon.State(em);
+                DebugBench.LastSpot = (int3)math.floor(d.Position);
+                return $"Dragão {d.Name}: {Dragon.StateName(d)}, vida {d.Health:0}, em {d.Position}.";
+            }
             switch (state)
             {
                 case "voando": d.State = DragonState.Flying; d.FlightEnds = now + c.Float("segundos", 500f); break;
@@ -355,7 +364,7 @@ namespace Hearth.Village
                 case "dormindo": d.State = DragonState.Sleeping; d.NextFlight = now + 1e6; break;
                 case "acordado": d.State = DragonState.Awake; break;
                 case "atacando": d.State = DragonState.Raiding; d.Passes = 0; d.Trapped = false; break;
-                default: throw new BenchError("estado= voando, pousado, dormindo, acordado ou atacando.");
+                default: throw new BenchError("estado= voando, pousado, dormindo, acordado, atacando ou derrubado.");
             }
             d.StunnedUntil = 0;
             d.Since = now;

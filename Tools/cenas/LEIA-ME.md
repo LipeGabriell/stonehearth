@@ -111,7 +111,7 @@ Há 85 comandos em 8 famílias. A ajuda completa sai de `ajuda`.
 - `orcs estrada [em=] [alerta=60]`: sem `em=`, o trecho é o ponto da linha até uma vizinha que passa mais perto do acampamento.
 - `orcs posto [n=4] [posto=1]`
 - `orcs vizinha [vila=1] [n=4]`
-- `dragao [estado=voando|pousado|dormindo|acordado|atacando] [vida=] [ira=] [em=] [giro=] [segundos=] [especial=rugido|queda|sopro|asas|magma]`: `especial=` o põe na Fúria e só deixa sair aquele golpe; sem ele, volta o sorteio. A queda pede `estado=atacando` e alguém ao relento a até 24 do lugar.
+- `dragao [estado=voando|pousado|dormindo|acordado|atacando|derrubado] [vida=] [ira=] [em=] [giro=] [segundos=] [especial=rugido|queda|sopro|asas|magma]`: `especial=` o põe na Fúria e só deixa sair aquele golpe; sem ele, volta o sorteio. A queda pede `estado=atacando` e alguém ao relento a até 24 do lugar.
 - `remover [raio=20] [em=aqui] [tipo=todos|orcs|bichos]`: zera a vida, e o jogo conta a morte normalmente.
 
 **mundo** (9):
