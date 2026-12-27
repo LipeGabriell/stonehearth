@@ -461,4 +461,6 @@ Decisões em `DECISOES-ARTE.md`. Fontes, fora do Git e só para leitura: `Tools/
 
 **Escolha das poses de combate** (`CombatArt`, só visual, refeita no fim de cada volta): espada em estocada quando não há lado livre, corte que varre com dois ou mais inimigos a até 3 blocos, senão alterna (o Aprendiz só faz o diagonal); de cada quatro voltas uma é de guarda, e de cada três a partir de Oficial; escudo alto contra flecha no ar ou alvo alto (chefe orc, criaturas do maciço); empurrão só de Especialista em diante; arco alto acima de 5,5 blocos, inclinado e mais rápido abaixo de 3,5; socorro com o frasco (poção, tônico), a atadura (do estoque) ou as ervas (Curandeiro e Druida, que não gastam nada, e o chá). A lança e a funda ficam como estavam.
 
+**Custo do Rubro**: 14.638 faces no corpo e 2.180 nas duas asas, refeitas em 0,76 ms por quadro no editor (média de 769 poses, com outras rodadas no mesmo PC; `Dragon_EveryMove_DoesNotClip` escreve a medida no log).
+
 **Folhas para comparar**: `AnimacoesCapture` (PlayMode, explícito) desenha cada movimento no jogo com a câmera e os segundos da prévia. **Provas**: `AnimationClipTests.Dragon_EveryMove_DoesNotClip`, `DruidForms_EveryMove_DoesNotClip` (inclui a pata apoiada que não desliza) e `CombatPoses_DoNotClip`. **Cenas**: `dragao-queda-e-asas`, `druida-animacoes`, `combate-poses`.
