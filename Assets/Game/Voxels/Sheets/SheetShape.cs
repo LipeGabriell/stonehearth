@@ -75,6 +75,10 @@ namespace Hearth.Sheets
         public SheetShape Text(string name, string doc, bool required = false, string or = "") =>
             Add(new SheetField { Name = name, Doc = doc, Type = SheetFieldType.Text, Required = required, Default = or });
 
+        /// <summary>Uma lista de textos.</summary>
+        public SheetShape Texts(string name, string doc) =>
+            Add(new SheetField { Name = name, Doc = doc, Type = SheetFieldType.Text, List = true });
+
         /// <summary>Um número. <paramref name="min"/> 0 por padrão: negativo só onde a ficha disser.</summary>
         public SheetShape Number(string name, string doc, double or = 0, bool required = false, double min = 0, double max = double.PositiveInfinity, bool aboveMin = false) =>
             Add(new SheetField { Name = name, Doc = doc, Type = SheetFieldType.Number, Required = required, Default = or, Min = min, Max = max, AboveMin = aboveMin });
@@ -101,8 +105,8 @@ namespace Hearth.Sheets
             Add(new SheetField { Name = name, Doc = doc, Type = SheetFieldType.Sheets, Kind = kind, List = true });
 
         /// <summary>Pares nome: número, com os nomes de uma lista fechada.</summary>
-        public SheetShape Numbers(string name, string doc, Func<IReadOnlyCollection<string>> keys, double min = 0) =>
-            Add(new SheetField { Name = name, Doc = doc, Type = SheetFieldType.Map, Options = keys, Min = min });
+        public SheetShape Numbers(string name, string doc, Func<IReadOnlyCollection<string>> keys, double min = 0, bool required = false) =>
+            Add(new SheetField { Name = name, Doc = doc, Type = SheetFieldType.Map, Options = keys, Min = min, Required = required });
 
         /// <summary>Pares id de ficha: escolha.</summary>
         public SheetShape Choices(string name, string doc, string kind, Func<IReadOnlyCollection<string>> values) =>

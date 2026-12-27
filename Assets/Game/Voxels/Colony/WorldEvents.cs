@@ -116,8 +116,7 @@ namespace Hearth.Village
         public const float CedeRelation = 0.05f, TakeRelation = -0.20f;
         /// <summary>Alguém da vila a tanto da cratera conta como "lá".</summary>
         public const float ContestReach = 24f;
-        /// <summary>O ferro-do-céu: barra (2 minérios e 1 carvão), lâmina (3 barras), astrolábio (3 barras e 4 tijolos).</summary>
-        public const int BarOre = 2, BarCoal = 1, BladeBars = 3, AstrolabeBars = 3, AstrolabeBricks = 4;
+        /// <summary>A lâmina estelar dá ao Guarda tanto de ataque.</summary>
         public const float StarBladeAttack = 6.5f;
     }
 

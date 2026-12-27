@@ -1,4 +1,4 @@
-"""Builds the recipe wiki's data.json from the game's code: runs extract_recipes.py, then adds
+"""Builds the recipe wiki's data.json from the game's sheets and code: runs extract_recipes.py, then adds
 where each natural thing comes from, each item's tier (how many steps from raw), the trade each
 tool gives, forged recipes, and the building blocks. Leaves out what can no longer be placed.
 
@@ -12,10 +12,7 @@ subprocess.run([sys.executable, os.path.join(here, 'extract_recipes.py'), out], 
 d = json.load(open(out, encoding='utf-8'))
 
 # Forged recipes (Smithing): made at the anvil with a forge near it.
-prod = open('Voxels/Colony/Production.cs', encoding='utf-8').read()
-forged = set(re.findall(r'Name = "([^"]+)"[^}]*Forged = true', prod))
-for r in d['recipes']:
-    r['forged'] = r['name'] in forged
+forged = {r['name'] for r in d['recipes'] if r['forged']}
 
 # A part named by the switch's default (`_ => "cadeira"`) has no case of its own: give it that name.
 parts_src = open('Voxels/Mechanics/MechanicalParts.cs', encoding='utf-8').read()
@@ -60,7 +57,7 @@ src = {
 made = {r['out'] for r in d['recipes']}
 for it in d['items']:
     it['natural'] = it['id'] not in made
-    it['source'] = src.get(it['id'], '')
+    it['source'] = src.get(it['id'], it['from'])
     if it['natural'] and not it['source']:
         print('no source for', it['id'])
 
@@ -84,7 +81,7 @@ d['blocks'] = [
     ['Tijolo de arenito', 'Sandstone'],
     ['Tijolo de barro', 'ClayBrick'],
 ]
-d['levels'] = {'0': 'qualquer nível', '1': 'experiente', '2': 'mestre'}
+d['levels'] = {'0': 'qualquer nível', '1': 'praticante', '2': 'experiente'}
 d['origins'] = {'Valley': 'só gente do vale', 'Mountain': 'só gente das montanhas', 'Coast': 'só gente da costa'}
 d['stations'] = {p['id']: p['name'] for p in d['parts']}
 for p in d['parts']:

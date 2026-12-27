@@ -769,9 +769,9 @@ namespace Hearth.Voxels.Tests
                 found = true;
                 Assert.AreEqual(Profession.Alchemist, r.Profession);
                 Assert.AreEqual(PartKind.AlchemyBench, r.Station);
-                Assert.AreEqual(MageRules.CatalystCores, r.N1, "um estilhaço por núcleo");
+                Assert.AreEqual(1, r.N1, "um estilhaço por núcleo");
                 Assert.AreEqual(Item.IgneousCrystal, r.In2);
-                Assert.AreEqual(MageRules.CatalystCrystals, r.N2);
+                Assert.AreEqual(2, r.N2);
             }
             Assert.IsTrue(found, "o catalisador com o estilhaço");
             Assert.AreEqual(300, ItemCatalog.Value(Item.StarShard), "ou vende por 300");

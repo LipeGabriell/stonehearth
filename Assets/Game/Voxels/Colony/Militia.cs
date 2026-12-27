@@ -53,12 +53,6 @@ namespace Hearth.Village
     {
         /// <summary>Morador novo com esta Coragem ou mais já chega marcado.</summary>
         public const int CourageMark = 50;
-        /// <summary>A lança: 1 tora, 6 s na bancada do carpinteiro.</summary>
-        public const int SpearLogs = 1;
-        public const float SpearSeconds = 6f;
-        /// <summary>O suporte: 2 toras (o tempo segue o das outras peças do carpinteiro).</summary>
-        public const int RackLogs = 2;
-        public const float RackSeconds = 14f;
         public const int RackSlots = 4;
         /// <summary>Lança: corpo a corpo, alcance 2,2, ataque 1,5. Funda: à distância, alcance 5, ataque 1.</summary>
         public const float SpearReach = 2.2f, SpearAttack = 1.5f;

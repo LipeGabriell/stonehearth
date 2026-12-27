@@ -191,7 +191,7 @@ namespace Hearth.Village
             public int role, profession, makes, house, level, bought, boughtVisit; public double levelAt, goneUntil;
         }
         [Serializable] public class LogDto { public string text; public double time; public int kind; public bool hasAt; public V3 at; public int who; }
-        [Serializable] public class OrderDto { public int recipe, mode, amount, made, sequence, settlement; public bool automatic, finished, paused, urgent; public int artisanId; public string artisanName; public bool artisanWarned; }
+        [Serializable] public class OrderDto { /** O id da ficha da receita. */ public string recipe; public int mode, amount, made, sequence, settlement; public bool automatic, finished, paused, urgent; public int artisanId; public string artisanName; public bool artisanWarned; }
         [Serializable] public class TownDto
         {
             public VisitingCart visitor;
@@ -847,7 +847,7 @@ namespace Hearth.Village
             {
                 ProductionOrder o = em.GetComponentData<ProductionOrder>(e);
                 if (o.Finished && o.Automatic) continue;
-                dto.orders.Add(new OrderDto { recipe = o.Recipe, mode = (int)o.Mode, amount = o.Amount, made = o.Made, automatic = o.Automatic, finished = o.Finished, paused = o.Paused, urgent = o.Urgent, sequence = o.Sequence,
+                dto.orders.Add(new OrderDto { recipe = Recipes.All[o.Recipe].Id, mode = (int)o.Mode, amount = o.Amount, made = o.Made, automatic = o.Automatic, finished = o.Finished, paused = o.Paused, urgent = o.Urgent, sequence = o.Sequence,
                     settlement = o.Settlement == Entity.Null ? 0 : math.max(0, settlementOrder.IndexOf(o.Settlement)),
                     artisanId = o.ArtisanId, artisanName = o.ArtisanName.ToString(), artisanWarned = o.ArtisanWarned }); // Ofícios
             }
@@ -1505,7 +1505,9 @@ namespace Hearth.Village
             }
             foreach (OrderDto o in dto.orders)
             {
-                Entity e = ProductionApi.AddOrder(em, o.recipe, (OrderMode)o.mode, o.amount, o.automatic);
+                int recipe = Recipes.IndexOf(o.recipe);
+                if (recipe < 0) { UnityEngine.Debug.LogWarning($"[Save] a receita \"{o.recipe}\" não existe mais: o pedido saiu da lista."); continue; }
+                Entity e = ProductionApi.AddOrder(em, recipe, (OrderMode)o.mode, o.amount, o.automatic);
                 ProductionOrder order = em.GetComponentData<ProductionOrder>(e);
                 order.Made = o.made;
                 order.Finished = o.finished;

@@ -1,0 +1,20 @@
+[
+  { "id": "ataduras-de-tecido", "nome": "Ataduras de tecido", "ordem": 520, "oficio": "Weaver", "oficina": "Loom",
+    "usa": { "Cloth": 1, "Herbs": 1 }, "faz": { "Bandage": 4 }, "segundos": 6 },
+  { "id": "estandarte-de-tecido", "nome": "Estandarte de tecido", "ordem": 700, "oficio": "Weaver", "oficina": "Loom",
+    "usa": { "Cloth": 2, "Log": 1 }, "faz": { "ClothBanner": 1 }, "segundos": 14 },
+  { "id": "funda", "nome": "Funda", "ordem": 550, "oficio": "Weaver", "oficina": "Loom",
+    "usa": { "Flax": 2 }, "faz": { "Sling": 1 }, "segundos": 8 },
+  { "id": "mascara-de-ervas", "nome": "Máscara de ervas", "ordem": 1230, "oficio": "Weaver", "oficina": "Loom",
+    "usa": { "Cloth": 1, "Herbs": 2 }, "faz": { "HerbMask": 1 }, "segundos": 10 },
+  { "id": "tapete", "nome": "Tapete", "ordem": 670, "oficio": "Weaver", "oficina": "Loom",
+    "usa": { "Grain": 3 }, "faz": { "Rug": 1 }, "segundos": 14 },
+  { "id": "tecido-de-la", "nome": "Tecido de lã", "ordem": 500, "oficio": "Weaver", "oficina": "Loom",
+    "usa": { "Wool": 2 }, "faz": { "Cloth": 2 }, "segundos": 10 },
+  { "id": "tecido-de-linho", "nome": "Tecido de linho", "ordem": 490, "oficio": "Weaver", "oficina": "Loom",
+    "usa": { "Flax": 2 }, "faz": { "Cloth": 1 }, "segundos": 10 },
+  { "id": "tecido-de-seda", "nome": "Tecido de seda", "ordem": 1260, "oficio": "Weaver", "oficina": "Loom",
+    "usa": { "Silk": 2 }, "faz": { "Cloth": 1 }, "segundos": 10 },
+  { "id": "tenda", "nome": "Tenda", "ordem": 1030, "oficio": "Weaver", "oficina": "Loom",
+    "usa": { "Cloth": 2, "Log": 2 }, "faz": { "Tent": 1 }, "segundos": 14 }
+]

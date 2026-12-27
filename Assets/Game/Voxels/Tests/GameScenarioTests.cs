@@ -86,14 +86,21 @@ namespace Hearth.Voxels.Tests
                 string kit = $"{StockpileOps.Count(slots, Item.Stone)}/{StockpileOps.Count(slots, Item.Grain)}/{em.GetComponentData<Treasury>(Colony.Ensure(em)).Coins}";
                 Assert.IsTrue(seen.Add(kit), $"{origin} starts with a kit of its own");
                 Assert.AreEqual(origin, ColonyOrigin.Of(em));
-                int own = System.Array.FindIndex(Recipes.All, r => r.Origin == 1 + (int)origin);
+                int own = System.Array.FindIndex(Recipes.All, r => OriginOf(r) == "origem:" + origin);
                 Assert.GreaterOrEqual(own, 0, "a recipe of its own");
                 Assert.IsTrue(Recipes.ForVillage(em, own));
                 for (int r = 0; r < Recipes.All.Length; r++)
-                    if (Recipes.All[r].Origin != 0 && Recipes.All[r].Origin != 1 + (int)origin)
+                    if (OriginOf(Recipes.All[r]) != "" && OriginOf(Recipes.All[r]) != "origem:" + origin)
                         Assert.IsFalse(Recipes.ForVillage(em, r), "not the other origins' recipes");
                 Assert.AreEqual((int)origin, GameSave.Capture(em).origin, "kept in the save");
             }
+        }
+
+        /// <summary>A origem dona de uma receita, como a ficha a escreve ("origem:Valley"), ou nada.</summary>
+        static string OriginOf(RecipeDef r)
+        {
+            foreach (RecipeLock k in r.Locks) if (RecipeLocks.Text(k).StartsWith("origem:")) return RecipeLocks.Text(k);
+            return "";
         }
 
         [TestCase(0, Item.Log, 3)]

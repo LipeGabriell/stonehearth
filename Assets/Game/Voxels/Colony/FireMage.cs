@@ -57,8 +57,8 @@ namespace Hearth.Village
         public const float CallCost = 25f, CallReach = 10f, CallDays = 1f;
         public const float CalmCost = 50f, CalmEveryDays = 5f;
         // O rito.
-        public const int CatalystCores = 1, CatalystCrystals = 2;
-        public const int AltarObsidian = 12, AltarCatalyst = 1;
+        /// <summary>Um altar já usado pede tantos catalisadores para outro rito.</summary>
+        public const int AltarCatalyst = 1;
         /// <summary>O altar só a até tanto de lava.</summary>
         public const int AltarLavaReach = 2;
         public const float RiteDays = 3f;

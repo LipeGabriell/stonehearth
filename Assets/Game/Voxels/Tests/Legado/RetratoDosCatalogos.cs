@@ -158,11 +158,13 @@ namespace Hearth.Voxels.Tests
                 sb.Append(" viram ").Append(r.OutCount).Append(' ').Append(r.Out).Append(" em ").Append(N(r.Seconds)).Append(" s, nivel ").Append(r.MinLevel);
                 if (r.Forged) sb.Append(", forjada");
                 if (r.Alchemy) sb.Append(", frasco");
-                if (r.Knowledge != Hearth.Village.Knowledge.None) sb.Append(", tabua ").Append(r.Knowledge);
-                if (r.Origin != 0) sb.Append(", origem ").Append((Hearth.Village.ColonySetup.Origin)(r.Origin - 1));
-                if (r.Spirit != 0) sb.Append(", espirito ").Append(r.Spirit);
-                if (r.Witch != 0) sb.Append(", bruxa ").Append(r.Witch);
-                if (r.Sky) sb.Append(", meteoros");
+                // O que a libera, dito como antes das fichas (o espírito e a bruxa pelo bit deles).
+                foreach (Hearth.Village.RecipeLock key in r.Locks)
+                {
+                    string[] dito = Hearth.Village.RecipeLocks.Text(key).Split(':');
+                    sb.Append(", ").Append(dito[0]);
+                    if (dito.Length > 1) sb.Append(' ').Append(dito[0] is "espirito" or "bruxa" ? key.Arg.ToString() : dito[1]);
+                }
                 l.Add((i.ToString("000"), sb.ToString()));
             }
             tudo["Receitas"] = l;

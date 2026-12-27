@@ -127,9 +127,6 @@ namespace Hearth.Village
 
         /// <summary>Seconds the shepherd takes to milk a cow; a cow gives one milk a day.</summary>
         public const float MilkSeconds = 10f;
-        /// <summary>Milk goes off in two days, chest or not (only the ice box of H4-3 will keep it).</summary>
-        /// <summary>The cook's cheese: this much milk for one cheese.</summary>
-        public const int CheeseMilk = 3;
 
         /// <summary>A grown ox fights back: its attack and health. Its defence is not in the spec:
         /// a wolf's (0.5).</summary>

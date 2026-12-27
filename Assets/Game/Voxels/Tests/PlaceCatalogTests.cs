@@ -146,7 +146,7 @@ namespace Hearth.Voxels.Tests
                         more |= trades.Add(trade);
                     }
                     foreach (RecipeDef r in Recipes.All)
-                        if ((r.Origin == 0 || r.Origin == 1 + (int)origin) && trades.Contains(r.Profession)) more |= have.Add(r.Out);
+                        if (System.Array.TrueForAll(r.Locks, k => !RecipeLocks.Text(k).StartsWith("origem:") || RecipeLocks.Text(k) == "origem:" + origin) && trades.Contains(r.Profession)) more |= have.Add(r.Out);
                 }
                 for (int p = 1; p < Professions.Count; p++)
                     if (Professions.Tool((Profession)p, out Item tool))
