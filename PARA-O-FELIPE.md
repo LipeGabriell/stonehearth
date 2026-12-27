@@ -1,6 +1,6 @@
 # Para quando você voltar
 
-Tudo aqui espera você ou o chat de arte. Nada disto para o resto do trabalho: onde faltava resposta, o jogo segue com o valor da coluna "Enquanto isso". Atualizado em 27/12/2026, 2h25.
+Tudo aqui espera você ou o chat de arte. Nada disto para o resto do trabalho: onde faltava resposta, o jogo segue com o valor da coluna "Enquanto isso". Atualizado em 27/12/2026, 2h30.
 
 ## 1. Decisões rápidas
 
@@ -38,3 +38,10 @@ Escolhas de regra que fiz para não parar. Se discordar de alguma, é só dizer 
 - Quem trabalha perto do Mestre aprende três vezes mais rápido.
 - No fim você renova, convida para ficar ou deixa ir.
 - O "mestre visitante" de 120 moedas sai do jogo, porque o contrato ocupa o lugar dele.
+
+**2. As 20 magias do Druida e do Mago** (`specs/EXTRA-13-magias-do-druida-e-do-mago.md`). Você aprovou o visual, os níveis e os três modos. Eu fechei o resto:
+- Usar magia dá experiência, então o Druida e o Mago sobem de nível usando os poderes.
+- Quem termina o rito começa só com as magias do nível 1. Hoje ele já sai com todos os poderes.
+- No automático, o Mago nunca solta fogo perto da madeira da vila. Por ordem sua, solta.
+- O Despertar da floresta pede Mestre, Favor 80 e uma conversa com o espírito. Acalmar o dragão pede Mestre e ter visto o Rubro no ninho.
+- Custos, danos e tempos de recarga são números de teste.
