@@ -584,6 +584,11 @@ namespace Hearth.Village
                 {
                     SwampCreature c = em.GetComponentData<SwampCreature>(e);
                     TakeHits(em, ref w, ref c, dt);
+                    if (c.PoisonLeft > 0f)
+                    {
+                        c.Health -= SwampRules.BladePoisonPerSecond * math.min(dt, c.PoisonLeft); // o veneno de lâmina segue agindo
+                        c.PoisonLeft -= dt;
+                    }
                     if (c.Health <= 0f) { SwampCreatures.Died(em, e, c, now); continue; }
                     Act(em, map, ref w, ref c, dt, now, incense);
                     em.SetComponentData(e, c);
@@ -740,8 +745,8 @@ namespace Hearth.Village
                 float attack = hunter ? SwampCreatureRules.HunterAttack : Druids.Attack(em, p.E, p.Job, p.Iron);
                 attack *= Pieces.GearFactor(em, p.E, weapon: true); // Ofícios: a qualidade da arma
                 c.Health -= Combat.Hit(attack + (hunter ? 0f : Combat.ArrowBonus(em, p.E)) + Alchemy.AttackBonus(em, p.E, living: c.Kind != SwampCreatureKind.Drowned), SwampCreatures.Defense(c.Kind)) * dt;
-                // H4-4: o veneno de lâmina: o alvo vivo perde 1 de vida por segundo (contado enquanto apanha).
-                if (c.Kind != SwampCreatureKind.Drowned && Alchemy.Active(em, p.E, Potion.BladePoison)) c.Health -= SwampRules.BladePoisonPerSecond * dt;
+                // H4-4: o veneno de lâmina fica no alvo vivo por 10 s depois do golpe.
+                if (c.Kind != SwampCreatureKind.Drowned && Alchemy.Active(em, p.E, Potion.BladePoison)) c.PoisonLeft = SwampRules.BladePoisonSeconds;
             }
         }
 

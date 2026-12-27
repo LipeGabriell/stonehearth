@@ -257,7 +257,10 @@ namespace Hearth.Village
             if (members == null || members.Count == 0) { why = "ninguém para mandar"; return false; }
             foreach (Entity m in members)
                 if (!em.Exists(m) || em.HasComponent<OnJourney>(m)) { why = "já está em viagem"; return false; }
-            return system.Send(members, to, faction, destination, errand, out group, out why);
+            if (!system.Send(members, to, faction, destination, errand, out group, out why)) return false;
+            if (faction == TravelFaction.Village && errand is TravelErrand.Assault or TravelErrand.Help or TravelErrand.Rescue or TravelErrand.Expedition)
+                GroupPotions.Pack(em, group, members, errand == TravelErrand.Expedition); // H4-2: as poções do grupo
+            return true;
         }
 
         /// <summary>The player calls a group back: it turns round where it is.</summary>

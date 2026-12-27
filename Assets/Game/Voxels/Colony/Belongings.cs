@@ -52,6 +52,7 @@ namespace Hearth.Village
             Add(em.HasComponent<HaulGear>(v) && em.GetComponentData<HaulGear>(v).Cart, Item.Wheelbarrow);
             if (em.HasComponent<Militiaman>(v) && em.GetComponentData<Militiaman>(v).Weapon != MilitiaWeapon.None)
                 list.Add((Militia.ItemOf(em.GetComponentData<Militiaman>(v).Weapon), 1));
+            if (em.HasBuffer<PotionBag>(v)) foreach (PotionBag b in em.GetBuffer<PotionBag>(v, true)) list.Add((Alchemy.ItemOf(b.Kind), b.Count));
             if (em.HasComponent<CarriedPotion>(v) && em.GetComponentData<CarriedPotion>(v).Count > 0)
                 list.Add((Alchemy.ItemOf(em.GetComponentData<CarriedPotion>(v).Kind), em.GetComponentData<CarriedPotion>(v).Count));
             return list;

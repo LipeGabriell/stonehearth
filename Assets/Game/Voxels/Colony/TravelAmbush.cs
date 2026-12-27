@@ -177,18 +177,25 @@ namespace Hearth.Village
         }
 
         /// <summary>O condutor que não luta (ofício de combate ou Coragem 50), sem escolta de pé: foge, em viagem, para o assentamento mais perto.</summary>
-        void Flee(Entity g, int3 spot)
+        void Flee(Entity g, int3 spot) => Flee(g, spot, always: false);
+
+        /// <summary>O dragão atacou a carroça: o condutor foge mesmo se luta; com escolta de pé, ela segue com a carroça.</summary>
+        public void DriverRuns(Entity g, int3 spot) => Flee(g, spot, always: true);
+
+        void Flee(Entity g, int3 spot, bool always)
         {
             EntityManager em = EntityManager;
             if (!em.Exists(g) || !em.HasComponent<TravelCart>(g)) return;
             TravelCart tc = em.GetComponentData<TravelCart>(g);
             Entity driver = tc.Driver;
-            if (driver == Entity.Null || !Travel.Standing(em, driver) || !em.HasComponent<Villager>(driver) || Defense.FacesThreat(em, driver)) return;
+            // No encontro os corpos estão no chão; na estrada (o dragão), todos ainda viajam.
+            bool Up(Entity e) => Travel.Standing(em, e) || (always && em.Exists(e) && em.HasComponent<Travelling>(e) && !em.HasComponent<KnockedOut>(e));
+            if (driver == Entity.Null || !Up(driver) || !em.HasComponent<Villager>(driver) || (!always && Defense.FacesThreat(em, driver))) return;
             bool member = false, escort = false;
             foreach (TravelMember x in em.GetBuffer<TravelMember>(g))
             {
                 if (x.Member == driver) { member = true; continue; }
-                if (Travel.Standing(em, x.Member) && em.HasComponent<Villager>(x.Member) && Professions.Fights(em.GetComponentData<Villager>(x.Member).Profession)) escort = true;
+                if (Up(x.Member) && em.HasComponent<Villager>(x.Member) && Professions.Fights(em.GetComponentData<Villager>(x.Member).Profession)) escort = true;
             }
             if (!member || escort) return;
             Leave(g, driver);

@@ -647,7 +647,8 @@ namespace Hearth.Village
                 if (unfit != null) { why = $"{em.GetComponentData<Villager>(v).Name}: {unfit}"; return false; }
             }
             string name = Outposts.Name(em, post);
-            if (!Travel.Send(em, who, p.Site, TravelFaction.Village, name, TravelErrand.None, out _, out why)) return false;
+            if (!Travel.Send(em, who, p.Site, TravelFaction.Village, name, TravelErrand.None, out Entity group, out why)) return false;
+            GroupPotions.Pack(em, group, who); // H4-2
             foreach (Entity v in who) em.AddComponentData(v, new PostRelief { Site = p.Site, Stay = stay });
             bool retake = p.Phase == OutpostPhase.Taken;
             ColonyLog.Post(em, $"{who.Count} {(who.Count == 1 ? "lutador partiu" : "lutadores partiram")} para {(retake ? "retomar" : "defender")} {name}.", MessageKind.Danger, p.Site);

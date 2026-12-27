@@ -403,6 +403,78 @@ namespace Hearth.Voxels.Tests
             Assert.IsFalse(f.Em.HasComponent<SpiderPoison>(v), "o antídoto cura o veneno");
         }
 
+        /// <summary>D-002: o veneno de lâmina segue por 10 s depois do último golpe, e só no alvo vivo.</summary>
+        [Test]
+        public void TheBladePoison_GoesOnTenSecondsAfterTheBlow_AndTheDrownedDoNotFeelIt()
+        {
+            using var f = new Marsh("Veneno");
+            f.RunVillagers = false;
+            f.SetHour(f.Day + 1, 23f); // de dia o afogado afunda
+            float2 at = f.Heart + new float2(70f, 10f);
+            f.Load(at, 16);
+            int3 feet = f.Feet(at);
+            Entity guard = f.Villager(feet, Profession.Guard);
+            f.Em.AddComponentData(guard, new PotionEffect { Kind = Potion.BladePoison, Until = f.Now + 1000.0 });
+            float3 near = VillagerBody.Centre(feet) + new float3(1f, 0f, 0f);
+            Entity lizard = SwampCreatures.Spawn(f.Em, SwampCreatureKind.Lizard, near, 0, false, f.Now);
+            Entity drowned = SwampCreatures.Spawn(f.Em, SwampCreatureKind.Drowned, near, 0, true, f.Now);
+            f.Tick();
+            Assert.Greater(f.Em.GetComponentData<SwampCreature>(lizard).PoisonLeft, SwampRules.BladePoisonSeconds - 1f, "envenenado pelo golpe");
+            Assert.AreEqual(0f, f.Em.GetComponentData<SwampCreature>(drowned).PoisonLeft, "o afogado não sente");
+            f.Em.DestroyEntity(drowned);
+            f.Em.RemoveComponent<PotionEffect>(guard);
+            // O guarda sai do alcance: só o veneno age.
+            VillagerBody b = f.Em.GetComponentData<VillagerBody>(guard);
+            b.Position += new float3(0f, 0f, 14f);
+            f.Em.SetComponentData(guard, b);
+            SwampCreature c = f.Em.GetComponentData<SwampCreature>(lizard);
+            c.Health = 20f;
+            c.PoisonLeft = SwampRules.BladePoisonSeconds;
+            f.Em.SetComponentData(lizard, c);
+            for (int i = 0; i < 60; i++)
+            {
+                f.Tick();
+                Assert.IsTrue(f.Em.Exists(lizard), "o lagarto segue de pé");
+                c = f.Em.GetComponentData<SwampCreature>(lizard);
+                c.Position = near; // não vai atrás dele
+                f.Em.SetComponentData(lizard, c);
+            }
+            Assert.AreEqual(10f, f.Em.GetComponentData<SwampCreature>(lizard).Health, 0.6f, "1 por segundo, por 10 s, e para");
+        }
+
+        /// <summary>M-042: com a zona de caça no pântano, o caçador vai até lá, espreita e abate lagarto e sapo.</summary>
+        [Test]
+        public void TheHunter_GoesToTheHuntingZoneInTheSwamp_AndBringsDownALizardOrAFrog()
+        {
+            using var f = new Marsh("Caçador");
+            float2 at = f.Heart + new float2(75f, 10f);
+            f.Load(at, 40);
+            Assume.That(Swamps.InSwamp(f.Em, new float3(at.x, 0f, at.y)));
+            SwampState s = Swamps.Of(f.Em);
+            int before = s.Lizards + s.Frogs;
+            Assume.That(before, Is.GreaterThan(0));
+            Entity v = f.Villager(f.Feet(at + new float2(-24f, 0f)), Profession.Trapper);
+            var middle = (int2)math.floor(at);
+            int y = f.Feet(at).y;
+            f.Em.AddComponentData(Colony.Ensure(f.Em), new HuntingArea { Min = new int3(middle.x - 12, y, middle.y - 12), Max = new int3(middle.x + 12, y, middle.y + 12) });
+            bool lurked = false, shot = false;
+            for (int i = 0; i < 3000 && s.Lizards + s.Frogs >= before; i++)
+            {
+                VillagerNeeds n = f.Em.GetComponentData<VillagerNeeds>(v);
+                n.Food = n.Energy = n.Health = 1f;
+                f.Em.SetComponentData(v, n);
+                if (f.Em.GetComponentData<WorldTime>(Colony.Ensure(f.Em)).Hour >= 17f) f.SetHour(f.Day + 1, 8f); // sempre de dia
+                f.Tick();
+                VillagerTask task = f.Em.GetComponentData<VillagerTask>(v);
+                if (task.Kind == TaskKind.Hunt && task.Entity == Entity.Null) lurked = true;
+                if (task.Kind == TaskKind.Hunt && task.Entity != Entity.Null) shot = true;
+                s = Swamps.Of(f.Em);
+            }
+            Assert.IsTrue(lurked, "foi até a zona espreitar");
+            Assert.IsTrue(shot, "e escolheu a presa");
+            Assert.Less(s.Lizards + s.Frogs, before, "abateu");
+        }
+
         [Test]
         public void TheDrowned_RiseOnlyAtNight_AndComeBackTheNextNight_WhileARootLivesNear()
         {

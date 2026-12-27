@@ -324,8 +324,7 @@ namespace Hearth.Village
                 path = em.GetComponentData<PathState>(v);
                 if (path.Active && kind == (int)TaskKind.Hunt)
                 {
-                    Entity target = em.GetComponentData<VillagerTask>(v).Entity;
-                    if (!HuntActive(v, target) || InHuntingRange(v, em.GetComponentData<WildAnimal>(target)))
+                    if (HuntWalkOver(v))
                     {
                         path.Active = false;
                         em.SetComponentData(v, path);

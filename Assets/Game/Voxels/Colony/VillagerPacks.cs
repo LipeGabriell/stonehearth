@@ -92,7 +92,7 @@ namespace Hearth.Village
                         Finish(v);
                         return;
                     }
-                    if (p.Into == PackInto.Dose)
+                    if (p.Into is PackInto.Dose or PackInto.Potion)
                     {
                         TravelPacks.Drop(em, group, index); // a dose é de quem tem: vai sem
                         Finish(v);
@@ -128,7 +128,7 @@ namespace Hearth.Village
                 // Fetch encerra a tarefa quando não acha caminho até a pilha.
                 if (em.GetComponentData<VillagerTask>(v).Kind == TaskKind.None && Available(v, p.Item, 1))
                 {
-                    if (p.Into == PackInto.Dose) TravelPacks.Drop(em, group, index); // sem ela também se viaja
+                    if (p.Into is PackInto.Dose or PackInto.Potion) TravelPacks.Drop(em, group, index); // sem ela também se viaja
                     else Stuck(v, group, index, p, PackBlock.NoWay);
                 }
                 return;

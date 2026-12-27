@@ -21,7 +21,7 @@ namespace Hearth.Client
         /// <summary>Lava é desenhada a até tanto da câmera.</summary>
         const float DrawReach = 260f;
         readonly Dictionary<int3, List<(Matrix4x4 Box, Color Color, Vector3 Top)>> _bySub = new Dictionary<int3, List<(Matrix4x4, Color, Vector3)>>();
-        EntityQuery _burningParts;
+        EntityQuery _burningParts, _burningCarts, _potFires;
 
         /// <summary>Quatro tons (poucos lotes de desenho): do vermelho da lava rasa ao amarelo da mais quente.</summary>
         static readonly Color[] Tones =
@@ -32,6 +32,8 @@ namespace Hearth.Client
         protected override void OnCreate()
         {
             _burningParts = GetEntityQuery(ComponentType.ReadOnly<BurningPart>(), ComponentType.ReadOnly<MechanicalPart>());
+            _burningCarts = GetEntityQuery(ComponentType.ReadOnly<BurningCart>(), ComponentType.ReadOnly<Cart>());
+            _potFires = GetEntityQuery(ComponentType.ReadOnly<PotFire>());
             RequireForUpdate<LavaState>();
         }
 
@@ -91,6 +93,20 @@ namespace Hearth.Client
                 foreach (MechanicalPart part in parts)
                     CubeFx.Fire(new Vector3(part.Anchor.x + 0.5f, part.Anchor.y, part.Anchor.z + 0.5f), 1f, t, part.Anchor.x * 13 + part.Anchor.z);
             }
+            if (!_burningCarts.IsEmpty)
+            {
+                using var carts = _burningCarts.ToComponentDataArray<Cart>(Allocator.Temp);
+                foreach (Cart c in carts) CubeFx.Fire(new Vector3(c.Cell.x + 0.5f, c.Cell.y + 0.5f, c.Cell.z + 0.5f), 1.2f, t, c.Cell.x * 13 + c.Cell.z);
+            }
+            if (_potFires.IsEmpty) return;
+            // O fogo do pote no chão: um no meio e quatro em volta, até apagar.
+            using var pots = _potFires.ToComponentDataArray<PotFire>(Allocator.Temp);
+            foreach (PotFire f in pots)
+                for (int k = 0; k < 5; k++)
+                {
+                    float x = k == 1 ? 1.5f : k == 2 ? -1.5f : 0f, z = k == 3 ? 1.5f : k == 4 ? -1.5f : 0f;
+                    CubeFx.Fire(new Vector3(f.Cell.x + 0.5f + x, f.Cell.y, f.Cell.z + 0.5f + z), 0.8f, t, f.Cell.x * 13 + f.Cell.z + k * 7);
+                }
         }
 
         static float Hash(int a, int b)

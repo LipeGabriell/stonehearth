@@ -74,9 +74,7 @@ namespace Hearth.Village
         bool TryDrinkCarried(Entity v)
         {
             EntityManager em = EntityManager;
-            if (!em.HasComponent<CarriedPotion>(v)) return false;
-            CarriedPotion c = em.GetComponentData<CarriedPotion>(v);
-            if (c.Kind != Potion.Healing || c.Count <= 0 || em.GetComponentData<VillagerNeeds>(v).Health >= AlchemyRules.WoundedBelow) return false;
+            if (em.GetComponentData<VillagerNeeds>(v).Health >= AlchemyRules.WoundedBelow || GroupPotions.Carried(em, v, Potion.Healing) <= 0) return false;
             BeginDrink(v, Potion.Healing, 1, "bebendo a poção de cura");
             return true;
         }
@@ -123,6 +121,54 @@ namespace Hearth.Village
                 return true;
             }
             return false;
+        }
+
+        /// <summary>
+        /// Quem leva poções do grupo, antes de voltar à luta: a cura abaixo de 30%, o antídoto, e o que se passa na arma ou
+        /// se bebe para lutar.
+        /// </summary>
+        bool TryGroupPotion(Entity v, in Villager villager)
+        {
+            EntityManager em = EntityManager;
+            if (GroupPotions.Unpack(em, v)) return false; // de volta em casa: as doses vão para o estoque
+            if (em.GetComponentData<VillagerNeeds>(v).Health < AlchemyRules.WoundedBelow && GroupPotions.Carried(em, v, Potion.Healing) > 0)
+            {
+                BeginDrink(v, Potion.Healing, 1, "bebendo a poção de cura");
+                return true;
+            }
+            if (em.HasComponent<SpiderPoison>(v) && GroupPotions.Carried(em, v, Potion.Antidote) > 0)
+            {
+                BeginDrink(v, Potion.Antidote, 1, "bebendo o antídoto");
+                return true;
+            }
+            return !em.HasComponent<PotionEffect>(v) && (Professions.Fights(villager.Profession) || Militia.Fights(em, v)) && TryBagPotion(v, villager);
+        }
+
+        /// <summary>Um inimigo a tantos blocos, em qualquer lugar (o acampamento, a estrada, um posto).</summary>
+        bool FoeWithin(Entity v, float reach)
+        {
+            if (EnemyWithin(v, reach)) return true;
+            float3 at = EntityManager.GetComponentData<VillagerBody>(v).Position;
+            using var q = EntityManager.CreateEntityQuery(ComponentType.ReadOnly<Raider>(), ComponentType.Exclude<Travelling>());
+            using var all = q.ToComponentDataArray<Raider>(Allocator.Temp);
+            foreach (Raider r in all) if (r.Health > 0f && math.distance(r.Position, at) <= reach) return true;
+            return false;
+        }
+
+        /// <summary>Longe de casa, com o inimigo a 20 blocos: a poção que o grupo leva, pelas mesmas regras de uso.</summary>
+        bool TryBagPotion(Entity v, in Villager villager)
+        {
+            EntityManager em = EntityManager;
+            bool trade = Professions.Fights(villager.Profession);
+            PotionRule oil = Alchemy.Rule(em, Potion.Oil);
+            Potion p;
+            if (GroupPotions.Carried(em, v, Potion.Stoneskin) > 0 && trade && !Combat.Ranged(villager.Profession) && Alchemy.Rule(em, Potion.Stoneskin) == PotionRule.MeleeNear) p = Potion.Stoneskin;
+            else if (GroupPotions.Carried(em, v, Potion.Oil) > 0 && (oil == PotionRule.FightersAndMilitiaOil || (trade && oil == PotionRule.FightersOil))) p = Potion.Oil;
+            else if (GroupPotions.Carried(em, v, Potion.BladePoison) > 0 && trade && Alchemy.Rule(em, Potion.BladePoison) == PotionRule.FightersOil) p = Potion.BladePoison;
+            else return false;
+            if (!FoeWithin(v, AlchemyRules.StoneskinEnemyReach)) return false;
+            BeginDrink(v, p, 1, p == Potion.Stoneskin ? "tomando a pele de pedra" : p == Potion.Oil ? "passando óleo na arma" : "passando veneno na lâmina");
+            return true;
         }
 
         bool EnemyWithin(Entity v, float reach)
@@ -220,12 +266,10 @@ namespace Hearth.Village
             if (task.Index == 1)
             {
                 // A dose que leva consigo: bebe ali mesmo.
-                if (!em.HasComponent<CarriedPotion>(v) || em.GetComponentData<CarriedPotion>(v).Count <= 0) { Finish(v); return; }
+                if (GroupPotions.Carried(em, v, p) <= 0) { Finish(v); return; }
                 if (task.Step == 0) { Next(v, ref task, 2, AlchemyRules.DrinkSeconds); return; }
                 if (!Work(v, ref task, feet + new int3(0, 0, 1))) return;
-                CarriedPotion c = em.GetComponentData<CarriedPotion>(v);
-                if (--c.Count <= 0) em.RemoveComponent<CarriedPotion>(v);
-                else em.SetComponentData(v, c);
+                GroupPotions.Use(em, v, p);
                 Alchemy.Apply(em, v, p, _now, feet);
                 Finish(v);
                 return;

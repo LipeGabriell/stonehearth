@@ -338,6 +338,9 @@ namespace Hearth.Voxels.Tests
 
         // ------------------------------------------------------------------ T-025 · aceites 1, 2 e 6
 
+        /// <summary>A conta da hora até o fim (no jogo ela sai em fatias, uma por chamada).</summary>
+        void TheHour(Bottlenecks stuck) { do stuck.Refresh(Em); while (stuck.Working); }
+
         /// <summary>
         /// Aceite 1: tirada toda a comida de um posto, a linha dele aparece no recálculo da hora seguinte.
         /// Aceite 6: o que está no chão sem pilha que aceite vira linha depois de 6 horas.
@@ -353,7 +356,7 @@ namespace Hearth.Voxels.Tests
             _w.SetNow(At(4, 6));
             _w.Tick(2);
             var stuck = new Bottlenecks();
-            stuck.Refresh(Em);
+            TheHour(stuck);
             Assert.IsFalse(stuck.Lines.Exists(l => l.Kind == BottleneckKind.NoFood && l.Place == post), "com pão, não");
             StockpileOps.Withdraw(Em.GetBuffer<StockpileSlot>(pile), Item.Bread, 40);
             Stockpile only = Em.GetComponentData<Stockpile>(pile);
@@ -361,17 +364,17 @@ namespace Hearth.Voxels.Tests
             Em.SetComponentData(pile, only);
             StockpileOps.Drop(Em, Item.Stone, 4, AtPost(2, 6));
             _w.Tick(2);
-            stuck.Refresh(Em);
+            TheHour(stuck);
             Assert.IsFalse(stuck.Lines.Exists(l => l.Kind == BottleneckKind.NoFood && l.Place == post), "a lista é da última hora");
             _w.SetNow(At(4, 7.1));
-            stuck.Refresh(Em); // sem forçar: o recálculo da hora
+            TheHour(stuck); // sem forçar: o recálculo da hora
             Assert.IsTrue(stuck.Lines.Exists(l => l.Kind == BottleneckKind.NoFood && l.Place == post), "em até 1 hora, a falta de comida do posto");
             Assert.IsFalse(stuck.Lines.Exists(l => l.Kind == BottleneckKind.NoPlace));
             _w.SetNow(At(4, 12.5));
-            stuck.Refresh(Em);
+            TheHour(stuck);
             Assert.IsFalse(stuck.Lines.Exists(l => l.Kind == BottleneckKind.NoPlace), "5 horas e meia sem lugar: ainda não");
             _w.SetNow(At(4, 13.6));
-            stuck.Refresh(Em);
+            TheHour(stuck);
             Bottleneck line = stuck.Lines.Find(l => l.Kind == BottleneckKind.NoPlace);
             Assert.AreEqual(post, line.Place, "depois de 6 horas, a linha do posto");
             Assert.AreEqual(Item.Stone, line.Item);

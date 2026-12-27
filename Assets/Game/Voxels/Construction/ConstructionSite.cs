@@ -135,7 +135,7 @@ namespace Hearth.Voxels.Construction
         public static int Drafts(EntityManager em, System.Collections.Generic.Dictionary<Item, int> cost)
         {
             cost?.Clear();
-            var blocks = new System.Collections.Generic.Dictionary<Item, int>();
+            var blocks = new System.Collections.Generic.Dictionary<ushort, int>();
             int n = 0;
             using (var q = em.CreateEntityQuery(typeof(ConstructionSite), typeof(BuildTask)))
             using (var all = q.ToEntityArray(Allocator.Temp))
@@ -145,14 +145,13 @@ namespace Hearth.Voxels.Construction
                     n++;
                     if (cost == null) continue;
                     foreach (BuildTask t in em.GetBuffer<BuildTask>(e))
-                        if (!t.Done && t.Block != BlockIds.Air && Colony.CostOf(t.Block, out Item item))
+                        if (!t.Done && t.Block != BlockIds.Air)
                         {
-                            blocks.TryGetValue(item, out int c);
-                            blocks[item] = c + 1;
+                            blocks.TryGetValue(t.Block, out int c);
+                            blocks[t.Block] = c + 1;
                         }
                 }
-            if (cost != null)
-                foreach (var pair in blocks) cost[pair.Key] = BuildCredit.Resources(pair.Value);
+            if (cost != null) Colony.Materials(blocks, cost);
             return n;
         }
 
@@ -176,11 +175,10 @@ namespace Hearth.Voxels.Construction
         public static void SiteCost(EntityManager em, Entity site, System.Collections.Generic.Dictionary<Item, int> cost)
         {
             cost.Clear();
-            var blocks = new System.Collections.Generic.Dictionary<Item, int>();
+            var blocks = new System.Collections.Generic.Dictionary<ushort, int>();
             foreach (BuildTask t in em.GetBuffer<BuildTask>(site))
-                if (!t.Done && t.Block != BlockIds.Air && Colony.CostOf(t.Block, out Item item))
-                    blocks[item] = (blocks.TryGetValue(item, out int n) ? n : 0) + 1;
-            foreach (var pair in blocks) cost[pair.Key] = BuildCredit.Resources(pair.Value);
+                if (!t.Done && t.Block != BlockIds.Air) blocks[t.Block] = (blocks.TryGetValue(t.Block, out int n) ? n : 0) + 1;
+            Colony.Materials(blocks, cost);
         }
 
         /// <summary>Nothing of this site built yet.</summary>
@@ -617,13 +615,12 @@ namespace Hearth.Voxels.Construction
             cost.Clear();
             // Measured against the stock of the settlement the plan stands in (BASE-3).
             ColonyStock stock = plan.Length > 0 ? Hearth.Village.Settlements.Stock(em, Hearth.Village.Settlements.Of(em, plan[0].Voxel)) : Colony.Stock(em);
-            var blocks = new System.Collections.Generic.Dictionary<Item, int>();
+            var blocks = new System.Collections.Generic.Dictionary<ushort, int>();
             foreach (PlannedVoxel p in plan)
-            {
-                if (p.Block == BlockIds.Air || world.Block(p.Voxel) == p.Block) continue;
-                if (Colony.CostOf(p.Block, out Item item)) blocks[item] = (blocks.TryGetValue(item, out int n) ? n : 0) + 1;
-            }
-            foreach (var pair in blocks) cost.Add(pair.Key, BuildCredit.Resources(pair.Value));
+                if (p.Block != BlockIds.Air && world.Block(p.Voxel) != p.Block) blocks[p.Block] = (blocks.TryGetValue(p.Block, out int n) ? n : 0) + 1;
+            var units = new System.Collections.Generic.Dictionary<Item, int>();
+            Colony.Materials(blocks, units);
+            foreach (var pair in units) cost.Add(pair.Key, pair.Value);
             cost.Have(stock);
             if (problems.IsCreated) problems.Clear();
             NativeHashSet<int3> planned = PlannedVoxels(em);

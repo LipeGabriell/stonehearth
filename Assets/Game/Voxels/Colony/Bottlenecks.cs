@@ -121,6 +121,8 @@ namespace Hearth.Village
         Dictionary<Entity, List<Entity>> _people;
         /// <summary>Uma conta em fatias está no meio.</summary>
         public bool Working => _steps != null;
+        /// <summary>O tempo de cada fatia (com 0, um passo por chamada: a medida de cada um).</summary>
+        public double SliceMs = BottleneckRules.SliceMs;
         /// <summary>Os tempos lidos da colônia, enquanto as linhas são refeitas.</summary>
         readonly Dictionary<string, double> _since = new Dictionary<string, double>();
         EntityManager _em;
@@ -209,7 +211,7 @@ namespace Hearth.Village
             if (_steps == null) return;
             long start = System.Diagnostics.Stopwatch.GetTimestamp();
             while (_steps.MoveNext())
-                if (!force && (System.Diagnostics.Stopwatch.GetTimestamp() - start) * 1000.0 / System.Diagnostics.Stopwatch.Frequency >= BottleneckRules.SliceMs) return;
+                if (!force && (System.Diagnostics.Stopwatch.GetTimestamp() - start) * 1000.0 / System.Diagnostics.Stopwatch.Frequency >= SliceMs) return;
             _steps = null;
         }
 
@@ -266,6 +268,7 @@ namespace Hearth.Village
                     people[home].Add(v);
                 }
 
+            yield return true;
             // 1. Food for less than two days.
             foreach (Entity place in places)
             {
@@ -432,8 +435,8 @@ namespace Hearth.Village
                     if (place != pair.Key.place || !sp.Accepts(pair.Key.item)) continue;
                     if (StockpileOps.SlotFor(em.GetBuffer<StockpileSlot>(e, true), pair.Key.item, sp.PerSlot) >= 0) { room = true; break; }
                 }
-                string key = Key("chao:" + (int)pair.Key.item, pair.Key.place);
                 if (room) continue;
+                string key = Key("chao:" + (int)pair.Key.item, pair.Key.place);
                 full.Add(pair.Key);
                 if (Lasting(key, now, seen) < BottleneckRules.NoPlaceHours * Hour) continue;
                 _next.Add(new Bottleneck
@@ -444,6 +447,7 @@ namespace Hearth.Village
                 });
             }
 
+            yield return true;
             Waiting(em, now, seen, map, people, piles, full);
             yield return true;
             RunningOut(em, places, people);

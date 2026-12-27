@@ -1066,6 +1066,86 @@ namespace Hearth.Voxels.Tests
         }
 
         /// <summary>
+        /// M-040: o grupo leva as poções que o jogador escolheu: cada um busca a sua parte antes da estrada, a
+        /// reserva fica, a dose é bebida longe do estoque, e de volta o que sobrou vai para o chão da vila.
+        /// </summary>
+        [Test]
+        public void AGroup_TakesThePotionsChosen_DrinksThemAway_AndLeavesTheRestAtHome()
+        {
+            using var hall = new Hall("TravelTests.Potions");
+            EntityManager em = hall.Em;
+            Entity a = hall.Villager(new int3(20, Hall.Floor, 22), 51), b = hall.Villager(new int3(21, Hall.Floor, 22), 52);
+            StockpileOps.Deposit(em.GetBuffer<StockpileSlot>(hall.Pile), Item.HealingPotion, 4);
+            StockpileOps.Deposit(em.GetBuffer<StockpileSlot>(hall.Pile), Item.CrawlerOil, 1);
+            Alchemy.SetReserve(em, Potion.Healing, 1);
+            Alchemy.SetPerGroup(em, Potion.Healing, 5);
+            Alchemy.SetPerGroup(em, Potion.Oil, 1);
+            Alchemy.SetPerGroup(em, Potion.Vigor, 3);
+            Assert.AreEqual(0, Alchemy.PerGroup(em, Potion.Vigor), "só as que servem na estrada");
+            hall.Tick();
+            Assert.IsTrue(Travel.Send(em, new List<Entity> { a, b }, new int3(30, Hall.Floor, 30), TravelFaction.Village, "a emboscada", TravelErrand.Help, out Entity group, out string why), why);
+            Assert.AreEqual(3, TravelPacks.Pending(em, Item.HealingPotion), "quatro menos a reserva de uma");
+            em.AddComponentData(a, new Assaulting()); // em missão: não larga as doses
+            em.AddComponentData(b, new Assaulting());
+            for (int i = 0; i < 400 && (TravelPacks.Packing(em, group, a) || TravelPacks.Packing(em, group, b)); i++) hall.Tick();
+            Assert.AreEqual(3, GroupPotions.Carried(em, a, Potion.Healing) + GroupPotions.Carried(em, b, Potion.Healing));
+            Assert.AreEqual(1, GroupPotions.Carried(em, a, Potion.Oil) + GroupPotions.Carried(em, b, Potion.Oil));
+            Assert.AreEqual(1, InPile(hall, Item.HealingPotion), "a reserva ficou");
+            Assert.AreEqual(2, GroupPotions.Of(em, group).Count, "a ficha do grupo mostra as duas");
+            Assert.IsTrue(hall.Until(a), "e o grupo parte e chega");
+
+            // O save leva as doses e a escolha.
+            int[] bag = GroupPotions.Capture(em, a);
+            AlchemySave rules = JsonUtility.FromJson<AlchemySave>(JsonUtility.ToJson(AlchemySave.Capture(em)));
+            Alchemy.SetPerGroup(em, Potion.Oil, 0);
+            AlchemySave.Restore(em, rules);
+            Assert.AreEqual(1, Alchemy.PerGroup(em, Potion.Oil));
+            int doses = GroupPotions.Carried(em, a, Potion.Healing);
+            GroupPotions.Lose(em, a);
+            Assert.AreEqual(0, GroupPotions.Carried(em, a, Potion.Healing));
+            GroupPotions.Restore(em, a, bag);
+            Assert.AreEqual(doses, GroupPotions.Carried(em, a, Potion.Healing));
+
+            // Ferido: bebe a que leva, sem ir ao estoque.
+            Assert.Greater(doses, 0);
+            VillagerNeeds n = em.GetComponentData<VillagerNeeds>(a);
+            n.Health = 0.2f;
+            em.SetComponentData(a, n);
+            for (int i = 0; i < 80 && em.GetComponentData<VillagerNeeds>(a).Health < 0.5f; i++) hall.Tick();
+            Assert.GreaterOrEqual(em.GetComponentData<VillagerNeeds>(a).Health, 0.5f, "bebeu");
+            Assert.AreEqual(doses - 1, GroupPotions.Carried(em, a, Potion.Healing));
+            Assert.AreEqual(1, InPile(hall, Item.HealingPotion));
+
+            // Com um orc a dez blocos e a regra do óleo, o lutador passa o que o grupo leva.
+            GroupPotions.Lose(em, a);
+            GroupPotions.Put(em, a, Potion.Oil, 1);
+            Villager who = em.GetComponentData<Villager>(a);
+            who.Profession = Profession.Guard;
+            em.SetComponentData(a, who);
+            Alchemy.SetRule(em, Potion.Oil, PotionRule.FightersOil);
+            for (int i = 0; i < 20; i++) hall.Tick();
+            Assert.IsFalse(Alchemy.Active(em, a, Potion.Oil), "sem inimigo perto, guarda");
+            Entity orc = em.CreateEntity(typeof(Raider));
+            em.SetComponentData(orc, new Raider { Health = 20f, MaxHealth = 20f, Position = em.GetComponentData<VillagerBody>(a).Position + new float3(-10f, 0f, 0f) });
+            for (int i = 0; i < 600 && !Alchemy.Active(em, a, Potion.Oil); i++)
+            {
+                VillagerNeeds fit = em.GetComponentData<VillagerNeeds>(a);
+                fit.Food = fit.Energy = 1f;
+                em.SetComponentData(a, fit);
+                hall.Tick();
+            }
+            Assert.IsTrue(Alchemy.Active(em, a, Potion.Oil), $"passou o óleo na arma ({em.GetComponentData<VillagerTask>(a).Kind}, {em.GetComponentData<VillagerStatus>(a).Text}, {em.GetComponentData<WorldTime>(Colony.Ensure(em)).Hour:0.0} h, {em.GetComponentData<Villager>(a).Profession}, leva {GroupPotions.Carried(em, a, Potion.Oil)})");
+            Assert.AreEqual(0, GroupPotions.Carried(em, a, Potion.Oil));
+            em.DestroyEntity(orc);
+
+            // Acabou a missão, em casa: o que sobrou vai para o estoque.
+            em.RemoveComponent<Assaulting>(a);
+            em.RemoveComponent<Assaulting>(b);
+            for (int i = 0; i < 80 && (em.HasBuffer<PotionBag>(a) || em.HasBuffer<PotionBag>(b)); i++) hall.Tick();
+            Assert.IsFalse(em.HasBuffer<PotionBag>(a) || em.HasBuffer<PotionBag>(b), "ninguém fica com elas");
+        }
+
+        /// <summary>
         /// A road with ladders on the Natural relief that the old budget of 60 000 cells could not
         /// find (line 10 of the measure of 19/12: it ran out 19 blocks from the end) is found, and
         /// quickly: the walk's budget, and each column worked out once per search.

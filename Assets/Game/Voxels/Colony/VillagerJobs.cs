@@ -52,6 +52,8 @@ namespace Hearth.Village
             if (LeavingAPost(v)) return;
             // F-016: quem foi buscar o que sobrou numa ruína, lá: carrega a carroça e espera nela.
             if (RuinFetch(v)) return;
+            // H4-2: as poções que o grupo leva, antes da luta longe de casa.
+            if (em.HasBuffer<PotionBag>(v) && TryGroupPotion(v, villager)) return;
             // At the orc camp with the attack (H1-3): the fight and the objective, nothing else.
             if (_anyAssault && Assault(v)) return;
             // Mandado a um posto (H2-4: reforço ou retomada), lá: a luta e o marco, nada mais.
@@ -651,7 +653,7 @@ namespace Hearth.Village
                 float d = math.distancesq(a.Position, at);
                 if (d < best) { best = d; target = e; }
             }
-            if (target == Entity.Null) return false;
+            if (target == Entity.Null) return TryHuntSwamp(v, area);
             _objectUse[target] = v;
             Begin(v, new VillagerTask { Kind = TaskKind.Hunt, Entity = target, Timer = PetRules.HuntAimSeconds(Pets.HuntWolves(em, v)) }, "caçando");
             return true;
@@ -680,6 +682,7 @@ namespace Hearth.Village
         void DoHunt(Entity v, VillagerTask task)
         {
             EntityManager em = EntityManager;
+            if (!em.HasComponent<WildAnimal>(task.Entity)) { DoHuntSwamp(v, task); return; }
             if (!HuntActive(v, task.Entity)) { Finish(v); return; }
             WildAnimal a = em.GetComponentData<WildAnimal>(task.Entity);
             if (a.Health <= 0f) { Finish(v); return; }
@@ -1380,6 +1383,7 @@ namespace Hearth.Village
             if (task.Kind is TaskKind.Defend or TaskKind.MoveOrder or TaskKind.HelpUp or TaskKind.Craft
                 or TaskKind.TakeProfession or TaskKind.Eat or TaskKind.TendStall) return;
             if (task.Kind == TaskKind.Equip && FarFromEnemies(person)) return; // termina de vestir a armadura
+            if (task.Kind == TaskKind.DrinkPotion && task.Step >= 2) return; // com a dose na mão, termina (3 s): senão, na luta, nunca beberia
             if (task.Kind == TaskKind.Haul) Release(task.Entity,person);
             if (task.Kind == TaskKind.BuildObject) UnreserveObject(task.Entity,person);
             if (task.Kind == TaskKind.Sleep)
@@ -3665,8 +3669,14 @@ namespace Hearth.Village
                     BuildTask t = tasks[index];
                     bool costs = Colony.CostOf(t.Block, out Item cost) && t.Block != BlockIds.Air;
                     // Blocks already paid for (a log lays four) need nothing fetched.
-                    bool credited = costs && BuildCredit.Of(em, _places.Of(t.Voxel)).Get(cost) > 0;
-                    bool needs = costs && !credited;
+                    BuildCredit paid = costs ? BuildCredit.Of(em, _places.Of(t.Voxel)) : default;
+                    bool needs = costs && paid.Get(cost) <= 0;
+                    if (costs && Colony.AlsoCosts(t.Block, out Item also) && paid.Get(also) <= 0)
+                    {
+                        // H4-4: o passadiço leva dois materiais: sem um deles, nem se começa; traz-se um de cada vez.
+                        if (!Available(v, also, 1)) { noMaterial = true; continue; }
+                        if (!needs) { cost = also; needs = true; }
+                    }
                     if (needs && !Available(v, cost, 1)) { noMaterial = true; continue; }
                     if (spots.Count == 0 || Unreachable(t.Voxel))
                     {
@@ -3811,6 +3821,15 @@ namespace Hearth.Village
             return false;
         }
 
+        /// <summary>Gasta do que já foi entregue o que um bloco leva; falso (e nada gasto) se falta algum material.</summary>
+        static bool Lay(ref BuildCredit credit, ushort block)
+        {
+            if (Colony.AlsoCosts(block, out Item also) && credit.Get(also) <= 0) return false;
+            if (!Colony.CostOf(block, out Item cost) || !credit.TryUse(cost)) return false;
+            if (also != default) credit.TryUse(also);
+            return true;
+        }
+
         void DoBuild(Entity v, VillagerTask task)
         {
             EntityManager em = EntityManager;
@@ -3868,14 +3887,16 @@ namespace Hearth.Village
                 if (c.Item != task.Item || c.Count <= 0) { Next(v, ref task, 0); return; }
                 SetCarried(v, c.Item, c.Count - 1);
                 BuildCredit credit = BuildCredit.Of(em, _places.Of(task.Target));
-                credit.Paid(task.Item, Colony.BlocksPerUnit(task.Block));
+                credit.Deliver(task.Item, Colony.BlocksPerUnit(task.Block));
+                bool laid = Lay(ref credit, task.Block);
                 BuildCredit.Save(em, credit, _places.Of(task.Target));
+                if (!laid) { Finish(v); return; } // o outro material ainda não veio: fica ali, entregue
             }
-            else if (task.Kind == TaskKind.Build && task.Block != BlockIds.Air && Colony.CostOf(task.Block, out Item material))
+            else if (task.Kind == TaskKind.Build && task.Block != BlockIds.Air && Colony.CostOf(task.Block, out _))
             {
                 // Consume only when placing. A paused or cancelled trip costs nothing.
                 BuildCredit credit = BuildCredit.Of(em, _places.Of(task.Target));
-                if (!credit.TryUse(material)) { Finish(v); return; }
+                if (!Lay(ref credit, task.Block)) { Finish(v); return; }
                 BuildCredit.Save(em, credit, _places.Of(task.Target));
             }
             _construction.CompletePlace(task.Entity, task.Index);

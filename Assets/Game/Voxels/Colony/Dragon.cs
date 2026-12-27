@@ -444,6 +444,7 @@ namespace Hearth.Village
                     break;
                 case DragonState.Flying:
                     Circle(ref d, now);
+                    Caravans(em, d, dt);
                     Ballistas(em, ref d, dt);
                     if (d.Gone) break;
                     if (d.State == DragonState.Flying && now >= d.FlightEnds) EndOfFlight(em, ref d, now);
@@ -637,6 +638,7 @@ namespace Hearth.Village
                 {
                     Animal an = em.GetComponentData<Animal>(a);
                     if (!Dragon.InTerritory(d, an.Position.xz)) continue;
+                    if (an.IsOx && an.Use == OxUse.Cart && Carts.OxCart(em, a) != Entity.Null) continue; // está com a carroça dele (TakeOx)
                     if (StoneRoofed(ref w, (int3)math.floor(an.Position))) continue;
                     int3 at = (int3)math.floor(an.Position);
                     HerdNames.Gone(em, an.KeeperId, an.Name, killed: true, at);
@@ -646,6 +648,7 @@ namespace Hearth.Village
                     return;
                 }
             }
+            if (TakeOx(em, d)) { d.Doing = "levou o boi de uma carroça"; return; }
             d.Ire = math.min(DragonRules.MaxIre, d.Ire + DragonRules.HungryIre);
             d.LastReason = "ficou sem comer";
             d.Doing = "voltou sem caça";
@@ -764,6 +767,7 @@ namespace Hearth.Village
                 ignited += hits.Length;
                 hits.Dispose();
             }
+            BreathOnCarts(em, centre, along, now);
             using (var q = em.CreateEntityQuery(typeof(Villager), typeof(VillagerBody)))
             using (var all = q.ToEntityArray(Allocator.Temp))
                 foreach (Entity v in all)
