@@ -282,7 +282,8 @@ namespace Hearth.Voxels.Tests
             for (int i = 0; i < 20000 && !GameBootstrap.Playing; i++) yield return null;
             if (!GameBootstrap.Playing) { result.Aborted = "o jogo não começou"; note("mundo → o jogo não começou"); yield break; }
             Camera cam = Camera.main;
-            _scene = new RenderTexture(1600, 900, 24, RenderTextureFormat.ARGB32);
+            // Em HDR, como a tela do jogo: num alvo de 8 bits os claros do fogo saíam cortados antes da curva do fim do quadro.
+            _scene = new RenderTexture(1600, 900, 24, RenderTextureFormat.ARGBHalf);
             _ui = new RenderTexture(1600, 900, 0, RenderTextureFormat.ARGB32);
             cam.targetTexture = _scene;
             GameUI.Instance.RenderTo(_ui);
@@ -457,11 +458,14 @@ namespace Hearth.Voxels.Tests
         static Texture2D Read(RenderTexture rt)
         {
             var previous = RenderTexture.active;
+            RenderTexture eight = RenderTexture.GetTemporary(rt.width, rt.height, 0, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB);
+            if (rt.format == RenderTextureFormat.ARGBHalf) { Graphics.Blit(rt, eight); rt = eight; }
             RenderTexture.active = rt;
             var t = new Texture2D(rt.width, rt.height, TextureFormat.RGBA32, false);
             t.ReadPixels(new Rect(0, 0, rt.width, rt.height), 0, 0);
             t.Apply();
             RenderTexture.active = previous;
+            RenderTexture.ReleaseTemporary(eight);
             return t;
         }
     }

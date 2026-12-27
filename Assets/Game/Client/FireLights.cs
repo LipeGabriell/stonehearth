@@ -301,11 +301,22 @@ namespace Hearth.Client
         {
             Vector3 size = box.size;
             float big = Mathf.Max(size.x, Mathf.Max(size.y, size.z));
-            if (big < 0.4f) return;
+            if (big < 0.55f) return;
             using var _ = s_marker.Auto();
+            // Uma conta barata antes: longe de todas as luzes com sombra (o caso de quase todas), nem começa.
+            float slack = (big + box.center.magnitude) * 1.6f; // o Rubro é desenhado a 1,55
             for (int i = 0; i < all.Count; i++)
             {
                 Matrix4x4 m = all[i];
+                bool near = false;
+                for (int p = 0; p < Shadowed && !near; p++)
+                {
+                    if (s_places[p] < 0) continue;
+                    ref Held l = ref s_held[s_places[p]];
+                    float x = m.m03 - l.At.x, y = m.m13 - l.At.y, z = m.m23 - l.At.z, reach = l.Radius + slack;
+                    near = x * x + y * y + z * z < reach * reach;
+                }
+                if (!near) continue;
                 Vector3 centre = m.MultiplyPoint3x4(box.center);
                 for (int p = 0; p < Shadowed; p++)
                 {

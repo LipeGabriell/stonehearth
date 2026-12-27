@@ -105,7 +105,11 @@ namespace Hearth.Client
             RenderSettings.fogMode = FogMode.Linear;
         }
 
-        const float MoonShadowNear = 60f;
+        static void Cascades(int count)
+        {
+            if (GraphicsSettings.currentRenderPipeline is UniversalRenderPipelineAsset urp && urp.shadowCascadeCount != count) urp.shadowCascadeCount = count;
+        }
+
         const float NightBloom = 0.32f;
 
         void OnDisable()
@@ -113,6 +117,7 @@ namespace Hearth.Client
             // Nada da noite fica nos shaders para a cena seguinte (ou para uma captura com luz própria).
             Shader.SetGlobalVector(AmbHigh, Vector4.zero);
             FireLights.Night = 0f;
+            if (GameSettings.Shadows > 0) Cascades(GameSettings.ShadowCascades);
         }
 
         void OnDestroy()
@@ -389,11 +394,11 @@ namespace Hearth.Client
                 Sun.color = light;
                 // Apagada de todo, o URP deixa de tratá-la como a principal: fica um fio.
                 Sun.intensity = Mathf.Max(0.001f, intensity * brightness * share);
-                // A lua vem baixa: sem afastar o plano de perto da sombra, o que é alto e cruza esse plano (barranco,
-                // copa) saía com a sombra errada, cortada em arco onde muda a cascata.
-                Sun.shadowNearPlane = moon ? MoonShadowNear : 0.2f;
                 Sun.shadowStrength = Mathf.Lerp(moon ? 0.95f : 0.75f, 0.35f, Rain);
             }
+            // A sombra da lua numa cascata só (trocada com a luz apagada): com quatro, copas e barrancos altos
+            // saíam nas cascatas de perto com pedaços a mais e a menos, em faixas cortadas em arco.
+            if (GameSettings.Shadows > 0) Cascades(moon ? 1 : GameSettings.ShadowCascades);
             // A high ambient, as a diorama has: the side in shade stays at about half the light.
             // Na troca do sol pela lua o ambiente segura um pouco a claridade.
             float dusk = 1f + 0.45f * (1f - share);

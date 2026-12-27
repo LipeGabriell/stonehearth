@@ -124,6 +124,8 @@ namespace Hearth.Client
         public static float RenderScale { get { Load(); return s_renderScale; } set { Load(); s_renderScale = Mathf.Clamp(value, 0.5f, 1f); Changed(); } }
         /// <summary>0 off, 1 near, 2 middling, 3 far.</summary>
         public static int Shadows { get { Load(); return s_shadows; } set { Load(); s_shadows = Mathf.Clamp(value, 0, 3); Changed(); } }
+        /// <summary>As camadas da sombra do sol, de dia.</summary>
+        public static int ShadowCascades => Shadows >= 2 ? 4 : 2;
         /// <summary>Soft edges: 1 (off), 2 or 4 samples.</summary>
         public static int Antialias { get { Load(); return s_antialias; } set { Load(); s_antialias = value >= 4 ? 4 : value >= 2 ? 2 : 1; Changed(); } }
         /// <summary>0 none, 1 few, 2 all: rain and snow, spray and mist, sparks, bubbles, fireflies.</summary>
@@ -195,7 +197,7 @@ namespace Hearth.Client
                 // map on the higher settings, the near layers kept tight round the camera, and a
                 // lighter normal bias so thin things (the trees' leaves, branches) keep their shape.
                 urp.shadowDistance = s_shadows switch { 0 => 0f, 1 => 60f, 2 => 90f, _ => 130f };
-                if (s_shadows > 0) urp.shadowCascadeCount = s_shadows >= 2 ? 4 : 2;
+                if (s_shadows > 0) urp.shadowCascadeCount = ShadowCascades; // à noite, uma só (DayNight)
                 urp.cascade4Split = new Vector3(0.08f, 0.2f, 0.45f);
                 urp.cascade2Split = 0.3f;
                 urp.mainLightShadowmapResolution = s_shadows >= 3 ? 4096 : 2048;
