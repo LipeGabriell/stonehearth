@@ -337,7 +337,7 @@ namespace Hearth.Client
                 if (math.lengthsq(to) > 25f) continue;
                 float side = Mathf.Repeat(math.degrees(math.atan2(to.x, to.y) - heading), 360f);
                 if (!stag) return side > 325f ? 0.3f : 0f;
-                return side is > 158f and < 226f || side > 314f || side < 10f ? 1f + 4f * (scale - 1f) : 4f * (scale - 1f);
+                return (side > 310f || side < 10f ? 1.25f : side is > 135f and < 235f ? 1f : 0f) + 4f * (scale - 1f);
             }
             return 0f;
         }
