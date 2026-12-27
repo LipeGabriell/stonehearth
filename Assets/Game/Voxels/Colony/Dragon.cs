@@ -301,6 +301,9 @@ namespace Hearth.Village
                     d.Position = Landing(em, d.Position, d.State == DragonState.Raiding ? d.Target.y : float.NaN);
                     d.State = DragonState.Grounded;
                     d.GroundedUntil = now + DragonRules.FallSeconds;
+                    // Enquanto cai e se levanta não morde nem sopra (na Fúria, os especiais já têm o aviso deles).
+                    d.NextBite = math.max(d.NextBite, now + DragonRules.GetsUpSeconds);
+                    if (!d.Fury) d.NextBreath = math.max(d.NextBreath, now + DragonRules.GetsUpSeconds);
                     d.Doing = "caído";
                     Save(em, d);
                     Alerts.Warn(em, $"{d.Name} caiu! Por um minuto todos o alcançam.", (int3)math.floor(d.Position));

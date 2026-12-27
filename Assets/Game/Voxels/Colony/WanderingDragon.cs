@@ -484,6 +484,8 @@ namespace Hearth.Village
                 d.InAir = false;
                 d.Grounded = true;
                 d.GroundedUntil = now + DragonRules.FallSeconds;
+                d.NextBite = math.max(d.NextBite, now + DragonRules.GetsUpSeconds);
+                d.NextBreath = math.max(d.NextBreath, now + DragonRules.GetsUpSeconds);
                 Alerts.Warn(em, $"{d.Name} caiu! Por um minuto todos o alcançam.", (int3)math.floor(d.Position));
             }
         }
