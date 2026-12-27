@@ -96,7 +96,7 @@ Há 85 comandos em 8 famílias. A ajuda completa sai de `ajuda`.
 **criaturas** (10):
 
 - `cacada [presa=veado] [lobos=3] [em=aqui] [longe=16] [vindos=oeste]`: uma presa no ponto e uma matilha já atrás dela, vinda daquele lado. `camera olhar=caca seguir=sim` acompanha.
-- `criar tipo= [n=1] [em=aqui] [vida=] [corrompido=nao]`. Os tipos:
+- `criar tipo= [n=1] [em=aqui] [vida=] [corrompido=nao]`; bicho selvagem aceita ainda `[sexo=femea] [pelagem=a|b|c] [cria=sim]` (a ursa com filhote; corça e coelha têm cria na primavera) e `[domado=sim amizade=0.9 cresce=3]` (o lobo de guarda, com o equipamento da amizade; `cresce`: filhote). Os tipos:
   - selvagens: veado, cabra-montes, lobo, lobo-das-neves, urso, urso-gigante, coelho, lebre-das-neves, cervo-branco, javali;
   - de criação: galinha, ovelha, vaca, cabra (num cercado novo);
   - orcs: orc, escalador, cavador, chefe, sequestrador;

@@ -47,6 +47,8 @@ namespace Hearth.Client
             return colors;
         }
         public static bool Ready => s_material != null;
+        /// <summary>O material dos modelos, para quem desenha uma malha dobrada na placa de vídeo (SkinnedBody).</summary>
+        public static Material Material => s_material;
 
         /// <summary>Load the palette (no material needed): enough for portraits before the world exists.</summary>
         public static bool EnsureData()

@@ -64,7 +64,7 @@ namespace Hearth.Village
 
         public static void Register()
         {
-            DebugBench.Register(F, "criar", "tipo=lobo [n=1] [em=aqui] [vida=] | ficha=javali-rei [n=1] [camadas=] [em=aqui]", "Cria um lutador das fichas de combate (ficha=), ou criaturas: " + string.Join(", ", Kinds.Keys) + ". (dragão: comando dragao)", Create);
+            DebugBench.Register(F, "criar", "tipo=lobo [n=1] [em=aqui] [vida=] [sexo=femea] [pelagem=a|b|c] [cria=sim] [domado=sim amizade=0.9 cresce=0] | ficha=javali-rei [n=1] [camadas=] [em=aqui]", "Cria um lutador das fichas de combate (ficha=), ou criaturas: " + string.Join(", ", Kinds.Keys) + ". (dragão: comando dragao)", Create);
             DebugBench.Register(F, "cacada", "[presa=veado] [lobos=3] [em=aqui] [longe=16] [vindos=oeste]", "Uma presa no ponto e uma matilha a tantos blocos dela, já caçando (sem olhar hora nem fome). presa= veado, cabra-montes, coelho ou lebre-das-neves.", StartHunt);
             DebugBench.Register(F, "orcs atacar", "[n=6] [em=vila] [de=norte] [dist=45]", "N orcs (misto: saqueador, escalador, sequestrador, chefe) chegando à vila pelo lado dado.", c => VillageAttack(c));
             DebugBench.Register(F, "orcs acampamento", "[em=aqui]", "Funda o acampamento orc no ponto (se ainda não há um). Precisa do chão carregado para erguer.", Camp);
@@ -139,6 +139,10 @@ namespace Hearth.Village
                         WildAnimal a = em.GetComponentData<WildAnimal>(e);
                         a.Marked = true; // não some por falta de gente perto (as presas somem a 45 blocos)
                         if (hp > 0) a.Health = a.MaxHealth = hp;
+                        if (c.Has("sexo")) a.Female = DebugBench.Normalize(c.Str("sexo")) == "femea";
+                        if (c.Has("pelagem")) a.Coat = (byte)math.max(0, "abc".IndexOf(DebugBench.Normalize(c.Str("pelagem")), System.StringComparison.Ordinal));
+                        a.Cub = a.Kind == WildAnimalKind.Bear && a.Female && c.Bool("cria", false);
+                        if (c.Bool("domado", false)) { a.Tamed = true; a.Friendship = c.Float("amizade", 0f); a.Grow = (byte)c.Int("cresce", 0); }
                         em.SetComponentData(e, a);
                         made++;
                     }

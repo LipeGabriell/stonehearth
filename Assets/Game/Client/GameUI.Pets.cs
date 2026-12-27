@@ -117,7 +117,7 @@ namespace Hearth.Client
             PetSpecies s = Pets.SpeciesOf(a);
             Entity owner = a.KeeperId != 0 ? ColonyLog.Find(em, a.KeeperId) : Entity.Null;
             bool hungry = Pets.Hungry(a, today);
-            ObjectIdentity(Pets.NameOf(a), AnimalPortrait(s?.Art ?? "rabbit"), Pets.StateWord(em, a, today), hungry || a.PetState == (byte)PetState.Flee);
+            ObjectIdentity(Pets.NameOf(a), AnimalPortrait(a), Pets.StateWord(em, a, today), hungry || a.PetState == (byte)PetState.Flee);
             if (owner != Entity.Null && em.Exists(owner))
             {
                 Entity who = owner;

@@ -19,7 +19,7 @@ namespace Hearth.Client
 
         const float Reach = 48f;
         const int MostFish = 60;
-        /// <summary>The fish models at half the plants' scale: a fish six voxels long is 0.6 of a block.</summary>
+        /// <summary>At the villagers' scale: a lambari is 0.8 of a block long, a pirarucu 2.1.</summary>
         const float Scale = 1f;
 
         struct Fish
@@ -46,6 +46,10 @@ namespace Hearth.Client
         static readonly Color[] Bodies = { new Color(0.78f, 0.82f, 0.86f), new Color(0.48f, 0.56f, 0.5f), new Color(0.95f, 0.66f, 0.25f) };
         static readonly Color Splash = new Color(0.94f, 0.97f, 1f);
         readonly Dictionary<string, List<Matrix4x4>> _batches = new Dictionary<string, List<Matrix4x4>>();
+
+        /// <summary>As nove espécies aprovadas, das pequenas às grandes: lambari, acará e peixe-dourado em qualquer água;
+        /// truta, carpa e tucunaré onde há mais água; bagre, dourado e pirarucu só nos rios e lagos grandes.</summary>
+        static int Species(uint h, float room) => (int)((h >> 24) % (room >= 2f ? 9u : room >= 1f ? 6u : 3u));
 
         void LateUpdate()
         {
@@ -99,8 +103,8 @@ namespace Hearth.Client
                 {
                     // Cubes until the model is in: a body and a tail.
                     Vector3 forward = turn * Vector3.right;
-                    CubeFx.Add(Matrix4x4.TRS(at, turn, new Vector3(0.34f, 0.16f, 0.12f)), Bodies[f.Kind], false);
-                    CubeFx.Add(Matrix4x4.TRS(at - forward * 0.22f, turn, new Vector3(0.1f, 0.14f, 0.05f)), Bodies[f.Kind] * 0.85f, false);
+                    CubeFx.Add(Matrix4x4.TRS(at, turn, new Vector3(0.34f, 0.16f, 0.12f)), Bodies[f.Kind % 3], false);
+                    CubeFx.Add(Matrix4x4.TRS(at - forward * 0.22f, turn, new Vector3(0.1f, 0.14f, 0.05f)), Bodies[f.Kind % 3] * 0.85f, false);
                     cubes = true;
                 }
             }
@@ -199,7 +203,7 @@ namespace Hearth.Client
                         Home = new Vector3(p.x, column.WaterTop + 0.45f, p.y),
                         Along = along,
                         Phase = ((h >> 16) & 0xFF) / 255f * 20f,
-                        Kind = (int)((h >> 24) % 3),
+                        Kind = Species(h, map.Flow[i] / 400f),
                     });
                 }
             }
@@ -222,7 +226,7 @@ namespace Hearth.Client
                         Home = new Vector3(p.x, column.WaterTop + 0.45f, p.y),
                         Along = new Vector2(math.cos(turn), math.sin(turn)),
                         Phase = ((h >> 8) & 0xFF) / 255f * 20f,
-                        Kind = (int)((h >> 24) % 3),
+                        Kind = Species(h, lake.Radius / 12f),
                     });
                 }
             }

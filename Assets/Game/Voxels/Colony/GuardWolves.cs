@@ -356,7 +356,7 @@ namespace Hearth.Village
                 em.SetComponentData(pup, new WildAnimal
                 {
                     Kind = WildAnimalKind.Wolf, State = WildAnimalState.Roam, Tamed = true, KeeperId = m.KeeperId,
-                    Position = m.Position, WanderTarget = m.Den, Den = m.Den, HomeRegion = m.HomeRegion,
+                    Position = m.Position, WanderTarget = m.Den, Den = m.Den, HomeRegion = m.HomeRegion, Coat = m.Variant == FaunaVariant.Snow ? WildCoats.SnowWolf : m.Coat,
                     Health = FaunaRules.WolfHealth, MaxHealth = FaunaRules.WolfHealth, Grow = (byte)FaunaRules.GuardPupGrowDays,
                     Female = Random.CreateFromIndex((uint)(day * 7919 + mother.Index)).NextBool(), PupDay = day, FedDay = day,
                 });

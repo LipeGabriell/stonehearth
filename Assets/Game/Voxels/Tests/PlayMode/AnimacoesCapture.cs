@@ -223,6 +223,33 @@ namespace Hearth.Voxels.Tests
             BeastArt.Clear();
         }
 
+        /// <summary>A fauna do lote G: cada corpo no ângulo das pranchas aprovadas (parado, de frente, pastando, mordendo ou
+        /// olhando em volta) e de perfil, a passo e a galope.</summary>
+        [UnityTest, Timeout(1800000)]
+        public IEnumerator Fauna()
+        {
+            yield return Studio(10);
+            foreach ((string name, WildArt.Look found) in WildArt.Every())
+            {
+                WildArt.Look look = found;
+                look.Back = 0f; // o modelo no ponto dele, como na prancha
+                bool hop = look.Kind == WildArt.Rabbit;
+                float scale = look.Kind == BeastPose.Bear && look.Frame.Size >= 1f ? 8.5f : look.Kind == BeastPose.Deer && look.Frame.Size >= 1f ? 8.5f : 11f;
+                void Posed(float turn, float time, float move, float run, float feed, float bite)
+                {
+                    Matrix4x4 at = Matrix4x4.TRS(_at, Quaternion.Euler(0f, turn, 0f), Vector3.one);
+                    if (hop) WildArt.Draw(look, new HopPose { Time = time, Move = move, Cycle = time, Feed = feed }, at, 7900);
+                    else WildArt.Draw(look, new BeastPose { Time = time, Move = move, Run = run, Cycle = time, Feed = feed, Blow = bite > 0f ? BeastBlow.Bite : BeastBlow.None, Into = bite }, at, 7900);
+                }
+                bool bites = !hop && look.Kind != BeastPose.Deer && look.Frame.Size >= 1f;
+                yield return Sheet($"anim-fauna-{name}-a.png", new[] { 0f, 1f, 2f, 3f }, k =>
+                    Posed(0f, k < 2.5f ? 0f : hop ? 4.8f : 1.2f, 0f, 0f, k == 2f ? 1f : 0f, k == 3f && bites ? 0.94f : 0f), scale, _ => new Vector2(480f, 440f), 39f, 12f, VoxMesher.VoxelSize);
+                yield return Sheet($"anim-fauna-{name}-b.png", new[] { 0f, 1f, 2f, 3f, 4f, 5f, 6f, 7f, 8f, 9f, 10f, 11f }, k =>
+                    Posed(0f, k % 6f / 6f, 1f, k >= 6f ? 1f : 0f, 0f, 0f), scale, _ => new Vector2(480f, 440f), 90f, 7f, VoxMesher.VoxelSize);
+            }
+            WildArt.Clear();
+        }
+
         /// <summary>As 21 poses de combate, com os ângulos das folhas aprovadas.</summary>
         [UnityTest, Timeout(900000)]
         public IEnumerator Combate()

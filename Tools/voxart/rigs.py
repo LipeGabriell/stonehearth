@@ -1,6 +1,6 @@
 """
-Corpos inteiros com juntas macias (Resources/Vox/rigs/<nome>.bytes), para os bichos que o Astra animou em
-26/12: o Rubro e as quatro formas do Druida. As prévias aprovadas (preview_rubro_*, preview_queda,
+Corpos inteiros com juntas macias (Resources/Vox/rigs/<nome>.bytes): o Rubro e as quatro formas do Druida,
+animados pelo Astra em 26/12, e a fauna selvagem (fauna.py). As prévias aprovadas (preview_rubro_*, preview_queda,
 preview_druida_bosque_v2) giram pedaços rígidos do mesmo modelo, e no jogo um pedaço rígido que gira
 entra no vizinho. Aqui o corpo é uma malha só: cada voxel tem até quatro ossos com pesos, que passam
 de um pedaço ao outro ao longo de alguns voxels. Na junta os voxels se apertam ou se esticam, e nenhum
@@ -163,8 +163,9 @@ def pesos(celulas, parte, ossos, corte, voltas, inicio=None, preso=None):
     return indice, parede, w
 
 
-def montar(celulas, parte, ossos, corte=lambda q: 0, voltas=14, outra=None, inicio=None, preso=None):
-    """Os bytes do corpo. `celulas`: (x, y, z) -> índice da paleta; `corte(pedaço)`: o lado do corte."""
+def montar(celulas, parte, ossos, corte=lambda q: 0, voltas=14, outra=None, inicio=None, preso=None, tinta=None):
+    """Os bytes do corpo. `celulas`: (x, y, z) -> índice da paleta; `corte(pedaço)`: o lado do corte. A segunda
+    tinta sai de `outra(cor)` ou, célula por célula, de `tinta`."""
     celulas = dict(sorted(celulas.items()))
     indice, parede, w = pesos(celulas, parte, ossos, corte, voltas, inicio, preso)
     faces = bytearray()
@@ -220,7 +221,7 @@ def montar(celulas, parte, ossos, corte=lambda q: 0, voltas=14, outra=None, inic
                         s1, s2, s3 = cheio(sa, 0), cheio(0, sb), cheio(sa, sb)
                         ao = 0 if s1 and s2 else 3 - (s1 + s2 + s3)
                     sombra |= ao << (2 * j)
-                faces += pos + bytes((d * 2 + (0 if s > 0 else 1), cor, outra(cor) if outra else cor, sombra)) + osso
+                faces += pos + bytes((d * 2 + (0 if s > 0 else 1), cor, tinta.get(p, cor) if tinta else outra(cor) if outra else cor, sombra)) + osso
                 conta += 1
     return ossos, conta, bytes(faces), celulas
 
@@ -240,6 +241,11 @@ def corpos(so=None):
     cel = {p: h4.cor(ar[p]) for p in h4._de(ar, "corpo")}
     if not so or "dragon".startswith(so):
         yield "dragon", montar(cel, _rubro, RUBRO, corte=lambda q: q == "jaw", voltas=70, preso=lambda p: p[1] <= 1, inicio=_rubro_ancas, outra=lambda c: errante.get(c, c)), False
+    if not so or not "dragon".startswith(so) and not so.startswith("druid"):
+        import fauna
+        for nome, corpo in fauna.corpos():
+            if not so or nome.startswith(so):
+                yield nome, corpo, False
     if so and not so.startswith("druid"):
         return
     for n in range(3):

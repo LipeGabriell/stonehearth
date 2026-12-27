@@ -1,42 +1,12 @@
 """
 Animals in voxel art, in parts for animation. They face +z.
 
-Rabbit: body (with feet and a cotton tail) and head (with long ears); the head dips to graze.
 Orcs: built from the villager's own parts, recoloured; the captor carries a big basket.
-Deer: body, neck-and-head (dips to graze), and a leg used four times (swings when walking).
+Bear: the old one, in parts: only the moss boar still wears it. The wild fauna is in fauna.py (whole bodies, rigs.py).
 """
 from voxlib import INDEX, Model
 import villager
 from things import _chip
-
-
-def rabbit_body():
-    m = Model("rabbit_body")
-    m.box(-2, 1, -3, 2, 4, 2, "FUR_LIGHT")
-    m.box(-1, 1, -2, 1, 2, 2, "FUR_CREAM")                     # belly
-    m.box(-2, 0, 1, -1, 0, 2, "FUR")                           # front paws
-    m.box(1, 0, 1, 2, 0, 2, "FUR")
-    m.box(-2, 0, -3, -1, 1, -1, "FUR")                         # hind legs
-    m.box(1, 0, -3, 2, 1, -1, "FUR")
-    m.box(-1, 3, -5, 1, 4, -4, "FUR_CREAM")                    # cotton tail
-    m.paint(-2, 4, -3, 2, 4, 2, "FUR", where="FUR_LIGHT")
-    m.set_pivot(0, 0, 0)
-    return m
-
-
-def rabbit_head():
-    """Pivot at the neck (the head's bottom back)."""
-    m = Model("rabbit_head")
-    m.box(-2, 0, 0, 2, 3, 3, "FUR_LIGHT")
-    m.set(-1, 2, 3, "INK")                                     # eyes
-    m.set(1, 2, 3, "INK")
-    m.set(0, 1, 4, "ROSE")                                     # nose
-    m.box(-1, 0, 3, 1, 0, 3, "FUR_CREAM")                      # muzzle
-    for x in (-1, 1):                                          # long ears
-        m.box(x, 4, 0, x, 8, 1, "FUR_LIGHT")
-        m.box(x, 5, 1, x, 7, 1, "ROSE")
-    m.set_pivot(0, 0, 0)
-    return m
 
 
 def chicken():
@@ -274,76 +244,11 @@ def egg_item():
     return m
 
 
-def deer_body():
-    """The deer as it was, rounded: a fawn's two neat rows of pale spots along its back, a cream
-    belly, a white flag of a tail."""
-    m = Model("deer_body")
-    m.box(-3, 0, -6, 3, 5, 6, "FUR"); _chip(m, -3, 3, -6, 6, 0, 5)
-    m.box(-2, 0, -5, 2, 0, 5, "FUR_CREAM")
-    m.paint(-3, 5, -6, 3, 5, 6, "FUR_DARK")
-    for z in (-4, -1, 2):                                      # two rows of spots, either side
-        m.set(-2, 5, z, "FUR_CREAM"); m.set(2, 5, z, "FUR_CREAM")
-        m.set(-3, 4, z + 1, "FUR_CREAM"); m.set(3, 4, z + 1, "FUR_CREAM")
-    m.box(-1, 3, -8, 1, 5, -7, "FUR_CREAM")                    # tail
-    m.set(0, 5, -8, "FUR_DARK")
-    m.set_pivot(0, 0, 0)
-    return m
-
-
-def deer_neck():
-    """Neck and a rounder head: big dark eyes with a glint, a cream muzzle and a dark nose, ears
-    out to the sides, small branching antlers."""
-    m = Model("deer_neck")
-    m.box(-1, 0, 0, 1, 6, 2, "FUR")
-    m.box(-2, 6, -1, 2, 10, 5, "FUR"); _chip(m, -2, 2, -1, 5, 6, 10)
-    m.box(-1, 6, 5, 1, 8, 6, "FUR_CREAM")                     # muzzle
-    m.box(-1, 7, 7, 0, 7, 7, "INK")                            # nose
-    for x in (-2, 2):
-        m.box(x, 8, 3, x, 9, 4, "INK"); m.set(x, 9, 4, "WHITE")  # eyes
-        s = 1 if x > 0 else -1
-        m.box(x + s, 9, 1, x + 2 * s, 10, 2, "FUR_DARK")         # ears
-    for s in (-1, 1):
-        m.box(s, 11, 1, s, 13, 1, "WOOD_LIGHT")
-        m.set(2 * s, 13, 1, "WOOD_LIGHT"); m.set(2 * s, 14, 1, "WOOD_LIGHT")
-        m.set(s, 14, 2, "WOOD_LIGHT")
-    m.set_pivot(0, 0, 0)
-    return m
-
-
-def deer_leg():
-    m = Model("deer_leg")
-    m.box(0, -8, 0, 1, 0, 1, "FUR")
-    m.box(0, -9, 0, 1, -9, 1, "INK")
-    m.set_pivot(0, 0, 0)
-    return m
-
-
-FISH = [("STONE_SOFT_LIGHT", "STONE_SOFT_DARK", "WHITE_SHADE"),       # a silvery minnow
-        ("SAGE", "SAGE_DARK", "STRAW_LIGHT"),                         # a grey-green one
-        ("HONEY", "PUMPKIN", "STRAW_LIGHT")]                          # a golden one
-
-
-def fish(variant):
-    """A river fish seen from the side, facing +x, six long and three wide: a darker back, a pale
-    belly, a fin on its back, a tail spread like a fan, an eye on either side."""
-    body, back, belly = FISH[variant % 3]
-    m = Model(f"fish_{variant}")
-    m.box(0, 0, -1, 2, 1, 1, body)                               # body and head
-    m.box(0, 1, -1, 1, 1, 1, back)
-    m.box(0, 0, -1, 2, 0, 1, belly)
-    m.box(3, 0, 0, 3, 1, 0, body)                                # the snout
-    m.set(2, 1, -1, "INK"); m.set(2, 1, 1, "INK")                # the eyes, either side
-    m.set(1, 2, 0, back)                                         # the back fin
-    m.box(-1, 0, 0, -1, 1, 0, back)                              # the tail's stalk
-    m.box(-2, -1, 0, -2, 2, 0, back)                             # the tail, spread
-    m.set_pivot(0, 0, 0)
-    return m
-
-
 def models():
-    return [rabbit_body(), rabbit_head(), deer_body(), deer_neck(), deer_leg(), chicken(), sheep(),
-            orc(), orc_captor(), orc_captor(True), orc_hand(), orc_hand().mirrored("orc_hand_left"), *predator(False), *predator(True)]
+    return [chicken(), sheep(),
+            orc(), orc_captor(), orc_captor(True), orc_hand(), orc_hand().mirrored("orc_hand_left"), *predator(True)]
 
 
 def groups():
-    return [("animals", models()), ("items", [egg_item()]), ("fauna", [fish(v) for v in range(3)])]
+    import fauna
+    return [("animals", models()), ("items", [egg_item()]), ("fauna", fauna.peixes())]
