@@ -15,7 +15,8 @@ namespace Hearth.Village
         None = 0,
         /// <summary>O rugido: intimida os lutadores ao alcance.</summary>
         Roar = 1,
-        /// <summary>O mergulho (do ar): fere quem está na linha e deixa um rastro de fogo.</summary>
+        /// <summary>A queda (do ar, aprovada em 26/12 no lugar do mergulho em linha): sobe onde está, sopra um
+        /// cone de fogo nos inimigos, despenca neles, arremessa quem está embaixo e fica desorientado no chão.</summary>
         Dive = 2,
         /// <summary>As explosões de magma (do ar): áreas marcadas no chão antes do impacto.</summary>
         Magma = 3,
@@ -45,15 +46,23 @@ namespace Hearth.Village
         /// <summary>O intimidado se afasta até tanto do dragão (e não bate nele).</summary>
         public const float CowerDistance = 18f;
 
-        // O mergulho.
-        public const float DiveWarn = 3f, DiveCooldown = 25f, DiveLength = 16f, DiveWidth = 3f, DiveHurt = 0.25f;
-        /// <summary>Na preparação ele sobe tanto (a "tomada de impulso"); escolhe quem está a até tanto do alvo do ataque.</summary>
+        // A queda. O aviso, a recarga, o dano, a subida e o alcance são os do mergulho antigo.
+        public const float DiveWarn = 3f, DiveCooldown = 25f, DiveHurt = 0.25f;
+        /// <summary>No aviso ele sobe tanto; escolhe quem está ao relento a até tanto do alvo do ataque.</summary>
         public const float DiveRise = 6f, DiveReach = 24f;
-        /// <summary>O rastro arde tanto tempo e tira tanto por segundo de quem pisa nele.</summary>
-        public const float TrailSeconds = 20f, TrailHurtPerSecond = 0.1f;
-        /// <summary>O rastro queima a madeira de tanto abaixo a tanto acima do chão da linha.</summary>
+        /// <summary>Quanto dura o sopro do alto, a queda e a desorientação (o relógio anda 2 s por segundo
+        /// em 1×: na tela, 2 s, 1,5 s e 2 s, como na animação aprovada).</summary>
+        public const float DiveBlow = 4f, DiveFall = 3f, DiveStun = 4f;
+        /// <summary>Onde o cone pega no chão: um trapézio de tanto de comprido, centrado no ponto marcado, com
+        /// meia largura de tanto do lado dele e de tanto na ponta.</summary>
+        public const float DiveConeLength = 8f, DiveConeNear = 1.5f, DiveConeFar = 4f;
+        /// <summary>Ele cai no ponto marcado: quem está a até tanto é arremessado.</summary>
+        public const float DiveCrashReach = 4f;
+        /// <summary>O fogo do cone arde no chão até um segundo depois do baque, e tira tanto por segundo de quem fica nele.</summary>
+        public const float TrailSeconds = DiveBlow + DiveFall + 1f, TrailHurtPerSecond = 0.1f;
+        /// <summary>O cone queima a madeira de tanto abaixo a tanto acima do chão marcado.</summary>
         public const int TrailBurnBelow = 2, TrailBurnAbove = 3;
-        /// <summary>No máximo tantas células de rastro ao mesmo tempo (as mais velhas apagam antes).</summary>
+        /// <summary>No máximo tantas células de fogo ao mesmo tempo (as mais velhas apagam antes).</summary>
         public const int TrailMax = 256;
 
         // O magma.
@@ -84,6 +93,10 @@ namespace Hearth.Village
         public float Radius, Length;
         public double Starts, Ends;
         public double NextRoar, NextDive, NextMagma;
+        /// <summary>A queda depois do aviso: quando o sopro do alto acaba e ele despenca (0: ainda sobe).</summary>
+        public double FallsAt;
+        /// <summary>Quem o cone já feriu nesta queda (pelo id): o baque não tira a vida deles outra vez.</summary>
+        public FixedList128Bytes<int> Burned;
         /// <summary>Os sorteios da fase já feitos (o hash do próximo; não toca o gerador de ninguém).</summary>
         public uint Rolls;
 
@@ -99,7 +112,7 @@ namespace Hearth.Village
         public double LandsAt;
     }
 
-    /// <summary>Uma célula do rastro de fogo do mergulho, acesa até Until.</summary>
+    /// <summary>Uma célula do chão em fogo sob o cone da queda, acesa até Until.</summary>
     [InternalBufferCapacity(16)]
     public struct DragonFireTrail : IBufferElementData
     {
@@ -117,7 +130,19 @@ namespace Hearth.Village
         public double Until;
     }
 
-    /// <summary>Empurrado pelas asas neste quadro: o aldeão larga o que fazia (o VillagerSystem tira a marca).</summary>
+    /// <summary>Um aldeão jogado longe pelas asas ou pelo baque (pelo id), de onde e quando: o corpo já está
+    /// onde o empurrão parou, e o desenho faz o arco até lá.</summary>
+    [InternalBufferCapacity(8)]
+    public struct DragonToss : IBufferElementData
+    {
+        public int Id;
+        public float3 From;
+        public double At;
+        /// <summary>Quanto tempo de relógio o arco leva.</summary>
+        public const float Seconds = 1.26f;
+    }
+
+    /// <summary>Empurrado pelas asas ou pelo baque neste quadro: o aldeão larga o que fazia (o VillagerSystem tira a marca).</summary>
     public struct DragonShoved : IComponentData { }
 
     /// <summary>
@@ -129,7 +154,7 @@ namespace Hearth.Village
     /// </summary>
     public static class DragonFury
     {
-        /// <summary>Tests: só este especial é escolhido (quando está pronto); null, o sorteio.</summary>
+        /// <summary>Testes e bancada: só este especial é escolhido (quando está pronto); null, o sorteio.</summary>
         public static DragonSpecial? ForcedPick;
 
         public static DragonFuryState Get(EntityManager em)
@@ -184,7 +209,7 @@ namespace Hearth.Village
         public static string Name(DragonSpecial s) => s switch
         {
             DragonSpecial.Roar => "rugido",
-            DragonSpecial.Dive => "mergulho",
+            DragonSpecial.Dive => "queda",
             DragonSpecial.Magma => "explosões de magma",
             DragonSpecial.Breath => "sopro",
             DragonSpecial.WingBeat => "asas na decolagem",
@@ -220,6 +245,11 @@ namespace Hearth.Village
                 DynamicBuffer<DragonDread> dread = em.GetBuffer<DragonDread>(colony);
                 for (int i = dread.Length - 1; i >= 0; i--) if (dread[i].Until <= now) dread.RemoveAt(i);
             }
+            if (em.HasBuffer<DragonToss>(colony))
+            {
+                DynamicBuffer<DragonToss> toss = em.GetBuffer<DragonToss>(colony);
+                for (int i = toss.Length - 1; i >= 0; i--) if (now - toss[i].At > DragonToss.Seconds || toss[i].At > now) toss.RemoveAt(i);
+            }
             if (!em.HasBuffer<DragonFireTrail>(colony)) return;
             DynamicBuffer<DragonFireTrail> trail = em.GetBuffer<DragonFireTrail>(colony);
             for (int i = trail.Length - 1; i >= 0; i--) if (trail[i].Until <= now) trail.RemoveAt(i);
@@ -251,16 +281,37 @@ namespace Hearth.Village
                 bool valid = d.Alive && (!f.Air || d.InAir) && (wings ? d.State == DragonState.Sleeping || d.State == DragonState.Grounded : Fighting(d));
                 if (!valid) { Cancel(em, ref f, ref d); Set(em, f); return; }
                 if (wings) return; // a decolagem resolve (TakeOff)
-                if (f.Special == DragonSpecial.Dive) d.Position = d.Target + new float3(0f, 8f + DragonFuryRules.DiveRise * f.Progress(now), 0f);
+                if (f.Special == DragonSpecial.Dive) d.Position = DivePosition(d, f, now);
                 if (now < f.Ends) return;
+                if (f.Special == DragonSpecial.Dive && f.FallsAt <= 0)
+                {
+                    // O aviso acabou: o cone, e a queda começa a contar.
+                    DiveCone(em, ref f, now);
+                    f.Starts = now;
+                    f.FallsAt = now + DragonFuryRules.DiveBlow;
+                    f.Ends = f.FallsAt + DragonFuryRules.DiveFall;
+                    d.Doing = "sopra do alto e vai despencar";
+                    Set(em, f);
+                    return;
+                }
                 Resolve(em, ref d, ref f, now);
                 f.Special = DragonSpecial.None;
                 Set(em, f);
                 return;
             }
-            if (!d.Fury || !d.Alive || !Fighting(d)) return;
+            if (!d.Fury || !d.Alive || !Fighting(d) || now < d.StunnedUntil) return;
             Choose(em, ref d, ref f, now);
             Set(em, f);
+        }
+
+        /// <summary>Onde ele está na queda: sobe sobre o alvo do ataque, sopra parado lá em cima e despenca
+        /// cada vez mais depressa até o ponto marcado.</summary>
+        static float3 DivePosition(in DragonData d, in DragonFuryState f, double now)
+        {
+            float3 up = d.Target + new float3(0f, 8f + DragonFuryRules.DiveRise * (f.FallsAt > 0 ? 1f : f.Progress(now)), 0f);
+            if (f.FallsAt <= 0 || now <= f.FallsAt) return up;
+            float q = math.saturate((float)((now - f.FallsAt) / DragonFuryRules.DiveFall));
+            return math.lerp(up, f.At, q * q);
         }
 
         /// <summary>Some o que se preparava (e as áreas marcadas do magma).</summary>
@@ -270,6 +321,7 @@ namespace Hearth.Village
             if (f.Special == DragonSpecial.Dive && d.InAir) d.Position = d.Target + new float3(0f, 8f, 0f);
             f.Special = DragonSpecial.None;
             f.Air = false;
+            f.FallsAt = 0;
         }
 
         static void ClearMarks(EntityManager em)
@@ -310,6 +362,8 @@ namespace Hearth.Village
             f.Air = air;
             f.Starts = now;
             f.Ends = now + warn;
+            f.FallsAt = 0;
+            f.Burned.Clear();
             d.Doing = "prepara " + Name(s);
         }
 
@@ -346,8 +400,8 @@ namespace Hearth.Village
             if (now >= f.NextRoar)
                 foreach (Person p in s_people)
                     if (p.Fighter && Within(p.Position, d.Position, DragonFuryRules.RoarReach, DragonFuryRules.RoarHeight)) { ready.Add((byte)DragonSpecial.Roar); break; }
-            int nearTarget = -1;
-            float best = float.MaxValue;
+            int nearTarget = -1, open = -1;
+            float best = float.MaxValue, bestOpen = DragonFuryRules.DiveReach;
             for (int i = 0; i < s_people.Count; i++)
             {
                 float dist = math.distance(s_people[i].Position.xz, d.Target.xz);
@@ -355,7 +409,19 @@ namespace Hearth.Village
             }
             if (air && !d.Trapped)
             {
-                if (now >= f.NextDive && nearTarget >= 0 && best <= DragonFuryRules.DiveReach) ready.Add((byte)DragonSpecial.Dive);
+                if (now >= f.NextDive)
+                {
+                    // Ele cai em cima de alguém: só de quem está ao relento (não atravessa o teto de uma casa).
+                    VoxelReader w = VoxelReader.Create(em);
+                    for (int i = 0; i < s_people.Count; i++)
+                    {
+                        float dist = math.distance(s_people[i].Position.xz, d.Target.xz);
+                        if (dist > bestOpen || (open >= 0 && dist >= bestOpen) || Nav.IsSheltered(ref w, em.GetComponentData<VillagerBody>(s_people[i].Entity).Feet)) continue;
+                        bestOpen = dist;
+                        open = i;
+                    }
+                }
+                if (open >= 0) ready.Add((byte)DragonSpecial.Dive);
                 if (now >= f.NextMagma && nearTarget >= 0 && best <= DragonFuryRules.MagmaReach) ready.Add((byte)DragonSpecial.Magma);
                 if (now >= math.max(d.NextBreath, d.Since + DragonFuryRules.FuryPassSeconds)) ready.Add((byte)DragonSpecial.Breath);
             }
@@ -383,10 +449,10 @@ namespace Hearth.Village
                     break;
                 case DragonSpecial.Dive:
                 {
-                    float3 p = s_people[nearTarget].Position;
+                    float3 p = s_people[open].Position;
                     float a = (Roll(ref f, d, 0xD17Eu) % 628u) / 100f;
                     float2 dir = math.normalizesafe(p.xz - d.Target.xz, new float2(math.sin(a), math.cos(a)));
-                    Begin(ref f, ref d, pick, new float3(p.x, math.floor(p.y + 0.01f), p.z), dir, DragonFuryRules.DiveWidth / 2f, DragonFuryRules.DiveLength, true, DragonFuryRules.DiveWarn, now);
+                    Begin(ref f, ref d, pick, new float3(p.x, math.floor(p.y + 0.01f), p.z), dir, DragonFuryRules.DiveCrashReach, DragonFuryRules.DiveConeLength, true, DragonFuryRules.DiveWarn, now);
                     d.Heading = math.atan2(dir.x, dir.y);
                     break;
                 }
@@ -451,10 +517,22 @@ namespace Hearth.Village
                     f.NextRoar = now + DragonFuryRules.RoarCooldown;
                     break;
                 case DragonSpecial.Dive:
-                    DiveStrike(em, f.At, f.Dir, now);
-                    d.Position = d.Target + new float3(0f, 8f, 0f);
+                    DiveCrash(em, f, now);
+                    // No chão, e fica nele: desorientado primeiro, lutando depois, até o prazo de quem cai.
+                    d.State = DragonState.Grounded;
+                    d.Position = f.At;
+                    d.StunnedUntil = now + DragonFuryRules.DiveStun;
+                    d.GroundedUntil = d.StunnedUntil + DragonRules.FallSeconds;
+                    d.NextBite = math.max(d.NextBite, d.StunnedUntil);
+                    d.NextBreath = math.max(d.NextBreath, d.StunnedUntil);
+                    d.FlightDamage = 0f;
+                    d.Struck = true;
                     f.NextDive = now + DragonFuryRules.DiveCooldown;
-                    break;
+                    f.FallsAt = 0;
+                    f.Air = false;
+                    d.Doing = "desorientado depois da queda";
+                    Alerts.Warn(em, $"{d.Name} se jogou no chão e está desorientado!", (int3)math.floor(f.At));
+                    return;
                 case DragonSpecial.Magma:
                 {
                     Entity colony = Colony.Ensure(em);
@@ -517,21 +595,36 @@ namespace Hearth.Village
             if (n.Health <= 0.02f) Defense.KnockDown(em, v, now);
         }
 
+        /// <summary>Este ponto está no chão que o cone da queda pega (com tanto de folga).</summary>
+        public static bool InDiveCone(float2 xz, float3 at, float2 along, float slack = 0f)
+        {
+            float2 rel = xz - at.xz;
+            float u = math.dot(rel, along) / DragonFuryRules.DiveConeLength + 0.5f, s = math.dot(rel, new float2(-along.y, along.x));
+            float ends = slack / DragonFuryRules.DiveConeLength;
+            return u >= -ends && u <= 1f + ends && math.abs(s) <= math.lerp(DragonFuryRules.DiveConeNear, DragonFuryRules.DiveConeFar, math.saturate(u)) + slack;
+        }
+
         /// <summary>
-        /// O mergulho: quem está na linha (16 × 3 a partir do ponto marcado) ao relento perde 25%; a
-        /// linha vira rastro de fogo por 20 s e a madeira dela (blocos e peças) pega fogo; pedra fica.
+        /// O sopro do alto: quem está ao relento no chão marcado perde 25%, a madeira dele (blocos e peças)
+        /// pega fogo, pedra fica, e o chão arde até pouco depois do baque.
         /// </summary>
-        public static void DiveStrike(EntityManager em, float3 at, float2 along, double now)
+        public static void DiveCone(EntityManager em, ref DragonFuryState f, double now)
         {
             Entity colony = Colony.Ensure(em);
             VoxelReader w = VoxelReader.Create(em);
-            float half = DragonFuryRules.DiveLength / 2f;
-            float2 side = new float2(-along.y, along.x);
+            float3 at = f.At;
+            float2 along = f.Dir;
+            const float half = DragonFuryRules.DiveConeLength / 2f;
             int y0 = (int)math.floor(at.y);
-            var columns = new NativeHashSet<int2>(64, Allocator.Temp);
+            var columns = new NativeHashSet<int2>(96, Allocator.Temp);
+            float2 side = new float2(-along.y, along.x);
             for (float u = -half; u <= half; u += 0.5f)
-                columns.Add((int2)math.floor(at.xz + along * u));
-            DynamicBuffer<DragonFireTrail> trail = em.HasBuffer<DragonFireTrail>(colony) ? em.GetBuffer<DragonFireTrail>(colony) : em.AddBuffer<DragonFireTrail>(colony);
+            for (float v = -DragonFuryRules.DiveConeFar; v <= DragonFuryRules.DiveConeFar; v += 0.5f)
+            {
+                float2 p = at.xz + along * u + side * v;
+                if (InDiveCone(p, at, along)) columns.Add((int2)math.floor(p));
+            }
+            if (!em.HasBuffer<DragonFireTrail>(colony)) em.AddBuffer<DragonFireTrail>(colony);
             foreach (int2 col in columns)
             {
                 for (int y = y0 - DragonFuryRules.TrailBurnBelow; y <= y0 + DragonFuryRules.TrailBurnAbove; y++)
@@ -540,11 +633,11 @@ namespace Hearth.Village
                     if (Lava.Burns(w.Block(c))) Lava.Request(em, new LavaRequest { Voxel = c, Kind = LavaRequestKind.Ignite });
                 }
                 int3 cell = Nav.TryStandNear(ref w, col, y0, DragonFuryRules.TrailBurnAbove, out int3 feet) ? feet : new int3(col.x, y0, col.y);
-                trail = em.GetBuffer<DragonFireTrail>(colony);
+                DynamicBuffer<DragonFireTrail> trail = em.GetBuffer<DragonFireTrail>(colony);
                 if (trail.Length >= DragonFuryRules.TrailMax) trail.RemoveAt(0);
                 trail.Add(new DragonFireTrail { Cell = cell, Until = now + DragonFuryRules.TrailSeconds });
             }
-            // As peças de madeira na linha.
+            // As peças de madeira no chão marcado.
             using (var q = em.CreateEntityQuery(ComponentType.ReadOnly<MechanicalPart>(), ComponentType.Exclude<BurningPart>()))
             using (var entities = q.ToEntityArray(Allocator.Temp))
             using (var parts = q.ToComponentDataArray<MechanicalPart>(Allocator.Temp))
@@ -554,9 +647,8 @@ namespace Hearth.Village
                 for (int i = 0; i < parts.Length; i++)
                 {
                     MechanicalPart p = parts[i];
-                    // Longe da linha (ao longo ou de lado), nem olha as células.
-                    float2 rel = ((float3)p.Anchor).xz + 0.5f - at.xz;
-                    if (math.abs(math.dot(rel, along)) > half + Fire.PartReach * 1.5f || math.abs(math.dot(rel, side)) > Fire.PartReach * 1.5f || !Fire.Wooden(p.Kind)) continue;
+                    // Longe do cone, nem olha as células.
+                    if (!InDiveCone(((float3)p.Anchor).xz + 0.5f, at, along, Fire.PartReach * 1.5f) || !Fire.Wooden(p.Kind)) continue;
                     cells.Clear();
                     PartCatalog.Footprint(p.Kind, p.Anchor, p.Orientation, cells);
                     bool hit = false;
@@ -569,16 +661,31 @@ namespace Hearth.Village
                 cells.Dispose();
             }
             columns.Dispose();
-            // Quem está na linha ao relento.
+            // Quem está nele ao relento.
             People(em, s_people);
             foreach (Person p in s_people)
             {
-                float2 rel = p.Position.xz - at.xz;
-                if (math.abs(math.dot(rel, along)) > half + 0.5f || math.abs(math.dot(rel, side)) > DragonFuryRules.DiveWidth / 2f + 0.5f) continue;
-                if (math.abs(p.Position.y - at.y) > DragonFuryRules.HitHeight) continue;
+                if (!InDiveCone(p.Position.xz, at, along, 0.5f) || math.abs(p.Position.y - at.y) > DragonFuryRules.HitHeight) continue;
                 if (Nav.IsSheltered(ref w, em.GetComponentData<VillagerBody>(p.Entity).Feet)) continue;
                 Burn(em, p.Entity, DragonFuryRules.DiveHurt, now, thought: true);
+                if (f.Burned.Length < f.Burned.Capacity) f.Burned.Add(em.GetComponentData<Villager>(p.Entity).Id);
             }
+        }
+
+        /// <summary>O baque: quem está embaixo ao relento e o cone não feriu perde os mesmos 25%, e todos ao
+        /// alcance são arremessados, pela regra de passos das asas.</summary>
+        public static int DiveCrash(EntityManager em, in DragonFuryState f, double now)
+        {
+            VoxelReader w = VoxelReader.Create(em);
+            FixedList128Bytes<int> burned = f.Burned;
+            People(em, s_people);
+            foreach (Person p in s_people)
+            {
+                if (!Within(p.Position, f.At, DragonFuryRules.DiveCrashReach, DragonFuryRules.HitHeight)) continue;
+                if (burned.Contains(em.GetComponentData<Villager>(p.Entity).Id) || Nav.IsSheltered(ref w, em.GetComponentData<VillagerBody>(p.Entity).Feet)) continue;
+                Burn(em, p.Entity, DragonFuryRules.DiveHurt, now, thought: true);
+            }
+            return Blast(em, f.At, DragonFuryRules.DiveCrashReach, DragonFuryRules.HitHeight, now);
         }
 
         /// <summary>As explosões de magma: quem está numa área ao relento perde 35% (em cada uma que o
@@ -605,8 +712,12 @@ namespace Hearth.Village
         /// regras de andar do jogo (sem subir, sem cortar quina, sem atravessar parede): contra um
         /// obstáculo, para ali.
         /// </summary>
-        public static int WingBlast(EntityManager em, float3 at, double now)
+        public static int WingBlast(EntityManager em, float3 at, double now) => Blast(em, at, DragonFuryRules.WingReach, DragonFuryRules.WingHeight, now);
+
+        static int Blast(EntityManager em, float3 at, float reach, float height, double now)
         {
+            Entity colony = Colony.Ensure(em);
+            if (!em.HasBuffer<DragonToss>(colony)) em.AddBuffer<DragonToss>(colony);
             People(em, s_people);
             VoxelReader w = VoxelReader.Create(em);
             var steps = new NativeList<NavStep>(16, Allocator.Temp);
@@ -614,13 +725,14 @@ namespace Hearth.Village
             int moved = 0;
             foreach (Person p in s_people)
             {
-                if (!Within(p.Position, at, DragonFuryRules.WingReach, DragonFuryRules.WingHeight)) continue;
+                if (!Within(p.Position, at, reach, height)) continue;
                 VillagerBody body = em.GetComponentData<VillagerBody>(p.Entity);
                 uint h = math.hash(new int3(body.Feet.x, body.Feet.z, (int)now));
                 float a = (h % 628u) / 100f;
                 float2 dir = math.normalizesafe(p.Position.xz - at.xz, new float2(math.sin(a), math.cos(a)));
                 int3 to = Shove(ref w, body.Feet, dir, DragonFuryRules.WingPushCells, ref steps, goals);
                 if (to.Equals(body.Feet)) continue;
+                em.GetBuffer<DragonToss>(colony).Add(new DragonToss { Id = em.GetComponentData<Villager>(p.Entity).Id, From = body.Position, At = now });
                 body.Position = VillagerBody.Centre(to);
                 em.SetComponentData(p.Entity, body);
                 em.SetComponentData(p.Entity, new PathState());
@@ -634,7 +746,7 @@ namespace Hearth.Village
                 foreach (Entity e in all)
                 {
                     Raider r = em.GetComponentData<Raider>(e);
-                    if (!Pushed(ref w, r.Position, at, now, ref steps, goals, out float3 to)) continue;
+                    if (!Pushed(ref w, r.Position, at, reach, height, now, ref steps, goals, out float3 to)) continue;
                     r.Position = to;
                     r.HasPath = false;
                     r.Moving = false;
@@ -647,7 +759,7 @@ namespace Hearth.Village
                 foreach (Entity e in all)
                 {
                     WildAnimal a = em.GetComponentData<WildAnimal>(e);
-                    if (!Pushed(ref w, a.Position, at, now, ref steps, goals, out float3 to)) continue;
+                    if (!Pushed(ref w, a.Position, at, reach, height, now, ref steps, goals, out float3 to)) continue;
                     a.Position = to;
                     a.Moving = false;
                     em.SetComponentData(e, a);
@@ -658,7 +770,7 @@ namespace Hearth.Village
                 foreach (Entity e in all)
                 {
                     VolcanoCreature c = em.GetComponentData<VolcanoCreature>(e);
-                    if (!Pushed(ref w, c.Position, at, now, ref steps, goals, out float3 to)) continue;
+                    if (!Pushed(ref w, c.Position, at, reach, height, now, ref steps, goals, out float3 to)) continue;
                     c.Position = to;
                     c.Moving = false;
                     em.SetComponentData(e, c);
@@ -670,10 +782,10 @@ namespace Hearth.Village
         }
 
         /// <summary>Quem não é aldeão: ao alcance das asas, para onde o empurrão o leva (false se não sai do lugar).</summary>
-        static bool Pushed(ref VoxelReader w, float3 position, float3 at, double now, ref NativeList<NavStep> steps, NativeArray<int3> goals, out float3 to)
+        static bool Pushed(ref VoxelReader w, float3 position, float3 at, float reach, float height, double now, ref NativeList<NavStep> steps, NativeArray<int3> goals, out float3 to)
         {
             to = position;
-            if (!Within(position, at, DragonFuryRules.WingReach, DragonFuryRules.WingHeight)) return false;
+            if (!Within(position, at, reach, height)) return false;
             int3 feet = (int3)math.floor(position + new float3(0f, 0.01f, 0f));
             float a = (math.hash(new int3(feet.x, feet.z, (int)now)) % 628u) / 100f;
             float2 dir = math.normalizesafe(position.xz - at.xz, new float2(math.sin(a), math.cos(a)));
@@ -714,7 +826,8 @@ namespace Hearth.Village
         public int special;
         public bool air;
         public float ax, ay, az, dx, dz, radius, length;
-        public double starts, ends, nextRoar, nextDive, nextMagma;
+        public double starts, ends, nextRoar, nextDive, nextMagma, fallsAt;
+        public List<int> burned = new List<int>();
         public uint rolls;
         [System.Serializable] public class MarkDto { public float x, y, z, radius; public double lands; }
         [System.Serializable] public class TrailDto { public int x, y, z; public double until; }
@@ -732,6 +845,8 @@ namespace Hearth.Village
             save.ax = f.At.x; save.ay = f.At.y; save.az = f.At.z; save.dx = f.Dir.x; save.dz = f.Dir.y;
             save.radius = f.Radius; save.length = f.Length; save.starts = f.Starts; save.ends = f.Ends;
             save.nextRoar = f.NextRoar; save.nextDive = f.NextDive; save.nextMagma = f.NextMagma; save.rolls = f.Rolls;
+            save.fallsAt = f.FallsAt;
+            foreach (int id in f.Burned) save.burned.Add(id);
             if (em.HasBuffer<DragonMagmaMark>(colony))
                 foreach (DragonMagmaMark m in em.GetBuffer<DragonMagmaMark>(colony))
                     save.marks.Add(new MarkDto { x = m.Centre.x, y = m.Centre.y, z = m.Centre.z, radius = m.Radius, lands = m.LandsAt });
@@ -748,8 +863,11 @@ namespace Hearth.Village
         {
             if (save == null) return;
             Entity colony = Colony.Ensure(em);
+            var burned = new FixedList128Bytes<int>();
+            foreach (int id in save.burned) if (burned.Length < burned.Capacity) burned.Add(id);
             DragonFury.Set(em, new DragonFuryState
             {
+                FallsAt = save.fallsAt, Burned = burned,
                 Special = (DragonSpecial)save.special, Air = save.air, At = new float3(save.ax, save.ay, save.az), Dir = new float2(save.dx, save.dz),
                 Radius = save.radius, Length = save.length, Starts = save.starts, Ends = save.ends,
                 NextRoar = save.nextRoar, NextDive = save.nextDive, NextMagma = save.nextMagma, Rolls = save.rolls,

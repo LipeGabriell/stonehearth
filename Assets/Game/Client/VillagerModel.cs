@@ -308,6 +308,7 @@ namespace Hearth.Client
             Hearth.Village.Villager villager = em.GetComponentData<Hearth.Village.Villager>(v);
             VillagerBody body = em.GetComponentData<VillagerBody>(v);
             bool pulling = OutpostRenderSystem.PlaceTraveller(em, v, ref body);
+            DragonArt.Toss(em, villager.Id, ref body);
             Carrying carrying = em.HasComponent<Carrying>(v) ? em.GetComponentData<Carrying>(v) : default;
             bool walking = em.HasComponent<PathState>(v) && em.GetComponentData<PathState>(v).Active;
             uint look = villager.VisualLook;

@@ -56,6 +56,10 @@ namespace Hearth.Village
         /// <summary>A Fúria Vulcânica (a segunda fase): liga uma vez, com a vida a 50%, e fica até o fim.</summary>
         public bool Fury;
         public double FurySince;
+        /// <summary>Desorientado depois da queda, até tal hora: não ataca nem se vira.</summary>
+        public double StunnedUntil;
+        /// <summary>O ataque acabou na queda: quando levantar voo, a volta termina no ninho.</summary>
+        public bool Struck;
 
         public bool Gone => State == DragonState.Fled || State == DragonState.Dead;
         public bool Alive => Set && !Gone;
@@ -531,6 +535,7 @@ namespace Hearth.Village
             d.Laps = DragonRules.LapsMin + (int)(math.hash(new uint2((uint)(now / WorldTime.DayLength), 0x1A95u)) % (uint)(DragonRules.LapsMax - DragonRules.LapsMin + 1));
             d.FlightEnds = now + d.Laps * DragonRules.LapHours * Dragon.Hour;
             d.FlightDamage = 0f;
+            d.Struck = false;
             d.Doing = "voando pelo território";
             // A oferenda amarrada no poste: leva-a já no voo (a Ira cai antes do fim do voo).
             d.Fed = TakeOffering(em, ref d);
@@ -554,6 +559,7 @@ namespace Hearth.Village
 
         void EndOfFlight(EntityManager em, ref DragonData d, double now)
         {
+            if (d.Struck) { EndRaid(em, ref d, now); return; }
             if (d.Ire >= DragonRules.AngryAt)
             {
                 if (RaidTarget(em, d, out float3 target, out string name))
@@ -699,7 +705,7 @@ namespace Hearth.Village
             d.Position = over;
             if (d.Fury)
             {
-                // Na fúria, as passagens (e o mergulho e o magma) são especiais com aviso (DragonFury);
+                // Na fúria, as passagens (e a queda e o magma) são especiais com aviso (DragonFury);
                 // depois da última, e sem nada em preparação, ele volta.
                 if (d.Passes < DragonFuryRules.FuryPasses || DragonFury.Preparing(em)) return;
                 EndRaid(em, ref d, now);
@@ -719,6 +725,7 @@ namespace Hearth.Village
         {
             d.Ire = math.max(0f, d.Ire - DragonRules.IreAfterAttack);
             d.LastReason = "atacou";
+            d.Struck = false;
             ColonyLog.Post(em, $"{d.Name} voltou ao ninho depois do ataque.", MessageKind.Danger, (int3)math.floor(d.Target));
             Sleep(ref d, now);
         }
@@ -852,7 +859,8 @@ namespace Hearth.Village
             float2 facing = new float2(math.sin(d.Heading), math.cos(d.Heading));
             // Na fúria, preparando um especial ele não morde nem varre (o aviso é o que vem); o sopro
             // é um especial com aviso.
-            bool busy = d.Fury && DragonFury.Preparing(em);
+            // Desorientado, nem isso: apanha e não reage.
+            bool busy = d.Fury && (DragonFury.Preparing(em) || now < d.StunnedUntil);
             foreach (Entity v in all)
             {
                 if (!em.Exists(v) || em.HasComponent<KnockedOut>(v) || em.HasComponent<Travelling>(v)) continue;

@@ -1,5 +1,6 @@
 using Hearth.Village;
 using Hearth.Voxels;
+using Hearth.Voxels.Construction;
 using Unity.Entities;
 using Unity.Mathematics;
 using UnityEngine;
@@ -7,23 +8,21 @@ using UnityEngine;
 namespace Hearth.Client
 {
     /// <summary>
-    /// H4-6, Fúria Vulcânica, PROVISÓRIO (PENDENCIAS-TELA-E-ARTE): tudo em cubinhos, lendo o estado
-    /// do jogo, sem mexer no modelo do dragão. Fogo saindo pelas frestas das escamas enquanto a fase
-    /// dura; a preparação de cada especial marcada no chão e no corpo (o rugido: fumaça na boca e o
-    /// alcance em cubos; o mergulho: a linha em brasa; o magma: as áreas que piscam mais rápido
-    /// quanto mais perto de cair; o sopro: a faixa ou o cone e as faíscas na boca, "inspirando"; as
-    /// asas: a poeira em volta); o rastro de fogo do mergulho aceso.
+    /// H4-6, Fúria Vulcânica: o que é partícula, em cubinhos, lendo o estado do jogo. Fogo saindo pelas
+    /// frestas das escamas enquanto a fase dura; a preparação de cada especial marcada no chão e no corpo; e,
+    /// como nas prévias aprovadas em 26/12, as ondas do rugido, o fogo do sopro e do cone, a poeira das
+    /// pisadas, da batida e do baque, e o chão em fogo sob o cone. O magma segue como estava (a animação
+    /// dele não foi decidida).
     /// </summary>
     [UpdateInGroup(typeof(PresentationSystemGroup))]
     public partial class DragonFuryRenderSystem : SystemBase
     {
         /// <summary>A marcação só é desenhada a até tanto da câmera.</summary>
         const float DrawReach = 220f;
-        /// <summary>No máximo tantas células de rastro com chama (as outras ficam só em brasa).</summary>
+        /// <summary>No máximo tantas células de chão em fogo com chama (as outras ficam só em brasa).</summary>
         const int TrailFlames = 48;
 
         static readonly Color Warn = new Color(2.4f, 0.55f, 0.12f), WarnDim = new Color(1.3f, 0.25f, 0.08f);
-        static readonly Color Dust = new Color(0.62f, 0.55f, 0.47f);
 
         protected override void OnCreate()
         {
@@ -61,16 +60,19 @@ namespace Hearth.Client
                 }
             }
             if (!d.Alive) return;
+            float rate = em.HasComponent<ColonyClock>(colony) ? em.GetComponentData<ColonyClock>(colony).EffectiveCalendarRate : 1f;
             bool near = math.distance(d.Position, eye) <= DrawReach || cam == null;
-            if (d.Fury && near) ScaleFire(d, t);
+            if (d.Fury && near) ScaleFire(d, t, now);
 
             DragonFuryState f = em.HasComponent<DragonFuryState>(colony) ? em.GetComponentData<DragonFuryState>(colony) : default;
+            if (near) After(d, now, rate);
+            if (near && d.State == DragonState.Grounded && d.StunnedUntil > 0) Crash(d, (float)((now - (d.StunnedUntil - DragonFuryRules.DiveStun)) / rate));
             if (f.Special == DragonSpecial.None || math.distance(f.At, eye) > DrawReach) return;
             float p = f.Progress(now);
             // Pisca mais rápido perto do fim do aviso (quadrado: liga e desliga, sem esmaecer).
             bool on = Mathf.FloorToInt(t * (2f + 8f * p)) % 2 == 0;
             Color mark = on ? Warn : WarnDim;
-            Vector3 head = Head(d);
+            Vector3 head = Head(d, now);
             switch (f.Special)
             {
                 case DragonSpecial.Roar:
@@ -78,7 +80,15 @@ namespace Hearth.Client
                     CubeFx.Smoke(head, t * 2f, 91, 1f, 10);
                     break;
                 case DragonSpecial.Dive:
-                    Strip(f.At, f.Dir, f.Length, f.Radius * 2f, mark);
+                    // O chão que o cone pega e o círculo onde ele cai, desde o começo do aviso até o baque.
+                    DiveMark(f.At, f.Dir, f.FallsAt > 0 ? (Mathf.FloorToInt(t * 6f) % 2 == 0 ? Warn : WarnDim) : mark, f.FallsAt <= 0);
+                    if (f.FallsAt <= 0) CubeFx.Sparks(head, t, 41, 4 + (int)(10 * p));
+                    else
+                    {
+                        float blown = (float)((now - f.Starts) / rate), lasts = DragonFuryRules.DiveBlow / rate;
+                        float2 side = new float2(-f.Dir.y, f.Dir.x);
+                        Blow(head, f.At, side * DragonFuryRules.DiveConeFar, f.Dir * (DragonFuryRules.DiveConeLength / 2f), blown, lasts * 0.75f, 0.46f, 700);
+                    }
                     break;
                 case DragonSpecial.Magma:
                     if (em.HasBuffer<DragonMagmaMark>(colony))
@@ -95,57 +105,171 @@ namespace Hearth.Client
                     CubeFx.Sparks(head, t, 23, 12); // "inspirando"
                     break;
                 case DragonSpecial.WingBeat:
-                    for (int k = 0; k < 6; k++)
-                    {
-                        float a = k * 1.047f + t;
-                        Vector3 at = (Vector3)f.At + new Vector3(Mathf.Cos(a) * f.Radius * p, 0.2f, Mathf.Sin(a) * f.Radius * p);
-                        CubeFx.Smoke(at, t * 3f, 300 + k, 0.8f, 4);
-                    }
-                    Ring(f.At, f.Radius, mark, 32, Ground(f.At, d));
+                    Ring(f.At, f.Radius, mark, 46, Ground(f.At, d));
+                    // A poeira da primeira pisada; a da segunda vem com a batida.
+                    Stomp(f.At, d.Heading, -1f, DragonPose.WingLead * p - DragonPose.FirstStomp);
                     break;
             }
+        }
+
+        /// <summary>O que se vê depois do efeito: as ondas do rugido, o fogo do sopro, a poeira da batida.</summary>
+        void After(in DragonData d, double now, float rate)
+        {
+            if (!DragonArt.Released(DragonArt.Rubro, now, rate, out DragonSpecial what, out float3 at, out float heading, out float s)) return;
+            var ahead = new float2(math.sin(heading), math.cos(heading));
+            switch (what)
+            {
+                case DragonSpecial.Roar when s < 0.67f:
+                {
+                    float q = s / 0.67f, size = (3.5f * (1f - q) + 1f) * Unit;
+                    Ring(at, DragonFuryRules.RoarReach * q, Sound, 38, Ground(at, d) + (1f + 3f * q) * Unit, size);
+                    for (int k = 0; k < 23; k++)
+                    {
+                        float a = k * (2f * Mathf.PI / 23f);
+                        CubeFx.Add(DragonArt.Point(DragonArt.Rubro, DragonPose.Head, new float3(Mathf.Cos(a) * q * 16f, 33f + Mathf.Sin(a) * q * 16f, 50f + 28f * q), d.Position, d.Heading, now), 1.8f * Unit, Sound, true);
+                    }
+                    break;
+                }
+                case DragonSpecial.Breath when s < 1.25f:
+                    // No chão, o cone à frente; na passagem, a faixa embaixo dele.
+                    if (d.InAir)
+                        Blow(Head(d, now), d.Target, ahead * (DragonRules.BreathLength / 2f), new float2(-ahead.y, ahead.x) * (DragonRules.BreathWidth / 2f), s, 0.9f, 0.34f, 510);
+                    else
+                    {
+                        float reach = DragonRules.GroundBreathReach;
+                        float3 end = d.Position + new float3(ahead.x, 0f, ahead.y) * reach * 0.85f;
+                        Blow(Head(d, now), end, new float2(-ahead.y, ahead.x) * (reach * 0.6f), ahead * (reach * 0.2f), s, 0.9f, 0.34f, 510);
+                    }
+                    break;
+                case DragonSpecial.WingBeat when s < 1.3f:
+                    Stomp(at, heading, 1f, s);
+                    if (s < 0.57f) Ring(at, (15f + 58f * s / 0.57f) * Unit, Sound, 54, at.y, (2.2f * (1f - s / 0.57f) + 0.5f) * Unit);
+                    for (int k = 0; k < 202; k++)
+                    {
+                        float age = s - 0.26f * Hash(k, 3);
+                        if (age <= 0f || age >= 1f) continue;
+                        float a = k * 2.4f, r = 18f + 62f * (1f - (1f - age) * (1f - age)) + 10f * Mathf.Sin(k);
+                        CubeFx.Add(new Vector3(at.x, at.y, at.z) + new Vector3(r * Mathf.Cos(a), 1f + Mathf.Sin(age * Mathf.PI) * (7f + 6f * Mathf.Sin(k)), r * Mathf.Sin(a)) * Unit,
+                            (1f - age) * 3.3f * Unit, k % 2 == 0 ? DustLight : DustDark, false);
+                    }
+                    break;
+            }
+        }
+
+        /// <summary>Um voxel do dragão em blocos.</summary>
+        const float Unit = VoxMesher.VoxelSize * DragonArt.Scale;
+        static readonly Color Sound = new Color(1.5f, 1.3f, 0.85f);
+        static readonly Color DustLight = new Color(0.75f, 0.64f, 0.51f), DustDark = new Color(0.56f, 0.47f, 0.36f), DustPale = new Color(0.92f, 0.74f, 0.47f), DustDeep = new Color(0.45f, 0.36f, 0.29f);
+
+        static float Hash(int k, uint salt) => (math.hash(new uint2((uint)k, salt)) & 0xFFFFFF) / 16777216f;
+
+        /// <summary>A poeira de uma pata da frente que bate no chão.</summary>
+        static void Stomp(float3 at, float heading, float side, float s)
+        {
+            if (s <= 0f || s > 0.6f) return;
+            Quaternion turn = Quaternion.Euler(0f, heading * Mathf.Rad2Deg, 0f);
+            for (int k = 0; k < 50; k++)
+            {
+                float age = s - 0.08f * Hash(k, 5);
+                if (age <= 0f || age >= 0.52f) continue;
+                float a = k * 2.4f, left = 1f - age / 0.52f, r = 6f + (17f + 4f * Mathf.Sin(k)) * (1f - left * left);
+                var p = new Vector3(side * 12f + r * Mathf.Cos(a), 1f + (5f + 3f * Mathf.Sin(k)) * Mathf.Sin(age * Mathf.PI / 0.52f), 18f + r * Mathf.Sin(a));
+                CubeFx.Add((Vector3)at + turn * (p * Unit), 2.8f * left * Unit, k % 2 == 0 ? DustPale : DustDark, false);
+            }
+        }
+
+        /// <summary>O baque da queda: a terra que salta em volta.</summary>
+        static void Crash(in DragonData d, float s)
+        {
+            if (s <= 0f || s > 0.95f) return;
+            for (int k = 0; k < 300; k++)
+            {
+                float age = s - 0.23f * Hash(k, 7);
+                if (age <= 0f || age >= 0.72f) continue;
+                float a = Hash(k, 11) * 2f * Mathf.PI, v = 7f + 18f * Hash(k, 13), left = 1f - age / 0.72f;
+                var p = new Vector3(Mathf.Cos(a) * (17f + age * 78f), 1f + v * Mathf.Sin(age * Mathf.PI / 0.72f), Mathf.Sin(a) * (25f + age * 76f));
+                CubeFx.Add((Vector3)d.Position + p * Unit, 6f * left * Unit, k % 3 == 0 ? DustLight : k % 3 == 1 ? DustPale : DustDeep, false);
+            }
+        }
+
+        /// <summary>
+        /// O fogo que sai da boca e cai num pedaço do chão: cubos que crescem no caminho, amarelos no meio e
+        /// vermelhos nas bordas. `across` e `along` são as meias larguras do chão pego; `s` os segundos desde que
+        /// começou, `lasts` quanto dura, `flight` quanto cada cubo leva da boca ao chão.
+        /// </summary>
+        static void Blow(Vector3 mouth, float3 ground, float2 across, float2 along, float s, float lasts, float flight, int cubes)
+        {
+            if (s < 0f || s > lasts + flight) return;
+            for (int k = 0; k < cubes; k++)
+            {
+                float turn = s / flight + k * 0.618033f, age = turn - Mathf.Floor(turn), born = s - age * flight;
+                if (born < 0f || born > lasts) continue;
+                float x = Hash(k, 17) * 2f - 1f, z = Hash(k, 19) * 2f - 1f, q = Hash(k, 23) * 2f - 1f;
+                float2 to = ground.xz + across * x + along * z;
+                Vector3 p = Vector3.Lerp(mouth, new Vector3(to.x, ground.y + 0.4f, to.y), age);
+                p.y += Mathf.Sin(Mathf.PI * age) * (q * 10f - 1f) * Unit;
+                p.y = Mathf.Max(p.y, ground.y + 0.2f);
+                int step = Mathf.Clamp((int)((Mathf.Abs(x) + Mathf.Abs(q) + age) * 1.44f), 0, 3);
+                CubeFx.Add(p, (3f + 5f * age) * Unit, CubeFx.FlameSteps[step], true);
+            }
+        }
+
+        /// <summary>O aviso da queda: o contorno do cone no chão (no preparo) e o círculo do baque.</summary>
+        static void DiveMark(float3 at, float2 along, Color color, bool cone)
+        {
+            Ring(at, DragonFuryRules.DiveCrashReach, color, 28, at.y);
+            if (!cone) return;
+            float2 side = new float2(-along.y, along.x);
+            const float half = DragonFuryRules.DiveConeLength / 2f;
+            void Dot(float2 p) => CubeFx.Add(new Vector3(p.x, at.y + 0.08f, p.y), 0.3f, color, true);
+            for (float u = -half; u <= half; u += 1f)
+            {
+                float w = math.lerp(DragonFuryRules.DiveConeNear, DragonFuryRules.DiveConeFar, u / (2f * half) + 0.5f);
+                Dot(at.xz + along * u + side * w);
+                Dot(at.xz + along * u - side * w);
+            }
+            for (float v = -DragonFuryRules.DiveConeFar + 1f; v < DragonFuryRules.DiveConeFar; v += 1f) Dot(at.xz + along * half + side * v);
+            for (float v = -DragonFuryRules.DiveConeNear + 0.75f; v < DragonFuryRules.DiveConeNear; v += 0.75f) Dot(at.xz - along * half + side * v);
         }
 
         /// <summary>O chão sob o dragão (no ar, 8 abaixo dele).</summary>
         static float Ground(float3 at, in DragonData d) => d.InAir ? d.Target.y : at.y;
 
-        static Vector3 Head(in DragonData d) => VolcanoRenderSystem.DragonPoint(d.Position, d.Heading, VolcanoRenderSystem.Mouth);
+        static Vector3 Head(in DragonData d, double now) => DragonArt.Point(DragonArt.Rubro, DragonPose.Head, DragonArt.Mouth, d.Position, d.Heading, now);
 
         /// <summary>Onde o fogo sai do Rubro (voxels do estudo, medidos no modelo): sete pontos na linha
-        /// do dorso e um de cada lado, alternados, na pele do flanco. No chão a asa dobrada cobre o
-        /// segundo, que sai por fora dela.</summary>
-        static readonly Vector3[] Back =
+        /// do dorso e um de cada lado, alternados, na pele do flanco, cada um no osso que o leva.</summary>
+        static readonly float3[] Back =
         {
-            new Vector3(0f, 26f, -26f), new Vector3(0f, 28f, -17f), new Vector3(0f, 28f, -8f), new Vector3(0f, 28f, 1f),
-            new Vector3(0f, 32f, 10f), new Vector3(0f, 36f, 19f), new Vector3(0f, 47f, 28f),
+            new float3(0f, 26f, -26f), new float3(0f, 28f, -17f), new float3(0f, 28f, -8f), new float3(0f, 28f, 1f),
+            new float3(0f, 32f, 10f), new float3(0f, 36f, 19f), new float3(0f, 47f, 28f),
         };
-        static readonly Vector3[] Flank =
+        static readonly float3[] Flank =
         {
-            new Vector3(9f, 16f, -26f), new Vector3(-11f, 16f, -17f), new Vector3(17f, 16f, -8f), new Vector3(-13f, 16f, 1f),
-            new Vector3(17f, 16f, 10f), new Vector3(-7f, 16f, 19f), new Vector3(8f, 24f, 28f),
+            new float3(9f, 16f, -26f), new float3(-11f, 16f, -17f), new float3(17f, 16f, -8f), new float3(-13f, 16f, 1f),
+            new float3(17f, 16f, 10f), new float3(-7f, 16f, 19f), new float3(8f, 24f, 28f),
         };
-        const float FoldedWing = -22f;
+        static int BoneAt(float z) => z < -20f ? DragonPose.Tail : z > 24f ? DragonPose.Head : z > 14f ? DragonPose.Neck : DragonPose.Body;
         /// <summary>O tamanho das chamas (blocos): o Rubro tem uns 15 de comprido, e a fase tem de se ler de longe.</summary>
         const float BackFire = 1.5f, FlankFire = 0.9f;
 
         /// <summary>O fogo pelas frestas: brasas no dorso e nos flancos, ao longo do corpo.</summary>
-        public static void ScaleFire(in DragonData d, float t)
+        public static void ScaleFire(in DragonData d, float t, double now)
         {
             for (int k = 0; k < Back.Length; k++)
             {
-                CubeFx.Fire(VolcanoRenderSystem.DragonPoint(d.Position, d.Heading, Back[k]), BackFire, t, 700 + k, 12, 5);
-                Vector3 side = Flank[k];
-                if (k == 1 && !d.InAir) side.x = FoldedWing;
-                CubeFx.Fire(VolcanoRenderSystem.DragonPoint(d.Position, d.Heading, side), FlankFire, t, 720 + k, 8, 2);
+                int bone = BoneAt(Back[k].z);
+                CubeFx.Fire(DragonArt.Point(DragonArt.Rubro, bone, Back[k], d.Position, d.Heading, now), BackFire, t, 700 + k, 12, 5);
+                CubeFx.Fire(DragonArt.Point(DragonArt.Rubro, bone, Flank[k], d.Position, d.Heading, now), FlankFire, t, 720 + k, 8, 2);
             }
         }
 
-        static void Ring(float3 centre, float radius, Color color, int cubes, float y)
+        static void Ring(float3 centre, float radius, Color color, int cubes, float y, float size = 0.3f)
         {
             for (int k = 0; k < cubes; k++)
             {
                 float a = k * (2f * Mathf.PI / cubes);
-                CubeFx.Add(new Vector3(centre.x + Mathf.Cos(a) * radius, y + 0.08f, centre.z + Mathf.Sin(a) * radius), 0.3f, color, true);
+                CubeFx.Add(new Vector3(centre.x + Mathf.Cos(a) * radius, y + 0.08f, centre.z + Mathf.Sin(a) * radius), size, color, true);
             }
         }
 

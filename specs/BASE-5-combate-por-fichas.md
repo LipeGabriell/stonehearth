@@ -22,6 +22,8 @@ O que for único continua em código: a Ira e a rotina do Rubro, o Favor da flor
 
 ### Exemplo 1: o mergulho do Rubro
 
+> **26/12:** o mergulho em linha saiu do jogo. O golpe agora é a **queda** (sobe, cone, baque, 2 s de tela desorientado; `MECANICAS.md` e `DECISOES-ARTE.md`), em três momentos com área própria. A ficha dele segue o jogo, não o exemplo abaixo, que fica como ilustração do formato.
+
 | Peça | Valor de hoje |
 | --- | --- |
 | Quando pode | Na Fúria, no ar, atacando um lugar, com alguém a até 24 blocos do alvo |

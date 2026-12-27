@@ -214,15 +214,7 @@ def lote_h4(out):
             ("Barba, cabelo preso", robed("firemage", hair="long", beard=True), s, 30),
             ("Estocada", robed("firemage", staff=1.0), s * 0.8, 60)]),
     ])
-    k = 1.55
-    wr = (11 * k, 27 * k, 5 * k)
-    air = [scaled("fauna/dragon_air", k), scaled("fauna/dragon_wing_r", k, *wr), scaled("fauna/dragon_wing_l", k, -wr[0], wr[1], wr[2])]
-    board(os.path.join(out, "lote-h4-dragao.png"), "Adendo H4 · Rubro (escala 1,55 aplicada uma vez) ao lado de um aldeão", [
-        ("Em terra (17,5 blocos do focinho à cauda, 8,4 de altura)", [
-            ("Aldeão e Rubro em terra", villager(-60, 30) + [scaled("fauna/dragon_ground", k)], 2.6, 60)]),
-        ("De asas abertas (21,9 de envergadura)", [
-            ("Aldeão e Rubro de asas abertas", villager(-80, 30) + air, 2.2, 20)]),
-    ])
+    # O Rubro (corpo de juntas macias e asas V4, rigs.py) só se monta no jogo: AnimacoesCapture.
     sp = 1.32
     board(os.path.join(out, "lote-h4-fauna.png"), "Adendo H4 · fauna da floresta e do vulcão (aldeão na mesma escala)", [
         ("Fadas A, B, C (separadas), corujas A, B, C, cervo-branco C", [

@@ -11,7 +11,7 @@ namespace Hearth.Voxels.Tests
     /// <summary>
     /// H4-6 · a Fúria Vulcânica (aprovada em 22/12): o limiar de 50%, a independência da Ira, a queda
     /// por balista durante a fase, o ninho bloqueado, a fuga, a preparação de cada especial, o magma
-    /// marcado, o rastro, o empurrão, a intimidação, o sopro mais frequente e o save no meio de uma
+    /// marcado, a queda, o empurrão, a intimidação, o sopro mais frequente e o save no meio de uma
     /// preparação. Num chão aberto de pedra (y 85, x 16..47, z 16..31), como o DragonTests; o
     /// VillagerSystem não roda (os aldeões ficam onde o teste os põe).
     /// </summary>
@@ -308,7 +308,7 @@ namespace Hearth.Voxels.Tests
                 Assert.IsFalse(now.Air, $"nada do ar enquanto caído ({now.Special})");
                 Assert.AreNotEqual(DragonSpecial.WingBeat, now.Special, "nem a decolagem antes do prazo");
                 Assert.AreEqual(passes, den.D.Passes, "nenhuma passagem de sopro");
-                Assert.AreEqual(trail, den.Trail(), "nenhum mergulho");
+                Assert.AreEqual(trail, den.Trail(), "nenhuma queda");
                 Assert.AreEqual(0, den.Marks(), "nenhum magma");
             }
             bool wings = false;
@@ -448,46 +448,188 @@ namespace Hearth.Voxels.Tests
             Assert.AreEqual(math.max(0f, 1f - DragonFuryRules.MagmaHurt * hits), den.Health(stays), 1e-3f, "quem ficou levou");
         }
 
-        // ------------------------------------------------------------------ (8) o rastro
+        // ------------------------------------------------------------------ (8) a queda
 
+        /// <summary>O cone do alto queima a madeira do chão marcado, deixa a pedra e fere quem está nele; o
+        /// chão arde até pouco depois do baque.</summary>
         [Test]
-        public void TheDiveTrail_BurnsWood_AndLeavesStone()
+        public void TheDiveCone_BurnsWood_AndLeavesStone()
         {
-            using var den = new Den("Rastro");
+            using var den = new Den("Cone");
             EntityManager em = den.Em;
-            for (int x = 21; x <= 23; x++) VoxelWorldBootstrap.RequestEdit(em, new int3(x, Floor, 24), BlockIds.Planks);
-            for (int x = 31; x <= 33; x++) VoxelWorldBootstrap.RequestEdit(em, new int3(x, Floor, 24), BlockIds.Stone);
+            // A linha do cone corre em x a partir de quem ele escolhe (28, a leste do alvo): de 24,5 a 32,5.
+            for (int x = 25; x <= 26; x++) VoxelWorldBootstrap.RequestEdit(em, new int3(x, Floor, 24), BlockIds.Planks);
+            for (int x = 30; x <= 31; x++) VoxelWorldBootstrap.RequestEdit(em, new int3(x, Floor, 23), BlockIds.Stone);
             den.Tick();
-            Assert.AreEqual(PlaceError.None, MechanicsApi.TryPlace(em, PartKind.Chair, new int3(35, Floor, 24), 0, out Entity chair, built: true, check: false));
+            Assert.AreEqual(PlaceError.None, MechanicsApi.TryPlace(em, PartKind.Chair, new int3(31, Floor, 25), 0, out Entity chair, built: true, check: false));
+            Assert.AreEqual(PlaceError.None, MechanicsApi.TryPlace(em, PartKind.Chair, new int3(36, Floor, 24), 0, out Entity far, built: true, check: false));
             int burned = Fire.BurnedCount;
             Entity v = den.Villager(new int3(28, Floor, 24));
             den.Furious(DragonState.Raiding, Town);
             DragonFury.ForcedPick = DragonSpecial.Dive;
             DragonFuryState f = den.UntilPreparing(DragonSpecial.Dive);
-            Assert.AreEqual(1f, math.abs(f.Dir.x), 0.05f, "a linha corre ao longo de x");
+            Assert.AreEqual(1f, math.abs(f.Dir.x), 0.05f, "o cone corre ao longo de x");
+            Assert.IsTrue(DragonFury.InDiveCone(new float2(32f, 27.5f), f.At, f.Dir), "abre na ponta");
+            Assert.IsFalse(DragonFury.InDiveCone(new float2(25f, 27.5f), f.At, f.Dir), "e é estreito do lado dele");
             for (int i = 0; i < 40 && den.Trail() == 0; i++) den.Tick();
-            Assert.Greater(den.Trail(), 10, "o mergulho deixou o rastro");
-            Assert.IsTrue(!em.Exists(chair) || em.HasComponent<BurningPart>(chair), "a cadeira na linha pega fogo");
-            Assert.AreEqual(1f - DragonFuryRules.DiveHurt, den.Health(v), 1e-3f, "quem estava na linha levou o mergulho");
-            den.Place(v, new int3(28, Floor, 29)); // sai do rastro (senão ele a derruba em 12 s)
-            DragonFury.ForcedPick = DragonSpecial.Roar; // nada mais do ar (sem lutadores, nada)
-            den.Tick((int)(12f / Dt));
-            int planks = 0, stone = 0;
-            for (int x = 21; x <= 23; x++) if (VoxelWorldBootstrap.TryGetBlock(em, new int3(x, Floor, 24), out ushort b) && b == BlockIds.Planks) planks++;
-            for (int x = 31; x <= 33; x++) if (VoxelWorldBootstrap.TryGetBlock(em, new int3(x, Floor, 24), out ushort b) && b == BlockIds.Stone) stone++;
-            Assert.AreEqual(0, planks, "a madeira queimou");
-            Assert.AreEqual(3, stone, "a pedra ficou");
-            Assert.IsTrue(VoxelWorldBootstrap.TryGetBlock(em, new int3(28, Floor - 1, 24), out ushort floor) && floor == BlockIds.Stone, "o chão de pedra ficou");
-            Assert.Greater(Fire.BurnedCount, burned + 2, "pelo ponto único do fogo");
-            Assert.IsFalse(em.Exists(chair), "a cadeira queimou");
-            // Quem pisa no rastro aceso se queima; ele apaga no prazo.
-            den.Heal(v);
-            den.Place(v, new int3(25, Floor, 24));
+            Assert.Greater(den.Trail(), 25, "o chão do cone em fogo");
+            Assert.LessOrEqual(den.Trail(), 80);
+            Assert.IsTrue(!em.Exists(chair) || em.HasComponent<BurningPart>(chair), "a cadeira no cone pega fogo");
+            Assert.IsFalse(em.HasComponent<BurningPart>(far), "a de fora, não");
+            Assert.AreEqual(1f - DragonFuryRules.DiveHurt, den.Health(v), 1e-3f, "quem estava no cone levou o sopro");
+            Assert.AreEqual(DragonState.Raiding, den.D.State, "ainda no alto");
+            // Quem fica no fogo se queima; quem sai, não.
             float before = den.Health(v);
             den.Tick(4);
-            Assert.Less(den.Health(v), before, "o rastro queima quem pisa");
+            Assert.Less(den.Health(v), before, "o chão em fogo queima quem fica");
+            den.Place(v, new int3(20, Floor, 30));
+            before = den.Health(v);
             den.Tick((int)(DragonFuryRules.TrailSeconds / Dt) + 4);
-            Assert.AreEqual(0, den.Trail(), "o rastro apaga no prazo");
+            Assert.AreEqual(before, den.Health(v), 1e-4f, "saiu a tempo: nem o fogo nem o baque");
+            Assert.AreEqual(0, den.Trail(), "o fogo apaga no prazo");
+            DragonFury.ForcedPick = DragonSpecial.Roar;
+            den.Tick((int)(12f / Dt));
+            int planks = 0, stone = 0;
+            for (int x = 25; x <= 26; x++) if (VoxelWorldBootstrap.TryGetBlock(em, new int3(x, Floor, 24), out ushort b) && b == BlockIds.Planks) planks++;
+            for (int x = 30; x <= 31; x++) if (VoxelWorldBootstrap.TryGetBlock(em, new int3(x, Floor, 23), out ushort b) && b == BlockIds.Stone) stone++;
+            Assert.AreEqual(0, planks, "a madeira queimou");
+            Assert.AreEqual(2, stone, "a pedra ficou");
+            Assert.IsTrue(VoxelWorldBootstrap.TryGetBlock(em, new int3(28, Floor - 1, 24), out ushort floor) && floor == BlockIds.Stone, "o chão de pedra ficou");
+            Assert.Greater(Fire.BurnedCount, burned + 1, "pelo ponto único do fogo");
+            Assert.IsFalse(em.Exists(chair), "a cadeira queimou");
+        }
+
+        /// <summary>A queda inteira: sobe onde está, sopra parado, despenca no ponto marcado, arremessa quem está
+        /// embaixo (sem ferir duas vezes quem o cone já feriu), fica 4 s de relógio sem atacar nem se virar e
+        /// segue no chão, sem voltar a voar logo.</summary>
+        [Test]
+        public void TheDive_RisesBlowsFallsAndLeavesItStunnedOnTheGround()
+        {
+            using var den = new Den("Queda");
+            EntityManager em = den.Em;
+            Entity v = den.Villager(new int3(28, Floor, 24));
+            // Fora do cone (atrás dele), dentro do círculo do baque.
+            Entity behind = den.Villager(new int3(26, Floor, 27), Profession.Guard);
+            den.Furious(DragonState.Raiding, Town);
+            DragonFury.ForcedPick = DragonSpecial.Dive;
+            DragonFuryState f = den.UntilPreparing(DragonSpecial.Dive);
+            Assert.IsFalse(DragonFury.InDiveCone(em.GetComponentData<VillagerBody>(behind).Position.xz, f.At, f.Dir, 0.5f), "o guarda está fora do cone");
+            Assert.LessOrEqual(math.distance(em.GetComponentData<VillagerBody>(behind).Position.xz, f.At.xz), DragonFuryRules.DiveCrashReach, "e dentro do círculo");
+            double marked = f.Starts;
+            float highest = 0f;
+            while (den.F.FallsAt <= 0)
+            {
+                den.Tick();
+                if (den.F.FallsAt <= 0) { Assert.AreEqual(Town.x, den.D.Position.x, 1e-3f, "sobe no mesmo lugar"); Assert.AreEqual(1f, den.Health(v), 1e-4f, "nada no aviso"); }
+                highest = math.max(highest, den.D.Position.y);
+            }
+            Assert.AreEqual(1f - DragonFuryRules.DiveHurt, den.Health(v), 1e-3f, "o cone");
+            Assert.AreEqual(1f, den.Health(behind), 1e-4f, "fora do cone, nada ainda");
+            double falls = den.F.FallsAt;
+            while (den.Now < falls) { den.Heal(v); den.Tick(); Assert.AreEqual(Town.x, den.D.Position.x, 1e-3f, "sopra parado no alto"); highest = math.max(highest, den.D.Position.y); }
+            Assert.Greater(highest, Town.y + 8f + DragonFuryRules.DiveRise - 1f, "subiu");
+            float y = den.D.Position.y;
+            for (int i = 0; i < 40 && den.D.State == DragonState.Raiding; i++)
+            {
+                den.Heal(v);
+                den.Tick();
+                Assert.LessOrEqual(den.D.Position.y, y + 1e-3f, "só desce");
+                y = den.D.Position.y;
+            }
+            DragonData d = den.D;
+            Assert.AreEqual(DragonState.Grounded, d.State, "caiu e ficou no chão");
+            Assert.AreEqual(f.At.x, d.Position.x, 1e-3f); Assert.AreEqual(f.At.y, d.Position.y, 1e-3f); Assert.AreEqual(f.At.z, d.Position.z, 1e-3f);
+            Assert.GreaterOrEqual(den.Now - marked, DragonFuryRules.DiveWarn + DragonFuryRules.DiveBlow + DragonFuryRules.DiveFall, "o círculo ficou marcado o tempo todo");
+            Assert.AreEqual(1f, den.Health(v), 1e-4f, "o cone já o tinha ferido: o baque só o arremessa");
+            Assert.AreEqual(1f - DragonFuryRules.DiveHurt, den.Health(behind), 1e-3f, "embaixo dele, os mesmos 25%");
+            foreach (Entity e in new[] { v, behind })
+            {
+                Assert.IsTrue(em.HasComponent<DragonShoved>(e), "arremessado: larga o que fazia");
+                Assert.Greater(math.distance(em.GetComponentData<VillagerBody>(e).Position.xz, f.At.xz), 2.5f, "para longe dele");
+            }
+            Assert.AreEqual(2, em.GetBuffer<DragonToss>(Colony.Ensure(em)).Length, "o desenho sabe de onde cada um voou");
+            // Desorientado: apanha, não ataca, não se vira, não prepara nada.
+            float heading = d.Heading, health = d.Health;
+            Assert.AreEqual(DragonFuryRules.DiveStun, d.StunnedUntil - den.Now, Dt + 1e-3);
+            den.Place(behind, new int3(29, Floor, 25));
+            DragonFury.ForcedPick = null;
+            while (den.Now + Dt < d.StunnedUntil)
+            {
+                den.Heal(v); den.Heal(behind);
+                den.Tick();
+                Assert.AreEqual(1f, den.Health(behind), 1e-4f, "desorientado, não morde");
+                Assert.AreEqual(DragonSpecial.None, den.F.Special, "nem prepara nada");
+                Assert.AreEqual(heading, den.D.Heading, 1e-5f, "nem se vira");
+            }
+            Assert.Less(den.D.Health, health, "a abertura: o guarda bate nele");
+            bool fights = false;
+            for (int i = 0; i < 60 && !fights; i++) { den.Heal(v); den.Tick(); fights = den.Health(behind) < 1f || den.F.Special != DragonSpecial.None; den.Heal(behind); }
+            Assert.IsTrue(fights, "passado o prazo, a luta segue");
+            Assert.AreEqual(DragonState.Grounded, den.D.State, "no chão: não volta a voar em seguida");
+            Assert.GreaterOrEqual(den.D.GroundedUntil - den.D.StunnedUntil, DragonRules.FallSeconds - 1e-3);
+        }
+
+        /// <summary>Sob um teto ninguém é escolhido para a queda (ele não atravessa a casa); e, depois dela, o voo
+        /// seguinte termina no ninho: o ataque já foi.</summary>
+        [Test]
+        public void TheDive_WantsSomeoneInTheOpen_AndEndsTheRaid()
+        {
+            using var den = new Den("Teto");
+            EntityManager em = den.Em;
+            for (int x = 26; x <= 30; x++) for (int z = 22; z <= 26; z++)
+            {
+                VoxelWorldBootstrap.RequestEdit(em, new int3(x, Floor + 4, z), BlockIds.Stone);
+                if (x == 26 || x == 30 || z == 22 || z == 26) for (int y = 0; y < 4; y++) VoxelWorldBootstrap.RequestEdit(em, new int3(x, Floor + y, z), BlockIds.Stone);
+            }
+            den.Tick();
+            Entity v = den.Villager(new int3(28, Floor, 24));
+            den.Furious(DragonState.Raiding, Town);
+            DragonFury.ForcedPick = DragonSpecial.Dive;
+            for (int i = 0; i < 60; i++) { den.Tick(); Assert.AreEqual(DragonSpecial.None, den.F.Special, "ninguém ao relento: sem queda"); }
+            den.Place(v, new int3(22, Floor, 28));
+            for (int i = 0; i < 100 && den.D.State == DragonState.Raiding; i++) { den.Heal(v); den.Tick(); }
+            Assert.AreEqual(DragonState.Grounded, den.D.State);
+            DragonData d = den.D;
+            d.Ire = 100f;
+            d.GroundedUntil = den.Now;
+            den.SetD(d);
+            for (int i = 0; i < 60 && den.D.State == DragonState.Grounded; i++) { den.Heal(v); den.Tick(); }
+            Assert.AreEqual(DragonState.Flying, den.D.State, "decolou, com as asas");
+            d = den.D;
+            d.FlightEnds = den.Now;
+            den.SetD(d);
+            den.Tick();
+            Assert.AreEqual(DragonState.Sleeping, den.D.State, "volta ao ninho, mesmo irado");
+            Assert.AreEqual(100f - DragonRules.IreAfterAttack, den.D.Ire, 1e-3f, "o ataque contou");
+        }
+
+        /// <summary>O save no meio da queda: continua de onde estava, e o desorientado também.</summary>
+        [Test]
+        public void SavedInTheMiddleOfTheDive_ItStillFalls()
+        {
+            using var den = new Den("SaveQueda");
+            Entity v = den.Villager(new int3(28, Floor, 24));
+            den.Furious(DragonState.Raiding, Town);
+            DragonFury.ForcedPick = DragonSpecial.Dive;
+            den.UntilPreparing(DragonSpecial.Dive);
+            while (den.F.FallsAt <= 0 || den.Now < den.F.FallsAt + 1) den.Tick();
+            DragonFuryState f = den.F;
+            Assert.AreEqual(1, f.Burned.Length);
+            var dto = UnityEngine.JsonUtility.FromJson<GameSave.ColonyDto>(UnityEngine.JsonUtility.ToJson(GameSave.Capture(den.Em)));
+            using var after = new Den("SaveQuedaDepois");
+            GameSave.RestoreColony(after.Em, dto);
+            Colony.SetClock(after.Em, new ColonyClock { FixedDeltaTime = Dt, TimeScale = 1f });
+            Assert.AreEqual(f.FallsAt, after.F.FallsAt, 1e-6);
+            Assert.AreEqual(1, after.F.Burned.Length, "quem o cone já feriu");
+            Assert.AreEqual(f.Burned[0], after.F.Burned[0]);
+            for (int i = 0; i < 40 && after.D.State == DragonState.Raiding; i++) after.Tick();
+            Assert.AreEqual(DragonState.Grounded, after.D.State, "caiu no mundo carregado");
+            Assert.Greater(after.D.StunnedUntil, after.Now);
+            dto = UnityEngine.JsonUtility.FromJson<GameSave.ColonyDto>(UnityEngine.JsonUtility.ToJson(GameSave.Capture(after.Em)));
+            using var again = new Den("SaveQuedaDeNovo");
+            GameSave.RestoreColony(again.Em, dto);
+            Assert.AreEqual(after.D.StunnedUntil, again.D.StunnedUntil, 1e-6, "ainda desorientado");
+            Assert.IsTrue(again.D.Struck);
         }
 
         // ------------------------------------------------------------------ (9) o empurrão
@@ -607,7 +749,7 @@ namespace Hearth.Voxels.Tests
         // ------------------------------------------------------------------ o errante (H4-7) e o ataque sem ninguém
 
         /// <summary>Sem aldeão ao alcance, na fúria só sobra a passagem de sopro sobre a vila (nenhum
-        /// rugido, mergulho ou magma) e o ataque termina; o dragão novo que fica com o ninho
+        /// rugido, queda ou magma) e o ataque termina; o dragão novo que fica com o ninho
         /// (SetSite, como o errante de H4-7) começa sem a fúria do outro.</summary>
         [Test]
         public void WithNobodyInReach_OnlyTheBreathPasses_AndANewDragonInTheNestStartsCalm()
@@ -674,7 +816,8 @@ namespace Hearth.Voxels.Tests
             Entity guard = den.Villager(new int3(20, Floor, 28), Profession.Guard);
             den.Furious(DragonState.Raiding, Town);
             // Um rastro aceso e um intimidado.
-            DragonFury.DiveStrike(em, new float3(30.5f, Floor, 18.5f), new float2(1f, 0f), den.Now);
+            var lit = new DragonFuryState { At = new float3(30.5f, Floor, 18.5f), Dir = new float2(1f, 0f) };
+            DragonFury.DiveCone(em, ref lit, den.Now);
             DragonFury.Frighten(em, guard, den.Now + 7.0);
             DragonFury.ForcedPick = DragonSpecial.Magma;
             den.UntilPreparing(DragonSpecial.Magma);
@@ -732,7 +875,7 @@ namespace Hearth.Voxels.Tests
     }
 
     /// <summary>H4-6 · a Fúria Vulcânica por quadro: ataque com 24 aldeões no assentamento, o rastro
-    /// de vários mergulhos aceso, as áreas de magma marcadas e os especiais se sucedendo, a 60
+    /// de vários cones aceso, as áreas de magma marcadas e os especiais se sucedendo, a 60
     /// quadros por segundo de jogo. Mede só o sistema do dragão (a fúria corre nele).</summary>
     public class DragonFuryPerformanceTests
     {
@@ -756,10 +899,9 @@ namespace Hearth.Voxels.Tests
             double average = total / (frames - 60);
             var raw = new System.Text.StringBuilder();
             foreach (Round r in rounds) raw.Append(" [").Append(r.Tops).Append(']');
-            UnityEngine.Debug.Log($"[Fúria] 24 aldeões, {Parts} peças de madeira, {rounds[0].Cells} células de rastro, {rounds[0].Specials} especiais em 40 s: média {average:0.000} ms, pior quadro {worst:0.00} ms (quadro {at}). Crus, por rodada:{raw}");
+            UnityEngine.Debug.Log($"[Fúria] 24 aldeões, {Parts} peças de madeira, {rounds[0].Cells} células em fogo, {rounds[0].Specials} especiais em 40 s: média {average:0.000} ms, pior quadro {worst:0.00} ms (quadro {at}). Crus, por rodada:{raw}");
             foreach (Round r in rounds)
             {
-                Assert.AreEqual(DragonState.Raiding, r.State, "o ataque continuou");
                 Assert.AreEqual(rounds[0].Specials, r.Specials, "a mesma luta nas três rodadas");
             }
             Assert.Greater(rounds[0].Specials, 3, "os especiais se sucederam");
@@ -796,9 +938,12 @@ namespace Hearth.Voxels.Tests
                 em.SetComponentData(part, new MechanicalPart { Kind = PartKind.Chair, Anchor = new int3(10 + k % 40, 85, 10 + k / 40) });
             }
             den.Furious(DragonState.Raiding, new float3(24.5f, 85, 24.5f));
-            for (int k = 0; k < 8; k++)
-                DragonFury.DiveStrike(em, new float3(20.5f + k * 3, 85, 17.5f + (k % 4) * 4), math.normalize(new float2(1f, 0.3f * (k - 4))), den.Now);
-            // O rastro fica aceso o teste inteiro.
+            for (int k = 0; k < 4; k++)
+            {
+                var lit = new DragonFuryState { At = new float3(22.5f + k * 6, 85, 19.5f + (k % 2) * 7), Dir = math.normalize(new float2(1f, 0.3f * (k - 2))) };
+                DragonFury.DiveCone(em, ref lit, den.Now);
+            }
+            // O fogo fica aceso o teste inteiro.
             DynamicBuffer<DragonFireTrail> trail = em.GetBuffer<DragonFireTrail>(Colony.Ensure(em));
             for (int i = 0; i < trail.Length; i++) { DragonFireTrail t = trail[i]; t.Until = den.Now + 10000; trail[i] = t; }
             var round = new Round { Ms = new double[frames], Cells = trail.Length };
@@ -812,6 +957,8 @@ namespace Hearth.Voxels.Tests
                 foreach (Entity v in people) den.Heal(v);
                 DragonData d = den.D;
                 if (d.Passes >= DragonFuryRules.FuryPasses - 1) { d.Passes = 0; den.SetD(d); }
+                // A queda o deixa no chão: levanta logo, para a medida seguir com todos os especiais do ar.
+                if (d.State == DragonState.Grounded && den.Now > d.StunnedUntil && den.F.Special == DragonSpecial.None) { d.State = DragonState.Raiding; d.Passes = 0; d.Target = new float3(24.5f, 85, 24.5f); den.SetD(d); }
                 int gc = System.GC.CollectionCount(0);
                 clock.Restart();
                 den.TickDragon();

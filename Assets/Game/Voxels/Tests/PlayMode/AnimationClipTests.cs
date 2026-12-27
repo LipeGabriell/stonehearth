@@ -142,8 +142,7 @@ namespace Hearth.Voxels.Tests
         }
 
         /// <summary>Arte H4: as criaturas com partes que se mexem, em vários momentos do movimento que
-        /// o jogo dá a cada uma: o Rubro em terra e de asas batendo (e o errante dos eventos), o
-        /// cervo-branco andando, as quatro formas do Druida andando (a coruja de asas abertas), o
+        /// o jogo dá a cada uma: o cervo-branco andando, as quatro formas do Druida andando (a coruja de asas abertas), o
         /// abutre batendo as asas e o elemental no golpe. Nenhuma parte dentro de outra da mesma
         /// criatura, e nada dentro do chão.</summary>
         [UnityTest, Timeout(600000)]
@@ -191,12 +190,6 @@ namespace Hearth.Voxels.Tests
             {
                 float t = f * 0.11f;
                 ClipProbe.Frame.Clear();
-                ClipProbe.Owner = "rubro-terra";
-                VolcanoRenderSystem.DrawDragon("fauna/dragon_", At(8f, 0f, 12f), 0f, false, false, t, 1);
-                ClipProbe.Owner = "rubro-ar";
-                VolcanoRenderSystem.DrawDragon("fauna/dragon_", At(8f, 14f, 12f), 0f, true, false, t, 1);
-                ClipProbe.Owner = "errante";
-                VolcanoRenderSystem.DrawDragon("fauna/wanderer_", At(34f, 14f, 12f), 0f, true, false, t, 1);
                 ClipProbe.Owner = "cervo-branco";
                 Wildlife.DrawWhiteDeer(Matrix4x4.Translate(At(22.5f, 0f, 2.5f)), true, f * Mathf.PI / 12f);
                 ClipProbe.Owner = "abutre";
@@ -221,7 +214,7 @@ namespace Hearth.Voxels.Tests
                     int g = ClipProbe.Outside(inst, c => !ground.IsSolid(new int3(c.x, c.y, c.z)), out Vector3Int gat);
                     if (g > 0) Note(worst, $"{inst.Owner} {inst.Path} in the ground", g, $"{inst.Path} {gat}");
                 }
-                Assert.IsTrue(ClipProbe.Frame.Exists(i => i.Path == "fauna/dragon_wing_r") && ClipProbe.Frame.Exists(i => i.Path == "fauna/druid_owl_wing_l"));
+                Assert.IsTrue(ClipProbe.Frame.Exists(i => i.Path == "fauna/druid_owl_wing_l"));
             }
             ClipProbe.Recording = false;
             ClipProbe.Frame.Clear();
@@ -231,6 +224,93 @@ namespace Hearth.Voxels.Tests
             Debug.Log("[AnimationClip H4]\n" + report);
             Assert.AreEqual(0, worst.Count, "creature art clipping:\n" + report);
         }
+
+        /// <summary>O Rubro e o errante em todos os atos aprovados em 26/12, a cada 0,07 s da prévia: o corpo
+        /// não dobra sobre si nem encontra outra parte dele, as asas não entram no corpo, e em terra nada
+        /// entra no chão.</summary>
+        [UnityTest, Timeout(600000)]
+        public IEnumerator Dragon_EveryMove_DoesNotClip()
+        {
+            GameBootstrap.AutoStartSeed = 12345;
+            SceneManager.LoadScene("Game");
+            for (int i = 0; i < 4000 && !GameBootstrap.Playing; i++) yield return null;
+            Assert.IsTrue(GameBootstrap.Playing);
+            EntityManager em = World.DefaultGameObjectInjectionWorld.EntityManager;
+            Estudio.PararVila(em);
+            int3 o = Object.FindAnyObjectByType<GameBootstrap>().Banner + new int3(0, 14, 34);
+            for (int x = -14; x <= 14; x++)
+            for (int z = -14; z <= 14; z++)
+            {
+                VoxelWorldBootstrap.RequestEdit(em, o + new int3(x, -1, z), BlockIds.Stone);
+                for (int y = 0; y <= 12; y++) VoxelWorldBootstrap.RequestEdit(em, o + new int3(x, y, z), BlockIds.Air);
+            }
+            VoxelReader reader = default;
+            for (int i = 0; i < 600; i++)
+            {
+                yield return null;
+                reader = VoxelReader.Create(em);
+                if (reader.IsSolid(o + new int3(14, -1, 14)) && reader.Block(o + new int3(-14, 12, -14)) == BlockIds.Air) break;
+            }
+            Assert.IsTrue(reader.IsSolid(o + new int3(14, -1, 14)), "the test floor is in place");
+            var at = new Vector3(o.x + 0.5f, o.y, o.z + 0.5f);
+            var acts = new (DragonAct act, float from, float to, bool air, bool leaves)[]
+            {
+                (DragonAct.Idle, 0f, 6f, false, false), (DragonAct.Sleep, 0f, 6f, false, false), (DragonAct.Fly, 0f, 3.6f, true, false),
+                (DragonAct.Roar, -DragonPose.RoarLead, DragonPose.After, false, false), (DragonAct.Roar, -DragonPose.RoarLead, DragonPose.After, true, false),
+                (DragonAct.Breath, -DragonPose.BreathLead, DragonPose.After, false, false), (DragonAct.Breath, -DragonPose.BreathLead, DragonPose.After, true, false),
+                (DragonAct.Dive, 0f, DragonPose.DiveEnd, true, false), (DragonAct.WingBeat, 0f, 5f, false, false), (DragonAct.WingBeat, 0f, 5.6f, false, true),
+            };
+            var worst = new Dictionary<string, (int voxels, int frames, string where)>();
+            int drawn = 0;
+            double ms = 0;
+            var clock = new System.Diagnostics.Stopwatch();
+            foreach (bool wanderer in new[] { false, true })
+            foreach (var a in acts)
+            {
+                // O errante é o mesmo corpo com outra tinta: basta o que ele faz.
+                if (wanderer && !(a.act is DragonAct.Fly or DragonAct.Idle or DragonAct.Breath)) continue;
+                int inAct = 0;
+                for (float s = a.from; s <= a.to; s += wanderer ? 0.3f : 0.07f)
+                {
+                    // Na queda, do baque em diante ele está em terra; na decolagem, dos pés soltos em diante, no ar.
+                    bool air = a.act == DragonAct.Dive ? s < DragonPose.DiveHit : a.air;
+                    DragonPose pose = DragonPose.Of(a.act, s + 7.3, s, a.air, a.leaves);
+                    bool planted = pose.Planted >= 1f;
+                    int who = wanderer ? DragonArt.Wanderer : DragonArt.Rubro;
+                    clock.Restart();
+                    DragonArt.Draw(wanderer, air ? at + Vector3.up * 12f : at, 0f, air, pose, who, planted: planted);
+                    ms += clock.Elapsed.TotalMilliseconds;
+                    drawn++;
+                    ClipProbe.Frame.Clear();
+                    ClipProbe.Owner = "dragão";
+                    ClipProbe.Recording = true;
+                    DragonArt.Draw(wanderer, air ? at + Vector3.up * 12f : at, 0f, air, pose, who, planted: planted);
+                    ClipProbe.Recording = false;
+                    Assert.AreEqual(2, ClipProbe.Frame.Count, "o corpo e as asas");
+                    string act = $"{a.act}{(a.air ? " no ar" : "")}{(a.leaves ? " decolando" : "")}";
+                    ClipProbe.Instance body = ClipProbe.Frame[0];
+                    if (body.Folds > 0) Note(worst, $"{act}: o corpo sobre si", body.Folds, $"s {s:0.00}, {body.Fold}");
+                    foreach (ClipProbe.Hit h in ClipProbe.Overlaps(ClipProbe.Frame, (x, y) => true))
+                        if (h.Voxels > WingTouch) Note(worst, $"{act}: asas no corpo", h.Voxels, $"s {s:0.00}, {h.Where}");
+                    if (!air && planted)
+                        foreach (ClipProbe.Instance inst in ClipProbe.Frame)
+                        {
+                            VoxelReader ground = reader;
+                            int g = ClipProbe.Outside(inst, c => !ground.IsSolid(new int3(c.x, c.y, c.z)), out Vector3Int gat);
+                            if (g > 0) Note(worst, $"{act}: {inst.Path} no chão", g, $"s {s:0.00}, {gat}");
+                        }
+                    if (++inAct % 12 == 0) yield return null;
+                }
+            }
+            ClipProbe.Frame.Clear();
+            var report = new StringBuilder();
+            foreach (var pair in worst) report.AppendLine($"{pair.Key}: até {pair.Value.voxels}, em {pair.Value.frames} poses, p. ex. {pair.Value.where}");
+            Debug.Log($"[Rubro] {drawn} poses; o corpo e as asas refeitos em {ms / drawn:0.000} ms por quadro ({Rig.Body("dragon").Faces} + {DragonWings.Faces} faces)\n{report}");
+            Assert.AreEqual(0, worst.Count, "o dragão atravessa algo:\n" + report);
+        }
+
+        /// <summary>Quantos pontos das asas podem roçar a pele do corpo (meio voxel, junto do ombro).</summary>
+        const int WingTouch = 3;
 
         [UnityTest, Timeout(600000)]
         public IEnumerator VoxelArt_DoesNotClipWhileAnimating()
