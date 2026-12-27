@@ -1666,7 +1666,8 @@ namespace Hearth.Village
                     hurt = true;
                     if (d <= facingAt && em.Exists(f.v) && !em.HasComponent<KnockedOut>(f.v)) { facingAt = d; facing = fi; }
                 }
-                if (!stunned && facing >= 0)
+                bool blind = DruidSpells.Blind(em, e); // EXTRA-13: cercado pela Revoada, erra o golpe
+                if (!stunned && !blind && facing >= 0)
                 {
                     var f = fighters[facing];
                     FaceAndStrike(ref r, f.at, now);
@@ -1684,7 +1685,7 @@ namespace Hearth.Village
                     hurt = true;
                 }
                 // No fighter at hand: it hits whoever else stands within reach.
-                if (!hurt && !stunned && r.State == RaiderState.Approach) HitBystander(ref r, dt, now);
+                if (!hurt && !stunned && !blind && r.State == RaiderState.Approach) HitBystander(ref r, dt, now);
                 if (r.Health <= 0f)
                 {
                     Defeated(e, r, now);

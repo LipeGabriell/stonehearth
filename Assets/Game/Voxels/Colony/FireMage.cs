@@ -507,6 +507,10 @@ namespace Hearth.Village
                 }
                 if (wall.Length > 0) HurtCrossers(em, now, until);
             }
+            // Os Espinheiros barram o caminho dos orcs do mesmo jeito (EXTRA-13); ferir é com o SpellFieldSystem.
+            if (em.HasBuffer<ThornCell>(colony))
+                foreach (ThornCell c in em.GetBuffer<ThornCell>(colony, true))
+                    for (int y = -1; y <= 1; y++) _wallCells.Add(c.Cell + new int3(0, y, 0));
         }
 
         void HurtCrossers(EntityManager em, double now, double wallUntil)

@@ -466,10 +466,10 @@ namespace Hearth.Village
                 string none = gone ? "o alvo se foi" : Druids.NoTarget(em, power, task.Entity, task.Target, target);
                 if (none != null) { ColonyLog.Post(em, $"{Druids.PowerName(power)}: {none}.", MessageKind.Work, null, v); Finish(v); return; }
                 float3 at = em.GetComponentData<VillagerBody>(v).Position;
-                if (task.Step == 0 || math.distance(at, target) > ForestRules.PowerReach + CastSlack)
+                if (task.Step == 0 || math.distance(at, target) > Spells.Def(spell).Reach + CastSlack)
                 {
                     int3 t = (int3)math.floor(target);
-                    if (math.distance(at, target) > ForestRules.PowerReach && (!Nav.TryStandNear(ref _w, t.xz, t.y, 4, out int3 stand) || !StartWalk(v, stand)))
+                    if (math.distance(at, target) > Spells.Def(spell).Reach && (!Nav.TryStandNear(ref _w, t.xz, t.y, 4, out int3 stand) || !StartWalk(v, stand)))
                     { Fail(v, t, "sem caminho até o alvo"); return; }
                     Next(v, ref task, 1);
                     return;
@@ -481,7 +481,7 @@ namespace Hearth.Village
             if (!gone) Face(v, (int3)math.floor(target));
             if (!KeepCasting(v)) return;
             string name = em.GetComponentData<Villager>(v).Name.ToString();
-            bool missed = gone || math.distance(em.GetComponentData<VillagerBody>(v).Position, target) > ForestRules.PowerReach + CastSlip
+            bool missed = gone || math.distance(em.GetComponentData<VillagerBody>(v).Position, target) > Spells.Def(spell).Reach + CastSlip
                 || Druids.NoTarget(em, power, task.Entity, task.Target, target) != null;
             if (missed)
             {
@@ -491,6 +491,7 @@ namespace Hearth.Village
                 return;
             }
             Spells.Done(em, v, spell, _now);
+            DruidSpells.Cast(em, v, spell, task.Entity, task.Target, target, _now);
             switch (power)
             {
                 case DruidPower.Grow:
@@ -519,6 +520,12 @@ namespace Hearth.Village
             if (task.Entity != Entity.Null)
             {
                 if (!em.Exists(task.Entity)) { gone = true; return default; }
+                if (em.HasComponent<VillagerBody>(task.Entity)) return em.GetComponentData<VillagerBody>(task.Entity).Position;
+                if (!em.HasComponent<WildAnimal>(task.Entity) && !em.HasComponent<Field>(task.Entity))
+                {
+                    gone = !SpellTargets.Is(em, task.Entity, out SpellTarget foe);
+                    return foe.At;
+                }
                 if (em.HasComponent<WildAnimal>(task.Entity)) return em.GetComponentData<WildAnimal>(task.Entity).Position;
                 if (em.HasComponent<Field>(task.Entity))
                 {

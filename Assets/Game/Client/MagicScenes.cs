@@ -200,7 +200,7 @@ namespace Hearth.Client
         {
             if (Fade < 0.99f && Scene != MagicScene.Wall) return;
             var hand = new Vector3(0f, 14f, 13f);
-            bool druid = Scene <= MagicScene.HealLand;
+            bool druid = Scene <= MagicScene.HealLand || Scene >= MagicScene.Roots && Scene <= MagicScene.OakSkin;
             if (druid && Scene != MagicScene.Calm && t > 1.1f && t < 1.84f) Halo(MagicFx.Gold, hand, 1, 4f, 1.2f);
             switch (Scene)
             {
@@ -282,6 +282,45 @@ namespace Hearth.Client
                     // O jorro do Chamar a lava a 0,67, na saída (adiantado) e na chegada (atrasado).
                     Jet(t < 1.83f ? Vector3.zero : T, t < 1.83f ? t + 0.83f : t - 0.12f, 0.67f);
                     break;
+                case MagicScene.Roots:
+                {
+                    Veins(t);
+                    for (int j = 0; j < 9; j++)
+                        if (t > 2.03f + 0.026f * j && t < 2.19f + 0.026f * j)
+                            for (int l = 0; l < 2; l++) E(MagicFx.Earth, T + new Vector3((j - 4) * 2.4f, 1f, R(-8f, 8f)), J(6f) + new Vector3(0f, R(4f, 14f), 0f), R(0.31f, 0.76f), R(1f, 2.5f));
+                    // As raízes voltam para a terra: torrões em volta da gaiola.
+                    if (t > Ends + 0.2f && t < Ends + 1.1f)
+                        for (int l = 0; l < 3; l++)
+                        {
+                            float a = R(0f, 6.28f), r = 17f * R(0.3f, 1f);
+                            E(MagicFx.Earth, T + new Vector3(r * Mathf.Cos(a), 1f, r * Mathf.Sin(a)), J(5f) + new Vector3(0f, R(8f, 22f), 0f), R(0.55f, 0.95f), R(1.2f, 2.4f));
+                        }
+                    break;
+                }
+                case MagicScene.Flock:
+                    if (t > 1.12f && t < Ends + 0.4f)
+                    {
+                        float q = Sat((t - 1.12f) / 1.07f);
+                        E(MagicFx.Gold, Vector3.Lerp(new Vector3(0f, 0f, 12f), T, q) + new Vector3(R(-12f, 12f), R(10f, 31f), R(-9f, 9f)), new Vector3(4f, -9f, 3f), 0.95f, R(0.63f, 1.44f), extra: true);
+                    }
+                    break;
+                case MagicScene.Thorns:
+                    Veins(t);
+                    for (int j = 0; j < Cells.Count; j++)
+                    {
+                        float at = 1.69f + 0.096f * j;
+                        if (t > at && t < at + 0.16f)
+                            for (int l = 0; l < 2; l++) E(MagicFx.Earth, Cells[j] + new Vector3(R(-4f, 4f), 1f, R(-8f, 8f)), J(6f) + new Vector3(0f, R(4f, 14f), 0f), R(0.31f, 0.76f), R(1f, 2.5f));
+                    }
+                    break;
+                case MagicScene.OakSkin:
+                    if (t > 1.54f && t < 3.04f)
+                        for (int j = 0; j < 3; j++)
+                        {
+                            float q = t - 1.54f, a = 6f * q + 2.09f * j;
+                            E(MagicFx.Gold, T + new Vector3(11f * Mathf.Sin(a), 15f * q, 11f * Mathf.Cos(a)), new Vector3(6f * Mathf.Cos(a), 9f, -6f * Mathf.Sin(a)), 0.72f, R(0.85f, 2.6f));
+                        }
+                    break;
                 case MagicScene.CalmDragon:
                     if (t < 3.8f)
                     {
@@ -332,7 +371,7 @@ namespace Hearth.Client
 
         // ------------------------------------------------------------------ desenhar
 
-        static readonly int[] Accent = { 0xbedc5a, 0xffd687, 0x99e282, 0xff993d, 0xff993d, 0xff993d, 0xff993d, 0xff993d, 0xff993d, 0xff993d };
+        static readonly int[] Accent = { 0xbedc5a, 0xffd687, 0x99e282, 0xff993d, 0xff993d, 0xff993d, 0xff993d, 0xff993d, 0xff993d, 0xff993d, 0xe9b951, 0xf9dc93, 0xc78548, 0xebb556 };
 
         public void Draw(float t)
         {
@@ -366,11 +405,202 @@ namespace Hearth.Client
                 case MagicScene.CallLava: Call(t); break;
                 case MagicScene.CalmDragon: Dragon(t); break;
                 case MagicScene.Step: Ember(t); break;
+                case MagicScene.Roots: Roots(t); break;
+                case MagicScene.Flock: Flock(t); break;
+                case MagicScene.Thorns: Creep(t, S(t, 1.28f, 1.84f), 0xc78548); break;
+                case MagicScene.OakSkin:
+                    Seal(T + Vector3.up * 0.32f, 17f, P(t, 1.1f, 1.71f, 2.72f, 3.64f), 0xe0ae58, t * 0.53f, Quaternion.identity);
+                    Lamp(T + new Vector3(0f, 10f, -11f), 0xffc252, 2f * P(t, 1.84f, 2.72f, 3.08f, 4.16f), 27f);
+                    break;
             }
         }
 
         /// <summary>A largura do corpo na cena: no Passo de brasa ele se estreita, some e reaparece.</summary>
         public float Wide(float t) => Scene == MagicScene.Step ? 1f - P(t, 0.99f, 1.44f, 2.1f, 2.52f) : 1f;
+
+        /// <summary>Quando o efeito acaba, no tempo da cena (a regra diz: raízes, pássaros).</summary>
+        public float Ends = float.MaxValue;
+
+        // ------------------------------------------------------------------ o Druida
+
+        /// <summary>A terra que salta no caminho dos veios.</summary>
+        void Veins(float t)
+        {
+            float reach = Mathf.Max(8f, T.z - 5f);
+            for (int j = 0; j < 5; j++)
+            {
+                float q = (t - 1.35f - j * 0.04f) / 0.84f;
+                if (q > 0f && q < 1f) E(MagicFx.Earth, new Vector3((j - 2) * q * 6f + 2f * Mathf.Sin(q * 13f + j), 1f + T.y * q, 8f + q * (reach - 5f)), J(3f) + new Vector3(0f, 6f, 0f), R(0.32f, 0.72f), R(1f, 2f));
+            }
+        }
+
+        /// <summary>Um pedaço de raiz: madeira com um veio mais claro, ou musgo.</summary>
+        void Wood(Vector3 a, Vector3 b, float wide, bool moss)
+        {
+            Rod(a, b, wide, moss ? 0x56402c : 0x754029, 0f);
+            var up = new Vector3(-wide * 0.36f, wide * 0.29f, 0f);
+            Rod(a + up, b + up, wide * 0.39f, moss ? 0x859344 : 0xb37d42, 0f);
+        }
+
+        /// <summary>As três raízes que correm pelo chão, de quem lança até o alvo, com o fio aceso por cima.</summary>
+        void Creep(float t, float q, int rgb)
+        {
+            float leave = 1f - S(t, 4.1f, 5f);
+            if (q <= 0f || leave <= 0.02f || Fade <= 0.02f) return;
+            leave *= Fade;
+            float step = Mathf.Max(0.5f, (T.z - 3f) / 19f), drop = T.y / 19f;
+            for (int j = 0; j < 3; j++)
+            {
+                var prev = new Vector3(0f, 0.48f, 3f);
+                for (int l = 0; l < 19; l++)
+                {
+                    float a = Sat(q * 19f - l);
+                    if (a <= 0f) break;
+                    var p = new Vector3((j - 1) * l * 0.36f + 1.33f * Mathf.Sin(l * 1.5f + j), 0.56f + drop * (l + a), 3f + (l + a) * step);
+                    Rod(prev, p, 1.4f * leave, 0x67472b, 0f);
+                    Rod(prev + Vector3.up * 0.7f, p + Vector3.up * 0.7f, 0.42f * leave, rgb, 1.85f);
+                    prev = p;
+                }
+            }
+        }
+
+        /// <summary>Raízes aprisionadoras: a gaiola sobe torcida em volta do círculo e, no fim, solta de cima para
+        /// baixo e volta para a terra.</summary>
+        void Roots(float t)
+        {
+            Creep(t, S(t, 1.32f, 2.07f), 0xe9b951);
+            for (int j = 0; j < 7; j++)
+            {
+                float a0 = j * 2.4f;
+                Vector3 prev = T + new Vector3(17f * Mathf.Cos(a0), 0f, 17f * Mathf.Sin(a0));
+                for (int l = 0; l < 14; l++)
+                {
+                    float q = Sat((t - 1.94f - j * 0.042f) * 1.1f - l / 14f);
+                    if (q <= 0f) break;
+                    float f = l / 14f + Mathf.Min(q, 1f / 14f), a = a0 + 2.17f * f, radius = 17f - 9f * Mathf.Sin(f * 2.1f), high = f * (16f + j % 3 * 3f);
+                    float from = Ends + 0.9f * (1f - high / 22f) + 0.15f * Mathf.Sin(j * 5f + l), gone = S(t, from, from + 0.4f);
+                    Vector3 p = T + new Vector3(radius * Mathf.Cos(a), high - 7f * gone * gone, radius * Mathf.Sin(a));
+                    if (gone < 0.98f)
+                    {
+                        Wood(prev, p, (3.7f - 2.65f * f) * (1f - gone) * Fade, j % 2 == 1);
+                        if (l is 4 or 8 or 12) Box(p + new Vector3(1f, 1f, 0f), new Vector3(2f, 1f, 4f) * (1f - gone), 0x92be46, 0f, Quaternion.Euler(22f, j * 53f, 23f));
+                    }
+                    prev = p;
+                }
+            }
+            Burst(T, (t - 2f) / 0.66f, 16f, 0xd39955);
+            Lamp(T + Vector3.up * 10f, 0xe1a445, 1.3f * S(t, 2.06f, 2.93f) * (1f - S(t, Ends - 0.1f, Ends + 0.9f)), 22f);
+        }
+
+        /// <summary>Revoada: doze pássaros saem dele, cercam o alvo enquanto dura e vão embora por cima.</summary>
+        void Flock(float t)
+        {
+            for (int j = 0; j < 12; j++)
+            {
+                float u = t - 0.68f - j * 0.077f, off = Ends - 0.3f + j * 0.05f;
+                if (u <= 0f || t >= off + 0.95f) continue;
+                float a = u / 3.05f * 9.7f + j * 2.4f, rad = 14f + 6f * Mathf.Sin(2f * a), k = S(u, 0f, 0.98f), exit = S(t, off, off + 0.95f);
+                Vector3 around = T + new Vector3(rad * Mathf.Cos(a), 20f + 9f * Mathf.Sin(2f * a + j) + 4f * Mathf.Sin(a), rad * Mathf.Sin(a));
+                Vector3 p = Vector3.Lerp(new Vector3(1f, 21f, 6f), around, k) + new Vector3(-28f, 38f, 53f) * exit;
+                Quaternion b = Quaternion.Euler(7f, -a * Mathf.Rad2Deg * k, 19f * Mathf.Sin(a));
+                float scale = Mathf.Min(1f, Mathf.Min(u * 3.6f, (off + 0.95f - t) * 3f)) * Fade;
+                void Bird(Vector3 at, Vector3 size, int rgb, Quaternion turn) => Box(p + b * (at * scale), size * scale, rgb, 0f, b * turn);
+                Quaternion none = Quaternion.identity;
+                Bird(Vector3.zero, new Vector3(2.3f, 2.1f, 4.6f), 0x303344, none);
+                Bird(new Vector3(0f, 1f, 2f), new Vector3(2f, 2f, 2f), 0x263143, none);
+                Bird(new Vector3(0f, 0.7f, 3.4f), new Vector3(1f, 1f, 1.3f), 0xe9a838, none);
+                Bird(new Vector3(0f, 0f, -2.7f), new Vector3(2.42f, 0.74f, 2f), 0x192337, none);
+                for (int side = -1; side <= 1; side += 2)
+                {
+                    float beat = t * 22f + j * 1.3f;
+                    Quaternion r = Quaternion.Euler(0f, 0f, side * (12f + 46f * Mathf.Sin(beat))), tip = Quaternion.Euler(0f, 0f, side * (44f * Mathf.Sin(beat - 0.88f) - 8f));
+                    var root = new Vector3(side, 0f, 0f);
+                    Bird(root + r * new Vector3(side * 1.62f, 0f, 0f), new Vector3(3.7f, 0.86f, 2.5f), 0x475674, r);
+                    Bird(root + r * new Vector3(side * 3.2f, 0f, 0f) + tip * new Vector3(side * 1.5f, 0f, -0.8f), new Vector3(3.61f, 0.7f, 2.8f), 0x22293a, tip);
+                }
+            }
+        }
+
+        /// <summary>Uma moita dos Espinheiros (cena própria, com a célula na origem e a linha em X): cresce em
+        /// <paramref name="age"/> e, <paramref name="ended"/> segundos depois do fim, seca e desmancha de cima para baixo.</summary>
+        public void Bush(int j, float age, float ended)
+        {
+            float grow = S(age, 0f, 0.58f), dry = S(ended, 0f, 0.8f);
+            int Dry(int rgb)
+            {
+                Color c = Color.Lerp(MagicFx.Rgb(rgb), MagicFx.Rgb(0x8a7a62), 0.75f * dry);
+                return (int)(c.r * 255f) << 16 | (int)(c.g * 255f) << 8 | (int)(c.b * 255f);
+            }
+            var foot = new Vector3(0f, 0f, 2f * Mathf.Sin(j));
+            for (int h = 0; h < 2; h++)
+            {
+                Vector3 prev = foot + new Vector3(0f, 0f, h * 5f - 2f);
+                for (int l = 0; l < 6; l++)
+                {
+                    float v = Sat(6f * grow - l);
+                    if (v <= 0f) break;
+                    Vector3 end = prev + new Vector3((2 * h - 1) * 3.1f, 3.6f + Mathf.Sin(4f * j + l) * 1.2f, 1.6f * Mathf.Cos(l)) * v;
+                    float odd = Mathf.Repeat(Mathf.Sin(j * 7.1f + l * 3.7f + h) * 43.7f, 1f), a = Mathf.Max(0f, ended - 0.7f - 0.9f * (1f - end.y / 26f) - 0.25f * odd), gone = Sat(a / 0.7f), left = 1f - gone * gone;
+                    if (left > 0.03f)
+                    {
+                        var fall = new Vector3((odd - 0.5f) * 10f * a, -45f * a * a, (Mathf.Repeat(odd * 7f, 1f) - 0.5f) * 10f * a);
+                        fall.y = Mathf.Max(fall.y, 0.4f - prev.y);
+                        bool moss = l % 2 == 1;
+                        float wide = (3.2f - l * 0.34f) * left;
+                        var up = new Vector3(-wide * 0.36f, wide * 0.29f, 0f);
+                        Rod(prev + fall, end + fall, wide, Dry(moss ? 0x56402c : 0x754029), 0f);
+                        Rod(prev + fall + up, end + fall + up, wide * 0.39f, Dry(moss ? 0x859344 : 0xb37d42), 0f);
+                        Rod(end + fall, end + fall + new Vector3(0f, 3f, -5.5f) * v * left, 1.07f * left, Dry(0xf6d697), 0f);
+                        if (moss) Box(end + fall + Vector3.right, new Vector3(4f, 2.8f, 4.4f) * left, Dry(0x6f9031), 0f, Quaternion.Euler(0f, j * 38f, 26f));
+                    }
+                    prev = end;
+                }
+            }
+            Lamp(foot + Vector3.up * 4f, 0xffba43, 2f * Bell(age, 0.28f, 0.27f), 13f);
+        }
+
+        /// <summary>A Pele de carvalho em volta de alguém (cena própria, com ele na origem): as tábuas sobem, vêm as
+        /// ombreiras e o emblema; no fim ela racha e as tábuas caem para fora.</summary>
+        public void Bark(float age, float ended)
+        {
+            for (int j = 0; j < 14; j++)
+            {
+                float q = S(age, 0.051f * j, 0.051f * j + 1.07f), a = j * 2f * Mathf.PI / 14f;
+                if (q <= 0f) continue;
+                var v = new Vector3(Mathf.Cos(a), 0f, Mathf.Sin(a));
+                float h = (11f + 2f * Mathf.Cos(a * 2f)) * q;
+                Plank(v * 8f + Vector3.up * (5f + h * 0.5f), new Vector3(2.7f, h, 4.31f), j % 2 != 0 ? 0x76442a : 0xa06938, Quaternion.Euler(6f * Mathf.Sin(j), -a * Mathf.Rad2Deg, 0f), v, 0.07f * j, ended);
+                Plank(v * 9.4f + Vector3.up * (5f + h * 0.54f), new Vector3(1f, h * 0.78f, 0.72f), 0x4e3221, Quaternion.Euler(0f, -a * Mathf.Rad2Deg, 0f), v, 0.07f * j, ended);
+            }
+            float pads = S(age, 0.38f, 1.09f), mark = S(age, 0.63f, 1.14f);
+            for (int side = -1; side <= 1; side += 2)
+                for (int j = 0; j < 3; j++)
+                    Plank(new Vector3(side * (9f + j), 16f - j * 1.27f, 0f), new Vector3(6f, 2.1f, 10f) * pads, j == 0 ? 0x92a841 : j == 1 ? 0x87622d : 0x5e3c23, Quaternion.Euler(0f, 0f, side * -15f), new Vector3(side, 0f, 0f), 0.5f + 0.07f * j, ended);
+            if (ended < 0.7f) Box(new Vector3(0f, 13f, 10f), new Vector3(4f, 4f, 1.8f) * mark * (1f - S(ended, 0.4f, 0.7f)), 0xffda6e, 1.8f, Quaternion.Euler(0f, 0f, 45f));
+            if (ended > 0f) Lamp(new Vector3(0f, 10f, 10f), 0xffc252, 1.3f * Bell(ended, 0.4f, 0.5f), 30f);
+        }
+
+        void Plank(Vector3 p, Vector3 size, int rgb, Quaternion turn, Vector3 way, float late, float ended)
+        {
+            float a = Mathf.Max(0f, ended - late), left = 1f - Sat((a - 0.55f) / 0.5f);
+            p += way * 16f * a;
+            p.y = Mathf.Max(0.6f, p.y + 6f * a - 70f * a * a);
+            Box(p, size * left, rgb, 0f, turn);
+        }
+
+        /// <summary>O pó da casca que racha, ou o da moita que seca (um passo de 1/60 s).</summary>
+        public void Crumble(float ended, bool bark)
+        {
+            if (ended <= 0f || ended > 1.2f) return;
+            if (bark)
+            {
+                float a = R(0f, 6.28f);
+                for (int k = 0; k < 2; k++) E(MagicFx.Gold, new Vector3(9f * Mathf.Cos(a), R(4f, 18f), 9f * Mathf.Sin(a)), J(3f) + new Vector3(0f, R(6f, 16f), 0f), R(0.7f, 1.2f), R(0.8f, 1.5f));
+            }
+            else if (ended > 0.4f && _random.NextDouble() < 0.5) E(MagicFx.Earth, new Vector3(R(-6f, 6f), R(1f, 16f), R(-4f, 4f)), J(4f) + new Vector3(0f, R(-2f, 6f), 0f), R(0.7f, 1.2f), R(1f, 2f));
+        }
+
+        // ------------------------------------------------------------------ o Mago
 
         /// <summary>O Passo de brasa: o selo e a coluna de brasas na saída, a fita que atravessa, o selo na chegada.</summary>
         void Ember(float t)

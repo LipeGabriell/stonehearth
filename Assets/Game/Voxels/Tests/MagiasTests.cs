@@ -102,8 +102,8 @@ namespace Hearth.Voxels.Tests
             EntityManager em = lair.Em;
             Spell[][] druid =
             {
-                new[] { Spell.Grow, Spell.Calm, Spell.WolfForm }, new[] { Spell.DeerForm }, new[] { Spell.OwlForm },
-                new[] { Spell.HealLand, Spell.BearForm }, new Spell[0],
+                new[] { Spell.Grow, Spell.Calm, Spell.WolfForm }, new[] { Spell.DeerForm, Spell.Roots }, new[] { Spell.OwlForm, Spell.Flock, Spell.Thorns },
+                new[] { Spell.HealLand, Spell.BearForm, Spell.OakSkin }, new Spell[0],
             };
             Spell[][] mage =
             {
@@ -141,7 +141,7 @@ namespace Hearth.Voxels.Tests
         {
             Spellbook b = Spellbook.New;
             foreach (SpellDef s in Spells.All)
-                Assert.AreEqual(s.Spell is Spell.Fireball or Spell.Grow or Spell.FireLance or Spell.EmberStep ? SpellMode.Auto : SpellMode.Command, b.Mode(s.Spell), s.Name);
+                Assert.AreEqual(s.Spell is Spell.Fireball or Spell.Grow or Spell.FireLance or Spell.EmberStep or Spell.Roots or Spell.OakSkin ? SpellMode.Auto : SpellMode.Command, b.Mode(s.Spell), s.Name);
             Assert.AreEqual(30f, b.Reserve, 1e-3f);
             foreach (SpellDef s in Spells.All)
                 foreach (SpellMode mode in new[] { SpellMode.Off, SpellMode.Auto, SpellMode.Command })
@@ -357,6 +357,170 @@ namespace Hearth.Voxels.Tests
             Assert.IsTrue(Nav.IsStandable(ref w, feet), "em chão firme");
             Assert.Less(feet.x, 28, "do lado de cá da parede");
             Assert.AreEqual(MageRules.MaxBrasa - FireSpells.StepCost, em.GetComponentData<FireMage>(m).Brasa, 1e-2f);
+        }
+
+        // ------------------------------------------------------------------ lote 3 · o Druida que segura o ataque
+
+        /// <summary>O passo que o sistema dos orcs daria neste quadro.</summary>
+        static void Walk(EntityManager em, Entity orc, float x)
+        {
+            Raider r = em.GetComponentData<Raider>(orc);
+            r.Position.x += x;
+            em.SetComponentData(orc, r);
+        }
+
+        static Vector X(EntityManager em, Entity orc) => new Vector { At = em.GetComponentData<Raider>(orc).Position.x, Health = em.GetComponentData<Raider>(orc).Health };
+
+        struct Vector { public float At, Health; }
+
+        [Test]
+        public void TheRoots_HoldTheBand_SlowTheChief_AndLetGo()
+        {
+            using var lair = new Lair("Raízes");
+            lair.Dragon.Enabled = false;
+            EntityManager em = lair.Em;
+            Entity d = Druid(lair, new int3(20, Floor, 24), TradeLevels.PractitionerAt);
+            float3 centre = VillagerBody.Centre(new int3(29, Floor, 24));
+            Entity a = Orc(em, new int3(29, Floor, 24), 500f), b = Orc(em, new int3(29, Floor, 25), 500f), out1 = Orc(em, new int3(29, Floor, 28), 500f), chief = Orc(em, new int3(28, Floor, 24), 500f);
+            Raider c = em.GetComponentData<Raider>(chief);
+            c.Kind = RaiderKind.Chief;
+            em.SetComponentData(chief, c);
+            // Sozinha, com dois ou mais juntos.
+            Assert.IsTrue(Until(lair, d, () => X(em, a).Health < 500f, 120), "sai sozinha");
+            Assert.AreEqual(497f, X(em, a).Health, 1e-3f, "peso 0,5");
+            Assert.AreEqual(497f, X(em, b).Health, 1e-3f);
+            Assert.AreEqual(500f, X(em, out1).Health, 1e-3f, "fora do círculo");
+            Spells.SetMode(em, d, Spell.Roots, SpellMode.Off);
+            float at = X(em, a).At, chiefAt = X(em, chief).At, freeAt = X(em, out1).At;
+            const int held = 12; // 3 dos 4 segundos
+            for (int i = 0; i < held; i++)
+            {
+                foreach (Entity e in new[] { a, out1, chief }) Walk(em, e, 0.1f);
+                lair.Tick();
+            }
+            Assert.AreEqual(at, X(em, a).At, 1e-3f, "preso no lugar");
+            Assert.AreEqual(chiefAt + held * 0.1f * DruidSpells.RootsSlow, X(em, chief).At, 1e-2f, "o chefe só fica lento");
+            Assert.AreEqual(freeAt + held * 0.1f, X(em, out1).At, 1e-2f);
+            lair.Tick(6);
+            Walk(em, a, 0.5f);
+            lair.Tick();
+            Assert.AreEqual(at + 0.5f, X(em, a).At, 1e-3f, "passados 4 segundos, solta");
+            Assert.AreEqual(100f - DruidSpells.RootsCost, em.GetComponentData<Druid>(d).Vigor, 1e-2f);
+        }
+
+        [Test]
+        public void TheFlock_BlindsAndSlowsOneEnemy_AndPecksIt()
+        {
+            using var lair = new Lair("Revoada");
+            lair.Dragon.Enabled = false;
+            EntityManager em = lair.Em;
+            Entity d = Druid(lair, new int3(20, Floor, 24), TradeLevels.ExperiencedAt);
+            Spells.SetMode(em, d, Spell.Roots, SpellMode.Off);
+            Entity a = Orc(em, new int3(30, Floor, 24), 500f), b = Orc(em, new int3(30, Floor, 26), 500f);
+            Assert.IsFalse(Druids.Order(em, d, DruidPower.Flock, Entity.Null, new int3(30, Floor, 24), out _), "pede um inimigo");
+            Assert.IsTrue(Druids.Order(em, d, DruidPower.Flock, a, default, out string why), why);
+            Assert.IsTrue(Until(lair, d, () => DruidSpells.Blind(em, a), 60));
+            Assert.IsFalse(DruidSpells.Blind(em, b), "um alvo só");
+            float at = X(em, a).At;
+            for (int i = 0; i < 8; i++) { Walk(em, a, 0.1f); lair.Tick(); }
+            Assert.AreEqual(at + 0.8f * DruidSpells.FlockPace, X(em, a).At, 1e-2f, "a 60% do passo");
+            lair.Tick(20);
+            Assert.IsFalse(DruidSpells.Blind(em, a), "6 segundos");
+            Assert.AreEqual(500f - SpellTargets.Power * DruidSpells.FlockWeight * DruidSpells.FlockSeconds, X(em, a).Health, 0.5f);
+            Assert.AreEqual(500f, X(em, b).Health, 1e-3f);
+        }
+
+        [Test]
+        public void TheOakSkin_ProtectsTheWounded_DoesNotAddToTheStoneskin_AndIgnoresTheReserveWhenDying()
+        {
+            using var lair = new Lair("Pele de carvalho");
+            lair.Dragon.Enabled = false;
+            EntityManager em = lair.Em;
+            Entity d = Druid(lair, new int3(20, Floor, 24), TradeLevels.SpecialistAt, 40f), friend = lair.Villager(new int3(24, Floor, 24));
+            Spells.SetMode(em, d, Spell.Roots, SpellMode.Off);
+            Orc(em, new int3(26, Floor, 24), 500f);
+            void Wound(float health) { VillagerNeeds n = em.GetComponentData<VillagerNeeds>(friend); n.Health = health; em.SetComponentData(friend, n); Hold(lair, friend, new int3(24, Floor, 24)); }
+            float3 from = em.GetComponentData<VillagerBody>(d).Position;
+            Wound(0.8f);
+            Assert.IsFalse(DruidSpells.BestOak(em, from, out _, out _), "são, não precisa");
+            Wound(0.45f);
+            Assert.IsTrue(DruidSpells.BestOak(em, from, out Entity who, out bool dying));
+            Assert.AreEqual(friend, who);
+            Assert.IsFalse(dying);
+            Assert.IsFalse(Spells.AutoReady(em, d, Spell.OakSkin, lair.Now, dying), "40 de Vigor menos 25: abaixo da reserva");
+            Wound(0.2f);
+            Assert.IsTrue(DruidSpells.BestOak(em, from, out _, out dying) && dying);
+            Assert.IsTrue(Spells.AutoReady(em, d, Spell.OakSkin, lair.Now, dying), "morrendo, a reserva não vale");
+            Assert.IsTrue(Druids.Order(em, d, DruidPower.OakSkin, friend, default, out string why), why);
+            Assert.IsTrue(Until(lair, d, () => DruidSpells.HasOak(em, friend), 60));
+            Assert.AreEqual(DruidSpells.OakDefense, Alchemy.DefenseBonus(em, friend), 1e-4f);
+            // O empurrão do dragão não o tira do que fazia.
+            em.AddComponent<DragonShoved>(friend);
+            lair.Tick();
+            Assert.IsFalse(em.HasComponent<DragonShoved>(friend));
+            lair.Tick((int)(DruidSpells.OakSeconds / Dt) + 2);
+            Assert.IsFalse(DruidSpells.HasOak(em, friend), "30 segundos");
+            Assert.AreEqual(0f, Alchemy.DefenseBonus(em, friend), 1e-4f);
+        }
+
+        [Test]
+        public void TheThorns_BlockTheOrcs_HurtWhoTouches_GiveWay_AndBurnFaster()
+        {
+            using var lair = new Lair("Espinheiros");
+            lair.Dragon.Enabled = false;
+            EntityManager em = lair.Em;
+            Entity d = Druid(lair, new int3(20, Floor, 24), TradeLevels.ExperiencedAt);
+            Spells.SetMode(em, d, Spell.Roots, SpellMode.Off);
+            Assert.IsTrue(Druids.Order(em, d, DruidPower.Thorns, Entity.Null, new int3(28, Floor, 24), out string why), why);
+            Assert.IsTrue(Until(lair, d, () => DruidSpells.Thorns(em).Length > 0, 60));
+            Assert.AreEqual(MageRules.WallLength, DruidSpells.Thorns(em).Length);
+            lair.Tick();
+            VoxelReader w = VoxelReader.Create(em);
+            var cell = new int3(28, Floor, 24);
+            Assert.IsTrue(Nav.IsStandable(ref w, cell), "a vila passa");
+            w.Barred = true;
+            Assert.IsTrue(w.IsFireWall(cell), "os orcs, não");
+            // Quem encosta se fere, e a moita dele cede; a outra ponta fica.
+            Entity orc = Orc(em, new int3(29, Floor, 24), 500f);
+            lair.Tick(8);
+            Assert.AreEqual(500f - SpellTargets.Power * DruidSpells.ThornWeight * 2f, X(em, orc).Health, 0.1f, "2 segundos encostado");
+            float touched = 0f, far = 0f;
+            foreach (ThornCell c in DruidSpells.Thorns(em)) { if (c.Cell.Equals(cell)) touched = c.Health; if (c.Cell.z == 27) far = c.Health; }
+            Assert.AreEqual(SiegeRules.WoodSeconds - 2f, touched, 0.1f);
+            Assert.AreEqual(SiegeRules.WoodSeconds, far, 1e-3f);
+            // O fogo a come no dobro da pressa.
+            Lava.TryState(em, out LavaState lava);
+            lava.Burning[new int3(28, Floor - 1, 27)] = default;
+            for (int i = 0; i < 30 && DruidSpells.Thorns(em).Length == MageRules.WallLength; i++) { lava.Burning[new int3(28, Floor - 1, 27)] = default; lair.Tick(); }
+            Assert.Less(DruidSpells.Thorns(em).Length, MageRules.WallLength, "a que arde cai antes do prazo");
+            lair.Tick((int)(DruidSpells.ThornSeconds / Dt));
+            Assert.AreEqual(0, DruidSpells.Thorns(em).Length, "25 segundos");
+        }
+
+        [Test]
+        public void SaveAndLoad_KeepTheThornsAndTheOakSkin()
+        {
+            string json;
+            int id;
+            double until;
+            using (var lair = new Lair("Antes, as que ficam"))
+            {
+                lair.Dragon.Enabled = false;
+                EntityManager em = lair.Em;
+                Entity d = Druid(lair, new int3(20, Floor, 24), TradeLevels.SpecialistAt);
+                id = em.GetComponentData<Hearth.Village.Villager>(d).Id;
+                DruidSpells.Cast(em, d, Spell.OakSkin, d, default, default, lair.Now);
+                DruidSpells.Cast(em, d, Spell.Thorns, Entity.Null, new int3(28, Floor, 24), default, lair.Now);
+                until = em.GetComponentData<OakSkin>(d).Until;
+                json = UnityEngine.JsonUtility.ToJson(GameSave.Capture(em));
+            }
+            using var after = new Lair("Depois, as que ficam");
+            after.Dragon.Enabled = false;
+            EntityManager r = after.Em;
+            GameSave.RestoreColony(r, UnityEngine.JsonUtility.FromJson<GameSave.ColonyDto>(json));
+            Assert.AreEqual(until, r.GetComponentData<OakSkin>(ColonyLog.Find(r, id)).Until, 1e-6);
+            Assert.AreEqual(MageRules.WallLength, DruidSpells.Thorns(r).Length);
+            Assert.AreEqual(SiegeRules.WoodSeconds, DruidSpells.Thorns(r)[3].Health, 1e-3f);
         }
 
         // ------------------------------------------------------------------ a experiência e o preparo

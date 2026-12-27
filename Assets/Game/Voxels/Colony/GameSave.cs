@@ -357,6 +357,7 @@ namespace Hearth.Village
             public MassifSave massif = new MassifSave();
             /// <summary>H4-6: a lava, o que arde, o dragão, as criaturas do vulcão, o altar e o Mago.</summary>
             public VolcanoSave volcano = new VolcanoSave();
+            public SpellFieldSave spells = new SpellFieldSave();
             /// <summary>BASE-5: a luta das fichas (quem luta, o golpe em preparação, as áreas no chão).</summary>
             public Hearth.Fighting.CombatSave combat = new Hearth.Fighting.CombatSave();
             /// <summary>H4-5: a floresta ancestral (Favor, pactos, guardiões, árvores, rito) e as mudas ancestrais.</summary>
@@ -428,6 +429,7 @@ namespace Hearth.Village
                 coldStore = ColdStoreSave.Capture(em),
                 massif = MassifSave.Capture(em),
                 volcano = VolcanoSave.Capture(em),
+                spells = SpellFieldSave.Capture(em),
                 combat = Hearth.Fighting.CombatSave.Capture(em),
                 forest = ForestSave.Capture(em),
                 swamp = SwampSave.Capture(em),
@@ -1474,6 +1476,7 @@ namespace Hearth.Village
             FrostSave.Restore(em, dto.frost); // H4-3: o fogo das tendas (as peças já voltaram)
             ColdStoreSave.Restore(em, dto.coldStore); // H4-3: o gelo das caixas
             MassifSave.Restore(em, dto.massif); // H4-3: o maciço e as criaturas
+            SpellFieldSave.Restore(em, dto.spells); // EXTRA-13: os Espinheiros de pé e a Pele de carvalho
             VolcanoSave.Restore(em, dto.volcano); // H4-6: a lava, o que arde, o dragão, o Mago
             Hearth.Fighting.CombatSave.Restore(em, dto.combat); // BASE-5: depois dos aldeões, pelo id deles
             SwampSave.Restore(em, dto.swamp); // H4-4: depois das peças (os marcos e o incenso pela posição)

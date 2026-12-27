@@ -12,7 +12,7 @@ namespace Hearth.Village
     public enum DruidForm : byte { Human, Wolf, Bear, Deer, Owl }
 
     /// <summary>Os poderes, cada um uma ordem dada ao Druida. Salvos pelo número.</summary>
-    public enum DruidPower : byte { Human, Wolf, Bear, Deer, Owl, Grow, Calm, HealLand }
+    public enum DruidPower : byte { Human, Wolf, Bear, Deer, Owl, Grow, Calm, HealLand, Roots, OakSkin, Thorns, Flock }
 
     /// <summary>O Druida (H4-5, Parte C): Vigor, forma, calado, e o voo da coruja. Os modos e a reserva das
     /// magias dele estão em <see cref="Spellbook"/>.</summary>
@@ -237,8 +237,15 @@ namespace Hearth.Village
                 case DruidPower.HealLand:
                     return Swamps.InBlight(em, at) ? null : "ali não há mancha";
                 default:
-                    return null;
+                    return DruidSpells.NoTarget(em, Spells.Of(p), target, cell, at);
             }
+        }
+
+        /// <summary>Onde está o alvo: o inimigo ou o amigo, se é alguém; senão a célula.</summary>
+        static float3 PointOf(EntityManager em, Entity target, int3 cell)
+        {
+            if (SpellTargets.Is(em, target, out SpellTarget t)) return t.At;
+            return target != Entity.Null && em.Exists(target) && em.HasComponent<VillagerBody>(target) ? em.GetComponentData<VillagerBody>(target).Position : VillagerBody.Centre(cell);
         }
 
         /// <summary>O canteiro tem o que crescer?</summary>
@@ -254,7 +261,7 @@ namespace Hearth.Village
         {
             bool night = em.GetComponentData<WorldTime>(Colony.Ensure(em)).IsNight;
             why = Cannot(em, v, p, night);
-            if (why == null) why = NoTarget(em, p, target, cell, VillagerBody.Centre(cell));
+            if (why == null) why = NoTarget(em, p, target, cell, PointOf(em, target, cell));
             if (why != null) return false;
             var order = new DruidOrder { Power = p, Target = target, Cell = cell };
             if (em.HasComponent<DruidOrder>(v)) em.SetComponentData(v, order);

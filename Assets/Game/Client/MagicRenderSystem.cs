@@ -24,8 +24,8 @@ namespace Hearth.Client
         const float QuickFlight = 0.3f;
 
         /// <summary>O instante do efeito em cada cena da prévia, e onde o preparo começa nela.</summary>
-        static readonly float[] Impact = { 1.62f, 1.93f, 2.03f, 2.51f, 2.13f, 1.68f, 1.64f, 1.96f, 3.27f, 1.44f };
-        static readonly float[] Start = { 0f, 0f, 0f, 0.31f, 0.22f, 0f, 0f, 0f, 0f, 0.25f };
+        static readonly float[] Impact = { 1.62f, 1.93f, 2.03f, 2.51f, 2.13f, 1.68f, 1.64f, 1.96f, 3.27f, 1.44f, 2f, 1.27f, 1.64f, 1.84f };
+        static readonly float[] Start = { 0f, 0f, 0f, 0.31f, 0.22f, 0f, 0f, 0f, 0f, 0.25f, 0f, 0f, 0f, 0f };
 
         sealed class Live
         {
@@ -44,7 +44,27 @@ namespace Hearth.Client
         static readonly Dictionary<int3, float> s_crops = new Dictionary<int3, float>();
         static readonly Dictionary<Entity, float> s_push = new Dictionary<Entity, float>();
         static readonly Dictionary<Entity, Vector3> s_pushWay = new Dictionary<Entity, Vector3>();
+        /// <summary>O sacudir de quem está preso ou cercado: inclinação, giro e balanço, em graus.</summary>
+        static readonly Dictionary<Entity, Vector3> s_shake = new Dictionary<Entity, Vector3>();
         MagicRun _oldWall;
+
+        /// <summary>O que uma magia deixou de pé: uma moita ou a casca em alguém. Segue em cena até acabar de cair.</summary>
+        sealed class Left
+        {
+            public MagicRun Run;
+            public int Index;
+            public float Age, Ended;
+            public double Steps;
+            public bool Seen;
+        }
+
+        readonly Dictionary<int3, Left> _bushes = new Dictionary<int3, Left>();
+        readonly Dictionary<Entity, Left> _barks = new Dictionary<Entity, Left>();
+        readonly List<int3> _goneBushes = new List<int3>();
+        readonly List<Entity> _goneBarks = new List<Entity>();
+        EntityQuery _skins;
+
+        protected override void OnCreate() => _skins = GetEntityQuery(ComponentType.ReadOnly<OakSkin>(), ComponentType.ReadOnly<VillagerBody>());
         double _oldSteps;
 
         /// <summary>Medidas do último quadro: quantas cenas e o custo delas em milissegundos.</summary>
@@ -58,6 +78,8 @@ namespace Hearth.Client
         /// <summary>O tombo de quem a bola acerta: empurrado para trás e de volta.</summary>
         public static Matrix4x4 React(Entity target, Matrix4x4 root)
         {
+            if (s_shake.TryGetValue(target, out Vector3 shake))
+                return Matrix4x4.Translate(root.GetPosition()) * Matrix4x4.Rotate(Quaternion.Euler(0f, shake.y, 0f)) * Matrix4x4.Translate(-root.GetPosition()) * root * Matrix4x4.Rotate(Quaternion.Euler(shake.x, 0f, shake.z));
             if (!s_push.TryGetValue(target, out float v)) return root;
             float back = Mathf.SmoothStep(0f, 1f, v / 0.3f) * (1f - Mathf.SmoothStep(0f, 1f, (v - 0.45f) / 0.55f)), tip = (v - 0.2f) / 0.28f;
             Vector3 way = s_pushWay[target];
@@ -74,6 +96,10 @@ namespace Hearth.Client
             Spell.FireWall => MagicScene.Wall,
             Spell.FireLance => MagicScene.Lance,
             Spell.EmberStep => MagicScene.Step,
+            Spell.Roots => MagicScene.Roots,
+            Spell.Flock => MagicScene.Flock,
+            Spell.Thorns => MagicScene.Thorns,
+            Spell.OakSkin => MagicScene.OakSkin,
             Spell.CoolLava => MagicScene.CoolLava,
             Spell.CallLava => MagicScene.CallLava,
             _ => MagicScene.CalmDragon,
@@ -90,9 +116,12 @@ namespace Hearth.Client
         protected override void OnStopRunning()
         {
             _live.Clear();
+            _bushes.Clear();
+            _barks.Clear();
             SpellPoses.Clear();
             s_crops.Clear();
             s_push.Clear();
+            s_shake.Clear();
         }
 
         protected override void OnUpdate()
@@ -100,6 +129,7 @@ namespace Hearth.Client
             SpellPoses.Clear();
             s_crops.Clear();
             s_push.Clear();
+            s_shake.Clear();
             Scenes = 0;
             if (!GameBootstrap.Playing || !VoxArt.Ready) return;
             MagicFx.Warm();
@@ -107,7 +137,8 @@ namespace Hearth.Client
             Entity colony = Colony.Ensure(em);
             bool traces = em.HasBuffer<SpellTrace>(colony) && em.GetBuffer<SpellTrace>(colony, true).Length > 0;
             bool walls = em.HasBuffer<FireWallCell>(colony) && em.GetBuffer<FireWallCell>(colony, true).Length > 0;
-            if (!traces && !walls && _live.Count == 0 && MagicFx.Particles == 0 && _oldWall == null) return;
+            bool thorns = em.HasBuffer<ThornCell>(colony) && em.GetBuffer<ThornCell>(colony, true).Length > 0;
+            if (!traces && !walls && !thorns && _live.Count == 0 && _bushes.Count == 0 && _barks.Count == 0 && _skins.IsEmpty && MagicFx.Particles == 0 && _oldWall == null) return;
             long began = System.Diagnostics.Stopwatch.GetTimestamp();
             if (!MagicFx.Begin()) return;
             float dt = UnityEngine.Time.deltaTime; // tempo de jogo: a pausa e a velocidade valem aqui
@@ -136,6 +167,9 @@ namespace Hearth.Client
             }
             Scenes = _order.Count;
             OldWall(em, colony, walls && !wallRun, dt);
+            Bushes(em, colony, thorns, dt);
+            Barks(em, colony, dt);
+            Shakes(em, colony);
             _gone.Clear();
             foreach (KeyValuePair<int, Live> pair in _live) if (!pair.Value.Seen) _gone.Add(pair.Key);
             foreach (int id in _gone) _live.Remove(id);
@@ -206,6 +240,7 @@ namespace Hearth.Client
                     }
                     break;
                 case MagicScene.Wall:
+                case MagicScene.Thorns:
                     var line = new List<int3>();
                     FireMages.WallCells(trace.From, (int3)math.floor(trace.To), line);
                     foreach (int3 c in line) run.Cells.Add(run.ToLocal(OnGround(ref w, (Vector3)VillagerBody.Centre(c))));
@@ -236,7 +271,10 @@ namespace Hearth.Client
         {
             MagicRun run = l.Run;
             run.Fade = trace.State == TraceState.Lost ? Mathf.Clamp01(1f - (trace.Age - trace.EndedAt) / 0.4f) : 1f;
-            if (trace.State == TraceState.Preparing && run.Scene is MagicScene.Ball or MagicScene.Calm or MagicScene.CalmDragon) Place(em, l, trace);
+            if (trace.State == TraceState.Preparing && run.Scene is MagicScene.Ball or MagicScene.Calm or MagicScene.CalmDragon or MagicScene.OakSkin) Place(em, l, trace);
+            if (run.Scene is MagicScene.Flock or MagicScene.OakSkin) run.T = run.ToLocal(trace.To); // o alvo anda, e a cena vai com ele
+            if (run.Scene == MagicScene.Roots) run.Ends = Impact[(int)MagicScene.Roots] + DruidSpells.RootsSeconds;
+            if (run.Scene == MagicScene.Flock) run.Ends = Impact[(int)MagicScene.Flock] + DruidSpells.FlockSeconds;
             if (run.Scene == MagicScene.CalmDragon) run.Nose = run.ToLocal(Snout(em));
             if (run.Scene == MagicScene.Wall) run.WallEnds = Impact[(int)MagicScene.Wall] + MageRules.WallSeconds / CombatClock.Rate(em);
             Ready(l, trace.State == TraceState.Lost ? SceneTime(run.Scene, trace.EndedAt, trace.Prep, trace.Quick) : SceneTime(run.Scene, trace.Age, trace.Prep, trace.Quick));
@@ -270,6 +308,99 @@ namespace Hearth.Client
         {
             DragonData d = Dragon.State(em);
             return VolcanoRenderSystem.DragonPoint(d.Position, d.Heading, d.State == DragonState.Sleeping ? new Vector3(0f, 12f, 50f) : VolcanoRenderSystem.Mouth);
+        }
+
+        /// <summary>Os Espinheiros de pé, e os que caíram há pouco: a idade vem do prazo, para o save abrir com eles crescidos.</summary>
+        void Bushes(EntityManager em, Entity colony, bool standing, float dt)
+        {
+            if (!standing && _bushes.Count == 0) return;
+            foreach (Left b in _bushes.Values) b.Seen = false;
+            if (standing)
+            {
+                DynamicBuffer<ThornCell> all = em.GetBuffer<ThornCell>(colony, true);
+                double now = em.GetComponentData<WorldTime>(colony).Seconds;
+                float rate = CombatClock.Rate(em), heading = 0f;
+                if (all.Length > 1) { int3 a = all[0].Cell, z = all[all.Length - 1].Cell; heading = math.atan2(-(z.z - a.z), z.x - a.x); }
+                VoxelReader w = VoxelReader.Create(em);
+                for (int i = 0; i < all.Length; i++)
+                {
+                    ThornCell c = all[i];
+                    if (!_bushes.TryGetValue(c.Cell, out Left b))
+                    {
+                        var run = new MagicRun { Scene = MagicScene.Thorns, Id = i };
+                        Vector3 at = OnGround(ref w, (Vector3)VillagerBody.Centre(c.Cell));
+                        run.Place(at, heading, at);
+                        _bushes[c.Cell] = b = new Left { Run = run, Index = i };
+                    }
+                    b.Seen = true;
+                    b.Ended = 0f;
+                    b.Age = DruidSpells.ThornSeconds - (float)(c.Until - now) / rate - 0.094f * b.Index;
+                }
+            }
+            _goneBushes.Clear();
+            foreach (KeyValuePair<int3, Left> pair in _bushes)
+            {
+                Left b = pair.Value;
+                if (!b.Seen) b.Ended += dt;
+                if (b.Ended > 2.6f) { _goneBushes.Add(pair.Key); continue; }
+                b.Run.Bush(b.Index, b.Age, b.Ended);
+                Crumble(b, dt, false);
+            }
+            foreach (int3 c in _goneBushes) _bushes.Remove(c);
+        }
+
+        /// <summary>A casca acompanha quem a veste; quando acaba, racha onde ele estiver.</summary>
+        void Barks(EntityManager em, Entity colony, float dt)
+        {
+            if (_skins.IsEmpty && _barks.Count == 0) return;
+            foreach (Left b in _barks.Values) b.Seen = false;
+            double now = em.GetComponentData<WorldTime>(colony).Seconds;
+            float rate = CombatClock.Rate(em);
+            using (var worn = _skins.ToEntityArray(Unity.Collections.Allocator.Temp))
+                foreach (Entity v in worn)
+                {
+                    if (!_barks.TryGetValue(v, out Left b)) _barks[v] = b = new Left { Run = new MagicRun { Scene = MagicScene.OakSkin, Id = v.Index } };
+                    b.Seen = true;
+                    b.Ended = 0f;
+                    b.Age = DruidSpells.OakSeconds - (float)(em.GetComponentData<OakSkin>(v).Until - now) / rate;
+                }
+            _goneBarks.Clear();
+            foreach (KeyValuePair<Entity, Left> pair in _barks)
+            {
+                Left b = pair.Value;
+                if (!b.Seen) b.Ended += dt;
+                if (b.Ended > 2.6f || !em.Exists(pair.Key)) { _goneBarks.Add(pair.Key); continue; }
+                if (em.HasComponent<KnockedOut>(pair.Key)) continue; // caído, ela não acompanha o corpo
+                VillagerBody body = em.GetComponentData<VillagerBody>(pair.Key);
+                b.Run.Place(body.Position, body.Heading, body.Position);
+                b.Run.Bark(b.Age, b.Ended);
+                Crumble(b, dt, true);
+            }
+            foreach (Entity v in _goneBarks) _barks.Remove(v);
+        }
+
+        static void Crumble(Left b, float dt, bool bark)
+        {
+            if (b.Ended <= 0f || GameSettings.ParticleShare <= 0f) return;
+            b.Steps += dt * 60.0;
+            int n = Mathf.Min(6, (int)b.Steps);
+            b.Steps -= (int)b.Steps;
+            for (int k = 0; k < n; k++) b.Run.Crumble(b.Ended, bark);
+        }
+
+        /// <summary>Quem está preso se debate; quem está cercado gira às cegas.</summary>
+        static void Shakes(EntityManager em, Entity colony)
+        {
+            if (!em.HasBuffer<SpellBind>(colony)) return;
+            double now = em.GetComponentData<WorldTime>(colony).Seconds;
+            float rate = CombatClock.Rate(em), t = UnityEngine.Time.time;
+            foreach (SpellBind b in em.GetBuffer<SpellBind>(colony, true))
+            {
+                float left = (float)(b.Until - now) / rate, all = b.Spell == Spell.Flock ? DruidSpells.FlockSeconds : DruidSpells.RootsSeconds;
+                float force = Mathf.SmoothStep(0f, 1f, (all - left) / 0.87f) * Mathf.SmoothStep(0f, 1f, left / 0.5f);
+                s_shake[b.Who] = b.Spell == Spell.Flock ? new Vector3(14f, 32f * Mathf.Sin(7f * t), 9f * Mathf.Sin(9f * t)) * force
+                    : new Vector3(8f, 7f * Mathf.Sin(15f * t), 6f * Mathf.Sin(16f * t)) * force * (b.Pace <= 0f ? 1f : 0.4f);
+            }
         }
 
         /// <summary>O muro que segue aceso depois da cena (ou que veio de um save): as mesmas labaredas, até ele se apagar.</summary>

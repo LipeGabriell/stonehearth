@@ -14,7 +14,7 @@ namespace Hearth.Village
         None = 0,
         Grow = 1, Calm = 2, WolfForm = 3, DeerForm = 4, OwlForm = 5, HealLand = 6, BearForm = 7,
         Fireball = 8, FireWall = 9, CoolLava = 10, CallLava = 11, CalmDragon = 12,
-        FireLance = 13, EmberStep = 14,
+        FireLance = 13, EmberStep = 14, Roots = 15, OakSkin = 16, Thorns = 17, Flock = 18,
     }
 
     /// <summary>Como uma magia sai: por ordem do jogador, sozinha, ou de jeito nenhum.</summary>
@@ -131,7 +131,11 @@ namespace Hearth.Village
             new SpellDef(Spell.Calm, Profession.Druid, TradeLevels.Apprentice, "Acalmar fera", ForestRules.CalmCost, 2f, ForestRules.PowerReach),
             new SpellDef(Spell.WolfForm, Profession.Druid, TradeLevels.Apprentice, "Forma de lobo", ForestRules.WolfCost, 1f, 0f),
             new SpellDef(Spell.DeerForm, Profession.Druid, TradeLevels.Practitioner, "Forma de cervo", ForestRules.DeerCost, 1f, 0f),
+            new SpellDef(Spell.Roots, Profession.Druid, TradeLevels.Practitioner, "Raízes aprisionadoras", DruidSpells.RootsCost, DruidSpells.RootsPrep, DruidSpells.RootsReach, DruidSpells.RootsRecharge, SpellMode.Auto, screen: true),
             new SpellDef(Spell.OwlForm, Profession.Druid, TradeLevels.Experienced, "Forma de coruja", ForestRules.OwlCost, 1f, 0f),
+            new SpellDef(Spell.Flock, Profession.Druid, TradeLevels.Experienced, "Revoada", DruidSpells.FlockCost, DruidSpells.FlockPrep, DruidSpells.FlockReach, DruidSpells.FlockRecharge, screen: true),
+            new SpellDef(Spell.Thorns, Profession.Druid, TradeLevels.Experienced, "Espinheiros", DruidSpells.ThornCost, DruidSpells.ThornPrep, DruidSpells.ThornReach, DruidSpells.ThornRecharge, screen: true),
+            new SpellDef(Spell.OakSkin, Profession.Druid, TradeLevels.Specialist, "Pele de carvalho", DruidSpells.OakCost, DruidSpells.OakPrep, DruidSpells.OakReach, DruidSpells.OakRecharge, SpellMode.Auto, screen: true),
             new SpellDef(Spell.HealLand, Profession.Druid, TradeLevels.Specialist, "Curar a terra", ForestRules.HealLandCost, 5f, ForestRules.PowerReach),
             new SpellDef(Spell.BearForm, Profession.Druid, TradeLevels.Specialist, "Forma de urso", ForestRules.BearCost, 1f, 0f),
             new SpellDef(Spell.Fireball, Profession.FireMage, TradeLevels.Apprentice, "Bola de fogo", MageRules.BallCost, MageRules.BallPrep, MageRules.BallReach, MageRules.BallSeconds, SpellMode.Auto, fire: true),
@@ -144,7 +148,7 @@ namespace Hearth.Village
         };
 
         /// <summary>O maior número de magia em uso.</summary>
-        public const Spell Last = Spell.EmberStep;
+        public const Spell Last = Spell.Flock;
 
         static readonly SpellDef[] s_byNumber = ByNumber();
 
@@ -166,6 +170,10 @@ namespace Hearth.Village
             DruidPower.Bear => Spell.BearForm,
             DruidPower.Deer => Spell.DeerForm,
             DruidPower.Owl => Spell.OwlForm,
+            DruidPower.Roots => Spell.Roots,
+            DruidPower.OakSkin => Spell.OakSkin,
+            DruidPower.Thorns => Spell.Thorns,
+            DruidPower.Flock => Spell.Flock,
             _ => Spell.None,
         };
 
@@ -189,6 +197,10 @@ namespace Hearth.Village
             Spell.BearForm => DruidPower.Bear,
             Spell.DeerForm => DruidPower.Deer,
             Spell.OwlForm => DruidPower.Owl,
+            Spell.Roots => DruidPower.Roots,
+            Spell.OakSkin => DruidPower.OakSkin,
+            Spell.Thorns => DruidPower.Thorns,
+            Spell.Flock => DruidPower.Flock,
             _ => DruidPower.Human,
         };
 
@@ -297,10 +309,11 @@ namespace Hearth.Village
         }
 
         /// <summary>Sozinho, ele pode usar esta agora: no automático, sabida, pronta, e a reserva fica inteira.</summary>
-        public static bool AutoReady(EntityManager em, Entity v, Spell s, double now)
+        /// <param name="urgent">Um aliado a menos de 30% de vida: a reserva deixa de valer.</param>
+        public static bool AutoReady(EntityManager em, Entity v, Spell s, double now, bool urgent = false)
         {
             Spellbook b = Book(em, v);
-            return b.Mode(s) == SpellMode.Auto && Energy(em, v) - Def(s).Cost >= b.Reserve && Left(em, v, s, now) <= 0 && Cannot(em, v, s, now) == null;
+            return b.Mode(s) == SpellMode.Auto && Energy(em, v) - Def(s).Cost >= (urgent ? 0f : b.Reserve) && Left(em, v, s, now) <= 0 && Cannot(em, v, s, now) == null;
         }
 
         // ------------------------------------------------------------------ usar

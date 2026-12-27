@@ -33,6 +33,14 @@ namespace Hearth.Village
     {
         /// <summary>Quanto a cena dura depois do efeito, e depois de perdida.</summary>
         public const float After = 4f, AfterLost = 0.8f;
+
+        /// <summary>Quanto cada cena fica depois do efeito: o tempo da regra e o fim dela.</summary>
+        static float Stays(Spell s) => s switch
+        {
+            Spell.Roots => DruidSpells.RootsSeconds + 2.4f,
+            Spell.Flock => DruidSpells.FlockSeconds + 0.6f,
+            _ => After,
+        };
         static int s_next;
 
         public static DynamicBuffer<SpellTrace> All(EntityManager em)
@@ -71,7 +79,8 @@ namespace Hearth.Village
             if (em.HasComponent<Raider>(t.Target)) return em.GetComponentData<Raider>(t.Target).Position;
             if (em.HasComponent<VolcanoCreature>(t.Target)) return em.GetComponentData<VolcanoCreature>(t.Target).Position;
             if (em.HasComponent<WildAnimal>(t.Target)) return em.GetComponentData<WildAnimal>(t.Target).Position;
-            return otherwise;
+            if (em.HasComponent<VillagerBody>(t.Target)) return em.GetComponentData<VillagerBody>(t.Target).Position;
+            return SpellTargets.Is(em, t.Target, out SpellTarget foe) ? foe.At : otherwise;
         }
 
         /// <summary>Os canteiros que a magia vai adiantar, e o meio deles.</summary>
@@ -117,8 +126,8 @@ namespace Hearth.Village
             {
                 SpellTrace t = all[i];
                 t.Age += dt;
-                if (t.State == TraceState.Preparing) t.To = Where(em, t, t.To);
-                bool over = t.State != TraceState.Preparing && t.Age - t.EndedAt > (t.State == TraceState.Lost ? AfterLost : After);
+                if (t.State == TraceState.Preparing || t.Spell == Spell.Flock) t.To = Where(em, t, t.To);
+                bool over = t.State != TraceState.Preparing && t.Age - t.EndedAt > (t.State == TraceState.Lost ? AfterLost : Stays(t.Spell));
                 if (over || !em.Exists(t.Caster)) all.RemoveAt(i);
                 else all[i] = t;
             }

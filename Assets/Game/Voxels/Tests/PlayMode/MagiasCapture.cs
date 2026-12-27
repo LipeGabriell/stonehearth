@@ -132,8 +132,9 @@ namespace Hearth.Voxels.Tests
         int _mostParticles, _mostCubes, _mostLights;
         double _mostMs;
 
-        IEnumerator Play(string slug, Spell spell, Entity caster, int3 cell, Entity target, System.Action strike, System.Action<float> each = null)
+        IEnumerator Play(string slug, Spell spell, Entity caster, int3 cell, Entity target, System.Action strike, System.Action<float> each = null, float[] moments = null)
         {
+            moments ??= Moments;
             float prep = Spells.Def(spell).Prep;
             SpellTraces.Begin(_em, caster, spell, cell, target, prep);
             float age = 0f;
@@ -142,10 +143,10 @@ namespace Hearth.Voxels.Tests
             _mostParticles = _mostCubes = _mostLights = 0;
             _mostMs = 0;
             const float dt = 1f / 60f;
-            int most = (int)((prep + 6f) * 60f);
-            while (next < Moments.Length)
+            int most = (int)((prep + moments[moments.Length - 1] + 2f) * 60f);
+            while (next < moments.Length)
             {
-                Assert.Greater(most--, 0, $"{slug}: a cena não chegou ao instante {Moments[next]} (idade {age:0.00} s)");
+                Assert.Greater(most--, 0, $"{slug}: a cena não chegou ao instante {moments[next]} (idade {age:0.00} s)");
                 SpellTraces.Tick(_em, dt);
                 age += dt;
                 if (!struck && age >= prep) { struck = true; SpellTraces.Strike(_em, caster); strike?.Invoke(); }
@@ -156,7 +157,7 @@ namespace Hearth.Voxels.Tests
                 _mostCubes = math.max(_mostCubes, MagicFx.Cubes);
                 _mostLights = math.max(_mostLights, MagicFx.Lights);
                 _mostMs = math.max(_mostMs, MagicRenderSystem.Milliseconds);
-                if (t >= Moments[next]) { yield return Save($"magia-{slug}-{next}"); next++; }
+                if (t >= moments[next]) { yield return Save($"magia-{slug}-{next}"); next++; }
             }
             Debug.Log($"[magias] {slug}: {_mostParticles} partículas, {_mostCubes} cubos, {_mostLights} luzes, {_mostMs:0.00} ms no pior quadro");
             Assert.LessOrEqual(_mostParticles, MagicFx.MostParticles);
@@ -327,6 +328,64 @@ namespace Hearth.Voxels.Tests
             Vector3 to = At(8.5f, 10.9f);
             yield return Play("passo-de-brasa", Spell.EmberStep, mage, Cell(to), Entity.Null, () => FireSpells.Step(_em, mage, Cell(to)));
             Assert.Less(math.distance(_em.GetComponentData<VillagerBody>(mage).Position, (float3)to), 0.8f, "do outro lado");
+        }
+
+        /// <summary>EXTRA-13, lote 3: Raízes, Revoada, Pele de carvalho e Espinheiros, com o fim de cada uma.</summary>
+        [UnityTest, Timeout(480000)]
+        public IEnumerator Bosque()
+        {
+            yield return Stage(22f);
+            Time.captureFramerate = 60;
+            for (int i = 0; i < 60; i++) yield return null;
+            Vector3 home = At(31.5f, 4.5f), there = At(31.5f, 11.2f);
+            Entity druid = Caster(false, home), clock = Colony.Ensure(_em);
+            double Now() => _em.GetComponentData<WorldTime>(clock).Seconds;
+            void Pass(float t)
+            {
+                WorldTime now = _em.GetComponentData<WorldTime>(clock);
+                now.Seconds += Hearth.Fighting.CombatClock.Rate(_em) / 60.0;
+                _em.SetComponentData(clock, now);
+            }
+            Entity orc = _em.CreateEntity(typeof(Raider));
+            _em.SetComponentData(orc, new Raider { Kind = RaiderKind.Raider, State = RaiderState.Approach, Position = there, Heading = math.PI, Health = 600f, MaxHealth = 600f });
+            Aim(home + new Vector3(0f, 1.4f, 3.6f), 8.6f);
+            yield return Play("raizes-aprisionadoras", Spell.Roots, druid, Cell(there), orc, () => DruidSpells.Cast(_em, druid, Spell.Roots, orc, Cell(there), there, Now()), Pass,
+                new[] { 1.35f, 1.75f, 2.15f, 2.55f, 2.95f, 4.4f, 6.6f, 7.1f });
+            DruidSpells.Clear(_em);
+            Aim(home + new Vector3(0f, 1.9f, 3.6f), 9.6f);
+            yield return Play("revoada", Spell.Flock, druid, Cell(there), orc, () => DruidSpells.Cast(_em, druid, Spell.Flock, orc, Cell(there), there, Now()), Pass,
+                new[] { 0.8f, 1.35f, 1.75f, 2.15f, 2.95f, 5f, 7.2f, 7.6f });
+            DruidSpells.Clear(_em);
+            _em.DestroyEntity(orc);
+
+            Entity friend = ColonySetup.SpawnVillager(_em, "Amigo", _o, Profession.Worker, 7919u);
+            VillagerBody b = _em.GetComponentData<VillagerBody>(friend);
+            b.Position = there;
+            b.Heading = math.PI + 1.1f;
+            _em.SetComponentData(friend, b);
+            _em.SetComponentData(friend, new VillagerTask());
+            _em.SetComponentData(friend, new PathState());
+            Aim(home + new Vector3(0f, 1.4f, 3.6f), 8.6f);
+            yield return Play("pele-de-carvalho", Spell.OakSkin, druid, Cell(there), friend, () => DruidSpells.Cast(_em, druid, Spell.OakSkin, friend, default, there, Now()), Pass,
+                new[] { 0.8f, 1.35f, 1.75f, 2.15f, 2.55f, 2.95f, 3.5f, 4.4f });
+            _em.RemoveComponent<OakSkin>(friend); // o fim: a casca racha
+            yield return Ending("pele-de-carvalho-fim", new[] { 0.2f, 0.45f, 0.7f, 1f });
+            _em.DestroyEntity(friend);
+
+            yield return Play("espinheiros", Spell.Thorns, druid, Cell(there), Entity.Null, () => DruidSpells.Cast(_em, druid, Spell.Thorns, Entity.Null, Cell(there), there, Now()), Pass,
+                new[] { 0.8f, 1.35f, 1.75f, 2.15f, 2.55f, 2.95f, 3.5f, 4.4f });
+            DruidSpells.Clear(_em);
+            yield return Ending("espinheiros-fim", new[] { 0.3f, 0.9f, 1.3f, 1.8f });
+        }
+
+        IEnumerator Ending(string slug, float[] moments)
+        {
+            int next = 0;
+            for (int f = 1; next < moments.Length && f < 600; f++)
+            {
+                yield return null;
+                if (f / 60f >= moments[next]) { yield return Save($"magia-{slug}-{next}"); next++; }
+            }
         }
 
         /// <summary>As poses aprovadas, no corpo do jogo (cabelo, barba, coroa e cajado): o que entra no quê.</summary>

@@ -225,6 +225,10 @@ namespace Hearth.Client
                 Spell.CoolLava => "neve",
                 Spell.FireLance => "raio",
                 Spell.EmberStep => "dir",
+                Spell.Roots => "cadeado",
+                Spell.Flock => "galinha",
+                Spell.Thorns => "cerca",
+                Spell.OakSkin => "wood",
                 Spell.CallLava => "gota",
                 _ => "lua",
             }, spell == Spell.CallLava ? Cozy.Hex(0xF27A2A) : Color.white, size);
@@ -243,6 +247,10 @@ namespace Hearth.Client
             Spell.Fireball => $"{MageRules.BallDamage:0} de dano a até {MageRules.BallReach:0} blocos, e queima madeira",
             Spell.FireLance => $"{SpellTargets.Power * FireSpells.LanceWeight:0} de dano em todos numa linha de {FireSpells.LanceReach:0} blocos",
             Spell.EmberStep => $"Some e reaparece a até {FireSpells.StepReach:0} blocos, sem atravessar parede",
+            Spell.Roots => $"Prende por {DruidSpells.RootsSeconds:0} s num raio de {DruidSpells.RootsRadius:0}; {SpellTargets.Power * DruidSpells.RootsWeight:0} de dano. Chefe e bicho grande só ficam lentos",
+            Spell.Flock => $"Um inimigo erra os golpes por {DruidSpells.FlockSeconds:0} s, a {DruidSpells.FlockPace * 100f:0}% do passo; {SpellTargets.Power * DruidSpells.FlockWeight:0.#} de dano por segundo",
+            Spell.Thorns => $"{MageRules.WallLength} blocos por {DruidSpells.ThornSeconds:0} s; barra os orcs e fere quem encosta",
+            Spell.OakSkin => $"Defesa +{DruidSpells.OakDefense:0} em alguém da vila por {DruidSpells.OakSeconds:0} s; não soma com a pele de pedra",
             Spell.FireWall => $"{MageRules.WallLength} blocos por {MageRules.WallSeconds / CombatClock.Rate(em):0} s; quem passa perde {MageRules.WallHurt * 100f:0}% da vida",
             Spell.CoolLava => $"A lava vira basalto num raio de {MageRules.CoolRadius}",
             Spell.CallLava => $"Acorda uma boca de lava a até {MageRules.CallReach:0} blocos por {MageRules.CallDays:0} dia",
@@ -257,7 +265,8 @@ namespace Hearth.Client
 
         public bool SpellArmed => _spellBy != Entity.Null && Em.Exists(_spellBy);
 
-        static bool NeedsTarget(Spell s) => s is Spell.Grow or Spell.Calm or Spell.HealLand or Spell.Fireball or Spell.FireWall or Spell.CoolLava or Spell.CallLava or Spell.FireLance or Spell.EmberStep;
+        static bool NeedsTarget(Spell s) => s is Spell.Grow or Spell.Calm or Spell.HealLand or Spell.Fireball or Spell.FireWall or Spell.CoolLava or Spell.CallLava or Spell.FireLance or Spell.EmberStep
+            or Spell.Roots or Spell.Flock or Spell.OakSkin or Spell.Thorns;
 
         /// <summary>Usar: as de alvo fecham a ficha e esperam o clique; as outras saem na hora.</summary>
         void BeginSpell(Entity v, Spell spell)
@@ -322,9 +331,13 @@ namespace Hearth.Client
             if (em.HasComponent<Raider>(target)) cell = (int3)math.floor(em.GetComponentData<Raider>(target).Position);
             else if (em.HasComponent<VolcanoCreature>(target)) cell = (int3)math.floor(em.GetComponentData<VolcanoCreature>(target).Position);
             else if (em.HasComponent<WildAnimal>(target)) cell = (int3)math.floor(em.GetComponentData<WildAnimal>(target).Position);
+            else if (SpellTargets.Is(em, target, out SpellTarget foe)) cell = (int3)math.floor(foe.At);
+            else if (em.HasComponent<VillagerBody>(target)) cell = em.GetComponentData<VillagerBody>(target).Feet;
             else return false;
             return true;
         }
+
+        static readonly List<SpellTarget> s_spellFoes = new List<SpellTarget>();
 
         /// <summary>O alvo vivo debaixo do cursor (o que a magia aceita), ou o canteiro do bloco.</summary>
         static Entity SpellTargetUnder(EntityManager em, Spell spell, Ray ray, bool hasCell, int3 cell)
@@ -347,6 +360,17 @@ namespace Hearth.Client
                 using (var q = em.CreateEntityQuery(typeof(VolcanoCreature)))
                 using (var all = q.ToEntityArray(Allocator.Temp))
                     foreach (Entity e in all) if (em.GetComponentData<VolcanoCreature>(e).Health > 0f) Look(e, em.GetComponentData<VolcanoCreature>(e).Position);
+            }
+            else if (spell is Spell.Roots or Spell.Flock)
+            {
+                SpellTargets.Near(em, hasCell ? VillagerBody.Centre(cell) : (float3)ray.origin, 6f, s_spellFoes);
+                foreach (SpellTarget foe in s_spellFoes) Look(foe.E, foe.At);
+            }
+            else if (spell == Spell.OakSkin)
+            {
+                using var q = em.CreateEntityQuery(typeof(Villager), typeof(VillagerBody));
+                using var all = q.ToEntityArray(Allocator.Temp);
+                foreach (Entity e in all) if (!em.GetComponentData<Villager>(e).IsTrader) Look(e, em.GetComponentData<VillagerBody>(e).Position);
             }
             else if (spell == Spell.Calm)
             {
@@ -397,7 +421,11 @@ namespace Hearth.Client
                 case Spell.HealLand: Ring(ref w, centre, ForestRules.HealLandRadius, SpellMark, 0.18f); break;
                 case Spell.CoolLava: Ring(ref w, centre, MageRules.CoolRadius, SpellMark, 0.18f); break;
                 case Spell.CallLava: Ring(ref w, centre, MageRules.CallReach, SpellMark, 0.18f); break;
+                case Spell.Roots: Ring(ref w, centre, DruidSpells.RootsRadius, SpellMark, 0.18f); break;
+                case Spell.Flock:
+                case Spell.OakSkin: Ring(ref w, centre, 0.8f, SpellMark, 0.16f); break;
                 case Spell.FireWall:
+                case Spell.Thorns:
                     FireMages.WallCells(from, cell, s_spellCells);
                     foreach (int3 c in s_spellCells) CubeFx.Add((Vector3)VillagerBody.Centre(c) + Vector3.up * 0.12f, 0.5f, SpellMark, true);
                     break;

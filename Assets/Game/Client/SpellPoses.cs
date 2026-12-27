@@ -5,7 +5,7 @@ using UnityEngine;
 namespace Hearth.Client
 {
     /// <summary>As cenas de magia que o pacote de arte trouxe, na ordem das poses (Tools/build/poses_magias.py).</summary>
-    public enum MagicScene : byte { Grow, Calm, HealLand, Ball, Lance, Wall, CoolLava, CallLava, CalmDragon, Step }
+    public enum MagicScene : byte { Grow, Calm, HealLand, Ball, Lance, Wall, CoolLava, CallLava, CalmDragon, Step, Roots, Flock, Thorns, OakSkin }
 
     /// <summary>O corpo de quem lança num instante, em voxels e virado para +Z (a tabela aprovada, 30 por segundo).</summary>
     public struct SpellPose
@@ -54,8 +54,6 @@ namespace Hearth.Client
         public static SpellPose Of(MagicScene scene, float t)
         {
             if (!Load()) return default;
-            // O Passo de brasa é o gesto da Lança (o 6 do gerador).
-            if (scene == MagicScene.Step) scene = MagicScene.Lance;
             float x = Mathf.Clamp(t * PerSecond, 0f, Rows - 1f);
             int a = (int)x, b = Mathf.Min(Rows - 1, a + 1);
             float f = x - a;

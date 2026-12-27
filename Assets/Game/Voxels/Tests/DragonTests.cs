@@ -31,6 +31,7 @@ namespace Hearth.Voxels.Tests
             readonly LavaFireSystem _fire;
             public readonly DragonSystem Dragon;
             readonly FireMageSystem _mage;
+            readonly SpellFieldSystem _spells;
             public Entity Pile;
             public static readonly int3 Nest = new int3(40, Floor, 28);
 
@@ -49,6 +50,7 @@ namespace Hearth.Voxels.Tests
                 _fire = World.CreateSystemManaged<LavaFireSystem>();
                 Dragon = World.CreateSystemManaged<DragonSystem>();
                 _mage = World.CreateSystemManaged<FireMageSystem>();
+                _spells = World.CreateSystemManaged<SpellFieldSystem>();
                 var config = VoxelWorldBootstrap.DefaultConfig(5);
                 config.WorldSizeInColumns = new int2(4, 4);
                 VoxelWorldBootstrap.CreateWorld(Em, config);
@@ -107,6 +109,7 @@ namespace Hearth.Voxels.Tests
                     _fire.Update();
                     if (Dragon != null) Dragon.Update();
                     _mage.Update();
+                    _spells.Update();
                     Advance(Dt);
                 }
             }

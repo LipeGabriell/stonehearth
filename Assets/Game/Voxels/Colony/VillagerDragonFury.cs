@@ -14,6 +14,7 @@ namespace Hearth.Village
         void UpdateDragonShove(Entity v)
         {
             EntityManager em = EntityManager;
+            if (em.HasComponent<DragonShoved>(v) && DruidSpells.HasOak(em, v)) em.RemoveComponent<DragonShoved>(v); // EXTRA-13: pele de carvalho, pé firme
             if (em.HasComponent<DragonShoved>(v))
             {
                 DropTask(v);

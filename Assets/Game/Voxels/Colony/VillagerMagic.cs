@@ -129,7 +129,17 @@ namespace Hearth.Village
                 }
                 if (beast != Entity.Null) return GiveDruid(v, DruidPower.Calm, beast, default);
             }
-            if (!UnderAttack(v)) return false;
+            if (UnderAttack(v))
+            {
+                // Dois inimigos ou mais juntos, magia; um só, a forma (mais abaixo).
+                if (Spells.Mode(em, v, Spell.OakSkin) == SpellMode.Auto && DruidSpells.BestOak(em, at, out Entity friend, out bool dying) && Spells.AutoReady(em, v, Spell.OakSkin, _now, dying))
+                    return GiveDruid(v, DruidPower.OakSkin, friend, default);
+                if (Spells.AutoReady(em, v, Spell.Roots, _now) && DruidSpells.BestRoots(em, at, out int3 tangle)) return GiveDruid(v, DruidPower.Roots, Entity.Null, tangle);
+                if (Spells.AutoReady(em, v, Spell.Flock, _now) && DruidSpells.BestFlock(em, at, out Entity foe)) return GiveDruid(v, DruidPower.Flock, foe, default);
+                if (Spells.AutoReady(em, v, Spell.Thorns, _now) && DruidSpells.Thorns(em).Length == 0 && WallSpot(at, DruidSpells.ThornReach, out int3 hedge))
+                    return GiveDruid(v, DruidPower.Thorns, Entity.Null, hedge);
+            }
+            else return false;
             if (Spells.AutoReady(em, v, Spell.BearForm, _now)) return GiveDruid(v, DruidPower.Bear, Entity.Null, default);
             if (Spells.AutoReady(em, v, Spell.WolfForm, _now)) return GiveDruid(v, DruidPower.Wolf, Entity.Null, default);
             if (!_raid && _time.IsNight && Spells.AutoReady(em, v, Spell.OwlForm, _now))
@@ -166,7 +176,15 @@ namespace Hearth.Village
             if (Spells.AutoReady(em, v, Spell.FireLance, _now) && FireSpells.BestLance(em, here, out int3 lance)) return GiveMage(v, MagePower.Lance, lance);
             if (!Spells.AutoReady(em, v, Spell.FireWall, _now)) return false;
             if (em.HasBuffer<FireWallCell>(_colony) && em.GetBuffer<FireWallCell>(_colony).Length > 0) return false;
-            float3 at = em.GetComponentData<VillagerBody>(v).Position;
+            if (!WallSpot(here, MageRules.WallReach, out int3 cell) || Spells.NearVillageWood(em, Spell.FireWall, here, cell)) return false;
+            return GiveMage(v, MagePower.Wall, cell);
+        }
+
+        /// <summary>Onde erguer uma barreira entre ele e três inimigos ou mais, sem cortar ninguém da vila.</summary>
+        bool WallSpot(float3 at, float reach, out int3 cell)
+        {
+            EntityManager em = EntityManager;
+            cell = default;
             using var q = em.CreateEntityQuery(typeof(Raider));
             if (q.IsEmpty) return false;
             using var raiders = q.ToComponentDataArray<Raider>(Allocator.Temp);
@@ -176,21 +194,20 @@ namespace Hearth.Village
             foreach (Raider r in raiders)
             {
                 float far = math.distance(r.Position, at);
-                if (r.Health <= 0f || r.State != RaiderState.Approach || far > MageRules.WallReach) continue;
+                if (r.Health <= 0f || r.State != RaiderState.Approach || far > reach) continue;
                 coming++;
                 if (far < near) { near = far; first = r.Position; }
             }
             if (coming < Spells.WallEnemies || near < 4f) return false;
             float3 half = math.lerp(at, first, 0.5f);
-            if (!Nav.TryStandNear(ref _w, (int2)math.floor(half.xz), (int)math.floor(half.y), 3, out int3 cell)) return false;
-            if (Spells.NearVillageWood(em, Spell.FireWall, at, cell)) return false;
+            if (!Nav.TryStandNear(ref _w, (int2)math.floor(half.xz), (int)math.floor(half.y), 3, out cell)) return false;
             // Ninguém da vila na linha nem do lado de lá dela.
             float2 way = math.normalizesafe(first.xz - at.xz);
             using var folk = em.CreateEntityQuery(typeof(Villager), typeof(VillagerBody));
             using var bodies = folk.ToComponentDataArray<VillagerBody>(Allocator.Temp);
             foreach (VillagerBody b in bodies)
-                if (math.distance(b.Position, first) < MageRules.WallReach && math.dot(b.Position.xz - ((float3)cell).xz, way) > -1.5f) return false;
-            return GiveMage(v, MagePower.Wall, cell);
+                if (math.distance(b.Position, first) < reach && math.dot(b.Position.xz - ((float3)cell).xz, way) > -1.5f) return false;
+            return true;
         }
 
         bool GiveMage(Entity v, MagePower power, int3 cell)
