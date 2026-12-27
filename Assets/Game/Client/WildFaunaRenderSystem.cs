@@ -67,7 +67,7 @@ namespace Hearth.Client
             float step = a.Moving ? Mathf.Sin(a.Stride) : 0f;
             if (Whole(a.Kind))
             {
-                WildArt.Look look = WildArt.Of(a, Season.Summer);
+                WildArt.Look look = WildArt.Standing(a, Season.Summer);
                 look.Scale *= size;
                 var at = Matrix4x4.TRS(a.Position, Quaternion.Euler(0f, a.Heading * Mathf.Rad2Deg, 0f), Vector3.one);
                 float move = a.Moving ? 1f : 0f, cycle = Mathf.Repeat(a.Stride / (2f * Mathf.PI), 1f);

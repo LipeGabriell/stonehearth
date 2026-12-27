@@ -705,11 +705,11 @@ namespace Hearth.Voxels.Tests
             WildFaunaRenderSystem.Draw(new WildAnimal { Kind = WildAnimalKind.Deer, State = WildAnimalState.Flee, Moving = true, Stride = stride, Position = at(28.5f, 0f, 20.5f) }, t);
             Around("correndo", at(28.5f, 0f, 20.5f), WildAnimalKind.Deer, false, 3);
             ClipProbe.Owner = "caçada caído cervo";
-            WildFaunaRenderSystem.DrawFallen(new Carcass { Kind = WildAnimalKind.Deer, Position = at(38.5f, 0f, 20.5f), Heading = 0.4f });
-            Around("caído", at(38.5f, 0f, 20.5f), WildAnimalKind.Deer, true, 5);
+            WildFaunaRenderSystem.DrawFallen(new Carcass { Kind = WildAnimalKind.Deer, Position = at(42.5f, 0f, 20.5f), Heading = 0.4f });
+            Around("caído", at(42.5f, 0f, 20.5f), WildAnimalKind.Deer, true, 5);
             ClipProbe.Owner = "caçada caído coelho";
-            WildFaunaRenderSystem.DrawFallen(new Carcass { Kind = WildAnimalKind.Rabbit, Position = at(48.5f, 0f, 20.5f) });
-            Around("caído", at(48.5f, 0f, 20.5f), WildAnimalKind.Rabbit, true, 3);
+            WildFaunaRenderSystem.DrawFallen(new Carcass { Kind = WildAnimalKind.Rabbit, Position = at(55.5f, 0f, 20.5f) });
+            Around("caído", at(55.5f, 0f, 20.5f), WildAnimalKind.Rabbit, true, 3);
         }
 
         [UnityTest, Timeout(600000)]

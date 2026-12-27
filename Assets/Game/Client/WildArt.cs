@@ -73,6 +73,9 @@ namespace Hearth.Client
             }
         }
 
+        /// <summary>O corpo de um bicho no lugar em que ele está agora (as provas, sem memória).</summary>
+        public static Look Standing(in WildAnimal a, Season season) { Look l = Of(a, season); l.Back += Aside(a); return l; }
+
         static Look Deer(byte coat, bool female, Season season) => female
             ? Rump(Quad(coat == 2 ? "doe_c" : "doe_ab", coat == 1, BeastPose.Deer, BeastFrame.Doe), DoeRump, 1.1f)
             : Rump(Quad(coat == 2 ? "stag_c" : coat == 1 ? "stag_b" : "stag_a", false, BeastPose.Deer, BeastFrame.Stag, season == Season.Autumn ? AutumnStag : 1f), StagRump, 1.1f);
@@ -220,6 +223,7 @@ namespace Hearth.Client
         {
             if (!s_gaits.TryGetValue(e, out Gait g)) s_gaits[e] = g = new Gait();
             Look look = Of(a, season);
+            look.Back += Aside(a);
             Walk(g, look, a.Position, t, out float dt);
             Pose(g, a, look, e, t, dt);
             if (near && look.Kind != Rabbit)
@@ -318,12 +322,34 @@ namespace Hearth.Client
             SkinnedBody.Draw(look.Rig, s_bones, at * Root(Vector3.zero, 0f, 0f, look), who, look.Other);
         }
 
+        // As presas caídas desenhadas por último: onde, para que lado, e se têm galhada.
+        static readonly List<(float3 at, float heading, bool stag, float scale)> s_fallen = new List<(float3, float, bool, float)>();
+        static int s_fallenFrame = -1;
+
+        /// <summary>Quem come do lado da galhada (ou das patas esticadas) do cervo fica um pouco mais longe: a regra os
+        /// põe num círculo, e a presa deitada não é redonda. Blocos.</summary>
+        static float Aside(in WildAnimal a)
+        {
+            if (a.Kind != WildAnimalKind.Wolf || a.State != WildAnimalState.Eat || a.Moving) return 0f;
+            foreach ((float3 at, float heading, bool stag, float scale) in s_fallen)
+            {
+                float2 to = a.Position.xz - at.xz;
+                if (math.lengthsq(to) > 25f) continue;
+                float side = Mathf.Repeat(math.degrees(math.atan2(to.x, to.y) - heading), 360f);
+                if (!stag) return side > 325f ? 0.3f : 0f;
+                return side is > 158f and < 226f || side > 314f || side < 10f ? 1f + 4f * (scale - 1f) : 4f * (scale - 1f);
+            }
+            return 0f;
+        }
+
         /// <summary>A presa caída: deitada de lado, sem sangue, o pescoço dobrado para junto das patas.</summary>
         public static void DrawFallen(in Carcass c, Season season, int who)
         {
             Matrix4x4 at = Matrix4x4.TRS(c.Position, Quaternion.Euler(0f, c.Heading * Mathf.Rad2Deg, 0f), Vector3.one);
             Look look = Of(new WildAnimal { Kind = c.Kind, Variant = c.Variant, Coat = c.Coat, Female = c.Female }, season);
             const float V = VoxMesher.VoxelSize;
+            if (s_fallenFrame != Time.frameCount) { s_fallenFrame = Time.frameCount; s_fallen.Clear(); }
+            if (look.Kind != Rabbit) s_fallen.Add((c.Position, c.Heading, !c.Female && c.Variant != FaunaVariant.Goat, look.Scale));
             if (look.Kind == Rabbit)
             {
                 new HopPose { Frame = look.Hop }.Solve(s_bones);
@@ -333,7 +359,7 @@ namespace Hearth.Client
             new BeastPose { Kind = look.Kind, Frame = look.Frame, Feed = 0.9f }.Solve(s_bones);
             // De lado, o que o apoia é o flanco; a cabeça e as orelhas passam um pouco dele para baixo do lombo.
             float flank = look.Frame.Size < 1f ? 9.5f : 11.5f;
-            SkinnedBody.Draw(look.Rig, s_bones, at * Matrix4x4.TRS(new Vector3(0.95f, flank * V, -0.55f) * look.Scale, Quaternion.Euler(0f, 0f, 90f), Vector3.one * look.Scale), who, look.Other);
+            SkinnedBody.Draw(look.Rig, s_bones, at * Matrix4x4.TRS(new Vector3(0.95f, flank * V, look.Frame.Size < 1f ? -0.55f : -1f) * look.Scale, Quaternion.Euler(0f, 0f, 90f), Vector3.one * look.Scale), who, look.Other);
         }
 
         /// <summary>De vez em quando, esquece quem sumiu.</summary>
