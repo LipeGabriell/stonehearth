@@ -6,11 +6,11 @@ Fontes: `specs/README.md` (o índice), `specs/PENDENCIAS-TELA-E-ARTE.md`, `MECAN
 
 ## Resumo
 
-**Contagem por categoria** (232 abertas: 251 no levantamento, 21 fechadas, 10 em 22/12, 3 no lote 2 e 1 no lote 5 da interface, e 7 no lote 2 da EXTRA-11, na seção "Fechadas" no fim, I-038 e F-023 acrescentada):
+**Contagem por categoria** (234 abertas: 251 no levantamento, 21 fechadas, 10 em 22/12, 3 no lote 2 e 1 no lote 5 da interface, e 7 no lote 2 da EXTRA-11, na seção "Fechadas" no fim, I-038, F-023, M-066 e M-067 acrescentadas):
 
 | Categoria | Linhas |
 |---|---|
-| 1. Mecânica que falta | 57 |
+| 1. Mecânica que falta | 59 |
 | 2. Divergências e leituras assumidas | 33 |
 | 3. Sem teste ou não verificado | 32 |
 | 4. Defeitos conhecidos | 5 |
@@ -20,7 +20,7 @@ Fontes: `specs/README.md` (o índice), `specs/PENDENCIAS-TELA-E-ARTE.md`, `MECAN
 | 8. Decisões abertas | 23 |
 | 9. Desempenho | 10 |
 
-Por quem resolve: 88 das abertas são "código, sem decisão".
+Por quem resolve: 90 das abertas são "código, sem decisão".
 
 **As 10 que mais pesam para quem joga agora (começo e meio do jogo):**
 1. **T-001**: a defesa e o combate inteiros nunca foram vistos no jogo (MECANICAS §6). Dos roteiros manuais das specs, nenhum tem registro de ter sido feito (T-032).
@@ -97,6 +97,8 @@ Por quem resolve: 88 das abertas são "código, sem decisão".
 | M-063 | Ofícios | A peça notável (autoria e qualidade) não acompanha a unidade em vários caminhos: venda na barraca a viajantes, saque de pilha pelos orcs na vila e no posto, estrago de comida, lava e fogo, a arma da milícia (onde o efeito não vale) e o farnel da viagem. Hoje a conferência do dia apaga a peça. **(ramo ainda não integrado)** | M | código, sem decisão | ramo ofícios: MECANICAS, "Ainda não ligados" |
 | M-064 | Ofícios | O mestre que ensina o aprendiz enquanto trabalham juntos não tem regra nova. Ficaram as de antes: treino em dobro com alguém Experiente a 8 blocos e a marca Mestre. **(ramo ainda não integrado)** | M | decisão do Felipe | ramo ofícios: `specs/MECANICAS-APROVADAS-ASTRA.md` §1 ("Não foi definido multiplicador"); MECANICAS do ramo, Treino |
 | M-065 | Ofícios | A qualidade das ferramentas muda só o preço, não o trabalho; e não vale na arma da milícia. **(ramo ainda não integrado)** | P | decisão do Felipe | ramo ofícios: MECANICAS, "Pendente para o Felipe" |
+| M-066 | H1-3, EXTRA-11 | A faixa de Defesa não diz antes do envio que falta caminho até o acampamento. A rota é planejada depois da ordem, em segundo plano: o grupo não parte e o motivo só aparece no diário ("O grupo para o acampamento orc não partiu"). Vale para todos os objetivos do ataque, soltar os cativos inclusive. O resgate pago em moedas não usa caminho. Falta pedir a rota ao abrir a faixa e apagar os botões com o motivo (sem caminho, ou toras que faltam para a escada). | M | código, sem decisão | `CampAssaults.Send` e `Unworkable`, `CampAssault.cs`; `TravelSystem.SendNow`, `Travel.cs` |
+| M-067 | F-001, EXTRA-11 | O caminho que os orcs abrem num ataque só fica em parte. O bloco que eles tiram continua tirado e já conta nas rotas de todos. A escada e o piso que eles põem somem quando o ataque acaba (`RaidSystem.CleanUpRaidEdits`), e a rota que dependia deles se fecha de novo. | M | código, sem decisão | `Siege.cs`, `Open` e `Rungs`; `Defense.cs`, `CleanUpRaidEdits` |
 
 ## 2. Divergências da spec e leituras assumidas
 
