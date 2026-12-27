@@ -2402,7 +2402,8 @@ namespace Hearth.Village
             }
             VillagerNeeds needs = em.GetComponentData<VillagerNeeds>(v);
             // Ofícios: a refeição de qualidade sustenta mais (a melhor do estoque vai primeiro).
-            needs.Food = math.min(1f, needs.Food + ItemCatalog.FoodValue(task.Item) * CraftQualities.Effect(Pieces.Use(em, task.Block == 1 ? v : HomeOf(v), task.Item)));
+            needs.Food = math.min(1f, needs.Food + ItemCatalog.FoodValue(task.Item) * Governance.MealFactor(_rationing) // H3-3: Racionamento
+                * CraftQualities.Effect(Pieces.Use(em, task.Block == 1 ? v : HomeOf(v), task.Item)));
             em.SetComponentData(v, needs);
             // Tastes: a favourite is a treat; a food they dislike just takes the meal's good thoughts away.
             Tastes tastes = em.GetComponentData<Tastes>(v);

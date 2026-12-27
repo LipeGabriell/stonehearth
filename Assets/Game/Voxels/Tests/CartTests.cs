@@ -499,6 +499,31 @@ namespace Hearth.Voxels.Tests
         }
 
         /// <summary>Um caminho curto no relevo natural perto do estandarte em que a carroça abre um degrau de 2.</summary>
+        /// <summary>T-005: com o caminho Expansão o condutor abre o degrau em 13 s (20 ÷ 1,5) em vez de 20.</summary>
+        [TestCase(false)]
+        [TestCase(true)]
+        public void TheDriverOpensAStepInTwentySeconds_OrThirteenWithTheExpansionPath(bool expansion)
+        {
+            Assert.IsTrue(FindAStep(out int3 from, out int3 to), "a way with a step of two in earth near the banner");
+            if (expansion) TownPaths.Set(Em, new ColonyPaths { Chosen = 1 << (int)TownPath.Expansion });
+            Entity cart = Hearth.Village.Carts.Make(Em, from);
+            Entity v = _w.Villager(from, Profession.Worker, 73);
+            Assert.IsTrue(Hearth.Village.Carts.Go(Em, cart, to, new List<Entity> { v }, Entity.Null, TravelErrand.None, "teste", out Entity g, out string why), why);
+            double began = -1, ended = -1;
+            for (int i = 0; i < 6000 && ended < 0 && Em.Exists(g); i++)
+            {
+                _w.Rested(v);
+                Tick();
+                if (!Em.Exists(g)) break;
+                bool opening = Em.GetComponentData<TravelCart>(g).Opening;
+                if (opening && began < 0) began = _w.Now;
+                if (!opening && began >= 0) ended = _w.Now;
+            }
+            Assert.Greater(ended, 0.0, "o degrau foi aberto");
+            double expected = expansion ? CartRules.OpenSeconds / GovernmentRules.ExpansionWorkFactor : CartRules.OpenSeconds;
+            Assert.AreEqual(expected, ended - began, 3 * TravelWorld.Dt);
+        }
+
         bool FindAStep(out int3 from, out int3 to)
         {
             var route = new List<int3>();

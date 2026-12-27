@@ -16,7 +16,7 @@ namespace Hearth.Voxels.Tests
     /// tributo no mundo de viagem de BASE-2; a feira com as vilas da vila de teste; as oficinas do
     /// Conselho com a cidade de H3-1.
     /// </summary>
-    public class GovernmentTests
+    public partial class GovernmentTests
     {
         const int Floor = -124;
         static readonly int3 HallMin = new int3(16, Floor, 16);

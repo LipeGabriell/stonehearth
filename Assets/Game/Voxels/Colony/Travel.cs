@@ -2127,7 +2127,7 @@ namespace Hearth.Village
         bool Share(List<Entity> people)
         {
             EntityManager em = EntityManager;
-            bool ate = false;
+            bool ate = false, rationing = Governance.DecreeOn(em, Decree.Rationing); // H3-3: o Racionamento vale na estrada também
             for (int guard = 0; guard < 256; guard++)
             {
                 Entity hungriest = Entity.Null;
@@ -2140,7 +2140,7 @@ namespace Hearth.Village
                 if (hungriest == Entity.Null || !TakeFood(people, out Item item, out Entity from)) break;
                 VillagerNeeds n = em.GetComponentData<VillagerNeeds>(hungriest);
                 // Ofícios: a refeição de qualidade do farnel vale quando se come.
-                n.Food = math.min(1f, n.Food + ItemCatalog.FoodValue(item) * (from == Entity.Null ? 1f : CraftQualities.Effect(Pieces.Use(em, from, item))));
+                n.Food = math.min(1f, n.Food + ItemCatalog.FoodValue(item) * Governance.MealFactor(rationing && Governance.OfVillage(em, hungriest)) * (from == Entity.Null ? 1f : CraftQualities.Effect(Pieces.Use(em, from, item))));
                 em.SetComponentData(hungriest, n);
                 ate = true;
             }
