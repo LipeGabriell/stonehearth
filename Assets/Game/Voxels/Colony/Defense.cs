@@ -48,6 +48,8 @@ namespace Hearth.Village
         public double LastAt;
         /// <summary>Longe, mas com o chão carregado para mandar um bando e recebê-lo de volta; e desde quando.</summary>
         public bool Awake;
+        /// <summary>Longe, com o chão carregado por alguém (olhado uma vez por segundo; não vai no save).</summary>
+        public bool Near;
         public double AwakeAt;
         public int2 Location;
         /// <summary>The totem's cell, once the camp stands on the ground.</summary>

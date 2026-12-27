@@ -32,7 +32,12 @@ namespace Hearth.Village
             EntityManager em = EntityManager;
             OrcCamp camp = em.GetComponentData<OrcCamp>(home);
             double hour = WorldTime.DayLength / 24.0;
-            if (camp.Awake || VoxelReader.Create(em).IsLoaded(camp.Center))
+            if (_second)
+            {
+                bool near = VoxelReader.Create(em).IsLoaded(camp.Center);
+                if (near != camp.Near) { camp.Near = near; em.SetComponentData(home, camp); }
+            }
+            if (camp.Awake || camp.Near)
             {
                 camp.LastAt = now;
                 if (camp.Awake && _second)
