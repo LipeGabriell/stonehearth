@@ -384,7 +384,7 @@ namespace Hearth.Client
                     body.Add(PaperText($"1 tora a cada {BridgeCost.DeckPerLog} blocos de tabuleiro e 1 a cada {BridgeCost.PileBlocks} de estaca, {stock.Get(Item.Log)} no estoque"));
                     break;
                 case "passadico":
-                    body.Add(PaperText($"1 tora e 1 resina a cada {BridgeCost.BoardwalkPerUnit} blocos, {stock.Get(Item.Log)} e {stock.Get(Item.Resin)} no estoque"));
+                    body.Add(PaperText($"1 tora (tem {stock.Get(Item.Log)}) e 1 resina (tem {stock.Get(Item.Resin)}) a cada {BridgeCost.BoardwalkPerUnit} blocos"));
                     break;
                 case "porta":
                     body.Add(PaperTitle("Batente"));

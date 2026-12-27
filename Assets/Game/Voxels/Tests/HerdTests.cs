@@ -820,6 +820,10 @@ namespace Hearth.Voxels.Tests
             Assert.AreEqual(Zones.PenError.Taken, Zones.PenProblem(_em, min, size + 1, AnimalKind.Cattle), "a cerca está no caminho");
             Assert.AreNotEqual(Entity.Null, Zones.CreatePen(_em, min, size, AnimalKind.Cattle));
             Assert.IsFalse(Zones.FencedGround(_em, lo + new int3(2, 0, 3), out _, out _), "já é um cercado");
+            int3 marked = lo + new int3(10, 0, 0);
+            Assert.AreEqual(Zones.PenError.None, Zones.PenProblem(_em, marked, new int2(4, 4), AnimalKind.Cattle));
+            Assert.AreEqual(PlaceError.None, MechanicsApi.TryPlace(_em, PartKind.Fence, marked, 0, out _, built: false, check: false));
+            Assert.AreEqual(Zones.PenError.Taken, Zones.PenProblem(_em, marked, new int2(4, 4), AnimalKind.Cattle), "a cerca só marcada também está no caminho");
         }
 
         /// <summary>Aceite 18 (no ox on a cart: H2-2).</summary>

@@ -1,5 +1,6 @@
 using Hearth.Voxels;
 using Hearth.Voxels.Construction;
+using Hearth.Voxels.Mechanics;
 using Unity.Collections;
 using Unity.Entities;
 using Unity.Mathematics;
@@ -28,10 +29,12 @@ namespace Hearth.Village
         {
             VoxelReader w = VoxelReader.Create(em);
             var free = new bool[size.x * size.y];
+            // O cercado fica por cima de móveis, mas não da cerca, nem da que ainda está só marcada.
+            MechanicsState state = overObjects ? MechanicsApi.State(em) : default;
             for (int i = 0; i < free.Length; i++)
             {
                 int3 cell = min + new int3(i % size.x, 0, i / size.x);
-                free[i] = HasGround(ref w, cell) && (overObjects || !w.HasObject(cell));
+                free[i] = HasGround(ref w, cell) && (overObjects ? !Enclosures.IsFence(em, state, cell) : !w.HasObject(cell));
             }
             void Take(int3 zoneMin, int2 zoneSize, System.Func<int, bool> inside)
             {
