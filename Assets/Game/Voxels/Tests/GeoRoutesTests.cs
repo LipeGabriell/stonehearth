@@ -56,5 +56,44 @@ namespace Hearth.Voxels.Tests
             }
             Assert.IsEmpty(bad);
         }
-    }
+    
+        /// <summary>
+        /// O acampamento orc a uns 170 blocos do estandarte, nunca a menos de 150 (Felipe, 26/12), no relevo novo: nos três
+        /// tamanhos e com três estandartes no berço, há direções de sobra em terra e de onde se chega a pé à vila, e a
+        /// caminhada não dá volta demais.
+        /// </summary>
+        [Test, Timeout(1800000)]
+        public void TheOrcCamp_Fits170BlocksAway_AndWalksToTheVillage(
+            [Values(WorldSize.Small, WorldSize.Medium, WorldSize.Large)] WorldSize size, [Values(3u, 12u, 26u)] uint seed)
+        {
+            const float Distance = 170f;
+            const int Angles = 24, Enough = 8;
+            VoxelWorldConfig config = VoxelWorldBootstrap.ConfigFor(seed, size);
+            config.TerrainStyle = TerrainStyles.Geo;
+            using var w = new TravelWorld("GeoCamp", road: false, config: config);
+            Geo.GeoBlocks blocks = w.Context.Map.Blocks;
+            Assert.IsTrue(WorldPlan.TryFind(w.Context.Map.Plan, PlaceKind.Cradle, out PlanPlace cradle));
+            int2 middle = (int2)math.round(cradle.Centre);
+            var route = new List<int3>();
+            foreach (int2 off in new[] { new int2(0, 0), new int2(40, 24), new int2(-32, 40) })
+            {
+                int3 home = TravelMeasures.Stand(w, middle + off, middle + new int2(64, 0));
+                using NativeArray<byte> seen = Geo.GeoBridge.Walk(blocks, home.xz);
+                int fits = 0, direct = 0;
+                for (int k = 0; k < Angles; k++)
+                {
+                    float a = k * 2f * math.PI / Angles;
+                    int2 at = home.xz + (int2)math.round(new float2(math.cos(a), math.sin(a)) * Distance);
+                    if (math.any(at < 5) || math.any(at >= blocks.Side - 5)) continue;
+                    int i = blocks.Index(at);
+                    if (blocks.Water[i] > blocks.Ground[i] || seen[i] == 0) continue;
+                    fits++;
+                    if (k % 4 == 0 && w.Travel.RouteOnFoot(w.Feet(at), home, route) && route.Count <= CampRules.SiteDetour * Distance) direct++;
+                }
+                Debug.Log($"[GeoAcampamento] {size} {seed} estandarte {home}: {fits} de {Angles} direções servem; {direct} de 6 rotas sem volta demais");
+                Assert.GreaterOrEqual(fits, Enough, "direções de onde se chega à vila");
+                Assert.Greater(direct, 0, "uma rota sem volta demais");
+            }
+        }
+}
 }
