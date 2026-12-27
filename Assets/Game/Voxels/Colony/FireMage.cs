@@ -8,15 +8,11 @@ using Unity.Mathematics;
 
 namespace Hearth.Village
 {
-    /// <summary>O Mago de Fogo (H4-6, Parte D): a Brasa (0 a 100) e a regra automática de lutar com a lança.</summary>
+    /// <summary>O Mago de Fogo (H4-6, Parte D): a Brasa (0 a 100). Os modos, a reserva e as recargas das
+    /// magias dele estão em <see cref="Spellbook"/> e <see cref="SpellRecharge"/>.</summary>
     public struct FireMage : IComponentData
     {
         public float Brasa;
-        /// <summary>"Lutar com lança de fogo quando há ataque" (desligada de início).</summary>
-        public bool AutoLance;
-        /// <summary>Quando pode acalmar o dragão de novo (uma vez a cada 5 dias).</summary>
-        public double CalmAgainAt;
-        public double NextLance;
 
         public static bool Is(EntityManager em, Entity v) => em.Exists(v) && em.HasComponent<FireMage>(v);
     }
@@ -46,8 +42,9 @@ namespace Hearth.Village
         public const float RefillPerHour = 10f, RefillReach = 6f, NoHouseShare = 0.5f;
         /// <summary>Calor que acompanha: num raio de tanto, o frio é 0.</summary>
         public const float WarmReach = 8f;
-        public const float LanceCost = 8f, LanceReach = 10f, LanceDamage = 6f, LanceSeconds = 1.5f;
-        public const int LanceBurn = 1;
+        /// <summary>A bola de fogo é a lança de antes, com os números dela (BallSeconds entre uma e outra, no
+        /// relógio do jogo). O preparo vale quando sai por ordem.</summary>
+        public const float BallCost = 8f, BallReach = 10f, BallDamage = 6f, BallSeconds = 1.5f, BallPrep = 1.2f;
         public const float WallCost = 30f, WallSeconds = 30f, WallHurt = 0.3f;
         public const int WallLength = 7;
         public const float WallReach = 10f;
@@ -56,6 +53,8 @@ namespace Hearth.Village
         public const float CoolReach = 10f;
         public const float CallCost = 25f, CallReach = 10f, CallDays = 1f;
         public const float CalmCost = 50f, CalmEveryDays = 5f;
+        /// <summary>De dentro do ninho, ele vê o dragão a até tanto.</summary>
+        public const float SeeDragonReach = 40f;
         // O rito.
         /// <summary>Um altar já usado pede tantos catalisadores para outro rito.</summary>
         public const int AltarCatalyst = 1;
@@ -180,6 +179,7 @@ namespace Hearth.Village
             who.Experience = 0;
             em.SetComponentData(v, who);
             em.AddComponentData(v, new FireMage { Brasa = MageRules.MaxBrasa });
+            Spells.SetBook(em, v, Spellbook.New);
             Carrying carry = em.GetComponentData<Carrying>(v);
             if (ItemCatalog.IsFood(carry.Item)) { em.SetComponentData(v, new Carrying()); Pieces.Spent(em, v, carry.Item); }
             Entity altar = MechanicsApi.PartAt(em, r.Altar);
@@ -201,60 +201,71 @@ namespace Hearth.Village
             foreach (VillagerBody b in bodies) into.Add(b.Position);
         }
 
-        public static float Cost(MagePower p) => p switch
-        {
-            MagePower.Lance => MageRules.LanceCost,
-            MagePower.Wall => MageRules.WallCost,
-            MagePower.Cool => MageRules.CoolCost,
-            MagePower.Call => MageRules.CallCost,
-            _ => MageRules.CalmCost,
-        };
-
-        public static float Reach(MagePower p) => p switch
-        {
-            MagePower.Lance => MageRules.LanceReach,
-            MagePower.Wall => MageRules.WallReach,
-            MagePower.Cool => MageRules.CoolReach,
-            MagePower.Call => MageRules.CallReach,
-            _ => VolcanoRules.NestRadius,
-        };
-
-        public static string PowerName(MagePower p) => p switch
-        {
-            MagePower.Lance => "Lança de fogo",
-            MagePower.Wall => "Muro de chamas",
-            MagePower.Cool => "Esfriar a lava",
-            MagePower.Call => "Chamar a lava",
-            _ => "Acalmar o dragão",
-        };
-
         /// <summary>A ordem do jogador: o Mago anda até o alcance e lança.</summary>
         public static bool Order(EntityManager em, Entity mage, MagePower power, int3 target, Entity targetEntity, out string why)
         {
-            why = null;
-            if (!FireMage.Is(em, mage)) why = "não é o Mago de Fogo";
-            else if (em.GetComponentData<FireMage>(mage).Brasa < Cost(power)) why = $"pede {Cost(power):0} de Brasa";
+            double now = em.GetComponentData<WorldTime>(Colony.Ensure(em)).Seconds;
+            why = !FireMage.Is(em, mage) ? "não é o Mago de Fogo"
+                : Spells.Cannot(em, mage, Spells.Of(power), now) ?? NoTarget(em, mage, power, target, targetEntity);
             if (why != null) return false;
-            if (em.HasComponent<MageOrder>(mage)) em.SetComponentData(mage, new MageOrder { Power = power, Target = target, TargetEntity = targetEntity });
-            else em.AddComponentData(mage, new MageOrder { Power = power, Target = target, TargetEntity = targetEntity });
+            var order = new MageOrder { Power = power, Target = target, TargetEntity = targetEntity };
+            if (em.HasComponent<MageOrder>(mage)) em.SetComponentData(mage, order);
+            else em.AddComponentData(mage, order);
             return true;
         }
 
+        /// <summary>Por que o poder não teria efeito ali (null: teria). No ninho, só conta para quem já está nele.</summary>
+        public static string NoTarget(EntityManager em, Entity mage, MagePower power, int3 target, Entity targetEntity)
+        {
+            switch (power)
+            {
+                case MagePower.Ball:
+                    return BallHits(em, target, targetEntity) ? null : "nada no alvo";
+                case MagePower.Cool:
+                    return Lava.Near(em, target, MageRules.CoolRadius) ? null : "não há lava ali";
+                case MagePower.Call:
+                {
+                    if (!Lava.TryState(em, out LavaState lava)) return "sem boca";
+                    for (int i = 0; i < lava.Vents.Length; i++) if (Wakes(lava.Vents[i], target)) return null;
+                    return $"nenhuma boca adormecida a até {MageRules.CallReach:0} blocos";
+                }
+                case MagePower.Calm:
+                    if (!Dragon.State(em).Alive) return "não há dragão";
+                    return InNest(em, mage) ? null : "só no ninho";
+                default:
+                    return null;
+            }
+        }
+
+        /// <summary>A boca que o chamado daquele ponto alcança.</summary>
+        public static bool Wakes(in LavaVent vent, int3 target) =>
+            !vent.Always && math.distance((float3)vent.Voxel, (float3)target) <= MageRules.CallReach;
+
+        public static bool InNest(EntityManager em, Entity mage)
+        {
+            VolcanoSite site = Heat.VolcanoOf(em);
+            int3 feet = em.GetComponentData<VillagerBody>(mage).Feet;
+            return site.Has ? VolcanoShape.InNest(site, feet) : math.distance((float3)feet, (float3)Dragon.State(em).Nest) <= VolcanoRules.NestRadius;
+        }
+
         /// <summary>
-        /// O poder, agora (a Brasa sai). Só sobre fogo, lava, gente e criatura: nunca sobre máquina,
-        /// oficina ou receita (a lança e o muro queimam só blocos de madeira, não peças).
+        /// O poder, agora (a Brasa sai, a recarga começa e ele aprende). Só sobre fogo, lava, gente e criatura:
+        /// nunca sobre máquina, oficina ou receita (a bola e o muro queimam só blocos de madeira, não peças).
+        /// Se o alvo se foi no preparo, gasta igual e devolve false.
         /// </summary>
         public static bool Cast(EntityManager em, Entity mage, MagePower power, int3 target, Entity targetEntity, double now, out string why)
         {
-            why = null;
-            FireMage m = em.GetComponentData<FireMage>(mage);
+            Spell spell = Spells.Of(power);
+            why = Spells.Cannot(em, mage, spell, now);
+            if (why != null) return false;
             float3 from = em.GetComponentData<VillagerBody>(mage).Position;
-            if (m.Brasa < Cost(power)) { why = $"pede {Cost(power):0} de Brasa"; return false; }
-            if (power != MagePower.Calm && math.distance(from, VillagerBody.Centre(target)) > Reach(power) + 0.5f) { why = "longe demais"; return false; }
+            if (power != MagePower.Calm && math.distance(from, VillagerBody.Centre(target)) > Spells.Def(spell).Reach + 0.5f) { why = "longe demais"; return false; }
+            why = NoTarget(em, mage, power, target, targetEntity);
+            if (why != null) { Spells.Missed(em, mage, spell, now); return false; }
             switch (power)
             {
-                case MagePower.Lance:
-                    if (!Lance(em, mage, target, targetEntity, now)) { why = "nada no alvo"; return false; }
+                case MagePower.Ball:
+                    Ball(em, mage, target, targetEntity);
                     break;
                 case MagePower.Wall:
                     Wall(em, from, target, now);
@@ -263,111 +274,123 @@ namespace Hearth.Village
                     Lava.Request(em, new LavaRequest { Kind = LavaRequestKind.Solidify, Voxel = target, Radius = MageRules.CoolRadius });
                     break;
                 case MagePower.Call:
-                {
-                    if (!Lava.TryState(em, out LavaState lava)) { why = "sem boca"; return false; }
-                    bool any = false;
-                    for (int i = 0; i < lava.Vents.Length; i++)
-                        any |= !lava.Vents[i].Always && math.distance((float3)lava.Vents[i].Voxel, (float3)target) <= MageRules.CallReach;
-                    if (!any) { why = "nenhuma boca adormecida a até 10 blocos"; return false; }
                     Lava.Request(em, new LavaRequest { Kind = LavaRequestKind.OpenVent, Voxel = target, Radius = (int)MageRules.CallReach, Until = now + MageRules.CallDays * WorldTime.DayLength });
                     break;
-                }
                 case MagePower.Calm:
                 {
-                    DragonData d = em.HasComponent<DragonData>(Colony.Ensure(em)) ? em.GetComponentData<DragonData>(Colony.Ensure(em)) : default;
-                    if (!d.Alive) { why = "não há dragão"; return false; }
-                    if (now < m.CalmAgainAt) { why = "uma vez a cada 5 dias"; return false; }
-                    VolcanoSite site = Heat.VolcanoOf(em);
-                    int3 feet = em.GetComponentData<VillagerBody>(mage).Feet;
-                    bool inNest = site.Has ? VolcanoShape.InNest(site, feet) : math.distance((float3)feet, (float3)d.Nest) <= VolcanoRules.NestRadius;
-                    if (!inNest) { why = "só no ninho"; return false; }
+                    DragonData d = Dragon.State(em);
                     if (d.Ire >= DragonRules.AngryAt)
                     {
                         // Irado, não funciona: ele ataca o Mago.
                         VillagerNeeds n = em.GetComponentData<VillagerNeeds>(mage);
                         n.Health = math.max(0.1f, n.Health - DragonRules.BreathHurt);
                         em.SetComponentData(mage, n);
-                        m.Brasa -= Cost(power);
-                        em.SetComponentData(mage, m);
+                        // Não acalmou: pode tentar de novo quando a Ira baixar.
+                        Spells.Missed(em, mage, spell, now);
+                        Spells.SetRecharge(em, mage, spell, now);
                         why = "o dragão está irado e atacou o Mago";
                         return false;
                     }
                     d.Ire = math.max(0f, d.Ire - DragonRules.IreCalm);
                     d.LastReason = "o Mago o acalmou";
                     Dragon.Save(em, d);
-                    m.CalmAgainAt = now + MageRules.CalmEveryDays * WorldTime.DayLength;
                     break;
                 }
             }
-            m.Brasa -= Cost(power);
-            em.SetComponentData(mage, m);
+            Spells.Done(em, mage, spell, now);
             return true;
         }
 
-        /// <summary>A lança: 6 de dano num alvo (criatura, orc, o dragão) e a madeira onde acerta, se for bloco.</summary>
-        static bool Lance(EntityManager em, Entity mage, int3 target, Entity targetEntity, double now)
+        static bool Alive(EntityManager em, Entity target) => target != Entity.Null && em.Exists(target)
+            && ((em.HasComponent<Raider>(target) && em.GetComponentData<Raider>(target).Health > 0f)
+                || (em.HasComponent<VolcanoCreature>(target) && em.GetComponentData<VolcanoCreature>(target).Health > 0f));
+
+        static bool DragonAt(EntityManager em, int3 target)
         {
-            bool hit = false;
-            if (targetEntity != Entity.Null && em.Exists(targetEntity))
+            Entity colony = Colony.Ensure(em);
+            if (!em.HasComponent<DragonData>(colony)) return false;
+            DragonData d = em.GetComponentData<DragonData>(colony);
+            return d.Alive && math.distance(d.Position, VillagerBody.Centre(target)) <= 3f;
+        }
+
+        static bool BallHits(EntityManager em, int3 target, Entity targetEntity)
+        {
+            if (Alive(em, targetEntity) || DragonAt(em, target)) return true;
+            VoxelReader w = VoxelReader.Create(em);
+            return WoodAt(ref w, target, out _);
+        }
+
+        /// <summary>A madeira que a bola acende: o bloco do alvo, ou o primeiro encostado nele.</summary>
+        public static bool WoodAt(ref VoxelReader w, int3 target, out int3 hit)
+        {
+            for (int k = 0; k < 7; k++)
+            {
+                hit = target + (k == 0 ? int3.zero : k == 1 ? new int3(0, -1, 0) : k == 2 ? new int3(1, 0, 0) : k == 3 ? new int3(-1, 0, 0)
+                    : k == 4 ? new int3(0, 0, 1) : k == 5 ? new int3(0, 0, -1) : new int3(0, 1, 0));
+                if (Lava.Burns(w.Block(hit))) return true;
+            }
+            hit = default;
+            return false;
+        }
+
+        /// <summary>A bola: 6 de dano num alvo (criatura, orc, o dragão) e a madeira onde acerta, se for bloco.</summary>
+        static void Ball(EntityManager em, Entity mage, int3 target, Entity targetEntity)
+        {
+            if (Alive(em, targetEntity))
             {
                 if (em.HasComponent<Raider>(targetEntity))
                 {
                     Raider r = em.GetComponentData<Raider>(targetEntity);
-                    r.Health -= MageRules.LanceDamage;
+                    r.Health -= MageRules.BallDamage;
                     em.SetComponentData(targetEntity, r);
-                    hit = true;
                 }
-                else if (em.HasComponent<VolcanoCreature>(targetEntity))
+                else
                 {
                     VolcanoCreature c = em.GetComponentData<VolcanoCreature>(targetEntity);
-                    c.Health -= MageRules.LanceDamage;
+                    c.Health -= MageRules.BallDamage;
                     em.SetComponentData(targetEntity, c);
-                    hit = true;
                 }
             }
-            DragonData d = em.HasComponent<DragonData>(Colony.Ensure(em)) ? em.GetComponentData<DragonData>(Colony.Ensure(em)) : default;
-            if (d.Alive && math.distance(d.Position, VillagerBody.Centre(target)) <= 3f)
+            if (DragonAt(em, target))
             {
-                Dragon.Hurt(em, MageRules.LanceDamage);
+                Dragon.Hurt(em, MageRules.BallDamage);
                 Dragon.Fought(em, em.GetComponentData<Villager>(mage).Id);
-                hit = true;
             }
-            // A madeira onde acerta (um bloco: o do alvo, ou o encostado nele).
             VoxelReader w = VoxelReader.Create(em);
-            for (int k = 0; k < 7; k++)
-            {
-                int3 c = target + (k == 0 ? int3.zero : k == 1 ? new int3(0, -1, 0) : k == 2 ? new int3(1, 0, 0) : k == 3 ? new int3(-1, 0, 0)
-                    : k == 4 ? new int3(0, 0, 1) : k == 5 ? new int3(0, 0, -1) : new int3(0, 1, 0));
-                if (!Lava.Burns(w.Block(c))) continue;
-                Lava.Request(em, new LavaRequest { Voxel = c, Kind = LavaRequestKind.Ignite });
-                hit = true;
-                break;
-            }
-            return hit;
+            if (WoodAt(ref w, target, out int3 wood)) Lava.Request(em, new LavaRequest { Voxel = wood, Kind = LavaRequestKind.Ignite });
         }
+
+        /// <summary>A linha do muro: 7 blocos de través a quem o lança.</summary>
+        public static void WallCells(float3 from, int3 target, List<int3> into)
+        {
+            into.Clear();
+            float2 to = math.normalizesafe(((float3)target).xz - from.xz, new float2(1f, 0f));
+            float2 across = new float2(-to.y, to.x);
+            for (int k = -MageRules.WallLength / 2; k <= MageRules.WallLength / 2; k++)
+            {
+                int2 col = (int2)math.floor(((float3)target).xz + 0.5f + across * k);
+                into.Add(new int3(col.x, target.y, col.y));
+            }
+        }
+
+        static readonly List<int3> s_wall = new List<int3>();
 
         /// <summary>O muro: uma linha de 7 blocos de través ao Mago, que arde 30 s.</summary>
         static void Wall(EntityManager em, float3 from, int3 target, double now)
         {
             Entity colony = Colony.Ensure(em);
             DynamicBuffer<FireWallCell> wall = em.HasBuffer<FireWallCell>(colony) ? em.GetBuffer<FireWallCell>(colony) : em.AddBuffer<FireWallCell>(colony);
-            float2 to = math.normalizesafe(((float3)target).xz - from.xz, new float2(1f, 0f));
-            float2 across = new float2(-to.y, to.x);
-            var cells = new NativeList<int3>(MageRules.WallLength, Allocator.Temp);
-            for (int k = -MageRules.WallLength / 2; k <= MageRules.WallLength / 2; k++)
-            {
-                int2 col = (int2)math.floor(((float3)target).xz + 0.5f + across * k);
-                var cell = new int3(col.x, target.y, col.y);
-                wall.Add(new FireWallCell { Cell = cell, Until = now + MageRules.WallSeconds });
-                cells.Add(cell);
-                using (var q = em.CreateEntityQuery(typeof(FireWallState)))
+            WallCells(from, target, s_wall);
+            using (var q = em.CreateEntityQuery(typeof(FireWallState)))
+                foreach (int3 cell in s_wall)
+                {
+                    wall.Add(new FireWallCell { Cell = cell, Until = now + MageRules.WallSeconds });
                     if (!q.IsEmpty) for (int y = -1; y <= 1; y++) q.GetSingleton<FireWallState>().Cells.Add(cell + new int3(0, y, 0));
-            }
+                }
             VoxelReader w = VoxelReader.Create(em);
-            foreach (int3 c in cells)
+            foreach (int3 c in s_wall)
                 for (int y = -1; y <= 2; y++)
                     if (Lava.Burns(w.Block(c + new int3(0, y, 0)))) Lava.Request(em, new LavaRequest { Voxel = c + new int3(0, y, 0), Kind = LavaRequestKind.Ignite });
-            cells.Dispose();
         }
 
         /// <summary>O muro de chamas aceso numa célula (orcs não atravessam).</summary>
@@ -413,8 +436,8 @@ namespace Hearth.Village
     }
 
     /// <summary>
-    /// O Mago de Fogo no tempo: a Brasa refaz junto à lava ou ao altar, a regra automática da lança
-    /// (desligada de início) contra orcs no ataque, e o muro de chamas que arde e fere quem passa.
+    /// O Mago de Fogo no tempo: a Brasa refaz junto à lava ou ao altar, a bola de fogo no
+    /// automático contra orcs ao alcance, e o muro de chamas que arde e fere quem passa.
     /// </summary>
     [UpdateInGroup(typeof(SimulationSystemGroup))]
     public partial class FireMageSystem : SystemBase
@@ -455,7 +478,8 @@ namespace Hearth.Village
                     FireMage m = em.GetComponentData<FireMage>(v);
                     m.Brasa = math.min(MageRules.MaxBrasa, m.Brasa + (float)(FireMages.RefillPerHour(em, v) * hours));
                     em.SetComponentData(v, m);
-                    if (m.AutoLance && now >= m.NextLance && m.Brasa >= MageRules.LanceCost) AutoLance(em, v, now);
+                    LookForTheDragon(em, v);
+                    AutoBall(em, v, now);
                 }
             }
             // O muro de chamas: ele se apaga no fim; os orcs não atravessam (o caminho deles); quem
@@ -501,21 +525,40 @@ namespace Hearth.Village
                 }
         }
 
-        void AutoLance(EntityManager em, Entity mage, double now)
+        /// <summary>A bola no automático: no primeiro orc ao alcance, longe da madeira da vila, sem parar o que ele faz.</summary>
+        static void AutoBall(EntityManager em, Entity mage, double now)
         {
+            if (!Spells.AutoReady(em, mage, Spell.Fireball, now) || em.HasComponent<SpellCasting>(mage) || em.HasComponent<MageOrder>(mage) || !VillagerSystem.CanDirect(em, mage)) return;
+            if (em.HasComponent<VillagerTask>(mage) && em.GetComponentData<VillagerTask>(mage).Kind == TaskKind.MagePower) return; // cumpre uma ordem
             float3 at = em.GetComponentData<VillagerBody>(mage).Position;
             using var q = em.CreateEntityQuery(typeof(Raider));
             using var raiders = q.ToEntityArray(Allocator.Temp);
             foreach (Entity r in raiders)
             {
                 Raider raider = em.GetComponentData<Raider>(r);
-                if (raider.Health <= 0f || math.distance(raider.Position, at) > MageRules.LanceReach) continue;
-                FireMages.Cast(em, mage, MagePower.Lance, (int3)math.floor(raider.Position), r, now, out _);
-                FireMage m = em.GetComponentData<FireMage>(mage);
-                m.NextLance = now + MageRules.LanceSeconds;
-                em.SetComponentData(mage, m);
+                if (raider.Health <= 0f || math.distance(raider.Position, at) > MageRules.BallReach) continue;
+                int3 target = (int3)math.floor(raider.Position);
+                if (Spells.NearVillageWood(em, Spell.Fireball, at, target)) continue;
+                if (FireMages.Cast(em, mage, MagePower.Ball, target, r, now, out _))
+                    SpellTraces.Begin(em, mage, Spell.Fireball, target, r, 0f, quick: true);
                 return;
             }
+        }
+
+        /// <summary>O Mago que chega a ver o dragão no ninho fica sabendo acalmá-lo (com o nível).</summary>
+        static void LookForTheDragon(EntityManager em, Entity mage)
+        {
+            Spellbook b = Spells.Book(em, mage);
+            if (b.SawNest) return;
+            Entity colony = Colony.Ensure(em);
+            if (!em.HasComponent<DragonData>(colony)) return;
+            DragonData d = em.GetComponentData<DragonData>(colony);
+            if (!d.Alive || d.State != DragonState.Sleeping && d.State != DragonState.Awake) return;
+            float3 at = em.GetComponentData<VillagerBody>(mage).Position;
+            if (math.distance(at, d.Position) > MageRules.SeeDragonReach || !FireMages.InNest(em, mage)) return;
+            b.SawNest = true;
+            Spells.SetBook(em, mage, b);
+            ColonyLog.Post(em, $"{em.GetComponentData<Villager>(mage).Name} viu {d.Name} no ninho.", MessageKind.Goal, (int3)math.floor(d.Position), mage);
         }
     }
 }

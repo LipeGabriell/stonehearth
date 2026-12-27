@@ -1453,6 +1453,8 @@ namespace Hearth.Client
             follow.tooltip = "Acompanhar o morador. Use WASD para parar.";
             buttons.Add(follow);
             info.Add(buttons);
+            VisualElement spells = SpellButtons(em, v); // EXTRA-13
+            if (spells != null) info.Add(spells);
             _unitFrame.Add(info);
         }
 

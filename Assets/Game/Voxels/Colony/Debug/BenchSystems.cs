@@ -63,6 +63,7 @@ namespace Hearth.Village
             DebugBench.Register(F, "caminho", "tipo=aconchego", "Soma um caminho da vila: aconchego, oficio, comercio, bastiao, expansao.", c => { TownPath t = c.Pick("tipo", c.Word("tipo"), Paths); ColonyPaths p = TownPaths.Of(c.Em); p.Chosen |= 1 << (int)t; TownPaths.Set(c.Em, p); return $"Caminho {t}."; });
             DebugBench.Register(F, "druida", "[quem=1] [forma=lobo]", "Faz do aldeão o Druida e, com forma=, muda a forma dele.", Druid);
             DebugBench.Register(F, "pose", "nome=coice [quem=1]", "Repete uma pose no aldeão (nome=nenhuma para). Formas do Druida: morder, patas, chifrada, coice, garras. De gente: espada-, escudo-, esquiva-, forte-, arco-, socorro- e tambor- (a lista está em Tools/cenas/LEIA-ME.md).", Pose);
+            DebugBench.Register(F, "mago", "[quem=1]", "Faz do aldeão o Mago de Fogo, com a Brasa cheia (o nível: ensinar n=3500).", Mage);
             DebugBench.Register(F, "estrada", "[vila=1] [para=posto1] [passando=ultimo]", "Faz pronta a estrada de carroça da vila até a vila vizinha N (ou para=lugar), com rampa em cada desnível; passando= obriga a passar por um ponto.", BenchRoad.Build);
             DebugBench.Register(F, "enviar carroca", "[vila=1] [para=posto1]", "Manda uma carroça (com um condutor) até a vila vizinha N, ou até para=lugar.", SendCart);
             DebugBench.Register(F, "enviar enviado", "[vila=1] [proposta=tratado] [quem=]", "Manda um enviado com uma proposta: tratado, alianca, aluguel, partilha, romper, mediar, contrato.", SendEnvoy);
@@ -219,6 +220,23 @@ namespace Hearth.Village
             List<Entity> who = c.Who("1");
             foreach (Entity v in who) BenchPoses.Ask(c.Em.GetComponentData<Villager>(v).Id, name);
             return $"Pose {name} em {who.Count}.";
+        }
+
+        static string Mage(BenchCall c)
+        {
+            Entity v = c.Who("1")[0];
+            Villager who = c.Em.GetComponentData<Villager>(v);
+            if (who.Profession != Profession.FireMage)
+            {
+                Belongings.LeaveTrade(c.Em, v, ref who);
+                who.Profession = Profession.FireMage;
+                who.Experience = 0;
+                c.Em.SetComponentData(v, who);
+                Pieces.Shed(c.Em, v);
+                if (!FireMage.Is(c.Em, v)) c.Em.AddComponentData(v, new FireMage { Brasa = MageRules.MaxBrasa });
+                Spells.SetBook(c.Em, v, Spellbook.New);
+            }
+            return $"{who.Name} é o Mago de Fogo.";
         }
 
         static Entity Adult(BenchCall c)
