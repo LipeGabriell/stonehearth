@@ -41,6 +41,7 @@ namespace Hearth.Client
         /// <summary>O brilho da noite (Bloom): pesa quanto é noite; de dia vale o da cena.</summary>
         Volume _nightImage;
         VolumeProfile _nightProfile;
+        Bloom _nightBloom;
 
         /// <summary>Quanto é noite: 0 até 19:30, 1 das 21:30 às 5, 0 de novo às 7, sem quina.</summary>
         public static float NightAt(float hour)
@@ -89,11 +90,11 @@ namespace Hearth.Client
             RenderSettings.ambientMode = AmbientMode.Flat;
             _nightProfile = ScriptableObject.CreateInstance<VolumeProfile>();
             _nightProfile.hideFlags = HideFlags.DontSave;
-            Bloom bloom = _nightProfile.Add<Bloom>();
+            _nightBloom = _nightProfile.Add<Bloom>();
             // Só o que passa de 150/255, em volta larga: os três raios da prévia.
-            bloom.threshold.Override(0.59f);
-            bloom.intensity.Override(NightBloom);
-            bloom.scatter.Override(0.62f);
+            _nightBloom.threshold.Override(0.59f);
+            _nightBloom.intensity.Override(NightBloom);
+            _nightBloom.scatter.Override(0.62f);
             _nightImage = gameObject.AddComponent<Volume>();
             _nightImage.isGlobal = true;
             _nightImage.priority = 10f;
@@ -327,7 +328,12 @@ namespace Hearth.Client
         void Night(float night, float moon, float brightness)
         {
             FireLights.Night = night;
-            if (_nightImage != null) _nightImage.weight = night;
+            if (_nightImage != null)
+            {
+                _nightImage.weight = night;
+                // No preset Baixo a noite não tem brilho (o passe dele nem roda).
+                _nightBloom.intensity.value = GameSettings.Picture == GameSettings.Quality.Low ? 0f : NightBloom;
+            }
             float dim = FireLights.Dimmed * brightness;
             // A chuva e a tempestade tiram a lua antes do ambiente: a vila ainda se lê.
             float ambient = dim * (1f - 0.05f * Mathf.Clamp01(Rain)) * (1f - 0.05f * Storm);
