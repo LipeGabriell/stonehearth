@@ -6,21 +6,21 @@ Fontes: `specs/README.md` (o índice), `specs/PENDENCIAS-TELA-E-ARTE.md`, `MECAN
 
 ## Resumo
 
-**Contagem por categoria** (239 abertas: 251 no levantamento, 14 fechadas, 10 em 22/12, 3 no lote 2 e 1 no lote 5 da interface, na seção "Fechadas" no fim, I-038 e F-023 acrescentada):
+**Contagem por categoria** (232 abertas em 27/12, contadas linha a linha; eram 251 no levantamento. As fechadas estão na seção "Fechadas", no fim):
 
 | Categoria | Linhas |
 |---|---|
-| 1. Mecânica que falta | 60 |
-| 2. Divergências e leituras assumidas | 37 |
-| 3. Sem teste ou não verificado | 32 |
+| 1. Mecânica que falta | 58 |
+| 2. Divergências e leituras assumidas | 34 |
+| 3. Sem teste ou não verificado | 26 |
 | 4. Defeitos conhecidos | 5 |
 | 5. Telas | 33 |
-| 6. Arte e animações | 39 |
+| 6. Arte e animações | 38 |
 | 7. Som | 3 |
-| 8. Decisões abertas | 23 |
+| 8. Decisões abertas | 25 |
 | 9. Desempenho | 10 |
 
-Por quem resolve: 95 das abertas são "código, sem decisão".
+Por quem resolve: 83 das abertas são "código, sem decisão".
 
 **As 10 que mais pesam para quem joga agora (começo e meio do jogo):**
 1. **T-001**: a defesa e o combate inteiros nunca foram vistos no jogo (MECANICAS §6). Dos roteiros manuais das specs, nenhum tem registro de ter sido feito (T-032).
@@ -50,7 +50,7 @@ Por quem resolve: 95 das abertas são "código, sem decisão".
 | M-011 | H2-2, H2-6 | Não existem a carroça quebrada nem o conserto pelo Engenheiro. | M | código, sem decisão | README H2-2 e H2-6 |
 | M-013 | H2-2 | A marca de "falta rampa/ponte" não vai para o save. | P | código, sem decisão | MECANICAS, Carroça, Save: "A marca de 'falta rampa/ponte' não é salva" |
 | M-014 | H2-1 | A carroça não vai uma última vez à ruína buscar o que sobrou; e falta definir quem a carrega lá. **Fechada em 22/12 (F-016): o jogador escolhe Buscar ou Ignorar; quem leva a carroça e a carrega lá é um morador da vila.** | M | decisão do Felipe | README H2-1 ("quem a carrega lá continua em aberto") |
-| M-015 | H2-4 | Com Alerta de 50 a 74, o acampamento não escolhe entre o bando de estrada (H2-3) e o bando ao posto. A H2-3 já existe; o README ainda diz que não. | M | código, sem decisão | README H2-4: "a escolha entre o bando de estrada (H2-3, não existe ainda…) e o posto" |
+| M-015 | H2-4 | Com Alerta de 50 a 74, o acampamento não escolhe entre o bando de estrada (H2-3) e o bando ao posto: cada um sai pela sua regra (`RoadBands`, `GatherForPost`), e os dois podem estar fora ao mesmo tempo. | M | código, sem decisão | README H2-4 |
 | M-016 | H2-6 | Com o estandarte tomado, a expedição volta à vila em vez de ir ao assentamento de pé mais perto. | P | código, sem decisão | README H2-6 |
 | M-017 | H2-6 | O tipo `Away` continua no código (81 referências), mas só o carregamento de save o põe (`GameSave.cs:1221`). É código morto (conferido). | P | código, sem decisão | README H2-6: "o tipo `Away` ainda existe (sem uso)" |
 | M-018 | H1-3 | "Sem caminho" só aparece ao tentar atacar. A rota não é calculada antes para apagar o botão. | P | código, sem decisão | README H1-3 |
@@ -137,9 +137,6 @@ Aqui ficam só as leituras que mudam o jogo ou que o Felipe pode querer diferent
 | D-030 | Ofícios | **Contradição sobre o save.** O arquivo de decisões do ramo pede "Preservar desbloqueios e progresso dos saves existentes"; o MECANICAS do mesmo ramo diz "Save feito antes deste lote de Ofícios não carrega (… sem migração, por decisão do Felipe em 22/12)"; e a memória do projeto fala em "5 níveis de ofício com migração de save". **(ramo ainda não integrado)** | P | decisão do Felipe | ramo ofícios: `specs/MECANICAS-APROVADAS-ASTRA.md` §1 × MECANICAS do ramo |
 | D-031 | Ofícios | Os limiares de 200 e 600 mudaram de nome: o que pedia "experiente" pede Praticante, e o que pedia "especialista" pede Experiente. Especialista e Mestre não trazem nada novo para os militares nem para quem não fabrica. **(ramo ainda não integrado)** | P | decisão do Felipe | ramo ofícios: MECANICAS, Ofícios |
 | D-032 | Ofícios | Leituras do ramo: assina só a peça Épica de um Mestre; quando parte de um estoque sai, as peças comuns saem primeiro e quem usa leva a melhor; o artesão vizinho que se muda chega com 0, 200, 600 ou 1 500 de experiência. **(ramo ainda não integrado)** | P | decisão do Felipe | ramo ofícios: MECANICAS, "Pendente para o Felipe" |
-| D-033 | BASE-1 | **Contradição:** o README diz "posto ainda sem dono no jogo: só a API", e o MECANICAS diz que o posto (H2-1) já põe âncora de raio 3. O README está desatualizado. | P | código, sem decisão | README BASE-1 × MECANICAS, Carga de áreas e Posto |
-| D-034 | H3-4 | **Contradição:** o README H3-4 e o MECANICAS (Vivência) dizem que Calejado de fome, Fundador e as viagens de emissário "só têm a função". O código já chama os três (`OutpostSystem.cs:455`, `Cities.cs:639`, `Envoys.cs:342`), e os postos já usam `Lives.MoveByOrder`. Conferido: os dois documentos estão desatualizados. | P | código, sem decisão | README H3-4; MECANICAS, Vivência; código |
-| D-035 | H4-1 | **Contradição:** o PENDENCIAS diz que a lente "não se monta: falta a ordem de montar" e que o sino espera a milícia. O MECANICAS e o código já têm "Montar lente" (`GameUI.Gearbox.cs:115`) e o sino ligado à milícia (`VillagerMilitia.cs:60` e `:174`). Conferido: o PENDENCIAS está desatualizado. | P | código, sem decisão | PENDENCIAS, H4-1 lente e sino × MECANICAS |
 | D-036 | Terreno | **Contradição:** o MECANICAS (Geração) e o código (`TerrainStyles.Name`: "Natural (teste)") ainda oferecem o relevo Patamares e chamam o Natural de "teste". A decisão de 13/12, guardada na memória do projeto, é só o relevo Natural. **Respondida em 22/12 (F-021): os Platôs amplos ficam e são o padrão; Natural continua, sem o "(teste)".** | P | decisão do Felipe | MECANICAS §1, Geração; `TerrainGenerator.cs:233`; memória "Terrain style decision" |
 | D-037 | H4-5 | A porta e o portão ancestrais queimam na lava, mas o bloco de madeira ancestral e o tronco não. `Fire.Wooden` conta `Door` e `Gate` de qualquer estilo, e `Lava.Burns` não tem a madeira ancestral (conferido). A H4-5 diz que a madeira ancestral não queima. | P | código, sem decisão | coordenador; `LavaColony.cs:22`; `Lava.cs:247`; MECANICAS, Floresta, Itens |
 
@@ -347,7 +344,7 @@ Só entra o que é "código, sem decisão", em lotes pequenos e independentes, d
 7. **Aba Travando completa**: M-033, M-034, T-025, mais a parte de regra de T-026 (`StockFlow`, "Acabando", save). **Fechado em 27/12** (ver "Fechadas").
 8. **Governo testado** (meio): T-002, T-003, T-004, T-005, T-006. **Fechado em 27/12** (ver "Fechadas").
 9. **Cidade e vizinhos** (meio e fim): M-024, M-025, M-026, M-027, M-029, M-030, D-012 e D-008 (o tributo com dois acampamentos, quando a H4-7 entrar).
-10. **Documentos em dia** (rápido, sem código de jogo): D-033, D-034, D-035, e a linha da H2-4 no README sobre a H2-3 (parte de M-015).
+10. **Documentos em dia** (rápido, sem código de jogo): D-033, D-034, D-035, e a linha da H2-4 no README sobre a H2-3 (parte de M-015). **Fechado em 27/12** (ver "Fechadas").
 11. **Geração conferida**: T-018, T-019, T-020, T-012.
 12. **H4, o que só tem receita ou está pela metade** (fim): M-045, M-046, M-047, M-049, M-051, D-037 e X-005, M-043, M-044, D-002, M-042, M-041 e T-028, M-040, M-048, M-052, A-025.
 13. **H4, testes que faltam**: T-007, T-027, T-029, T-030, T-031; e T-008 por captura.
@@ -389,3 +386,7 @@ Linhas tiradas das seções acima quando fechadas, com o commit e o que passou a
 | M-034 | H3-5 | As linhas silenciadas e os tempos da aba Travando não vão para o save. | aba Travando completa (lote 7), 27/12 | Os tempos e as linhas silenciadas passaram para a colônia (`StuckTime`), com chave pela célula, e vão no save; o pedido parado guarda o motivo, para a conta das 6 horas não recomeçar. Teste: `StockFlowTests.TheSave_KeepsTheFlow_…`. |
 | T-025 | H3-5 | Aceites 1, 2 e 6. No 1 ("Falta comida em [posto]" em até 1 h, e o clique abre o estoque), só a existência da linha é testada. Os 2 (5 pedidos parados viram 1 linha com contagem) e 6 ("Sem lugar" entra no painel depois de 6 h) não têm teste, embora `OrdersStopped` e `NoPlace` existam no código. | aba Travando completa (lote 7), 27/12 | Aceite 1 (`StockFlowTests.APostWithoutFood_IsALineWithinTheHour_…` e o clique em `CidadeTelas.TravandoLevaAoEstoqueDoPosto`), 2 (`FiveOrdersStoppedForTheSameReason_…`) e 6 (no mesmo teste do 1). Conserto junto: o clique em "Falta comida" de um posto abria a janela Postos; agora abre o estoque daquele lugar, na comida. |
 | T-026 (parte) | H3-5 | Aceites 4, 5 e 13 (a parte de regra) sem teste nem código: `StockFlow`, "Acabando" e o save. | aba Travando completa (lote 7), 27/12 | O movimento do estoque por causa, por lugar, dos últimos 3 dias; a conta fecha para todo item (`StockFlowTests.TheFlow_Closes_…`); "dura 1,5 dia" e "Acabando" com 10 por dia e 15 em estoque; tudo vai e volta no save. |
+| D-033 | BASE-1 | **Contradição:** o README diz "posto ainda sem dono no jogo: só a API", e o MECANICAS diz que o posto (H2-1) já põe âncora de raio 3. O README está desatualizado. | documentos em dia (lote 10), 27/12 | O README diz quais âncoras existem, com a do posto (raio 3, 4 na cidade). |
+| D-034 | H3-4 | **Contradição:** o README H3-4 e o MECANICAS (Vivência) dizem que Calejado de fome, Fundador e as viagens de emissário "só têm a função". O código já chama os três (`OutpostSystem.cs:455`, `Cities.cs:639`, `Envoys.cs:342`), e os postos já usam `Lives.MoveByOrder`. Conferido: os dois documentos estão desatualizados. | documentos em dia (lote 10), 27/12 | README H3-4 e MECANICAS (Vivência) dizem quando cada uma sai: Calejado de fome, Fundador e as viagens de emissário estão ligadas no código (`OutpostSystem`, `Cities`, `Envoys`), e `Lives.MoveByOrder` é usado pelos postos. |
+| D-035 | H4-1 | **Contradição:** o PENDENCIAS diz que a lente "não se monta: falta a ordem de montar" e que o sino espera a milícia. O MECANICAS e o código já têm "Montar lente" (`GameUI.Gearbox.cs:115`) e o sino ligado à milícia (`VillagerMilitia.cs:60` e `:174`). Conferido: o PENDENCIAS está desatualizado. | documentos em dia (lote 10), 27/12 | PENDENCIAS diz que a ordem "Montar lente" e o sino com a milícia já estão no jogo, e que falta só a arte (e o som do sino). |
+| M-015 (parte) | H2-4 | O README dizia que a H2-3 não existe. | documentos em dia (lote 10), 27/12 | A linha da H2-4 diz que a H2-3 existe e o que ainda falta (a escolha entre os dois bandos). |
