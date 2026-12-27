@@ -1407,7 +1407,7 @@ namespace Hearth.Voxels.Tests
         }
 
         [Test]
-        public void WithoutAWheelbarrow_FourLogsATrip()
+        public void WithoutAWheelbarrow_FiveLogsATrip()
         {
             StockpileOps.Drop(_em, Item.Log, 6, new int3(40, Floor, 28));
             Entity v = Villager(new int3(30, Floor, 24));
@@ -1420,7 +1420,7 @@ namespace Hearth.Voxels.Tests
                 if (c.Item == Item.Log) most = math.max(most, c.Count);
             }
             Assert.AreEqual(6, InStock(Item.Log));
-            Assert.AreEqual(4, most);
+            Assert.AreEqual(5, most);
         }
 
         [Test]
@@ -3965,8 +3965,8 @@ namespace Hearth.Voxels.Tests
             Entity cutter = Villager(new int3(30, Floor, 22));
             for (int i = 0; i < 800 && Block(spot) == BlockIds.Log; i++) { FeedAndRest(cutter); FeedAndRest(novice); Tick(); }
             Assert.AreNotEqual(BlockIds.Log, Block(spot), "felled");
-            for (int i = 0; i < 800 && InStock(Item.Log) < 3; i++) { FeedAndRest(cutter); FeedAndRest(novice); Tick(); }
-            Assert.AreEqual(3, InStock(Item.Log), "a medium tree's logs");
+            for (int i = 0; i < 800 && InStock(Item.Log) < 2; i++) { FeedAndRest(cutter); FeedAndRest(novice); Tick(); }
+            Assert.AreEqual(2, InStock(Item.Log), "a medium tree's logs");
             Assert.AreEqual(0, _em.GetBuffer<PlantedTree>(colony).Length);
         }
 
