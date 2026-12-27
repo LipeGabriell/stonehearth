@@ -13,6 +13,12 @@ namespace Hearth.Village
         public const float LedgerHours = 1f;
         /// <summary>Acordado para mandar um bando que não sai, volta a dormir depois de tantas horas.</summary>
         public const float AwakeHours = 24f;
+        /// <summary>Recém-adormecido, o chão dele ainda leva uns segundos para descarregar: patrulha e batedor só
+        /// saem se, passado este tempo, o chão continua carregado (há alguém perto de verdade).</summary>
+        public const double RestSeconds = 60.0;
+
+        /// <summary>Longe, acordado só para mandar um bando ou recém-adormecido: ninguém mais sai.</summary>
+        public static bool Resting(in OrcCamp camp, double now) => camp.Far && (camp.Awake || now - camp.AwakeAt < RestSeconds);
     }
 
     /// <summary>
@@ -45,7 +51,7 @@ namespace Hearth.Village
                     bool tired = camp.Band == BandPhase.None && now - camp.AwakeAt > CampRules.AwakeHours * hour;
                     if (tired) camp.RetryAt = math.max(camp.RetryAt, now + CampRules.NoRouteRetryHours * hour);
                     if (camp.Band != BandPhase.None || AnyOut(camp.CampId)) camp.AwakeAt = now;
-                    else if (tired || !Wants(camp, now)) camp.Awake = false;
+                    else if (tired || !Wants(camp, now)) { camp.Awake = false; camp.AwakeAt = now; }
                 }
                 em.SetComponentData(home, camp);
                 return true;

@@ -495,7 +495,7 @@ namespace Hearth.Village
                 if (_patrolOut.Count > 0) p.State = PatrolState.Returning; // out with nobody leading them: home
                 else if (now >= p.NextOutAt)
                 {
-                    if (!camp.Awake && !time.IsNight && now >= p.FormAt && camp.Warriors >= PatrolRules.MinWarriors) SetOut(pe, ref p, camp, banner, now);
+                    if (!CampRules.Resting(camp, now) && !time.IsNight && now >= p.FormAt && camp.Warriors >= PatrolRules.MinWarriors) SetOut(pe, ref p, camp, banner, now);
                     p.NextOutAt = NextSlot(time);
                 }
             }
@@ -1162,7 +1162,7 @@ namespace Hearth.Village
         {
             EntityManager em = EntityManager;
             PatrolParty p = em.GetComponentData<PatrolParty>(pe);
-            if (camp.Awake || time.IsNight || p.ScoutDay == time.Day || camp.Band != BandPhase.None) return;
+            if (CampRules.Resting(camp, time.Seconds) || time.IsNight || p.ScoutDay == time.Day || camp.Band != BandPhase.None) return;
             if (camp.Alert < PatrolRules.ScoutAlert || camp.Alert >= CampRules.GatherAlert || OrcPatrols.ScoutOut(em, camp.CampId)) return;
             List<Entity> free = Residents(camp);
             if (free.Count == 0) return;

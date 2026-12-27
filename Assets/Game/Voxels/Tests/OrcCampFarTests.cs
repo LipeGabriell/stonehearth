@@ -75,6 +75,18 @@ namespace Hearth.Voxels.Tests
             return n;
         }
 
+        /// <summary>Quem dele está no mundo e fazendo o quê (para a mensagem de um teste que falha).</summary>
+        string Who()
+        {
+            var said = new System.Text.StringBuilder();
+            using var q = Em.CreateEntityQuery(ComponentType.ReadOnly<Raider>());
+            using var all = q.ToEntityArray(Allocator.Temp);
+            foreach (Entity e in all)
+                if (Em.GetComponentData<Raider>(e).CampId == _id)
+                    said.Append($"{Em.GetComponentData<Raider>(e).Kind} casa {Em.HasComponent<AtCamp>(e)} bando {Em.HasComponent<Warband>(e)} patrulha {Em.HasComponent<OrcPatrol>(e)} batedor {Em.HasComponent<OrcScout>(e)} estrada {Em.HasComponent<OnJourney>(e)}; ");
+            return said.ToString();
+        }
+
         [Test]
         public void FarFromEveryone_ItIsASumEachHour_WithNothingLoaded()
         {
@@ -139,7 +151,7 @@ namespace Hearth.Voxels.Tests
             _w.Tick(60);
             _w.SetNow(_w.Now + CampRules.LedgerHours * Day / 24.0 + 1.0);
             _w.Tick(4);
-            Assert.AreEqual(0, Orcs(), "e a gente dele volta a ser número");
+            Assert.AreEqual(0, Orcs(), "e a gente dele volta a ser número; sobrou: " + Who());
             Assert.AreEqual(6, Camp.Warriors);
         }
 
