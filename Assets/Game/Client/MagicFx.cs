@@ -38,7 +38,7 @@ namespace Hearth.Client
         /// <summary>O brilho de cada sistema, como na prévia (1,25; o vapor, 1,09).</summary>
         static readonly float[] Glows = { 1.25f, 1.25f, 1.25f, 1.09f, 1.25f, 1.25f, 1.25f, 1.25f, 1.1f };
         /// <summary>O pouco acima do branco que compensa o tom da noite sem virar a cor.</summary>
-        const float Boost = 1.3f, Saturation = 1.3f;
+        const float Boost = 1.2f, Saturation = 1.1f;
 
         static readonly PS[] s_systems = new PS[Kinds];
         static readonly Material[] s_materials = new Material[Kinds];

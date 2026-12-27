@@ -49,7 +49,7 @@ Shader "Hearth/Magic Cube"
         {
             float3 screen = min(1.0, LinearToSRGB(saturate(linearColour)) * _Glow);
             float3 c = SRGBToLinear(screen) * _Boost;
-            return max(0.0, lerp(dot(c, float3(0.2126, 0.7152, 0.0722)).xxx, c, 1.3)); // a mesma saturação de MagicFx
+            return max(0.0, lerp(dot(c, float3(0.2126, 0.7152, 0.0722)).xxx, c, 1.1)); // a mesma saturação de MagicFx
         }
 
         Varyings Vert(Attributes input)
