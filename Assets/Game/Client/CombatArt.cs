@@ -84,7 +84,7 @@ namespace Hearth.Client
             bool fresh = time - t.Seen > 0.5f || time < t.Seen || bench != t.Bench || (bench && (t.Move != move || t.Version != version));
             t.Seen = time;
             t.Bench = bench;
-            float length = CombatPose.Seconds(t.Move) * (t.Move == CombatMove.Bow && t.Version == 2 ? 0.75f : 1f);
+            float length = CombatPose.Seconds(t.Move) * (t.Move == CombatMove.Bow && t.Version == 2 && !bench ? 0.75f : 1f);
             if (fresh || time - t.Since >= length)
             {
                 t.Count = fresh ? 0 : t.Count + 1;
@@ -97,7 +97,7 @@ namespace Hearth.Client
                     if (bow) { t.Move = CombatMove.Bow; t.Version = Bow(s); }
                     else (t.Move, t.Version) = Melee(t.Count, s);
                 }
-                length = CombatPose.Seconds(t.Move) * (t.Move == CombatMove.Bow && t.Version == 2 ? 0.75f : 1f);
+                length = CombatPose.Seconds(t.Move) * (t.Move == CombatMove.Bow && t.Version == 2 && !bench ? 0.75f : 1f);
             }
             string weapon = gear.MainHand != null && !gear.TwoHanded ? gear.MainHand : "villager/tool_sword";
             return CombatPose.Of(t.Move, t.Version, math.saturate((time - t.Since) / length), s_pieces, bench ? "villager/tool_sword" : weapon, bench ? "villager/tool_shield" : gear.OffHand);

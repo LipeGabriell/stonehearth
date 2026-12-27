@@ -104,7 +104,7 @@ namespace Hearth.Voxels.Tests
                 Quaternion turn = Quaternion.LookRotation(-back, Vector3.up);
                 // O centro da imagem fica em (480, 270) da prévia; a imagem sai espelhada em x.
                 Vector3 focus = _at + turn * new Vector3(-(480f - c.x), c.y - 270f, 0f) * pixel;
-                _camera.transform.SetPositionAndRotation(focus + back * 150f, turn);
+                _camera.transform.SetPositionAndRotation(focus + back * 45f, turn);
                 float t = times[i];
                 // O que se desenha num quadro aparece no fim dele: lê-se no seguinte (em batchmode o fim do quadro não avisa).
                 for (int k = 0; k < 3; k++) { draw(t); yield return null; }
