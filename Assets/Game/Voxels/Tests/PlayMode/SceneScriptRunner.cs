@@ -356,8 +356,8 @@ namespace Hearth.Voxels.Tests
 
         /// <summary>
         /// medir nome [quadros=240] [grande=5120x2880]: o custo do quadro na câmera de agora, em ms. O processador: o
-        /// laço da câmera (URP) e os marcadores do jogo. A placa de vídeo: a mesma vista num alvo tão grande que o
-        /// quadro passa a esperar por ela, e aí o tempo do quadro é o dela; dividido pelos pixels, dá o custo em 1080p.
+        /// laço da câmera (URP) e os marcadores do jogo. A placa de vídeo: a mesma vista num alvo grande, e
+        /// quanto a leitura de um pixel dele espera (a leitura só volta com a placa em dia); pelos pixels, sai o custo em 1080p.
         /// Com outros programas abertos, o mínimo e o p10 dizem mais que a mediana.
         /// </summary>
         IEnumerator Measure(string[] words, string file, Action<string> note)
@@ -393,7 +393,18 @@ namespace Hearth.Voxels.Tests
             var large = new RenderTexture(bigW, bigH, 24, RenderTextureFormat.ARGBHalf);
             main.targetTexture = large;
             for (int i = 0; i < 20; i++) yield return null;
-            for (int i = 0; i < frames / 2; i++) { yield return null; big.Add(Time.unscaledDeltaTime * 1000.0); }
+            var pixel = new Texture2D(1, 1, TextureFormat.RGBAHalf, false);
+            var wait = new System.Diagnostics.Stopwatch();
+            for (int i = 0; i < frames / 2; i++)
+            {
+                yield return null;
+                wait.Restart();
+                RenderTexture.active = large;
+                pixel.ReadPixels(new Rect(0, 0, 1, 1), 0, 0, false);
+                RenderTexture.active = null;
+                big.Add(wait.Elapsed.TotalMilliseconds);
+            }
+            UnityEngine.Object.Destroy(pixel);
             main.targetTexture = _scene;
             large.Release();
             UnityEngine.Object.Destroy(large);
@@ -405,7 +416,7 @@ namespace Hearth.Voxels.Tests
                 l.Sort();
                 return FormattableString.Invariant($"{l[0]:0.000}/{l[l.Count / 10]:0.000}/{l[l.Count / 2]:0.000}");
             }
-            string line = $"{name} (mínimo/p10/mediana, ms): câmera no processador {Numbers(cpu)}; quadro {Numbers(small)}; quadro a {bigW}x{bigH} {Numbers(big)}";
+            string line = $"{name} (mínimo/p10/mediana, ms): câmera no processador {Numbers(cpu)}; quadro {Numbers(small)}; placa a {bigW}x{bigH} {Numbers(big)}";
             foreach (var m in own) { line += $"; {m.Name} {Numbers(m.Ms)}"; m.Rec.Dispose(); }
             QualitySettings.vSyncCount = vsync;
             Application.targetFrameRate = cap;
