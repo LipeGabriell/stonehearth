@@ -262,8 +262,8 @@ namespace Hearth.Village
             t.Population = 0;
             em.SetComponentData(town, t);
             int3 gate = Trade.TownGate(em, t);
-            StockpileOps.Drop(em, t.Produces1, DiplomacyRules.RuinGoods, gate);
-            if (t.Produces2 != t.Produces1) StockpileOps.Drop(em, t.Produces2, DiplomacyRules.RuinGoods, gate);
+            StockpileOps.Drop(em, t.Produces1, DiplomacyRules.RuinGoods, gate, FlowCause.Found);
+            if (t.Produces2 != t.Produces1) StockpileOps.Drop(em, t.Produces2, DiplomacyRules.RuinGoods, gate, FlowCause.Found);
             using (var q = em.CreateEntityQuery(typeof(Town)))
             using (var all = q.ToEntityArray(Allocator.Temp))
                 foreach (Entity other in all)

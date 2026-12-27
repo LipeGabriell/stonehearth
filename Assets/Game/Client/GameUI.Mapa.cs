@@ -474,7 +474,9 @@ namespace Hearth.Client
             titulo.style.flexShrink = 1;
             titulo.style.whiteSpace = WhiteSpace.Normal;
             cabeca.Add(titulo);
-            Button fechar = Cozy.Btn("", () => { _mapaEscolha = null; RenderWindow(); }, Cozy.BtnKind.Secondary, "icons/x", small: true, iconTint: Cozy.Creme);
+            Button fechar = Cozy.BotaoGuia("", () => { _mapaEscolha = null; RenderWindow(); }, altura: 32f);
+            fechar.name = "mapa-ficha-fechar";
+            fechar.Add(Cozy.Simbolo(Cozy.Sinal.Fechar, Cozy.Creme, 13f));
             fechar.tooltip = "Fechar";
             cabeca.Add(fechar);
             cartao.Add(cabeca);
@@ -522,9 +524,8 @@ namespace Hearth.Client
                 }
                 case PinKind.Camp:
                     Linha($"Cerca de {Quantos(m.People, "guerreiro", "guerreiros")}", Cozy.Telha);
-                    Botao("Ver acampamento", OpenCamp, true);
+                    int acampamento = m.Count; Botao("Ver acampamento", () => OpenCamp(acampamento), true);
                     break;
-                case PinKind.ClanCamp: Linha(Quantos(m.People, "guerreiro", "guerreiros"), Cozy.Telha); break;
                 case PinKind.Other: Linha(DicaDaMarca(m).Replace("\n", " · "), m.Faction == TravelFaction.Orcs ? Cozy.Telha : Cozy.Creme); break;
                 case PinKind.Banner: Botao("Ver a vila", OpenVillage, true); break;
             }

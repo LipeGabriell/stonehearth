@@ -634,15 +634,16 @@ namespace Hearth.Voxels.Tests
                 Assert.IsFalse(Migration.ClanCampStands(em), "ainda viajando");
                 land.Days(0.5f);
                 Assert.IsTrue(Migration.ClanCampStands(em), "chegou: o segundo acampamento");
-                Migration.ClanCamp(em, out ClanCamp camp);
+                Migration.ClanCamp(em, out OrcCamp camp);
                 Assert.AreEqual(m.Start, camp.Warriors, "com os guerreiros que chegaram");
-                Assert.AreNotEqual(0, camp.Clan, "com a identidade do clã");
+                Assert.AreNotEqual(ClanId.None, camp.Clan, "com a identidade do clã");
+                Assert.IsTrue(camp.Far && camp.CampId != 0, "um acampamento comum, longe da vila");
                 Assert.IsFalse(WorldEvents.Possible(em).Contains(WorldEventKind.Migration), "com dois acampamentos, não é sorteada");
                 // Forçada de novo, nunca três.
                 land.Days(1f);
                 Assert.IsTrue(WorldEvents.Force(em, WorldEventKind.Migration, land.Now));
                 land.Days(WorldEventRules.SignDays + WorldEventRules.ClanDaysMax + 0.5f);
-                using var q = em.CreateEntityQuery(typeof(ClanCamp));
+                using var q = em.CreateEntityQuery(typeof(OrcCamp));
                 Assert.AreEqual(1, q.CalculateEntityCount(), "nunca três");
             }
             using (var land = new Land("Migração dispersa"))
@@ -698,7 +699,7 @@ namespace Hearth.Voxels.Tests
             land.Town("Vau", new int2(600, 200));
             Entity colony = Colony.Ensure(em);
             var camp = new int2(150, 600);
-            em.AddComponentData(colony, new OrcCamp { Location = camp, Center = new int3(camp.x, 0, camp.y), Built = true, Started = true, Supply = 30f, Warriors = 6, ChiefAlive = true });
+            OrcCamps.Put(em, new OrcCamp { Location = camp, Center = new int3(camp.x, 0, camp.y), Built = true, Started = true, Supply = 30f, Warriors = 6, ChiefAlive = true });
             Assert.IsTrue(WorldEvents.Force(em, WorldEventKind.Meteors, land.Now));
             DynamicBuffer<MeteorCrater> craters = Meteors.Craters(em);
             Assert.That(craters.Length, Is.InRange(3, 6));
@@ -739,13 +740,13 @@ namespace Hearth.Voxels.Tests
             int sky = 0;
             foreach (MeteorOre o in Meteors.Ores(em)) if (o.Crater == nearest && land.Reader.Block(o.Cell) == BlockIds.SkyIron) sky++;
             Assert.AreEqual(carved.OreStart, sky, "o nódulo de ferro-do-céu");
-            float supply = em.GetComponentData<OrcCamp>(colony).Supply;
+            float supply = OrcCamps.FrontCamp(em).Supply;
             land.Days(WorldEventRules.OrcDays);
             land.Tick(2);
             carved = Meteors.Craters(em)[nearest];
             Assert.AreEqual(0, carved.Ore, "ninguém foi: os orcs levaram o minério");
             Assert.AreEqual(CraterTaker.Orcs, carved.Taken);
-            Assert.AreEqual(supply + WorldEventRules.OrcSupply, em.GetComponentData<OrcCamp>(colony).Supply, 1e-3f, "Suprimento +20");
+            Assert.AreEqual(supply + WorldEventRules.OrcSupply, OrcCamps.FrontCamp(em).Supply, 1e-3f, "Suprimento +20");
             sky = 0;
             foreach (MeteorOre o in Meteors.Ores(em)) if (o.Crater == nearest) sky++;
             Assert.AreEqual(0, sky);
@@ -790,7 +791,7 @@ namespace Hearth.Voxels.Tests
             Defense.SetRules(em, new DefenseRules { Difficulty = Difficulty.Peaceful });
             CollectionAssert.AreEqual(new[] { WorldEventKind.Meteors }, WorldEvents.Possible(em), "só chuva de meteoros");
             land.SetDay(70, 6f);
-            em.AddComponentData(Colony.Ensure(em), new OrcCamp { Location = new int2(150, 600), Built = true, Started = true, Supply = 30f, Warriors = 6 });
+            OrcCamps.Put(em, new OrcCamp { Location = new int2(150, 600), Built = true, Started = true, Supply = 30f, Warriors = 6 });
             Assert.IsTrue(WorldEvents.Force(em, WorldEventKind.Meteors, land.Now));
             land.Advance(WorldEvents.Of(em).EventAt - land.Now);
             land.Hours(WorldEventRules.FallHours + 2f);
@@ -946,7 +947,7 @@ namespace Hearth.Voxels.Tests
                 {
                     MigrationState m = Migration.Of(em);
                     int route = Migration.Route(em).Length;
-                    bool camp = Migration.ClanCamp(em, out ClanCamp c);
+                    bool camp = Migration.ClanCamp(em, out OrcCamp c);
                     return r =>
                     {
                         MigrationState b = Migration.Of(r);
@@ -955,7 +956,7 @@ namespace Hearth.Voxels.Tests
                         Assert.AreEqual(m.Days, b.Days, 1e-4f);
                         Assert.AreEqual(m.Destination, b.Destination);
                         Assert.AreEqual(route, Migration.Route(r).Length, "o caminho");
-                        Assert.AreEqual(camp, Migration.ClanCamp(r, out ClanCamp bc), "o segundo acampamento");
+                        Assert.AreEqual(camp, Migration.ClanCamp(r, out OrcCamp bc), "o segundo acampamento");
                         if (camp) { Assert.AreEqual(c.Warriors, bc.Warriors); Assert.AreEqual(c.Alert, bc.Alert, 1e-3f); Assert.AreEqual(c.Clan, bc.Clan); }
                     };
                 }

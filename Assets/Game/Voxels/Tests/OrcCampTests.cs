@@ -20,7 +20,7 @@ namespace Hearth.Voxels.Tests
         TravelWorld _w;
         EntityManager Em => _w.Em;
         Entity Home => Colony.Ensure(Em);
-        OrcCamp CampNow => Em.GetComponentData<OrcCamp>(Home);
+        OrcCamp CampNow => OrcCamps.FrontCamp(Em);
 
         [SetUp]
         public void SetUp() => _w = new TravelWorld("OrcCampTests");
@@ -28,7 +28,7 @@ namespace Hearth.Voxels.Tests
         [TearDown]
         public void TearDown() => _w?.Dispose();
 
-        void SetCamp(OrcCamp camp) => Em.SetComponentData(Home, camp);
+        void SetCamp(OrcCamp camp) => OrcCamps.SetFront(Em, camp);
 
         void Scale(float timeScale) => Colony.SetClock(Em, new ColonyClock { FixedDeltaTime = TravelWorld.Dt, TimeScale = timeScale });
 
@@ -56,7 +56,7 @@ namespace Hearth.Voxels.Tests
             // Calm: no scout (H1-2) on the road to cross what these tests send along it.
             OrcCamp founded = OrcCamps.Founded(CampSpot(), _w.Now);
             founded.Alert = 0f;
-            Em.AddComponentData(Home, founded);
+            OrcCamps.Put(Em, founded);
             Defense.SetRules(Em, new DefenseRules { Difficulty = difficulty });
             WaitForTheCamp();
         }
@@ -145,8 +145,8 @@ namespace Hearth.Voxels.Tests
         {
             _w.Village();
             Defense.SetRules(Em, new DefenseRules { Difficulty = Difficulty.Normal });
-            for (int i = 0; i < 10 && !Em.HasComponent<OrcCamp>(Home); i++) _w.Tick();
-            Assert.IsTrue(Em.HasComponent<OrcCamp>(Home), "um acampamento, mesmo no último caso");
+            for (int i = 0; i < 10 && !(OrcCamps.FrontEntity(Em) != Entity.Null); i++) _w.Tick();
+            Assert.IsTrue((OrcCamps.FrontEntity(Em) != Entity.Null), "um acampamento, mesmo no último caso");
             Debug.Log($"[Acampamento] {_w.Raids.SiteRoutes} rotas em {_w.Raids.SiteMs:0} ms, faltam {_w.Raids.SiteGap:0} blocos");
             Assert.LessOrEqual(_w.Raids.SiteRoutes, 12);
         }
@@ -200,8 +200,8 @@ namespace Hearth.Voxels.Tests
         {
             _w.Village();
             _w.Tick(20);
-            Assert.IsFalse(Em.HasComponent<OrcCamp>(Home), "a peaceful world has no camp");
-            Em.AddComponentData(Home, OrcCamps.Founded(CampSpot(), WorldTime.StartOfGame.Seconds));
+            Assert.IsFalse((OrcCamps.FrontEntity(Em) != Entity.Null), "a peaceful world has no camp");
+            OrcCamps.Put(Em, OrcCamps.Founded(CampSpot(), WorldTime.StartOfGame.Seconds));
             Defense.SetRules(Em, new DefenseRules { Difficulty = Difficulty.Normal });
             WaitForTheCamp();
             Assert.AreEqual(CampRules.StartWarriors, CampNow.Warriors);
@@ -283,6 +283,30 @@ namespace Hearth.Voxels.Tests
             Assert.IsFalse(Em.HasComponent<RaidWarning>(Home));
             Assert.AreEqual(alert - CampRules.AlertPerToll, CampNow.Alert, 0.01f);
             Assert.AreEqual(supply, CampNow.Supply, "no supply spent");
+        }
+
+        /// <summary>T-005: com o caminho Bastião o mesmo bando avisa 3 horas mais cedo: 9 horas até sair, em vez de 6.</summary>
+        [Test]
+        public void WithTheBastionPath_TheWarningComesThreeHoursEarlier()
+        {
+            Camp();
+            OrcCamp before = CampNow;
+            double hour = WorldTime.DayLength / 24.0;
+            double Warned(out double arrives)
+            {
+                Gather(2, 5);
+                arrives = (Em.GetComponentData<RaidWarning>(Home).ArriveAt - _w.Now) / hour;
+                return (CampNow.DepartAt - _w.Now) / hour;
+            }
+            double plain = Warned(out double plainArrives);
+            Assert.AreEqual(Combat.WarningHours, plain, 0.05, "sem o caminho");
+            Em.SetComponentData(Home, new Treasury { Coins = Defense.TollCoins });
+            Assert.IsTrue(Defense.PayToll(Em, out string why), why);
+            Assert.AreEqual(0, Band().Count);
+            SetCamp(before);
+            TownPaths.Set(Em, new ColonyPaths { Chosen = 1 << (int)TownPath.Bastion });
+            Assert.AreEqual(plain + GovernmentRules.BastionWarnHours, Warned(out double arrives), 0.05, "com o Bastião, 3 horas a mais");
+            Assert.AreEqual(plainArrives + GovernmentRules.BastionWarnHours, arrives, 0.2, "e a chegada anunciada também");
         }
 
         /// <summary>
@@ -447,7 +471,7 @@ namespace Hearth.Voxels.Tests
             EntityManager em = restored.Em;
             GameSave.RestoreColony(em, dto);
             Colony.SetClock(em, new ColonyClock { FixedDeltaTime = TravelWorld.Dt, TimeScale = 1f });
-            OrcCamp now = em.GetComponentData<OrcCamp>(Colony.Ensure(em));
+            OrcCamp now = OrcCamps.FrontCamp(em);
             Assert.AreEqual(was.Band, now.Band, phase);
             Assert.AreEqual(was.Warriors, now.Warriors, phase);
             Assert.AreEqual(was.Supply, now.Supply, 1e-4f, phase);

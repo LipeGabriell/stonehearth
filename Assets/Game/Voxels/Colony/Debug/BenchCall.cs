@@ -470,7 +470,7 @@ namespace Hearth.Village
         }
 
         /// <summary>
-        /// Quem: quem=todos, quem=sel (o escolhido na tela), quem=N (o N-ésimo, de 1), quem=Nome, ou
+        /// Quem: quem=todos, quem=sel (o escolhido na tela), quem=N (o N-ésimo, de 1; -1 é o último), quem=Nome, ou
         /// quem=perto (o mais perto do "aqui"). Sem quem=, <paramref name="fallback"/>.
         /// n= limita quantos.
         /// </summary>
@@ -503,6 +503,7 @@ namespace Hearth.Village
             }
             else if (int.TryParse(n, out int i))
             {
+                if (i < 0) i += all.Count + 1;
                 if (i < 1 || i > all.Count) throw new BenchError($"quem={i}: há {all.Count} aldeões.");
                 list.Add(all[i - 1]);
             }

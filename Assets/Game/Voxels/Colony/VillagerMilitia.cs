@@ -40,7 +40,7 @@ namespace Hearth.Village
             {
                 // O que levava fica onde está, para um carregador.
                 Carrying c = Carried(v);
-                StockpileOps.Drop(em, c.Item, c.Count, em.GetComponentData<VillagerBody>(v).Feet);
+                StockpileOps.Drop(em, c.Item, c.Count, em.GetComponentData<VillagerBody>(v).Feet, c.From);
                 SetCarried(v, c.Item, 0);
             }
             DropTask(v);

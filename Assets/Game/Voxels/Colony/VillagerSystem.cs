@@ -1296,8 +1296,23 @@ namespace Hearth.Village
         void SetCarried(Entity v, Item item, int count) =>
             SetCarried(v, item, count, ItemCatalog.Value(item));
 
-        void SetCarried(Entity v, Item item, int count, float unitCost) =>
-            EntityManager.SetComponentData(v, new Carrying { Item = item, Count = math.max(0, count), UnitCost = math.max(0f, unitCost) });
+        /// <summary>De onde veio (Carrying.From) fica enquanto for o mesmo item nas mãos.</summary>
+        void SetCarried(Entity v, Item item, int count, float unitCost)
+        {
+            Carrying was = Carried(v);
+            EntityManager.SetComponentData(v, new Carrying
+            {
+                Item = item, Count = math.max(0, count), UnitCost = math.max(0f, unitCost),
+                From = was.Count > 0 && was.Item == item ? was.From : FlowCause.None,
+            });
+        }
+
+        void CarriedFrom(Entity v, FlowCause from)
+        {
+            Carrying c = Carried(v);
+            c.From = from;
+            EntityManager.SetComponentData(v, c);
+        }
 
         void GainExperience(Entity v, int amount = 1)
         {
@@ -1459,7 +1474,7 @@ namespace Hearth.Village
             {
                 if (carried.Count > 0 && carried.Item != item)
                 {
-                    StockpileOps.Drop(em, carried.Item, carried.Count, em.GetComponentData<VillagerBody>(v).Feet);
+                    StockpileOps.Drop(em, carried.Item, carried.Count, em.GetComponentData<VillagerBody>(v).Feet, carried.From);
                     SetCarried(v, item, 0);
                 }
                 if (!FindSlotWith(v, item, out Entity pile, out int slot))
@@ -1486,7 +1501,11 @@ namespace Hearth.Village
             // Builders take an armful, so the next voxels need no trip.
             int want = (task.Kind == TaskKind.Build ? math.max(count, CarryLimitFor(v, item)) : count) - have;
             int got = here == Entity.Null ? 0 : StockpileOps.Withdraw(em.GetBuffer<StockpileSlot>(here), item, want);
-            if (got > 0) ContainerUse.Touch(em.GetComponentData<Stockpile>(here).Container); // a chest's lid opens
+            if (got > 0)
+            {
+                ContainerUse.Touch(em.GetComponentData<Stockpile>(here).Container); // a chest's lid opens
+                StockFlows.Take(em, _places.Of(em.GetComponentData<Stockpile>(here).Min), item, StockFlows.ForTask(task.Kind), got);
+            }
             if (have + got <= 0)
             {
                 task.Step = 0; // someone took it; look again
@@ -1494,6 +1513,7 @@ namespace Hearth.Village
                 return false;
             }
             SetCarried(v, item, have + got);
+            if (got > 0) CarriedFrom(v, FlowCause.Moved); // o que sobrar volta como "saiu e voltou"
             if (have + got < count)
             {
                 task.Step = 0; // part of it here; find more elsewhere

@@ -10,22 +10,57 @@ Fonte: conversa do Felipe com o Astra, lida com a autorização dele.
 
 | Hora | Peça | Decisão | Fonte | Estado no jogo |
 | --- | --- | --- | --- | --- |
-| 13:20 | Combate dos aldeões: espada, escudo, esquiva, golpe forte, arco, socorro, tambor | **Aprovadas as três versões (A, B, C) das sete ações**, variando pela situação e pela experiência. A lança fica como está. | `Modelos-Astra/Lote-3/`, `preview_combate3.py` | a integrar |
-| 13:34 | Rubro, rugido | **Aprovado** (v2) | `rubro-v2-1.mp4`, `preview_rubro_furia2.py` | a integrar |
-| 13:34 | Rubro, sopro no chão | **Aprovado** (v2) | `rubro-v2-2.mp4`, `preview_rubro_furia2.py` | a integrar |
+| 13:20 | Combate dos aldeões: espada, escudo, esquiva, golpe forte, arco, socorro, tambor | **Aprovadas as três versões (A, B, C) das sete ações**, variando pela situação e pela experiência. A lança fica como está. | `Modelos-Astra/Lote-3/`, `preview_combate3.py` | **no jogo** (26/12): espada, escudo, arco e socorro na luta, escolhidos pela situação e pela experiência (`CombatArt`); esquiva, golpe forte e tambor prontos e com nome (`CombatPose`), à espera da BASE-5, só na bancada |
+| 13:34 | Rubro, rugido | **Aprovado** (v2) | `rubro-v2-1.mp4`, `preview_rubro_furia2.py` | **no jogo** (26/12) |
+| 13:34 | Rubro, sopro no chão | **Aprovado** (v2) | `rubro-v2-2.mp4`, `preview_rubro_furia2.py` | **no jogo** (26/12) |
 | 13:34 | Rubro, mergulho em círculo (v2 e v3) | **Recusado**. Substituído pela queda, abaixo. | | não usar |
-| 13:44 | Rubro, asas | **Aprovadas as asas V4**: ombro, cotovelo, pulso, cinco dedos e membrana que dobra. Valem para todos os movimentos dele. | `preview_rubro_asa4.py`, `Rubro-V4.mp4` | a integrar |
-| 13:47, 14:03, 14:17 | Rubro, mergulho | **Aprovada a queda**: sobe no mesmo lugar, sopra um cone de fogo nos inimigos, despenca com todo o peso, arremessa quem está embaixo e **fica no chão, 2 segundos desorientado**. Não volta a voar em seguida. | `rubro-queda.mp4`, `preview_queda.py` | a integrar, com mudança de regra |
-| 14:20, 14:27 | Rubro, golpe de asas | **Aprovado com as duas pisadas**, a segunda junto com a batida. Sem sair do chão. Substitui as versões A e B e a sem pisadas. | `rubro-asas-pisadas.mp4`, `preview_asas_pisadas.py` | a integrar |
+| 13:44 | Rubro, asas | **Aprovadas as asas V4**: ombro, cotovelo, pulso, cinco dedos e membrana que dobra. Valem para todos os movimentos dele. | `preview_rubro_asa4.py`, `Rubro-V4.mp4` | **no jogo** (26/12), no Rubro e no errante, em todos os movimentos |
+| 13:47, 14:03, 14:17 | Rubro, mergulho | **Aprovada a queda**: sobe no mesmo lugar, sopra um cone de fogo nos inimigos, despenca com todo o peso, arremessa quem está embaixo e **fica no chão, 2 segundos desorientado**. Não volta a voar em seguida. | `rubro-queda.mp4`, `preview_queda.py` | **no jogo** (26/12), com a regra (`MECANICAS.md`, Fúria Vulcânica) |
+| 14:20, 14:27 | Rubro, golpe de asas | **Aprovado com as duas pisadas**, a segunda junto com a batida. Sem sair do chão. Substitui as versões A e B e a sem pisadas. | `rubro-asas-pisadas.mp4`, `preview_asas_pisadas.py` | **no jogo** (26/12); na decolagem da Fúria, ele levanta voo depois da batida |
 | | Rubro, erupção de magma | **Sem decisão**: ele não comentou a v2. | `rubro-v2-3.mp4` | esperar |
-| | Rubro, números novos do mergulho (dano, recarga, alcance) | **Sem decisão**: eram proposta do Astra para a versão recusada. | | manter os de hoje |
-| 14:41 | Druida, repouso das quatro formas | **Aprovado** (v1, mantido na v2) | `druida-repouso-v2.mp4` | a integrar |
-| 14:41 | Druida, coruja: voo e mergulho com as garras | **Aprovados** | `preview_druida_bosque_v2.py` | a integrar |
-| 14:45 | Druida, transformação, passos e ataques | **Aprovada a v2**: os voxels do druida se reorganizam até virar o bicho; patas com apoio no chão; ninguém avança e recua sozinho no ataque. Lobo morde. Urso morde e também fica de pé e bate com as patas. Cervo dá chifrada e, em quem está atrás, coice. | `druida-bosque-v2.mp4`, `preview_druida_bosque_v2.py` | a integrar |
+| | Rubro, números novos do mergulho (dano, recarga, alcance) | **Sem decisão**: eram proposta do Astra para a versão recusada. | | dano, recarga, alcance e aviso são os de antes; os tempos e as áreas da queda foram escolhidos na integração, para ele rever (`MECANICAS.md`) |
+| 14:41 | Druida, repouso das quatro formas | **Aprovado** (v1, mantido na v2) | `druida-repouso-v2.mp4` | **no jogo** (26/12) |
+| 14:41 | Druida, coruja: voo e mergulho com as garras | **Aprovados** | `preview_druida_bosque_v2.py` | **no jogo** (26/12) o voo; o mergulho está pronto, mas a coruja não luta pela regra: só na bancada |
+| 14:45 | Druida, transformação, passos e ataques | **Aprovada a v2**: os voxels do druida se reorganizam até virar o bicho; patas com apoio no chão; ninguém avança e recua sozinho no ataque. Lobo morde. Urso morde e também fica de pé e bate com as patas. Cervo dá chifrada e, em quem está atrás, coice. | `druida-bosque-v2.mp4`, `preview_druida_bosque_v2.py` | **no jogo** (26/12): transformação (ida e volta), passos e golpes do lobo e do urso; chifrada e coice prontos, mas o cervo não luta pela regra: só na bancada |
 | 14:47 | Druida humano e Mago, direção | **Aprovada a direção**: repouso, caminhada, ataque e uma animação própria para cada poder. | texto da conversa | |
 | | Druida humano e Mago, animações prontas | **Sem decisão**: os créditos acabaram antes de ele ver. | `magia-bosque-brasa.mp4`, `preview_magia_bosque_brasa.py` | esperar |
 
 Continua de fora: javali próprio (decisão anterior dele).
+
+## 27/12/2026, ainda com o Astra (0h44 às 2h16)
+
+Fonte: a mesma conversa, lida até 2h16, e `Captures/Arte/Modelos-Astra/DECISOES.md` (o registro do Astra, que continua com o chat de arte do Claude). Substitui as linhas "sem decisão" do Druida humano e do Mago, acima.
+
+| Hora | Peça | Decisão | Fonte | Estado no jogo |
+| --- | --- | --- | --- | --- |
+| 0:44, 1:29 | Druida, transformações e retorno | **Aprovadas**, também com as partículas da Unity ("as transformações tão top") | `ps-formas.mp4`, `preview_magia_fundos.py` (`shape`) | **no jogo** a troca de voxels (26/12, `BeastMorph`), com cubinhos do `CubeFx`; **próximo passo**: as partículas que acompanham a mudança (`shape`) |
+| 0:44 a 1:29 | Magias v1, v2 e `ps-*` do Druida e do Mago | **Recusadas** ("falta ser mais épico, mais UAU") | `magia-*.mp4`, `bosque-brasa-v2.mp4`, `ps-*.mp4` | não usar |
+| 1:11 | Partículas | **Particle System da Unity, com cubos**, em magias e efeitos orgânicos; `CubeFx` em indicação de construção e marcação de alcance. | `particulas-ab.mp4` | falta medir o custo no jogo |
+| 0:53, 0:58 | Fluidez | Todas as poses a 30 FPS **quando todas as animações do jogo estiverem fechadas**. As partículas seguem o tempo decorrido, em qualquer FPS. | texto da conversa | depois |
+| 1:59 | **As 16 magias** do Druida e do Mago | **Aprovadas todas** ("curti tudo, bora manter todas então") | `rituais-todos.mp4`, `preview_rituais.py`, `EstudoFx60/Assets/Editor/Ritual.cs` | a integrar, com spec |
+| 2:05 | Quatro magias novas do Mago: Passo de brasa, Égide de cinzas, Coração da forja, Voo da fênix | **Aprovadas** ("curti todas") | `brasas-novas.mp4`, `preview_brasas.py` | a integrar, com spec |
+| 2:16 | Fênix: corpo e asas da B com a crista da A, pontas das penas virando chama | **Aprovada** ("curti") | `fenix-BA.vox`, `fenix-BA.mp4`, `preview_fenix_voo.py` | a integrar |
+| depois das 2:16, no chat de arte do Claude | **Iluminação das prévias no jogo**: noite azul-arroxeada, chão frio, todo fogo e magia emitindo luz quente | **Pedido de integração** ("deixar a iluminação igual à dos previews [...] adorei ela!!!!") | `voo-da-fenix.mp4`, `fenix-magia/ILUMINACAO.md` | em andamento; o dia fica como está |
+| depois das 2:16, no chat de arte do Claude | Prévias | Regra dele: a prévia só vale se o jogo reproduz igual. Sem raios de luz em leque nem distorção de calor. | `Modelos-Astra/DECISOES.md` | vale |
+| 10:17 | Voo da Fênix completo | **Aprovado** ("o voo da fenis eu aprovo"), com a cura onde ela se desfaz | `voo-da-fenix.mp4`, `preview_fenix_magia.py` | EXTRA-13, lote 4 |
+| 10:19 | Acalmar fera, o bicho que vai embora | **Aprovado** | `fera-recua.mp4`, `preview_fera_recua.py` | a integrar |
+| 10:19 | Fim das magias, os seis trechos | **Aprovado** ("curti demais"); o modelo do carvalho ainda muda | `fim-das-magias.mp4` | EXTRA-13, lotes 3 a 5 |
+| 10:22 | Balões do combate: Troca A, Cuidado B, Recuar A | **Aprovados**. Aqui e Ferido voltam para nova rodada. | `baloes-combate/`, `preview_baloes_combate.py` | esquadrões |
+| 10:17 | Carvalho desperto | Prefere o B; novas opções em avaliação | `carvalho-desperto-opcoes-2.png` | sem decisão |
+| 1:29 | Classe secreta que junta Mago de Fogo e Druida, e outras combinações | Ideia dele, **para depois** | texto da conversa | não começar |
+
+**Progressão aprovada** (1:59), nos cinco níveis de ofício do jogo (Aprendiz, Praticante, Experiente, Especialista, Mestre):
+
+| Nível | Druida | Mago de Fogo |
+| --- | --- | --- |
+| 1 | Fazer crescer, Acalmar fera, lobo | Bola de fogo |
+| 2 | Raízes aprisionadoras, cervo | Lança de fogo, Passo de brasa |
+| 3 | Revoada, Espinheiros, coruja | Muro de chamas, Égide de cinzas |
+| 4 | Pele de carvalho, Curar a terra, urso | Esfriar a lava, Coração da forja |
+| 5 | Chamado da alcateia, Tempestade | Chamar a lava, Voo da fênix |
+| Especial | Despertar da floresta | Acalmar o dragão |
+
+Cada magia tem três modos na ficha: **Automático**, **Sob comando** e **Desativado**. No automático, o aldeão evita fogo perto das construções, usa raízes contra grupos, protege aliado ameaçado e guarda energia para emergência. Números e o que libera as especiais: em aberto, para a spec.
 
 ## Regras do jogo decididas nas conversas (20 a 26/12)
 

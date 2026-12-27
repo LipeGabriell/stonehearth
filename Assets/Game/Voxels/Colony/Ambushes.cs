@@ -58,6 +58,8 @@ namespace Hearth.Village
     [InternalBufferCapacity(0)]
     public struct OrcRoadKnown : IBufferElementData
     {
+        /// <summary>O acampamento de quem viu (0: o de frente). Quem viaja evita o trecho, seja de quem for.</summary>
+        public int CampId;
         public int3 Cell;
         public double At;
     }
@@ -142,10 +144,10 @@ namespace Hearth.Village
             return found;
         }
 
-        public static void Know(EntityManager em, int3 cell, double now)
+        public static void Know(EntityManager em, int3 cell, double now, int campId = 0)
         {
             if (KnownNear(em, cell, CartRules.KnownReach * 0.5f, out _)) return;
-            Known(em).Add(new OrcRoadKnown { Cell = cell, At = now });
+            Known(em).Add(new OrcRoadKnown { CampId = campId, Cell = cell, At = now });
         }
 
         /// <summary>O trecho perto de um ponto deixa de ser conhecido (o bando esperou à toa).</summary>
@@ -171,14 +173,14 @@ namespace Hearth.Village
         /// Uma patrulha ou o batedor viu uma carroça em viagem ali: o trecho fica conhecido, o Alerta
         /// sobe e o jogador é avisado (uma vez por trecho). Falso quando o trecho já era conhecido.
         /// </summary>
-        public static bool SawCart(EntityManager em, int3 cell, double now)
+        public static bool SawCart(EntityManager em, int3 cell, double now, int campId = 0)
         {
             if (KnownNear(em, cell, CartRules.KnownReach * 0.5f, out _)) return false;
-            Know(em, cell, now);
-            if (OrcCamps.Has(em, out Entity colony, out OrcCamp camp))
+            Know(em, cell, now, campId);
+            if (OrcCamps.Of(em, campId, out Entity home, out OrcCamp camp))
             {
                 OrcCamps.AddAlert(ref camp, CampRules.AlertPerCartSeen);
-                em.SetComponentData(colony, camp);
+                em.SetComponentData(home, camp);
             }
             ColonyLog.Post(em, "Uma patrulha orc viu nossa carroça.", MessageKind.Danger, cell);
             return true;
@@ -447,7 +449,7 @@ namespace Hearth.Village
         {
             /// <summary>Trechos conhecidos: o ponto e quando foi visto.</summary>
             public List<GameSave.V3> known = new List<GameSave.V3>();
-            public List<double> knownAt = new List<double>();
+            public List<double> knownAt = new List<double>(); public List<int> knownBy = new List<int>();
             public double lastOut;
             /// <summary>Os orcs do bando de estrada: o lugar na lista salva dos orcs, o papel, o trabalho, o boi.</summary>
             public List<BandSave> band = new List<BandSave>();
@@ -468,7 +470,7 @@ namespace Hearth.Village
             var dto = new AmbushSave();
             Entity colony = Colony.Ensure(em);
             if (em.HasBuffer<OrcRoadKnown>(colony))
-                foreach (OrcRoadKnown k in em.GetBuffer<OrcRoadKnown>(colony)) { dto.known.Add(new GameSave.V3(k.Cell)); dto.knownAt.Add(k.At); }
+                foreach (OrcRoadKnown k in em.GetBuffer<OrcRoadKnown>(colony)) { dto.known.Add(new GameSave.V3(k.Cell)); dto.knownAt.Add(k.At); dto.knownBy.Add(k.CampId); }
             if (em.HasComponent<RoadBandLog>(colony)) dto.lastOut = em.GetComponentData<RoadBandLog>(colony).LastOut;
             for (int i = 0; raiders != null && i < raiders.Count; i++)
             {
@@ -504,7 +506,7 @@ namespace Hearth.Village
             DynamicBuffer<OrcRoadKnown> known = em.GetBuffer<OrcRoadKnown>(colony);
             known.Clear();
             for (int i = 0; dto.known != null && i < dto.known.Count; i++)
-                known.Add(new OrcRoadKnown { Cell = dto.known[i].I, At = dto.knownAt != null && i < dto.knownAt.Count ? dto.knownAt[i] : 0 });
+                known.Add(new OrcRoadKnown { CampId = dto.knownBy != null && i < dto.knownBy.Count ? dto.knownBy[i] : 0, Cell = dto.known[i].I, At = dto.knownAt != null && i < dto.knownAt.Count ? dto.knownAt[i] : 0 });
             var log = new RoadBandLog { LastOut = dto.lastOut };
             if (em.HasComponent<RoadBandLog>(colony)) em.SetComponentData(colony, log);
             else em.AddComponentData(colony, log);

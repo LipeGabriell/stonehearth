@@ -1,5 +1,6 @@
 using Hearth.Voxels;
 using Hearth.Voxels.Construction;
+using Hearth.Voxels.Mechanics;
 using Unity.Collections;
 using Unity.Entities;
 using Unity.Mathematics;
@@ -28,10 +29,12 @@ namespace Hearth.Village
         {
             VoxelReader w = VoxelReader.Create(em);
             var free = new bool[size.x * size.y];
+            // O cercado fica por cima de móveis, mas não da cerca, nem da que ainda está só marcada.
+            MechanicsState state = overObjects ? MechanicsApi.State(em) : default;
             for (int i = 0; i < free.Length; i++)
             {
                 int3 cell = min + new int3(i % size.x, 0, i / size.x);
-                free[i] = HasGround(ref w, cell) && (overObjects || !w.HasObject(cell));
+                free[i] = HasGround(ref w, cell) && (overObjects ? !Enclosures.IsFence(em, state, cell) : !w.HasObject(cell));
             }
             void Take(int3 zoneMin, int2 zoneSize, System.Func<int, bool> inside)
             {
@@ -118,12 +121,27 @@ namespace Hearth.Village
             return e;
         }
 
+        /// <summary>Por que um cercado deste bicho não cabe nesta área.</summary>
+        public enum PenError : byte { None, TooSmall, Taken }
+
+        /// <summary>O que o cursor diz antes de soltar: o lado mínimo do bicho, e chão plano e livre na área toda.</summary>
+        public static PenError PenProblem(EntityManager em, int3 min, int2 size, AnimalKind kind)
+        {
+            if (math.any(size < HerdRules.SmallestSide(kind))) return PenError.TooSmall;
+            foreach (bool free in Free(em, min, size, overObjects: true)) if (!free) return PenError.Taken;
+            return PenError.None;
+        }
+
+        /// <summary>Dentro de uma cerca fechada, a zona é o cercado inteiro: o chão que ela fecha em volta desta célula
+        /// (altura dos pés). False sem cerca fechada, ou se já há um cercado ali.</summary>
+        public static bool FencedGround(EntityManager em, int3 cell, out int3 min, out int2 size) =>
+            Enclosures.Find(em, cell, out min, out size) == Enclosures.Result.Closed && Enclosures.PenAt(em, cell) == Entity.Null;
+
         /// <summary>A pen on a rectangle (feet level), which must be free all over since its animals
         /// walk anywhere in it; Null when it is not.</summary>
         public static Entity CreatePen(EntityManager em, int3 min, int2 size, AnimalKind kind)
         {
-            if (math.any(size < HerdRules.SmallestSide(kind))) return Entity.Null;
-            foreach (bool free in Free(em, min, size, overObjects: true)) if (!free) return Entity.Null;
+            if (PenProblem(em, min, size, kind) != PenError.None) return Entity.Null;
             return Pens.Found(em, min, size, kind);
         }
 
@@ -257,7 +275,7 @@ namespace Hearth.Village
             using NativeArray<StockpileSlot> slots = em.GetBuffer<StockpileSlot>(pile).ToNativeArray(Allocator.Temp);
             em.DestroyEntity(pile);
             for (int i = 0; i < slots.Length; i++)
-                if (slots[i].Count > 0) StockpileOps.Drop(em, slots[i].Item, slots[i].Count, p.SlotCell(i));
+                if (slots[i].Count > 0) StockpileOps.Drop(em, slots[i].Item, slots[i].Count, p.SlotCell(i), FlowCause.Moved);
             // With no stockpile StockSystem stops counting a settlement: the last count would stand for ever.
             var map = new SettlementMap();
             map.Refresh(em);

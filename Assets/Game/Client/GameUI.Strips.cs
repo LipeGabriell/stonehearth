@@ -11,7 +11,7 @@ using UnityEngine.UIElements;
 namespace Hearth.Client
 {
     /// <summary>
-    /// The small menus over the bar (Colher, Zonas, Defesa), laid out as Stonehearth's: one strip
+    /// The defence menu over the bar, laid out as Stonehearth's: one strip
     /// of square tool icons, the chosen tool's palette under it (only what it needs), and a line of
     /// state at the foot (the season and the rain, the danger).
     /// </summary>
@@ -83,182 +83,6 @@ namespace Hearth.Client
             return foot;
         }
 
-        // ------------------------------------------------------------------ colher
-
-        /// <summary>Harvest, as Stonehearth's: fell, gather, dig, plant; the tool in hand framed.</summary>
-        void HarvestMenu()
-        {
-            ToolController tools = ToolController.Instance;
-            Tool now = tools != null ? tools.Current : Tool.Select;
-            VisualElement panel = StripPanel(530f);
-            panel.Add(Cozy.SectionHead("Coleta"));
-            var strip = Cozy.Row(0);
-            strip.Add(StripTool("Priorizar", Cozy.Icon("icons/urgente", Color.white, 24f), now == Tool.PriorityHaul, () => PickHarvest(Tool.PriorityHaul),
-                "Arraste sobre os itens no chão para recolhê-los primeiro."));
-            strip.Add(StripTool("Cortar", Cozy.Icon("icons/lumber", Color.white, 24f), now == Tool.Chop, () => PickHarvest(Tool.Chop),
-                "Passe sobre as árvores e clique (ou arraste): os lenhadores cortam e as toras vão ao estoque.", KeyBindings.Label(GameAction.Chop)));
-            strip.Add(StripTool("Colher", Cozy.Icon("icons/berries", Color.white, 24f), now == Tool.Forage, () => PickHarvest(Tool.Forage),
-                "Arbustos, cogumelos e frutíferas maduras: os moradores colhem e levam ao estoque."));
-            strip.Add(StripTool("Ervas", Cozy.Icon("icons/sapling", Color.white, 24f), now == Tool.HerbArea, () => PickHarvest(Tool.HerbArea),
-                "Arraste a área onde o herborista colhe ervas primeiro."));
-            strip.Add(StripGap());
-            strip.Add(StripTool("Escavar", Cozy.Icon("icons/ore", Color.white, 24f), now == Tool.Mine, () => PickHarvest(Tool.Mine),
-                $"Arraste uma caixa: os mineradores escavam (rocha dá 1 pedra a cada {BuildCredit.RockPerStone} blocos).", KeyBindings.Label(GameAction.Mine)));
-            strip.Add(StripGap());
-            strip.Add(StripTool("Plantar", Cozy.Icon("icons/sapling", Color.white, 24f), now == Tool.PlantTree, () => PickHarvest(Tool.PlantTree),
-                "Clique no chão: um fazendeiro praticante planta uma muda do estoque."));
-            panel.Add(strip);
-
-            string tip = now switch
-            {
-                Tool.PlantTree => $"Mudas no estoque: {Colony.Stock(Em).Get(Item.Sapling)}",
-                Tool.HerbArea => $"Ervas no estoque: {Colony.Stock(Em).Get(Item.Herbs)}",
-                _ => null,
-            };
-            if (tip != null)
-            {
-                VisualElement foot = StripFoot();
-                foot.Add(Cozy.Txt(tip, 12f, Cozy.CremeSuave));
-                panel.Add(foot);
-            }
-            _submenu.Add(panel);
-        }
-
-        void PickHarvest(Tool tool)
-        {
-            PickTool(tool);
-            OpenSubmenu("colher");
-        }
-
-        // ------------------------------------------------------------------ zonas
-
-        /// <summary>Zones, as Stonehearth's: stockpile, field, pasture, coop on the strip; a field's
-        /// crops as a palette; the season and the rain at the foot.</summary>
-        void ZonesMenu()
-        {
-            EntityManager em = Em;
-            ToolController tools = ToolController.Instance;
-            Tool now = tools != null ? tools.Current : Tool.Select;
-            if (now == Tool.Stockpile) _zoneKind = "estoque";
-            else if (now == Tool.Field) _zoneKind = "campo";
-            else if (now == Tool.Pasture) _zoneKind = "pasto";
-            else if (now == Tool.Coop) _zoneKind = "galinheiro";
-            else if (now == Tool.HuntingArea) _zoneKind = "caca";
-            Entity colony = Colony.Ensure(em);
-            WorldTime time = em.GetComponentData<WorldTime>(colony);
-            Weather weather = WeatherSystem.Of(em);
-            float weatherGrowth = WeatherSystem.GrowthFactor(weather, time.Seconds);
-
-            VisualElement panel = StripPanel(640f);
-            panel.Add(Cozy.SectionHead("Zonas"));
-            var strip = Cozy.Row(0);
-            void Zone(string key, string label, string icon, Tool tool, string tip, string shortcut = null) =>
-                strip.Add(StripTool(label, Cozy.Icon(icon, Color.white, 24f), _zoneKind == key, () => { _zoneKind = key; PickTool(tool); OpenSubmenu("zonas"); }, tip, shortcut));
-            Zone("estoque", "Estoque", "icons/zone_stock", Tool.Stockpile, "Arraste no chão: onde os carregadores guardam os itens.", KeyBindings.Label(GameAction.Stockpile));
-            Zone("campo", "Campo", "icons/zone_field", Tool.Field, "Arraste no chão: o fazendeiro planta a cultura escolhida.", KeyBindings.Label(GameAction.Field));
-            strip.Add(StripGap());
-            Zone("pasto", "Pasto", "icons/farm", Tool.Pasture, "Arraste no chão a área das ovelhas (lã). Não precisa de cerca.");
-            Zone("galinheiro", "Galinheiro", "icons/farm", Tool.Coop, "Arraste no chão a área das galinhas (ovos). Não precisa de cerca.");
-            Zone("caca", "Caça", "icons/flag", Tool.HuntingArea, "Arraste para definir onde o caçador abate cervos e coelhos.");
-            panel.Add(strip);
-            if (_zoneKind == "caca" && em.HasComponent<HuntingArea>(colony))
-                panel.Add(Cozy.Btn("Remover área de caça", () =>
-                {
-                    if (Em.HasComponent<HuntingArea>(colony)) Em.RemoveComponent<HuntingArea>(colony);
-                    OpenSubmenu("zonas");
-                }, small: true));
-            if (_zoneKind == "caca" && em.HasComponent<HuntingArea>(colony))
-            {
-                // EXTRA-1 E: spare the females (only males are taken); the region's males and females.
-                HuntingArea area = em.GetComponentData<HuntingArea>(colony);
-                var spare = Cozy.Row(6);
-                spare.style.alignItems = Align.Center;
-                spare.style.marginTop = 6;
-                spare.Add(Cozy.Btn(area.SpareFemales ? "Poupar fêmeas: sim" : "Poupar fêmeas: não", () =>
-                {
-                    HuntingArea h = Em.GetComponentData<HuntingArea>(colony);
-                    h.SpareFemales = !h.SpareFemales;
-                    Em.SetComponentData(colony, h);
-                    OpenSubmenu("zonas");
-                }, area.SpareFemales ? Cozy.BtnKind.Primary : Cozy.BtnKind.Ghost, small: true));
-                string line = Hunting.RegionLine(em, colony, area, out bool onlyFemales);
-                spare.Add(Cozy.Txt(area.SpareFemales && onlyFemales ? line + " · só fêmeas por aqui" : line, 12f, Cozy.CremeSuave));
-                panel.Add(spare);
-            }
-
-            if (_zoneKind == "campo")
-            {
-                VisualElement box = StripPalette("Cultura", null);
-                var crops = Cozy.Row(0);
-                crops.style.flexWrap = Wrap.Wrap;
-                crops.style.marginTop = 6;
-                Crop chosen = tools != null ? tools.FieldCrop : Crop.Wheat;
-                float growth = Seasons.Growth(time.Season) * weatherGrowth;
-                for (int c = 0; c < Crops.Count; c++)
-                {
-                    var crop = (Crop)c;
-                    Item yield = Crops.Yield(crop, out int count);
-                    bool liked = crop != Crop.Fallow && Crops.Likes(crop) == time.Season;
-                    float days = growth <= 0f ? 0f : Crops.DaysToGrow(crop) / (growth * (liked ? 1.5f : 1f));
-                    Crop pick = crop;
-                    VisualElement tile = Cozy.Tile(64f, 70f, () =>
-                    {
-                        if (ToolController.Instance != null) ToolController.Instance.FieldCrop = pick;
-                        PickTool(Tool.Field);
-                        OpenSubmenu("zonas");
-                    }, chosen: crop == chosen);
-                    tile.style.marginRight = 5;
-                    tile.style.marginBottom = 4;
-                    tile.style.paddingTop = 5;
-                    VisualElement icon = crop == Crop.Fallow ? Cozy.Icon("icons/wood", Color.white, 24f) : Cozy.ItemIcon(yield, 24f);
-                    icon.pickingMode = PickingMode.Ignore;
-                    tile.Add(icon);
-                    Label n = Cozy.Txt(Capital(Crops.Name(crop)), 10f, crop == chosen ? Cozy.Mel : Cozy.Creme);
-                    n.pickingMode = PickingMode.Ignore;
-                    tile.Add(n);
-                    Label m = Cozy.Txt(crop == Crop.Fallow ? "—" : growth <= 0f ? "parado" : $"{days.ToString("0.0", PtBr)} d", 9f, liked ? Cozy.Mel : Cozy.CremeSuave);
-                    m.pickingMode = PickingMode.Ignore;
-                    var time_ = Cozy.Row(2);
-                    time_.style.alignItems = Align.Center;
-                    time_.style.marginBottom = 0;
-                    time_.pickingMode = PickingMode.Ignore;
-                    time_.Add(m);
-                    if (liked && growth > 0f) time_.Add(Cozy.Icon("icons/estrela", Cozy.Mel, 10f)); // a estação preferida
-                    tile.Add(time_);
-                    tile.tooltip = crop == Crop.Fallow ? "O campo descansa: nada é plantado nem colhido."
-                        : $"{Capital(Crops.Name(crop))}: {Crops.DaysToGrow(crop).ToString("0.##", PtBr)} dias no ritmo normal"
-                          + (growth > 0f ? $", agora uns {days.ToString("0.0", PtBr)}." : "; no inverno nada cresce.")
-                          + $" Rende {ItemCatalog.CountName(yield, count)} por quadrado. Na estação preferida ({WorldTime.SeasonName(Crops.Likes(crop)).ToLowerInvariant()}), cresce 50% mais rápido.";
-                    crops.Add(tile);
-                }
-                box.Add(crops);
-                panel.Add(box);
-            }
-            else if (_zoneKind == "estoque")
-            {
-                int2 most = ToolController.MaxSize(Tool.Stockpile).Value;
-                panel.Add(StripPalette("Estoque", $"até {most.x} × {most.y} · {Stockpile.SlotCapacity} por quadrado"));
-            }
-            else if (_zoneKind == "pasto" || _zoneKind == "galinheiro")
-                panel.Add(StripPalette(_zoneKind == "pasto" ? "Pasto" : "Galinheiro",
-                    $"até {Pens.LongestSide} × {Pens.LongestSide} · 1 animal a cada {(_zoneKind == "pasto" ? 8 : 4)} quadrados"));
-
-            // The season and the rain.
-            VisualElement foot = StripFoot();
-            VisualElement season = Cozy.Chip(WorldTime.SeasonName(time.Season), Cozy.ChipKind.Plain, SeasonIcon(time.Season));
-            season.tooltip = Seasons.Growth(time.Season) <= 0f ? "No inverno nada cresce nem se planta"
-                : Seasons.Growth(time.Season) < 1f ? $"As plantações crescem {Cozy.Change(Seasons.Growth(time.Season))}" : "Estação boa para plantar";
-            foot.Add(season);
-            float factor = weatherGrowth;
-            string wet = weather.Raining ? "chovendo" : factor > 1f ? "chão molhado" : factor < 1f ? "seco" : "sem chuva";
-            VisualElement rain = Cozy.Chip(wet + (factor != 1f ? " · " + Cozy.Change(factor) : ""), factor > 1f ? Cozy.ChipKind.Good : factor < 1f ? Cozy.ChipKind.Bad : Cozy.ChipKind.Plain,
-                weather.Raining || factor > 1f ? "icons/chuva" : "icons/sol");
-            rain.tooltip = "Na chuva e por 6 h depois, as plantações crescem 50% mais rápido. Após 3 dias sem chuva, 30% mais devagar.";
-            foot.Add(rain);
-            panel.Add(foot);
-            _submenu.Add(panel);
-        }
-
         // ------------------------------------------------------------------ defesa
 
         /// <summary>H2-6: uma linha de milícia por assentamento: marcados, armados, sem arma, armas no
@@ -283,7 +107,7 @@ namespace Hearth.Client
                     row.Add(Cozy.Chip($"{t.Armed} armados" + (t.Arming > 0 ? $" · {t.Arming} indo" : ""), Cozy.ChipKind.Good));
                     if (t.Unarmed > 0) row.Add(Cozy.Chip($"{t.Unarmed} sem arma", Cozy.ChipKind.Bad));
                     float hours = Militia.HoursCalled(em, place);
-                    row.Add(Cozy.Chip($"{hours.ToString("0.#", PtBr)} h convocada", hours >= MilitiaRules.VigilHours ? Cozy.ChipKind.Bad : Cozy.ChipKind.Info));
+                    row.Add(Cozy.Chip($"{hours.ToString("0.#", PtBr)} h convocada", hours >= TownPaths.VigilHours(Em) ? Cozy.ChipKind.Bad : Cozy.ChipKind.Info));
                 }
                 row.Add(Cozy.Chip($"{t.Spears} lanças · {t.Slings} fundas no suporte", Cozy.ChipKind.Plain));
                 Entity target = place;
@@ -366,8 +190,13 @@ namespace Hearth.Client
             bool warning = em.HasComponent<RaidWarning>(colony);
             bool raiders = Defense.RaidersAround(em);
             bool danger = warning || raiders;
-            OrcCamp camp = em.HasComponent<OrcCamp>(colony) ? em.GetComponentData<OrcCamp>(colony) : default;
-            bool campKnown = rules.Difficulty != Difficulty.Peaceful && camp.Built && !camp.Cleared;
+            // O acampamento de que a faixa fala: o do ataque anunciado, o escolhido ou o de frente.
+            if (!OrcCamps.Stands(em, _attackCamp)) _attackCamp = 0;
+            int subject = warning && em.GetComponentData<RaidWarning>(colony).CampId != 0 ? em.GetComponentData<RaidWarning>(colony).CampId : _attackCamp;
+            bool stands = OrcCamps.Of(em, subject, out _, out OrcCamp camp);
+            var known = new List<OrcCamp>();
+            foreach (Entity e in OrcCamps.All(em)) { OrcCamp k = em.GetComponentData<OrcCamp>(e); if (k.Built) known.Add(k); }
+            bool campKnown = rules.Difficulty != Difficulty.Peaceful && (stands && camp.Built);
             string title, detail;
             bool chief = false;
             if (warning)
@@ -376,7 +205,8 @@ namespace Hearth.Client
                 float hours = math.max(0f, (float)((incoming.ArriveAt - time.Seconds) / (WorldTime.DayLength / 24.0)));
                 title = "Ataque anunciado";
                 chief = incoming.Chief;
-                detail = $"{incoming.Strength} {(incoming.Strength == 1 ? "orc" : "orcs")} chegam em {hours.ToString("0.#", PtBr)} h" + (incoming.Chief ? ", com o chefe." : ".");
+                string side = stands && camp.Built ? " " + CompassWord((float2)(camp.Center.xz - Defense.RallyPoint(em).xz)) : "";
+                detail = $"{incoming.Strength} {(incoming.Strength == 1 ? "orc" : "orcs")}{side} {(incoming.Strength == 1 ? "chega" : "chegam")} em {hours.ToString("0.#", PtBr)} h" + (incoming.Chief ? ", com o chefe." : ".");
             }
             else if (raiders)
             {
@@ -396,6 +226,7 @@ namespace Hearth.Client
             else { title = "Sem ataque anunciado"; detail = null; }
             // The camp's numbers are on its own sheet now (Acampamento A): "Ver acampamento" opens it.
             VisualElement box = StripPalette(title, detail);
+            if (campKnown) box.Insert(1, ClanArt.Tag(camp.Clan));
             if (danger)
             {
                 box.style.backgroundColor = Cozy.TelhaEscura;
@@ -429,9 +260,17 @@ namespace Hearth.Client
                     int y = TerrainGenerator.SurfaceHeight(camp.Location.x, camp.Location.y, terrain);
                     CloseSubmenu();
                     Rig?.MoveTo(new Vector3(camp.Location.x + 0.5f, y + 1f, camp.Location.y + 0.5f));
-                    OpenCamp();
+                    OpenCamp(camp.CampId);
                 }, Cozy.CreamDark, 11f));
             }
+            // Mais de um acampamento conhecido: qual a faixa mostra (e qual se ataca).
+            if (known.Count > 1 && !warning && !CampAssaults.Out(em))
+                foreach (OrcCamp other in known)
+                {
+                    if (other.CampId == camp.CampId) continue;
+                    int id = other.CampId;
+                    actions.Add(Cozy.Button(ClanRules.Name(other.Clan), () => { _attackCamp = id; OpenSubmenu("defesa"); }, ClanArt.Cloth(other.Clan), 11f));
+                }
             List<Entity> captives = Defense.Captives(em);
             if (captives.Count > 0)
             {
@@ -451,7 +290,7 @@ namespace Hearth.Client
                 }
             }
             if (actions.childCount > 0) box.Add(actions);
-            if (campKnown || CampAssaults.Out(em)) AttackLines(box, em, time.Seconds);
+            if (campKnown || CampAssaults.Out(em)) AttackLines(box, em, time.Seconds, camp.CampId);
             AmbushLines(box, em); // H2-3: emboscadas na estrada, com Mandar ajuda
             if (Banners.Lost(em))
             {
@@ -473,11 +312,11 @@ namespace Hearth.Client
         static readonly CampObjective[] AllObjectives = { CampObjective.FreeCaptives, CampObjective.Loot, CampObjective.BurnDepot, CampObjective.Totem, CampObjective.Banner };
 
         /// <summary>The objectives offered: "Retomar o estandarte" only while the banner is at the camp (H1-4).</summary>
-        static List<CampObjective> Objectives(EntityManager em)
+        static List<CampObjective> Objectives(EntityManager em, int campId)
         {
             var list = new List<CampObjective>();
             foreach (CampObjective o in AllObjectives)
-                if (o != CampObjective.Banner || Banners.AtTheCamp(em)) list.Add(o);
+                if (o != CampObjective.Banner || Banners.AtTheCamp(em, campId)) list.Add(o);
             return list;
         }
 
@@ -487,34 +326,37 @@ namespace Hearth.Client
         /// goes) and who cannot go and why; with the group out, who is in it with their health, the
         /// objective and how far its work is, another objective, and Recuar.
         /// </summary>
-        void AttackLines(VisualElement box, EntityManager em, double now)
+        /// <summary>O acampamento escolhido na faixa de Defesa (0: o de frente).</summary>
+        int _attackCamp;
+
+        void AttackLines(VisualElement box, EntityManager em, double now, int campId)
         {
             var row = Cozy.Row(4);
             row.style.flexWrap = Wrap.Wrap;
             row.style.marginTop = 4;
             if (!CampAssaults.Has(em, out _, out CampAssault a))
             {
-                string blocked = CampAssaults.Blocked(em);
-                foreach (CampObjective o in Objectives(em))
+                string blocked = CampAssaults.Blocked(em, campId);
+                foreach (CampObjective o in Objectives(em, campId))
                 {
                     CampObjective chosen = o;
-                    string why = blocked ?? CampAssaults.Unworkable(em, o) ?? (o == CampObjective.Totem ? CampAssaults.TotemBlock(em) : null);
+                    string why = blocked ?? CampAssaults.Unworkable(em, o, campId) ?? (o == CampObjective.Totem ? CampAssaults.TotemBlock(em, campId) : null);
                     Button b = Cozy.Button($"Atacar: {CampAssaults.Name(o)}", () =>
                     {
                         string no = null;
                         // EXTRA-2: pelo caminho traçado, se houver.
-                        if (!WithWay("ataque", () => CampAssaults.Send(Em, CampAssaults.Ready(Em), chosen, out no))) ToolController.Instance.Message = "Não deu: " + no + ".";
+                        if (!WithWay("ataque", () => CampAssaults.Send(Em, CampAssaults.Ready(Em), chosen, out no, campId))) ToolController.Instance.Message = "Não deu: " + no + ".";
                         else _wayDrafts.Remove("ataque");
                         OpenSubmenu("defesa");
                     }, Cozy.Sage, 11f);
                     // The totem may be chosen with the chief there (the group fights it first); the rest only when it can be done.
-                    b.SetEnabled(blocked == null && CampAssaults.Unworkable(em, o) == null);
+                    b.SetEnabled(blocked == null && CampAssaults.Unworkable(em, o, campId) == null);
                     if (why != null) b.tooltip = Capital(why) + ".";
                     row.Add(b);
                 }
                 box.Add(row);
                 // EXTRA-2: traçar o caminho do ataque.
-                if (OrcCamps.Has(em, out _, out OrcCamp camp) && camp.Built)
+                if (OrcCamps.Of(em, campId, out _, out OrcCamp camp) && camp.Built)
                     box.Add(WayButton("ataque", "acampamento orc", Defense.RallyPoint(em), CampAssaults.Approach(em, camp), false, () => OpenSubmenu("defesa")));
                 var who = new List<string>();
                 foreach (var (v, why) in CampAssaults.Fighters(em))
@@ -538,7 +380,7 @@ namespace Hearth.Client
             box.Add(Cozy.Txt($"Ataque ao acampamento ({phase}): {CampAssaults.Name(a.Objective)}{work}{(block != null ? " · " + block : "")}.", 12f, Cozy.Creme, wrap: true));
             box.Add(Cozy.Txt(string.Join(", ", members) + ".", 11f, Cozy.Creme, wrap: true));
             if (a.Phase == AssaultPhase.Homeward) return;
-            foreach (CampObjective o in Objectives(em))
+            foreach (CampObjective o in Objectives(em, a.CampId))
             {
                 if (o == a.Objective) continue;
                 CampObjective chosen = o;

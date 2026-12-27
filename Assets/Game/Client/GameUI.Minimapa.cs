@@ -396,7 +396,7 @@ namespace Hearth.Client
             if (lugar != mapa.Village || !MapPins.Outside(em, colony, mapa, foco)) return Settlements.Name(em, lugar);
             const float Perto = 48f;
             foreach (MapPin m in _marcas)
-                if (m.Kind is PinKind.Town or PinKind.Camp or PinKind.ClanCamp or PinKind.Forest && math.distance(m.At.xz, ((float3)rig.Focus).xz) <= Perto) return m.Name;
+                if (m.Kind is PinKind.Town or PinKind.Camp or PinKind.Forest && math.distance(m.At.xz, ((float3)rig.Focus).xz) <= Perto) return m.Name;
             return NomeDaRegiao(foco.xz);
         }
 
@@ -534,7 +534,7 @@ namespace Hearth.Client
             pino.Texto.text = rotulo;
         }
 
-        static bool DosOrcs(in MapPin m) => m.Kind is PinKind.Camp or PinKind.ClanCamp or PinKind.Taken or PinKind.WolfDen or PinKind.BearDen or PinKind.Known or PinKind.BannerOut
+        static bool DosOrcs(in MapPin m) => m.Kind is PinKind.Camp or PinKind.Taken or PinKind.WolfDen or PinKind.BearDen or PinKind.Known or PinKind.BannerOut
             || (m.Kind == PinKind.Other && m.Faction == TravelFaction.Orcs);
 
         /// <summary>A borda: mel para o que é da vila, terracota para o que parou, luta ou ameaça, creme para quem
@@ -560,7 +560,7 @@ namespace Hearth.Client
         static string IconeDaMarca(in MapPin m) => m.Kind switch
         {
             PinKind.Banner or PinKind.BannerOut => "icones/flag", PinKind.Outpost => "icones/tower", PinKind.City => "icones/house", PinKind.Taken => "icones/tower",
-            PinKind.Ruin => "icones/stone", PinKind.Town => "icones/church", PinKind.Camp or PinKind.ClanCamp => "icones/campfire",
+            PinKind.Ruin => "icones/stone", PinKind.Town => "icones/church", PinKind.Camp => "icones/campfire",
             PinKind.WolfDen or PinKind.BearDen => "icones/aviso", PinKind.Forest => "icones/arvore", PinKind.Known => "icones/aviso",
             _ => IconeDaTarefa(m.Task),
         };
@@ -633,7 +633,7 @@ namespace Hearth.Client
                 case PinKind.Banner: OpenVillage(); return;
                 case PinKind.Outpost: case PinKind.City: case PinKind.Taken: case PinKind.Ruin: _outpostSelected = m.Target; OpenWindow("postos"); return;
                 case PinKind.Town: _townChosen = m.Target; OpenWindow("cidade", "Vizinhos"); return;
-                case PinKind.Camp: OpenCamp(); return;
+                case PinKind.Camp: OpenCamp(m.Count); return;
                 default: LevarCamera((int2)math.floor(m.At.xz)); return;
             }
         }

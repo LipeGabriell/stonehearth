@@ -21,7 +21,7 @@ namespace Hearth.Village
         public PinStop Stop;
         public int People;
         public float Hours;
-        /// <summary>A carroça parada fora: as pilhas que ficaram nela. O posto tomado: os dias que faltam.</summary>
+        /// <summary>A carroça parada fora: as pilhas que ficaram nela. O posto tomado: os dias que faltam. O acampamento orc: o número dele.</summary>
         public int Count;
         /// <summary>A relação de uma vila vizinha (a cor do pino).</summary>
         public TownBand Band;
@@ -98,10 +98,13 @@ namespace Hearth.Village
             if (em.HasBuffer<PredatorLair>(colony))
                 foreach (PredatorLair den in em.GetBuffer<PredatorLair>(colony, true))
                     if (den.Found) into.Add(new MapPin { Kind = den.Kind == WildAnimalKind.Bear ? PinKind.BearDen : PinKind.WolfDen, At = VillagerBody.Centre(den.At), Name = den.Kind == WildAnimalKind.Bear ? "Toca de urso" : "Toca de lobos" });
-            if (OrcCamps.Has(em, out Entity home, out OrcCamp camp) && camp.SeenAt > 0 && !camp.Cleared)
-                into.Add(new MapPin { Kind = PinKind.Camp, Target = home, At = new float3(camp.Location.x + 0.5f, camp.Center.y, camp.Location.y + 0.5f), Name = "Acampamento orc", People = camp.SeenWarriors });
-            if (Migration.ClanCamp(em, out ClanCamp clan))
-                into.Add(new MapPin { Kind = PinKind.ClanCamp, At = VillagerBody.Centre(clan.Center), Name = "Acampamento do clã", People = clan.Warriors });
+            foreach (Entity home in OrcCamps.All(em)) // EXTRA-11: cada acampamento visto, com o clã dele
+            {
+                OrcCamp camp = em.GetComponentData<OrcCamp>(home);
+                if (camp.SeenAt > 0)
+                    into.Add(new MapPin { Kind = PinKind.Camp, Target = home, At = new float3(camp.Location.x + 0.5f, camp.Center.y, camp.Location.y + 0.5f),
+                        Name = "Acampamento " + ClanRules.Name(camp.Clan), People = camp.SeenWarriors, Count = camp.CampId });
+            }
         }
 
         // ------------------------------------------------------------------ grupos

@@ -225,6 +225,19 @@ namespace Hearth.Voxels.Tests
             Missing("Vila principal", () => Em.SetComponentData(Colony.Ensure(Em), new ColonyRank { Rank = 1 }),
                 () => Em.SetComponentData(Colony.Ensure(Em), new ColonyRank { Rank = CityRules.CharterVillageRank }));
 
+            // T-005: com o caminho Expansão a carta pede 10 dias de posto em vez de 15.
+            SetAge(post, 11);
+            StringAssert.Contains("idade", Cities.CharterBlocked(Em, post), "11 dias, sem a Expansão");
+            ColonyPaths paths = TownPaths.Of(Em);
+            ColonyPaths expansion = paths;
+            expansion.Chosen |= 1 << (int)TownPath.Expansion;
+            TownPaths.Set(Em, expansion);
+            Assert.IsNull(Cities.CharterBlocked(Em, post), "11 dias bastam com a Expansão");
+            SetAge(post, 9);
+            StringAssert.Contains("idade", Cities.CharterBlocked(Em, post), "9 dias, não");
+            TownPaths.Set(Em, paths);
+            SetAge(post, 16);
+
             Assert.IsTrue(Cities.Grant(Em, post, people[2], out why), why);
             Assert.AreEqual(SettlementKind.City, Em.GetComponentData<Settlement>(Place(post)).Kind);
             Assert.AreEqual(SettlementRules.CityRadius, Em.GetComponentData<Settlement>(Place(post)).Radius, "a área da cidade é maior");

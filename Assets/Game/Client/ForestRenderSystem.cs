@@ -12,7 +12,7 @@ namespace Hearth.Client
     /// revisão), e com a arte aprovada do adendo H4 (Tools/voxart/h4.py): o espírito (cervo, urso ou
     /// lobo, o bicho próprio da floresta, com cubinhos de luz subindo dele), as fadas A, B e C junto
     /// às flores-da-lua à noite, as corujas A, B e C no alto das árvores ancestrais, a flor-da-lua
-    /// acesa, e o Druida nas quatro formas do Bosque A (lobo, urso, cervo e coruja: arquivos próprios).
+    /// acesa. O Druida em forma de bicho está em BeastArt.
     /// </summary>
     [UpdateInGroup(typeof(PresentationSystemGroup))]
     public partial class ForestRenderSystem : SystemBase
@@ -24,7 +24,6 @@ namespace Hearth.Client
         static readonly Color MoonLight = new Color(1.6f, 1.9f, 2.4f);
         /// <summary>A matriz dos espíritos em modelos.json (1,32), aplicada só aqui.</summary>
         public const float SpiritScale = 1.32f;
-        static readonly Color DruidMark = new Color(0.6f, 2.0f, 0.9f);
 
         protected override void OnCreate()
         {
@@ -139,50 +138,6 @@ namespace Hearth.Client
         /// <summary>A coruja A, B ou C (as asas dobradas rente ao corpo, como na prancha aprovada).</summary>
         public static void DrawOwl(Matrix4x4 root, int variant) => VoxArt.Draw("fauna/owl_" + (char)('a' + variant), root);
 
-        /// <summary>O Druida em forma de bicho: desenha o bicho no lugar do aldeão (true), com a marca verde acesa.
-        /// As formas são as do Bosque A aprovadas (arte H4, arquivos druid_*: a fauna comum segue com os
-        /// modelos dela). O passo é o que o jogo já dava a cada bicho; a coruja parada fica pousada e,
-        /// andando, de asas abertas e batendo.</summary>
-        public static bool DrawDruidForm(EntityManager em, Entity v, float time)
-        {
-            if (!em.HasComponent<Druid>(v)) return false;
-            DruidForm form = em.GetComponentData<Druid>(v).Form;
-            if (form == DruidForm.Human) return false;
-            VillagerBody body = em.GetComponentData<VillagerBody>(v);
-            bool moving = em.HasComponent<PathState>(v) && em.GetComponentData<PathState>(v).Active;
-            var root = Matrix4x4.TRS(body.Position, Quaternion.Euler(0f, body.Heading * Mathf.Rad2Deg, 0f), Vector3.one);
-            const float V = VoxMesher.VoxelSize;
-            if (form == DruidForm.Owl)
-            {
-                if (moving)
-                {
-                    // De asas abertas, 3 voxels acima do chão: as pontas das asas não descem nele na batida.
-                    root = root * Matrix4x4.Translate(new Vector3(0f, OwlHover, 0f));
-                    float flap = Mathf.Sin(time * 9f) * 35f;
-                    VoxArt.Draw("fauna/druid_owl_flying", root);
-                    VoxArt.Draw("fauna/druid_owl_wing_r", root * Matrix4x4.TRS(new Vector3(7f, 11f, 0f) * V, Quaternion.Euler(0f, 0f, -flap), Vector3.one));
-                    VoxArt.Draw("fauna/druid_owl_wing_l", root * Matrix4x4.TRS(new Vector3(-7f, 11f, 0f) * V, Quaternion.Euler(0f, 0f, flap), Vector3.one));
-                }
-                else VoxArt.Draw("fauna/druid_owl", root);
-                CubeFx.Add(root * Matrix4x4.TRS(new Vector3(0f, 2.3f, 0f), Quaternion.identity, Vector3.one * 0.08f), DruidMark, true);
-                return true;
-            }
-            int n = form == DruidForm.Wolf ? 0 : form == DruidForm.Bear ? 1 : 2;
-            float step = moving ? Mathf.Sin(body.Walk) : 0f;
-            // O corpo sobe com o passo o bastante para a canela que gira não entrar no chão.
-            float lift = moving ? FormLift[n] * V * Mathf.Abs(step) : 0.012f * Mathf.Sin(time * 2f);
-            Matrix4x4 trunk = root * Matrix4x4.Translate(new Vector3(0f, lift, 0f));
-            string name = "fauna/druid_" + FormNames[n];
-            VoxArt.Draw(name, trunk);
-            for (int i = 0; i < 4; i++)
-            {
-                float swing = (i == 0 || i == 3 ? step : -step) * FormStep[n];
-                VoxArt.Draw(name + FormLegs[i], trunk * Matrix4x4.TRS(FormLegAt[n, i] * V, Quaternion.Euler(swing, 0f, 0f), Vector3.one));
-            }
-            CubeFx.Add((Vector3)body.Position + new Vector3(0f, form == DruidForm.Bear ? 3.4f : form == DruidForm.Deer ? 4.4f : 2.7f, 0f), 0.12f, DruidMark, true);
-            return true;
-        }
-
         /// <summary>A matriz do grande guardião B8 em modelos.json (1,32), aplicada só aqui.</summary>
         public const float GreatGuardianScale = 1.32f;
         /// <summary>As partes do grande guardião B8 e onde se prendem (voxels do modelo, h4.py).</summary>
@@ -202,22 +157,5 @@ namespace Hearth.Client
             Matrix4x4 scaled = root * Matrix4x4.Scale(Vector3.one * GreatGuardianScale);
             foreach (var (path, at) in GreatGuardianParts) VoxArt.Draw(path, scaled * Matrix4x4.Translate(at * V));
         }
-
-        static readonly string[] FormNames = { "wolf", "bear", "deer" };
-        /// <summary>O balanço das patas de cada forma (graus), o mesmo dos bichos do jogo.</summary>
-        static readonly float[] FormStep = { 30f, 18f, 28f };
-        /// <summary>Quanto o corpo sobe no passo (voxels, no balanço todo): o pé da canela girada fica no chão.</summary>
-        static readonly float[] FormLift = { 1.1f, 1.6f, 0.5f };
-        /// <summary>A coruja de asas abertas paira tanto acima do chão (blocos).</summary>
-        const float OwlHover = 0.3f;
-        /// <summary>As canelas: dianteira esquerda e direita, traseira esquerda e direita (a diagonal anda junta).</summary>
-        static readonly string[] FormLegs = { "_leg_fl", "_leg_fr", "_leg_bl", "_leg_br" };
-        /// <summary>Onde cada canela se prende (voxels do modelo, h4.py): lobo, urso, cervo.</summary>
-        static readonly Vector3[,] FormLegAt =
-        {
-            { new Vector3(-3f, 5f, 7f), new Vector3(3f, 5f, 7f), new Vector3(-3f, 5f, -7f), new Vector3(3f, 5f, -7f) },
-            { new Vector3(-8f, 5f, 12f), new Vector3(8f, 5f, 12f), new Vector3(-7f, 5f, -10f), new Vector3(7f, 5f, -10f) },
-            { new Vector3(-3f, 7f, 9f), new Vector3(4f, 7f, 9f), new Vector3(-3f, 7f, -8f), new Vector3(4f, 7f, -8f) },
-        };
     }
 }

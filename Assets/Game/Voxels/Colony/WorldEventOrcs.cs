@@ -4,13 +4,13 @@ using Unity.Mathematics;
 
 namespace Hearth.Village
 {
-    /// <summary>De onde vem um orc de evento: o bando da cratera (H1-1), o clã em viagem, a guarda do acampamento do clã.</summary>
-    public enum EventOrcKind : byte { Meteor, Clan, ClanGuard }
+    /// <summary>De onde vem um orc de evento: o bando da cratera (do acampamento mais perto dela) e o clã em viagem.</summary>
+    public enum EventOrcKind : byte { Meteor, Clan }
 
     /// <summary>
     /// Um orc de um evento mundial (H4-7) no mundo. Não é ataque à vila: vai em quem da vila está
-    /// perto (na cratera, a até 40 do caminho do clã, no acampamento do clã) e, sem ninguém, faz o
-    /// que o evento pede (leva o minério, volta à estrada, guarda o totem). Index: a cratera; Clan: o clã.
+    /// perto (na cratera, a até 40 do caminho do clã) e, sem ninguém, faz o
+    /// que o evento pede (leva o minério, saqueia o posto de passagem, volta à estrada). Index: a cratera; Clan: o clã.
     /// </summary>
     public struct EventOrc : IComponentData
     {
@@ -19,12 +19,6 @@ namespace Hearth.Village
         /// <summary>A identidade do clã (nunca "os orcs" como facção única).</summary>
         public int Clan;
         public double QuietSince;
-    }
-
-    /// <summary>Um orc do bando que o acampamento do clã mandou contra a vila: ataca como invasor; caído, o clã perde 1.</summary>
-    public struct ClanRaider : IComponentData
-    {
-        public int Clan;
     }
 
     public partial class RaidSystem
@@ -42,12 +36,6 @@ namespace Hearth.Village
                 if (o.Index < 0 || o.Index >= craters.Length) { r.State = RaiderState.Gone; return; }
                 MeteorCrater c = craters[o.Index];
                 centre = new float3(c.Column.x + 0.5f, c.Carved ? c.Bottom + 1 : r.Position.y, c.Column.y + 0.5f);
-                reach = WorldEventRules.ContestReach;
-            }
-            else if (o.Kind == EventOrcKind.ClanGuard)
-            {
-                if (!Migration.ClanCamp(em, out ClanCamp camp) || camp.Clan != o.Clan) { r.State = RaiderState.Gone; return; }
-                centre = VillagerBody.Centre(camp.Center);
                 reach = WorldEventRules.ContestReach;
             }
             // Quem da vila está de pé ao alcance: vai nele (o golpe é o de todo invasor).
@@ -80,14 +68,32 @@ namespace Hearth.Village
                     if (now - o.QuietSince >= WorldEventRules.ClanQuietSeconds) { Meteors.OrcsLeave(em, o.Index); r.State = RaiderState.Gone; }
                     else GoTo(e, ref r, (int3)math.floor(centre), dt, now, ref world);
                     break;
-                case EventOrcKind.Clan:
+                default:
+                    // De passagem por um posto (EXTRA-11): cada um pega uma pilha antes de voltar à estrada.
+                    if (r.LootCount == 0 && SackPost(e, ref r, dt, now, ref world)) break;
                     // De volta à estrada quando o clã segue (Travel.Steer: a célula onde o grupo a toma).
                     if (Travel.Steer(em, e, r.Position, out int3 goal)) GoTo(e, ref r, goal, dt, now, ref world);
                     break;
-                default:
-                    if (math.distance(r.Position.xz, centre.xz) > 3f) GoTo(e, ref r, (int3)math.floor(centre), dt, now, ref world);
-                    break;
             }
+        }
+
+        /// <summary>O orc do clã de passagem vai à pilha mais perto do posto e a pega. Falso: não há posto ou pilha.</summary>
+        bool SackPost(Entity e, ref Raider r, float dt, double now, ref VoxelReader world)
+        {
+            EntityManager em = EntityManager;
+            int3 site = Migration.Of(em).Post;
+            Entity post = site.Equals(int3.zero) ? Entity.Null : PostRaids.PostAt(em, site);
+            if (post == Entity.Null) return false;
+            Entity pile = NearestPileIn(em.GetComponentData<Outpost>(post).Place, r.Position, out int3 cell);
+            if (pile == Entity.Null) return false;
+            if (math.distance(r.Position, VillagerBody.Centre(cell)) < 1.8f)
+            {
+                Steal(ref r, pile);
+                r.State = RaiderState.Approach; // segue com o clã
+                return true;
+            }
+            GoTo(e, ref r, cell, dt, now, ref world);
+            return true;
         }
     }
 }

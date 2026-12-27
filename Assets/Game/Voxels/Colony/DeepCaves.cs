@@ -165,7 +165,7 @@ namespace Hearth.Village
         public static bool AlchemyUnlocked(EntityManager em) => Has(em, Knowledge.Alembic);
 
         /// <summary>Hook (H2-6): um sino de prata construído; a milícia chega armada mais depressa
-        /// (fator <see cref="BellMusterFactor"/>). A milícia ainda não existe.</summary>
+        /// (fator <see cref="BellMusterFactor"/>).</summary>
         public static bool BellRings(EntityManager em)
         {
             using var q = em.CreateEntityQuery(typeof(MechanicalPart));

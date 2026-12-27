@@ -1503,22 +1503,31 @@ namespace Hearth.Client
             else if (tools != null && tools.HouseFootprint.HasValue) size = tools.HouseFootprint;
             if (_measure == null)
             {
-                _measure = Cozy.Text("", 13f, Cozy.Creme, bold: true);
+                // Uma placa escura junto do cursor: lê-se sobre a grama, a neve e a pedra.
+                _measure = Cozy.Txt("", 15f, Cozy.Creme);
+                _measure.name = "nota-do-cursor";
                 _measure.style.position = Position.Absolute;
-                _measure.style.textShadow = new TextShadow { offset = new Vector2(1, 1), blurRadius = 2, color = new Color(0, 0, 0, 0.75f) };
+                _measure.style.backgroundColor = new Color(Cozy.HudFundo.r, Cozy.HudFundo.g, Cozy.HudFundo.b, 0.92f);
+                Cozy.Border(_measure, Cozy.Contorno, 2f);
+                _measure.style.paddingLeft = _measure.style.paddingRight = 9;
+                _measure.style.paddingTop = _measure.style.paddingBottom = 4;
+                _measure.style.whiteSpace = WhiteSpace.Pre;
                 _measure.pickingMode = PickingMode.Ignore;
                 _tags.Add(_measure);
             }
-            if (!size.HasValue)
+            // Antes do clique: o custo, quanto cabe ou por que não dá (ToolController.Nota.cs).
+            string note = tools == null || Paused ? "" : tools.HouseFootprint.HasValue ? tools.PreviewText ?? "" : tools.Note;
+            if (!size.HasValue && note.Length == 0)
             {
                 _measure.style.display = DisplayStyle.None;
                 return;
             }
-            int2 s = size.Value;
+            int2 s = size ?? default;
             bool over = limit.HasValue && (s.x > limit.Value.x || s.y > limit.Value.y);
-            _measure.text = $"{s.x} × {s.y} · {s.x * s.y} blocos" + (over ? $" · máx. {limit.Value.x} × {limit.Value.y}" : "")
-                            + (tools.HouseFootprint.HasValue && !tools.Dragging && !string.IsNullOrEmpty(tools.PreviewText) ? "\n" + tools.PreviewText : "");
-            _measure.style.color = over ? Cozy.Terracotta : Cozy.Paper;
+            _measure.text = !size.HasValue ? "" : $"{s.x} × {s.y} · {s.x * s.y} blocos" + (over ? $" · máx. {limit.Value.x} × {limit.Value.y}" : "");
+            if (note.Length > 0) _measure.text += (size.HasValue ? "\n" : "") + note;
+            bool bad = over || note.Length > 0 && (tools.HouseFootprint.HasValue ? tools.PreviewBad : tools.NoteBad);
+            _measure.style.color = bad ? Cozy.Falta : Cozy.Creme;
             _measure.style.display = DisplayStyle.Flex;
             Vector2 at = RuntimePanelUtils.ScreenToPanel(_root.panel, new Vector2(mouse.x, Screen.height - mouse.y));
             _measure.style.left = at.x + 18;

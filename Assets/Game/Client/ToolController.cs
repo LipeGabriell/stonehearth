@@ -92,7 +92,7 @@ namespace Hearth.Client
     /// trees, bushes and digs, plan houses and place objects. Right click or Esc goes back to
     /// selecting; R turns what is being placed.
     /// </summary>
-    public class ToolController : MonoBehaviour
+    public partial class ToolController : MonoBehaviour
     {
         public static ToolController Instance;
 
@@ -120,8 +120,7 @@ namespace Hearth.Client
                 return;
             }
             int3 a = _fenceFrom.Value;
-            int3 b = new int3(math.clamp(feet.x, a.x - FenceSpan + 1, a.x + FenceSpan - 1), a.y, math.clamp(feet.z, a.z - FenceSpan + 1, a.z + FenceSpan - 1));
-            int3 lo = math.min(a, b), hi = math.max(a, b);
+            (int3 lo, int3 hi) = FenceCorners(a, feet);
             // The ring of cells (drawn a block under the feet, as the other area tools are).
             DrawRect(new int3(lo.x, lo.y - 1, lo.z), new int3(hi.x, lo.y - 1, lo.z));
             DrawRect(new int3(lo.x, lo.y - 1, hi.z), new int3(hi.x, lo.y - 1, hi.z));
@@ -131,28 +130,18 @@ namespace Hearth.Client
             if (!m.leftButton.wasReleasedThisFrame) return;
             _fenceFrom = null;
             if (overUi) return;
-            VoxelReader reader = VoxelReader.Create(Em);
             int placed = 0;
-            void Put(int x, int z, byte orientation)
-            {
-                // On the ground there (a step up or down from the first corner).
-                int y = a.y;
-                for (int dy = 2; dy >= -3; dy--)
-                {
-                    var c = new int3(x, a.y + dy, z);
-                    if (!reader.IsSolid(c) && reader.IsSolid(c - new int3(0, 1, 0))) { y = c.y; break; }
-                }
-                if (MechanicsApi.TryPlace(Em, PartKind.Fence, new int3(x, y, z), orientation, out _, built: false) == PlaceError.None) placed++;
-            }
-            for (int x = lo.x; x <= hi.x; x++) { Put(x, lo.z, 0); if (hi.z != lo.z) Put(x, hi.z, 0); }
-            for (int z = lo.z + 1; z < hi.z; z++) { Put(lo.x, z, 2); if (hi.x != lo.x) Put(hi.x, z, 2); }
-            Message = placed > 0 ? $"Cerca de {placed} peças planejada. Para entrar, troque uma peça por um portão (Colocar › Portão); clique dentro para fazer um pasto ou galinheiro."
+            foreach ((int3 cell, byte orientation) in FenceRing(lo, hi))
+                if (MechanicsApi.TryPlace(Em, PartKind.Fence, cell, orientation, out _, built: false) == PlaceError.None) placed++;
+            Message = placed > 0 ? $"Cerca de {placed} peças planejada. Para entrar, troque uma peça por um portão (Colocar › Criação). Depois, Zonas › Pasto ou Galinheiro e um clique dentro."
                                  : "Não coube cerca aqui.";
             Sounds.Ui(placed > 0 ? "place" : "error", 0.45f);
         }
         readonly System.Collections.Generic.List<int3> _pendingBlocks = new System.Collections.Generic.List<int3>();
         /// <summary>The block tool's material (Air takes blocks out).</summary>
         public ushort BlockMaterial = BlockIds.StoneBrick;
+        /// <summary>A parede sob o cursor está só no papel.</summary>
+        bool _openingOnPlan;
         /// <summary>The opening tool makes windows rather than doors.</summary>
         public bool OpeningIsWindow;
         public byte DoorStyle, WindowStyle;
@@ -223,6 +212,7 @@ namespace Hearth.Client
             _wallStart = null;
             _pendingBlocks.Clear();
             _chainFrom = Entity.Null;
+            _fenceFrom = null;
             Message = "";
         }
 
@@ -368,6 +358,7 @@ namespace Hearth.Client
                 }
             }
             bool overUi = GameUI.PointerOverUI;
+            NoteUnderCursor(overUi); // o custo, quanto cabe ou por que não dá, antes do clique
 
             bool harvesting = Current == Tool.Chop || Current == Tool.Forage;
             if (overUi || (Current != Tool.Select && !harvesting)) ClearHover();
@@ -526,7 +517,8 @@ namespace Hearth.Client
                 {
                     int3 wall = _hover.Voxel;
                     // Walls still on paper are not in the world: the ray finds them in the plans.
-                    if (!ConstructionApi.TryBuildingAt(Em, wall, out RoomSpec house) && !PlanWallUnder(ray, out wall, out house)) return;
+                    _openingOnPlan = false;
+                    if (!ConstructionApi.TryBuildingAt(Em, wall, out RoomSpec house) && !(_openingOnPlan = PlanWallUnder(ray, out wall, out house))) return;
                     var cells = new NativeList<int3>(16, Allocator.Temp);
                     if (BuildPlanner.OpeningAt(house, wall, !OpeningIsWindow, cells, out _))
                         foreach (int3 c in cells)
@@ -1112,9 +1104,9 @@ namespace Hearth.Client
                     return;
                 }
                 // The orc camp (its ground round the totem): its sheet beside it (H1-1, Acampamento A).
-                if (_hasHover && GameUI.IsCampAt(Em, _hover.Voxel))
+                if (_hasHover && GameUI.IsCampAt(Em, _hover.Voxel, out int campId))
                 {
-                    GameUI.Instance.OpenCamp();
+                    GameUI.Instance.OpenCamp(campId);
                     return;
                 }
                 // The banner: the village's window (its name, moving it). The fire: its own sheet (EXTRA-10).
@@ -1469,6 +1461,8 @@ namespace Hearth.Client
                 return;
             }
             bool pen = Current == Tool.Pasture || Current == Tool.Coop;
+            // Um clique dentro de uma cerca fechada pega o cercado inteiro.
+            if (pen && a.Equals(b) && FencedUnderCursor(a, out int3 fencedMin, out int2 fenced)) { min = fencedMin; size = fenced; }
             ZoneMarks.Preview(min, size, Zones.Free(Em, min, size, overObjects: pen), ToolColour(), showRest: pen);
         }
 
@@ -1547,14 +1541,27 @@ namespace Hearth.Client
             switch (Current)
             {
                 case Tool.Stockpile:
-                    ZoneMade(Zones.CreateStockpile(em, min + new int3(0, 1, 0), size), "Estoque criado.", "Aqui não há chão livre nesta altura.");
+                {
+                    Entity pile = Zones.CreateStockpile(em, min + new int3(0, 1, 0), size);
+                    if (pile != Entity.Null && StockKind.HasValue)
+                    {
+                        Stockpile s = em.GetComponentData<Stockpile>(pile);
+                        ItemKind only = StockKind.Value;
+                        GameUI.SetAccepts(ref s, item => ItemKinds.Of(item) == only);
+                        em.SetComponentData(pile, s);
+                    }
+                    ZoneMade(pile, "Estoque criado.", "Aqui não há chão livre nesta altura.");
                     break;
+                }
                 case Tool.Pasture:
                 case Tool.Coop:
                 {
-                    bool hens = Current == Tool.Coop;
-                    ZoneMade(Zones.CreatePen(em, min + new int3(0, 1, 0), size, hens ? AnimalKind.Hen : AnimalKind.Sheep), hens ? "Galinheiro criado." : "Pasto criado.",
-                        math.any(size < Pens.SmallestSide) ? $"Pequeno demais: pelo menos {Pens.SmallestSide} × {Pens.SmallestSide}." : "Precisa de chão plano e livre na área toda.");
+                    AnimalKind kind = PenKindInHand;
+                    int3 at = min + new int3(0, 1, 0);
+                    if (math.all(size == 1) && FencedUnderCursor(min, out int3 fencedMin, out int2 fenced)) { at = fencedMin; size = fenced; }
+                    int least = HerdRules.SmallestSide(kind);
+                    ZoneMade(Zones.CreatePen(em, at, size, kind), kind == AnimalKind.Hen ? "Galinheiro criado." : kind == AnimalKind.Cattle ? "Pasto de gado criado." : "Pasto criado.",
+                        math.any(size < least) ? $"Pequeno demais: pelo menos {least} × {least}." : "Precisa de chão plano e livre na área toda.");
                     break;
                 }
                 case Tool.Field:
@@ -1661,6 +1668,7 @@ namespace Hearth.Client
                 {
                     Entity colony = Colony.Ensure(em);
                     var area = new HuntingArea { Min = min, Max = max };
+                    if (em.HasComponent<HuntingArea>(colony)) area.SpareFemales = em.GetComponentData<HuntingArea>(colony).SpareFemales; // redesenhar não muda a escolha
                     if (em.HasComponent<HuntingArea>(colony)) em.SetComponentData(colony, area);
                     else em.AddComponentData(colony, area);
                     Message = "Área de caça marcada.";
@@ -1734,24 +1742,38 @@ namespace Hearth.Client
 
         /// <summary>The bill of the house under the cursor and its problems, for the size label.</summary>
         public string PreviewText { get; private set; }
+        /// <summary>O cômodo não fica de pé assim (sem apoio, longe demais) ou queima na lava.</summary>
+        public bool PreviewBad => !_previewCheck.Ok;
         readonly PlanCost _previewCost = new PlanCost();
         NativeList<int3> _previewProblems;
         RoomSpec _previewed = new RoomSpec { Corner = new int3(int.MinValue) };
         PlanCheck _previewCheck;
+        int _previewedStoreys;
+        int PreviewStoreys => Current == Tool.House ? HouseStoreys : 1;
 
         /// <summary>Re-plan only when the house moved or changed; its floating voxels are drawn in red.</summary>
         void UpdateHousePreview(in RoomSpec spec)
         {
             if (!_previewProblems.IsCreated) _previewProblems = new NativeList<int3>(64, Allocator.Persistent);
             if (!spec.Corner.Equals(_previewed.Corner) || !spec.Size.Equals(_previewed.Size) || spec.Wall != _previewed.Wall || spec.DoorSide != _previewed.DoorSide
-                || spec.RoofStyle != _previewed.RoofStyle || spec.OpenSides != _previewed.OpenSides)
+                || spec.RoofStyle != _previewed.RoofStyle || spec.OpenSides != _previewed.OpenSides || spec.WallHeight != _previewed.WallHeight
+                || spec.Roof != _previewed.Roof || spec.Floor != _previewed.Floor || PreviewStoreys != _previewedStoreys)
             {
                 _previewed = spec;
-                _previewCheck = ConstructionApi.PreviewRoom(Em, spec, _previewCost, _previewProblems);
+                _previewedStoreys = PreviewStoreys;
+                if (_previewedStoreys == 2 && !BuildPlanner.FitsStairs(spec))
+                {
+                    _previewProblems.Clear();
+                    _previewCheck = new PlanCheck { Problem = PlanProblem.Empty };
+                    PreviewText = $"Precisa de {spec.WallHeight + 3} de comprimento para a escada";
+                    return;
+                }
+                _previewCheck = _previewedStoreys == 2 ? ConstructionApi.PreviewTwoStoreys(Em, spec, _previewCost, _previewProblems)
+                    : ConstructionApi.PreviewRoom(Em, spec, _previewCost, _previewProblems);
                 string reason = _previewCheck.Problem switch
                 {
-                    PlanProblem.Floating => $" · {_previewCheck.ProblemCount} sem apoio",
-                    PlanProblem.NotLoaded => " · fora da área carregada",
+                    PlanProblem.Floating => "\nNão dá: " + _previewCheck,
+                    PlanProblem.NotLoaded => "\nNão dá: longe demais",
                     _ => "",
                 };
                 PreviewText = _previewCost.Describe() + reason

@@ -745,6 +745,87 @@ namespace Hearth.Voxels.Tests
 
         // ------------------------------------------------------------------ save
 
+        /// <summary>A pelagem dos fundadores é sorteada entre as três, em partes parecidas.</summary>
+        [Test]
+        public void FoundersCoats_AreDrawnAmongTheThree()
+        {
+            var seen = new int[HerdRules.CattleCoats];
+            for (uint s = 1; s <= 600; s++) seen[Pens.FounderCoat(s)]++;
+            foreach (int n in seen) Assert.That(n, Is.InRange(150, 250), string.Join(", ", seen));
+        }
+
+        /// <summary>O bezerro herda a pelagem do pai ou da mãe, metade de chance para cada uma, e a guarda ao crescer.</summary>
+        [Test]
+        public void ACalf_TakesItsMothersOrItsFathersCoat_HalfAndHalf_AndKeepsItGrown()
+        {
+            Hall();
+            Entity pen = Pens.Create(_em, new int3(30, Floor, 20), new int2(16, 16), AnimalKind.Cattle);
+            Entity bull = Pens.Add(_em, pen, AnimalKind.Cattle, 1u, female: false), cow = Pens.Add(_em, pen, AnimalKind.Cattle, 2u);
+            void Coat(Entity e, byte coat) { Animal a = _em.GetComponentData<Animal>(e); a.Coat = coat; _em.SetComponentData(e, a); }
+            Coat(bull, 1);
+            Coat(cow, 2);
+            int father = 0, mother = 0, calves = 0;
+            for (int day = 1; day <= 1200; day++)
+            {
+                Feed(_em, pen, 100);
+                Pens.Morning(_em, day);
+                using var q = _em.CreateEntityQuery(typeof(Animal));
+                using var all = q.ToEntityArray(Allocator.Temp);
+                foreach (Entity e in all)
+                {
+                    if (e == bull || e == cow) continue;
+                    Animal a = _em.GetComponentData<Animal>(e);
+                    if (a.Born == day)
+                    {
+                        calves++;
+                        Assert.That(a.Coat, Is.EqualTo(1).Or.EqualTo(2), "só a do pai ou a da mãe");
+                        if (a.Coat == 1) father++; else mother++;
+                        a.Name = (byte)(10 + a.Coat); // marca a pelagem com que nasceu
+                        _em.SetComponentData(e, a);
+                    }
+                    else if (a.Adult)
+                    {
+                        Assert.AreEqual(a.Name - 10, a.Coat, "crescido, a mesma pelagem");
+                        _em.DestroyEntity(e); // fica só o casal
+                    }
+                }
+            }
+            Assert.Greater(calves, 100);
+            Assert.That(father / (float)calves, Is.InRange(0.38f, 0.62f), $"{father} do pai e {mother} da mãe");
+        }
+
+        [Test]
+        public void ACalfOfTwoAlike_HasTheirCoat()
+        {
+            for (int birth = 0; birth < 50; birth++) Assert.AreEqual(2, Pens.NewbornCoat(2, 2, 7, new Entity { Index = 3 }, birth));
+        }
+
+        /// <summary>A zona dentro de uma cerca fechada é o cercado inteiro; aberta, ou já com cercado, não.</summary>
+        [Test]
+        public void AZoneInsideAClosedFence_IsTheWholeFencedGround()
+        {
+            Hall();
+            var lo = new int3(26, Floor, 18);
+            Entity last = Entity.Null;
+            for (int x = 0; x <= 6; x++)
+            for (int z = 0; z <= 6; z++)
+                if (x == 0 || x == 6 || z == 0 || z == 6)
+                    Assert.AreEqual(PlaceError.None, MechanicsApi.TryPlace(_em, x == 3 && z == 0 ? PartKind.Gate : PartKind.Fence, lo + new int3(x, 0, z), 0, out last, built: true, check: false));
+            Assert.IsTrue(Zones.FencedGround(_em, lo + new int3(2, 0, 3), out int3 min, out int2 size));
+            Assert.AreEqual(new int2(5, 5), size);
+            Assert.AreEqual(lo + new int3(1, 0, 1), min);
+            Assert.IsFalse(Zones.FencedGround(_em, lo + new int3(9, 0, 3), out _, out _), "fora da cerca");
+            Assert.AreEqual(Zones.PenError.TooSmall, Zones.PenProblem(_em, min, new int2(3, 5), AnimalKind.Cattle));
+            Assert.AreEqual(Zones.PenError.None, Zones.PenProblem(_em, min, size, AnimalKind.Cattle));
+            Assert.AreEqual(Zones.PenError.Taken, Zones.PenProblem(_em, min, size + 1, AnimalKind.Cattle), "a cerca está no caminho");
+            Assert.AreNotEqual(Entity.Null, Zones.CreatePen(_em, min, size, AnimalKind.Cattle));
+            Assert.IsFalse(Zones.FencedGround(_em, lo + new int3(2, 0, 3), out _, out _), "já é um cercado");
+            int3 marked = lo + new int3(10, 0, 0);
+            Assert.AreEqual(Zones.PenError.None, Zones.PenProblem(_em, marked, new int2(4, 4), AnimalKind.Cattle));
+            Assert.AreEqual(PlaceError.None, MechanicsApi.TryPlace(_em, PartKind.Fence, marked, 0, out _, built: false, check: false));
+            Assert.AreEqual(Zones.PenError.Taken, Zones.PenProblem(_em, marked, new int2(4, 4), AnimalKind.Cattle), "a cerca só marcada também está no caminho");
+        }
+
         /// <summary>Aceite 18 (no ox on a cart: H2-2).</summary>
         [Test]
         public void HerdAndFauna_RoundTrip()
@@ -776,6 +857,7 @@ namespace Hearth.Voxels.Tests
                 Ploughing.SetUse(_em, ox, OxUse.Plough);
                 Animal o = _em.GetComponentData<Animal>(ox);
                 o.Health = 31f;
+                o.Coat = 2;
                 _em.SetComponentData(ox, o);
 
                 Entity keeper = Person(new int3(26, Floor, 24), Profession.Shepherd);
@@ -819,7 +901,7 @@ namespace Hearth.Voxels.Tests
                     {
                         if (a.Name == 4) { named = true; Assert.AreEqual(2, a.Breed); Assert.AreEqual(77, a.KeeperId); Assert.AreEqual(0.85f, a.Friendship, 1e-4f); }
                         if (!a.Adult) { young = true; Assert.AreEqual(2, a.Grow, "a day nearer grown"); Assert.AreEqual(2, a.Born); }
-                        if (a.IsOx) { oxBack = true; Assert.AreEqual(OxUse.Plough, a.Use); Assert.AreEqual(31f, a.Health); Assert.AreEqual(cows, a.Pen); }
+                        if (a.IsOx) { oxBack = true; Assert.AreEqual(OxUse.Plough, a.Use); Assert.AreEqual(31f, a.Health); Assert.AreEqual(2, a.Coat, "a mesma pelagem"); Assert.AreEqual(cows, a.Pen); }
                     }
                 Assert.IsTrue(named && young && oxBack);
 

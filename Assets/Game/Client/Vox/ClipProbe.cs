@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using System.IO;
+using Unity.Mathematics;
 using UnityEngine;
 
 namespace Hearth.Client
@@ -21,6 +22,13 @@ namespace Hearth.Client
         {
             public string Owner, Path;
             public Matrix4x4 Matrix;
+            /// <summary>Um corpo de juntas macias (Rig): os voxels dele nesta pose (blocos, no referencial de
+            /// Matrix), porque não há um .vox a girar inteiro. Null: um modelo comum.</summary>
+            public Vector3[] Posed;
+            /// <summary>Do corpo consigo mesmo: faces viradas do avesso numa junta e voxels de lugares distantes
+            /// que se encontraram, e um exemplo. Zero: nada entra em nada.</summary>
+            public int Folds;
+            public string Fold;
         }
 
         public struct Hit
@@ -39,6 +47,78 @@ namespace Hearth.Client
         {
             if (!Recording || path == null) return;
             Frame.Add(new Instance { Owner = Owner, Path = path, Matrix = matrix });
+        }
+
+        /// <summary>Um corpo de juntas macias, na pose em que foi desenhado.</summary>
+        internal static void NoteBody(string path, Matrix4x4 matrix, RigBody body, Bone[] bones, float floor)
+        {
+            var at = new Dictionary<int3, (float3 sum, int n)>();
+            int folds = 0;
+            string example = null;
+            for (int f = 0; f < body.Faces; f++)
+            {
+                int v = f * 4;
+                float3 out0 = RigBody.Normal(body.Direction[f]);
+                float3 middle = (body.Corners[v] + body.Corners[v + 2]) * 0.5f - out0 * 0.5f, posed = 0f, normal = 0f;
+                for (int k = 0; k < 4; k++)
+                {
+                    RigBody.Weights4 w = body.Weights[v + k];
+                    void Add(byte bone, byte weight)
+                    {
+                        if (weight == 0) return;
+                        posed += bones[bone].At(middle) * (weight / 1020f);
+                        normal += math.mul(bones[bone].R, out0) * (weight / 1020f);
+                    }
+                    Add(w.B0, w.W0); Add(w.B1, w.W1); Add(w.B2, w.W2); Add(w.B3, w.W3);
+                }
+                float3 a = body.Pose(v, bones), b = body.Pose(v + 1, bones), c = body.Pose(v + 2, bones), d = body.Pose(v + 3, bones);
+                float3 face = math.cross(c - a, d - b);
+                if ((body.Direction[f] & 1) == 1) face = -face;
+                var cell = (int3)math.round(middle);
+                if (math.dot(math.normalizesafe(face), math.normalizesafe(normal)) < 0.02f) { folds++; example ??= $"a face {cell} do avesso"; }
+                posed.y = math.max(posed.y, floor + 0.5f);
+                at.TryGetValue(cell, out var sum);
+                at[cell] = (sum.sum + posed, sum.n + 1);
+            }
+            // Voxels de lugares distantes do corpo no mesmo lugar (os vizinhos de uma junta só se apertam).
+            var points = new Vector3[at.Count];
+            var grid = new Dictionary<int3, List<(int3 cell, float3 p)>>();
+            int i = 0;
+            foreach (var pair in at)
+            {
+                float3 p = pair.Value.sum / pair.Value.n;
+                points[i++] = p * VoxMesher.VoxelSize;
+                var key = (int3)math.floor(p);
+                if (p.y > floor + 1f)
+                    for (int k = 0; k < 27; k++)
+                        if (grid.TryGetValue(key + new int3(k % 3 - 1, k / 3 % 3 - 1, k / 9 - 1), out var near))
+                            foreach (var (cell, q) in near)
+                                if (math.cmax(math.abs(cell - pair.Key)) > 4 && math.cmax(math.abs(q - p)) < 0.5f) { folds++; example ??= $"{cell} em {pair.Key}"; }
+                if (!grid.TryGetValue(key, out var here)) grid[key] = here = new List<(int3, float3)>();
+                here.Add((pair.Key, p));
+            }
+            Frame.Add(new Instance { Owner = Owner, Path = path, Matrix = matrix, Posed = points, Folds = folds, Fold = example });
+        }
+
+        /// <summary>As asas do dragão (uma malha, sem voxels): quatro pontos de cada face (o verso da membrana é o mesmo lugar), menos os das juntas,
+        /// que entram na pele do corpo de propósito.</summary>
+        internal static void NoteWings(string path, Matrix4x4 matrix, in WingPose wing, Bone chest, float floor)
+        {
+            var corners = new float3[DragonWings.Faces * 4];
+            DragonWings.Build(wing, corners);
+            var points = new List<Vector3>(DragonWings.Faces * 4);
+            for (int v = 0; v < corners.Length; v += 4)
+            for (int k = 0; k < 4; k++)
+            {
+                if (DragonWings.IsBack(v / 4)) break;
+                float a = (k & 1) * 0.5f + 0.25f, b = (k >> 1) * 0.5f + 0.25f;
+                float3 p = math.lerp(math.lerp(corners[v], corners[v + 1], a), math.lerp(corners[v + 3], corners[v + 2], a), b);
+                if (DragonWings.AtJoint(p)) continue;
+                p = chest.At(p);
+                p.y = math.max(p.y, floor + 0.5f);
+                points.Add(p * VoxMesher.VoxelSize);
+            }
+            Frame.Add(new Instance { Owner = Owner, Path = path, Matrix = matrix, Posed = points.ToArray() });
         }
 
         class Model
@@ -70,6 +150,22 @@ namespace Hearth.Client
             }
             m.Bounds = new Bounds((min + max) * 0.5f, max - min + Vector3.one * VoxMesher.VoxelSize);
             s_models[path] = m;
+            return m;
+        }
+
+        static Model Load(in Instance inst)
+        {
+            if (inst.Posed == null) return Load(inst.Path);
+            var m = new Model { Cells = new HashSet<Vector3Int>(), Centres = inst.Posed };
+            Vector3 min = Vector3.positiveInfinity, max = Vector3.negativeInfinity;
+            foreach (Vector3 p in inst.Posed)
+            {
+                Vector3 v = p / VoxMesher.VoxelSize;
+                m.Cells.Add(new Vector3Int(Mathf.RoundToInt(v.x), Mathf.RoundToInt(v.y), Mathf.RoundToInt(v.z)));
+                min = Vector3.Min(min, p);
+                max = Vector3.Max(max, p);
+            }
+            m.Bounds = new Bounds((min + max) * 0.5f, max - min + Vector3.one * VoxMesher.VoxelSize);
             return m;
         }
 
@@ -112,7 +208,7 @@ namespace Hearth.Client
         public static int Outside(Instance inst, System.Func<Vector3Int, bool> allowed, out Vector3Int where)
         {
             where = default;
-            Model m = Load(inst.Path);
+            Model m = Load(inst);
             if (m == null) return 0;
             int count = 0;
             foreach (Vector3 p in m.Centres)
@@ -146,7 +242,7 @@ namespace Hearth.Client
             var bounds = new Bounds[frame.Count];
             for (int i = 0; i < frame.Count; i++)
             {
-                models[i] = Load(frame[i].Path);
+                models[i] = Load(frame[i]);
                 if (models[i] != null) bounds[i] = WorldBounds(models[i], frame[i].Matrix);
             }
             for (int i = 0; i < frame.Count; i++)

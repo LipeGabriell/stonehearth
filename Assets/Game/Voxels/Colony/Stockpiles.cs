@@ -66,8 +66,8 @@ namespace Hearth.Village
             else if (!MechanicsSystem.IsBuilt(em, part))
             {
                 var b = em.GetComponentData<ObjectBuild>(part);
-                Drop(em, b.Cost1, b.Have1, p.Anchor);
-                Drop(em, b.Cost2, b.Have2, p.Anchor);
+                Drop(em, b.Cost1, b.Have1, p.Anchor, FlowCause.Moved);
+                Drop(em, b.Cost2, b.Have2, p.Anchor, FlowCause.Moved);
             }
             MechanicsApi.Remove(em, part);
             return null;
@@ -231,8 +231,9 @@ namespace Hearth.Village
             return e;
         }
 
-        /// <summary>Drop items on the ground (merging with a pile of the same item in that voxel).</summary>
-        public static Entity Drop(EntityManager em, Item item, int count, int3 cell)
+        /// <summary>Drop items on the ground (merging with a pile of the same item in that voxel, which
+        /// keeps waiting since it was first left). from: H3-5 B, de onde veio.</summary>
+        public static Entity Drop(EntityManager em, Item item, int count, int3 cell, FlowCause from = FlowCause.None)
         {
             if (count <= 0) return Entity.Null;
             using (var query = em.CreateEntityQuery(typeof(GroundItem)))
@@ -242,14 +243,21 @@ namespace Hearth.Village
                 {
                     GroundItem g = em.GetComponentData<GroundItem>(e);
                     if (g.Item != item || !g.Cell.Equals(cell) || g.ReservedBy != Entity.Null) continue;
+                    if (count > g.Count) g.From = from;
                     g.Count += count;
                     em.SetComponentData(e, g);
                     return e;
                 }
             }
             Entity pile = em.CreateEntity(typeof(GroundItem));
-            em.SetComponentData(pile, new GroundItem { Item = item, Count = count, Cell = cell });
+            em.SetComponentData(pile, new GroundItem { Item = item, Count = count, Cell = cell, From = from, WaitingSince = Clock(em) });
             return pile;
+        }
+
+        static double Clock(EntityManager em)
+        {
+            using var q = em.CreateEntityQuery(ComponentType.ReadOnly<WorldTime>());
+            return q.CalculateEntityCount() == 1 ? q.GetSingleton<WorldTime>().Seconds : 0;
         }
     }
 
@@ -340,7 +348,7 @@ namespace Hearth.Village
                     if (sp.Container == Entity.Null) continue;
                     if (em.Exists(sp.Container) && em.HasComponent<MechanicalPart>(sp.Container)) { linked.Add(sp.Container); continue; }
                     foreach (StockpileSlot slot in em.GetBuffer<StockpileSlot>(pile))
-                        if (slot.Count > 0) StockpileOps.Drop(em, slot.Item, slot.Count, sp.Min);
+                        if (slot.Count > 0) StockpileOps.Drop(em, slot.Item, slot.Count, sp.Min, FlowCause.Moved);
                     em.DestroyEntity(pile);
                 }
             }
@@ -441,7 +449,12 @@ namespace Hearth.Village
                     }
             }
             for (int p = 0; p < places; p++)
-                if (_counted[p]) em.SetComponentData(p == 0 ? colony : _map.Outpost(p - 1), _counts[p]);
+            {
+                if (!_counted[p]) continue;
+                Entity place = p == 0 ? colony : _map.Outpost(p - 1);
+                em.SetComponentData(place, _counts[p]);
+                StockFlows.Reconcile(em, place, _counts[p], time); // H3-5 B: o que ninguém anotou
+            }
 
             foreach (GroundItem g in ground)
             {
