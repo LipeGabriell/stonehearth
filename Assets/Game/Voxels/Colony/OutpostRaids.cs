@@ -68,6 +68,8 @@ namespace Hearth.Village
     /// <summary>O posto diante dos orcs (H2-4), na entidade do posto.</summary>
     public struct PostThreat : IComponentData
     {
+        /// <summary>O acampamento que o descobriu, ou o que o tomou.</summary>
+        public int CampId;
         /// <summary>Uma patrulha ou o batedor o viu e voltou ao acampamento.</summary>
         public bool Discovered;
         /// <summary>Quando foi tomado (0: não está).</summary>
@@ -87,6 +89,8 @@ namespace Hearth.Village
     /// último orc voltar. Um bando por vez no mundo (OrcCamp.Band).</summary>
     public struct PostBand : IComponentData
     {
+        /// <summary>O acampamento que o mandou.</summary>
+        public int CampId;
         /// <summary>O marco do posto alvo.</summary>
         public int3 Site;
         /// <summary>Orcs de pé quando o bando chegou (para "perdeu metade").</summary>
@@ -94,7 +98,7 @@ namespace Hearth.Village
         public bool Arrived, Leaving;
     }
 
-    /// <summary>Por onde anda o batedor (H2-4), na colônia: a vila já vista, e se o próximo vai a um posto.</summary>
+    /// <summary>Por onde anda o batedor (H2-4), no acampamento dele: a vila já vista, e se o próximo vai a um posto.</summary>
     public struct PostScouting : IComponentData
     {
         public bool VillageSeen, PostNext;
@@ -152,28 +156,43 @@ namespace Hearth.Village
         }
 
         /// <summary>Está ao alcance do acampamento (CampRules.PostReach)?</summary>
-        public static bool InReach(in OrcCamp camp, int3 site) => math.distance((float2)site.xz, (float2)camp.Location) <= CampRules.PostReach;
+        public static bool InReach(in OrcCamp camp, int3 site) => CampRules.Near(camp, site.xz) <= CampRules.PostReach;
 
-        public static bool InReach(EntityManager em, Entity post) =>
-            OrcCamps.Has(em, out _, out OrcCamp camp) && InReach(camp, em.GetComponentData<Outpost>(post).Site);
+        /// <summary>Ao alcance de um acampamento (0: de qualquer um)?</summary>
+        public static bool InReach(EntityManager em, Entity post, int campId = 0)
+        {
+            int3 site = em.GetComponentData<Outpost>(post).Site;
+            foreach (Entity e in OrcCamps.All(em))
+            {
+                OrcCamp camp = em.GetComponentData<OrcCamp>(e);
+                if ((campId == 0 || camp.CampId == campId) && InReach(camp, site)) return true;
+            }
+            return false;
+        }
 
-        public static bool Discovered(EntityManager em, Entity post) => Threat(em, post).Discovered;
+        /// <summary>Descoberto por um acampamento (0: por qualquer um)?</summary>
+        public static bool Discovered(EntityManager em, Entity post, int campId = 0)
+        {
+            PostThreat t = Threat(em, post);
+            return t.Discovered && (campId == 0 || OrcCamps.Same(em, t.CampId, campId));
+        }
 
         /// <summary>Os orcs descobrem um posto (fundado e ao alcance): conta no alerta daí em diante.</summary>
-        public static void Discover(EntityManager em, Entity post)
+        public static void Discover(EntityManager em, Entity post, int campId = 0)
         {
             if (post == Entity.Null || !em.Exists(post)) return;
             Outpost p = em.GetComponentData<Outpost>(post);
-            if (p.Phase != OutpostPhase.Founded || !InReach(em, post)) return;
+            if (p.Phase != OutpostPhase.Founded || !InReach(em, post, OrcCamps.IdOf(em, campId))) return;
             PostThreat t = Threat(em, post);
-            if (t.Discovered) return;
+            if (t.Discovered && OrcCamps.Stands(em, t.CampId)) return; // já é de um acampamento de pé
             t.Discovered = true;
+            t.CampId = OrcCamps.IdOf(em, campId);
             SetThreat(em, post, t);
             ColonyLog.Post(em, $"Os orcs descobriram {Outposts.Name(em, post)}.", MessageKind.Danger, p.Site);
         }
 
         /// <summary>A patrulha voltou tendo olhado esta célula: se é o marco de um posto, ele foi descoberto.</summary>
-        public static void DiscoverAt(EntityManager em, int3 cell) => Discover(em, PostAt(em, cell));
+        public static void DiscoverAt(EntityManager em, int3 cell, int campId = 0) => Discover(em, PostAt(em, cell), campId);
 
         /// <summary>Pilhas no estoque do posto (cada uma até OutpostRules.StackSize de um item).</summary>
         public static int Stacks(EntityManager em, Entity post)
@@ -195,7 +214,7 @@ namespace Hearth.Village
             foreach (Entity e in Outposts.All(em))
             {
                 Outpost p = em.GetComponentData<Outpost>(e);
-                if (p.Phase != OutpostPhase.Founded || !InReach(camp, p.Site) || !Discovered(em, e)) continue;
+                if (p.Phase != OutpostPhase.Founded || !InReach(camp, p.Site) || !Discovered(em, e, camp.CampId)) continue;
                 int stacks = Stacks(em, e);
                 if (stacks <= most) continue;
                 most = stacks;
@@ -296,6 +315,7 @@ namespace Hearth.Village
             Settlements.SetTaken(em, p.Place, true);
             PostThreat t = Threat(em, post);
             t.TakenAt = now;
+            t.CampId = orcsHere.Count > 0 ? OrcCamps.IdOf(em, em.GetComponentData<Raider>(orcsHere[0]).CampId) : t.CampId;
             t.FedDay = (int)math.floor(now / WorldTime.DayLength);
             t.EmptySince = 0;
             t.WarnedEmptying = false;
@@ -311,7 +331,7 @@ namespace Hearth.Village
             foreach (Entity v in people)
             {
                 if (em.HasComponent<Captive>(v)) { Settlements.SetHome(em, v, village); continue; }
-                if (em.HasComponent<KnockedOut>(v)) { ToTheCage(em, v, now); Settlements.SetHome(em, v, village); continue; }
+                if (em.HasComponent<KnockedOut>(v)) { ToTheCage(em, v, now, t.CampId); Settlements.SetHome(em, v, village); continue; }
                 Thoughts.Add(em, v, ThoughtKind.LostPost, now);
                 if (!em.HasComponent<OnJourney>(v)) Outposts.GoHome(em, post, v, out _);
                 // A casa volta a ser a vila já (o posto não é mais de ninguém), mesmo sem caminho agora.
@@ -353,19 +373,18 @@ namespace Hearth.Village
         }
 
         /// <summary>Um aldeão caído (ou que ficou para trás) vai para a jaula do acampamento, com o prazo de sempre.</summary>
-        public static void ToTheCage(EntityManager em, Entity v, double now)
+        public static void ToTheCage(EntityManager em, Entity v, double now, int campId = 0)
         {
             if (em.HasComponent<PostRelief>(v)) em.RemoveComponent<PostRelief>(v);
             if (em.HasComponent<KnockedOut>(v)) em.RemoveComponent<KnockedOut>(v);
             if (em.HasComponent<Captive>(v)) return;
             em.SetComponentData(v, new PathState());
-            em.AddComponentData(v, new Captive { AtCamp = true, KillAt = now + Combat.CaptiveDays * WorldTime.DayLength });
+            int hours = OrcCamps.Hold(em, v, now, campId);
             VillagerBody b = em.GetComponentData<VillagerBody>(v);
-            b.Position = VillagerBody.Centre(OrcCamps.CageCell(em));
+            b.Position = VillagerBody.Centre(OrcCamps.CageCell(em, campId));
             b.Sleeping = false;
             em.SetComponentData(v, b);
             Lives.OnTaken(em, v);
-            int hours = (int)math.round(Combat.CaptiveDays * 24f);
             ColonyLog.Post(em, $"{em.GetComponentData<Villager>(v).Name} caiu no posto e foi parar na jaula! Pague o resgate ({Combat.RansomCoins} moedas) ou mande os lutadores em até {hours} horas.", MessageKind.Danger, null, v);
         }
 
@@ -381,7 +400,7 @@ namespace Hearth.Village
             if (p.Phase != OutpostPhase.Taken) return;
             PostThreat t = Threat(em, post);
             string name = Outposts.Name(em, post);
-            if (!Defense.CampStands(em))
+            if (!Defense.CampStands(em, t.CampId))
             {
                 // Sem acampamento, a guarnição foge (Scatter já a mandou embora) e o posto vira ruína.
                 foreach (Entity orc in Garrison(em, p.Site))
@@ -403,10 +422,10 @@ namespace Hearth.Village
                 t.FedDay++;
                 if (Garrison(em, p.Site).Count == 0) continue;
                 int ate = TakeFood(em, p.Place, CampRules.GarrisonFoodPerDay);
-                if (ate > 0 && OrcCamps.Has(em, out Entity colony, out OrcCamp camp))
+                if (ate > 0 && OrcCamps.Of(em, t.CampId, out Entity home, out OrcCamp camp))
                 {
                     OrcCamps.AddSupply(ref camp, CampRules.SupplyPerTakenDay);
-                    em.SetComponentData(colony, camp);
+                    em.SetComponentData(home, camp);
                 }
             }
             double end = t.TakenAt + CampRules.GarrisonDays * WorldTime.DayLength;
@@ -755,8 +774,8 @@ namespace Hearth.Village
         {
             public bool band, bandArrived, bandLeaving;
             public GameSave.V3 bandSite;
+            public int bandCamp;
             public int bandStart;
-            public bool scouting, villageSeen, postNext;
             public List<Post> posts = new List<Post>();
             public List<Orc> orcs = new List<Orc>();
             public List<Help> relief = new List<Help>();
@@ -765,6 +784,7 @@ namespace Hearth.Village
             public sealed class Post
             {
                 public GameSave.V3 site;
+                public int camp;
                 public bool discovered, warnedEmptying, toldAttack, toldComing;
                 public double takenAt, emptySince, vacantSince, quietSince;
                 public int fedDay;
@@ -798,16 +818,10 @@ namespace Hearth.Village
             {
                 dto.band = true;
                 dto.bandSite = new GameSave.V3(b.Site);
+                dto.bandCamp = b.CampId;
                 dto.bandStart = b.Start;
                 dto.bandArrived = b.Arrived;
                 dto.bandLeaving = b.Leaving;
-            }
-            if (em.HasComponent<PostScouting>(colony))
-            {
-                PostScouting s = em.GetComponentData<PostScouting>(colony);
-                dto.scouting = true;
-                dto.villageSeen = s.VillageSeen;
-                dto.postNext = s.PostNext;
             }
             foreach (Entity e in Outposts.All(em))
             {
@@ -815,7 +829,7 @@ namespace Hearth.Village
                 PostThreat t = em.GetComponentData<PostThreat>(e);
                 dto.posts.Add(new PostRaidSave.Post
                 {
-                    site = new GameSave.V3(em.GetComponentData<Outpost>(e).Site), discovered = t.Discovered, warnedEmptying = t.WarnedEmptying,
+                    camp = t.CampId, site = new GameSave.V3(em.GetComponentData<Outpost>(e).Site), discovered = t.Discovered, warnedEmptying = t.WarnedEmptying,
                     toldAttack = t.ToldAttack, toldComing = t.ToldComing, takenAt = t.TakenAt, emptySince = t.EmptySince,
                     vacantSince = t.VacantSince, quietSince = t.QuietSince, fedDay = t.FedDay,
                 });
@@ -850,15 +864,9 @@ namespace Hearth.Village
             Entity colony = Colony.Ensure(em);
             if (dto.band)
             {
-                var b = new PostBand { Site = dto.bandSite.I, Start = dto.bandStart, Arrived = dto.bandArrived, Leaving = dto.bandLeaving };
+                var b = new PostBand { CampId = dto.bandCamp, Site = dto.bandSite.I, Start = dto.bandStart, Arrived = dto.bandArrived, Leaving = dto.bandLeaving };
                 if (em.HasComponent<PostBand>(colony)) em.SetComponentData(colony, b);
                 else em.AddComponentData(colony, b);
-            }
-            if (dto.scouting)
-            {
-                var s = new PostScouting { VillageSeen = dto.villageSeen, PostNext = dto.postNext };
-                if (em.HasComponent<PostScouting>(colony)) em.SetComponentData(colony, s);
-                else em.AddComponentData(colony, s);
             }
             if (dto.posts != null)
                 foreach (PostRaidSave.Post saved in dto.posts)
@@ -868,7 +876,7 @@ namespace Hearth.Village
                         if (!em.GetComponentData<Outpost>(e).Site.Equals(saved.site.I)) continue;
                         SetThreat(em, e, new PostThreat
                         {
-                            Discovered = saved.discovered, WarnedEmptying = saved.warnedEmptying, ToldAttack = saved.toldAttack, ToldComing = saved.toldComing,
+                            CampId = saved.camp, Discovered = saved.discovered, WarnedEmptying = saved.warnedEmptying, ToldAttack = saved.toldAttack, ToldComing = saved.toldComing,
                             TakenAt = saved.takenAt, EmptySince = saved.emptySince, VacantSince = saved.vacantSince, QuietSince = saved.quietSince, FedDay = saved.fedDay,
                         });
                         break;

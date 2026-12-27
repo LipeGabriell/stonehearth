@@ -148,7 +148,9 @@ namespace Hearth.Voxels.Tests
                     VillagerBody b = em.GetComponentData<VillagerBody>(p.v);
                     b.Position = p.at; b.Heading = p.heading; b.Working = p.working; b.Sleeping = false;
                     em.SetComponentData(p.v, b);
-                    em.SetComponentData(p.v, new VillagerTask { Kind = TaskKind.Wander, Timer = 9999f });
+                    em.SetComponentData(p.v, em.GetComponentData<Villager>(p.v).Name.ToString() == "Poco"
+                        ? new VillagerTask { Kind = TaskKind.WaterField, Step = 1, Block = 1, Extra = faced, Timer = 9999f } // a tarefa do jogo: de pé ao poço
+                        : new VillagerTask { Kind = TaskKind.Wander, Timer = 9999f });
                 }
             }
 

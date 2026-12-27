@@ -42,7 +42,7 @@ namespace Hearth.Voxels.Tests
             camp.ChiefAlive = chief;
             camp.Alert = 0f;
             camp.Supply = supply;
-            _em.AddComponentData(colony, camp);
+            OrcCamps.Put(_em, camp);
             LayStructure(CampStructureKind.Totem, CampTotem);
             LayStructure(CampStructureKind.Fire, new int3(40, Floor, 27));
             LayStructure(CampStructureKind.Depot, CampDepot);
@@ -55,7 +55,7 @@ namespace Hearth.Voxels.Tests
         void LayStructure(CampStructureKind kind, int3 cell)
         {
             Entity e = _em.CreateEntity(typeof(CampStructure));
-            _em.SetComponentData(e, new CampStructure { Kind = kind, Cell = cell, Health = CampRules.StructureHealth });
+            _em.SetComponentData(e, new CampStructure { CampId = OrcCamps.FrontCamp(_em).CampId, Kind = kind, Cell = cell, Health = CampRules.StructureHealth });
         }
 
         int Count(System.Type type)
@@ -115,7 +115,7 @@ namespace Hearth.Voxels.Tests
             Assert.IsTrue(_em.Exists(captive) && !_em.HasComponent<Captive>(captive) && !_em.HasComponent<Assaulting>(captive));
             Assert.IsFalse(_em.HasComponent<OnJourney>(captive), "home");
             Assert.Less(math.distance(_em.GetComponentData<VillagerBody>(captive).Position.xz, VillagerBody.Centre(AssaultBanner).xz), 10f, "walked to the village");
-            Assert.Less(_em.GetComponentData<OrcCamp>(Colony.Ensure(_em)).Warriors, 2, "the camp lost warriors in the fight");
+            Assert.Less(OrcCamps.FrontCamp(_em).Warriors, 2, "the camp lost warriors in the fight");
         }
 
         /// <summary>Acceptance 2 and 5: no totem down with the chief alive at the camp; with it dead the
@@ -127,9 +127,9 @@ namespace Hearth.Voxels.Tests
             // The banner in the middle of the little world, so a new place 40 blocks away exists.
             AssaultWorld(warriors: 0, chief: false, banner: new int2(32, 32));
             Entity colony = Colony.Ensure(_em);
-            OrcCamp camp = _em.GetComponentData<OrcCamp>(colony);
+            OrcCamp camp = OrcCamps.FrontCamp(_em);
             camp.Location = new int2(53, 32); // where it was put down: on the circle the camps are drawn on
-            _em.SetComponentData(colony, camp);
+            OrcCamps.SetFront(_em, camp);
             Entity chief = _assaultRaids.Spawn(new int3(32, Floor, 28), RaiderKind.Chief);
             _em.AddComponentData(chief, new AtCamp { Spot = new int3(32, Floor, 28) });
             Entity guard = Fighter(CampTotem + new int3(1, 0, 0));
@@ -147,7 +147,7 @@ namespace Hearth.Voxels.Tests
             Assert.IsFalse(Defense.CampStands(_em), "the totem is down: the camp is destroyed");
             Assert.AreEqual(0, Count(typeof(CampStructure)));
             Assert.AreEqual(4, Count(typeof(CampRuin)), "its structures stay as ruins");
-            camp = _em.GetComponentData<OrcCamp>(colony);
+            camp = OrcCamps.FrontCamp(_em);
             Assert.GreaterOrEqual(camp.ReturnAt, before + CampRules.ReturnMinDays * WorldTime.DayLength - 1.0);
             Assert.LessOrEqual(camp.ReturnAt, before + CampRules.ReturnMaxDays * WorldTime.DayLength + 1.0);
 
@@ -156,7 +156,7 @@ namespace Hearth.Voxels.Tests
             time.Seconds = camp.ReturnAt - 60.0;
             _em.SetComponentData(colony, time);
             for (int i = 0; i < 8; i++) _assaultRaids.Update();
-            Assert.IsTrue(_em.GetComponentData<OrcCamp>(colony).Cleared);
+            Assert.IsTrue(OrcCamps.FrontCamp(_em).Cleared);
             Assert.IsFalse(OrcPatrols.Out(_em));
             Assert.IsFalse(_em.HasComponent<RaidWarning>(colony));
             Assert.AreEqual(0, Count(typeof(AtCamp)));
@@ -164,7 +164,7 @@ namespace Hearth.Voxels.Tests
             time.Seconds = camp.ReturnAt + 1.0;
             _em.SetComponentData(colony, time);
             _assaultRaids.Update();
-            OrcCamp fresh = _em.GetComponentData<OrcCamp>(colony);
+            OrcCamp fresh = OrcCamps.FrontCamp(_em);
             Assert.IsFalse(fresh.Cleared, "another band settled");
             Assert.GreaterOrEqual(math.distance((float2)fresh.Location, new float2(53, 32)), CampRules.NewCampFarFromOld);
             Assert.AreEqual(CampRules.NewBandWarriors, fresh.Warriors);
@@ -186,7 +186,7 @@ namespace Hearth.Voxels.Tests
             _em.AddComponentData(colony, new CampAssault { Objective = CampObjective.BurnDepot, Phase = AssaultPhase.Fighting });
             for (int i = 0; i < (int)(CampRules.BurnSeconds / Dt) + 8 && !StructureOf(CampStructureKind.Depot).Burnt; i++) _assault.Update();
             Assert.IsTrue(StructureOf(CampStructureKind.Depot).Burnt);
-            Assert.AreEqual(30f, _em.GetComponentData<OrcCamp>(colony).Supply, 1e-3f);
+            Assert.AreEqual(30f, OrcCamps.FrontCamp(_em).Supply, 1e-3f);
             Assert.AreEqual(0, OrcCamps.LootOf(_em, Item.Bread), "what was stolen burnt with it");
             Assert.AreEqual(0, Pieces.Count(_em, Pieces.Orcs(_em), Item.Bread), "e a peça com ele");
             Assert.AreEqual("o depósito já queimou", CampAssaults.Unworkable(_em, CampObjective.BurnDepot));
@@ -206,7 +206,7 @@ namespace Hearth.Voxels.Tests
             for (int i = 0; i < 6000 && (CampAssaults.Out(_em) || InStock(Item.Log) < logs + 5); i++) AssaultStep(guards);
             Assert.IsFalse(CampAssaults.Out(_em));
             Assert.AreEqual(0, OrcCamps.LootOf(_em, Item.Log), "taken from the depot");
-            Assert.AreEqual(50f, _em.GetComponentData<OrcCamp>(colony).Supply, 1e-3f, "ten supply for the pile");
+            Assert.AreEqual(50f, OrcCamps.FrontCamp(_em).Supply, 1e-3f, "ten supply for the pile");
             Assert.AreEqual(logs + 5, InStock(Item.Log), "and into the village's stock");
             Assert.AreEqual(1, Pieces.Count(_em, colony, Item.Log), "a peça voltou com o saque");
             Assert.AreEqual(904, Pieces.Of(_em, colony)[0].MakerId);
@@ -279,7 +279,7 @@ namespace Hearth.Voxels.Tests
             using (var q = _em.CreateEntityQuery(typeof(CampStructure)))
             using (var all = q.ToComponentDataArray<CampStructure>(Allocator.Temp))
                 foreach (CampStructure s in all) work[s.Kind] = s.Work;
-            OrcCamp camp = _em.GetComponentData<OrcCamp>(colony);
+            OrcCamp camp = OrcCamps.FrontCamp(_em);
 
             using var restored = new TravelWorld("CampAssault.Restored", road: false);
             EntityManager em = restored.Em;
@@ -303,7 +303,7 @@ namespace Hearth.Voxels.Tests
                 Assert.AreEqual(work.Count, all.Length, state + ": the structures");
                 foreach (CampStructure s in all) Assert.AreEqual(work[s.Kind], s.Work, 1e-4f, state + ": the work on " + s.Kind);
             }
-            OrcCamp after = em.GetComponentData<OrcCamp>(home);
+            OrcCamp after = OrcCamps.FrontCamp(em);
             Assert.AreEqual(camp.Cleared, after.Cleared, state);
             Assert.AreEqual(camp.ReturnAt, after.ReturnAt, 1e-6, state + ": when the next band comes");
         }

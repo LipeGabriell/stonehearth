@@ -17,13 +17,13 @@ namespace Hearth.Village
     [Serializable]
     public class WorldEventSave
     {
-        [Serializable] public class CraterSave { public int x, z, ore, oreStart, bottom, taken, shower; public float radius; public double fallAt, orcsAt, townAt; public bool fallen, carved, lake, shard, shardLying, orcsDone, townDone, orcsHere, contest; public string town; }
+        [Serializable] public class CraterSave { public int x, z, ore, oreStart, bottom, taken, shower; public float radius; public double fallAt, orcsAt, townAt; public bool fallen, carved, lake, shard, shardLying, orcsDone, townDone, orcsHere, contest; public string town; public int camp; }
         [Serializable] public class OreSave { public int crater; public GameSave.V3 cell; }
         [Serializable] public class FlowSave { public int x, z, vent; public float along; public bool reached, applied; }
         [Serializable] public class VeinSave { public int x, z, block; public bool applied; }
         [Serializable] public class RegionSave { public int x, z, rabbits, deer; }
-        [Serializable] public class OrcSave { public int raider, kind, index, clan; public double quiet; public bool clanRaider; }
-        [Serializable] public class TownRaidSave { public string town; public double next; }
+        [Serializable] public class OrcSave { public int raider, kind, index, clan; public double quiet; }
+        [Serializable] public class TownRaidSave { public int camp; public string town; public double next; }
 
         // O relógio e o evento em curso.
         public bool started, skyIron, unknown, forced;
@@ -67,11 +67,10 @@ namespace Hearth.Village
         public float mDays, mSpeed, mLength;
         public double mDepartAt, mQuiet, mHeldSince;
         public List<GameSave.V3> route = new List<GameSave.V3>();
-        public bool camp, campCleared, campBandPending, campBandOut;
-        public int campClan, campX, campZ, campWarriors, campLastDay;
-        public GameSave.V3 campCenter;
-        public float campSupply, campAlert, campTotemWork;
-        public double campGrowAt, campFounded, campTotemAt;
+        public string mWho;
+        public GameSave.V3 mPost, mLastPost;
+        public double mPostSince;
+        /// <summary>Quando cada acampamento longe ataca cada vila (o acampamento em si: OrcCampSave).</summary>
         public List<TownRaidSave> campRaids = new List<TownRaidSave>();
         public List<string> pacts = new List<string>();
         public List<OrcSave> orcs = new List<OrcSave>();
@@ -103,7 +102,7 @@ namespace Hearth.Village
                     {
                         x = c.Column.x, z = c.Column.y, shower = c.Shower, radius = c.Radius, fallAt = c.FallAt, fallen = c.Fallen, carved = c.Carved, lake = c.Lake,
                         ore = c.Ore, oreStart = c.OreStart, shard = c.Shard, shardLying = c.ShardLying, bottom = c.Bottom, orcsAt = c.OrcsAt, townAt = c.TownAt,
-                        town = NameOf(em, c.Town), orcsDone = c.OrcsDone, townDone = c.TownDone, orcsHere = c.OrcsHere, contest = c.Contest, taken = (int)c.Taken,
+                        town = NameOf(em, c.Town), camp = c.CampId, orcsDone = c.OrcsDone, townDone = c.TownDone, orcsHere = c.OrcsHere, contest = c.Contest, taken = (int)c.Taken,
                     });
             if (em.HasBuffer<MeteorOre>(colony))
                 foreach (MeteorOre o in em.GetBuffer<MeteorOre>(colony)) save.ores.Add(new OreSave { crater = o.Crater, cell = new GameSave.V3(o.Cell) });
@@ -152,20 +151,14 @@ namespace Hearth.Village
                 save.mDepartAt = m.DepartAt; save.mDeparted = m.Departed; save.mArrived = m.Arrived; save.mDispersed = m.Dispersed; save.mNumbers = m.Numbers; save.mPlanned = m.Planned; save.mTries = m.Tries;
                 save.mSpareEdgeX = m.SpareEdge.x; save.mSpareEdgeZ = m.SpareEdge.y; save.mSpareX = m.SpareDestination.x; save.mSpareZ = m.SpareDestination.y; save.mSpareGap = m.SpareGap; save.mLastResort = m.LastResort; save.mIsolated = m.Isolated;
                 save.mQuiet = m.QuietSince;
+                save.mWho = ClanRules.IdOf(m.Who); save.mPost = new GameSave.V3(m.Post); save.mLastPost = new GameSave.V3(m.LastPost); save.mPostSince = m.PostSince;
                 save.mHeld = m.Group != Entity.Null && em.Exists(m.Group) && em.HasComponent<GroupHeld>(m.Group);
                 if (save.mHeld) save.mHeldSince = em.GetComponentData<GroupHeld>(m.Group).Since;
                 foreach (ClanRoute c in Migration.Route(em)) save.route.Add(new GameSave.V3(c.Cell));
             }
-            Entity ce = Migration.ClanCampEntity(em);
-            if (ce != Entity.Null)
-            {
-                ClanCamp c = em.GetComponentData<ClanCamp>(ce);
-                save.camp = true; save.campClan = c.Clan; save.campX = c.Location.x; save.campZ = c.Location.y; save.campCenter = new GameSave.V3(c.Center);
-                save.campWarriors = c.Warriors; save.campSupply = c.Supply; save.campAlert = c.Alert; save.campGrowAt = c.GrowAt; save.campFounded = c.Founded;
-                save.campCleared = c.Cleared; save.campTotemWork = c.TotemWork; save.campTotemAt = c.TotemAt; save.campBandPending = false; save.campBandOut = c.BandOut;
-                save.campLastDay = c.LastDay;
-                if (em.HasBuffer<ClanTownRaid>(ce)) foreach (ClanTownRaid r in em.GetBuffer<ClanTownRaid>(ce)) save.campRaids.Add(new TownRaidSave { town = NameOf(em, r.Town), next = r.Next });
-            }
+            foreach (Entity ce in OrcCamps.All(em))
+                if (em.HasBuffer<CampTownRaid>(ce))
+                    foreach (CampTownRaid r in em.GetBuffer<CampTownRaid>(ce, true)) save.campRaids.Add(new TownRaidSave { camp = em.GetComponentData<OrcCamp>(ce).CampId, town = NameOf(em, r.Town), next = r.Next });
             if (em.HasBuffer<ClanPact>(colony)) foreach (ClanPact p in em.GetBuffer<ClanPact>(colony)) { string n = NameOf(em, p.Town); if (n != null) save.pacts.Add(n); }
 
             // Os orcs dos eventos (pela posição na lista de invasores do save).
@@ -178,8 +171,6 @@ namespace Hearth.Village
                     EventOrc o = em.GetComponentData<EventOrc>(e);
                     save.orcs.Add(new OrcSave { raider = i, kind = (int)o.Kind, index = o.Index, clan = o.Clan, quiet = o.QuietSince });
                 }
-                else if (em.HasComponent<ClanRaider>(e))
-                    save.orcs.Add(new OrcSave { raider = i, clanRaider = true, clan = em.GetComponentData<ClanRaider>(e).Clan });
             }
             return save;
         }
@@ -203,7 +194,7 @@ namespace Hearth.Village
                 craters.Add(new MeteorCrater
                 {
                     Column = new int2(c.x, c.z), Shower = c.shower, Radius = c.radius, FallAt = c.fallAt, Fallen = c.fallen, Carved = c.carved, Lake = c.lake, Ore = c.ore, OreStart = c.oreStart,
-                    Shard = c.shard, ShardLying = c.shardLying, Bottom = c.bottom, OrcsAt = c.orcsAt, TownAt = c.townAt, Town = TownNamed(em, c.town),
+                    Shard = c.shard, ShardLying = c.shardLying, Bottom = c.bottom, OrcsAt = c.orcsAt, TownAt = c.townAt, Town = TownNamed(em, c.town), CampId = c.camp,
                     OrcsDone = c.orcsDone, TownDone = c.townDone, OrcsHere = c.orcsHere, Contest = c.contest, Taken = (CraterTaker)c.taken,
                 });
             }
@@ -278,7 +269,7 @@ namespace Hearth.Village
                 if (group != Entity.Null && save.mHeld && !em.HasComponent<GroupHeld>(group)) em.AddComponentData(group, new GroupHeld { Since = save.mHeldSince });
                 Migration.Set(em, new MigrationState
                 {
-                    Clan = save.mClan, Edge = new int2(save.mEdgeX, save.mEdgeZ), Destination = new int2(save.mDestX, save.mDestZ), Start = save.mStart, Fallen = save.mFallen,
+                    Clan = save.mClan, Who = ClanRules.Parse(save.mWho), Post = save.mPost.I, LastPost = save.mLastPost.I, PostSince = save.mPostSince, Edge = new int2(save.mEdgeX, save.mEdgeZ), Destination = new int2(save.mDestX, save.mDestZ), Start = save.mStart, Fallen = save.mFallen,
                     Carts = save.mCarts, Days = save.mDays, Speed = save.mSpeed, Length = save.mLength, DepartAt = save.mDepartAt, Group = group,
                     Departed = save.mDeparted, Arrived = save.mArrived, Dispersed = save.mDispersed, Numbers = save.mNumbers || (save.mDeparted && !save.mArrived && !save.mDispersed && group == Entity.Null && !AnyClanOrc(save)),
                     QuietSince = save.mQuiet, Planned = save.mPlanned, Tries = save.mTries,
@@ -288,22 +279,12 @@ namespace Hearth.Village
                 route.Clear();
                 foreach (GameSave.V3 c in save.route) route.Add(new ClanRoute { Cell = c.I });
             }
-            if (save.camp)
+            foreach (TownRaidSave r in save.campRaids)
             {
-                Entity e = em.CreateEntity(typeof(ClanCamp));
-                em.SetName(e, "ClanCamp");
-                em.SetComponentData(e, new ClanCamp
-                {
-                    Clan = save.campClan, Location = new int2(save.campX, save.campZ), Center = save.campCenter.I, Warriors = save.campWarriors, Supply = save.campSupply,
-                    Alert = save.campAlert, GrowAt = save.campGrowAt, Founded = save.campFounded, Cleared = save.campCleared, TotemWork = save.campTotemWork,
-                    TotemAt = save.campTotemAt, BandOut = save.campBandOut, LastDay = save.campLastDay,
-                });
-                DynamicBuffer<ClanTownRaid> raids = em.AddBuffer<ClanTownRaid>(e);
-                foreach (TownRaidSave r in save.campRaids)
-                {
-                    Entity t = TownNamed(em, r.town);
-                    if (t != Entity.Null) raids.Add(new ClanTownRaid { Town = t, Next = r.next });
-                }
+                Entity t = TownNamed(em, r.town);
+                if (t == Entity.Null || !OrcCamps.Of(em, r.camp, out Entity ce, out _)) continue;
+                DynamicBuffer<CampTownRaid> raids = em.HasBuffer<CampTownRaid>(ce) ? em.GetBuffer<CampTownRaid>(ce) : em.AddBuffer<CampTownRaid>(ce);
+                raids.Add(new CampTownRaid { Town = t, Next = r.next });
             }
             DynamicBuffer<ClanPact> pacts = WorldEvents.Buffer<ClanPact>(em);
             pacts.Clear();
@@ -316,7 +297,6 @@ namespace Hearth.Village
             {
                 if (raiders == null || o.raider < 0 || o.raider >= raiders.Count || !em.Exists(raiders[o.raider])) continue;
                 Entity e = raiders[o.raider];
-                if (o.clanRaider) { if (!em.HasComponent<ClanRaider>(e)) em.AddComponentData(e, new ClanRaider { Clan = o.clan }); continue; }
                 var eo = new EventOrc { Kind = (EventOrcKind)o.kind, Index = o.index, Clan = o.clan, QuietSince = o.quiet };
                 if (em.HasComponent<EventOrc>(e)) em.SetComponentData(e, eo); else em.AddComponentData(e, eo);
             }
@@ -324,7 +304,7 @@ namespace Hearth.Village
 
         static bool AnyClanOrc(WorldEventSave save)
         {
-            foreach (OrcSave o in save.orcs) if (!o.clanRaider && o.kind == (int)EventOrcKind.Clan) return true;
+            foreach (OrcSave o in save.orcs) if (o.kind == (int)EventOrcKind.Clan) return true;
             return false;
         }
     }
