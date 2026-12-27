@@ -374,11 +374,18 @@ namespace Hearth.Client
                 case "escada": PerBlock(Item.Log, "degraus"); break;
                 case "estrada":
                     PerBlock(Item.Stone, "blocos");
-                    body.Add(PaperText("Anda-se mais rápido nela, e a carroça precisa dela."));
+                    body.Add(PaperText($"A carroça faz {CartRules.RoadSpeed.ToString("0.#", PtBr)} blocos por segundo nela e {CartRules.NaturalSpeed.ToString("0.#", PtBr)} no chão natural; quem anda a pé também vai mais rápido."));
                     break;
-                case "rampa": PerBlock(Item.Stone, "blocos"); break;
-                case "ponte":
-                case "passadico": PerBlock(Item.Log, "blocos"); break;
+                case "rampa":
+                    body.Add(PaperText("O aterro usa primeiro a terra do corte. No que faltar:"));
+                    PerBlock(Item.Stone, "blocos");
+                    break;
+                case "ponte": // o custo é outro que o das paredes (BridgeCost)
+                    body.Add(PaperText($"1 tora a cada {BridgeCost.DeckPerLog} blocos de tabuleiro e 1 a cada {BridgeCost.PileBlocks} de estaca, {stock.Get(Item.Log)} no estoque"));
+                    break;
+                case "passadico":
+                    body.Add(PaperText($"1 tora e 1 resina a cada {BridgeCost.BoardwalkPerUnit} blocos, {stock.Get(Item.Log)} e {stock.Get(Item.Resin)} no estoque"));
+                    break;
                 case "porta":
                     body.Add(PaperTitle("Batente"));
                     body.Add(PaperChoices("batente", new[] { "Simples", "Talhada", "Pedra", "Trabalhada" }, tools.DoorStyle, i => tools.DoorStyle = (byte)i));
