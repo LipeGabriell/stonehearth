@@ -57,6 +57,8 @@ Muda H4-5 e H4-6: hoje o Druida e o Mago têm todos os poderes desde o rito, e s
 
 **Acalmar o dragão** pede Mestre e ter visto o Rubro no ninho uma vez. **Coração da forja** não muda a qualidade da peça, só o tempo e o combustível. **Queimadura e fogo** seguem a regra de hoje: madeira queima, pedra e metal não.
 
+**Voo da fênix, em aberto:** a prévia do chat de arte difere da tabela em duas coisas. A fênix tem 10 blocos de envergadura, voa uns 18 em linha e queima uma faixa de 8 × 2, que dá para esticar até 24 sem mudar a coreografia. E ela cura onde se desfaz, depois do rasante, em aliados fora da faixa. O Felipe decide ao ver o vídeo. Recomendação: curar onde ela se desfaz, em um círculo de raio 4 que o jogador escolhe, porque quem precisa de cura raramente está na linha dos inimigos. Tempos da prévia: 2,1 s até ela nascer, 4,3 s até o mergulho, impacto aos 5,0 s.
+
 A Lança de hoje (8 de Brasa, 6 de dano, um alvo) vira a Bola de fogo do nível 1. O uso automático de hoje passa para ela.
 
 ## 4. Na luta

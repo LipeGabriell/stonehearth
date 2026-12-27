@@ -1,6 +1,6 @@
 # Para quando você voltar
 
-Tudo aqui espera você ou o chat de arte. Nada disto para o resto do trabalho: onde faltava resposta, o jogo segue com o valor da coluna "Enquanto isso". Atualizado em 27/12/2026, 2h30.
+Tudo aqui espera você ou o chat de arte. Nada disto para o resto do trabalho: onde faltava resposta, o jogo segue com o valor da coluna "Enquanto isso". Atualizado em 27/12/2026, 2h58.
 
 ## 1. Decisões rápidas
 
@@ -8,7 +8,8 @@ Tudo aqui espera você ou o chat de arte. Nada disto para o resto do trabalho: o
 |---|---|---|---|
 | 1 | No Reinado, o governante pode deixar o cargo em vida? Quem assume? | Pode. O herdeiro assume na hora; sem herdeiro, você nomeia e a vila passa pelos "Tempos incertos". | O botão fica apagado, com o motivo. |
 | 2 | A câmera pode se afastar até entrar na neblina? | Não. O limite fica na distância que o jogo desenha. | Sem limite novo. |
-| 3 | A geração nova vira o padrão? | Só depois de você andar por alguns mundos dela. Os mapas e os números vêm para cá quando a parte atual terminar. | O padrão continua o de hoje. |
+| 3 | Voo da fênix: a cura vale para quem está na faixa do rasante, ou para quem está onde ela se desfaz? O chat de arte mostra o vídeo. | Onde ela se desfaz, em um círculo que você escolhe. | Essa magia ainda não entra no código. |
+| 4 | A geração nova vira o padrão? | Só depois de você andar por alguns mundos dela. Os mapas e os números vêm para cá quando a parte atual terminar. | O padrão continua o de hoje. |
 
 ## 2. Para ver e ouvir
 
