@@ -53,3 +53,5 @@ Escolhas de regra que fiz para não parar. Se discordar de alguma, é só dizer 
 - O Despertar da floresta pede Mestre, Favor 80 e uma conversa com o espírito. Acalmar o dragão pede Mestre e ter visto o Rubro no ninho.
 - Em Acalmar fera, só o lobo que vai ser domado chega perto e senta, como na prévia. Os outros bichos param, abaixam a cabeça e vão embora.
 - Custos, danos e tempos de recarga são números de teste.
+
+**3. Cômodo e Sobrado voltaram ao menu Construir.** Tinham saído em 17/12, mas estão na prancha de telas que você aprovou em 22/12. Se quiser só parede, piso e telhado soltos, eu tiro de novo.
