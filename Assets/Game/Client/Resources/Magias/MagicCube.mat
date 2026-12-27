@@ -26,7 +26,8 @@ Material:
     m_TexEnvs: []
     m_Ints: []
     m_Floats:
-    - _Glow: 1.6
+    - _Boost: 1.12
+    - _Glow: 1.25
     m_Colors: []
   m_BuildTextureStacks: []
   m_AllowLocking: 1

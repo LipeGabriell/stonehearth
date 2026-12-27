@@ -5,7 +5,8 @@ Shader "Hearth/Magic Cube"
 {
     Properties
     {
-        _Glow("Brilho", Float) = 1.6
+        _Glow("Brilho", Float) = 1.25
+        _Boost("Acima do branco", Float) = 1.12
     }
     SubShader
     {
@@ -13,11 +14,13 @@ Shader "Hearth/Magic Cube"
         HLSLINCLUDE
         #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
         #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/DeclareExposureTexture.hlsl"
+        #include "Packages/com.unity.render-pipelines.core/ShaderLibrary/Color.hlsl"
         #include "Packages/com.unity.render-pipelines.core/ShaderLibrary/ParticlesInstancing.hlsl"
         #include "Assets/Game/Voxels/Shaders/HearthFog.hlsl"
 
         CBUFFER_START(UnityPerMaterial)
             float _Glow;
+            float _Boost;
         CBUFFER_END
 
         #if !defined(UNITY_PARTICLE_INSTANCING_ENABLED)
@@ -41,6 +44,13 @@ Shader "Hearth/Magic Cube"
             float3 color : TEXCOORD1;
         };
 
+        // Como na prévia: cor vezes brilho no espaço da tela, cortada no branco.
+        float3 Shine(float3 linearColour)
+        {
+            float3 screen = min(1.0, LinearToSRGB(saturate(linearColour)) * _Glow);
+            return SRGBToLinear(screen) * _Boost;
+        }
+
         Varyings Vert(Attributes input)
         {
             Varyings o = (Varyings)0;
@@ -50,7 +60,7 @@ Shader "Hearth/Magic Cube"
             #if defined(UNITY_PARTICLE_INSTANCING_ENABLED)
                 TransformParticleMesh(position, normal, tangent);
                 o.positionWS = position; // a partícula já vem no mundo
-                colour = UnpackFromR8G8B8A8(unity_ParticleInstanceData[unity_InstanceID].color).rgb * _Glow;
+                colour = Shine(UnpackFromR8G8B8A8(unity_ParticleInstanceData[unity_InstanceID].color).rgb);
                 normal = SafeNormalize(normal);
             #else
                 o.positionWS = TransformObjectToWorld(position);
@@ -58,7 +68,7 @@ Shader "Hearth/Magic Cube"
                 #if defined(INSTANCING_ON)
                     colour = UNITY_ACCESS_INSTANCED_PROP(PerCube, _Tint).rgb;
                 #else
-                    colour = input.color.rgb * _Glow;
+                    colour = Shine(input.color.rgb);
                 #endif
             #endif
             o.color = colour * (0.86 + 0.14 * dot(normal, normalize(float3(-0.35, 0.85, -0.4))));

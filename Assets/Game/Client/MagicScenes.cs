@@ -377,13 +377,13 @@ namespace Hearth.Client
                         Box(at + new Vector3(1f, 5.1f * (1f - q) * come, 2f * r), new Vector3(1.6f, (1f - q) * 1.8f * come, 1.6f), 0xb85291, 0.35f);
                     }
                 if (q > 0.15f && leave > 0.02f)
-                    for (int k = 0; k < 2; k++)
+                    for (int k = 0; k < 4; k++)
                     {
-                        float a = i * 2.4f + k * 3.1f;
-                        Vector3 at = p + new Vector3(3f * Mathf.Cos(a), 0f, 3f * Mathf.Sin(a));
-                        float h = 3f * q * leave;
-                        Box(at + Vector3.up * h * 0.5f, new Vector3(1f, h, 1f), 0xbad85b, 0.5f);
-                        if (r > 0.1f && k == 0) Box(at + Vector3.up * (h + 0.6f), Vector3.one * 1.6f * q * leave, i % 2 == 0 ? 0xf3efe2 : 0xf2c14e, 0.8f);
+                        float a = i * 2.4f + k * 1.57f;
+                        Vector3 at = p + new Vector3(3.2f * Mathf.Cos(a), 0f, 3.2f * Mathf.Sin(a));
+                        float h = (2.2f + 0.8f * Mathf.Sin(a * 3f)) * q * leave;
+                        Box(at + Vector3.up * h * 0.5f, new Vector3(1.7f, h, 1.7f), k % 2 == 0 ? 0xbad85b : 0x6da64b, 0.75f);
+                        if (r > 0.1f && k == 0) Box(at + Vector3.up * (h + 0.6f), Vector3.one * 1.9f * q * leave, i % 2 == 0 ? 0xf3efe2 : 0xf2c14e, 0.8f);
                     }
             }
             Lamp(T + Vector3.up * 8f, 0x94fa67, 0.95f * P(t, 1.82f, 2.76f, 3.39f, 4.31f) * 1.6f, 32f * Spread());

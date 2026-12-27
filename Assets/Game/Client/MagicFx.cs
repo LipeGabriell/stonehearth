@@ -35,8 +35,10 @@ namespace Hearth.Client
             new[] { "f6b565", "967169", "594856", "322736" },
         };
 
-        /// <summary>O brilho de cada sistema (na prévia, 1,25; o vapor, 1,09).</summary>
-        static readonly float[] Glows = { 2.7f, 3.4f, 3.4f, 1.5f, 3.4f, 3.1f, 3.1f, 2.4f, 1.25f };
+        /// <summary>O brilho de cada sistema, como na prévia (1,25; o vapor, 1,09).</summary>
+        static readonly float[] Glows = { 1.25f, 1.25f, 1.25f, 1.09f, 1.25f, 1.25f, 1.25f, 1.25f, 1.1f };
+        /// <summary>O pouco acima do branco que compensa o tom da noite sem virar a cor.</summary>
+        const float Boost = 1.12f;
 
         static readonly PS[] s_systems = new PS[Kinds];
         static readonly Material[] s_materials = new Material[Kinds];
@@ -129,6 +131,7 @@ namespace Hearth.Client
             renderer.receiveShadows = false;
             s_materials[id] = new Material(model) { name = "Magia " + id + " (runtime)", hideFlags = HideFlags.DontSave, enableInstancing = true };
             s_materials[id].SetFloat("_Glow", Glows[id]);
+            s_materials[id].SetFloat("_Boost", Boost);
             renderer.sharedMaterial = s_materials[id];
             return ps;
         }
@@ -173,8 +176,9 @@ namespace Hearth.Client
                 list.Add(at);
                 return;
             }
-            // Na prévia, cor × brilho no espaço da tela; aqui, a cor linear acima do branco, que a noite do jogo escurece.
-            Color c = Rgb(rgb).linear * (1.7f * Mathf.Pow(glow, 1.35f));
+            // Como na prévia: cor × brilho no espaço da tela, cortada no branco (o laranja forte vira amarelo, não limão).
+            Color c = Rgb(rgb) * glow;
+            c = new Color(Mathf.Min(1f, c.r), Mathf.Min(1f, c.g), Mathf.Min(1f, c.b), 1f).linear * Boost;
             s_glowAt.Add(at);
             s_glowTint.Add(new Vector4(c.r, c.g, c.b, 1f));
         }
@@ -205,7 +209,8 @@ namespace Hearth.Client
                 var (at, colour, power, radius) = s_asked[i];
                 s_lights[i].transform.position = at;
                 s_lights[i].color = colour;
-                s_lights[i].intensity = power * 2.6f;
+                // A daqui cai com o quadrado da distância: a de raio curto, colada ao chão, queimaria.
+                s_lights[i].intensity = power * 2.6f * Mathf.Pow(Mathf.Min(1f, radius / 4.3f), 1.5f);
                 s_lights[i].range = radius * 1.5f;
                 Lights++;
             }
@@ -228,6 +233,9 @@ namespace Hearth.Client
             s_room = MostParticles - Particles;
             return true;
         }
+
+        /// <summary>Cria tudo de uma vez, no começo da partida: a primeira magia não engasga.</summary>
+        public static bool Warm() => Ready();
 
         /// <summary>Quanto do teto de partículas já está em uso (0 a 1).</summary>
         public static float Load => Particles / (float)MostParticles;

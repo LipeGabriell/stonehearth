@@ -100,6 +100,7 @@ namespace Hearth.Client
             s_push.Clear();
             Scenes = 0;
             if (!GameBootstrap.Playing || !VoxArt.Ready) return;
+            MagicFx.Warm();
             EntityManager em = EntityManager;
             Entity colony = Colony.Ensure(em);
             bool traces = em.HasBuffer<SpellTrace>(colony) && em.GetBuffer<SpellTrace>(colony, true).Length > 0;

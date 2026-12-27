@@ -80,7 +80,10 @@ namespace Hearth.Voxels.Tests
 
         Entity Caster(bool mage, Vector3 at)
         {
-            Entity v = ColonySetup.SpawnVillager(_em, mage ? "Mago" : "Druida", _o, Profession.Worker, 33u);
+            // Sem barba e de cabelo curto, como na prévia.
+            uint look = 1;
+            for (uint k = 1; k < 4000; k++) if (!VillagerLooks.Beard(k * 7919u) && VillagerLooks.HairStyle(k * 7919u) == 0) { look = k * 7919u; break; }
+            Entity v = ColonySetup.SpawnVillager(_em, mage ? "Mago" : "Druida", _o, Profession.Worker, look);
             if (mage)
             {
                 Hearth.Village.Villager who = _em.GetComponentData<Hearth.Village.Villager>(v);
