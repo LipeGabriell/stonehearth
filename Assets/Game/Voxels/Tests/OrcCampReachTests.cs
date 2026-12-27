@@ -120,6 +120,30 @@ namespace Hearth.Voxels.Tests
                     + (k == 1 ? $", escolha no pior {worst:0} ms" : ""));
         }
 
+        /// <summary>Nos mundos Médios de onde o bando não chega andando, um grupo da vila com toras chega ao
+        /// acampamento com as escadas que leva (BASE-2)?</summary>
+        [Test, Timeout(5400000)]
+        public void Measure_LaddersWhereNobodyWalks([Values(TerrainStyles.Highlands, TerrainStyles.Natural)] byte style)
+        {
+            for (uint seed = 1; seed <= 12; seed++)
+            {
+                using TravelWorld w = OrcCampReachTests.World(WorldSize.Medium, seed * 7919u, style);
+                OrcCampReachTests.Found f = OrcCampReachTests.Camp(w, before: false);
+                if (f.Reaches) continue;
+                int3 home = w.Em.GetComponentData<ColonyBanner>(Colony.Ensure(w.Em)).Cell;
+                string said = "sem chão de pé no acampamento";
+                if (w.Travel.GroundAt(home, out int3 from) && w.Travel.GroundAt(w.Feet(f.Camp.Location), out int3 to))
+                {
+                    var route = new List<int3>();
+                    bool climbs = w.Travel.RouteLater(w.Em.CreateEntity(), from, to, route, ladders: true) == RouteAnswer.Found;
+                    int logs = 0;
+                    int blocks = climbs ? w.Travel.LadderBlocks(route, 0, out logs) : 0;
+                    said = climbs ? $"chega com {blocks} blocos de escada ({logs} toras), {Travel.Length(route):0} blocos de caminho" : "não chega nem com escada";
+                }
+                Debug.Log($"[MedidaEscada] Medium {TerrainStyles.Name(style)} semente {seed * 7919u}: o grupo da vila {said}");
+            }
+        }
+
         static string Hours(float blocks) => $"{blocks / Combat.RaiderSpeed / (WorldTime.DayLength / 24f):0.0} h";
     }
 }
