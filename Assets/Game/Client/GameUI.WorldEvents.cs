@@ -36,7 +36,7 @@ namespace Hearth.Client
             string line = WorldEvents.Line(em, now);
             if (line != null) _eventWanted["evento-mundial-" + s.Count] = line;
             foreach (int crater in Meteors.Contests(em)) _eventWanted["evento-cratera-" + crater] = "Vizinhos na cratera";
-            if (Migration.ClanCamp(em, out ClanCamp camp)) _eventWanted["evento-cla"] = $"Acampamento do clã: {camp.Warriors} guerreiros";
+            if (Migration.ClanCamp(em, out OrcCamp camp)) _eventWanted["evento-cla"] = $"Acampamento {ClanRules.Name(camp.Clan)}: {camp.SeenWarriors} guerreiros";
             _eventGone.Clear();
             foreach (string key in _eventAlerts.Keys) if (!_eventWanted.ContainsKey(key)) _eventGone.Add(key);
             foreach (string key in _eventGone) { _eventAlerts.Remove(key); TirarAlerta(key); }
@@ -123,12 +123,13 @@ namespace Hearth.Client
                 Act("Dividir · metade do minério para cada", () => Meteors.Choose(em, k, CraterChoice.Divide) ? null : "já resolvido");
                 Act($"Tomar · relação {WorldEventRules.TakeRelation:0.00}", () => Meteors.Choose(em, k, CraterChoice.Take) ? null : "já resolvido");
             }
-            if (Migration.ClanCamp(em, out ClanCamp camp))
+            if (Migration.ClanCamp(em, out OrcCamp camp))
             {
-                Title("Acampamento do clã");
-                Line($"{camp.Warriors} guerreiros · {WorldEvents.Direction(em, (float2)camp.Location)}", Cozy.Creme);
-                Act("Atacar", () => Migration.AttackCamp(em, out string why) ? null : why,
-                    Cozy.LinhaCusto(Cozy.Icone("espadas", 22f), "Lutadores livres", 1, Migration.FreeFighters(em).Count));
+                Title("Acampamento " + ClanRules.Name(camp.Clan));
+                Line($"{camp.SeenWarriors} guerreiros · {WorldEvents.Direction(em, (float2)camp.Location)}", Cozy.Creme);
+                int id = camp.CampId;
+                // Um acampamento como os outros: a ficha dele, com o objetivo na faixa de Defesa.
+                Act("Ver acampamento", () => { CloseEventSheet(); OpenCamp(id); return null; });
             }
         }
         /// <summary>O painel F9: forçar um evento (começa pelos sinais).</summary>

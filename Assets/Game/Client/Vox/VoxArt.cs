@@ -24,6 +24,28 @@ namespace Hearth.Client
         static readonly float[] Shade = { 0.58f, 0.74f, 0.88f, 1f };
 
         internal static Texture2D BasePalette => s_baseTexture;
+
+        /// <summary>Enquanto não é null, Draw não desenha: anota aqui o que desenharia (a transformação do Druida
+        /// parte dos voxels do aldeão como ele está).</summary>
+        internal static List<(Mesh mesh, Matrix4x4 matrix, Texture2D palette)> Collect;
+
+        /// <summary>O material dos modelos com outra textura no lugar da paleta.</summary>
+        internal static Material MaterialWith(Texture2D texture, string name)
+        {
+            var m = new Material(s_material) { name = name, hideFlags = HideFlags.DontSave };
+            m.SetTexture(BaseMap, texture);
+            return m;
+        }
+
+        /// <summary>As 256 cores de uma paleta (null: a de todos), sem sombra.</summary>
+        internal static Color32[] Colors(Texture2D palette)
+        {
+            EnsureData();
+            if (palette == null || palette == s_baseTexture) return s_base;
+            var colors = new Color32[256];
+            System.Array.Copy(palette.GetPixels32(), 256 * (VoxMesher.AoLevels - 1), colors, 0, 256);
+            return colors;
+        }
         public static bool Ready => s_material != null;
 
         /// <summary>Load the palette (no material needed): enough for portraits before the world exists.</summary>
@@ -216,6 +238,7 @@ namespace Hearth.Client
         public static void Draw(Mesh mesh, Matrix4x4 matrix, Texture2D palette = null, bool shadows = true)
         {
             if (mesh == null || s_material == null) return;
+            if (Collect != null) { Collect.Add((mesh, matrix, palette)); return; }
             if (Hearth.Voxels.ViewSlice.HidesThingAt(matrix.m13)) return;
             if (Highlight.Capturing) Highlight.Add(mesh, matrix);
             if (ClipProbe.Recording && s_paths.TryGetValue(mesh, out string path)) ClipProbe.Note(path, matrix);

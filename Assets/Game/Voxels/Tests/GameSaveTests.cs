@@ -441,7 +441,7 @@ namespace Hearth.Voxels.Tests
                     em.AddComponentData(colony, new HuntingArea { Min = banner, Max = banner + new int3(6, 0, 7) });
                     Colony.SetClock(em, new ColonyClock { TimeScale = 1f, CalendarRate = WorldTime.DefaultCalendarRate });
                     campAt = banner.xz + new int2(18, -12);
-                    em.AddComponentData(colony, new OrcCamp
+                    OrcCamps.Put(em, new OrcCamp
                     {
                         Location = campAt, Built = true, RequestedLoad = true, Raids = 3, Center = new int3(campAt.x, banner.y, campAt.y),
                         Warriors = 5, Supply = 42.5f, Alert = 81f, Started = true, ChiefBackAt = now + 400, GrowAt = now + 300,
@@ -500,7 +500,7 @@ namespace Hearth.Voxels.Tests
                 Assert.AreEqual(banner, hunt.Min);
                 Assert.AreEqual(banner + new int3(6, 0, 7), hunt.Max);
                 Assert.AreEqual(WorldTime.DefaultCalendarRate, restored.GetComponentData<ColonyClock>(restoredColony).EffectiveCalendarRate);
-                OrcCamp camp = restored.GetComponentData<OrcCamp>(restoredColony);
+                OrcCamp camp = OrcCamps.FrontCamp(restored);
                 Assert.IsTrue(camp.Built && camp.Started && !camp.ChiefAlive && camp.BandArrived);
                 Assert.IsFalse(camp.RequestedLoad);
                 Assert.AreEqual(campAt, camp.Location);

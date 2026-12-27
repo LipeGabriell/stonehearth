@@ -19,7 +19,7 @@ namespace Hearth.Voxels.Tests
         TravelWorld _w;
         EntityManager Em => _w.Em;
         Entity Home => Colony.Ensure(Em);
-        OrcCamp CampNow => Em.GetComponentData<OrcCamp>(Home);
+        OrcCamp CampNow => OrcCamps.FrontCamp(Em);
 
         [SetUp]
         public void SetUp() => _w = new TravelWorld("AmbushTests");
@@ -45,12 +45,12 @@ namespace Hearth.Voxels.Tests
         void Camp(int warriors = 4, float supply = 40f)
         {
             _w.Village();
-            Em.AddComponentData(Home, OrcCamps.Founded(CampSpot(), _w.Now));
+            OrcCamps.Put(Em, OrcCamps.Founded(CampSpot(), _w.Now));
             OrcCamp c = CampNow;
             c.Alert = 0f;
             c.Warriors = warriors;
             c.Supply = supply;
-            Em.SetComponentData(Home, c);
+            OrcCamps.SetFront(Em, c);
             Defense.SetRules(Em, new DefenseRules { Difficulty = Difficulty.Normal });
             for (int i = 0; i < 600 && !(CampNow.Built && OrcPatrols.Party(Em, out _, out _)); i++) _w.Tick();
             Assert.IsTrue(CampNow.Built, "the camp stands");
@@ -72,7 +72,7 @@ namespace Hearth.Voxels.Tests
         {
             OrcCamp c = CampNow;
             c.Alert = alert;
-            Em.SetComponentData(Home, c);
+            OrcCamps.SetFront(Em, c);
         }
 
         void Tick(int n = 1)

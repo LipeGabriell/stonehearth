@@ -33,6 +33,8 @@ namespace Hearth.Village
         public double OrcsAt, TownAt;
         public Entity Town;
         public bool OrcsDone, TownDone, OrcsHere;
+        /// <summary>O acampamento de onde o bando orc saiu.</summary>
+        public int CampId;
         /// <summary>Os vizinhos chegaram com gente da vila lá: o jogador escolhe ceder, dividir ou tomar.</summary>
         public bool Contest;
         public CraterTaker Taken;
@@ -223,30 +225,26 @@ namespace Hearth.Village
             if (first) ColonyLog.Post(em, "Ferro-do-céu: o ferreiro já sabe fundir o minério das crateras; o Engenheiro, montar um astrolábio.", MessageKind.Goal);
             // Na Pacífica a corrida é só com os vizinhos.
             if (WorldEvents.Peaceful(em)) return;
-            if (!OrcBase(em, out float2 camp)) return;
+            // De todos os acampamentos, o que tem uma cratera mais perto manda o bando a ela.
             DynamicBuffer<MeteorCrater> craters = Craters(em);
-            int best = -1;
+            int best = -1, from = 0;
             float bestD = float.MaxValue;
-            for (int i = 0; i < craters.Length; i++)
+            foreach (Entity e in OrcCamps.All(em))
             {
-                if (!craters[i].Fallen || craters[i].OrcsDone || craters[i].OrcsAt > 0 || craters[i].Shower != WorldEvents.Of(em).Count) continue;
-                float d = math.distance((float2)craters[i].Column, camp);
-                if (d < bestD) { bestD = d; best = i; }
+                OrcCamp camp = em.GetComponentData<OrcCamp>(e);
+                for (int i = 0; i < craters.Length; i++)
+                {
+                    if (!craters[i].Fallen || craters[i].OrcsDone || craters[i].OrcsAt > 0 || craters[i].Shower != WorldEvents.Of(em).Count) continue;
+                    float d = math.distance((float2)craters[i].Column, (float2)camp.Location);
+                    if (d < bestD) { bestD = d; best = i; from = camp.CampId; }
+                }
             }
             if (best < 0) return;
+            craters = Craters(em);
             MeteorCrater c = craters[best];
             c.OrcsAt = c.FallAt + WorldEventRules.OrcDays * WorldTime.DayLength;
+            c.CampId = from;
             craters[best] = c;
-        }
-
-        /// <summary>O acampamento orc mais perto que existe (o de H1-1 ou o do clã).</summary>
-        static bool OrcBase(EntityManager em, out float2 at)
-        {
-            at = default;
-            bool any = false;
-            if (OrcCamps.Has(em, out _, out OrcCamp camp)) { at = (float2)camp.Location; any = true; }
-            if (Migration.ClanCamp(em, out ClanCamp clan) && (!any)) { at = (float2)clan.Location; any = true; }
-            return any;
         }
 
         /// <summary>O que ficou: as crateras; o evento acaba quando a corrida se resolveu.</summary>
@@ -472,7 +470,7 @@ namespace Hearth.Village
                 if (!Nav.TryStandNear(ref w, rim.xz, rim.y + 3, 6, out int3 feet)) feet = spot;
                 for (int i = 0; i < WorldEventRules.OrcBand; i++)
                 {
-                    Entity o = raids.Spawn(feet, RaiderKind.Raider);
+                    Entity o = raids.Spawn(feet, RaiderKind.Raider, c.CampId);
                     em.AddComponentData(o, new EventOrc { Kind = EventOrcKind.Meteor, Index = index });
                 }
                 c = Craters(em)[index];
@@ -490,12 +488,7 @@ namespace Hearth.Village
             MeteorCrater c = Craters(em)[index];
             if (!Left(c)) return;
             Hand(em, index, CraterTaker.Orcs);
-            if (OrcCamps.Has(em, out Entity colony, out OrcCamp camp))
-            {
-                OrcCamps.AddSupply(ref camp, WorldEventRules.OrcSupply);
-                em.SetComponentData(colony, camp);
-            }
-            else Migration.AddClanSupply(em, WorldEventRules.OrcSupply);
+            OrcCamps.Supplied(em, c.CampId, WorldEventRules.OrcSupply);
             ColonyLog.Post(em, "Os orcs chegaram primeiro a uma cratera e levaram o ferro-do-céu.", MessageKind.Danger, WorldEvents.Cell(em, (float2)c.Column));
         }
 

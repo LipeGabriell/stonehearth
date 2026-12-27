@@ -851,13 +851,13 @@ namespace Hearth.Voxels.Tests
 
         void Camp(int warriors)
         {
-            Em.AddComponentData(Home, OrcCamps.Founded(_w.Along(150).xz + new int2(60, 0), Now));
-            OrcCamp c = Em.GetComponentData<OrcCamp>(Home);
+            OrcCamps.Put(Em, OrcCamps.Founded(_w.Along(150).xz + new int2(60, 0), Now));
+            OrcCamp c = OrcCamps.FrontCamp(Em);
             c.Warriors = warriors;
             c.Supply = 10f;
             c.Built = true;
             c.Center = new int3(c.Location.x, _w.Banner.y, c.Location.y);
-            Em.SetComponentData(Home, c);
+            OrcCamps.SetFront(Em, c);
         }
 
         /// <summary>Aceite 7: ataque a vizinho sem ninguém do jogador lá, com a rolagem forçada para derrota: população −2 e Suprimento do acampamento +20.</summary>
@@ -869,14 +869,14 @@ namespace Hearth.Voxels.Tests
             Entity town = Town(_w.Along(250).xz, population: 30, relation: 0.2f);
             TownRaids.ForcedRoll = 0.99f;
             Entity raid = TownRaids.Start(Em, town, 4, Now);
-            Assert.AreEqual(4, TownRaids.OrcsOut(Em), "the band counts among the warriors out");
+            Assert.AreEqual(4, TownRaids.OrcsOut(Em, 0), "the band counts among the warriors out");
             TownRaid r = Em.GetComponentData<TownRaid>(raid);
             r.ArriveAt = Now;
             Em.SetComponentData(raid, r);
-            float supply = Em.GetComponentData<OrcCamp>(Home).Supply;
+            float supply = OrcCamps.FrontCamp(Em).Supply;
             TownRaids.Update(Em, _w.Raids, Now);
             Assert.AreEqual(28, T(town).Population, "−2");
-            Assert.AreEqual(supply + DiplomacyRules.OrcRaidSupply, Em.GetComponentData<OrcCamp>(Home).Supply, 1e-3f, "+20 supply");
+            Assert.AreEqual(supply + DiplomacyRules.OrcRaidSupply, OrcCamps.FrontCamp(Em).Supply, 1e-3f, "+20 supply");
             Assert.Greater(D(town).NoTraderUntil, Now, "no pedlar for 2 days");
             Assert.IsFalse(TownRaids.Of(Em, town, out _), "over");
             Assert.AreEqual(0.3f, TownRaids.Resist(0), 1e-4f);

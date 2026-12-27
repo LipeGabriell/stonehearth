@@ -46,25 +46,25 @@ namespace Hearth.Client
             using var q = em.CreateEntityQuery(typeof(CampStructure));
             if (q.IsEmpty) return;
             using var all = q.ToComponentDataArray<CampStructure>(Allocator.Temp);
-            int3 totem = default;
-            bool hasTotem = false;
-            foreach (CampStructure s in all) if (s.Kind == CampStructureKind.Totem) { totem = s.Cell; hasTotem = true; }
-            float2 village = hasTotem ? (float2)totem.xz : float2.zero;
+            ClanArt.Refresh(em);
+            var totems = new System.Collections.Generic.Dictionary<int, int3>();
+            foreach (CampStructure s in all) if (s.Kind == CampStructureKind.Totem) totems[s.CampId] = s.Cell;
+            float2 village = float2.zero;
             using (var banners = em.CreateEntityQuery(typeof(ColonyBanner)))
                 if (!banners.IsEmpty) village = banners.GetSingleton<ColonyBanner>().Cell.xz;
             bool night = false;
             using (var clocks = em.CreateEntityQuery(typeof(WorldTime)))
                 if (!clocks.IsEmpty) night = clocks.GetSingleton<WorldTime>().IsNight;
-            bool held = Defense.Captives(em).Count > 0;
             foreach (CampStructure s in all)
             {
                 if (ViewSlice.HidesThingAt(s.Cell.y)) continue;
                 int seed = s.Cell.x * 31 + s.Cell.z * 17 + s.Cell.y;
-                float2 middle = hasTotem ? (float2)totem.xz : (float2)s.Cell.xz;
+                float2 middle = totems.TryGetValue(s.CampId, out int3 totem) ? (float2)totem.xz : (float2)s.Cell.xz;
+                ClanId clan = ClanArt.Of(s.CampId);
                 switch (s.Kind)
                 {
                     case CampStructureKind.Totem:
-                        VoxArt.Draw(Totem, On(s.Cell, Facing(s.Cell, village)));
+                        VoxArt.Draw(Totem, On(s.Cell, Facing(s.Cell, village)), ClanArt.Totem(clan));
                         break;
                     case CampStructureKind.Fire:
                         VoxArt.Draw(Fire, On(s.Cell, 0));
@@ -74,7 +74,7 @@ namespace Hearth.Client
                         FireLights.Add(seed, new Vector3(s.Cell.x + 0.5f, s.Cell.y + 1.2f, s.Cell.z + 0.5f), FireLights.Hearth, 1.8f * FireLights.Flicker(seed, time), 9f);
                         break;
                     case CampStructureKind.Tent:
-                        VoxArt.Draw(Tent, On(s.Cell, Facing(s.Cell, middle)));
+                        VoxArt.Draw(Tent, On(s.Cell, Facing(s.Cell, middle)), ClanArt.Tent(clan));
                         break;
                     case CampStructureKind.Depot:
                         VoxArt.Draw(Depot[math.clamp(s.Burnt ? 0 : s.Level, 0, 2)], On(s.Cell, Facing(s.Cell, middle)));
@@ -82,7 +82,7 @@ namespace Hearth.Client
                         if (s.Burnt) CubeFx.Smoke(new Vector3(s.Cell.x + 0.5f, s.Cell.y + 1.2f, s.Cell.z + 0.5f), time, seed, 0.6f, 5);
                         break;
                     case CampStructureKind.Cage:
-                        VoxArt.Draw(held ? CageShut : CageOpen, On(s.Cell, Facing(s.Cell, middle)));
+                        VoxArt.Draw(Defense.Captives(em, s.CampId).Count > 0 ? CageShut : CageOpen, On(s.Cell, Facing(s.Cell, middle)));
                         break;
                 }
             }
@@ -116,20 +116,41 @@ namespace Hearth.Client
 
         static void DrawSmoke(EntityManager em, float time)
         {
-            using var q = em.CreateEntityQuery(typeof(OrcCamp));
-            if (q.IsEmpty) return;
-            OrcCamp camp = q.GetSingleton<OrcCamp>();
-            if (!camp.Built || camp.Cleared || !OrcCamps.Structure(em, CampStructureKind.Fire, out CampStructure fire)) return;
+            foreach (Entity e in OrcCamps.All(em)) DrawSmoke(em, em.GetComponentData<OrcCamp>(e), time);
+        }
+
+        static void DrawSmoke(EntityManager em, in OrcCamp camp, float time)
+        {
+            // Longe e em números (EXTRA-11), não há fogueira acesa para ver.
+            if (!camp.Built || !OrcCamps.Structure(em, CampStructureKind.Fire, out CampStructure fire, camp.CampId)) return;
             int puffs = camp.Supply < CampRules.Scant ? ScantPuffs : camp.Supply >= CampRules.Plenty ? PlentyPuffs : JustPuffs;
             float rise = time * 0.5f % 1f;
+            float k = Within(new Vector3(fire.Cell.x + 0.5f, fire.Cell.y, fire.Cell.z + 0.5f), out Vector3 eye);
             for (int i = 0; i < puffs; i++)
             {
                 float h = i + rise;
                 float size = math.lerp(0.7f, 0.35f, h / puffs);
                 var at = new Vector3(fire.Cell.x + 0.5f + 0.35f * Mathf.Sin(h * 0.9f + fire.Cell.x), fire.Cell.y + 1.6f + h * 1.1f,
                     fire.Cell.z + 0.5f + 0.35f * Mathf.Cos(h * 0.7f + fire.Cell.z));
-                Cubes.Draw(Matrix4x4.TRS(at, Quaternion.identity, Vector3.one * size), SmokeColor, shadows: false);
+                at = eye + (at - eye) * k;
+                Cubes.Draw(Matrix4x4.TRS(at, Quaternion.identity, Vector3.one * (size * k)), SmokeColor, shadows: false);
             }
+        }
+
+        /// <summary>O acampamento fica além do que a câmera desenha (170 blocos da vila): a fumaça é trazida
+        /// para antes da névoa da borda, na mesma linha de visão e no tamanho que teria lá, como a coluna do
+        /// vulcão (WorldEventRenderSystem). 1: está à vista, nada muda.</summary>
+        static float Within(Vector3 at, out Vector3 eye)
+        {
+            Camera cam = Camera.main;
+            eye = cam != null ? cam.transform.position : at;
+            if (cam == null) return 1f;
+            float reach = FogRules.DrawnRadius(GameSettings.ViewRadius) * FogRules.ClearShare * 0.92f;
+            Vector3 focus = cam.TryGetComponent(out CameraRig rig) ? rig.Focus : eye;
+            var from = new Vector2(eye.x, eye.z);
+            float k = 1f;
+            while (k > 0.06f && Vector2.Distance(Vector2.Lerp(from, new Vector2(at.x, at.z), k), new Vector2(focus.x, focus.z)) > reach) k -= 0.02f;
+            return k;
         }
 
         static void DrawTracks(EntityManager em)

@@ -20,6 +20,8 @@ namespace Hearth.Village
     /// </summary>
     public struct CampAssault : IComponentData
     {
+        /// <summary>O acampamento atacado.</summary>
+        public int CampId;
         public CampObjective Objective;
         public AssaultPhase Phase;
         /// <summary>The player called the group back (acted on at the next look).</summary>
@@ -106,17 +108,20 @@ namespace Hearth.Village
             _ => CampStructureKind.Depot,
         };
 
+        /// <summary>O acampamento de que se fala: o pedido, o atacado agora ou o de frente.</summary>
+        static int Camp(EntityManager em, int campId) => campId != 0 ? campId : Has(em, out _, out CampAssault a) && a.CampId != 0 ? a.CampId : OrcCamps.FrontCamp(em).CampId;
+
         /// <summary>The cell an objective is worked at: its structure's, or where the banner stands or lies in the camp.</summary>
-        public static bool Spot(EntityManager em, CampObjective o, out int3 cell)
+        public static bool Spot(EntityManager em, CampObjective o, out int3 cell, int campId = 0)
         {
             cell = default;
             if (o == CampObjective.Banner)
             {
-                if (!Banners.AtTheCamp(em)) return false;
+                if (!Banners.AtTheCamp(em, Camp(em, campId))) return false;
                 cell = Banners.Of(em).Cell;
                 return true;
             }
-            if (!Target(em, o, out _, out CampStructure s)) return false;
+            if (!Target(em, o, out _, out CampStructure s, campId)) return false;
             cell = s.Cell;
             return true;
         }
@@ -131,8 +136,9 @@ namespace Hearth.Village
         }
 
         /// <summary>The structure an objective is worked at.</summary>
-        public static bool Target(EntityManager em, CampObjective o, out Entity e, out CampStructure s)
+        public static bool Target(EntityManager em, CampObjective o, out Entity e, out CampStructure s, int campId = 0)
         {
+            campId = Camp(em, campId);
             e = Entity.Null;
             s = default;
             using var q = em.CreateEntityQuery(typeof(CampStructure));
@@ -140,7 +146,7 @@ namespace Hearth.Village
             foreach (Entity c in all)
             {
                 CampStructure cs = em.GetComponentData<CampStructure>(c);
-                if (cs.Kind != Where(o)) continue;
+                if (cs.Kind != Where(o) || cs.CampId != campId) continue;
                 e = c;
                 s = cs;
                 return true;
@@ -187,9 +193,9 @@ namespace Hearth.Village
         }
 
         /// <summary>Why no attack can be sent now (null: it can), whoever goes.</summary>
-        public static string Blocked(EntityManager em)
+        public static string Blocked(EntityManager em, int campId = 0)
         {
-            if (!OrcCamps.Has(em, out _, out OrcCamp camp) || !camp.Built) return "não há acampamento";
+            if (!OrcCamps.Of(em, campId, out _, out OrcCamp camp) || !camp.Built) return "não há acampamento";
             if (Out(em)) return "já há um grupo no acampamento";
             if (Defense.RaidersAround(em)) return "invasores na vila";
             if (Ready(em).Count == 0) return "ninguém em condição de lutar";
@@ -197,45 +203,45 @@ namespace Hearth.Village
         }
 
         /// <summary>Why an objective cannot be taken up now (null: it can).</summary>
-        public static string Unworkable(EntityManager em, CampObjective o)
+        public static string Unworkable(EntityManager em, CampObjective o, int campId = 0)
         {
+            campId = Camp(em, campId);
             switch (o)
             {
                 case CampObjective.FreeCaptives:
-                    return Defense.Captives(em).Count == 0 ? "ninguém na jaula" : null;
+                    return Defense.Captives(em, campId).Count == 0 ? "ninguém na jaula" : null;
                 case CampObjective.Loot:
-                    return LootPiles(em) == 0 ? "nada no depósito" : null;
+                    return LootPiles(em, campId) == 0 ? "nada no depósito" : null;
                 case CampObjective.BurnDepot:
-                    return Target(em, o, out _, out CampStructure depot) && depot.Burnt ? "o depósito já queimou" : null;
+                    return Target(em, o, out _, out CampStructure depot, campId) && depot.Burnt ? "o depósito já queimou" : null;
                 case CampObjective.Banner:
-                    return Banners.AtTheCamp(em) ? null : "o estandarte não está lá"; // the chief alive or not (H1-4)
+                    return Banners.AtTheCamp(em, campId) ? null : "o estandarte não está lá"; // the chief alive or not (H1-4)
             }
             return null;
         }
 
         /// <summary>The totem waits for the chief: "the chief is at the camp" (null when it may fall).</summary>
-        public static string TotemBlock(EntityManager em) => ChiefAtCamp(em) ? "totem: o chefe está no acampamento" : null;
+        public static string TotemBlock(EntityManager em, int campId = 0) => ChiefAtCamp(em, campId) ? "totem: o chefe está no acampamento" : null;
 
         /// <summary>Is the chief alive at its camp (not out with the band)?</summary>
-        public static bool ChiefAtCamp(EntityManager em)
+        public static bool ChiefAtCamp(EntityManager em, int campId = 0)
         {
-            if (!OrcCamps.Has(em, out _, out OrcCamp camp) || !camp.Built) return false;
+            if (!OrcCamps.Of(em, Camp(em, campId), out _, out OrcCamp camp) || !camp.Built) return false;
             float3 totem = VillagerBody.Centre(camp.Center);
             using var q = em.CreateEntityQuery(ComponentType.ReadOnly<Raider>(), ComponentType.Exclude<Travelling>());
             using var all = q.ToComponentDataArray<Raider>(Allocator.Temp);
             foreach (Raider r in all)
-                if (r.Kind == RaiderKind.Chief && r.Health > 0f && math.distance(r.Position.xz, totem.xz) <= CampRules.CampRadius + CampRules.ChaseBlocks)
+                if (r.Kind == RaiderKind.Chief && r.Health > 0f && OrcCamps.Same(em, r.CampId, camp.CampId) && math.distance(r.Position.xz, totem.xz) <= CampRules.CampRadius + CampRules.ChaseBlocks)
                     return true;
             return false;
         }
 
         /// <summary>Piles in the depot: each kind of loot is taken a carry's worth at a time.</summary>
-        public static int LootPiles(EntityManager em)
+        public static int LootPiles(EntityManager em, int campId = 0)
         {
-            Entity colony = Colony.Ensure(em);
-            if (!em.HasBuffer<CampLoot>(colony)) return 0;
+            if (!OrcCamps.Of(em, Camp(em, campId), out Entity home, out _)) return 0;
             int n = 0;
-            foreach (CampLoot l in em.GetBuffer<CampLoot>(colony))
+            foreach (CampLoot l in em.GetBuffer<CampLoot>(home))
                 if (l.Count > 0) n += (l.Count + ItemCatalog.CarryLimit(l.Item) - 1) / ItemCatalog.CarryLimit(l.Item);
             return n;
         }
@@ -245,10 +251,11 @@ namespace Hearth.Village
         /// road (BASE-2), to the camp's edge on the village's side. False, and why, when it cannot
         /// be: no camp, a group already out, raiders in the village, someone unfit, no way there.
         /// </summary>
-        public static bool Send(EntityManager em, List<Entity> who, CampObjective objective, out string why)
+        public static bool Send(EntityManager em, List<Entity> who, CampObjective objective, out string why, int campId = 0)
         {
             why = null;
-            if (!OrcCamps.Has(em, out Entity colony, out OrcCamp camp) || !camp.Built) { why = "não há acampamento"; return false; }
+            Entity colony = Colony.Ensure(em);
+            if (!OrcCamps.Of(em, campId, out _, out OrcCamp camp) || !camp.Built) { why = "não há acampamento"; return false; }
             if (Out(em)) { why = "já há um grupo no acampamento"; return false; }
             if (Defense.RaidersAround(em)) { why = "invasores na vila"; return false; }
             if (who == null || who.Count == 0) { why = "ninguém em condição de lutar"; return false; }
@@ -257,13 +264,13 @@ namespace Hearth.Village
                 string unfit = Unfit(em, v);
                 if (unfit != null) { why = $"{em.GetComponentData<Villager>(v).Name}: {unfit}"; return false; }
             }
-            why = Unworkable(em, objective);
+            why = Unworkable(em, objective, camp.CampId);
             if (why != null) return false;
             if (!Travel.Send(em, who, Approach(em, camp), TravelFaction.Village, "o acampamento orc", TravelErrand.Assault, out _, out why)) return false;
-            em.AddComponentData(colony, new CampAssault { Objective = objective, Phase = AssaultPhase.Going });
+            em.AddComponentData(colony, new CampAssault { CampId = camp.CampId, Objective = objective, Phase = AssaultPhase.Going });
             foreach (Entity v in who)
                 em.AddComponentData(v, new Assaulting { LastHealth = em.GetComponentData<VillagerNeeds>(v).Health });
-            ColonyLog.Post(em, $"{who.Count} {(who.Count == 1 ? "lutador partiu" : "lutadores partiram")} para atacar o acampamento orc: {Name(objective)}.", MessageKind.Danger, camp.Center);
+            ColonyLog.Post(em, $"{who.Count} {(who.Count == 1 ? "lutador partiu" : "lutadores partiram")} para atacar o acampamento do clã {ClanRules.Name(camp.Clan)}: {Name(objective)}.", MessageKind.Danger, camp.Center);
             return true;
         }
 
@@ -319,9 +326,9 @@ namespace Hearth.Village
         /// the camp's supply drops for it. False when there is none.</summary>
         public static bool TakePile(EntityManager em, Entity v)
         {
-            if (!OrcCamps.Has(em, out Entity colony, out OrcCamp camp) || !em.HasBuffer<CampLoot>(colony)) return false;
+            if (!OrcCamps.Of(em, Camp(em, 0), out Entity home, out OrcCamp camp)) return false;
             if (em.GetComponentData<Carrying>(v).Count > 0) return false;
-            DynamicBuffer<CampLoot> loot = em.GetBuffer<CampLoot>(colony);
+            DynamicBuffer<CampLoot> loot = em.GetBuffer<CampLoot>(home);
             for (int i = 0; i < loot.Length; i++)
             {
                 CampLoot l = loot[i];
@@ -333,7 +340,7 @@ namespace Hearth.Village
                 em.SetComponentData(v, new Carrying { Item = l.Item, Count = n, UnitCost = ItemCatalog.Value(l.Item) });
                 Pieces.Recovered(em, l.Item, n, Settlements.HomeOf(em, v)); // Ofícios: o saque recuperado volta com a peça
                 OrcCamps.AddSupply(ref camp, -CampRules.SupplyPerPile);
-                em.SetComponentData(colony, camp);
+                em.SetComponentData(home, camp);
                 return true;
             }
             return false;
@@ -345,9 +352,9 @@ namespace Hearth.Village
         // ------------------------------------------------------------------ the objectives done
 
         /// <summary>The captives in the cage are let out: they walk home with the group.</summary>
-        public static void FreeCaptives(EntityManager em, List<Entity> party, double now)
+        public static void FreeCaptives(EntityManager em, List<Entity> party, double now, int campId = 0)
         {
-            List<Entity> captives = Defense.Captives(em);
+            List<Entity> captives = Defense.Captives(em, Camp(em, campId));
             if (captives.Count == 0) return;
             foreach (Entity c in captives)
             {
@@ -381,13 +388,13 @@ namespace Hearth.Village
         /// <summary>The depot burns with what it held: the camp's supply falls, the loot is lost.</summary>
         public static void Burn(EntityManager em, Entity depot)
         {
-            if (!OrcCamps.Has(em, out Entity colony, out OrcCamp camp)) return;
+            CampStructure s = em.GetComponentData<CampStructure>(depot);
+            if (!OrcCamps.Of(em, s.CampId, out Entity home, out OrcCamp camp)) return;
             OrcCamps.AddSupply(ref camp, -CampRules.SupplyBurnt);
-            em.SetComponentData(colony, camp);
-            if (em.HasBuffer<CampLoot>(colony)) em.GetBuffer<CampLoot>(colony).Clear();
+            em.SetComponentData(home, camp);
+            em.GetBuffer<CampLoot>(home).Clear();
             Entity orcs = Pieces.Orcs(em); // Ofícios: as peças queimam com o saque
             foreach (Piece p in Pieces.Of(em, orcs)) Pieces.Trim(em, orcs, p.Item);
-            CampStructure s = em.GetComponentData<CampStructure>(depot);
             s.Burnt = true;
             s.Level = 0;
             em.SetComponentData(depot, s);
@@ -400,12 +407,14 @@ namespace Hearth.Village
         /// captives come out; the structures stay as ruins, the totem fallen; another band settles
         /// elsewhere in some days (the camp's ReturnAt).
         /// </summary>
-        public static void Destroy(EntityManager em, double now)
+        public static void Destroy(EntityManager em, double now, int campId = 0)
         {
-            if (!OrcCamps.Has(em, out Entity colony, out OrcCamp camp)) return;
-            bool attack = Has(em, out _, out CampAssault a);
+            if (!OrcCamps.Of(em, campId, out Entity home, out OrcCamp camp)) return;
+            campId = camp.CampId;
+            Entity colony = Colony.Ensure(em);
+            bool attack = Has(em, out _, out CampAssault a) && OrcCamps.Same(em, a.CampId, campId);
             // H1-4: the village's banner there: the days stop, and the group takes it (or it lies on the ground).
-            Banners.CampFell(em, attack && a.Phase == AssaultPhase.Fighting ? Members(em) : null, now);
+            Banners.CampFell(em, attack && a.Phase == AssaultPhase.Fighting ? Members(em) : null, now, campId);
             int3 banner = Defense.RallyPoint(em);
             // The ruins.
             int3 depotCell = camp.Center;
@@ -414,6 +423,7 @@ namespace Hearth.Village
                 foreach (Entity e in all)
                 {
                     CampStructure s = em.GetComponentData<CampStructure>(e);
+                    if (s.CampId != campId) continue;
                     if (s.Kind == CampStructureKind.Depot) depotCell = s.Cell;
                     float2 facing = s.Kind == CampStructureKind.Totem ? (float2)banner.xz : (float2)camp.Center.xz;
                     Entity ruin = em.CreateEntity(typeof(CampRuin));
@@ -422,19 +432,18 @@ namespace Hearth.Village
                     em.DestroyEntity(e);
                 }
             // What was left in the depot lies on the ground, to be fetched.
-            if (em.HasBuffer<CampLoot>(colony))
             {
-                using NativeArray<CampLoot> loot = em.GetBuffer<CampLoot>(colony).ToNativeArray(Allocator.Temp);
-                em.GetBuffer<CampLoot>(colony).Clear();
-                foreach (CampLoot l in loot) if (l.Count > 0) StockpileOps.Drop(em, l.Item, l.Count, depotCell);
+                using NativeArray<CampLoot> loot = em.GetBuffer<CampLoot>(home).ToNativeArray(Allocator.Temp);
+                em.GetBuffer<CampLoot>(home).Clear();
+                foreach (CampLoot l in loot) if (l.Count > 0) StockpileOps.Drop(em, l.Item, l.Count, depotCell, FlowCause.Found);
                 foreach (CampLoot l in loot) if (l.Count > 0) Pieces.Recovered(em, l.Item, l.Count, Settlements.Of(em, (float3)depotCell)); // Ofícios
             }
-            if (em.HasBuffer<CampNotice>(colony)) em.GetBuffer<CampNotice>(colony).Clear();
+            em.GetBuffer<CampNotice>(home).Clear();
             // The captives come out: with the group if there is one, else home.
             var held = new List<Entity>();
             using (var q = em.CreateEntityQuery(typeof(Captive)))
             using (var all = q.ToEntityArray(Allocator.Temp))
-                foreach (Entity v in all) held.Add(v);
+                foreach (Entity v in all) if (OrcCamps.Same(em, em.GetComponentData<Captive>(v).CampId, campId)) held.Add(v);
             foreach (Entity v in held)
             {
                 Captive c = em.GetComponentData<Captive>(v);
@@ -447,18 +456,26 @@ namespace Hearth.Village
                 if (attack && a.Phase == AssaultPhase.Fighting && c.AtCamp) continue; // freed below, with the group
                 Defense.Release(em, v);
             }
-            if (attack && a.Phase == AssaultPhase.Fighting) FreeCaptives(em, Members(em), now);
+            if (attack && a.Phase == AssaultPhase.Fighting) FreeCaptives(em, Members(em), now, campId);
             // The orcs run, the patrol and the band with them.
-            if (em.HasComponent<RaidWarning>(colony)) em.RemoveComponent<RaidWarning>(colony);
+            if (em.HasComponent<RaidWarning>(colony) && OrcCamps.Same(em, em.GetComponentData<RaidWarning>(colony).CampId, campId)) em.RemoveComponent<RaidWarning>(colony);
+            if (em.HasComponent<PostBand>(colony) && OrcCamps.Same(em, em.GetComponentData<PostBand>(colony).CampId, campId)) em.RemoveComponent<PostBand>(colony);
+            // Com outro acampamento do clã de pé, quem está fora vai para o mais perto (EXTRA-11, 11); sem nenhum, foge.
+            OrcCamps.Rehome(em, camp);
+            OrcPatrols.Scatter(em, campId, everyone: true);
             camp.Cleared = true;
             camp.Band = BandPhase.None;
             camp.BandArrived = false;
             var random = Random.CreateFromIndex((uint)(now * 7.0) + 17u);
             camp.ReturnAt = now + random.NextFloat(CampRules.ReturnMinDays, CampRules.ReturnMaxDays) * WorldTime.DayLength;
-            em.SetComponentData(colony, camp);
-            OrcPatrols.Scatter(em, everyone: true);
+            em.SetComponentData(home, camp);
+            if (camp.Far)
+            {
+                em.DestroyEntity(home); // o de um clã que migrou não volta
+                Migration.CampFell(em, camp, now);
+            }
             TownStances.OnVictory(em);
-            ColonyLog.Post(em, "O acampamento orc foi destruído! Os orcs que sobraram fugiram, e a região está livre por ora.", MessageKind.Goal, depotCell);
+            ColonyLog.Post(em, $"O acampamento do clã {ClanRules.Name(camp.Clan)} foi destruído! Os orcs que sobraram fugiram, e a região está livre por ora.", MessageKind.Goal, depotCell);
         }
     }
 
@@ -539,7 +556,7 @@ namespace Hearth.Village
                 em.RemoveComponent<CampAssault>(colony);
                 return;
             }
-            if (!OrcCamps.Has(em, out _, out OrcCamp camp) || a.RetreatOrdered)
+            if (!OrcCamps.Of(em, a.CampId, out _, out OrcCamp camp) || a.RetreatOrdered)
             {
                 foreach (Entity v in _members)
                     if (Travel.InGroup(em, v, out Entity g, out _)) Travel.Recall(em, g);
@@ -553,7 +570,7 @@ namespace Hearth.Village
             a.Phase = AssaultPhase.Fighting;
             ColonyLog.Post(em, "O grupo chegou ao acampamento orc.", MessageKind.Danger, camp.Center);
             // The patrol and the scout out run home when the fight starts (they come later).
-            if (OrcPatrols.Party(em, out Entity pe, out PatrolParty p) && OrcPatrols.Out(em))
+            if (OrcPatrols.Party(em, out Entity pe, out PatrolParty p, a.CampId) && OrcPatrols.Out(em, a.CampId))
             {
                 p.State = PatrolState.Retreating;
                 em.SetComponentData(pe, p);
@@ -562,6 +579,7 @@ namespace Hearth.Village
             using var scouts = q.ToEntityArray(Allocator.Temp);
             foreach (Entity s in scouts)
             {
+                if (!OrcCamps.Same(em, em.GetComponentData<Raider>(s).CampId, a.CampId)) continue;
                 OrcScout scout = em.GetComponentData<OrcScout>(s);
                 scout.Homeward = true;
                 em.SetComponentData(s, scout);
@@ -571,7 +589,7 @@ namespace Hearth.Village
         void Fighting(Entity colony, ref CampAssault a, float dt, double now, HashSet<Entity> struck)
         {
             EntityManager em = EntityManager;
-            if (!OrcCamps.Has(em, out _, out OrcCamp camp))
+            if (!OrcCamps.Of(em, a.CampId, out _, out OrcCamp camp))
             {
                 GoHome(ref a, retreat: false, now); // the camp is gone (its totem fell)
                 return;
@@ -615,7 +633,7 @@ namespace Hearth.Village
                 if (!handsFree || CampAssaults.LootPiles(em) == 0) ObjectiveDone(ref a, now);
                 return;
             }
-            if (a.Objective == CampObjective.Totem && CampAssaults.ChiefAtCamp(em))
+            if (a.Objective == CampObjective.Totem && CampAssaults.ChiefAtCamp(em, a.CampId))
             {
                 a.Worker = Entity.Null;
                 if (now >= a.ToldChiefAt)
@@ -669,7 +687,7 @@ namespace Hearth.Village
                 case CampObjective.Totem:
                     a.Phase = AssaultPhase.Fighting; // Destroy frees the captives to the group
                     em.SetComponentData(colony, a);
-                    CampAssaults.Destroy(em, now);
+                    CampAssaults.Destroy(em, now, a.CampId);
                     _members.Clear();
                     _members.AddRange(CampAssaults.Members(em));
                     break;
@@ -717,12 +735,12 @@ namespace Hearth.Village
             foreach (Entity v in standing) middle += em.GetComponentData<VillagerBody>(v).Position / standing.Count;
             if (standing.Count > 0)
                 fallen.Sort((x, y) => math.distance(em.GetComponentData<VillagerBody>(x).Position, middle).CompareTo(math.distance(em.GetComponentData<VillagerBody>(y).Position, middle)));
-            bool campStands = OrcCamps.Has(em, out _, out _);
+            bool campStands = OrcCamps.Of(em, a.CampId, out _, out _);
             going.AddRange(standing);
             for (int i = 0; i < fallen.Count; i++)
             {
                 if (i < carriers || !campStands) going.Add(fallen[i]);
-                else TakenToTheCage(fallen[i], now);
+                else TakenToTheCage(fallen[i], now, a.CampId);
             }
             a.Retreating = retreat;
             a.Worker = Entity.Null;
@@ -757,19 +775,18 @@ namespace Hearth.Village
         }
 
         /// <summary>A fallen attacker left behind: into the cage, as a captive.</summary>
-        void TakenToTheCage(Entity v, double now)
+        void TakenToTheCage(Entity v, double now, int campId)
         {
             EntityManager em = EntityManager;
             em.RemoveComponent<Assaulting>(v);
             if (em.HasComponent<KnockedOut>(v)) em.RemoveComponent<KnockedOut>(v);
             em.SetComponentData(v, new PathState());
-            em.AddComponentData(v, new Captive { AtCamp = true, KillAt = now + Combat.CaptiveDays * WorldTime.DayLength });
+            int hours = OrcCamps.Hold(em, v, now, campId);
             Alchemy.Lose(em, v); // H4-2
             VillagerBody b = em.GetComponentData<VillagerBody>(v);
-            b.Position = VillagerBody.Centre(OrcCamps.CageCell(em));
+            b.Position = VillagerBody.Centre(OrcCamps.CageCell(em, campId));
             b.Sleeping = false;
             em.SetComponentData(v, b);
-            int hours = (int)math.round(Combat.CaptiveDays * 24f);
             ColonyLog.Post(em, $"{em.GetComponentData<Villager>(v).Name} caiu no acampamento e foi parar na jaula! Pague o resgate ({Combat.RansomCoins} moedas) ou volte em até {hours} horas.", MessageKind.Danger, null, v);
         }
 

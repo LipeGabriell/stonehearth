@@ -457,6 +457,10 @@ namespace Hearth.Village
         public Entity ReservedBy;
         /// <summary>How far gone food lying here is (as in a stockpile slot).</summary>
         public float Spoil;
+        /// <summary>H3-5 C: desde quando espera alguém carregar (segundos do mundo).</summary>
+        public double WaitingSince;
+        /// <summary>H3-5 B: de onde veio, para a entrada no estoque (None: pelo item).</summary>
+        public FlowCause From;
     }
 
     /// <summary>The herbalist's gathering ground (a dragged area): there first for herbs.</summary>

@@ -111,7 +111,7 @@ namespace Hearth.Client
 
         static string StuckGo(BottleneckKind kind) => kind switch
         {
-            BottleneckKind.NoFood => "Ver estoque",
+            BottleneckKind.NoFood or BottleneckKind.RunningOut => "Ver estoque",
             BottleneckKind.NoBed => "Ver morador",
             BottleneckKind.SiteStopped => "Ver obra",
             BottleneckKind.OrdersStopped => "Ver pedidos",
@@ -128,7 +128,7 @@ namespace Hearth.Client
             {
                 BottleneckKind.NoFood => Cozy.Icone("bread", 34f),
                 BottleneckKind.NoBed => Cozy.ItemIcon(Item.Bed, 34f),
-                BottleneckKind.NoPlace => Cozy.ItemIcon(b.Item, 34f),
+                BottleneckKind.NoPlace or BottleneckKind.WaitingLoad or BottleneckKind.RunningOut => Cozy.ItemIcon(b.Item, 34f),
                 BottleneckKind.SiteStopped => Cozy.Icone("house", 34f),
                 BottleneckKind.OrdersStopped => Cozy.Icone("hammer", 34f),
                 BottleneckKind.Idle => Cozy.Icone("people", 34f),
@@ -165,6 +165,7 @@ namespace Hearth.Client
             string detail = b.Detail ?? "", place = Em.Exists(b.Place) ? Settlements.Name(Em, b.Place) : "";
             if (place.Length > 0 && detail.StartsWith(place)) detail = detail.Substring(place.Length).TrimStart(' ', '·');
             VisualElement row = Cozy.Entrada(icon, b.Title, Capital(detail), right, b.Grave ? Cozy.Falta : (Color?)null, 6f);
+            row.name = "travando-" + b.Kind + "-" + b.Place.Index;
             row.Query<Label>().ForEach(l => { if (l.parent != right) l.style.whiteSpace = WhiteSpace.Normal; });
             return row;
         }
@@ -181,12 +182,8 @@ namespace Hearth.Client
             switch (b.Kind)
             {
                 case BottleneckKind.NoFood:
-                    if (b.Place == Settlements.Village(em)) SelectTab("Estoque");
-                    else
-                    {
-                        _outpostSelected = Outposts.OfPlace(em, b.Place);
-                        OpenWindow("postos");
-                    }
+                case BottleneckKind.RunningOut:
+                    OpenStock(b.Place, b.Item);
                     return;
                 case BottleneckKind.OrdersStopped:
                     _ordersBlocked = true;

@@ -12,7 +12,7 @@ Cada caixa leva o nome do pedaço a que pertence (tronco, cabeça, cajado, manga
 o jogo separar o traje nas partes que ele anima (`partes`).
 
 O dragão vem na escala do estudo; o +55 % aprovado (matriz 1,55 de `modelos.json`) é aplicado uma
-vez só, no desenho do jogo (`VolcanoRenderSystem.DragonScale`), não aqui.
+vez só, no desenho do jogo (`DragonArt.Scale`), não aqui.
 
 `python Tools/voxart/confere_astra.py . <pacote> h4` confere estas funções contra os VOX do pacote.
 """
@@ -763,8 +763,6 @@ def _de(estudo, *partes):
 
 # Onde o jogo prende cada pedaço que se mexe (o pivô, no referencial do estudo): VolcanoRenderSystem,
 # ForestRenderSystem e WildFaunaRenderSystem usam os mesmos números.
-DRAGON_WING = (11, 27, 5)        # a raiz da asa direita (a esquerda em -x), girando em z
-DRAGON_FLAP = 25                 # graus da batida de asa que o jogo já usa
 VULTURE_WING = (5, 15, -3)
 VULTURE_FLAP = 15
 DEER_LEG_TOP = 7                 # as canelas do cervo-branco giram no alto (y 7)
@@ -780,24 +778,18 @@ _ERRANTE_HEX = {"542433": "SLATE_DARK", "a03632": "SLATE", "d65432": "IRON_DARK"
 _ERRANTE = {}
 
 
+def tinta_errante():
+    """O índice da paleta do errante para cada índice do Rubro (rigs.py pinta os dois numa malha só)."""
+    if not _ERRANTE:
+        _ERRANTE.update({cor(h.upper()): voxlib.INDEX[n] for h, n in _ERRANTE_HEX.items()})
+    return _ERRANTE
+
+
 def modelos_fauna():
-    """O dragão nas duas poses, a fauna aprovada, o elemental B3 e o grande guardião B8 (grupo
-    fauna). Escalas do pacote (1,55 do dragão, 1,32 dos espíritos e do guardião): só no jogo."""
+    """A fauna aprovada, o elemental B3 e o grande guardião B8 (grupo
+    fauna). O dragão, com as juntas
+    e as asas V4, é de rigs.py. Escalas do pacote (1,32 dos espíritos e do guardião): só no jogo."""
     out = []
-    _ERRANTE.update({cor(h.upper()): voxlib.INDEX[n] for h, n in _ERRANTE_HEX.items()})
-    terra, ar = dragao(False), dragao(True)
-    out.append(_modelo(terra, "dragon_ground", list(terra)))
-    out.append(_modelo(ar, "dragon_air", _de(ar, "corpo")))
-    for lado, s in (("asa_d", 1), ("asa_e", -1)):
-        piv = (DRAGON_WING[0] * s, DRAGON_WING[1], DRAGON_WING[2])
-        fica = _sem_choque(ar, {lado}, piv, range(-DRAGON_FLAP, DRAGON_FLAP + 1, 5))
-        out.append(_modelo(ar, "dragon_wing_" + ("r" if s > 0 else "l"), fica, piv))
-    # O dragão errante dos eventos (H4-7): o mesmo Rubro nas mesmas poses, em azul-cinza.
-    for m in list(out[:4]):
-        w = voxlib.Model(m.name.replace("dragon_", "wanderer_"))
-        w.v = {p: _ERRANTE.get(c, c) for p, c in m.v.items()}
-        w.pivot = m.pivot
-        out.append(w)
     for (n, j), nome in FAUNA.items():
         est = fauna(n, j)
         if n == 0:
@@ -916,43 +908,5 @@ def forma(n, asas=False, j=0):
     return m
 
 
-FORM_LEG_TOP = (5, 5, 7)          # lobo, urso, cervo: as canelas vão até esta altura e giram no alto dela
-FORM_STEP = (30, 18, 28)          # o balanço das patas que o jogo já dá a cada bicho
+FORM_LEG_TOP = (5, 5, 7)          # lobo, urso, cervo: as canelas vão até esta altura (os corpos com juntas são de rigs.py)
 FORM_NAMES = ("wolf", "bear", "deer")
-DRUID_OWL_WING = (7, 11, 0)       # a raiz da asa aberta da coruja (a esquerda em -x)
-DRUID_OWL_FLAP = 35
-
-
-def _patas(est, nome, n):
-    """As quatro canelas de uma forma, cada uma com o pivô no alto dela (no meio), sem o que entraria
-    no corpo no balanço do passo."""
-    out = []
-    pernas = _de(est, "perna")
-    for frente in (False, True):
-        for s in (-1, 1):
-            cel = [p for p in pernas if (p[0] > 0) == (s > 0) and (p[2] > 0) == frente]
-            xs = sorted({p[0] for p in cel}); zs = sorted({p[2] for p in cel})
-            piv = (xs[len(xs) // 2], FORM_LEG_TOP[n], zs[len(zs) // 2])
-            est.parte.update({p: "perna_x" for p in cel})
-            fica = _sem_choque(est, {"perna_x"}, piv, range(-FORM_STEP[n], FORM_STEP[n] + 1, 3), eixo="x")
-            est.parte.update({p: "perna" for p in cel})
-            out.append((_modelo(est, nome + "_leg_" + ("f" if frente else "b") + ("r" if s > 0 else "l"), fica, piv), piv))
-    return out
-
-
-def modelos_formas():
-    """As formas do Druida (grupo fauna, arquivos próprios: a fauna comum não é tocada)."""
-    out = []
-    for n in range(3):
-        est = forma(n)
-        nome = "druid_" + FORM_NAMES[n]
-        out.append(_modelo(est, nome, _de(est, "corpo", "tronco")))
-        out += [m for m, _ in _patas(est, nome, n)]
-    out.append(_modelo(forma(3), "druid_owl", list(forma(3))))
-    voo = forma(3, True)
-    out.append(_modelo(voo, "druid_owl_flying", _de(voo, "corpo", "tronco")))
-    for lado, s in (("asa_d", 1), ("asa_e", -1)):
-        piv = (DRUID_OWL_WING[0] * s, DRUID_OWL_WING[1], DRUID_OWL_WING[2])
-        fica = _sem_choque(voo, {lado}, piv, range(-DRUID_OWL_FLAP, DRUID_OWL_FLAP + 1, 5))
-        out.append(_modelo(voo, "druid_owl_wing_" + ("r" if s > 0 else "l"), fica, piv))
-    return out

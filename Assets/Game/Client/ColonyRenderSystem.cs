@@ -161,8 +161,8 @@ namespace Hearth.Client
                         && Travel.Drawn(em, v, em.GetComponentData<VillagerBody>(v).Position))
                     {
                         Highlight.Capturing = v == ToolController.HoverVillager;
-                        // H4-5: o Druida em forma de bicho desenha o bicho (provisório: os modelos do lobo, urso e cervo; a coruja em cubos).
-                        if (!ForestRenderSystem.DrawDruidForm(em, v, time)) VillagerModel.Draw(em, v, time, v == Selected);
+                        // H4-5: o Druida em forma de bicho desenha o bicho (e a transformação).
+                        if (!BeastArt.Draw(em, v, time)) VillagerModel.Draw(em, v, time, v == Selected);
                         Highlight.Capturing = false;
                     }
             ClipProbe.Owner = "other";
@@ -385,6 +385,7 @@ namespace Hearth.Client
             if (!VoxArt.Ready) return;
             using var q = em.CreateEntityQuery(typeof(Raider));
             if (q.IsEmpty) return;
+            ClanArt.Refresh(em);
             double now = 0;
             using (var tq = em.CreateEntityQuery(typeof(WorldTime))) if (!tq.IsEmpty) now = tq.GetSingleton<WorldTime>().Seconds;
             using var raiders = q.ToComponentDataArray<Raider>(Allocator.Temp);
@@ -393,11 +394,11 @@ namespace Hearth.Client
             {
                 Raider r = raiders[i];
                 if (ViewSlice.HidesThingAt(r.Position.y) || !Sight.Sees(em, r.Position) || !Travel.Drawn(em, orcs[i], r.Position)) continue;
-                DrawOrc(r, now);
+                DrawOrc(r, now, em.HasComponent<NeighbourSoldier>(orcs[i]) ? ClanId.None : ClanArt.Of(em, orcs[i], r.CampId));
             }
         }
 
-        internal static void DrawOrc(in Raider r, double now)
+        internal static void DrawOrc(in Raider r, double now, ClanId clan = ClanId.None)
         {
             bool down = now < r.StunnedUntil;
             bool laden = r.Carrying != Entity.Null || r.LootCount > 0;
@@ -413,7 +414,7 @@ namespace Hearth.Client
             float lift = down ? 0.76f : 0.05f + breath + 0.065f * Mathf.Abs(stride);
             var torso = root * Matrix4x4.TRS(new Vector3(0, lift, 0), Quaternion.Euler(lean, 0, stride * 3f), Vector3.one);
             string model = r.Kind != RaiderKind.Captor ? "animals/orc" : r.Carrying != Entity.Null ? "animals/orc_captor_full" : "animals/orc_captor";
-            VoxArt.Draw(model, torso);
+            VoxArt.Draw(model, torso, ClanArt.Tunic(clan));
             // What it took (a pile, a patrol's catch) over its head: a placeholder until there is art.
             if (r.LootCount > 0 && r.Carrying == Entity.Null) Cubes.Box(torso, new Vector3(0f, 2.95f, 0f), new Vector3(0.6f, 0.45f, 0.6f), ItemCatalog.Color(r.Loot));
             for (int side = -1; side <= 1; side += 2)

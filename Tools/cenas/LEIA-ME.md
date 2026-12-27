@@ -53,7 +53,7 @@ Todo comando que muda o mundo deixa nele a marca **mundo de testes**. A marca va
 
 Para deslocar a posição, use `de=norte|sul|leste|oeste|nordeste... dist=40`. Com `livre=sim [lado=9]`, a bancada procura perto um chão aberto e plano, sem árvore. Ela só enxerga o que está carregado, então rode `carregar` antes.
 
-**Aldeões** (`quem=`): `todos`, `adultos`, `lutadores` (guardas, arqueiros, cavaleiros), `sel` (o escolhido na tela), `N` (o N-ésimo pelo Id), um nome ou o começo dele, ou `perto` (o mais perto do aqui). Com `n=`, o comando pega só os primeiros N.
+**Aldeões** (`quem=`): `todos`, `adultos`, `lutadores` (guardas, arqueiros, cavaleiros), `sel` (o escolhido na tela), `N` (o N-ésimo pelo Id; `-1` é o último criado), um nome ou o começo dele, ou `perto` (o mais perto do aqui). Com `n=`, o comando pega só os primeiros N.
 
 **Itens** (`item=`): o nome do enum (`Bread`, `Log`, `IronBar`) ou o nome do jogo sem acento e com hífen (`pao`, `tora`).
 
@@ -111,7 +111,7 @@ Há 86 comandos em 8 famílias. A ajuda completa sai de `ajuda`.
 - `orcs estrada [em=] [alerta=60]`: sem `em=`, o trecho é o ponto da linha até uma vizinha que passa mais perto do acampamento.
 - `orcs posto [n=4] [posto=1]`
 - `orcs vizinha [vila=1] [n=4]`
-- `dragao [estado=voando|pousado|dormindo|acordado] [vida=] [ira=] [em=] [segundos=]`
+- `dragao [estado=voando|pousado|dormindo|acordado|atacando] [vida=] [ira=] [em=] [giro=] [segundos=] [especial=rugido|queda|sopro|asas|magma]`: `especial=` o põe na Fúria e só deixa sair aquele golpe; sem ele, volta o sorteio. A queda pede `estado=atacando` e alguém ao relento a até 24 do lugar.
 - `remover [raio=20] [em=aqui] [tipo=todos|orcs|bichos]`: zera a vida, e o jogo conta a morte normalmente.
 
 **mundo** (9):
@@ -143,6 +143,7 @@ Há 86 comandos em 8 famílias. A ajuda completa sai de `ajuda`.
 - `caminho tipo=aconchego|oficio|comercio|bastiao|expansao`
 - `mago [quem=] [poder=muro|lanca|esfriar|chamar] [em=]`: o Mago de Fogo, com a Brasa cheia; `poder=` lança na hora.
 - `druida [quem=] [forma=humano|lobo|urso|cervo|coruja]`
+- `pose nome= [quem=1]`: repete uma pose no aldeão, sem regra nenhuma junto; `nome=nenhuma` para. Formas do Druida: `morder`, `patas`, `chifrada`, `coice`, `garras`. De gente: `espada-diagonal|lateral|estocada`, `escudo-frente|alto|empurrao`, `esquiva-passo|salto|baixa`, `forte-cima|varredura|ascendente`, `arco-direto|alto|inclinado`, `socorro-atadura|pocao|ervas`, `tambor-alternado|duplo|rapido`.
 - `estrada [vila=1|acampamento] [para=posto1] [passando=ultimo]`: a estrada de carroça pronta, com rampa em cada desnível. Sem ela, num relevo com paredões a carroça não parte (é regra do jogo). Espere uns segundos antes de mandar a carroça.
 - `enviar carroca [vila=1|acampamento] [para=posto1]`: `vila=acampamento` escolhe a vizinha cuja linha passa mais perto do acampamento orc; `para=` manda a um lugar.
 - `enviar enviado [vila=1] [proposta=tratado|alianca|aluguel|partilha|romper|mediar|contrato] [quem=]`

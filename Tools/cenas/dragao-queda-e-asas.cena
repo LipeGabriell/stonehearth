@@ -1,0 +1,118 @@
+# As animações do Rubro aprovadas em 26/12, com a regra: a queda (aviso, sopro em cone, baque, desorientado),
+# o rugido, o sopro e o golpe de asas com a decolagem. O relógio do jogo anda 2 s por segundo real em 1x.
+mundo semente=12345
+vila aldeoes=6 comida=100
+hora h=11
+clima tipo=limpo
+ver-tudo sim
+carregar em=vila de=leste dist=34 raio=3
+esperar carregar
+aldeoes n=5 oficio=guarda nivel=3 em=vila de=leste dist=34 livre=sim lado=17
+camera olhar=ultimo distancia=52 giro=30 inclinacao=46
+esperar 2s
+velocidade x=0.5
+dragao estado=atacando em=ultimo especial=queda vida=600
+esperar 0.5s
+pausar
+capturar queda-1-sobe.png ui=nao
+velocidade x=0.5
+esperar 2.0s
+pausar
+capturar queda-2-aviso.png ui=nao
+velocidade x=0.5
+esperar 1.5s
+pausar
+capturar queda-3-sopro.png ui=nao
+velocidade x=0.5
+esperar 1.5s
+pausar
+capturar queda-4-sopro.png ui=nao
+velocidade x=0.5
+esperar 1.3s
+pausar
+capturar queda-5-sopro.png ui=nao
+velocidade x=0.5
+esperar 1.8s
+pausar
+capturar queda-6-cai.png ui=nao
+velocidade x=0.5
+esperar 1.0s
+pausar
+capturar queda-7-cai.png ui=nao
+velocidade x=0.5
+esperar 0.55s
+pausar
+capturar queda-8-baque.png ui=nao
+velocidade x=0.5
+esperar 0.35s
+pausar
+capturar queda-9-arremesso.png ui=nao
+velocidade x=0.5
+esperar 1.1s
+pausar
+capturar queda-10-desorientado.png ui=nao
+velocidade x=0.5
+esperar 1.4s
+pausar
+capturar queda-11-desorientado.png ui=nao
+velocidade x=0.5
+velocidade x=1
+encher
+curar
+dragao estado=pousado em=ultimo especial=rugido segundos=200
+velocidade x=0.5
+esperar 2s
+pausar
+capturar rugido-1.png ui=nao
+velocidade x=0.5
+esperar 0.5s
+pausar
+capturar rugido-2.png ui=nao
+velocidade x=0.5
+esperar 0.35s
+pausar
+capturar rugido-3.png ui=nao
+velocidade x=0.5
+esperar 3s
+dragao estado=pousado em=ultimo especial=sopro segundos=200
+esperar 1.3s
+pausar
+capturar sopro-1.png ui=nao
+velocidade x=0.5
+esperar 0.5s
+pausar
+capturar sopro-2.png ui=nao
+velocidade x=0.5
+esperar 0.7s
+pausar
+capturar sopro-3.png ui=nao
+velocidade x=0.5
+esperar 3s
+encher
+curar
+dragao estado=pousado em=ultimo especial=asas
+esperar 1s
+pausar
+capturar asas-1.png ui=nao
+velocidade x=0.5
+esperar 0.6s
+pausar
+capturar asas-2.png ui=nao
+velocidade x=0.5
+esperar 0.5s
+pausar
+capturar asas-3-batida.png ui=nao
+velocidade x=0.5
+esperar 0.4s
+pausar
+capturar asas-4.png ui=nao
+velocidade x=0.5
+esperar 1.4s
+pausar
+capturar asas-5-decola.png ui=nao
+velocidade x=0.5
+esperar 1.5s
+pausar
+capturar asas-6-decola.png ui=nao
+velocidade x=0.5
+despejar estado.txt

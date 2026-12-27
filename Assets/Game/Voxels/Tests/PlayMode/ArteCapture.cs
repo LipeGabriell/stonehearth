@@ -148,7 +148,9 @@ namespace Hearth.Voxels.Tests
                     VillagerBody b = em.GetComponentData<VillagerBody>(p.v);
                     b.Position = p.at; b.Heading = p.heading; b.Working = p.working; b.Sleeping = false;
                     em.SetComponentData(p.v, b);
-                    em.SetComponentData(p.v, new VillagerTask { Kind = TaskKind.Wander, Timer = 9999f });
+                    em.SetComponentData(p.v, em.GetComponentData<Villager>(p.v).Name.ToString() == "Poco"
+                        ? new VillagerTask { Kind = TaskKind.WaterField, Step = 1, Block = 1, Extra = faced, Timer = 9999f } // a tarefa do jogo: de pé ao poço
+                        : new VillagerTask { Kind = TaskKind.Wander, Timer = 9999f });
                 }
             }
 
@@ -376,9 +378,10 @@ namespace Hearth.Voxels.Tests
                 float t = Time.time;
                 var landed = new DragonData { Set = true, Position = At(30f, 0f, 12f), Heading = math.PI / 2f, State = DragonState.Sleeping };
                 var flying = new DragonData { Set = true, Position = At(54f, 2f, 14f), Heading = 0f, State = DragonState.Flying };
-                VolcanoRenderSystem.Dragon(landed, t);
-                VolcanoRenderSystem.Dragon(flying, t);
-                if (fury) { DragonFuryRenderSystem.ScaleFire(landed, t); DragonFuryRenderSystem.ScaleFire(flying, t); }
+                // Dois ao mesmo tempo: cada um com a sua chave (as brasas saem do último desenhado).
+                DragonArt.Draw(false, landed.Position, landed.Heading, false, DragonPose.Of(DragonAct.Sleep, t, 0f, false), DragonArt.Rubro, t);
+                if (fury) DragonFuryRenderSystem.ScaleFire(landed, t, t);
+                DragonArt.Draw(false, flying.Position, flying.Heading, true, DragonPose.Of(DragonAct.Fly, t, 0f, true), DragonArt.Rubro + 100, t);
                 for (int k = 0; k < 3; k++)
                 {
                     Vector3 p = At(1.5f + k * 2f, 1.2f + (k % 2) * 0.4f, 25.5f);

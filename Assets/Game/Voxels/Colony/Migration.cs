@@ -16,6 +16,11 @@ namespace Hearth.Village
     public struct MigrationState : IComponentData
     {
         public int Clan;
+        /// <summary>Qual dos sete clãs (EXTRA-11): um que ainda não tem acampamento.</summary>
+        public ClanId Who;
+        /// <summary>O posto atacado de passagem agora (zero: nenhum), desde quando, e o último já saqueado.</summary>
+        public int3 Post, LastPost;
+        public double PostSince;
         public int2 Edge, Destination;
         public int Start, Fallen, Carts;
         public float Days, Speed, Length;
@@ -59,32 +64,10 @@ namespace Hearth.Village
         public int3 Cell;
     }
 
-    /// <summary>
-    /// O segundo acampamento (o do clã que chegou): com tudo de H1-1 que cabe sem mexer no
-    /// acampamento único de hoje — Guerreiros, Suprimento e Alerta próprios, ataque à vila quando
-    /// tem mais Alerta que o outro (nunca os dois juntos), ataques às vilas vizinhas ao alcance e os
-    /// guardas no totem. Numa entidade própria, com a identidade do clã.
-    /// </summary>
-    public struct ClanCamp : IComponentData
-    {
-        public int Clan;
-        public int2 Location;
-        public int3 Center;
-        public int Warriors;
-        public float Supply, Alert;
-        public double GrowAt, Founded;
-        public bool Cleared;
-        /// <summary>Alguém no totem (os guardas caídos): o trabalho somado e quando foi.</summary>
-        public float TotemWork;
-        public double TotemAt;
-        /// <summary>O bando contra a vila: esperando a rota, fora.</summary>
-        public bool BandPending, BandOut;
-        public int LastDay;
-    }
-
-    /// <summary>A próxima vez que o acampamento do clã ataca uma vila vizinha (por vila).</summary>
+    /// <summary>A próxima vez que um acampamento longe ataca uma vila vizinha (por vila, na entidade dele; o
+    /// relógio do acampamento de frente é o da vila: TownDiplomacy.NextOrcRaid).</summary>
     [InternalBufferCapacity(0)]
-    public struct ClanTownRaid : IBufferElementData
+    public struct CampTownRaid : IBufferElementData
     {
         public Entity Town;
         public double Next;
@@ -97,10 +80,10 @@ namespace Hearth.Village
         public Entity Town;
     }
 
-    /// <summary>A migração orc (H4-7, evento 4) e o segundo acampamento.</summary>
+    /// <summary>A migração orc (H4-7, evento 4) e o acampamento que ela deixa.</summary>
     public static class Migration
     {
-        public static bool OfClan(EventOrcKind kind) => kind == EventOrcKind.Clan || kind == EventOrcKind.ClanGuard;
+        public static bool OfClan(EventOrcKind kind) => kind == EventOrcKind.Clan;
 
         public static MigrationState Of(EntityManager em)
         {
@@ -119,45 +102,22 @@ namespace Hearth.Village
 
         // ------------------------------------------------------------------ o segundo acampamento
 
-        public static bool ClanCamp(EntityManager em, out ClanCamp camp)
+        /// <summary>O acampamento de um clã que migrou: um acampamento comum (OrcCamp), longe da vila.</summary>
+        public static bool ClanCamp(EntityManager em, out OrcCamp camp)
         {
+            foreach (Entity e in OrcCamps.All(em))
+            {
+                camp = em.GetComponentData<OrcCamp>(e);
+                if (camp.Far) return true;
+            }
             camp = default;
-            Entity e = ClanCampEntity(em);
-            if (e == Entity.Null) return false;
-            camp = em.GetComponentData<ClanCamp>(e);
-            return !camp.Cleared;
-        }
-
-        public static Entity ClanCampEntity(EntityManager em)
-        {
-            using var q = em.CreateEntityQuery(typeof(ClanCamp));
-            if (q.IsEmpty) return Entity.Null;
-            using var all = q.ToEntityArray(Allocator.Temp);
-            foreach (Entity e in all) if (!em.GetComponentData<ClanCamp>(e).Cleared) return e;
-            return all[0];
+            return false;
         }
 
         public static bool ClanCampStands(EntityManager em) => ClanCamp(em, out _);
 
-        /// <summary>Quantos acampamentos orcs há no mundo agora (nunca mais de dois).</summary>
-        public static int Camps(EntityManager em) => (OrcCamps.Has(em, out _, out _) ? 1 : 0) + (ClanCampStands(em) ? 1 : 0);
-
-        /// <summary>O acampamento de H1-1 não reúne bando enquanto o do clã tem mais Alerta ou já tem bando fora.</summary>
-        public static bool HoldsMainBand(EntityManager em, float mainAlert)
-        {
-            if (!ClanCamp(em, out ClanCamp c)) return false;
-            return c.BandOut || c.BandPending || c.Alert > mainAlert;
-        }
-
-        public static void AddClanSupply(EntityManager em, float amount)
-        {
-            Entity e = ClanCampEntity(em);
-            if (e == Entity.Null) return;
-            ClanCamp c = em.GetComponentData<ClanCamp>(e);
-            if (c.Cleared) return;
-            c.Supply = math.clamp(c.Supply + amount, 0f, CampRules.MostSupply);
-            em.SetComponentData(e, c);
-        }
+        /// <summary>Quantos acampamentos orcs há no mundo agora (com a migração, nunca mais de dois).</summary>
+        public static int Camps(EntityManager em) => OrcCamps.All(em).Count;
 
         public static bool PactOffered(EntityManager em, Entity town)
         {
@@ -183,9 +143,10 @@ namespace Hearth.Village
             buffer.Clear();
             foreach (int3 c in route) buffer.Add(new ClanRoute { Cell = c });
             Random r = WorldEvents.Roll(em, s.Count, 0xC1A8u);
+            Random who = WorldEvents.Roll(em, s.Count, 0xC1A9u);
             var m = new MigrationState
             {
-                Clan = s.Count, Edge = edge, Destination = (int2)math.floor(dest),
+                Clan = s.Count, Who = ClanRules.Another(em, ref who), Edge = edge, Destination = (int2)math.floor(dest),
                 Start = r.NextInt(WorldEventRules.ClanMin, WorldEventRules.ClanMax + 1), Carts = WorldEventRules.ClanCarts,
                 Days = r.NextFloat(WorldEventRules.ClanDaysMin, WorldEventRules.ClanDaysMax),
                 Length = Travel.Length(route),
@@ -527,7 +488,7 @@ namespace Hearth.Village
             }
             else m.Numbers = true;
             Set(em, m);
-            ColonyLog.Attack(em, $"Um clã orc entrou no mundo {WorldEvents.Direction(em, (float2)m.Edge)}: {m.Start} guerreiros e {m.Carts} carroças, rumo {WorldEvents.Direction(em, (float2)m.Destination)}.",
+            ColonyLog.Attack(em, $"O clã {ClanRules.Name(m.Who)} entrou no mundo {WorldEvents.Direction(em, (float2)m.Edge)}: {m.Start} guerreiros e {m.Carts} carroças, rumo {WorldEvents.Direction(em, (float2)m.Destination)}.",
                 WorldEvents.Cell(em, (float2)m.Edge));
         }
 
@@ -600,6 +561,7 @@ namespace Hearth.Village
                 m.Carts = 0;
                 Set(em, m);
                 foreach (Entity o in ClanOrcs(em, m.Clan)) em.DestroyEntity(o);
+                Pieces.OrcsGone(em);
                 ColonyLog.Post(em, "O clã orc ficou sem caminho e voltou para a borda.", MessageKind.Goal, travel.LeadOf(m.Group));
                 return true;
             }
@@ -607,8 +569,17 @@ namespace Hearth.Village
             int3 lead = travel.LeadOf(m.Group);
             if (!held)
             {
+                Entity post = PostNear(em, lead, m.LastPost);
+                if (post != Entity.Null) KeepLoaded(em, m.Group, lead); // para o grupo poder sair da estrada ali
                 if (VillageNear(em, (float3)lead, WorldEventRules.PassReach) && travel.Halt(m.Group, now))
-                    ColonyLog.Attack(em, "O clã orc parou para atacar quem está perto do caminho!", lead);
+                    ColonyLog.Attack(em, $"O clã {ClanRules.Name(m.Who)} parou para atacar quem está perto do caminho!", lead);
+                else if (post != Entity.Null && travel.Halt(m.Group, now))
+                {
+                    m.Post = em.GetComponentData<Outpost>(post).Site;
+                    m.PostSince = now;
+                    Set(em, m);
+                    Outposts.Pause(em, $"O clã {ClanRules.Name(m.Who)} saiu do caminho para saquear {Outposts.Name(em, post)}! Mande reforço ou deixe os moradores se defenderem.", m.Post);
+                }
             }
             else
             {
@@ -616,12 +587,43 @@ namespace Hearth.Village
                 foreach (Entity o in ClanOrcs(em, m.Clan))
                     if (!em.HasComponent<Travelling>(o) && VillageNear(em, em.GetComponentData<Raider>(o).Position, WorldEventRules.PassReach)) any = true;
                 m = Of(em);
+                if (!m.Post.Equals(int3.zero) && PostDone(em, m, now)) { m.LastPost = m.Post; m.Post = int3.zero; }
+                any |= !m.Post.Equals(int3.zero);
                 if (any) m.QuietSince = 0;
                 else if (m.QuietSince <= 0) m.QuietSince = now;
-                else if (now - m.QuietSince >= WorldEventRules.ClanQuietSeconds) { travel.Release(m.Group); m.QuietSince = 0; }
+                else if (now - m.QuietSince >= WorldEventRules.ClanQuietSeconds) { travel.Release(m.Group); StreamAnchors.Remove(em, m.Group, AnchorKind.Encounter); m.QuietSince = 0; }
                 Set(em, m);
             }
             return false;
+        }
+
+        /// <summary>Um posto do jogador, fundado e com algo no estoque, a até PassReach do caminho (nunca duas vezes seguidas o mesmo).</summary>
+        static Entity PostNear(EntityManager em, int3 at, int3 last)
+        {
+            foreach (Entity e in Outposts.All(em))
+            {
+                Outpost p = em.GetComponentData<Outpost>(e);
+                if (p.Phase != OutpostPhase.Founded || p.Site.Equals(last) || math.distance((float2)p.Site.xz, (float2)at.xz) > WorldEventRules.PassReach) continue;
+                if (PostRaids.Stacks(em, e) > 0) return e;
+            }
+            return Entity.Null;
+        }
+
+        static void KeepLoaded(EntityManager em, Entity group, int3 at)
+        {
+            using var q = em.CreateEntityQuery(typeof(VoxelWorldConfig));
+            if (!q.IsEmpty) StreamAnchors.Put(em, group, AnchorKind.Encounter, StreamAnchors.ColumnOf(at, q.GetSingleton<VoxelWorldConfig>()));
+        }
+
+        /// <summary>O saque de passagem acabou: o posto não tem mais nada, cada um já leva algo, ou passou da hora.</summary>
+        static bool PostDone(EntityManager em, in MigrationState m, double now)
+        {
+            if (now - m.PostSince > WorldEventRules.PassPostHours * WorldTime.DayLength / 24.0) return true;
+            Entity post = PostRaids.PostAt(em, m.Post);
+            if (post == Entity.Null || PostRaids.Stacks(em, post) == 0) return true;
+            foreach (Entity o in ClanOrcs(em, m.Clan))
+                if (!em.HasComponent<Travelling>(o) && em.GetComponentData<Raider>(o).LootCount == 0) return false;
+            return true;
         }
 
         /// <summary>Alguém da vila de pé (no mundo, não em viagem) a até tanto de um ponto.</summary>
@@ -637,34 +639,13 @@ namespace Hearth.Village
             return false;
         }
 
-        /// <summary>Um orc do clã caiu (na viagem) ou um guarda do acampamento do clã.</summary>
-        public static void ClanOrcFell(EntityManager em, Entity e, int3 at, double now)
+        /// <summary>Um orc do clã caiu na viagem (os do acampamento dele contam em OrcCamps.Fallen).</summary>
+        public static void ClanOrcFell(EntityManager em, Entity e)
         {
-            EventOrc o = em.GetComponentData<EventOrc>(e);
-            if (o.Kind == EventOrcKind.Clan)
-            {
-                MigrationState m = Of(em);
-                if (m.Clan == o.Clan) { m.Fallen++; Set(em, m); }
-                return;
-            }
-            Entity ce = ClanCampEntity(em);
-            if (ce == Entity.Null) return;
-            ClanCamp c = em.GetComponentData<ClanCamp>(ce);
-            if (c.Clan != o.Clan) return;
-            c.Warriors = math.max(0, c.Warriors - 1);
-            c.Alert = math.min(CampRules.MostAlert, c.Alert + CampRules.AlertPerOrcKilled);
-            em.SetComponentData(ce, c);
-        }
-
-        /// <summary>Um orc do bando do clã (contra a vila) caiu: o clã perde 1.</summary>
-        public static void ClanRaiderFell(EntityManager em, Entity e)
-        {
-            Entity ce = ClanCampEntity(em);
-            if (ce == Entity.Null) return;
-            ClanCamp c = em.GetComponentData<ClanCamp>(ce);
-            c.Warriors = math.max(0, c.Warriors - 1);
-            c.Alert = math.min(CampRules.MostAlert, c.Alert + CampRules.AlertPerOrcKilled);
-            em.SetComponentData(ce, c);
+            MigrationState m = Of(em);
+            if (m.Clan != em.GetComponentData<EventOrc>(e).Clan) return;
+            m.Fallen++;
+            Set(em, m);
         }
 
         /// <summary>Disperso (metade morta): as carroças ficam com a carga onde estavam; o resto foge para a borda.</summary>
@@ -678,8 +659,8 @@ namespace Hearth.Village
             Set(em, m);
             if (carts > 0)
             {
-                StockpileOps.Drop(em, Item.Bread, WorldEventRules.CartFood, at);
-                StockpileOps.Drop(em, Item.IronBar, WorldEventRules.CartIron, at);
+                StockpileOps.Drop(em, Item.Bread, WorldEventRules.CartFood, at, FlowCause.Found);
+                StockpileOps.Drop(em, Item.IronBar, WorldEventRules.CartIron, at, FlowCause.Found);
             }
             foreach (Entity o in ClanOrcs(em, m.Clan))
             {
@@ -704,24 +685,37 @@ namespace Hearth.Village
             m.Arrived = true;
             Set(em, m);
             int warriors = Standing(em);
-            foreach (Entity o in ClanOrcs(em, m.Clan)) em.DestroyEntity(o); // viram os números do acampamento
-            if (ClanCampStands(em) || warriors <= 0) return;
-            Entity e = em.CreateEntity(typeof(ClanCamp));
-            em.SetName(e, "ClanCamp");
+            // Os que chegaram viram os números do acampamento; o que saquearam no caminho vai para o depósito.
+            var loot = new List<(Item item, int n)>();
+            foreach (Entity o in ClanOrcs(em, m.Clan))
+            {
+                Raider r = em.GetComponentData<Raider>(o);
+                if (r.LootCount > 0) loot.Add((r.Loot, r.LootCount));
+                em.DestroyEntity(o);
+            }
+            if (ClanCampStands(em) || warriors <= 0) { Pieces.OrcsGone(em); return; }
             TerrainContext ctx = VoxelWorldBootstrap.TerrainContextOf(em);
             int2 loc = m.Destination;
             // O totem fica no fim da rota (de lá o bando sai para a vila).
             int3 centre = new int3(loc.x, TerrainGenerator.SurfaceHeight(loc.x, loc.y, ctx) + 1, loc.y);
             DynamicBuffer<ClanRoute> walked = Route(em);
             if (m.Planned && walked.Length > 0 && walked[walked.Length - 1].Cell.xz.Equals(loc)) centre = walked[walked.Length - 1].Cell;
-            em.SetComponentData(e, new ClanCamp
+            OrcCamp camp = OrcCamps.Founded(loc, now);
+            camp.Clan = m.Who == ClanId.None ? ClanRules.First : m.Who;
+            camp.Far = true;
+            camp.Built = true; // no chão, com as estruturas, quando alguém chegar perto (RaidSystem.Ground)
+            camp.Center = centre;
+            camp.Warriors = warriors;
+            camp.LastAt = camp.SeenAt = now;
+            camp.SeenWarriors = warriors;
+            camp.Raids = OrcCamps.FrontCamp(em).Raids; // ninguém começa do zero: a vila já é conhecida
+            int id = em.GetComponentData<OrcCamp>(OrcCamps.Put(em, camp)).CampId;
+            foreach ((Item item, int n) in loot)
             {
-                Clan = m.Clan, Location = loc, Center = centre,
-                Warriors = warriors, Supply = CampRules.StartSupply, Alert = CampRules.StartAlert, Founded = now,
-                GrowAt = now + CampRules.GrowEveryDays * WorldTime.DayLength, LastDay = (int)(now / WorldTime.DayLength),
-            });
-            em.AddBuffer<ClanTownRaid>(e);
-            Alerts.Warn(em, $"O clã se instalou {WorldEvents.Direction(em, (float2)loc)}: um segundo acampamento orc, com {warriors} guerreiros.", new int3(loc.x, TerrainGenerator.SurfaceHeight(loc.x, loc.y, ctx) + 1, loc.y));
+                OrcCamps.Keep(em, item, n, id);
+                OrcCamps.Supplied(em, id, CampRules.SupplyPerPile);
+            }
+            Alerts.Warn(em, $"O clã {ClanRules.Name(camp.Clan)} se instalou {WorldEvents.Direction(em, (float2)loc)}: outro acampamento orc, com {warriors} guerreiros.", new int3(loc.x, TerrainGenerator.SurfaceHeight(loc.x, loc.y, ctx) + 1, loc.y));
             OfferPacts(em, loc);
         }
 
@@ -799,202 +793,25 @@ namespace Hearth.Village
             return true;
         }
 
-        /// <summary>"Atacar o acampamento do clã": os lutadores livres vão até o totem (em viagem).</summary>
-        public static bool AttackCamp(EntityManager em, out string why)
-        {
-            why = null;
-            if (!ClanCamp(em, out ClanCamp c)) { why = "não há acampamento do clã"; return false; }
-            List<Entity> fighters = FreeFighters(em);
-            if (fighters.Count == 0) { why = "nenhum lutador livre"; return false; }
-            if (!Travel.Send(em, fighters, c.Center, TravelFaction.Village, "o acampamento do clã", TravelErrand.None, out _, out why)) return false;
-            ColonyLog.Post(em, $"{fighters.Count} lutadores saíram para atacar o acampamento do clã.", MessageKind.Danger, c.Center);
-            return true;
-        }
-
         public static string EventLine(EntityManager em, double now)
         {
             MigrationState m = Of(em);
             double arrive = m.DepartAt + m.Days * WorldTime.DayLength;
-            return $"Clã orc: {Standing(em)} guerreiros, chega em {WorldEvents.DaysTo(now, arrive)} d";
+            return $"{ClanRules.Name(m.Who)}: {Standing(em)} guerreiros, chega em {WorldEvents.DaysTo(now, arrive)} d";
         }
 
-        // ------------------------------------------------------------------ o acampamento do clã, todo segundo
-
-        /// <summary>
-        /// A vida do segundo acampamento: Alerta que sobe a cada dia, um guerreiro a cada 2 dias com
-        /// suprimento, o bando contra a vila (o de mais Alerta; nunca os dois juntos), os ataques às
-        /// vilas vizinhas, os guardas no totem com a área carregada, e o totem derrubado.
-        /// </summary>
-        public static void Watch(EntityManager em, double now)
+        /// <summary>O acampamento de um clã que migrou caiu (CampAssaults.Destroy): acabam os pactos contra ele e, sem
+        /// nenhum acampamento agora, a regra de H1-3 (outro bando em 12 a 18 dias) volta a valer.</summary>
+        public static void CampFell(EntityManager em, in OrcCamp camp, double now)
         {
-            Entity e = ClanCampEntity(em);
-            if (e == Entity.Null) return;
-            ClanCamp c = em.GetComponentData<ClanCamp>(e);
-            if (c.Cleared) return;
-            int day = (int)(now / WorldTime.DayLength);
-            Difficulty difficulty = Defense.Rules(em).Difficulty;
-            while (c.LastDay < day)
-            {
-                c.LastDay++;
-                float perDay = difficulty == Difficulty.Challenging ? CampRules.AlertPerDayChallenging : CampRules.AlertPerDay;
-                c.Alert = math.clamp(c.Alert + perDay / TownStances.RaidSpacing(em), 0f, CampRules.MostAlert);
-            }
-            if (now >= c.GrowAt)
-            {
-                c.GrowAt = now + CampRules.GrowEveryDays * WorldTime.DayLength;
-                if (c.Supply >= CampRules.GrowSupply && c.Warriors < CampRules.MostWarriors) { c.Warriors++; c.Supply -= CampRules.WarriorCost; }
-            }
-            em.SetComponentData(e, c);
-            if (difficulty != Difficulty.Peaceful)
-            {
-                Band(em, e, now);
-                TownRaidsFrom(em, e, now);
-            }
-            Guards(em, e, now);
-        }
-
-        /// <summary>O bando do clã contra a vila: com Alerta de reunião, mais Alerta que o outro, sem bando de nenhum dos dois fora.</summary>
-        static void Band(EntityManager em, Entity e, double now)
-        {
-            ClanCamp c = em.GetComponentData<ClanCamp>(e);
-            if (c.BandOut)
-            {
-                using var q = em.CreateEntityQuery(typeof(ClanRaider));
-                if (q.IsEmpty) { c.BandOut = false; em.SetComponentData(e, c); }
-                return;
-            }
-            bool mainOut = OrcCamps.Has(em, out _, out OrcCamp main) && main.Band != BandPhase.None;
-            bool ready = c.Alert >= CampRules.GatherAlert && c.Warriors >= CampRules.GatherWarriors && c.Supply >= CampRules.GatherSupply
-                         && !mainOut && !Defense.RaidersAround(em) && (!OrcCamps.Has(em, out _, out OrcCamp other) || c.Alert > other.Alert);
-            if (!ready && !c.BandPending) return;
-            TravelSystem travel = em.World.GetExistingSystemManaged<TravelSystem>();
-            RaidSystem raids = em.World.GetExistingSystemManaged<RaidSystem>();
-            if (travel == null || raids == null) return;
-            c.BandPending = true;
-            em.SetComponentData(e, c);
-            var route = new List<int3>();
-            RouteAnswer answer = travel.RouteLater(e, c.Center, Banners.HomeCell(em), route, nearWithin: CampRules.AnyDistance); // F-001: sem escalar
-            if (answer == RouteAnswer.Waiting) return;
-            c = em.GetComponentData<ClanCamp>(e);
-            c.BandPending = false;
-            if (route.Count == 1) route.Add(route[0]); // cercado no acampamento: abre caminho dali
-            if (answer != RouteAnswer.Found || route.Count < 2) { c.Alert -= 10f; em.SetComponentData(e, c); return; }
-            int size = math.max(1, c.Warriors - CampRules.GuardsLeft);
-            var band = new List<Entity>();
-            for (int i = 0; i < size; i++)
-            {
-                Entity o = raids.Spawn(route[0], RaiderKind.Raider);
-                em.AddComponentData(o, new ClanRaider { Clan = c.Clan });
-                band.Add(o);
-            }
-            Entity g = travel.SendFromAfar(band, route, TravelFaction.Orcs, TravelErrand.None, "a vila");
-            if (g == Entity.Null) { foreach (Entity o in band) em.DestroyEntity(o); em.SetComponentData(e, c); return; }
-            c.BandOut = true;
-            c.Alert = math.max(0f, c.Alert - CampRules.AlertPerBand);
-            c.Supply = math.max(0f, c.Supply - CampRules.SupplyPerBand);
-            em.SetComponentData(e, c);
-            ColonyLog.Attack(em, $"Um bando do clã orc ({size}) vem para a vila!", Banners.HomeCell(em));
-        }
-
-        /// <summary>Os ataques do clã às vilas vizinhas ao alcance dele (H3-2), a cada 8 a 12 dias por vila.</summary>
-        static void TownRaidsFrom(EntityManager em, Entity e, double now)
-        {
-            ClanCamp c = em.GetComponentData<ClanCamp>(e);
-            if (c.Warriors < DiplomacyRules.OrcRaidWarriors) return;
-            using var q = em.CreateEntityQuery(typeof(Town), typeof(TownDiplomacy));
-            using var towns = q.ToEntityArray(Allocator.Temp);
-            foreach (Entity t in towns)
-            {
-                Town town = em.GetComponentData<Town>(t);
-                TownDiplomacy d = em.GetComponentData<TownDiplomacy>(t);
-                if (d.Destroyed || now < d.RuinUntil || TownRaids.Of(em, t, out _)) continue;
-                float dist = math.distance((float2)town.Location, (float2)c.Location);
-                if (dist > DiplomacyRules.OrcRaidReach) continue;
-                DynamicBuffer<ClanTownRaid> next = em.GetBuffer<ClanTownRaid>(e);
-                int k = -1;
-                for (int i = 0; i < next.Length; i++) if (next[i].Town == t) k = i;
-                var r = new Random(math.max(1u, math.hash(new int4(town.Location, c.Clan, (int)(now / WorldTime.DayLength)))));
-                double every = r.NextFloat(DiplomacyRules.OrcRaidEveryLeast, DiplomacyRules.OrcRaidEveryMost) * WorldTime.DayLength;
-                if (k < 0) { next.Add(new ClanTownRaid { Town = t, Next = now + every }); continue; }
-                if (now < next[k].Next) continue;
-                next[k] = new ClanTownRaid { Town = t, Next = now + every };
-                int orcs = r.NextInt(DiplomacyRules.OrcRaidLeast, DiplomacyRules.OrcRaidMost + 1);
-                Entity raid = TownRaids.Start(em, t, orcs, now);
-                TownRaid tr = em.GetComponentData<TownRaid>(raid);
-                tr.ArriveAt = now + dist / Combat.RaiderSpeed; // do acampamento do clã, não do de H1-1
-                em.SetComponentData(raid, tr);
-                return;
-            }
-        }
-
-        /// <summary>
-        /// Os guardas do acampamento do clã, com a área carregada (até 4, dos guerreiros); com todos
-        /// caídos, quem fica 30 s no totem o derruba e o acampamento acaba. Sem acampamento nenhum,
-        /// a regra de H1-3 volta (outro bando em 12 a 18 dias).
-        /// </summary>
-        static void Guards(EntityManager em, Entity e, double now)
-        {
-            ClanCamp c = em.GetComponentData<ClanCamp>(e);
-            VoxelReader w = VoxelReader.Create(em);
-            if (!w.IsLoaded(c.Center))
-            {
-                // Longe de todos: os guardas voltam a ser números.
-                using var q0 = em.CreateEntityQuery(typeof(EventOrc), typeof(Raider));
-                using var all0 = q0.ToEntityArray(Allocator.Temp);
-                foreach (Entity o in all0) if (em.GetComponentData<EventOrc>(o).Kind == EventOrcKind.ClanGuard) em.DestroyEntity(o);
-                return;
-            }
-            int have = 0;
-            using (var q = em.CreateEntityQuery(typeof(EventOrc), typeof(Raider)))
-            using (var all = q.ToEntityArray(Allocator.Temp))
-                foreach (Entity o in all)
-                {
-                    EventOrc eo = em.GetComponentData<EventOrc>(o);
-                    if (eo.Kind == EventOrcKind.ClanGuard && eo.Clan == c.Clan) have++;
-                }
-            int want = math.min(WorldEventRules.ClanGuards, c.Warriors);
-            RaidSystem raids = em.World.GetExistingSystemManaged<RaidSystem>();
-            if (have < want && raids != null && !c.BandOut && now - c.TotemAt > 60.0)
-            {
-                if (Nav.TryStandNear(ref w, c.Center.xz, c.Center.y, 8, out int3 feet))
-                    for (int i = have; i < want; i++)
-                    {
-                        Entity o = raids.Spawn(feet, RaiderKind.Raider);
-                        em.AddComponentData(o, new EventOrc { Kind = EventOrcKind.ClanGuard, Clan = c.Clan });
-                    }
-                return;
-            }
-            if (have > 0 && c.Warriors > 0) { c.TotemWork = 0f; em.SetComponentData(e, c); return; }
-            // Ninguém de guarda: alguém da vila no totem o derruba (30 s somados).
-            bool at = VillageNear(em, VillagerBody.Centre(c.Center), 3f);
-            if (!at) return;
-            c.TotemWork += (float)math.clamp(now - (c.TotemAt > 0 ? c.TotemAt : now), 0.0, 2.0);
-            c.TotemAt = now;
-            if (c.TotemWork >= WorldEventRules.ClanTotemSeconds) { Destroy(em, e, now); return; }
-            em.SetComponentData(e, c);
-        }
-
-        /// <summary>O acampamento do clã destruído (testes e o totem derrubado).</summary>
-        public static void Destroy(EntityManager em, Entity e, double now)
-        {
-            ClanCamp c = em.GetComponentData<ClanCamp>(e);
-            c.Cleared = true;
-            em.SetComponentData(e, c);
-            DynamicBuffer<ClanPact> pacts = WorldEvents.Buffer<ClanPact>(em);
-            pacts.Clear();
-            ColonyLog.Post(em, "O acampamento do clã foi destruído.", MessageKind.Goal, c.Center);
-            // Sem nenhum acampamento agora: a regra de H1-3 (outro bando em 12 a 18 dias) volta a valer.
-            Entity colony = Colony.Ensure(em);
-            if (em.HasComponent<OrcCamp>(colony))
-            {
-                OrcCamp main = em.GetComponentData<OrcCamp>(colony);
-                if (main.Cleared && main.ReturnAt <= 0)
-                {
-                    var r = new Random(math.max(1u, math.hash(new int2(c.Clan, (int)(now / 60.0)))));
-                    main.ReturnAt = now + r.NextFloat(CampRules.ReturnMinDays, CampRules.ReturnMaxDays) * WorldTime.DayLength;
-                    em.SetComponentData(colony, main);
-                }
-            }
+            WorldEvents.Buffer<ClanPact>(em).Clear();
+            Entity front = OrcCamps.FrontEntity(em);
+            if (front == Entity.Null) return;
+            OrcCamp main = em.GetComponentData<OrcCamp>(front);
+            if (!main.Cleared || main.ReturnAt > 0) return;
+            var r = new Random(math.max(1u, math.hash(new int2(camp.CampId, (int)(now / 60.0)))));
+            main.ReturnAt = now + r.NextFloat(CampRules.ReturnMinDays, CampRules.ReturnMaxDays) * WorldTime.DayLength;
+            em.SetComponentData(front, main);
         }
     }
 }

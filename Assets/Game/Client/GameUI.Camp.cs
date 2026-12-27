@@ -1,5 +1,6 @@
 using Hearth.Village;
 using Hearth.Voxels;
+using Hearth.Voxels.Construction;
 using Unity.Entities;
 using Unity.Mathematics;
 using UnityEngine;
@@ -15,13 +16,27 @@ namespace Hearth.Client
     /// </summary>
     public partial class GameUI
     {
-        public void OpenCamp() => OpenWindow("acampamento");
+        /// <summary>O acampamento da ficha aberta (0: o de frente).</summary>
+        int _campShown;
+
+        public void OpenCamp(int campId = 0)
+        {
+            _campShown = campId;
+            OpenWindow("acampamento");
+        }
 
         /// <summary>A click on the ground this near the totem is a click on the camp.</summary>
-        public static bool IsCampAt(EntityManager em, int3 cell)
+        public static bool IsCampAt(EntityManager em, int3 cell, out int campId)
         {
-            if (!OrcCamps.Has(em, out _, out OrcCamp camp) || !camp.Built) return false;
-            return math.cmax(math.abs(cell.xz - camp.Center.xz)) <= CampRules.CampRadius && math.abs(cell.y - camp.Center.y) <= 6;
+            campId = 0;
+            foreach (Entity e in OrcCamps.All(em))
+            {
+                OrcCamp camp = em.GetComponentData<OrcCamp>(e);
+                if (!camp.Built || math.cmax(math.abs(cell.xz - camp.Center.xz)) > CampRules.CampRadius || math.abs(cell.y - camp.Center.y) > 6) continue;
+                campId = camp.CampId;
+                return true;
+            }
+            return false;
         }
 
         /// <summary>A direction as the compass says it, from the village (+z is north, +x east).</summary>
@@ -48,11 +63,12 @@ namespace Hearth.Client
             EntityManager em = Em;
             _windowTitle.text = "Acampamento orc";
             WindowIcon("icons/sword");
-            if (!OrcCamps.Has(em, out Entity colony, out OrcCamp camp) || !camp.Built)
+            if (!OrcCamps.Of(em, _campShown, out _, out OrcCamp camp) || !camp.Built)
             {
                 Add(Cozy.Chip("desfeito", Cozy.ChipKind.Plain));
                 return;
             }
+            Entity colony = Colony.Ensure(em);
             double now = em.GetComponentData<WorldTime>(colony).Seconds;
             var body = Cozy.Column();
             Add(body);
@@ -61,6 +77,7 @@ namespace Hearth.Client
             var top = Cozy.Row(0);
             top.style.flexWrap = Wrap.Wrap;
             top.style.marginBottom = 12;
+            top.Add(ClanArt.Tag(camp.Clan));
             string seen;
             if (camp.SeenAt <= 0) seen = "nunca visto";
             else
@@ -82,12 +99,12 @@ namespace Hearth.Client
                 where.style.marginRight = 6;
                 top.Add(where);
             }
-            if (OrcPatrols.Out(em)) top.Add(Cozy.Chip("patrulha fora", Cozy.ChipKind.Bad));
+            if (OrcPatrols.Out(em, camp.CampId)) top.Add(Cozy.Chip("patrulha fora", Cozy.ChipKind.Bad));
             body.Add(top);
 
             // Warriors, supply, alert.
             bool fresh = camp.SeenAt > 0 && now - camp.SeenAt <= WorldTime.DayLength;
-            string warriors = fresh ? $"{camp.SeenWarriors} de {CampRules.MostWarriors}"
+            string warriors = fresh ? $"{camp.SeenWarriors} de {math.max(CampRules.MostWarriors, camp.SeenWarriors)}"
                 : camp.SeenAt > 0 ? $"cerca de {camp.SeenWarriors}" : "?";
             float known = camp.SeenAt > 0 ? camp.SeenWarriors / (float)CampRules.MostWarriors : 0f;
             body.Add(CampRow("icons/espadas", "Guerreiros", known, Cozy.Telha, -1f, warriors,
@@ -108,7 +125,7 @@ namespace Hearth.Client
             using (var q = em.CreateEntityQuery(typeof(CampStructure)))
             using (var all = q.ToComponentDataArray<CampStructure>(Unity.Collections.Allocator.Temp))
                 foreach (CampStructure s in all)
-                    switch (s.Kind)
+                    if (s.CampId == camp.CampId) switch (s.Kind)
                     {
                         case CampStructureKind.Totem: totem = true; break;
                         case CampStructureKind.Tent: tents++; break;
@@ -131,7 +148,7 @@ namespace Hearth.Client
             }
             if (cage)
             {
-                var held = Defense.Captives(em);
+                var held = Defense.Captives(em, camp.CampId);
                 string inside = held.Count == 0 ? "vazia" : held.Count == 1 ? em.GetComponentData<Villager>(held[0]).Name.ToString() : $"{held.Count} presos";
                 Part($"jaula · {inside}", "icons/cadeado", null);
             }
@@ -142,7 +159,7 @@ namespace Hearth.Client
             var actions = Cozy.Row(0);
             actions.style.justifyContent = Justify.FlexEnd;
             actions.style.marginTop = 6;
-            bool gathering = em.HasComponent<RaidWarning>(colony) && camp.Band != BandPhase.Out;
+            bool gathering = em.HasComponent<RaidWarning>(colony) && OrcCamps.Same(em, em.GetComponentData<RaidWarning>(colony).CampId, camp.CampId) && camp.Band != BandPhase.Out;
             Button toll = Cozy.Btn($"Pedágio · {Defense.TollCoins}", () =>
             {
                 if (!Defense.PayToll(Em, out string why) && ToolController.Instance != null) ToolController.Instance.Message = "Não deu: " + why + ".";
@@ -155,6 +172,7 @@ namespace Hearth.Client
             actions.Add(toll);
             Button attack = Cozy.Btn("Atacar", () =>
             {
+                _attackCamp = _campShown;
                 CloseWindow();
                 OpenSubmenu("defesa");
             }, Cozy.BtnKind.Alarm, "icons/espadas", iconTint: Cozy.Creme);
@@ -200,11 +218,39 @@ namespace Hearth.Client
             return row;
         }
 
+        /// <summary>O acampamento que recebe o tributo (0: o de frente).</summary>
+        int _tributeCamp;
+
+        /// <summary>Com mais de um acampamento conhecido, para qual deles vai o tributo.</summary>
+        void TributeTargets(VisualElement into, EntityManager em)
+        {
+            if (!OrcCamps.Stands(em, _tributeCamp)) _tributeCamp = 0;
+            var known = new System.Collections.Generic.List<OrcCamp>();
+            foreach (Entity e in OrcCamps.All(em))
+            {
+                OrcCamp c = em.GetComponentData<OrcCamp>(e);
+                if (c.Built && c.SeenAt > 0) known.Add(c);
+            }
+            if (known.Count == 0) return;
+            if (!OrcCamps.Stands(em, _tributeCamp)) _tributeCamp = known[0].CampId;
+            if (known.Count == 1) return;
+            var row = Cozy.Row(4);
+            row.style.flexWrap = Wrap.Wrap;
+            foreach (OrcCamp c in known)
+            {
+                int id = c.CampId;
+                Button b = Cozy.Button(ClanRules.Name(c.Clan), () => { _tributeCamp = id; RenderWindow(); }, ClanArt.Cloth(c.Clan), 12f);
+                b.SetEnabled(!OrcCamps.Same(em, id, _tributeCamp));
+                row.Add(b);
+            }
+            into.Add(row);
+        }
+
         /// <summary>Per frame while the camp's sheet is open: it stands beside the camp on the screen.</summary>
         void UpdateCampSheet()
         {
             if (!WindowOpen || _windowKind != "acampamento" || _camera == null) return;
-            if (!OrcCamps.Has(Em, out _, out OrcCamp camp) || !camp.Built) return;
+            if (!OrcCamps.Of(Em, _campShown, out _, out OrcCamp camp) || !camp.Built) return;
             float left = 0f, top = 0f;
             if (WorldToPanel(new Vector3(camp.Center.x + 0.5f, camp.Center.y + 1f, camp.Center.z + 0.5f), out Vector2 panel))
             {

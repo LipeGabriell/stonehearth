@@ -8,13 +8,9 @@ namespace Hearth.Village
 {
     public static partial class CampRules
     {
-        /// <summary>O acampamento nasce a tantos blocos do estandarte (menos num mundo pequeno demais).</summary>
-        public const int SiteDistance = 74;
         /// <summary>Direções tentadas em cada anel, e o giro entre uma e a seguinte (radianos).</summary>
         public const int SiteAngles = 24;
         public const float SiteTurn = 2.4f;
-        /// <summary>Sem lugar no anel de sempre, os outros: tantas vezes a distância, nesta ordem.</summary>
-        public static readonly float[] SiteRings = { 1f, 1.15f, 0.85f, 1.3f, 1.5f, 0.7f };
         /// <summary>No terreno sem as obras do jogador, chegar a até tantos blocos do estandarte já serve
         /// (o chão junto dele pode ter mudado).</summary>
         public const float SiteNear = 4f;
@@ -41,10 +37,14 @@ namespace Hearth.Village
             public Entity Asker;
             public int2 Best;
             public float BestGap = float.MaxValue;
+            /// <summary>O ponto de ronda do melhor lugar, e o do escolhido.</summary>
+            public int3 BestBeat;
             public System.Diagnostics.Stopwatch Clock = System.Diagnostics.Stopwatch.StartNew();
         }
 
         SiteSearch _site;
+        /// <summary>O ponto de ronda do lugar escolhido por último (zero: num mundo de teste).</summary>
+        int3 _siteBeat;
         /// <summary>Chega, mas dando muita volta (vem antes de qualquer lugar de onde não se chega).</summary>
         const float LongWay = 0.01f;
         readonly List<int3> _siteRoute = new List<int3>();
@@ -54,6 +54,8 @@ namespace Hearth.Village
         public int SiteRoutes;
         public double SiteMs;
         public float SiteGap;
+        /// <summary>Medidas: escolhe como antes de 26/12 (74 blocos), para comparar.</summary>
+        public bool SiteAsBefore;
 
         /// <summary>O lugar do acampamento, com um sorteio só (a direção em que a procura começa).</summary>
         SiteAnswer FindSite(int3 banner, int2? old, out int2 at)
@@ -62,18 +64,21 @@ namespace Hearth.Village
             at = default;
             if (_site == null)
             {
+                _siteBeat = default;
                 _site = new SiteSearch { Angle = _random.NextFloat(0f, 6.283f), Asker = em.CreateEntity() };
                 SiteRoutes = 0;
             }
             var cfg = SystemAPI.GetSingleton<VoxelWorldConfig>();
             int2 size = cfg.WorldSizeInColumns * cfg.SubchunkSize.xz;
             var terrain = VoxelWorldBootstrap.TerrainContextOf(em);
-            int radius = math.min(CampRules.SiteDistance, math.cmin(size) / 3);
+            bool far = CampRules.Far(cfg) && !SiteAsBefore;
+            float[] rings = far ? CampRules.SiteRings : CampRules.TestSiteRings;
+            int radius = math.min(far ? CampRules.SiteDistance : CampRules.TestSiteDistance, math.cmin(size) / 3);
             TravelSystem travel = World.GetExistingSystemManaged<TravelSystem>();
-            for (; _site.Tried < CampRules.SiteAngles * CampRules.SiteRings.Length; _site.Tried++, _site.Natural = false)
+            for (; _site.Tried < CampRules.SiteAngles * rings.Length; _site.Tried++, _site.Natural = false)
             {
                 float angle = _site.Angle + CampRules.SiteTurn * _site.Tried;
-                float ring = radius * CampRules.SiteRings[_site.Tried / CampRules.SiteAngles];
+                float ring = radius * rings[_site.Tried / CampRules.SiteAngles];
                 int2 spot = banner.xz + (int2)math.round(new float2(math.cos(angle), math.sin(angle)) * ring);
                 if (math.any(spot < 5) || math.any(spot >= size - 5)) continue;
                 if (old.HasValue && math.distance((float2)spot, (float2)old.Value) < CampRules.NewCampFarFromOld) continue;
@@ -95,8 +100,8 @@ namespace Hearth.Village
                     SiteRoutes++;
                     float gap = answer == RouteAnswer.Found ? math.distance((float3)_siteRoute[_siteRoute.Count - 1], (float3)goal) : float.MaxValue * 0.5f;
                     if (gap <= (_site.Natural ? CampRules.SiteNear : 0f) && _siteRoute.Count > CampRules.SiteDetour * ring) gap = LongWay;
-                    else if (gap <= (_site.Natural ? CampRules.SiteNear : 0f)) { SiteGap = 0f; return Chosen(spot, out at); }
-                    if (gap < _site.BestGap) { _site.BestGap = gap; _site.Best = spot; }
+                    else if (gap <= (_site.Natural ? CampRules.SiteNear : 0f)) { SiteGap = 0f; if (far) _siteBeat = CampRules.BeatOn(_siteRoute, banner); return Chosen(spot, out at); }
+                    if (gap < _site.BestGap) { _site.BestGap = gap; _site.Best = spot; _site.BestBeat = far ? CampRules.BeatOn(_siteRoute, banner) : default; }
                     // Um acampamento que volta encontra a vila já murada: vale o terreno sem as obras.
                     if (_site.Natural || !old.HasValue) break;
                     _site.Natural = true;
@@ -106,6 +111,7 @@ namespace Hearth.Village
             {
                 SiteGap = _site.BestGap <= LongWay ? 0f : _site.BestGap;
                 if (SiteGap > 0f) UnityEngine.Debug.LogWarning($"[Orcs] no camp site walks all the way to the village at {banner}: the nearest stops {SiteGap:0} blocks short, at {_site.Best}");
+                _siteBeat = _site.BestBeat;
                 return Chosen(_site.Best, out at);
             }
             Chosen(default, out _);

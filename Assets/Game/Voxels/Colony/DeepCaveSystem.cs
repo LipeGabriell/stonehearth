@@ -369,14 +369,14 @@ namespace Hearth.Village
             if (s.Sentinel == SentinelState.Dormant) s.Sentinel = SentinelState.Awake;
             int3 chest = h.RuinChest;
             int3 front = chest + (h.RuinSentinel - chest) / 2;
-            StockpileOps.Drop(em, Item.Relic, 1, front);
+            StockpileOps.Drop(em, Item.Relic, 1, front, FlowCause.Found);
             DeepFinds finds = DeepKnowledge.Of(em);
             string tablet = "";
             if (finds.TabletsOut < CaveRules.Tablets)
             {
                 finds.TabletsOut++;
                 DeepKnowledge.Set(em, finds);
-                StockpileOps.Drop(em, Item.Tablet, 1, front);
+                StockpileOps.Drop(em, Item.Tablet, 1, front, FlowCause.Found);
                 tablet = " e uma tábua escrita";
             }
             ColonyLog.Post(em, $"A porta da ruína cedeu, e algo guarda este lugar. A arca tem uma relíquia{tablet}.", MessageKind.Danger, h.RuinDoor);

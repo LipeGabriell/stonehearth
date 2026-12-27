@@ -606,10 +606,10 @@ namespace Hearth.Village
                 if (weak || c.Count > 0)
                 {
                     // Ferido demais para carregar (ou com as mãos ocupadas): a pilha fica no chão para um carregador.
-                    StockpileOps.Drop(em, m.Find, m.Count, feet);
+                    StockpileOps.Drop(em, m.Find, m.Count, feet, FlowCause.Found);
                     continue;
                 }
-                em.SetComponentData(v, new Carrying { Item = m.Find, Count = m.Count, UnitCost = ItemCatalog.Value(m.Find) });
+                em.SetComponentData(v, new Carrying { Item = m.Find, Count = m.Count, UnitCost = ItemCatalog.Value(m.Find), From = FlowCause.Found });
             }
             string story = e.Story.ToString();
             string text = (e.CalledBack ? "A expedição chamada de volta chegou" : $"A expedição voltou com {piles} {(piles == 1 ? "pilha" : "pilhas")}") + (brought.Count > 0 ? ": " + string.Join(", ", brought) : "") + "."

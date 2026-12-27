@@ -262,16 +262,16 @@ namespace Hearth.Voxels.Tests
         {
             StreamAnchors.SetCamera(Em, BannerColumn, View);
             Entity colony = Colony.Ensure(Em);
-            Em.AddComponentData(colony, new OrcCamp { Location = _w.Far, Built = true });
+            OrcCamps.Put(Em, new OrcCamp { Location = _w.Far, Built = true });
             _w.Tick(60);
             Assert.AreEqual(1, CountAnchors(AnchorKind.OrcCamp));
             Assert.IsTrue(_w.Loaded(FarColumn), "the camp's ground is loaded by its anchor");
             Assert.IsTrue(_w.Loaded(FarColumn + StreamRules.OrcCampRadius), "out to its radius");
             Assert.IsTrue(_w.Anchors.IsDataOnly(FarColumn), "and not drawn, far from the camera");
 
-            OrcCamp camp = Em.GetComponentData<OrcCamp>(colony);
+            OrcCamp camp = OrcCamps.FrontCamp(Em);
             camp.Cleared = true;
-            Em.SetComponentData(colony, camp);
+            OrcCamps.SetFront(Em, camp);
             _w.Tick(2);
             Assert.AreEqual(0, CountAnchors(AnchorKind.OrcCamp));
             Assert.IsFalse(_w.Loaded(FarColumn), "a cleared camp no longer keeps its ground");
