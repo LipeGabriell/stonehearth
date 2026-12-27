@@ -110,8 +110,19 @@ namespace Hearth.Voxels.Tests
                     if (Dragon != null) Dragon.Update();
                     _mage.Update();
                     _spells.Update();
-                    Advance(Dt);
+                    if (!_gameClock) Advance(Dt);
                 }
+            }
+
+            bool _gameClock;
+
+            /// <summary>O relógio da partida: o calendário anda só pelo StockSystem, dois segundos por segundo na tela.</summary>
+            public void GameClock()
+            {
+                _gameClock = true;
+                ColonyClock c = Em.GetComponentData<ColonyClock>(Colony.Ensure(Em));
+                c.CalendarRate = WorldTime.DefaultCalendarRate;
+                Em.SetComponentData(Colony.Ensure(Em), c);
             }
 
             public DragonData D => Hearth.Village.Dragon.State(Em);

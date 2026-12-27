@@ -217,7 +217,14 @@ namespace Hearth.Village
             float reach = Spells.Def(spell).Reach;
             if (task.Step == 0)
             {
-                if (power != MagePower.Calm && power != MagePower.Step && power != MagePower.Phoenix && math.distance(em.GetComponentData<VillagerBody>(v).Position, (float3)task.Target) > reach
+                Entity forge = power == MagePower.Heart ? FireSpells.ForgeAt(em, task.Target) : Entity.Null;
+                if (forge != Entity.Null)
+                {
+                    // A forja é sólida: ele vai à frente dela, como quem trabalha ali.
+                    if (math.distance(em.GetComponentData<VillagerBody>(v).Position, (float3)task.Target) > reach && !WalkToStation(v, forge, task.Target))
+                    { Fail(v, task.Target, "sem caminho até a forja"); return; }
+                }
+                else if (power != MagePower.Calm && power != MagePower.Step && power != MagePower.Phoenix && math.distance(em.GetComponentData<VillagerBody>(v).Position, (float3)task.Target) > reach
                     && (!Nav.TryStandNear(ref _w, task.Target.xz, task.Target.y, 6, out int3 spot) || !StartWalk(v, spot)))
                 { Fail(v, task.Target, "sem caminho até o alvo"); return; }
                 Next(v, ref task, 1);

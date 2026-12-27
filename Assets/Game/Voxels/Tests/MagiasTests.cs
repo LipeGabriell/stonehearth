@@ -262,6 +262,7 @@ namespace Hearth.Voxels.Tests
             var at = new int3(20, Floor, 24);
             Entity m = Mage(lair, at, TradeLevels.ExperiencedAt);
             Spells.SetMode(em, m, Spell.Fireball, SpellMode.Off);
+            foreach (Spell other in new[] { Spell.FireLance, Spell.EmberStep, Spell.AshAegis }) Spells.SetMode(em, m, other, SpellMode.Off);
             Spells.SetMode(em, m, Spell.FireWall, SpellMode.Auto);
             bool Burning() => em.HasBuffer<FireWallCell>(Colony.Ensure(em)) && em.GetBuffer<FireWallCell>(Colony.Ensure(em)).Length > 0;
             void Wait(int ticks) { for (int i = 0; i < ticks; i++) { Hold(lair, m, at); lair.Tick(); } }
@@ -381,6 +382,7 @@ namespace Hearth.Voxels.Tests
         public void TheRoots_HoldTheBand_SlowTheChief_AndLetGo()
         {
             using var lair = new Lair("Raízes");
+            lair.GameClock();
             lair.Dragon.Enabled = false;
             EntityManager em = lair.Em;
             Entity d = Druid(lair, new int3(20, Floor, 24), TradeLevels.PractitionerAt);
@@ -416,6 +418,7 @@ namespace Hearth.Voxels.Tests
         public void TheFlock_BlindsAndSlowsOneEnemy_AndPecksIt()
         {
             using var lair = new Lair("Revoada");
+            lair.GameClock();
             lair.Dragon.Enabled = false;
             EntityManager em = lair.Em;
             Entity d = Druid(lair, new int3(20, Floor, 24), TradeLevels.ExperiencedAt);
@@ -438,6 +441,7 @@ namespace Hearth.Voxels.Tests
         public void TheOakSkin_ProtectsTheWounded_DoesNotAddToTheStoneskin_AndIgnoresTheReserveWhenDying()
         {
             using var lair = new Lair("Pele de carvalho");
+            lair.GameClock();
             lair.Dragon.Enabled = false;
             EntityManager em = lair.Em;
             Entity d = Druid(lair, new int3(20, Floor, 24), TradeLevels.SpecialistAt, 40f), friend = lair.Villager(new int3(24, Floor, 24));
@@ -471,6 +475,7 @@ namespace Hearth.Voxels.Tests
         public void TheThorns_BlockTheOrcs_HurtWhoTouches_GiveWay_AndBurnFaster()
         {
             using var lair = new Lair("Espinheiros");
+            lair.GameClock();
             lair.Dragon.Enabled = false;
             EntityManager em = lair.Em;
             Entity d = Druid(lair, new int3(20, Floor, 24), TradeLevels.ExperiencedAt);
@@ -507,6 +512,7 @@ namespace Hearth.Voxels.Tests
         public void TheAegis_StopsThreeShots_OrOneStone_OrLastsItsTime()
         {
             using var lair = new Lair("Égide");
+            lair.GameClock();
             lair.Dragon.Enabled = false;
             EntityManager em = lair.Em;
             Entity m = Mage(lair, new int3(20, Floor, 24), TradeLevels.ExperiencedAt), friend = lair.Villager(new int3(24, Floor, 24));
@@ -567,6 +573,7 @@ namespace Hearth.Voxels.Tests
         public void ThePack_RunsToTheEnemy_BitesIt_FallsToIt_AndIsNotAnAnimal()
         {
             using var lair = new Lair("Alcateia");
+            lair.GameClock();
             lair.Dragon.Enabled = false;
             EntityManager em = lair.Em;
             Entity d = Druid(lair, new int3(20, Floor, 24), TradeLevels.MasterAt);
@@ -591,6 +598,7 @@ namespace Hearth.Voxels.Tests
         public void TheStorm_MarksThenStrikes_EightTimes_AndPutsOutFire()
         {
             using var lair = new Lair("Tempestade");
+            lair.GameClock();
             lair.Dragon.Enabled = false;
             EntityManager em = lair.Em;
             Entity d = Druid(lair, new int3(20, Floor, 24), TradeLevels.MasterAt), friend = lair.Villager(new int3(32, Floor, 25));
@@ -623,6 +631,7 @@ namespace Hearth.Voxels.Tests
         public void ThePhoenix_BurnsTheLine_AndHealsTheVillage_WhereSheRests()
         {
             using var lair = new Lair("Fênix");
+            lair.GameClock();
             lair.Dragon.Enabled = false;
             EntityManager em = lair.Em;
             var at = new int3(18, Floor, 24);
@@ -798,6 +807,7 @@ namespace Hearth.Voxels.Tests
         public void TheCalmedBeast_StopsTurnsAndLeaves_AndTheWolfToTameComesAndWaits()
         {
             using var lair = new Lair("Sai");
+            lair.GameClock();
             lair.Dragon.Enabled = false;
             EntityManager em = lair.Em;
             em.AddComponentData(Colony.Ensure(em), new ColonyBanner { Cell = new int3(17, Floor, 30) }); // sem ela a fauna não anda
