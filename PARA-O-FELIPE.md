@@ -1,6 +1,6 @@
 # Para quando você voltar
 
-Tudo aqui espera você ou o chat de arte. Nada disto para o resto do trabalho: onde faltava resposta, o jogo segue com o valor da coluna "Enquanto isso". Atualizado em 27/12/2026, 2h30.
+Tudo aqui espera você ou o chat de arte. Nada disto para o resto do trabalho: onde faltava resposta, o jogo segue com o valor da coluna "Enquanto isso". Atualizado em 27/12/2026, 4h50.
 
 ## 1. Decisões rápidas
 
@@ -8,15 +8,23 @@ Tudo aqui espera você ou o chat de arte. Nada disto para o resto do trabalho: o
 |---|---|---|---|
 | 1 | No Reinado, o governante pode deixar o cargo em vida? Quem assume? | Pode. O herdeiro assume na hora; sem herdeiro, você nomeia e a vila passa pelos "Tempos incertos". | O botão fica apagado, com o motivo. |
 | 2 | A câmera pode se afastar até entrar na neblina? | Não. O limite fica na distância que o jogo desenha. | Sem limite novo. |
-| 3 | A geração nova vira o padrão? | Só depois de você andar por alguns mundos dela. Os mapas e os números vêm para cá quando a parte atual terminar. | O padrão continua o de hoje. |
+| 3 | Voo da fênix: a cura vale para quem está na faixa do rasante, ou para quem está onde ela se desfaz? O chat de arte mostra o vídeo. | Onde ela se desfaz, em um círculo que você escolhe. | Essa magia ainda não entra no código. |
+| 4 | Em 3 de 24 mundos Médios testados, nenhum lugar a 150 blocos ou mais da vila tem caminho só andando. Os orcs abrem passagem e atacam. O seu grupo leva escada e, com toras no estoque, pode conseguir chegar, mas ainda não medimos em quantos desses mundos. O acampamento pode ficar mais perto neles? | Não. Manter os 150 e deixar a geração nova garantir um lugar com caminho. | Fica sempre a 150 ou mais. |
+| 5 | A geração nova vira o padrão? | Só depois de você andar por alguns mundos dela. Os mapas e os números vêm para cá quando a parte atual terminar. | O padrão continua o de hoje. |
 
 ## 2. Para ver e ouvir
 
+Os itens de 1 a 5 você pode responder direto no chat de arte.
+
 | # | O que é | Onde está |
 |---|---|---|
-| 1 | Erupção de magma do Rubro, segunda versão. Você ainda não comentou. | `rubro-v2-3.mp4`, já enviado |
-| 2 | Teste de som: quais músicas e efeitos você gostou. O acabamento de som começa por aqui. | `D:\Projetos\stonehearth-som\ouvir\ouvir.html` |
-| 3 | Lareira da praça, chama da capital e troféu da galhada. São modelos meus, provisórios. | No jogo |
+| 1 | **Voo da Fênix completo.** Aprova? A pergunta da cura está na seção 1. | `voo-da-fenix.mp4` e `voo-da-fenix-jogo.mp4`, em `D:\Projetos\stonehearth\Captures\Arte` |
+| 2 | **Acalmar fera, o bicho indo embora.** Prévia curta, porque essa pose não existia. | `Modelos-Astra\Lote-3\magias\acalmar-fera-vai-embora.mp4`, na mesma pasta |
+| 3 | **Fim das magias:** seis finais. Pode responder um por um. | `fim-das-magias.mp4`, na mesma pasta |
+| 4 | **Carvalho que ganha vida:** A, B ou C? O chat de arte recomenda a A, a mais forte desperta. A B é a que mais parece árvore quando está parada. | `carvalho-desperto-opcoes.png`, na mesma pasta |
+| 5 | Erupção de magma do Rubro, segunda versão. Você ainda não comentou. | `rubro-v2-3.mp4`, já enviado |
+| 6 | Teste de som: quais músicas e efeitos você gostou. O acabamento de som começa por aqui. | `D:\Projetos\stonehearth-som\ouvir\ouvir.html` |
+| 7 | Lareira da praça, chama da capital e troféu da galhada. São modelos meus, provisórios. | No jogo |
 
 ## 3. Para fazer no chat de arte
 
@@ -44,4 +52,7 @@ Escolhas de regra que fiz para não parar. Se discordar de alguma, é só dizer 
 - Quem termina o rito começa só com as magias do nível 1. Hoje ele já sai com todos os poderes.
 - No automático, o Mago nunca solta fogo perto da madeira da vila. Por ordem sua, solta.
 - O Despertar da floresta pede Mestre, Favor 80 e uma conversa com o espírito. Acalmar o dragão pede Mestre e ter visto o Rubro no ninho.
+- Em Acalmar fera, só o lobo que vai ser domado chega perto e senta, como na prévia. Os outros bichos param, abaixam a cabeça e vão embora.
 - Custos, danos e tempos de recarga são números de teste.
+
+**3. Cômodo e Sobrado voltaram ao menu Construir.** Tinham saído em 17/12, mas estão na prancha de telas que você aprovou em 22/12. Se quiser só parede, piso e telhado soltos, eu tiro de novo.

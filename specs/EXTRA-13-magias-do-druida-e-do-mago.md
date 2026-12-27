@@ -57,6 +57,8 @@ Muda H4-5 e H4-6: hoje o Druida e o Mago têm todos os poderes desde o rito, e s
 
 **Acalmar o dragão** pede Mestre e ter visto o Rubro no ninho uma vez. **Coração da forja** não muda a qualidade da peça, só o tempo e o combustível. **Queimadura e fogo** seguem a regra de hoje: madeira queima, pedra e metal não.
 
+**Voo da fênix, em aberto:** a prévia do chat de arte difere da tabela em duas coisas. A fênix tem 10 blocos de envergadura, voa uns 18 em linha e queima uma faixa de 8 × 2, que dá para esticar até 24 sem mudar a coreografia. E ela cura onde se desfaz, depois do rasante, em aliados fora da faixa. O Felipe decide ao ver o vídeo. Recomendação: curar onde ela se desfaz, em um círculo de raio 4 que o jogador escolhe, porque quem precisa de cura raramente está na linha dos inimigos. Tempos da prévia: 2,1 s até ela nascer, 4,3 s até o mergulho, impacto aos 5,0 s.
+
 A Lança de hoje (8 de Brasa, 6 de dano, um alvo) vira a Bola de fogo do nível 1. O uso automático de hoje passa para ela.
 
 ## 4. Na luta
@@ -77,7 +79,9 @@ Fonte: `rituais-todos.mp4`, `brasas-novas.mp4` e `fenix-BA.mp4`, com o pacote `L
 - Partículas pelo Particle System da Unity, em cubos, com tempo próprio. As marcações de alcance ficam no `CubeFx`.
 - Um só lugar guarda os efeitos: cada magia reaproveita sistemas já criados, sem criar nem destruir objeto a cada uso.
 - Teto de teste: 6 magias visíveis ao mesmo tempo, 4 000 partículas e até 1 ms por quadro na máquina do Felipe. Acima disso, as mais longe da câmera perdem primeiro as camadas extras.
-- Luz: no máximo 4 luzes de magia com alcance curto. Distorção de calor só no preset Alto.
+- Luz: no máximo 4 luzes de magia com alcance curto. A distorção de calor das prévias da Bola, do Muro e do Chamar a lava fica de fora por enquanto, pela regra do Felipe de 27/12 (prévia igual ao jogo) e pelo custo.
+- Acalmar fera: a prévia mostra o bicho chegar perto e sentar. No jogo, o lobo que vai ser domado faz isso; os outros param, abaixam a cabeça e vão embora, como manda a regra.
+- O pacote das nove magias que já existem está em `Lote-3/magias` (json por magia, `sistemas.json` e `Ritual.cs.txt`). Vale a tabela de poses e a noite nova, não a luz ambiente dos vídeos antigos.
 - Corpo na pose de 30 quadros por segundo entra com a normalização geral, depois.
 
 ## 7. Save
@@ -95,7 +99,7 @@ Por aldeão: modo de cada magia, reserva, recargas e se a especial foi liberada.
 | 5 | Alcateia, Tempestade e as duas especiais | Lote 3; guardião em ficha (BASE-5, fase 3) |
 | 6 | O visual aprovado das 20, com medida de custo | Pacote `Lote-3/magias` |
 
-O visual pode começar pelos poderes que já existem, junto com o lote 1.
+O visual das nove magias que já existem entra logo depois do lote 1.
 
 ## 9. Aceite
 

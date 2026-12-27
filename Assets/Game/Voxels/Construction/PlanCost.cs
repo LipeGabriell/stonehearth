@@ -45,7 +45,7 @@ namespace Hearth.Voxels.Construction
             foreach (var l in Lines)
             {
                 if (text.Length > 0) text.Append(" · ");
-                text.Append(l.Need).Append(' ').Append(ItemCatalog.Name(l.Item).ToLowerInvariant()).Append(" (tem ").Append(l.Have).Append(')');
+                text.Append(ItemCatalog.CountName(l.Item, l.Need)).Append(" (tem ").Append(l.Have).Append(')');
             }
             return text.ToString();
         }

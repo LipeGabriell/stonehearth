@@ -373,7 +373,10 @@ namespace Hearth.Client
             State(Traits.Name(villager.Trait), Cozy.Ganho, Capital(Traits.Description(villager.Trait)) + ".");
             MoodLevel level = MoodLevels.Of(needs.Mood);
             int trend = em.HasComponent<MoodHistory>(v) ? MoodLevels.Trend(em.GetComponentData<MoodHistory>(v).HourAgo, needs.Mood) : 0;
-            State(MoodLevels.Name(level), level >= MoodLevel.Content ? Cozy.Creme : Cozy.Falta, $"Ânimo {Mathf.RoundToInt(needs.Mood * 100f)}%" + (trend > 0 ? ", melhorando" : trend < 0 ? ", piorando" : ""),
+            // O traço e o ânimo podem ter o mesmo nome (Alegre): aí o segundo diz que é o ânimo.
+            string mood = MoodLevels.Name(level);
+            if (mood == Traits.Name(villager.Trait)) mood = "Ânimo " + mood.ToLowerInvariant();
+            State(mood, level >= MoodLevel.Content ? Cozy.Creme : Cozy.Falta, $"Ânimo {Mathf.RoundToInt(needs.Mood * 100f)}%" + (trend > 0 ? ", melhorando" : trend < 0 ? ", piorando" : ""),
                 trend == 0 ? null : Cozy.Simbolo(trend > 0 ? Cozy.Sinal.Cima : Cozy.Sinal.Baixo, trend > 0 ? Cozy.Ganho : Cozy.Falta, 8f));
             double clock = em.GetComponentData<WorldTime>(Colony.Ensure(em)).Seconds;
             bool child = em.HasComponent<Child>(v);

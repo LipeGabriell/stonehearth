@@ -57,7 +57,7 @@ Família = família do guia; Prancha = referência (ou "sem prancha: padrão X")
 | GameUI.HudB.cs | Menu de tecido com ponta (todos os submenus) | Base | oficios-menu | portada (moldura) | hud-B-defesa.png, hud-B-construir.png |
 | GameUI.Bottlenecks.cs / Janela.cs | Botão "travando" ao lado do relógio, e com janela aberta o sino com quantos avisos esperam atrás dela (o clique fecha a janela) | Cidade | cidade-travando | só tema | gargalos-B.png, hud-atras-da-janela.png |
 | GameUI.Hud.cs | _hint (mensagem da ferramenta) | Base | sem prancha: faixa | só tema | — |
-| GameUI.Hud.cs | _dock (Colocar à esquerda) | Colocar | colocar-oficinas | só tema | — |
+| GameUI.Hud.cs | _dock e Dock() (o Colocar antigo à esquerda), sem uso desde o lote 7 | — | — | pendente (código morto: apagar junto com o ToggleSubmenuConteudo antigo) | — |
 | GameUI.Hud.cs | Quadro do aldeão selecionado (unit frame) e comerciante | Moradores | sem prancha: ficha-agora (resumo) | só tema (subiu acima da barra) | game-*.png |
 | GameUI.Hud.cs | Tutorial, imigrante, encontro (cartões sob o resumo) | Eventos | sem prancha: diario-dias (cartão) | só tema | — |
 | GameUI.Hud.cs | Boletins que somem | Diário | sem prancha: faixa | só tema | — |
@@ -92,11 +92,11 @@ Família = família do guia; Prancha = referência (ou "sem prancha: padrão X")
 | GameUI.Diplomacy.cs | Diplomacia: a relação, as propostas, os presentes e quem leva | Vizinhos | vizinhos-tratado | portada | cidade-diplomacia-*.png |
 | GameUI.Ambush.cs | Escolta, Mandar ajuda, linhas de emboscada | Defesa / Eventos | defesa-ordens | só tema | — |
 | GameUI.Discovery.cs | Diário de exploração (aba Mapa) | Vizinhos | vizinhos-mapa | só tema | — |
-| GameUI.Strips.cs | Submenu Colher | Colher e Zonas | colher | só tema (no tecido) | — |
-| GameUI.Strips.cs | Submenu Zonas (Estoque, Campo, Pasto, Galinheiro, Caça; culturas; caça) | Colher e Zonas | zonas-* | só tema (no tecido; Pasto/Galinheiro do guia ficam para o lote) | zones-*.png |
+| GameUI.Colher.cs | Submenu Colher, no tecido verde da família | Colher e Zonas | colher | portada | colher-1600/1280/1920.png |
+| GameUI.Colher.cs | Submenu Zonas e o cartão acima: Estoque (tudo ou um tipo), Campo (culturas), Pasto (ovelhas ou gado, área e capacidade ao arrastar), Galinheiro e Caça (poupar fêmeas, remover) | Colher e Zonas | zonas-estoque, zonas-campo, zonas-ovelhas, zonas-gado, zonas-galinheiro, zonas-caca | portada | zonas-*.png |
 | GameUI.Strips.cs | Submenu Defesa (alerta, postura, reunir, vigia, patrulhas, milícia, perigo, ataque) | Defesa | defesa-ordens, defesa-milicia, defesa-atacar | só tema (no tecido) | defense-menu.png, hud-B-defesa.png |
-| GameUI.Submenus.cs | Submenu Colocar (categorias, busca, grade, cartão; vazio) | Colocar | colocar-oficinas, colocar-cercas | só tema (painel do HUD, à esquerda) | — |
-| GameUI.Submenus.cs | Submenu Construir (Decoração, Estrutura, Materiais, ProjectBar) | Construir | construir-comodo, construir-janela | só tema (no tecido) | build-menu.png, hud-B-construir.png |
+| GameUI.Colocar.cs | Colocar: categorias, busca, grade com a miniatura do modelo e o custo, e a faixa com a peça na mão (o que falta, Como fazer, modelo, madeira) | Colocar | colocar-oficinas, colocar-cercas | portada (só a cerca e o portão que existem) | colocar-*.png |
+| GameUI.Obras.cs | Construir: categorias, ferramentas, o pergaminho das opções, o projeto com a conta, e a faixa recolhida enquanto se desenha | Construir | construir-comodo, construir-janela | portada (sem janela 1 × 1 nem acabamento, que não existem) | construir-*.png |
 | GameUI.Patrol.cs | Traçar ronda (sobreposição, faixa, guardas livres, cartão da rota; EXTRA-2: milícia convocada na lista, com "Milícia") | Defesa | defesa-grupo | só tema | patrol-menu.png |
 | GameUI.Route.cs | Ficha do caminho (EXTRA-2): mapa do conhecido com os trechos e a rota livre, `Cozy.FichaLateral` com `Cozy.Tabela` dos trechos, rótulos de chão, falta e escada, total e diferença para a rota livre, `Cozy.LinhaCusto` das toras, Construir, Concluir/Guardar/Mudar, Usar o caminho livre; botão "Traçar caminho" no ataque, na ajuda, no reforço e na linha do posto, na expedição, no emissário, no ataque a uma vila, no tributo, na linha da vila vizinha e na ficha de quem viaja | Comércio e logística / Defesa | Caminho-B (adaptada ao guia) | portada | caminho-B.png |
 | GameUI.Citizens.cs | kind "moradores": Lista (busca, filtros com contagem, por nome, ofício ou família, páginas), Doentes, Famílias (+ vazio) e Trabalhos com a milícia | Moradores | moradores-lista, moradores-doentes, moradores-familias, moradores-trabalhos | portada | moradores-lista-*.png, moradores-doentes-*.png, moradores-familias-*.png, moradores-trabalhos-*.png |
@@ -127,12 +127,11 @@ Família = família do guia; Prancha = referência (ou "sem prancha: padrão X")
 | GameUI.Banner.cs | Onde fica a vila (escolha do estandarte e etiqueta do local) | Início | vizinhos-mapa | só tema | berco-A.png |
 | GameUI.Dev.cs | Controles de teste (F9) | — | — | só tema | — |
 
-Totais (linhas acima, cada linha pode juntar vários estados do mesmo painel): 82 linhas; **portada 36** (Ofícios no lote 2; Cidade, Vizinhos e Diário no lote 3; Moradores no lote 4; Ficha no lote 5; a ficha do caminho, EXTRA-2; o mapa, o minimapa e a ficha do grupo, EXTRA-4),
-**só tema 42**, **pendente 4** (incluindo o código morto do ToggleSubmenu e as etiquetas no mundo).
+Totais (linhas acima, cada linha pode juntar vários estados do mesmo painel): 82 linhas; **portada 40** (Ofícios no lote 2; Cidade, Vizinhos e Diário no lote 3; Moradores no lote 4; Ficha no lote 5; Construir, Colocar, Colher e Zonas nos lotes 6 a 8; a ficha do caminho, EXTRA-2; o mapa, o minimapa e a ficha do grupo, EXTRA-4),
+**só tema 37**, **pendente 5** (incluindo o código morto do ToggleSubmenu e do _dock, e as etiquetas no mundo).
 
 ## Lacunas registradas
 
-- Pasto/Galinheiro com Ovelhas/Gado (zonas-*): mecânica de outro lote; o submenu Zonas só ganhou o tecido.
 - A pilha de alertas recebe o cartão de perigo (o único aviso com pausa) e, desde 22/12, a decisão do que sobrou na ruína de um posto (F-016, sem pausa). Os avisos de
   `origin/feat/telas-defesa` (`GameUI.Avisos.cs`, "Avisos A") devem entrar via `Alertar`/`TirarAlerta`.
 
@@ -164,3 +163,19 @@ Peças novas em `CozyPecas.cs`: `Faixa`, `Quadro` (cartão com a faixa da famíl
 - **Diverge das pranchas**: a janela tem 638 px de altura livre entre o HUD e a barra (as pranchas usam até 770), por isso
   Moradores tem páginas e a ficha com doença rola um pouco; Baloo 2 e Nunito no lugar de Georgia e Segoe UI; a ficha não
   tem a aba Equipamentos (a mecânica não existe, I-005) nem "Levar à enfermaria" (não há essa ordem no jogo).
+
+## Lotes 6, 7 e 8 (26/12)
+
+Peças novas em `CozyObras.cs`: `PainelObra` (a madeira com a faixa da família), `Trilho` e `ItemTrilho`, `FolhaOpcoes` (o pergaminho),
+`Peca`, `BotaoTecido`, `CartaoAcima` e `Imagem`. `PainelTecido` ganhou `Cor` (a família tinge o pano) e `SemPano`.
+
+- **O cursor diz antes**: o custo com o que há no estoque, quanto cabe, ou por que não dá, numa placa junto do mouse (`ToolController.Nota.cs`).
+- **O mundo fica livre para desenhar**: escolhida uma peça, o Colocar se recolhe numa faixa; com uma ferramenta de Construir na mão, sair
+  do painel para o mundo o recolhe, e "Opções" o abre. As pranchas não mostram esse estado.
+- **Miniaturas do próprio modelo** (`VoxPortrait.Model`) nas peças sem ícone aprovado, nas janelas e nas culturas.
+- **Diverge das pranchas**: Cômodo tem também piso, cobertura e lados abertos (em partes, como o jogo já tinha); a janela é só de 2 × 2, sem
+  acabamento; em Criação há uma cerca e um portão (os outros modelos esperam a arte); o grupo Marcos não existe mais (saiu com o santuário);
+  o gado usa o desenho da interface, porque o modelo dele entra com a arte.
+- **Cômodo e Sobrado voltaram ao menu**: tinham saído em 17/12, e a prancha aprovada em 22/12 os traz. Parede, piso e blocos continuam livres.
+- **A cerca só marcada já conta** (27/12): o pasto não passa por cima dela, como já não passava pela pronta, e ela fecha o cercado para o clique.
+- **Conferido em 27/12**: grupo `interface` 44 de 44, nas três resoluções, sem texto cortado.

@@ -87,7 +87,7 @@ namespace Hearth.Client
         {
             if (_tuckWatched || _window == null || _bulletins == null || _unitFrame == null) return;
             _tuckWatched = true;
-            foreach (VisualElement e in new[] { _window, _bulletins, _unitFrame, _alertas, _mini })
+            foreach (VisualElement e in new[] { _window, _submenu, _bulletins, _unitFrame, _alertas, _mini })
                 e?.RegisterCallback<GeometryChangedEvent>(_ => TuckBehindWindow());
         }
 
@@ -101,14 +101,21 @@ namespace Hearth.Client
             float now = Time.unscaledTime;
             float dt = Mathf.Min(1f, now - _tuckedAt);
             _tuckedAt = now;
-            Rect window = WindowOpen ? _window.worldBound : default;
+            // Uma janela, ou um menu aberto sobre a barra (o tecido, o painel de madeira e o cartão de cima).
+            _covers.Clear();
+            void Cover(VisualElement e)
+            {
+                if (e != null && e.resolvedStyle.display == DisplayStyle.Flex && e.worldBound.width > 1f && e.worldBound.height > 1f) _covers.Add(e.worldBound);
+            }
+            if (WindowOpen) Cover(_window);
+            else if (!string.IsNullOrEmpty(_submenuKind)) { Cover(_submenu); Cover(_acima); }
             int hidden = 0;
-            Tuck(_bulletins, window);
-            Tuck(_unitFrame, window);
-            Tuck(_mini, window); // EXTRA-4: recolhido ao cabeçalho, ainda fica acima da barra nas telas estreitas
+            Tuck(_bulletins);
+            Tuck(_unitFrame);
+            Tuck(_mini); // EXTRA-4: recolhido ao cabeçalho, ainda fica acima da barra nas telas estreitas
             VisualElement column = _alertas?.parent; // a previsão, o corte da vista, os alertas, os itens fixados
             if (column != null)
-                for (int i = 1; i < column.childCount; i++) Tuck(column[i], window); // o relógio (0) fica acima de toda janela
+                for (int i = 1; i < column.childCount; i++) Tuck(column[i]); // o relógio (0) fica acima de toda janela
             if (_tucked.Contains(_bulletins))
             {
                 // Quem espera atrás não vence: os cartões que somem sozinhos param no tempo.
@@ -126,15 +133,19 @@ namespace Hearth.Client
             ShowWaiting(hidden);
         }
 
-        void Tuck(VisualElement e, Rect window)
+        readonly List<Rect> _covers = new List<Rect>();
+
+        void Tuck(VisualElement e)
         {
             if (e == null) return;
             bool covered = false;
-            if (WindowOpen && window.width > 1f)
+            if (_covers.Count > 0)
             {
                 // O lugar dele no HUD, sem o desvio de quem já está recolhido.
                 Rect at = e.parent != null ? e.parent.LocalToWorld(e.layout) : e.worldBound;
-                covered = at.width > 1f && at.height > 1f && at.xMax > window.xMin + 1f && at.xMin < window.xMax - 1f && at.yMax > window.yMin + 1f && at.yMin < window.yMax - 1f;
+                if (at.width > 1f && at.height > 1f)
+                    foreach (Rect over in _covers)
+                        covered |= at.xMax > over.xMin + 1f && at.xMin < over.xMax - 1f && at.yMax > over.yMin + 1f && at.yMin < over.yMax - 1f;
             }
             if (covered == _tucked.Contains(e)) return;
             // Fora da tela, com o lugar guardado: as medidas e as contas dos cartões seguem iguais, e nada invisível leva clique.
@@ -153,8 +164,8 @@ namespace Hearth.Client
                 _waiting.style.alignItems = Align.Center;
                 _waiting.style.minHeight = 36;
                 _waiting.style.marginRight = 8;
-                _waiting.tooltip = "Avisos atrás da janela: clique para fechá-la e ver";
-                _waiting.RegisterCallback<ClickEvent>(_ => { Sounds.Ui("click", 0.3f); CloseWindow(); });
+                _waiting.tooltip = "Avisos atrás do que está aberto: clique para fechar e ver";
+                _waiting.RegisterCallback<ClickEvent>(_ => { Sounds.Ui("click", 0.3f); if (WindowOpen) CloseWindow(); else CloseSubmenu(); });
                 _waiting.Add(Cozy.Icon("icons/sino", Cozy.Mel, 24f));
                 _waitingCount = Cozy.Txt("", 14f, Cozy.Creme);
                 _waitingCount.style.marginLeft = 7;

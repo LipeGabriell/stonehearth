@@ -111,6 +111,8 @@ namespace Hearth.Village
         public float3 Via;
         /// <summary>What it ate this morning: 0 nothing, 1 pasture, 2 grain.</summary>
         public byte Ate;
+        /// <summary>A pelagem, para a vida toda (HerdRules.CattleCoats; 0 nos outros bichos).</summary>
+        public byte Coat;
 
         public bool Adult => Grow == 0;
         public bool IsOx => Kind == AnimalKind.Cattle && !Female && Grow == 0;
@@ -181,6 +183,16 @@ namespace Hearth.Village
             return false;
         }
 
+        /// <summary>Um cercado novo deste bicho já começa com um casal? (O primeiro de cada um; o do gado, só com uma
+        /// vila de pastores conhecida.) A tela diz antes de marcar.</summary>
+        public static bool StartsWithCouple(EntityManager em, AnimalKind kind)
+        {
+            using (var q = em.CreateEntityQuery(typeof(Pen)))
+            using (var pens = q.ToComponentDataArray<Pen>(Allocator.Temp))
+                foreach (Pen other in pens) if (other.Kind == kind) return false;
+            return kind != AnimalKind.Cattle || KnowsHerders(em);
+        }
+
         /// <summary>Open a pen. The first of each kind: a neighbour gives a couple to start with
         /// (cattle only from a herders' town the village knows; otherwise they are bought).</summary>
         public static Entity Found(EntityManager em, int3 min, int2 size, AnimalKind kind)
@@ -194,11 +206,13 @@ namespace Hearth.Village
             if (kind == AnimalKind.Cattle && !KnowsHerders(em))
             {
                 // Hook: buying live animals from the trader (Herd.Buy) is not in the game yet.
-                ColonyLog.Post(em, "Pasto de gado pronto. Sem vila de pastores conhecida, o gado tem de ser comprado.", MessageKind.Villager, min);
+                ColonyLog.Post(em, "Pasto de gado pronto e vazio: o primeiro casal só vem de uma vila de pastores já conhecida quando o pasto é feito.", MessageKind.Villager, min);
                 return pen;
             }
-            Add(em, pen, kind, 11u, female: true);
-            Add(em, pen, kind, 29u, female: false);
+            // O casal sai sorteado pelo lugar e pela hora: cada pasto de gado começa com as suas pelagens.
+            uint luck = math.hash(new int4(min, (int)(em.GetComponentData<WorldTime>(Colony.Ensure(em)).Seconds * 10.0))) | 1u;
+            Add(em, pen, kind, kind == AnimalKind.Cattle ? luck : 11u, female: true);
+            Add(em, pen, kind, kind == AnimalKind.Cattle ? luck ^ 0x5BD1E995u : 29u, female: false);
             ColonyLog.Post(em, kind switch
             {
                 AnimalKind.Hen => "Galinheiro pronto: um vizinho deu um galo e uma galinha para começar.",
@@ -254,7 +268,11 @@ namespace Hearth.Village
                 Kind = kind, Pen = pen, Position = at, Target = at, Heading = random.NextFloat(0f, 6.28f),
                 Female = female, Grow = grow, Born = born,
             };
-            if (kind == AnimalKind.Cattle) animal.Health = HerdRules.OxHealth;
+            if (kind == AnimalKind.Cattle)
+            {
+                animal.Health = HerdRules.OxHealth;
+                animal.Coat = FounderCoat(seed);
+            }
             em.SetComponentData(a, animal);
             return a;
         }
@@ -271,6 +289,14 @@ namespace Hearth.Village
         /// <summary>A newborn's sex: half and half, from the day, the pen and the birth.</summary>
         public static bool NewbornFemale(int day, Entity pen, int birth) =>
             Random.CreateFromIndex((uint)(day * 7919 + pen.Index * 104729 + birth * 31 + 1)).NextBool();
+
+        /// <summary>A pelagem de quem não nasceu na vila: sorteada, as três com a mesma chance.</summary>
+        public static byte FounderCoat(uint seed) =>
+            (byte)Random.CreateFromIndex(math.hash(new uint2(seed, 0xC0A7u))).NextInt(HerdRules.CattleCoats);
+
+        /// <summary>A pelagem do bezerro: a da mãe ou a do pai, metade de chance para cada uma.</summary>
+        public static byte NewbornCoat(byte mother, byte father, int day, Entity pen, int birth) =>
+            Random.CreateFromIndex(math.hash(new int4(day, pen.Index, birth, 0x3A11))).NextBool() ? mother : father;
 
         /// <summary>Walk each animal toward a spot of its pen; pick a new one after a pause. An ox at
         /// the plough walks beside its farmer; a herd being moved goes through the gate first; one
@@ -354,6 +380,7 @@ namespace Hearth.Village
             using var aq = em.CreateEntityQuery(typeof(Animal));
             var grass = new NativeList<int3>(64, Allocator.Temp);
             var herd = new List<Entity>();
+            var sires = new List<byte>(); // as pelagens dos machos que cobrem hoje
             foreach (Entity pen in pens)
             {
                 Pen p = em.GetComponentData<Pen>(pen);
@@ -368,6 +395,7 @@ namespace Hearth.Village
                 int adults = 0, fedAdults = 0, grainNeed = 0, males = 0;
                 float load = 0f;
                 bool cock = false;
+                sires.Clear();
                 // Eating: the pasture first, then the trough.
                 foreach (Entity e in herd)
                 {
@@ -409,7 +437,7 @@ namespace Hearth.Village
                     }
                     a.Fed = a.Ate != 0;
                     if (a.Fed) fedAdults++;
-                    if (a.Fed && !a.Female) { males++; if (a.Kind == AnimalKind.Hen) cock = true; }
+                    if (a.Fed && !a.Female) { males++; sires.Add(a.Coat); if (a.Kind == AnimalKind.Hen) cock = true; }
                     a.Milk = false;
                     em.SetComponentData(e, a);
                 }
@@ -443,8 +471,16 @@ namespace Hearth.Village
                         {
                             a.Breed = 0;
                             load += HerdRules.YoungLoad;
-                            Add(em, pen, p.Kind, (uint)(day * 977 + pen.Index * 13 + births), NewbornFemale(day, pen, births),
+                            Entity young = Add(em, pen, p.Kind, (uint)(day * 977 + pen.Index * 13 + births), NewbornFemale(day, pen, births),
                                 (byte)HerdRules.DaysToGrow(p.Kind), day);
+                            if (p.Kind == AnimalKind.Cattle)
+                            {
+                                // O pai é o macho da vez: um cobre até seis fêmeas, na ordem delas.
+                                Animal calf = em.GetComponentData<Animal>(young);
+                                byte sire = sires[(males * HerdRules.FemalesPerMale - covered - 1) / HerdRules.FemalesPerMale];
+                                calf.Coat = NewbornCoat(a.Coat, sire, day, pen, births);
+                                em.SetComponentData(young, calf);
+                            }
                             births++;
                         }
                     }

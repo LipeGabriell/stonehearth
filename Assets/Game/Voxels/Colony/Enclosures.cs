@@ -19,6 +19,11 @@ namespace Hearth.Village
 
         public enum Result : byte { Closed, Open, NotARectangle, TooSmall }
 
+        /// <summary>Cerca ou portão nesta célula, de pé ou ainda só marcado.</summary>
+        public static bool IsFence(EntityManager em, in MechanicsState state, int3 c) =>
+            state.Occupancy.TryGetValue(c, out Entity e) && em.Exists(e) && em.HasComponent<MechanicalPart>(e)
+            && em.GetComponentData<MechanicalPart>(e).Kind is PartKind.Fence or PartKind.Gate;
+
         /// <summary>The ground closed in round this cell (feet level), as a rectangle.</summary>
         public static Result Find(EntityManager em, int3 cell, out int3 min, out int2 size)
         {
@@ -26,15 +31,7 @@ namespace Hearth.Village
             size = default;
             VoxelReader w = VoxelReader.Create(em);
             MechanicsState state = MechanicsApi.State(em);
-            bool Fenced(int3 c)
-            {
-                if (state.Occupancy.TryGetValue(c, out Entity e) && em.Exists(e) && em.HasComponent<MechanicalPart>(e))
-                {
-                    PartKind kind = em.GetComponentData<MechanicalPart>(e).Kind;
-                    if (kind == PartKind.Fence || kind == PartKind.Gate) return true;
-                }
-                return w.IsSolid(c);
-            }
+            bool Fenced(int3 c) => IsFence(em, state, c) || w.IsSolid(c);
             if (Fenced(cell)) return Result.Open;
             var seen = new HashSet<int2> { cell.xz };
             var queue = new Queue<int2>();
