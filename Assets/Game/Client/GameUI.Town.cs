@@ -604,6 +604,19 @@ namespace Hearth.Client
             Add(foot);
         }
 
+        /// <summary>O estoque de um lugar, no tipo desse item: a aba Estoque com o quadro dele à vista.</summary>
+        void OpenStock(Entity place, Item item)
+        {
+            _stockCat = (int)ItemKinds.Of(item) + 1;
+            _stockSearch = "";
+            SelectTab("Estoque");
+            _windowBody.schedule.Execute(() =>
+            {
+                VisualElement card = _windowBody.Q("estoque-" + place.Index);
+                if (card != null) _windowBody.ScrollTo(card);
+            }).ExecuteLater(60);
+        }
+
         VisualElement StockCard(EntityManager em, Entity place, ColonyStock stock, bool alone, float height)
         {
             // As pilhas do lugar: quantas há, e se um item ainda cabe.

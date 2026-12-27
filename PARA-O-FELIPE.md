@@ -1,6 +1,6 @@
 # Para quando você voltar
 
-Tudo aqui espera você ou o chat de arte. Nada disto para o resto do trabalho: onde faltava resposta, o jogo segue com o valor da coluna "Enquanto isso". Atualizado em 27/12/2026, 4h50.
+Tudo aqui espera você ou o chat de arte. Nada disto para o resto do trabalho: onde faltava resposta, o jogo segue com o valor da coluna "Enquanto isso". Atualizado em 27/12/2026, 8h20.
 
 ## 1. Decisões rápidas
 
@@ -10,7 +10,9 @@ Tudo aqui espera você ou o chat de arte. Nada disto para o resto do trabalho: o
 | 2 | A câmera pode se afastar até entrar na neblina? | Não. O limite fica na distância que o jogo desenha. | Sem limite novo. |
 | 3 | Voo da fênix: a cura vale para quem está na faixa do rasante, ou para quem está onde ela se desfaz? O chat de arte mostra o vídeo. | Onde ela se desfaz, em um círculo que você escolhe. | Essa magia ainda não entra no código. |
 | 4 | Em 3 de 24 mundos Médios testados, nenhum lugar a 150 blocos ou mais da vila tem caminho só andando. Os orcs abrem passagem e atacam. O seu grupo leva escada e, com toras no estoque, pode conseguir chegar, mas ainda não medimos em quantos desses mundos. O acampamento pode ficar mais perto neles? | Não. Manter os 150 e deixar a geração nova garantir um lugar com caminho. | Fica sempre a 150 ou mais. |
-| 5 | A geração nova vira o padrão? | Só depois de você andar por alguns mundos dela. Os mapas e os números vêm para cá quando a parte atual terminar. | O padrão continua o de hoje. |
+| 5 | O decreto Racionamento quase não poupa pão, porque uma refeição de pão já enche a pessoa. Ele deve gastar menos do estoque? | Sim: 1 em cada 4 refeições não gasta nada. | A mesma comida enche mais, e o que passa se perde. |
+| 6 | Na feira dá para revender o mesmo lote com lucro quantas vezes quiser no dia. Põe um limite? | Sim: 3 lotes por mascate em cada feira. | Sem limite. |
+| 7 | A geração nova vira o padrão? | Só depois de você andar por alguns mundos dela. Os mapas e os números vêm para cá quando a parte atual terminar. | O padrão continua o de hoje. |
 
 ## 2. Para ver e ouvir
 

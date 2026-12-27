@@ -250,5 +250,58 @@ namespace Hearth.Voxels.Tests
             Assert.IsFalse(GameUI.Instance.Tucked(card));
             Assert.Greater(card.worldBound.xMin, 0f, "e volta quando ela fecha");
         }
+
+        /// <summary>
+        /// T-025 (H3-5, aceite 1): "Falta comida" de um posto, clicada na aba Travando, abre o estoque daquele
+        /// posto, na comida. E a vista das duas linhas novas: carga esperando e item acabando.
+        /// </summary>
+        [UnityTest, Timeout(1800000)]
+        public IEnumerator TravandoLevaAoEstoqueDoPosto()
+        {
+            yield return StartVillage();
+            var wrong = new List<string>();
+            int3 banner = Object.FindAnyObjectByType<GameBootstrap>().Banner;
+            Bench($"posto em={banner.x - 170},{banner.y},{banner.z} moradores=2");
+            Bench("dar item=Coal n=6");
+            yield return Frames(20);
+            Entity place = Entity.Null;
+            foreach (Entity post in Outposts.All(_em)) place = _em.GetComponentData<Outpost>(post).Place;
+            Assert.AreNotEqual(Entity.Null, place);
+            using (var q = _em.CreateEntityQuery(typeof(Stockpile), typeof(StockpileSlot)))
+            using (var piles = q.ToEntityArray(Allocator.Temp))
+                foreach (Entity p in Settlements.PilesOf(_em, piles, place))
+                    foreach (Item food in ItemCatalog.Foods) StockpileOps.Withdraw(_em.GetBuffer<StockpileSlot>(p), food, 999);
+
+            // Na vila: uma carga no chão há 15 horas, e o carvão gasto a 6 por dia nos últimos três.
+            Entity colony = Colony.Ensure(_em);
+            WorldTime time = _em.GetComponentData<WorldTime>(colony);
+            time.Seconds += 4 * (double)WorldTime.DayLength;
+            _em.SetComponentData(colony, time);
+            Entity load = StockpileOps.Drop(_em, Item.Stone, 4, banner + new int3(3, 0, 3));
+            GroundItem g = _em.GetComponentData<GroundItem>(load);
+            g.WaitingSince = time.Seconds - 15.2 * WorldTime.DayLength / 24.0;
+            _em.SetComponentData(load, g);
+            DynamicBuffer<StockFlow> rows = _em.GetBuffer<StockFlow>(colony);
+            for (int day = time.Day - 2; day <= time.Day; day++) rows.Add(new StockFlow { Day = day, Item = Item.Coal, Cause = FlowCause.Recipe, Out = 6 });
+            yield return Frames(6);
+
+            yield return Tab("Travando");
+            int village = colony.Index;
+            Assert.IsNotNull(_root.Q($"travando-{BottleneckKind.WaitingLoad}-{village}"), "a carga esperando");
+            Assert.IsNotNull(_root.Q($"travando-{BottleneckKind.RunningOut}-{village}"), "o carvão acabando");
+            yield return Shot("cidade-travando-linhas-1600", wrong, scrolls: true);
+
+            VisualElement line = _root.Q($"travando-{BottleneckKind.NoFood}-{place.Index}");
+            Assert.IsNotNull(line, "falta comida no posto");
+            Click(line.Q<Button>("travando-ir"), "ver o estoque");
+            yield return Frames(20);
+            VisualElement card = _root.Q("estoque-" + place.Index);
+            Assert.IsNotNull(card, "a aba Estoque, com o quadro do posto");
+            VisualElement window = Get<VisualElement>("_windowBody");
+            Assert.IsTrue(card.worldBound.Overlaps(window.worldBound), "à vista");
+            Assert.AreEqual((int)ItemKinds.Of(Item.Bread) + 1, Get<int>("_stockCat"), "na comida");
+            yield return Shot("cidade-travando-estoque-posto-1600", wrong, scrolls: true);
+            Assert.IsEmpty(wrong, string.Join("\n", wrong));
+        }
     }
 }

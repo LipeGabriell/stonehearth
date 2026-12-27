@@ -32,6 +32,22 @@ namespace Hearth.Village
         LavaComing,
         /// <summary>H4-7: "Cinza sobre a lavoura por N dias".</summary>
         AshOnCrops,
+        /// <summary>H3-5 C: a carga que há mais tempo espera alguém carregar.</summary>
+        WaitingLoad,
+        /// <summary>H3-5 B: um item de consumo que dura menos de 2 dias.</summary>
+        RunningOut,
+    }
+
+    /// <summary>
+    /// H3-5 A, na colônia e no save: desde quando uma coisa está parada (At), ou até quando uma linha
+    /// está silenciada. A chave é estável entre jogos carregados (lugar e célula, nunca a entidade).
+    /// </summary>
+    [InternalBufferCapacity(0)]
+    public struct StuckTime : IBufferElementData
+    {
+        public FixedString128Bytes Key;
+        public double At;
+        public bool Silenced;
     }
 
     /// <summary>One line of the panel: what is stuck, where, and what a click on it goes to.</summary>
@@ -60,6 +76,8 @@ namespace Hearth.Village
         public const float SiteDays = 1f;
         /// <summary>An order stopped, an item with no place, a cart held: this long (hours).</summary>
         public const float OrderHours = 6f, NoPlaceHours = 6f, CartHours = 6f;
+        /// <summary>A load waiting for someone to carry it: this long (hours).</summary>
+        public const float WaitingHours = 12f;
         /// <summary>Idle for the same reason: this many (5 with nothing to do).</summary>
         public const int IdleSame = 3, IdleNoWork = 5;
         /// <summary>A line silenced by the player stays away this many days.</summary>
@@ -71,9 +89,9 @@ namespace Hearth.Village
     /// <summary>
     /// "O que está travando" (H3-5 A, Gargalos B chosen on 19/12): worked out once an hour of the
     /// game from what the game already keeps (no simulation of its own). Things that must last a
-    /// while before they count (a site, an order, an item on the ground, a cart) are timed here
-    /// from when they were first seen stuck; the times and the silenced lines live as long as the
-    /// game is open.
+    /// while before they count (a site, an order, an item on the ground, a cart) are timed from
+    /// when they were first seen stuck; the times and the silenced lines are the colony's
+    /// (StuckTime) and go in the save.
     /// </summary>
     public sealed class Bottlenecks
     {
@@ -94,9 +112,10 @@ namespace Hearth.Village
         }
 
         public readonly List<Bottleneck> Lines = new List<Bottleneck>();
+        /// <summary>Os tempos lidos da colônia, enquanto as linhas são refeitas.</summary>
         readonly Dictionary<string, double> _since = new Dictionary<string, double>();
-        readonly Dictionary<string, double> _silenced = new Dictionary<string, double>();
-        readonly Dictionary<Entity, (int remaining, double since)> _sites = new Dictionary<Entity, (int, double)>();
+        EntityManager _em;
+        ulong _world;
         double _workedAt = double.NegativeInfinity;
 
         /// <summary>Quando as linhas foram refeitas (segundos do mundo).</summary>
@@ -117,17 +136,44 @@ namespace Hearth.Village
 
         double _now;
 
-        public bool IsSilenced(string key) => _silenced.TryGetValue(key, out double until) && until > _now;
+        /// <summary>Uma chave no tamanho que se guarda.</summary>
+        public static FixedString128Bytes KeyOf(string key)
+        {
+            var fixedKey = new FixedString128Bytes();
+            fixedKey.CopyFromTruncated(key);
+            return fixedKey;
+        }
 
-        public void Silence(string key) => _silenced[key] = _now + BottleneckRules.SilenceDays * WorldTime.DayLength;
+        public bool IsSilenced(string key)
+        {
+            if (_world == 0) return false;
+            Entity colony = Colony.Ensure(_em);
+            if (!_em.HasBuffer<StuckTime>(colony)) return false;
+            FixedString128Bytes wanted = KeyOf(key);
+            foreach (StuckTime t in _em.GetBuffer<StuckTime>(colony, true))
+                if (t.Silenced && t.At > _now && t.Key.Equals(wanted)) return true;
+            return false;
+        }
 
-        /// <summary>Forget everything (a new or loaded game).</summary>
+        public void Silence(string key)
+        {
+            if (_world == 0) return;
+            DynamicBuffer<StuckTime> times = Times();
+            FixedString128Bytes wanted = KeyOf(key);
+            for (int i = times.Length - 1; i >= 0; i--) if (times[i].Silenced && times[i].Key.Equals(wanted)) times.RemoveAt(i);
+            times.Add(new StuckTime { Key = wanted, At = _now + BottleneckRules.SilenceDays * WorldTime.DayLength, Silenced = true });
+        }
+
+        DynamicBuffer<StuckTime> Times()
+        {
+            Entity colony = Colony.Ensure(_em);
+            return _em.HasBuffer<StuckTime>(colony) ? _em.GetBuffer<StuckTime>(colony) : _em.AddBuffer<StuckTime>(colony);
+        }
+
+        /// <summary>Forget the lines (a new or loaded game; its times are the colony's).</summary>
         public void Reset()
         {
             Lines.Clear();
-            _since.Clear();
-            _silenced.Clear();
-            _sites.Clear();
             _workedAt = double.NegativeInfinity;
         }
 
@@ -137,7 +183,9 @@ namespace Hearth.Village
             Entity colony = Colony.Ensure(em);
             if (!em.HasComponent<WorldTime>(colony)) return;
             double now = em.GetComponentData<WorldTime>(colony).Seconds;
-            if (now < _workedAt) Reset(); // the clock went back: another game
+            if (now < _workedAt || _world != em.WorldUnmanaged.SequenceNumber) Reset(); // the clock went back, or another world: another game
+            _em = em;
+            _world = em.WorldUnmanaged.SequenceNumber;
             _now = now;
             if (!force && now - _workedAt < BottleneckRules.EveryHours * Hour) return;
             _workedAt = now;
@@ -156,6 +204,13 @@ namespace Hearth.Village
         {
             Lines.Clear();
             var seen = new HashSet<string>();
+            _since.Clear();
+            DynamicBuffer<StuckTime> kept = Times();
+            for (int i = kept.Length - 1; i >= 0; i--)
+            {
+                if (!kept[i].Silenced) _since[kept[i].Key.ToString()] = kept[i].At;
+                else if (kept[i].At <= now) kept.RemoveAt(i);
+            }
             var map = new SettlementMap();
             map.Refresh(em);
             Entity village = map.Village;
@@ -217,18 +272,16 @@ namespace Hearth.Village
             }
 
             // 3. Sites that have not got on for a day.
-            var sitesSeen = new HashSet<Entity>();
             using (var q = em.CreateEntityQuery(ComponentType.ReadOnly<ConstructionSite>(), ComponentType.ReadOnly<BuildTask>()))
             using (var sites = q.ToEntityArray(Allocator.Temp))
                 foreach (Entity site in sites)
                 {
                     ConstructionSite s = em.GetComponentData<ConstructionSite>(site);
                     if (s.Draft || s.Paused || s.Status == SiteStatus.Complete) continue;
-                    sitesSeen.Add(site);
-                    if (!_sites.TryGetValue(site, out var was) || was.remaining != s.Remaining) _sites[site] = was = (s.Remaining, now);
-                    double still = now - was.since;
-                    if (still < BottleneckRules.SiteDays * WorldTime.DayLength) continue;
                     DynamicBuffer<BuildTask> tasks = em.GetBuffer<BuildTask>(site, true);
+                    string id = SiteKey(s, tasks);
+                    double still = Lasting(id + ":" + s.Remaining, now, seen); // avançou: outra chave, o tempo recomeça
+                    if (still < BottleneckRules.SiteDays * WorldTime.DayLength) continue;
                     int3 at = s.Status == SiteStatus.Blocked && s.Reason != BlockReason.None ? s.ReasonVoxel : tasks.Length > 0 ? tasks[0].Voxel : int3.zero;
                     Entity place = map.Of(at);
                     string why = s.Status == SiteStatus.Blocked && s.Reason != BlockReason.None ? ConstructionSite.ReasonText(s.Reason) : "sem avançar";
@@ -237,7 +290,7 @@ namespace Hearth.Village
                     {
                         Kind = BottleneckKind.SiteStopped, Place = place, Target = site,
                         Title = "Obra parada: " + SiteName(em, site, s), Detail = $"{why} · há {days} {(days == 1 ? "dia" : "dias")}",
-                        Spot = at, HasSpot = tasks.Length > 0, Key = "obra:" + site.Index + ":" + site.Version,
+                        Spot = at, HasSpot = tasks.Length > 0, Key = id,
                     });
                 }
             // As obras de caminho fora da vila a que a carroça não chega: esperam o terreno mudar.
@@ -251,9 +304,6 @@ namespace Hearth.Village
                     Detail = "a carroça não tem caminho até lá", Spot = rw.Stand, HasSpot = true, Key = "obra-de-caminho:" + rw.Id,
                 });
             }
-            var goneSites = new List<Entity>();
-            foreach (Entity e in _sites.Keys) if (!sitesSeen.Contains(e)) goneSites.Add(e);
-            foreach (Entity e in goneSites) _sites.Remove(e);
 
             // 4. Orders stopped for six hours, by place, with the commonest reason.
             var orders = new Dictionary<Entity, Dictionary<string, int>>();
@@ -264,8 +314,8 @@ namespace Hearth.Village
                     ProductionOrder o = em.GetComponentData<ProductionOrder>(e);
                     string why = o.Blocked.ToString();
                     if (o.Finished || o.Paused || why.Length == 0) continue;
-                    if (Lasting("pedido:" + e.Index + ":" + e.Version + ":" + why, now, seen) < BottleneckRules.OrderHours * Hour) continue;
                     Entity place = o.Settlement != Entity.Null && people.ContainsKey(o.Settlement) ? o.Settlement : village;
+                    if (Lasting(Key("pedido:" + o.Recipe + ":" + o.Sequence, place), now, seen) < BottleneckRules.OrderHours * Hour) continue;
                     if (!orders.TryGetValue(place, out var reasons)) orders[place] = reasons = new Dictionary<string, int>();
                     reasons.TryGetValue(why, out int n);
                     reasons[why] = n + 1;
@@ -321,6 +371,7 @@ namespace Hearth.Village
                     piles.Add((sp, e, map.Of(sp.Min)));
                 }
             var ground = new Dictionary<(Entity place, Item item), (int count, int3 at)>();
+            var full = new HashSet<(Entity place, Item item)>();
             using (var q = em.CreateEntityQuery(ComponentType.ReadOnly<GroundItem>()))
             using (var all = q.ToComponentDataArray<GroundItem>(Allocator.Temp))
                 foreach (GroundItem g in all)
@@ -342,6 +393,7 @@ namespace Hearth.Village
                 }
                 string key = Key("chao:" + (int)pair.Key.item, pair.Key.place);
                 if (room) continue;
+                full.Add(pair.Key);
                 if (Lasting(key, now, seen) < BottleneckRules.NoPlaceHours * Hour) continue;
                 Lines.Add(new Bottleneck
                 {
@@ -351,12 +403,15 @@ namespace Hearth.Village
                 });
             }
 
+            Waiting(em, now, seen, map, people, piles, full);
+            RunningOut(em, places, people);
+
             // 7. An outpost's cart held on its way for six hours.
             foreach (Entity post in Outposts.All(em))
             {
                 Outpost p = em.GetComponentData<Outpost>(post);
                 if (p.Phase != OutpostPhase.Founded || p.CartRetired || !p.RouteBlocked) continue;
-                string key = "carroca:" + post.Index;
+                string key = "carroca:" + At(p.Site);
                 if (Lasting(key, now, seen) < BottleneckRules.CartHours * Hour) continue;
                 Entity place = p.Place != Entity.Null && people.ContainsKey(p.Place) ? p.Place : village;
                 Lines.Add(new Bottleneck
@@ -377,7 +432,7 @@ namespace Hearth.Village
                 {
                     Kind = BottleneckKind.CityUnlinked, Place = place, Target = post, Grave = true,
                     Title = "Cidade desligada: " + why, Detail = Outposts.Name(em, post),
-                    Spot = p.Site, HasSpot = true, Key = "cidade:" + post.Index,
+                    Spot = p.Site, HasSpot = true, Key = "cidade:" + At(p.Site),
                 });
             }
 
@@ -423,7 +478,7 @@ namespace Hearth.Village
                         {
                             Kind = BottleneckKind.LavaNear, Place = map.Of(at), Target = site, Grave = best <= LavaRules.BurnReach,
                             Title = $"Lava a {best} {(best == 1 ? "bloco" : "blocos")} de {SiteName(em, site, s)}", Detail = Settlements.Name(em, map.Of(at)),
-                            Spot = at, HasSpot = true, Key = "lava:" + site.Index + ":" + site.Version,
+                            Spot = at, HasSpot = true, Key = "lava:" + SiteKey(s, tasks),
                         });
                     }
                 using (var q = em.CreateEntityQuery(ComponentType.ReadOnly<MechanicalPart>()))
@@ -438,7 +493,7 @@ namespace Hearth.Village
                         {
                             Kind = BottleneckKind.LavaNear, Place = map.Of(p.Anchor), Target = e, Grave = d <= LavaRules.BurnReach,
                             Title = $"Lava a {d} {(d == 1 ? "bloco" : "blocos")} de {PartCatalog.Name(p.Kind)}", Detail = Settlements.Name(em, map.Of(p.Anchor)),
-                            Spot = p.Anchor, HasSpot = true, Key = "lava:" + e.Index + ":" + e.Version,
+                            Spot = p.Anchor, HasSpot = true, Key = "lava:" + At(p.Anchor),
                         });
                     }
             }
@@ -473,7 +528,7 @@ namespace Hearth.Village
                         {
                             Kind = BottleneckKind.BlightNear, Place = place, Grave = days <= SwampRules.WarnDays / 2, Target = f,
                             Title = $"A mancha chega à lavoura em {days} {(days == 1 ? "dia" : "dias")}", Detail = Settlements.Name(em, place),
-                            Spot = field.Min, HasSpot = true, Key = "mancha:" + f.Index + ":" + f.Version,
+                            Spot = field.Min, HasSpot = true, Key = "mancha:" + At(field.Min),
                         });
                     }
             }
@@ -513,7 +568,7 @@ namespace Hearth.Village
                     {
                         Kind = BottleneckKind.AshOnCrops, Place = place, Target = f,
                         Title = $"Cinza sobre a lavoura por {ashDays} {(ashDays == 1 ? "dia" : "dias")}", Detail = Settlements.Name(em, place),
-                        Spot = field.Min, HasSpot = true, Key = "cinza:" + f.Index + ":" + f.Version,
+                        Spot = field.Min, HasSpot = true, Key = "cinza:" + At(field.Min),
                     });
                 }
             }
@@ -533,7 +588,7 @@ namespace Hearth.Village
                         {
                             Kind = BottleneckKind.PenNoCouple, Place = place, Target = pen,
                             Title = $"{name} sem casal", Detail = Settlements.Name(em, place), Spot = at, HasSpot = true,
-                            Key = "casal:" + pen.Index + ":" + pen.Version,
+                            Key = "casal:" + At(p.Min),
                         });
                     float pasture = Pasture.DaysLeft(p, herd.Males + herd.Females);
                     if (pasture >= 0f && pasture < BottleneckRules.FoodDays)
@@ -541,18 +596,135 @@ namespace Hearth.Village
                         {
                             Kind = BottleneckKind.PastureEnding, Place = place, Target = pen,
                             Title = PastureTitle(pasture), Detail = name, Spot = at, HasSpot = true,
-                            Key = "pasto:" + pen.Index + ":" + pen.Version,
+                            Key = "pasto:" + At(p.Min),
                         });
                 }
 
             // Most serious first; what is no longer so forgets its time.
-            Lines.Sort((a, b) => a.Kind.CompareTo(b.Kind));
-            var stale = new List<string>();
-            foreach (string key in _since.Keys) if (!seen.Contains(key)) stale.Add(key);
-            foreach (string key in stale) _since.Remove(key);
+            Lines.Sort((a, b) => Rank(a.Kind).CompareTo(Rank(b.Kind)));
+            DynamicBuffer<StuckTime> times = Times();
+            for (int i = times.Length - 1; i >= 0; i--) if (!times[i].Silenced) times.RemoveAt(i);
+            foreach (string key in seen) times.Add(new StuckTime { Key = KeyOf(key), At = _since[key] });
         }
 
-        static string Key(string what, Entity place) => what + "@" + place.Index + ":" + place.Version;
+        /// <summary>A ordem da tabela da H3-5: a carga que espera antes do item sem lugar, e o que acaba antes da carroça.</summary>
+        static int Rank(BottleneckKind kind) => kind switch
+        {
+            BottleneckKind.WaitingLoad => 2 * (int)BottleneckKind.NoPlace - 1,
+            BottleneckKind.RunningOut => 2 * (int)BottleneckKind.CartStopped - 1,
+            _ => 2 * (int)kind,
+        };
+
+        /// <summary>
+        /// H3-5 C: a carga que espera alguém há mais tempo, uma linha por lugar, passadas 12 horas: o que
+        /// está no chão, o material de uma peça com o item no estoque, a carga marcada para a carroça. O que
+        /// não tem pilha que aceite fica fora: já é a linha "sem lugar".
+        /// </summary>
+        void Waiting(EntityManager em, double now, HashSet<string> seen, SettlementMap map, Dictionary<Entity, List<Entity>> people,
+            List<(Stockpile pile, Entity e, Entity place)> piles, HashSet<(Entity place, Item item)> full)
+        {
+            var worst = new Dictionary<Entity, (Item item, int count, double since, int3 at)>();
+            void Waits(Entity place, Item item, int count, double since, int3 at)
+            {
+                if (!worst.TryGetValue(place, out var had) || since < had.since) worst[place] = (item, count, since, at);
+            }
+            if (piles.Count > 0)
+            {
+                // O que ficou longe, em área descarregada, ninguém daqui busca: não é carga esperando.
+                bool world;
+                using (var w = em.CreateEntityQuery(typeof(VoxelWorldState))) world = !w.IsEmpty;
+                VoxelReader reader = world ? VoxelReader.Create(em) : default;
+                using var q = em.CreateEntityQuery(ComponentType.ReadOnly<GroundItem>());
+                using var all = q.ToEntityArray(Allocator.Temp);
+                foreach (Entity e in all)
+                {
+                    GroundItem g = em.GetComponentData<GroundItem>(e);
+                    Entity place = map.Of(g.Cell);
+                    if (g.Count <= 0 || !people.ContainsKey(place) || full.Contains((place, g.Item))) continue;
+                    if (world && !reader.IsLoaded(g.Cell)) continue;
+                    if (g.WaitingSince <= 0) { g.WaitingSince = now; em.SetComponentData(e, g); }
+                    Waits(place, g.Item, g.Count, g.WaitingSince, g.Cell);
+                }
+            }
+            using (var q = em.CreateEntityQuery(ComponentType.ReadOnly<ObjectBuild>(), ComponentType.ReadOnly<MechanicalPart>()))
+            using (var all = q.ToEntityArray(Allocator.Temp))
+                foreach (Entity e in all)
+                {
+                    ObjectBuild b = em.GetComponentData<ObjectBuild>(e);
+                    if (b.Built) continue;
+                    int3 at = em.GetComponentData<MechanicalPart>(e).Anchor;
+                    Entity place = map.Of(at);
+                    if (!people.ContainsKey(place)) continue;
+                    ColonyStock stock = Settlements.Stock(em, place);
+                    bool first = b.Need1 > b.Have1 && stock.Get(b.Cost1) > 0, second = b.Need2 > b.Have2 && stock.Get(b.Cost2) > 0;
+                    if (!first && !second) continue; // falta o item, não quem carregue
+                    // Chegou uma parte: outra chave, a espera recomeça.
+                    double lasting = Lasting("peca:" + At(at) + ":" + (b.Have1 + b.Have2), now, seen);
+                    Waits(place, first ? b.Cost1 : b.Cost2, first ? b.Need1 - b.Have1 : b.Need2 - b.Have2, now - lasting, at);
+                }
+            foreach (Entity post in Outposts.All(em))
+            {
+                Outpost p = em.GetComponentData<Outpost>(post);
+                if (p.CartRetired || p.Leg != CartLeg.Loading || !em.HasBuffer<OutpostManifest>(post)) continue;
+                Entity place = p.CartAt == CartEnd.Village ? map.Village : p.Place;
+                if (!people.ContainsKey(place)) continue;
+                ColonyStock stock = Settlements.Stock(em, place);
+                foreach (OutpostManifest m in em.GetBuffer<OutpostManifest>(post, true))
+                {
+                    if (m.Count <= 0 || stock.Get(m.Item) <= 0) continue;
+                    double lasting = Lasting("carga:" + At(p.Site) + ":" + (int)m.Item + ":" + m.Count, now, seen);
+                    Waits(place, m.Item, m.Count, now - lasting, p.CartCell);
+                }
+            }
+            foreach (var pair in worst)
+            {
+                double waited = now - pair.Value.since;
+                if (waited < BottleneckRules.WaitingHours * Hour) continue;
+                bool carriers = false;
+                foreach (Entity v in people[pair.Key]) carriers |= !Families.IsChild(em, v) && em.GetComponentData<Villager>(v).CanHaul;
+                int hours = (int)(waited / Hour), days = hours / 24;
+                Lines.Add(new Bottleneck
+                {
+                    Kind = BottleneckKind.WaitingLoad, Place = pair.Key, Item = pair.Value.item, Spot = pair.Value.at, HasSpot = true,
+                    Title = "Carga esperando há " + (days >= 2 ? $"{days} dias" : $"{hours} horas"),
+                    Detail = $"{Settlements.Name(em, pair.Key)} · {ItemCatalog.CountName(pair.Value.item, pair.Value.count)}" + (carriers ? "" : " · ninguém carrega"),
+                    Key = Key("espera", pair.Key),
+                });
+            }
+        }
+
+        /// <summary>H3-5 B: os itens de consumo do lugar que duram menos de 2 dias no ritmo dos últimos dias.</summary>
+        void RunningOut(EntityManager em, List<Entity> places, Dictionary<Entity, List<Entity>> people)
+        {
+            foreach (Entity place in places)
+            {
+                if (people[place].Count == 0) continue;
+                ColonyStock stock = Settlements.Stock(em, place);
+                string name = Settlements.Name(em, place);
+                foreach (var pair in StockFlows.Summaries(em, place))
+                {
+                    int have = stock.Get(pair.Key);
+                    if (!StockFlows.Consumed(pair.Key, pair.Value) || !pair.Value.RunningOut(have)) continue;
+                    Lines.Add(new Bottleneck
+                    {
+                        Kind = BottleneckKind.RunningOut, Place = place, Item = pair.Key,
+                        Title = $"{ItemCatalog.Name(pair.Key)} acabando", Detail = have > 0 ? $"{name} · {Days(pair.Value.Lasts(have))}" : $"{name} · sem estoque",
+                        Key = Key("acaba:" + (int)pair.Key, place),
+                    });
+                }
+            }
+        }
+
+        /// <summary>Uma célula, para a chave.</summary>
+        static string At(int3 cell) => cell.x + "," + cell.y + "," + cell.z;
+
+        /// <summary>A obra pela primeira célula do plano (que não muda) e pelo tipo.</summary>
+        static string SiteKey(in ConstructionSite s, DynamicBuffer<BuildTask> tasks) =>
+            (s.Mining ? "escava:" : s.Refund ? "desmonta:" : "obra:") + (tasks.Length > 0 ? At(tasks[0].Voxel) : "-") + ":" + s.Total;
+
+        /// <summary>A mesma linha no mesmo lugar: a vila, ou o centro do assentamento (que não muda).</summary>
+        string Key(string what, Entity place) =>
+            what + "@" + (place == Colony.Ensure(_em) || !_em.HasComponent<Settlement>(place) ? "vila" : At(_em.GetComponentData<Settlement>(place).Centre));
 
         /// <summary>O menor tempo que a aba escreve com uma casa (abaixo dele, "menos de 0,1 dia").</summary>
         const float LeastDays = 0.05f;

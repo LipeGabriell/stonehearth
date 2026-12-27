@@ -107,7 +107,7 @@ namespace Hearth.Client
                     row.Add(Cozy.Chip($"{t.Armed} armados" + (t.Arming > 0 ? $" · {t.Arming} indo" : ""), Cozy.ChipKind.Good));
                     if (t.Unarmed > 0) row.Add(Cozy.Chip($"{t.Unarmed} sem arma", Cozy.ChipKind.Bad));
                     float hours = Militia.HoursCalled(em, place);
-                    row.Add(Cozy.Chip($"{hours.ToString("0.#", PtBr)} h convocada", hours >= MilitiaRules.VigilHours ? Cozy.ChipKind.Bad : Cozy.ChipKind.Info));
+                    row.Add(Cozy.Chip($"{hours.ToString("0.#", PtBr)} h convocada", hours >= TownPaths.VigilHours(Em) ? Cozy.ChipKind.Bad : Cozy.ChipKind.Info));
                 }
                 row.Add(Cozy.Chip($"{t.Spears} lanças · {t.Slings} fundas no suporte", Cozy.ChipKind.Plain));
                 Entity target = place;

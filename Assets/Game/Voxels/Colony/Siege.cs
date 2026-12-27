@@ -700,7 +700,7 @@ namespace Hearth.Village
                 {
                     if (em.GetComponentData<Stockpile>(pile).Container != part) continue;
                     using (NativeArray<StockpileSlot> slots = em.GetBuffer<StockpileSlot>(pile).ToNativeArray(Allocator.Temp))
-                        foreach (StockpileSlot slot in slots) if (slot.Count > 0) StockpileOps.Drop(em, slot.Item, slot.Count, p.Anchor);
+                        foreach (StockpileSlot slot in slots) if (slot.Count > 0) StockpileOps.Drop(em, slot.Item, slot.Count, p.Anchor, FlowCause.Moved);
                     em.DestroyEntity(pile);
                 }
             MechanicsApi.Remove(em, part);

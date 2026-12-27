@@ -114,6 +114,7 @@ namespace Hearth.Village
                     int take = math.min(s.Count, amount);
                     s.Count -= take;
                     slots[i] = s;
+                    StockFlows.TakeFrom(em, p, s.Item, FlowCause.Eaten, take);
                     amount -= take;
                 }
             }
@@ -159,7 +160,7 @@ namespace Hearth.Village
                 if (orders[i].Arrives > now) continue;
                 RareOrder o = orders[i];
                 orders.RemoveAt(i);
-                StockpileOps.Drop(em, o.Item, 1, em.GetComponentData<ColonyBanner>(colony).Cell);
+                StockpileOps.Drop(em, o.Item, 1, em.GetComponentData<ColonyBanner>(colony).Cell, FlowCause.Bought);
                 ColonyLog.Post(em, $"Chegou a encomenda de {o.Town}: {ItemCatalog.Name(o.Item).ToLowerInvariant()}.", MessageKind.Trade);
                 orders = em.GetBuffer<RareOrder>(colony);
             }

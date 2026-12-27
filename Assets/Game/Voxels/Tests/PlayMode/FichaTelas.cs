@@ -220,11 +220,18 @@ namespace Hearth.Voxels.Tests
         {
             yield return Frames(8);
             var found = new List<string>();
-            VisualElement tree = _root.Q("trade-tree");
-            Assert.IsNotNull(tree, "a árvore");
-            VisualElement shown = tree.parent;
-            tree.style.display = DisplayStyle.None;
-            yield return null;
+            // A janela se refaz sozinha de tempos em tempos: se a árvore for outra depois do quadro de
+            // espera, esconde a nova e espera de novo (senão a conferência pegava a árvore à mostra).
+            VisualElement tree = null;
+            for (int i = 0; i < 10; i++)
+            {
+                VisualElement now = _root.Q("trade-tree");
+                Assert.IsNotNull(now, "a árvore");
+                if (now == tree) break;
+                tree = now;
+                tree.style.display = DisplayStyle.None;
+                yield return null;
+            }
             NothingCut(name, found);
             tree.style.display = DisplayStyle.Flex;
             yield return Frames(3);

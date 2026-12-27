@@ -33,7 +33,7 @@ namespace Hearth.Village
             public bool container; public int perSlot; public bool protect;
             public List<SlotDto> slots = new List<SlotDto>();
         }
-        [Serializable] public class GroundDto { public bool urgent; public int item, count; public V3 cell; public float spoil; }
+        [Serializable] public class GroundDto { public bool urgent; public int item, count, from; public V3 cell; public float spoil; public double waiting; }
         [Serializable] public class HarvestDto { public int kind; public V3 voxel; }
         [Serializable] public class CellDto { public int stage; public float growth, waterDays; public bool fertilized, ashen; }
         [Serializable] public class FieldDto { public V3 min; public int sx, sz; public int crop; public bool fertilizeMarked; public List<CellDto> cells = new List<CellDto>(); }
@@ -45,7 +45,7 @@ namespace Hearth.Village
             public bool urgent;
             public string name; public int id, profession, experience, trait, lineage, merit, workOff; public uint look; public bool haul, build;
             /// <summary>bed and table: the comforts saves made before thoughts held (read for them only).</summary>
-            public float food, energy, mood, bed, table, health, x, y, z, heading, carryUnitCost; public int carryItem, carryCount;
+            public float food, energy, mood, bed, table, health, x, y, z, heading, carryUnitCost; public int carryItem, carryCount, carryFrom;
             public List<ThoughtDto> thoughts = new List<ThoughtDto>();
             /// <summary>Hauls with a wheelbarrow.</summary>
             public bool cart;
@@ -191,7 +191,7 @@ namespace Hearth.Village
             public int role, profession, makes, house, level, bought, boughtVisit; public double levelAt, goneUntil;
         }
         [Serializable] public class LogDto { public string text; public double time; public int kind; public bool hasAt; public V3 at; public int who; }
-        [Serializable] public class OrderDto { public int recipe, mode, amount, made, sequence, settlement; public bool automatic, finished, paused, urgent; public int artisanId; public string artisanName; public bool artisanWarned; }
+        [Serializable] public class OrderDto { public int recipe, mode, amount, made, sequence, settlement; public bool automatic, finished, paused, urgent; public int artisanId; public string artisanName; public bool artisanWarned; public string blocked; }
         [Serializable] public class TownDto
         {
             public VisitingCart visitor;
@@ -362,6 +362,8 @@ namespace Hearth.Village
             public SwampSave swamp = new SwampSave();
             /// <summary>H3-3: governo, decreto, assembleia e promessa, contratos, tributo, feira e treino.</summary>
             public GovernmentSave government3 = new GovernmentSave();
+            /// <summary>H3-5: o movimento do estoque de cada lugar, e os tempos e as linhas silenciadas da aba Travando.</summary>
+            public StockFlowSave stockFlow = new StockFlowSave();
             /// <summary>Ofícios (lote 1): as peças notáveis (qualidade e autoria) com quem as guarda.</summary>
             public PiecesSave pieces = new PiecesSave();
             /// <summary>H4-7: o relógio de eventos e o evento em curso (todas as fases), as crateras, o segundo acampamento.</summary>
@@ -491,6 +493,7 @@ namespace Hearth.Village
             dto.looseSeen = MapSeen.Capture(em, colony);
             dto.diplomacy = DiplomacySave.Capture(em, All(em, typeof(Raider))); // H3-2
             dto.government3 = GovernmentSave.Capture(em); // H3-3
+            dto.stockFlow = StockFlowSave.Capture(em); // H3-5
             dto.pieces = PiecesSave.Capture(em); // Ofícios
             using (var stateQuery = em.CreateEntityQuery(typeof(VoxelWorldState)))
             {
@@ -567,7 +570,7 @@ namespace Hearth.Village
             foreach (Entity e in All(em, typeof(GroundItem)))
             {
                 GroundItem g = em.GetComponentData<GroundItem>(e);
-                dto.ground.Add(new GroundDto { urgent = em.HasComponent<HaulFirst>(e), item = (int)g.Item, count = g.Count, cell = new V3(g.Cell), spoil = g.Spoil });
+                dto.ground.Add(new GroundDto { urgent = em.HasComponent<HaulFirst>(e), item = (int)g.Item, count = g.Count, cell = new V3(g.Cell), spoil = g.Spoil, from = (int)g.From, waiting = g.WaitingSince });
             }
             foreach (Entity e in All(em, typeof(Field)))
             {
@@ -586,7 +589,7 @@ namespace Hearth.Village
                 Carrying c = em.GetComponentData<Carrying>(e);
                 if (em.HasBuffer<ExtraLoad>(e))
                     foreach (var extra in em.GetBuffer<ExtraLoad>(e, true))
-                        dto.ground.Add(new GroundDto { item = (int)extra.Item, count = extra.Count, cell = new V3(b.Feet) });
+                        dto.ground.Add(new GroundDto { item = (int)extra.Item, count = extra.Count, cell = new V3(b.Feet), from = (int)extra.From, waiting = dto.time });
                 CraftBag bag = em.GetComponentData<CraftBag>(e);
                 float3 p = VillagerBody.Centre(b.Feet);
                 // Whatever was brought to a station but not yet used (both materials) comes back:
@@ -597,9 +600,9 @@ namespace Hearth.Village
                     Item item = k == 0 ? bag.A : k == 1 ? bag.B : Item.Flask;
                     int count = k == 0 ? bag.NA : k == 1 ? bag.NB : bag.NC;
                     if (count <= 0) continue;
-                    if (c.Count == 0) c = new Carrying { Item = item, Count = count };
+                    if (c.Count == 0) c = new Carrying { Item = item, Count = count, From = FlowCause.Moved };
                     else if (c.Item == item) c.Count += count;
-                    else dto.ground.Add(new GroundDto { item = (int)item, count = count, cell = new V3(b.Feet) });
+                    else dto.ground.Add(new GroundDto { item = (int)item, count = count, cell = new V3(b.Feet), from = (int)FlowCause.Moved, waiting = dto.time });
                 }
                 var vd = new VillagerDto
                 {
@@ -608,7 +611,7 @@ namespace Hearth.Village
                     lineage = (int)v.Lineage, merit = (int)v.Merit,
                     haul = v.CanHaul, build = v.CanBuild, workOff = v.WorkOff, food = n.Food, energy = n.Energy, mood = n.Mood, health = n.Health,
                     x = p.x, y = p.y, z = p.z, heading = b.Heading,
-                    carryItem = (int)c.Item, carryCount = c.Count, carryUnitCost = c.UnitCost,
+                    carryItem = (int)c.Item, carryCount = c.Count, carryUnitCost = c.UnitCost, carryFrom = (int)c.From,
                     cart = em.HasComponent<HaulGear>(e) && em.GetComponentData<HaulGear>(e).Cart,
                     eatBelow = em.HasComponent<VillagerPolicy>(e) ? em.GetComponentData<VillagerPolicy>(e).EatBelow : 0f,
                     sleepBelow = em.HasComponent<VillagerPolicy>(e) ? em.GetComponentData<VillagerPolicy>(e).SleepBelow : 0f,
@@ -849,7 +852,8 @@ namespace Hearth.Village
                 if (o.Finished && o.Automatic) continue;
                 dto.orders.Add(new OrderDto { recipe = o.Recipe, mode = (int)o.Mode, amount = o.Amount, made = o.Made, automatic = o.Automatic, finished = o.Finished, paused = o.Paused, urgent = o.Urgent, sequence = o.Sequence,
                     settlement = o.Settlement == Entity.Null ? 0 : math.max(0, settlementOrder.IndexOf(o.Settlement)),
-                    artisanId = o.ArtisanId, artisanName = o.ArtisanName.ToString(), artisanWarned = o.ArtisanWarned }); // Ofícios
+                    artisanId = o.ArtisanId, artisanName = o.ArtisanName.ToString(), artisanWarned = o.ArtisanWarned, // Ofícios
+                    blocked = o.Blocked.ToString() }); // H3-5: parado ao salvar, parado ao carregar (o tempo dele não recomeça)
             }
             foreach (Entity e in All(em, typeof(Town)))
             {
@@ -1181,7 +1185,7 @@ namespace Hearth.Village
             foreach (GroundDto g in dto.ground)
             {
                 Entity e = em.CreateEntity(typeof(GroundItem));
-                em.SetComponentData(e, new GroundItem { Item = (Item)g.item, Count = g.count, Cell = g.cell.I, Spoil = g.spoil });
+                em.SetComponentData(e, new GroundItem { Item = (Item)g.item, Count = g.count, Cell = g.cell.I, Spoil = g.spoil, From = (FlowCause)g.from, WaitingSince = g.waiting });
                 if (g.urgent) em.AddComponent<HaulFirst>(e);
             }
             foreach (FieldDto f in dto.fields)
@@ -1314,7 +1318,7 @@ namespace Hearth.Village
                     if (v.table > 0f) thoughts.Add(new Thought { Kind = ThoughtKind.AteAtTable, Value = Thoughts.Value(ThoughtKind.AteAtTable), Until = dto.time + v.table * WorldTime.DayLength });
                 }
                 em.SetComponentData(e, new VillagerBody { Position = new float3(v.x, v.y, v.z), Heading = v.heading });
-                em.SetComponentData(e, new Carrying { Item = (Item)v.carryItem, Count = v.carryCount, UnitCost = v.carryUnitCost > 0f ? v.carryUnitCost : ItemCatalog.Value((Item)v.carryItem) });
+                em.SetComponentData(e, new Carrying { Item = (Item)v.carryItem, Count = v.carryCount, UnitCost = v.carryUnitCost > 0f ? v.carryUnitCost : ItemCatalog.Value((Item)v.carryItem), From = (FlowCause)v.carryFrom });
                 em.SetComponentData(e, new HaulGear { Cart = v.cart });
                 em.SetComponentData(e, new VillagerPolicy { EatBelow = v.eatBelow, SleepBelow = v.sleepBelow });
                 em.SetComponentData(e, new Lunch { Food = (Item)v.lunchItem, Count = (byte)v.lunchCount });
@@ -1500,7 +1504,7 @@ namespace Hearth.Village
                     continue;
                 }
                 foreach (StockpileSlot slot in em.GetBuffer<StockpileSlot>(pile)) // its chest is gone
-                    if (slot.Count > 0) StockpileOps.Drop(em, slot.Item, slot.Count, sp.Min);
+                    if (slot.Count > 0) StockpileOps.Drop(em, slot.Item, slot.Count, sp.Min, FlowCause.Moved);
                 em.DestroyEntity(pile);
             }
             foreach (OrderDto o in dto.orders)
@@ -1516,6 +1520,7 @@ namespace Hearth.Village
                 order.ArtisanId = o.artisanId; // Ofícios: o pedido reservado continua reservado
                 order.ArtisanName.CopyFromTruncated(o.artisanName ?? "");
                 order.ArtisanWarned = o.artisanWarned;
+                order.Blocked.CopyFromTruncated(o.blocked ?? "");
                 em.SetComponentData(e, order);
             }
             foreach (TownDto t in dto.towns)
@@ -1572,6 +1577,7 @@ namespace Hearth.Village
             H26Save.Restore(em, dto.h26); // H2-6: depois dos moradores, das peças e dos grupos de viagem
             DiplomacySave.Restore(em, dto.diplomacy, raiders); // H3-2: depois das vilas, dos moradores e dos grupos
             GovernmentSave.Restore(em, dto.government3); // H3-3: depois das vilas e dos moradores
+            StockFlowSave.Restore(em, dto.stockFlow); // H3-5: depois dos assentamentos
             PiecesSave.Restore(em, dto.pieces); // Ofícios: depois dos assentamentos, carroças, postos, moradores e pedidos
             WorldEventSave.Restore(em, dto.worldEvents, raiders); // H4-7: depois dos grupos em viagem (o clã) e das vilas
         }

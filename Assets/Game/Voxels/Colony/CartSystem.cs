@@ -362,16 +362,16 @@ namespace Hearth.Village
                 if (foodLeft <= 0) break;
                 int have = stock.Get(f);
                 int n = math.min(have, foodLeft);
-                if (n <= 0 || !Trade.TakeFromStock(em, f, n)) continue;
+                if (n <= 0 || !Trade.TakeFromStock(em, f, n, FlowCause.CartOut)) continue;
                 takenFood.Add((f, n));
                 foodLeft -= n;
             }
             if (foodLeft > 0)
             {
-                foreach (var (f, n) in takenFood) StockpileOps.Drop(em, f, n, em.GetComponentData<Cart>(cart).Cell);
+                foreach (var (f, n) in takenFood) StockpileOps.Drop(em, f, n, em.GetComponentData<Cart>(cart).Cell, FlowCause.Moved);
                 return $"faltam {foodLeft} de comida para a viagem";
             }
-            foreach (var pair in need) Trade.TakeFromStock(em, pair.Key, pair.Value);
+            foreach (var pair in need) Trade.TakeFromStock(em, pair.Key, pair.Value, FlowCause.CartOut);
             foreach (var pair in need) Carts.Put(em, cart, pair.Key, pair.Value);
             foreach (var (f, n) in takenFood) Carts.Put(em, cart, f, n);
             int3 to = em.GetComponentData<RoadWork>(jobs[0]).Stand;

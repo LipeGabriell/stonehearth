@@ -192,6 +192,8 @@ $Cases = switch ($Grupo) {
         'DroughtAndIllnessTests'
         'TravelTests'
         'SettlementTests'
+        # H3-5: o movimento do estoque, a carga que espera, "acabando" e o save da aba Travando.
+        'StockFlowTests'
         'OutpostLifeTests'
         'VillagerTests.Assault_'
         # O que a bancada de cenas mostrou: escada dentro da área da vila, cada um na sua célula, o leitor do mundo.

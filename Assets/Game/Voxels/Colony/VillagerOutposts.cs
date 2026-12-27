@@ -155,7 +155,7 @@ namespace Hearth.Village
             {
                 if (carried.Count > 0 && carried.Item != task.Item)
                 {
-                    StockpileOps.Drop(em, carried.Item, carried.Count, em.GetComponentData<VillagerBody>(v).Feet);
+                    StockpileOps.Drop(em, carried.Item, carried.Count, em.GetComponentData<VillagerBody>(v).Feet, carried.From);
                     SetCarried(v, task.Item, 0);
                 }
                 if (!RuinSlotWith(v, ruin, task.Item, out Entity pile, out int slot)) { Finish(v); return false; }
@@ -170,6 +170,7 @@ namespace Hearth.Village
             Entity here = PileAt(task.Extra);
             int have = carried.Item == task.Item ? carried.Count : 0;
             int got = here == Entity.Null ? 0 : StockpileOps.Withdraw(em.GetBuffer<StockpileSlot>(here), task.Item, task.Count - have);
+            if (got > 0) StockFlows.Take(em, ruin, task.Item, FlowCause.CartOut, got);
             if (have + got <= 0) { task.Step = 0; em.SetComponentData(v, task); return false; }
             SetCarried(v, task.Item, have + got);
             task.Count = have + got; // o que deu para pegar: vai assim para a carroça
@@ -295,7 +296,7 @@ namespace Hearth.Village
             Carrying carried = Carried(v);
             if (carried.Count > 0 && carried.Item != task.Item)
             {
-                StockpileOps.Drop(em, carried.Item, carried.Count, em.GetComponentData<VillagerBody>(v).Feet);
+                StockpileOps.Drop(em, carried.Item, carried.Count, em.GetComponentData<VillagerBody>(v).Feet, carried.From);
                 carried = default;
             }
             DynamicBuffer<OutpostCargo> cargo = em.GetBuffer<OutpostCargo>(task.Entity);
@@ -312,6 +313,7 @@ namespace Hearth.Village
             }
             if (taken <= 0) { Finish(v); return; }
             SetCarried(v, task.Item, carried.Count + taken);
+            CarriedFrom(v, FlowCause.CartIn);
             Pieces.Settle(em, task.Entity, HomeOf(v), task.Item); // Ofícios: as peças descem com a carga
             task.Kind = TaskKind.Haul;
             task.Entity = Entity.Null;

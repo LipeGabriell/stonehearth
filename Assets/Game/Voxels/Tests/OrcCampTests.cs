@@ -285,6 +285,30 @@ namespace Hearth.Voxels.Tests
             Assert.AreEqual(supply, CampNow.Supply, "no supply spent");
         }
 
+        /// <summary>T-005: com o caminho Bastião o mesmo bando avisa 3 horas mais cedo: 9 horas até sair, em vez de 6.</summary>
+        [Test]
+        public void WithTheBastionPath_TheWarningComesThreeHoursEarlier()
+        {
+            Camp();
+            OrcCamp before = CampNow;
+            double hour = WorldTime.DayLength / 24.0;
+            double Warned(out double arrives)
+            {
+                Gather(2, 5);
+                arrives = (Em.GetComponentData<RaidWarning>(Home).ArriveAt - _w.Now) / hour;
+                return (CampNow.DepartAt - _w.Now) / hour;
+            }
+            double plain = Warned(out double plainArrives);
+            Assert.AreEqual(Combat.WarningHours, plain, 0.05, "sem o caminho");
+            Em.SetComponentData(Home, new Treasury { Coins = Defense.TollCoins });
+            Assert.IsTrue(Defense.PayToll(Em, out string why), why);
+            Assert.AreEqual(0, Band().Count);
+            SetCamp(before);
+            TownPaths.Set(Em, new ColonyPaths { Chosen = 1 << (int)TownPath.Bastion });
+            Assert.AreEqual(plain + GovernmentRules.BastionWarnHours, Warned(out double arrives), 0.05, "com o Bastião, 3 horas a mais");
+            Assert.AreEqual(plainArrives + GovernmentRules.BastionWarnHours, arrives, 0.2, "e a chegada anunciada também");
+        }
+
         /// <summary>
         /// Acceptance 2, 3, 4 and 7: the band walks the road to the village and nothing between the
         /// two is loaded; two of them killed there leave the camp two warriors short; the captor

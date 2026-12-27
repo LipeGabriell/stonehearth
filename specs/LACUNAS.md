@@ -6,21 +6,21 @@ Fontes: `specs/README.md` (o índice), `specs/PENDENCIAS-TELA-E-ARTE.md`, `MECAN
 
 ## Resumo
 
-**Contagem por categoria** (238 abertas: 251 no levantamento, 15 fechadas, 10 em 22/12, 3 no lote 2, 1 no lote 5 e 1 no lote 8 da interface, na seção "Fechadas" no fim, I-038 e F-023 acrescentada):
+**Contagem por categoria** (231 abertas em 27/12, contadas linha a linha; eram 251 no levantamento. As fechadas estão na seção "Fechadas", no fim):
 
 | Categoria | Linhas |
 |---|---|
-| 1. Mecânica que falta | 60 |
-| 2. Divergências e leituras assumidas | 37 |
-| 3. Sem teste ou não verificado | 32 |
+| 1. Mecânica que falta | 58 |
+| 2. Divergências e leituras assumidas | 34 |
+| 3. Sem teste ou não verificado | 26 |
 | 4. Defeitos conhecidos | 5 |
 | 5. Telas | 32 |
-| 6. Arte e animações | 39 |
+| 6. Arte e animações | 38 |
 | 7. Som | 3 |
-| 8. Decisões abertas | 23 |
+| 8. Decisões abertas | 25 |
 | 9. Desempenho | 10 |
 
-Por quem resolve: 95 das abertas são "código, sem decisão".
+Por quem resolve: 83 das abertas são "código, sem decisão".
 
 **As 10 que mais pesam para quem joga agora (começo e meio do jogo):**
 1. **T-001**: a defesa e o combate inteiros nunca foram vistos no jogo (MECANICAS §6). Dos roteiros manuais das specs, nenhum tem registro de ter sido feito (T-032).
@@ -50,7 +50,7 @@ Por quem resolve: 95 das abertas são "código, sem decisão".
 | M-011 | H2-2, H2-6 | Não existem a carroça quebrada nem o conserto pelo Engenheiro. | M | código, sem decisão | README H2-2 e H2-6 |
 | M-013 | H2-2 | A marca de "falta rampa/ponte" não vai para o save. | P | código, sem decisão | MECANICAS, Carroça, Save: "A marca de 'falta rampa/ponte' não é salva" |
 | M-014 | H2-1 | A carroça não vai uma última vez à ruína buscar o que sobrou; e falta definir quem a carrega lá. **Fechada em 22/12 (F-016): o jogador escolhe Buscar ou Ignorar; quem leva a carroça e a carrega lá é um morador da vila.** | M | decisão do Felipe | README H2-1 ("quem a carrega lá continua em aberto") |
-| M-015 | H2-4 | Com Alerta de 50 a 74, o acampamento não escolhe entre o bando de estrada (H2-3) e o bando ao posto. A H2-3 já existe; o README ainda diz que não. | M | código, sem decisão | README H2-4: "a escolha entre o bando de estrada (H2-3, não existe ainda…) e o posto" |
+| M-015 | H2-4 | Com Alerta de 50 a 74, o acampamento não escolhe entre o bando de estrada (H2-3) e o bando ao posto: cada um sai pela sua regra (`RoadBands`, `GatherForPost`), e os dois podem estar fora ao mesmo tempo. | M | código, sem decisão | README H2-4 |
 | M-016 | H2-6 | Com o estandarte tomado, a expedição volta à vila em vez de ir ao assentamento de pé mais perto. | P | código, sem decisão | README H2-6 |
 | M-017 | H2-6 | O tipo `Away` continua no código (81 referências), mas só o carregamento de save o põe (`GameSave.cs:1221`). É código morto (conferido). | P | código, sem decisão | README H2-6: "o tipo `Away` ainda existe (sem uso)" |
 | M-018 | H1-3 | "Sem caminho" só aparece ao tentar atacar. A rota não é calculada antes para apagar o botão. | P | código, sem decisão | README H1-3 |
@@ -67,8 +67,6 @@ Por quem resolve: 95 das abertas são "código, sem decisão".
 | M-030 | H3-2 | A aliada não avisa quando vê orcs ("avisam quando veem orcs"). | P | código, sem decisão | README H3-2 |
 | M-031 | H3-4 | A escolha de qual marca sai está pronta na API (`Marks.Replace`; conferido: ninguém a chama), mas hoje a quarta marca simplesmente não entra. | P | lote de interface 2 | README H3-4; PENDENCIAS, H3-4 vivência |
 | M-032 | H3-4 | A marca Veterano conta quem tem tarefa `Defend` contra um `Raider` (`Lives.WatchRaid`, conferido). Falta conferir se o miliciano convocado entra nessa conta: o README diz "hoje só lutadores de ofício". | P | código, sem decisão | README H3-4; `Lives.cs:655-697` |
-| M-033 | H3-5 | Faltam as linhas "carga esperando" (pede `WaitingSince`) e "item acabando" (pede `StockFlow`). Conferido: nenhum dos dois existe no código. | M | código, sem decisão | README H3-5; PENDENCIAS, H3-5 gestão |
-| M-034 | H3-5 | As linhas silenciadas e os tempos da aba Travando não vão para o save. | P | código, sem decisão | README H3-5; PENDENCIAS, H3-5 |
 | M-035 | BASE-4 | Falta a Parte C, inclusive `Journeys.Known` como conjunto. | G | código, sem decisão | README BASE-4 |
 | M-036 | BASE-4 | Faltam as vilas de clima (frio, brejo, mata antiga), declaradas e desligadas. As vilas de pescadores e de pastores querem "grão e machado, provisório". | M | código, sem decisão | README BASE-4; MECANICAS §5, Cidades vizinhas |
 | M-037 | H4-1 | O morcego (figurante) não existe. | P | código, sem decisão | README H4-1 |
@@ -139,9 +137,6 @@ Aqui ficam só as leituras que mudam o jogo ou que o Felipe pode querer diferent
 | D-030 | Ofícios | **Contradição sobre o save.** O arquivo de decisões do ramo pede "Preservar desbloqueios e progresso dos saves existentes"; o MECANICAS do mesmo ramo diz "Save feito antes deste lote de Ofícios não carrega (… sem migração, por decisão do Felipe em 22/12)"; e a memória do projeto fala em "5 níveis de ofício com migração de save". **(ramo ainda não integrado)** | P | decisão do Felipe | ramo ofícios: `specs/MECANICAS-APROVADAS-ASTRA.md` §1 × MECANICAS do ramo |
 | D-031 | Ofícios | Os limiares de 200 e 600 mudaram de nome: o que pedia "experiente" pede Praticante, e o que pedia "especialista" pede Experiente. Especialista e Mestre não trazem nada novo para os militares nem para quem não fabrica. **(ramo ainda não integrado)** | P | decisão do Felipe | ramo ofícios: MECANICAS, Ofícios |
 | D-032 | Ofícios | Leituras do ramo: assina só a peça Épica de um Mestre; quando parte de um estoque sai, as peças comuns saem primeiro e quem usa leva a melhor; o artesão vizinho que se muda chega com 0, 200, 600 ou 1 500 de experiência. **(ramo ainda não integrado)** | P | decisão do Felipe | ramo ofícios: MECANICAS, "Pendente para o Felipe" |
-| D-033 | BASE-1 | **Contradição:** o README diz "posto ainda sem dono no jogo: só a API", e o MECANICAS diz que o posto (H2-1) já põe âncora de raio 3. O README está desatualizado. | P | código, sem decisão | README BASE-1 × MECANICAS, Carga de áreas e Posto |
-| D-034 | H3-4 | **Contradição:** o README H3-4 e o MECANICAS (Vivência) dizem que Calejado de fome, Fundador e as viagens de emissário "só têm a função". O código já chama os três (`OutpostSystem.cs:455`, `Cities.cs:639`, `Envoys.cs:342`), e os postos já usam `Lives.MoveByOrder`. Conferido: os dois documentos estão desatualizados. | P | código, sem decisão | README H3-4; MECANICAS, Vivência; código |
-| D-035 | H4-1 | **Contradição:** o PENDENCIAS diz que a lente "não se monta: falta a ordem de montar" e que o sino espera a milícia. O MECANICAS e o código já têm "Montar lente" (`GameUI.Gearbox.cs:115`) e o sino ligado à milícia (`VillagerMilitia.cs:60` e `:174`). Conferido: o PENDENCIAS está desatualizado. | P | código, sem decisão | PENDENCIAS, H4-1 lente e sino × MECANICAS |
 | D-036 | Terreno | **Contradição:** o MECANICAS (Geração) e o código (`TerrainStyles.Name`: "Natural (teste)") ainda oferecem o relevo Patamares e chamam o Natural de "teste". A decisão de 13/12, guardada na memória do projeto, é só o relevo Natural. **Respondida em 22/12 (F-021): os Platôs amplos ficam e são o padrão; Natural continua, sem o "(teste)".** | P | decisão do Felipe | MECANICAS §1, Geração; `TerrainGenerator.cs:233`; memória "Terrain style decision" |
 | D-037 | H4-5 | A porta e o portão ancestrais queimam na lava, mas o bloco de madeira ancestral e o tronco não. `Fire.Wooden` conta `Door` e `Gate` de qualquer estilo, e `Lava.Burns` não tem a madeira ancestral (conferido). A H4-5 diz que a madeira ancestral não queima. | P | código, sem decisão | coordenador; `LavaColony.cs:22`; `Lava.cs:247`; MECANICAS, Floresta, Itens |
 
@@ -152,11 +147,6 @@ Nas 27 specs desta ponta, os critérios de aceite foram lidos um a um contra os 
 | # | Spec | Lacuna | Tamanho | Quem resolve | Fonte |
 |---|---|---|---|---|---|
 | T-001 | H1, H2-6 | A defesa e o combate inteiros nunca foram vistos no jogo: "os números são ponto de partida". O `PROGRESSO.md` tem o roteiro de teste da defesa escrito, mas não o resultado. | G | código, sem decisão | MECANICAS §6: "Nada desta seção foi visto em jogo ainda"; `PROGRESSO.md`, "Defesa · 18/12" |
-| T-002 | H3-3 | A reeleição da República e o herdeiro do Reinado não têm teste: os testes só gravam `NextElectionAt` e `RulerId` no save (conferido). | P | código, sem decisão | coordenador; `GovernmentTests.cs` |
-| T-003 | H3-3 | A Festa do reino e os efeitos do Recrutamento e do Racionamento não têm teste. Só são testados o intervalo do decreto e o preço da festa no caminho Aconchego. | P | código, sem decisão | coordenador; `GovernmentTests.cs:440` e `:820` |
-| T-004 | H3-3 | A revenda de um mascate a outro na feira (`StanceActions.Resell`) não tem teste. | P | código, sem decisão | coordenador; `GovernmentTests.cs:237` |
-| T-005 | H3-3 | Bastião e Expansão só são testados pelos valores (`FivePaths_…`). Falta o efeito em situação real: aviso mais cedo, vigília, portão, 4 postos, carta em 10 dias e degrau em 13 s. | M | código, sem decisão | coordenador; `GovernmentTests.cs:354` |
-| T-006 | H3-3 | A promessa de roupa só é testada com um adulto no frio sem casaco (`TheClothesPromise_…`). Ver D-006. | P | código, sem decisão | coordenador; `GovernmentTests.cs:924` |
 | T-007 | H4-4 | Que o incenso desvia lobos (aceite 12) não tem teste: `RepellentIncense_KeepsSwampCreaturesTenBlocksAway_AndWolvesAvoidIt` só põe um lagarto. Não há lobo em nenhum lugar de `SwampTests` (conferido). | P | código, sem decisão | coordenador; `SwampTests.cs:571` |
 | T-008 | H4-4 | Nada foi visto no jogo com o pântano longe da vila. | M | código, sem decisão | coordenador (não conferido) |
 | T-009 | H2-4 | O portão arrombado no posto não tem teste próprio. | P | código, sem decisão | README H2-4 |
@@ -175,8 +165,7 @@ Nas 27 specs desta ponta, os critérios de aceite foram lidos um a um contra os 
 | T-022 | EXTRA-1 | Aceite 18: o save do boi atrelado à carroça em viagem não é testado. | P | código, sem decisão | `HerdTests.HerdAndFauna_RoundTrip` |
 | T-023 | H3-4 | Aceites 2, 3 e 9c (Veterano, Cicatriz, amigo perto): só a Coragem é medida (`Lives.FightCourage`); o recuo numa luta de verdade não é simulado. | M | código, sem decisão | `LivesTests` |
 | T-024 | H3-4 | Aceite 12: a árvore da família na tela (o avô morto com rosto e causa) não é testada; só os dados do livro. | P | lote de interface 2 | `LivesTests.TheBook_KeepsADeadGrandparent_…` |
-| T-025 | H3-5 | Aceites 1, 2 e 6. No 1 ("Falta comida em [posto]" em até 1 h, e o clique abre o estoque), só a existência da linha é testada. Os 2 (5 pedidos parados viram 1 linha com contagem) e 6 ("Sem lugar" entra no painel depois de 6 h) não têm teste, embora `OrdersStopped` e `NoPlace` existam no código. | M | código, sem decisão | `SettlementTests.Bottlenecks_GoByPlace_…`; `Bottlenecks.cs` |
-| T-026 | H3-5 | Aceites 4, 5 e 7 a 13 não têm teste nem código: `StockFlow` e "Acabando", a tela de transporte, o recálculo da hora abaixo de 2 ms com a capital e 3 cidades, e o save de tudo isso. O mapa (só o que foi visto, bando visto, área de interesse, clique leva a câmera, save) entrou com a EXTRA-4, com teste. Ver M-033 e I-023. | G | código, sem decisão | spec H3-5, Aceite; levantamento de cobertura |
+| T-026 | H3-5 | Aceite 7 (a tela de transporte, com "Ninguém carrega" e "Faltam braços") não tem código nem teste, e do aceite 12 só está medida a aba Travando com a capital e 2 cidades (`CityLoadTests`), não com 3 nem com a tela de estoque. Da parte B faltam as marcas Encalhado e Parou de entrar. Ver I-023. | M | lote de interface 2 | spec H3-5, Aceite; levantamento de cobertura |
 | T-027 | H4-2 | Aceites 2, 5, 6 e 9, cobertos só em parte. Insumos e frasco: só a poção de cura é testada. Elixir de visão: o ataque do rastejante não é testado. Óleo: só o bônus, sem luta contra orc, rastejante ou sentinela. Adubo: a colheita seguinte, no tempo normal, não é medida. | M | código, sem decisão | `AlchemyTests` |
 | T-028 | H4-3 | Aceite 5: a carroça parada pela nevasca no frio não tem teste. Ver M-041. | P | código, sem decisão | `FrostTests.InTheBlizzard_…` |
 | T-029 | H4-5 | Aceite 14 ("curar a terra limpa a mancha num raio de 6 por 5 dias") não tem teste. O teste só confere a recusa num mundo sem pântano, mas o efeito existe em `Swamps.cs:311`. | P | código, sem decisão | `AncientForestTests.Grow_…HealLandWaitsForTheSwamp…` |
@@ -319,6 +308,8 @@ O Felipe respondeu todas em 22/12 (coluna "Resposta"). As marcadas **Fechada** f
 | F-021 | Terreno | Os Patamares continuam no jogo, ou fica só o relevo Natural, sem o "(teste)" no nome? Ver D-036. | P | decisão do Felipe | memória "Terrain style decision"; MECANICAS | O relevo em patamares ("Platôs amplos") fica e é o padrão; Natural continua como opção, sem o "(teste)" no nome. **Fechada a troca de nome** (`TerrainStyles.Name`). |
 | F-022 | H3-2 | A inimizade por vila vira facção mais identificador na viagem (grupos de vilas inimigas lutando na estrada), como já foi apontado para os clãs orcs? Ver D-010. | M | decisão do Felipe | README H3-2, "Para a revisão dos clãs orcs" | Cada vila vira um lado próprio e vilas inimigas lutam na estrada (lote próprio, ainda não feito). |
 | F-023 | H3-3 | No Reinado o governante pode abdicar (deixar o cargo em vida)? Se pode, quem assume: o herdeiro na hora, ou o jogador nomeia com "Tempos incertos"? A spec só trata a morte. Hoje (X-002, 22/12) a ficha não deixa: o botão fica apagado com o motivo. | P | decisão do Felipe | spec H3-3, linha 70; X-002 | Sem resposta. |
+| F-024 | H3-3 | O Racionamento enche mais a pessoa com a mesma porção (leitura da D-007). Como cada um só come com fome abaixo de 35% e o pão enche 70%, uma refeição de pão já chega a 100% sem o decreto: com ele, o que passa se perde e quase não sobra comida. Só poupa de verdade com frutas, ovos, peixe. Deixar assim, ou o decreto tirar 25% menos do estoque (por exemplo, 1 em cada 4 refeições não gasta)? | P | decisão do Felipe | T-003; `Governance.MealFactor` | Sem resposta. |
+| F-025 | H3-3 | A revenda na feira não tem limite de quantidade: o jogador repete o lote de 5 quantas vezes quiser no dia, sempre com o mesmo lucro. Pôr um limite (por mascate, por item), ou fica livre? | P | decisão do Felipe | T-004; `StanceActions.Resell` | Sem resposta. |
 
 ## 9. Desempenho
 
@@ -349,10 +340,10 @@ Só entra o que é "código, sem decisão", em lotes pequenos e independentes, d
 4. **Rebanho e fauna** (começo): M-053, M-054, M-055, M-056, M-057, M-021, T-014, T-022.
 5. **Carroça e estrada** (meio): M-010, M-011, M-013, M-018, M-019, M-020, M-023, T-015, T-016.
 6. **Assentamentos e postos** (meio): M-002, M-007, M-008, M-009, M-015, M-016, M-017, T-021.
-7. **Aba Travando completa**: M-033, M-034, T-025, mais a parte de regra de T-026 (`StockFlow`, "Acabando", save).
-8. **Governo testado** (meio): T-002, T-003, T-004, T-005, T-006.
+7. **Aba Travando completa**: M-033, M-034, T-025, mais a parte de regra de T-026 (`StockFlow`, "Acabando", save). **Fechado em 27/12** (ver "Fechadas").
+8. **Governo testado** (meio): T-002, T-003, T-004, T-005, T-006. **Fechado em 27/12** (ver "Fechadas").
 9. **Cidade e vizinhos** (meio e fim): M-024, M-025, M-026, M-027, M-029, M-030, D-012 e D-008 (o tributo com dois acampamentos, quando a H4-7 entrar).
-10. **Documentos em dia** (rápido, sem código de jogo): D-033, D-034, D-035, e a linha da H2-4 no README sobre a H2-3 (parte de M-015).
+10. **Documentos em dia** (rápido, sem código de jogo): D-033, D-034, D-035, e a linha da H2-4 no README sobre a H2-3 (parte de M-015). **Fechado em 27/12** (ver "Fechadas").
 11. **Geração conferida**: T-018, T-019, T-020, T-012.
 12. **H4, o que só tem receita ou está pela metade** (fim): M-045, M-046, M-047, M-049, M-051, D-037 e X-005, M-043, M-044, D-002, M-042, M-041 e T-028, M-040, M-048, M-052, A-025.
 13. **H4, testes que faltam**: T-007, T-027, T-029, T-030, T-031; e T-008 por captura.
@@ -386,3 +377,16 @@ Linhas tiradas das seções acima quando fechadas, com o commit e o que passou a
 | I-014 | EXTRA-4 | No mapa não havia marcador de grupo em viagem, grupo atacando, estandarte, trecho conhecido, tocas, área de interesse, floresta nem posto tomado. | `99db9684` | Todos têm pino no mapa grande e no minimapa (`MapPins`), com o nome na dica e uma camada para cada família; a área de interesse da vila vizinha vai na cor da relação. Testes: `MapTests` e `MapScreenTests`. |
 | I-022 (parte) | EXTRA-4 | Não havia botão de chamar de volta nem ficha do grupo em viagem. | `99db9684` | A ficha do grupo mostra gente, vida, carga, horas e estado, com Seguir e Chamar de volta. A roupa, a tenda, as poções e o aviso de rota fria seguem em aberto na I-022. |
 | T-026 (parte) | H3-5, EXTRA-4 | O mapa não tinha teste nem código: só o que foi visto, bando visto, área de interesse, clique leva a câmera, save. | `99db9684` | O mapa pinta só o que a câmera desenhou ou alguém pisou, e vai no save. O resto da T-026 segue aberto. |
+| T-002 | H3-3 | A reeleição da República e o herdeiro do Reinado não têm teste: os testes só gravam `NextElectionAt` e `RulerId` no save (conferido). | governo testado (lote 8), 27/12 | A reeleição (30 dias; mais amigos, depois a soma de laços, depois quem mora há mais tempo; criança não entra) e o herdeiro (o filho adulto mais velho; sem filho, 1 dia de tempos incertos e o jogador nomeia) têm teste de regra e de save no meio: `GovernmentTests.Republic_EveryThirtyDays_…` e `GovernmentTests.Kingdom_TheKingsAdultChildInherits_…`. Nenhum defeito. |
+| T-003 | H3-3 | A Festa do reino e os efeitos do Recrutamento e do Racionamento não têm teste. Só são testados o intervalo do decreto e o preço da festa no caminho Aconchego. | governo testado (lote 8), 27/12 | Testes de jogo dos três: `TheRoyalFeast_CostsCoinsAndFood_…`, `Rationing_TheSameFoodGoesAThirdFurther_InAnOrdinaryMeal`, `Recruitment_NoLongVigil_…` (`GovernmentTests`). O do Racionamento achou um defeito: o decreto só valia para a comida levada a quem tem febre, não para a refeição comum. Agora vale em casa, no lanche levado e na estrada. |
+| T-004 | H3-3 | A revenda de um mascate a outro na feira (`StanceActions.Resell`) não tem teste. | governo testado (lote 8), 27/12 | `GovernmentTests.TheFair_ResellsFromOneTraderToTheOther_WithoutTouchingTheStock`: paga a compra, recebe a venda, nada passa pelo estoque; fora do dia, sem um dos dois mascates ou sem moedas, recusa com o motivo. |
+| T-005 | H3-3 | Bastião e Expansão só são testados pelos valores (`FivePaths_…`). Falta o efeito em situação real: aviso mais cedo, vigília, portão, 4 postos, carta em 10 dias e degrau em 13 s. | governo testado (lote 8), 27/12 | Cada efeito em situação de jogo: aviso 3 horas mais cedo (`OrcCampTests.WithTheBastionPath_…`), vigília só depois de 8 horas (`GovernmentTests.Bastion_TheLongVigil…`), portão 25% mais demorado (`GovernmentTests.Bastion_AnOrcTakesAQuarterLonger…`), quarto posto (`GovernmentTests.Expansion_AFourthPost…`), carta com 10 dias (`CityTests.APostThatMeetsEveryRequirement_…`), degrau em 13 s (`CartTests.TheDriverOpensAStep…`). Conserto junto: a etiqueta das horas de convocação na Defesa ficava vermelha com 4 horas mesmo com o Bastião; agora segue o caminho. |
+| T-006 | H3-3 | A promessa de roupa só é testada com um adulto no frio sem casaco (`TheClothesPromise_…`). Ver D-006. | governo testado (lote 8), 27/12 | A promessa do começo ao fim (`GovernmentTests.TheClothesAndToolsPromise_…`: sem casaco, com casaco +8, ofício sem ferramenta −8, criança e levado não contam) e o bioma Frio abaixo da neve eterna (`TheClothesPromise_CountsTheColdBiome…`). A leitura da D-006 segue com o Felipe. |
+| M-033 | H3-5 | Faltam as linhas "carga esperando" (pede `WaitingSince`) e "item acabando" (pede `StockFlow`). Conferido: nenhum dos dois existe no código. | aba Travando completa (lote 7), 27/12 | As duas linhas entraram na aba, na ordem da spec: "Carga esperando há N horas" (12 horas no chão, material de peça que está no estoque, carga da carroça; `GroundItem.WaitingSince`) e "[Item] acabando" (menos de 2 dias no ritmo dos últimos 3; `StockFlow`). Testes: `StockFlowTests.ALoadOnTheGround_…`, `APieceWhoseMaterialNobodyBrings_…`, `TenADayWithFifteenLeft_…`; na tela, `CidadeTelas.TravandoLevaAoEstoqueDoPosto`. |
+| M-034 | H3-5 | As linhas silenciadas e os tempos da aba Travando não vão para o save. | aba Travando completa (lote 7), 27/12 | Os tempos e as linhas silenciadas passaram para a colônia (`StuckTime`), com chave pela célula, e vão no save; o pedido parado guarda o motivo, para a conta das 6 horas não recomeçar. Teste: `StockFlowTests.TheSave_KeepsTheFlow_…`. |
+| T-025 | H3-5 | Aceites 1, 2 e 6. No 1 ("Falta comida em [posto]" em até 1 h, e o clique abre o estoque), só a existência da linha é testada. Os 2 (5 pedidos parados viram 1 linha com contagem) e 6 ("Sem lugar" entra no painel depois de 6 h) não têm teste, embora `OrdersStopped` e `NoPlace` existam no código. | aba Travando completa (lote 7), 27/12 | Aceite 1 (`StockFlowTests.APostWithoutFood_IsALineWithinTheHour_…` e o clique em `CidadeTelas.TravandoLevaAoEstoqueDoPosto`), 2 (`FiveOrdersStoppedForTheSameReason_…`) e 6 (no mesmo teste do 1). Conserto junto: o clique em "Falta comida" de um posto abria a janela Postos; agora abre o estoque daquele lugar, na comida. |
+| T-026 (parte) | H3-5 | Aceites 4, 5 e 13 (a parte de regra) sem teste nem código: `StockFlow`, "Acabando" e o save. | aba Travando completa (lote 7), 27/12 | O movimento do estoque por causa, por lugar, dos últimos 3 dias; a conta fecha para todo item (`StockFlowTests.TheFlow_Closes_…`); "dura 1,5 dia" e "Acabando" com 10 por dia e 15 em estoque; tudo vai e volta no save. |
+| D-033 | BASE-1 | **Contradição:** o README diz "posto ainda sem dono no jogo: só a API", e o MECANICAS diz que o posto (H2-1) já põe âncora de raio 3. O README está desatualizado. | documentos em dia (lote 10), 27/12 | O README diz quais âncoras existem, com a do posto (raio 3, 4 na cidade). |
+| D-034 | H3-4 | **Contradição:** o README H3-4 e o MECANICAS (Vivência) dizem que Calejado de fome, Fundador e as viagens de emissário "só têm a função". O código já chama os três (`OutpostSystem.cs:455`, `Cities.cs:639`, `Envoys.cs:342`), e os postos já usam `Lives.MoveByOrder`. Conferido: os dois documentos estão desatualizados. | documentos em dia (lote 10), 27/12 | README H3-4 e MECANICAS (Vivência) dizem quando cada uma sai: Calejado de fome, Fundador e as viagens de emissário estão ligadas no código (`OutpostSystem`, `Cities`, `Envoys`), e `Lives.MoveByOrder` é usado pelos postos. |
+| D-035 | H4-1 | **Contradição:** o PENDENCIAS diz que a lente "não se monta: falta a ordem de montar" e que o sino espera a milícia. O MECANICAS e o código já têm "Montar lente" (`GameUI.Gearbox.cs:115`) e o sino ligado à milícia (`VillagerMilitia.cs:60` e `:174`). Conferido: o PENDENCIAS está desatualizado. | documentos em dia (lote 10), 27/12 | PENDENCIAS diz que a ordem "Montar lente" e o sino com a milícia já estão no jogo, e que falta só a arte (e o som do sino). |
+| M-015 (parte) | H2-4 | O README dizia que a H2-3 não existe. | documentos em dia (lote 10), 27/12 | A linha da H2-4 diz que a H2-3 existe e o que ainda falta (a escolha entre os dois bandos). |

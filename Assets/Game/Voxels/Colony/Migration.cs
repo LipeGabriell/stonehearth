@@ -678,8 +678,8 @@ namespace Hearth.Village
             Set(em, m);
             if (carts > 0)
             {
-                StockpileOps.Drop(em, Item.Bread, WorldEventRules.CartFood, at);
-                StockpileOps.Drop(em, Item.IronBar, WorldEventRules.CartIron, at);
+                StockpileOps.Drop(em, Item.Bread, WorldEventRules.CartFood, at, FlowCause.Found);
+                StockpileOps.Drop(em, Item.IronBar, WorldEventRules.CartIron, at, FlowCause.Found);
             }
             foreach (Entity o in ClanOrcs(em, m.Clan))
             {
