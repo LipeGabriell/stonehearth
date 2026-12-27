@@ -27,6 +27,34 @@ Fonte: conversa do Felipe com o Astra, lida com a autorização dele.
 
 Continua de fora: javali próprio (decisão anterior dele).
 
+## 27/12/2026, ainda com o Astra (0h44 às 2h16)
+
+Fonte: a mesma conversa, lida até 2h16, e `Captures/Arte/Modelos-Astra/DECISOES.md` (o registro do Astra, que continua com o chat de arte do Claude). Substitui as linhas "sem decisão" do Druida humano e do Mago, acima.
+
+| Hora | Peça | Decisão | Fonte | Estado no jogo |
+| --- | --- | --- | --- | --- |
+| 0:44, 1:29 | Druida, transformações e retorno | **Aprovadas**, também com as partículas da Unity ("as transformações tão top") | `ps-formas.mp4`, `preview_magia_fundos.py` (`shape`) | a integrar |
+| 0:44 a 1:29 | Magias v1, v2 e `ps-*` do Druida e do Mago | **Recusadas** ("falta ser mais épico, mais UAU") | `magia-*.mp4`, `bosque-brasa-v2.mp4`, `ps-*.mp4` | não usar |
+| 1:11 | Partículas | **Particle System da Unity, com cubos**, em magias e efeitos orgânicos; `CubeFx` em indicação de construção e marcação de alcance. | `particulas-ab.mp4` | falta medir o custo no jogo |
+| 0:53, 0:58 | Fluidez | Todas as poses a 30 FPS **quando todas as animações do jogo estiverem fechadas**. As partículas seguem o tempo decorrido, em qualquer FPS. | texto da conversa | depois |
+| 1:59 | **As 16 magias** do Druida e do Mago | **Aprovadas todas** ("curti tudo, bora manter todas então") | `rituais-todos.mp4`, `preview_rituais.py`, `EstudoFx60/Assets/Editor/Ritual.cs` | a integrar, com spec |
+| 2:05 | Quatro magias novas do Mago: Passo de brasa, Égide de cinzas, Coração da forja, Voo da fênix | **Aprovadas** ("curti todas") | `brasas-novas.mp4`, `preview_brasas.py` | a integrar, com spec |
+| 2:16 | Fênix: corpo e asas da B com a crista da A, pontas das penas virando chama | **Aprovada** ("curti") | `fenix-BA.vox`, `fenix-BA.mp4`, `preview_fenix_voo.py` | a integrar |
+| 1:29 | Classe secreta que junta Mago de Fogo e Druida, e outras combinações | Ideia dele, **para depois** | texto da conversa | não começar |
+
+**Progressão aprovada** (1:59), nos cinco níveis de ofício do jogo (Aprendiz, Praticante, Experiente, Especialista, Mestre):
+
+| Nível | Druida | Mago de Fogo |
+| --- | --- | --- |
+| 1 | Fazer crescer, Acalmar fera, lobo | Bola de fogo |
+| 2 | Raízes aprisionadoras, cervo | Lança de fogo, Passo de brasa |
+| 3 | Revoada, Espinheiros, coruja | Muro de chamas, Égide de cinzas |
+| 4 | Pele de carvalho, Curar a terra, urso | Esfriar a lava, Coração da forja |
+| 5 | Chamado da alcateia, Tempestade | Chamar a lava, Voo da fênix |
+| Especial | Despertar da floresta | Acalmar o dragão |
+
+Cada magia tem três modos na ficha: **Automático**, **Sob comando** e **Desativado**. No automático, o aldeão evita fogo perto das construções, usa raízes contra grupos, protege aliado ameaçado e guarda energia para emergência. Números e o que libera as especiais: em aberto, para a spec.
+
 ## Regras do jogo decididas nas conversas (20 a 26/12)
 
 Conferido em 26/12: todas as mensagens do Felipe (772 na conversa, somando os dois lados), as respostas do Astra nos trechos que mexem em regra, e o resto do que o Astra escreveu por busca de palavras. Comparado com `MECANICAS-APROVADAS-ASTRA.md`, `CLAS-ORCS-direcao.md` e as specs. A maior parte já estava registrada: ofícios, qualidade, autoria, relíquias, clãs, senhores da guerra, Fúria do Rubro, grande guardião, pasto com gado, fogueira orc, temas das ruínas, portas de 2, 3 e 4 blocos sem união automática. Abaixo, o que **não** estava, ou estava pela metade.

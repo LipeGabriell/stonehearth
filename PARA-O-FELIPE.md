@@ -1,6 +1,6 @@
 # Para quando você voltar
 
-Tudo aqui espera você ou o GPT. Nada disto para o resto do trabalho: onde faltava resposta, o jogo segue com o valor da coluna "Enquanto isso". Atualizado em 27/12/2026, 1h30.
+Tudo aqui espera você ou o chat de arte. Nada disto para o resto do trabalho: onde faltava resposta, o jogo segue com o valor da coluna "Enquanto isso". Atualizado em 27/12/2026, 2h25.
 
 ## 1. Decisões rápidas
 
@@ -14,12 +14,11 @@ Tudo aqui espera você ou o GPT. Nada disto para o resto do trabalho: onde falta
 
 | # | O que é | Onde está |
 |---|---|---|
-| 1 | Magia do Druida humano e do Mago. Você ainda não disse se aprova. | `magia-bosque-brasa.mp4`, já enviado |
-| 2 | Erupção de magma do Rubro, segunda versão. Você ainda não comentou. | `rubro-v2-3.mp4`, já enviado |
-| 3 | Teste de som: quais músicas e efeitos você gostou. O acabamento de som começa por aqui. | `D:\Projetos\stonehearth-som\ouvir\ouvir.html` |
-| 4 | Lareira da praça, chama da capital e troféu da galhada. São modelos meus, provisórios. | No jogo |
+| 1 | Erupção de magma do Rubro, segunda versão. Você ainda não comentou. | `rubro-v2-3.mp4`, já enviado |
+| 2 | Teste de som: quais músicas e efeitos você gostou. O acabamento de som começa por aqui. | `D:\Projetos\stonehearth-som\ouvir\ouvir.html` |
+| 3 | Lareira da praça, chama da capital e troféu da galhada. São modelos meus, provisórios. | No jogo |
 
-## 3. Para fazer com o GPT
+## 3. Para fazer no chat de arte
 
 O pedido pronto está em `PROMPT_ASTRA_LOTE_3.md`. O mais importante, em ordem:
 
