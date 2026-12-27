@@ -356,8 +356,8 @@ namespace Hearth.Voxels.Tests
 
         /// <summary>
         /// medir nome [quadros=240] [grande=5120x2880]: o custo do quadro na câmera de agora, em ms. O processador: o
-        /// laço da câmera (URP) e os marcadores do jogo. A placa de vídeo: a mesma vista num alvo grande, e
-        /// quanto a leitura de um pixel dele espera (a leitura só volta com a placa em dia); pelos pixels, sai o custo em 1080p.
+        /// laço da câmera (URP) e os marcadores do jogo. A placa de vídeo: do começo da câmera até ela
+        /// entregar o último pixel, no alvo da cena e num grande; a diferença, pelos pixels, dá o custo dela em 1080p.
         /// Com outros programas abertos, o mínimo e o p10 dizem mais que a mediana.
         /// </summary>
         IEnumerator Measure(string[] words, string file, Action<string> note)
@@ -375,10 +375,26 @@ namespace Hearth.Voxels.Tests
             Camera main = Camera.main;
             var loop = new System.Diagnostics.Stopwatch();
             void Begin(UnityEngine.Rendering.ScriptableRenderContext context, Camera cam) { if (cam == main) loop.Restart(); }
-            void End(UnityEngine.Rendering.ScriptableRenderContext context, Camera cam) { if (cam == main) loop.Stop(); }
+            var little = new List<double>(); var big = new List<double>();
+            RenderTexture measured = null;
+            var pixel = new Texture2D(1, 1, TextureFormat.RGBAHalf, false);
+            void End(UnityEngine.Rendering.ScriptableRenderContext context, Camera cam)
+            {
+                if (cam != main) return;
+                if (measured != null)
+                {
+                    // Do começo da câmera até a placa entregar o último pixel dela.
+                    context.Submit();
+                    RenderTexture.active = measured;
+                    pixel.ReadPixels(new Rect(0, 0, 1, 1), 0, 0, false);
+                    RenderTexture.active = null;
+                    (measured == _scene ? little : big).Add(loop.Elapsed.TotalMilliseconds);
+                }
+                loop.Stop();
+            }
             UnityEngine.Rendering.RenderPipelineManager.beginCameraRendering += Begin;
             UnityEngine.Rendering.RenderPipelineManager.endCameraRendering += End;
-            var small = new List<double>(); var cpu = new List<double>(); var big = new List<double>();
+            var small = new List<double>(); var cpu = new List<double>();
             var own = new List<(string Name, Unity.Profiling.ProfilerRecorder Rec, List<double> Ms)>();
             foreach (string marker in new[] { "Aconchego.Luzes", "PresentationSystemGroup" })
                 own.Add((marker, Unity.Profiling.ProfilerRecorder.StartNew(Unity.Profiling.ProfilerCategory.Scripts, marker, 1, Unity.Profiling.ProfilerRecorderOptions.Default | Unity.Profiling.ProfilerRecorderOptions.SumAllSamplesInFrame), new List<double>()));
@@ -393,19 +409,17 @@ namespace Hearth.Voxels.Tests
             var large = new RenderTexture(bigW, bigH, 24, RenderTextureFormat.ARGBHalf);
             main.targetTexture = large;
             for (int i = 0; i < 20; i++) yield return null;
-            var pixel = new Texture2D(1, 1, TextureFormat.RGBAHalf, false);
-            var wait = new System.Diagnostics.Stopwatch();
-            for (int i = 0; i < frames / 2; i++)
-            {
-                yield return null;
-                wait.Restart();
-                RenderTexture.active = large;
-                pixel.ReadPixels(new Rect(0, 0, 1, 1), 0, 0, false);
-                RenderTexture.active = null;
-                big.Add(wait.Elapsed.TotalMilliseconds);
-            }
-            UnityEngine.Object.Destroy(pixel);
+            measured = large;
+            yield return null;
+            big.Clear();
+            for (int i = 0; i < frames / 2; i++) yield return null;
+            measured = _scene;
             main.targetTexture = _scene;
+            yield return null;
+            little.Clear();
+            for (int i = 0; i < frames / 2; i++) yield return null;
+            measured = null;
+            UnityEngine.Object.Destroy(pixel);
             large.Release();
             UnityEngine.Object.Destroy(large);
             UnityEngine.Rendering.RenderPipelineManager.beginCameraRendering -= Begin;
@@ -416,7 +430,7 @@ namespace Hearth.Voxels.Tests
                 l.Sort();
                 return FormattableString.Invariant($"{l[0]:0.000}/{l[l.Count / 10]:0.000}/{l[l.Count / 2]:0.000}");
             }
-            string line = $"{name} (mínimo/p10/mediana, ms): câmera no processador {Numbers(cpu)}; quadro {Numbers(small)}; placa a {bigW}x{bigH} {Numbers(big)}";
+            string line = $"{name} (mínimo/p10/mediana, ms): câmera no processador {Numbers(cpu)}; quadro {Numbers(small)}; câmera até a placa acabar, a {_scene.width}x{_scene.height} {Numbers(little)} e a {bigW}x{bigH} {Numbers(big)}";
             foreach (var m in own) { line += $"; {m.Name} {Numbers(m.Ms)}"; m.Rec.Dispose(); }
             QualitySettings.vSyncCount = vsync;
             Application.targetFrameRate = cap;
