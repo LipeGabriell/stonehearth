@@ -540,7 +540,7 @@ namespace Hearth.Voxels.Tests
             Assert.AreEqual(DragonState.Grounded, d.State, "caiu e ficou no chão");
             Assert.AreEqual(f.At.x, d.Position.x, 1e-3f); Assert.AreEqual(f.At.y, d.Position.y, 1e-3f); Assert.AreEqual(f.At.z, d.Position.z, 1e-3f);
             Assert.GreaterOrEqual(den.Now - marked, DragonFuryRules.DiveWarn + DragonFuryRules.DiveBlow + DragonFuryRules.DiveFall, "o círculo ficou marcado o tempo todo");
-            Assert.AreEqual(1f, den.Health(v), 1e-4f, "o cone já o tinha ferido: o baque só o arremessa");
+            Assert.GreaterOrEqual(den.Health(v), 1f - DragonFuryRules.TrailHurtPerSecond * Dt - 1e-4f, "o cone já o tinha ferido: o baque só o arremessa (o chão ainda queima)");
             Assert.AreEqual(1f - DragonFuryRules.DiveHurt, den.Health(behind), 1e-3f, "embaixo dele, os mesmos 25%");
             foreach (Entity e in new[] { v, behind })
             {
@@ -549,8 +549,12 @@ namespace Hearth.Voxels.Tests
             }
             Assert.AreEqual(2, em.GetBuffer<DragonToss>(Colony.Ensure(em)).Length, "o desenho sabe de onde cada um voou");
             // Desorientado: apanha, não ataca, não se vira, não prepara nada.
-            float heading = d.Heading, health = d.Health;
             Assert.AreEqual(DragonFuryRules.DiveStun, d.StunnedUntil - den.Now, Dt + 1e-3);
+            // O guarda chega perto quando o chão já apagou: o que o ferisse ali seria o fogo, não a mordida.
+            while (den.Now <= marked + DragonFuryRules.DiveWarn + DragonFuryRules.TrailSeconds + Dt) { den.Heal(v); den.Heal(behind); den.Tick(); }
+            Assert.Less(den.Now + 1.0, d.StunnedUntil, "ainda desorientado");
+            den.Heal(behind);
+            float heading = den.D.Heading, health = den.D.Health;
             den.Place(behind, new int3(29, Floor, 25));
             DragonFury.ForcedPick = null;
             while (den.Now + Dt < d.StunnedUntil)
