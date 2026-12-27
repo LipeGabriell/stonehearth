@@ -177,3 +177,5 @@ Peças novas em `CozyObras.cs`: `PainelObra` (a madeira com a faixa da família)
   acabamento; em Criação há uma cerca e um portão (os outros modelos esperam a arte); o grupo Marcos não existe mais (saiu com o santuário);
   o gado usa o desenho da interface, porque o modelo dele entra com a arte.
 - **Cômodo e Sobrado voltaram ao menu**: tinham saído em 17/12, e a prancha aprovada em 22/12 os traz. Parede, piso e blocos continuam livres.
+- **A cerca só marcada já conta** (27/12): o pasto não passa por cima dela, como já não passava pela pronta, e ela fecha o cercado para o clique.
+- **Conferido em 27/12**: grupo `interface` 44 de 44, nas três resoluções, sem texto cortado.

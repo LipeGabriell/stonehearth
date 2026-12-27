@@ -206,7 +206,7 @@ namespace Hearth.Village
             if (kind == AnimalKind.Cattle && !KnowsHerders(em))
             {
                 // Hook: buying live animals from the trader (Herd.Buy) is not in the game yet.
-                ColonyLog.Post(em, "Pasto de gado pronto. Sem vila de pastores conhecida, o gado tem de ser comprado.", MessageKind.Villager, min);
+                ColonyLog.Post(em, "Pasto de gado pronto e vazio: o primeiro casal só vem de uma vila de pastores já conhecida quando o pasto é feito.", MessageKind.Villager, min);
                 return pen;
             }
             // O casal sai sorteado pelo lugar e pela hora: cada pasto de gado começa com as suas pelagens.
