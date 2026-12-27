@@ -1,0 +1,40 @@
+# Para quando você voltar
+
+Tudo aqui espera você ou o chat de arte. Nada disto para o resto do trabalho: onde faltava resposta, o jogo segue com o valor da coluna "Enquanto isso". Atualizado em 27/12/2026, 2h25.
+
+## 1. Decisões rápidas
+
+| # | Pergunta | O que eu recomendo | Enquanto isso |
+|---|---|---|---|
+| 1 | No Reinado, o governante pode deixar o cargo em vida? Quem assume? | Pode. O herdeiro assume na hora; sem herdeiro, você nomeia e a vila passa pelos "Tempos incertos". | O botão fica apagado, com o motivo. |
+| 2 | A câmera pode se afastar até entrar na neblina? | Não. O limite fica na distância que o jogo desenha. | Sem limite novo. |
+| 3 | A geração nova vira o padrão? | Só depois de você andar por alguns mundos dela. Os mapas e os números vêm para cá quando a parte atual terminar. | O padrão continua o de hoje. |
+
+## 2. Para ver e ouvir
+
+| # | O que é | Onde está |
+|---|---|---|
+| 1 | Erupção de magma do Rubro, segunda versão. Você ainda não comentou. | `rubro-v2-3.mp4`, já enviado |
+| 2 | Teste de som: quais músicas e efeitos você gostou. O acabamento de som começa por aqui. | `D:\Projetos\stonehearth-som\ouvir\ouvir.html` |
+| 3 | Lareira da praça, chama da capital e troféu da galhada. São modelos meus, provisórios. | No jogo |
+
+## 3. Para fazer no chat de arte
+
+O pedido pronto está em `PROMPT_ASTRA_LOTE_3.md`. O mais importante, em ordem:
+
+1. **Cinco ícones de balão do combate:** Troca, Cuidado, Aqui, Ferido e Recuar.
+2. **As sete peças lendárias:** o desenho de cada uma, para você aprovar.
+3. **62 ícones de itens** que hoje usam um emprestado. A lista está em `specs/LACUNAS.md`, linha I-038.
+4. **Guardião menor da floresta**, porque as versões anteriores foram recusadas.
+5. **Vida da vila:** barril e cantil, aldeão velho, lápide, carroça quebrada e gaiola de galinha.
+6. **Pântano, montanhas congeladas e vulcão:** as criaturas e peças que ainda são cubos.
+
+## 4. O que decidi por você
+
+Escolhas de regra que fiz para não parar. Se discordar de alguma, é só dizer o número.
+
+**1. Contratar mestres de outras vilas** (`specs/EXTRA-12-contratar-mestres.md`):
+- O contrato dura 15 dias e custa 150 moedas o Especialista ou 300 o Mestre.
+- Quem trabalha perto do Mestre aprende três vezes mais rápido.
+- No fim você renova, convida para ficar ou deixa ir.
+- O "mestre visitante" de 120 moedas sai do jogo, porque o contrato ocupa o lugar dele.
