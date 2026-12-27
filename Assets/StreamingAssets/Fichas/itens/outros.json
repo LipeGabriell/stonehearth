@@ -1,0 +1,10 @@
+[
+  { "id": "Jewel", "nome": "Joia de ouro", "plural": "joias de ouro",
+    "tipo": "outro", "valor": 60, "carga": 10, "cor": "F0C850" },
+  { "id": "Relic", "nome": "Relíquia", "plural": "relíquias",
+    "tipo": "outro", "valor": 120, "carga": 1, "cor": "D4B060" },
+  { "id": "Tablet", "nome": "Tábua antiga", "plural": "tábuas antigas",
+    "tipo": "outro", "valor": 10, "carga": 1, "cor": "969084" },
+  { "id": "WhiteAntler", "nome": "Galhada branca", "plural": "galhadas brancas",
+    "tipo": "outro", "valor": 100, "carga": 1, "cor": "ECE8DE", "volta_ao_estoque": true, "icone_provisorio": "icons/award" }
+]

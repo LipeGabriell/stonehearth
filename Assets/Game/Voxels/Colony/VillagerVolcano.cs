@@ -37,7 +37,8 @@ namespace Hearth.Village
         public Entity TargetEntity;
     }
 
-    public enum MagePower : byte { Lance, Wall, Cool, Call, Calm }
+    /// <summary>Os poderes do Mago, cada um uma ordem. A Bola é a lança de antes (EXTRA-13).</summary>
+    public enum MagePower : byte { Ball, Wall, Cool, Call, Calm }
 
     /// <summary>
     /// H4-6, as ordens físicas do vulcão: entrar no ninho e tirar uma peça do tesouro; levar um
@@ -90,11 +91,11 @@ namespace Hearth.Village
             if (em.HasComponent<MageOrder>(v) && FireMage.Is(em, v))
             {
                 MageOrder o = em.GetComponentData<MageOrder>(v);
-                Begin(v, new VillagerTask { Kind = TaskKind.MagePower, Index = (int)o.Power, Target = o.Target, Entity = o.TargetEntity }, "o Mago vai lançar " + FireMages.PowerName(o.Power).ToLowerInvariant());
+                Begin(v, new VillagerTask { Kind = TaskKind.MagePower, Index = (int)o.Power, Target = o.Target, Entity = o.TargetEntity }, "o Mago vai lançar " + Spells.Def(Spells.Of(o.Power)).Name.ToLowerInvariant());
                 em.RemoveComponent<MageOrder>(v);
                 return true;
             }
-            return false;
+            return MageIdle(v); // VillagerMagic.cs: no automático, o que ele faz em paz
         }
 
         /// <summary>A ordem de roubar: anda até o tesouro, tira uma peça (que pode acordá-lo) e a leva ao estoque.</summary>
@@ -206,25 +207,37 @@ namespace Hearth.Village
             return Item.Bread;
         }
 
-        /// <summary>Um poder: anda até ter o alvo ao alcance e lança (a Brasa sai na hora).</summary>
+        /// <summary>Um poder: anda até ter o alvo ao alcance, prepara e lança (a Brasa sai no fim do preparo).</summary>
         void DoMagePower(Entity v, VillagerTask task)
         {
             EntityManager em = EntityManager;
             MagePower power = (MagePower)task.Index;
-            float reach = FireMages.Reach(power);
-            float3 at = em.GetComponentData<VillagerBody>(v).Position;
-            if (task.Step <= 1)
+            Spell spell = Spells.Of(power);
+            string name = Spells.Def(spell).Name;
+            float reach = Spells.Def(spell).Reach;
+            if (task.Step == 0)
             {
-                if (math.distance(at, (float3)task.Target) > reach
+                if (power != MagePower.Calm && math.distance(em.GetComponentData<VillagerBody>(v).Position, (float3)task.Target) > reach
                     && (!Nav.TryStandNear(ref _w, task.Target.xz, task.Target.y, 6, out int3 spot) || !StartWalk(v, spot)))
                 { Fail(v, task.Target, "sem caminho até o alvo"); return; }
-                Next(v, ref task, 2, 0.5f);
-                SetStatus(v, "o Mago lança " + FireMages.PowerName(power).ToLowerInvariant());
+                Next(v, ref task, 1);
                 return;
             }
-            if (!Work(v, ref task, task.Target)) return;
-            if (!FireMages.Cast(em, v, power, task.Target, task.Entity, _now, out string why))
-                ColonyLog.Post(em, $"{FireMages.PowerName(power)}: {why}.", MessageKind.Work, task.Target, v);
+            if (task.Step == 1)
+            {
+                string why = Spells.Cannot(em, v, spell, _now) ?? FireMages.NoTarget(em, v, power, task.Target, task.Entity);
+                if (why != null) { ColonyLog.Post(em, $"{name}: {why}.", MessageKind.Work, task.Target, v); Finish(v); return; }
+                if (Spells.Left(em, v, spell, _now) > 0) return; // falta pouco: espera ali
+                StartCast(v, spell, task);
+                Next(v, ref task, 2);
+                SetStatus(v, "o Mago lança " + name.ToLowerInvariant());
+                return;
+            }
+            if (power != MagePower.Calm) Face(v, task.Target);
+            else Face(v, (int3)math.floor(Dragon.State(em).Position));
+            if (!KeepCasting(v)) return;
+            if (!FireMages.Cast(em, v, power, task.Target, task.Entity, _now, out string failed))
+                ColonyLog.Post(em, $"{name}: {failed}.", MessageKind.Work, task.Target, v);
             Finish(v);
         }
     }

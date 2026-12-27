@@ -100,10 +100,6 @@ namespace Hearth.Village
         public const float NameFriendship = 0.8f;
         /// <summary>Daily fade and gains of friendship (as the pens have had them).</summary>
         public const float FriendshipFade = 0.02f, FeedGain = 0.05f, ShearGain = 0.15f, MilkGain = 0.1f;
-        /// <summary>The keeper's thought when a named one is sold or slaughtered ("Levaram"), or
-        /// killed ("Perdemos"), and how long it lasts.</summary>
-        public const sbyte AnimalTakenMood = -5, LostAnimalMood = -8;
-        public const float GoneThoughtDays = 3f;
 
         // ------------------------------------------------------------ B · pasture
 
@@ -135,10 +131,6 @@ namespace Hearth.Village
 
         /// <summary>Seconds the shepherd takes to milk a cow; a cow gives one milk a day.</summary>
         public const float MilkSeconds = 10f;
-        /// <summary>Milk goes off in two days, chest or not (only the ice box of H4-3 will keep it).</summary>
-        public const float MilkSpoilPerDay = 0.5f;
-        /// <summary>The cook's cheese: this much milk for one cheese.</summary>
-        public const int CheeseMilk = 3;
 
         /// <summary>A grown ox fights back: its attack and health. Its defence is not in the spec:
         /// a wolf's (0.5).</summary>

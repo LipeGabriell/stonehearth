@@ -393,11 +393,11 @@ namespace Hearth.Client
             {
                 Raider r = raiders[i];
                 if (ViewSlice.HidesThingAt(r.Position.y) || !Sight.Sees(em, r.Position) || !Travel.Drawn(em, orcs[i], r.Position)) continue;
-                DrawOrc(r, now, em.HasComponent<NeighbourSoldier>(orcs[i]) ? ClanId.None : ClanArt.Of(em, orcs[i], r.CampId));
+                DrawOrc(r, now, em.HasComponent<NeighbourSoldier>(orcs[i]) ? ClanId.None : ClanArt.Of(em, orcs[i], r.CampId), orcs[i]);
             }
         }
 
-        internal static void DrawOrc(in Raider r, double now, ClanId clan = ClanId.None)
+        internal static void DrawOrc(in Raider r, double now, ClanId clan = ClanId.None, Entity who = default)
         {
             bool down = now < r.StunnedUntil;
             bool laden = r.Carrying != Entity.Null || r.LootCount > 0;
@@ -410,6 +410,7 @@ namespace Hearth.Client
             float lean = down ? 84f : reaching ? 22f : laden ? 12f : taking ? -6f : 8f * swing;
             float scale = r.Kind == RaiderKind.Chief ? 1.25f : 1f;
             var root = Matrix4x4.TRS((Vector3)r.Position, Quaternion.Euler(0, r.Heading * Mathf.Rad2Deg, 0), Vector3.one * scale);
+            if (who != Entity.Null) root = MagicRenderSystem.React(who, root); // EXTRA-13: o tombo da bola de fogo
             float lift = down ? 0.76f : 0.05f + breath + 0.065f * Mathf.Abs(stride);
             var torso = root * Matrix4x4.TRS(new Vector3(0, lift, 0), Quaternion.Euler(lean, 0, stride * 3f), Vector3.one);
             string model = r.Kind != RaiderKind.Captor ? "animals/orc" : r.Carrying != Entity.Null ? "animals/orc_captor_full" : "animals/orc_captor";
@@ -517,7 +518,10 @@ namespace Hearth.Client
                     // The plant stands on the mound (its height is in the model: lote 7), turned half a
                     // turn of its own about the cell's middle (the models' middle is half a voxel off
                     // their origin) or not: the mound runs along x, so the plants stay on its crest.
-                    VoxArt.Draw(model, Matrix4x4.TRS(top + new Vector3(0, 0.05f, 0), lean, Vector3.one) * Matrix4x4.Translate(CellMiddle)
+                    // EXTRA-13: na magia de fazer crescer, a planta sobe da terra quando o fio de folhas chega.
+                    Vector3 grown = Vector3.one;
+                    if (MagicRenderSystem.AnyCrop) grown.y = 0.18f + 0.82f * MagicRenderSystem.Crop(g + new int3(0, 1, 0));
+                    VoxArt.Draw(model, Matrix4x4.TRS(top + new Vector3(0, 0.05f, 0), lean, grown) * Matrix4x4.Translate(CellMiddle)
                         * Matrix4x4.Rotate(Quaternion.Euler(0f, (g.x * 37 + g.z * 11) % 2 * 180f, 0f)) * Matrix4x4.Translate(-CellMiddle));
                     continue;
                 }

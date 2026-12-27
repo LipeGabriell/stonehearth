@@ -44,6 +44,8 @@ namespace Hearth.Village
         public bool OfTheForest => Kind == WildAnimalKind.WhiteDeer || Kind == WildAnimalKind.MossBoar;
         /// <summary>H4-5: acalmado pelo Druida até este momento: não ataca e vai embora; um lobo acalmado se doma na hora.</summary>
         public double CalmUntil;
+        /// <summary>EXTRA-13: onde o lobo acalmado que vai ser domado espera (só vale com Taming).</summary>
+        public float3 CalmAt;
         /// <summary>H4-5: o cervo-branco com a floresta Amiga não foge.</summary>
         public bool Unafraid;
         public float Health;
@@ -298,6 +300,8 @@ namespace Hearth.Village
         [ReadOnly] public ComponentLookup<PotionEffect> Effects;
         [ReadOnly] public ComponentLookup<Equipment> Gear;
         [ReadOnly] public BufferLookup<Piece> Worn;
+        /// <summary>Quais itens são armas (das fichas).</summary>
+        public ItemSet Weapons;
         void Execute(Entity e, in Villager who, in VillagerBody body, in VillagerNeeds needs, in VillagerTask task)
         {
             Equipment gear = Gear.HasComponent(e) ? Gear[e] : default;
@@ -305,7 +309,7 @@ namespace Hearth.Village
                 Grid.Add(FaunaContact.Cell(body.Position), new FaunaContact { Id = e, At = body.Position, Job = who.Profession,
                     Attack = Combat.Armed(who.Profession, who.IronSword, gear), Arrow = Combat.ArrowBonus(who.Profession, gear),
                     Oil = Effects.HasComponent(e) && Effects[e].Kind == Potion.Oil,
-                    Weapon = Worn.TryGetBuffer(e, out DynamicBuffer<Piece> worn) ? GearQuality.Best(worn, weapon: true, Combat.BladeOf(who.Profession, gear)) : 1f,
+                    Weapon = Worn.TryGetBuffer(e, out DynamicBuffer<Piece> worn) ? GearQuality.Best(worn, Weapons, Combat.BladeOf(who.Profession, gear)) : 1f,
                     Training = task.Kind == TaskKind.Tame ? task.Entity : Entity.Null, HasBait = task.Step >= 2 });
         }
     }
@@ -447,7 +451,24 @@ namespace Hearth.Village
                 // H4-5: acalmado pelo Druida: para de atacar e vai embora, para longe de quem estiver perto.
                 a.State = WildAnimalState.Roam;
                 float3 away = math.normalizesafe(a.Position - nearest.At, new float3(1, 0, 0));
-                if (best < 400f) a.WanderTarget = a.Position + away * 6f;
+                if (a.Taming && a.Kind == WildAnimalKind.Wolf) a.WanderTarget = math.any(a.CalmAt != default) ? a.CalmAt : a.Position;
+                else
+                {
+                    // EXTRA-13: para, abaixa a cabeça, vira e só então sai (a cena aprovada).
+                    float since = (float)(ForestRules.CalmSeconds - (a.CalmUntil - Now)) / Rate;
+                    if (since < ForestRules.CalmLeaveAt)
+                    {
+                        a.WanderTarget = a.Position;
+                        if (since >= ForestRules.CalmTurnAt && best < 400f)
+                        {
+                            float turn = math.atan2(away.x, away.z) - a.Heading;
+                            turn -= 2f * math.PI * math.round(turn / (2f * math.PI));
+                            float most = math.PI / (ForestRules.CalmLeaveAt - ForestRules.CalmTurnAt) * Dt;
+                            a.Heading += math.clamp(turn, -most, most);
+                        }
+                    }
+                    else if (best < 400f) a.WanderTarget = a.Position + away * 6f;
+                }
             }
             else if (a.Prey && (fright < float.MaxValue || flockAt < float.MaxValue || Now < a.ScaredUntil))
             {
@@ -1062,7 +1083,7 @@ namespace Hearth.Village
             GuardWolves.Steer(em, animals);
             using var events = new NativeArray<FaunaContactResult>(animals.Length, Allocator.TempJob);
             var view = VoxelReader.Create(em).ForJobs(GetBufferLookup<VoxelCell>(true));
-            JobHandle indexed = new IndexVillagersJob { Grid = grid.AsParallelWriter(), Effects = GetComponentLookup<PotionEffect>(true), Gear = GetComponentLookup<Equipment>(true), Worn = GetBufferLookup<Piece>(true) }.ScheduleParallel(Dependency);
+            JobHandle indexed = new IndexVillagersJob { Weapons = ItemSheets.Weapons, Grid = grid.AsParallelWriter(), Effects = GetComponentLookup<PotionEffect>(true), Gear = GetComponentLookup<Equipment>(true), Worn = GetBufferLookup<Piece>(true) }.ScheduleParallel(Dependency);
             JobHandle livestock = stock.IsEmpty ? Dependency :
                 new IndexLivestockJob { Grid = flock.AsParallelWriter() }.ScheduleParallel(Dependency);
             // EXTRA-3: o mascote que é presa é alvo do lobo selvagem como bicho de cercado.

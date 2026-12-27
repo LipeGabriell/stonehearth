@@ -75,7 +75,10 @@ namespace Hearth.Village
             public int carriedPotion = -1, carriedPotionCount; public int potionOrder = -1;
             /// <summary>H4-5: o Druida (Vigor -1: não é), a forma, calado, as regras, a coruja; o rito; perdido na
             /// floresta; sem a ferramenta; quando viu o cervo-branco; o arco longo.</summary>
-            public float druidVigor = -1f; public int druidForm; public bool druidSilenced, druidAutoFight, druidAutoGrow, druidOwlGoing, druidGroveLost;
+            public float druidVigor = -1f; public int druidForm; public bool druidSilenced, druidAutoForm, druidOwlGoing, druidGroveLost;
+            /// <summary>EXTRA-13: os modos por número de magia (vazio: não tem magias), a reserva, as recargas e o que viveu.</summary>
+            public List<int> spellModes = new List<int>(), spellWaits = new List<int>(); public List<double> spellReady = new List<double>();
+            public float spellReserve, spellPractice; public bool spellSawNest;
             public float owlX, owlY, owlZ;
             public double riteStart = -1; public float riteHealth;
             public bool lost, lostEscorted; public float lostX, lostY, lostZ; public double disarmedUntil;
@@ -191,7 +194,7 @@ namespace Hearth.Village
             public int role, profession, makes, house, level, bought, boughtVisit; public double levelAt, goneUntil;
         }
         [Serializable] public class LogDto { public string text; public double time; public int kind; public bool hasAt; public V3 at; public int who; }
-        [Serializable] public class OrderDto { public int recipe, mode, amount, made, sequence, settlement; public bool automatic, finished, paused, urgent; public int artisanId; public string artisanName; public bool artisanWarned; public string blocked; }
+        [Serializable] public class OrderDto { /** O id da ficha da receita. */ public string recipe; public int mode, amount, made, sequence, settlement; public bool automatic, finished, paused, urgent; public int artisanId; public string artisanName; public bool artisanWarned; public string blocked; }
         [Serializable] public class TownDto
         {
             public VisitingCart visitor;
@@ -614,8 +617,16 @@ namespace Hearth.Village
                 if (em.HasComponent<Druid>(e))
                 {
                     Druid d = em.GetComponentData<Druid>(e);
-                    vd.druidVigor = d.Vigor; vd.druidForm = (int)d.Form; vd.druidSilenced = d.Silenced; vd.druidAutoFight = d.AutoFight; vd.druidAutoGrow = d.AutoGrow;
+                    vd.druidVigor = d.Vigor; vd.druidForm = (int)d.Form; vd.druidSilenced = d.Silenced; vd.druidAutoForm = d.AutoForm;
                     vd.druidOwlGoing = d.OwlGoing; vd.owlX = d.OwlGoal.x; vd.owlY = d.OwlGoal.y; vd.owlZ = d.OwlGoal.z; vd.druidGroveLost = d.GroveLost;
+                }
+                if (Spells.Casts(em, e))
+                {
+                    Spellbook book = Spells.Book(em, e);
+                    for (int s = 0; s <= (int)Spells.Last; s++) vd.spellModes.Add((int)book.Mode((Spell)s));
+                    vd.spellReserve = book.Reserve; vd.spellPractice = book.Practice; vd.spellSawNest = book.SawNest;
+                    if (em.HasBuffer<SpellRecharge>(e))
+                        foreach (SpellRecharge r in em.GetBuffer<SpellRecharge>(e, true)) { vd.spellWaits.Add((int)r.Spell); vd.spellReady.Add(r.Until); }
                 }
                 if (em.HasComponent<InRite>(e)) { vd.riteStart = em.GetComponentData<InRite>(e).Start; vd.riteHealth = em.GetComponentData<InRite>(e).HealthAtStart; }
                 if (em.HasComponent<LostInForest>(e))
@@ -834,7 +845,7 @@ namespace Hearth.Village
             {
                 ProductionOrder o = em.GetComponentData<ProductionOrder>(e);
                 if (o.Finished && o.Automatic) continue;
-                dto.orders.Add(new OrderDto { recipe = o.Recipe, mode = (int)o.Mode, amount = o.Amount, made = o.Made, automatic = o.Automatic, finished = o.Finished, paused = o.Paused, urgent = o.Urgent, sequence = o.Sequence,
+                dto.orders.Add(new OrderDto { recipe = Recipes.All[o.Recipe].Id, mode = (int)o.Mode, amount = o.Amount, made = o.Made, automatic = o.Automatic, finished = o.Finished, paused = o.Paused, urgent = o.Urgent, sequence = o.Sequence,
                     settlement = o.Settlement == Entity.Null ? 0 : math.max(0, settlementOrder.IndexOf(o.Settlement)),
                     artisanId = o.ArtisanId, artisanName = o.ArtisanName.ToString(), artisanWarned = o.ArtisanWarned, // Ofícios
                     blocked = o.Blocked.ToString() }); // H3-5: parado ao salvar, parado ao carregar (o tempo dele não recomeça)
@@ -1200,9 +1211,16 @@ namespace Hearth.Village
                 if (v.druidVigor >= 0f)
                     em.AddComponentData(e, new Druid
                     {
-                        Vigor = v.druidVigor, Form = (DruidForm)v.druidForm, Silenced = v.druidSilenced, AutoFight = v.druidAutoFight, AutoGrow = v.druidAutoGrow,
+                        Vigor = v.druidVigor, Form = (DruidForm)v.druidForm, Silenced = v.druidSilenced, AutoForm = v.druidAutoForm,
                         OwlGoing = v.druidOwlGoing, OwlGoal = new float3(v.owlX, v.owlY, v.owlZ), GroveLost = v.druidGroveLost,
                     });
+                if (v.spellModes != null && v.spellModes.Count > 0)
+                {
+                    var book = new Spellbook { Reserve = v.spellReserve, Practice = v.spellPractice, SawNest = v.spellSawNest };
+                    for (int s = 0; s < v.spellModes.Count; s++) book.Set((Spell)s, (SpellMode)v.spellModes[s]);
+                    em.AddComponentData(e, book);
+                    for (int s = 0; s < v.spellWaits.Count && s < v.spellReady.Count; s++) Spells.SetRecharge(em, e, (Spell)v.spellWaits[s], v.spellReady[s]);
+                }
                 if (v.riteStart >= 0) em.AddComponentData(e, new InRite { Start = v.riteStart, HealthAtStart = v.riteHealth });
                 if (v.lost) em.AddComponentData(e, new LostInForest { Exit = new float3(v.lostX, v.lostY, v.lostZ), Escorted = v.lostEscorted });
                 if (v.disarmedUntil > 0) em.AddComponentData(e, new Disarmed { Until = v.disarmedUntil });
@@ -1482,7 +1500,9 @@ namespace Hearth.Village
             }
             foreach (OrderDto o in dto.orders)
             {
-                Entity e = ProductionApi.AddOrder(em, o.recipe, (OrderMode)o.mode, o.amount, o.automatic);
+                int recipe = Recipes.IndexOf(o.recipe);
+                if (recipe < 0) { UnityEngine.Debug.LogWarning($"[Save] a receita \"{o.recipe}\" não existe mais: o pedido saiu da lista."); continue; }
+                Entity e = ProductionApi.AddOrder(em, recipe, (OrderMode)o.mode, o.amount, o.automatic);
                 ProductionOrder order = em.GetComponentData<ProductionOrder>(e);
                 order.Made = o.made;
                 order.Finished = o.finished;

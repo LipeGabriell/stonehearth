@@ -41,14 +41,11 @@ namespace Hearth.Village
         // O tesouro.
         public const int TreasureGold = 40, TreasureJewels = 6, TreasureRelics = 2, TreasureCrystals = 6, TreasureCores = 2;
         public const int ScalesDead = 8, ScalesFled = 2;
-        /// <summary>O crânio: pontos de rank, o pensamento por tantos dias, a Coragem do Matador.</summary>
+        /// <summary>O crânio: pontos de rank, e a Coragem do Matador.</summary>
         public const int SkullRank = 100;
-        public const int SlayerThought = 10;
-        public const float SlayerThoughtDays = 10f;
         public const float SlayerCourage = 15f;
         /// <summary>A armadura de escamas: defesa +3.</summary>
         public const float ScaleDefense = 3f;
-        public const int ArmorScales = 4, ArmorBars = 2;
         /// <summary>O ritmo de olhar a rotina, a Ira e o território (uma vez por hora de jogo).</summary>
         public const float RoutineHours = 1f;
         public const float FlySpeed = 18f, GroundSpeed = 3f;
@@ -77,22 +74,16 @@ namespace Hearth.Village
 
 namespace Hearth.Village
 {
-    /// <summary>As receitas do vulcão (H4-6, Parte B).</summary>
+    /// <summary>O que se faz com as coisas do vulcão (H4-6, Parte B). As receitas estão nas fichas.</summary>
     public static class VolcanoRecipes
     {
-        /// <summary>Traje de salamandra: 3 couros (Curtidor).</summary>
-        public const int SuitHides = 3;
-        /// <summary>Flechas de obsidiana: 1 obsidiana e 1 tora dão 20; o Arqueiro que as tem ataca com +1.</summary>
-        public const int Arrows = 20;
+        /// <summary>Flechas de obsidiana: o Arqueiro que as tem ataca com +1.</summary>
         public const float ArrowAttack = 1f;
-        /// <summary>Pote incendiário: 1 enxofre e 1 cera dão 2 (o vaso da spec fica fora: a receita tem dois insumos).</summary>
-        public const int Pots = 2;
+        /// <summary>Pote incendiário: queima a madeira a tantos blocos de onde cai e fere quem está ali.</summary>
         public const int PotBurnRadius = 2;
         public const float PotHurtPerSecond = 0.2f, PotHurtSeconds = 3f;
-        /// <summary>Poste de oferenda: 2 toras (Carpinteiro).</summary>
-        public const int PostLogs = 2;
-        /// <summary>Ferramenta de aço negro trabalha a tanto (a de ferro, 1,3); a espada dá ao Guarda tanto de ataque.</summary>
-        public const float BlackToolSpeed = 1.5f, BlackSwordAttack = 5.5f;
+        /// <summary>A espada de aço negro dá ao Guarda tanto de ataque.</summary>
+        public const float BlackSwordAttack = 5.5f;
         /// <summary>Cinza como adubo: 1 por canteiro de 9 blocos, a próxima colheita cresce tanto mais rápido.</summary>
         public const int AshPerPlot = 1, AshPlotBlocks = 9;
         public const float AshGrowth = 1.25f;

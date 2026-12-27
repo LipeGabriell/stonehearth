@@ -1,0 +1,10 @@
+[
+  { "id": "astrolabio", "nome": "Astrolábio", "ordem": 1350, "oficio": "Engineer", "oficina": "Workbench",
+    "usa": { "SkyIronBar": 3, "StoneBrick": 4 }, "faz": { "Astrolabe": 1 }, "segundos": 30, "liberada_por": ["meteoros"] },
+  { "id": "carroca", "nome": "Carroça", "ordem": 870, "oficio": "Engineer", "oficina": "Workbench",
+    "usa": { "Log": 4, "IronBar": 1 }, "faz": { "Cart": 1 }, "segundos": 30 },
+  { "id": "lente-de-cristal", "nome": "Lente de cristal", "ordem": 840, "oficio": "Engineer", "oficina": "Workbench",
+    "usa": { "Crystal": 2, "IronBar": 1 }, "faz": { "CrystalLens": 1 }, "segundos": 16, "liberada_por": ["tabua:Lens"] },
+  { "id": "pote-incendiario", "nome": "Pote incendiário", "ordem": 1110, "oficio": "Engineer", "oficina": "Workbench",
+    "usa": { "Sulfur": 1, "Wax": 1 }, "faz": { "FirePot": 2 }, "segundos": 12 }
+]

@@ -213,12 +213,11 @@ namespace Hearth.Village
                     ColonyLog.Post(em, $"{Druids.PowerName(order.Power)} recusada: {why}.", MessageKind.Work, null, v);
                     return false;
                 }
-                Begin(v, new VillagerTask { Kind = TaskKind.DruidPower, Index = (int)order.Power, Entity = order.Target, Target = order.Cell },
+                Begin(v, new VillagerTask { Kind = TaskKind.DruidPower, Index = (int)order.Power, Entity = order.Target, Target = order.Cell, Count = order.Auto ? 1 : 0 },
                     Druids.PowerName(order.Power).ToLowerInvariant());
                 return true;
             }
             Druid d = em.GetComponentData<Druid>(v);
-            bool attack = _raid || em.HasComponent<RaidWarning>(_colony);
             if (d.Form != DruidForm.Human)
             {
                 if ((d.Form == DruidForm.Wolf || d.Form == DruidForm.Bear) && (_raid || _defense.Alert) && TryDefend(v)) return true;
@@ -227,17 +226,7 @@ namespace Hearth.Village
                 return true;
             }
             if (d.Silenced) return false;
-            if (d.AutoFight && attack && d.Vigor >= ForestRules.WolfCost)
-            {
-                Druids.Become(em, v, DruidForm.Wolf);
-                return true;
-            }
-            if (d.AutoGrow && d.Vigor > ForestRules.AutoGrowAbove && MostBehindField(v, out Entity field))
-            {
-                Begin(v, new VillagerTask { Kind = TaskKind.DruidPower, Index = (int)DruidPower.Grow, Entity = field }, "fazendo crescer a lavoura");
-                return true;
-            }
-            return false;
+            return DruidIdle(v); // VillagerMagic.cs: no automático, o que ele faz em paz
         }
 
         /// <summary>O canteiro com a lavoura mais atrasada (que ainda cresce).</summary>
@@ -448,75 +437,78 @@ namespace Hearth.Village
             var power = (DruidPower)task.Index;
             string why = Druids.Cannot(em, v, power, _time.IsNight);
             if (why != null) { ColonyLog.Post(em, $"{Druids.PowerName(power)}: {why}.", MessageKind.Work, null, v); Finish(v); return; }
-            switch (power)
+            if (power == DruidPower.Human)
             {
-                case DruidPower.Human:
-                    Druids.Become(em, v, DruidForm.Human);
-                    Finish(v);
-                    return;
-                case DruidPower.Wolf:
-                case DruidPower.Bear:
-                case DruidPower.Deer:
-                case DruidPower.Owl:
-                {
-                    DruidForm form = power switch { DruidPower.Wolf => DruidForm.Wolf, DruidPower.Bear => DruidForm.Bear, DruidPower.Deer => DruidForm.Deer, _ => DruidForm.Owl };
-                    Druids.Become(em, v, form);
-                    if (form == DruidForm.Owl && !task.Target.Equals(int3.zero))
-                    {
-                        Druid d = em.GetComponentData<Druid>(v);
-                        d.OwlGoal = VillagerBody.Centre(task.Target);
-                        d.OwlGoing = true;
-                        em.SetComponentData(v, d);
-                    }
-                    Finish(v);
-                    return;
-                }
-            }
-            // Os poderes com alvo: ir até perto e lançar.
-            float3 target = TargetOf(task, out bool gone);
-            if (gone) { Finish(v); return; }
-            float3 at = em.GetComponentData<VillagerBody>(v).Position;
-            if (task.Step == 0)
-            {
-                if (math.distance(at, target) > ForestRules.PowerReach)
-                {
-                    int3 t = (int3)math.floor(target);
-                    if (!Nav.TryStandNear(ref _w, t.xz, t.y, 4, out int3 stand) || !StartWalk(v, stand)) { Fail(v, t, "sem caminho até o alvo"); return; }
-                }
-                Next(v, ref task, 1, ForestRules.CastSeconds);
+                Druids.Become(em, v, DruidForm.Human);
+                Finish(v);
                 return;
             }
-            if (math.distance(at, target) > ForestRules.PowerReach + 2f) { Next(v, ref task, 0); return; }
-            if (!Work(v, ref task, (int3)math.floor(target))) return;
-            Druid druid = em.GetComponentData<Druid>(v);
+            Spell spell = Spells.Of(power);
+            if (Druids.IsForm(power))
+            {
+                if (task.Step == 0) { StartCast(v, spell, task); Next(v, ref task, 1); return; }
+                if (!KeepCasting(v)) return;
+                Druids.Become(em, v, Druids.FormOf(power), auto: task.Count > 0);
+                if (power == DruidPower.Owl && !task.Target.Equals(int3.zero))
+                {
+                    Druid d = em.GetComponentData<Druid>(v);
+                    d.OwlGoal = VillagerBody.Centre(task.Target);
+                    d.OwlGoing = true;
+                    em.SetComponentData(v, d);
+                }
+                Finish(v);
+                return;
+            }
+            // Os poderes com alvo: ir até perto, preparar e lançar.
+            float3 target = TargetOf(task, out bool gone);
+            if (task.Step <= 1)
+            {
+                string none = gone ? "o alvo se foi" : Druids.NoTarget(em, power, task.Entity, task.Target, target);
+                if (none != null) { ColonyLog.Post(em, $"{Druids.PowerName(power)}: {none}.", MessageKind.Work, null, v); Finish(v); return; }
+                float3 at = em.GetComponentData<VillagerBody>(v).Position;
+                if (task.Step == 0 || math.distance(at, target) > ForestRules.PowerReach + CastSlack)
+                {
+                    int3 t = (int3)math.floor(target);
+                    if (math.distance(at, target) > ForestRules.PowerReach && (!Nav.TryStandNear(ref _w, t.xz, t.y, 4, out int3 stand) || !StartWalk(v, stand)))
+                    { Fail(v, t, "sem caminho até o alvo"); return; }
+                    Next(v, ref task, 1);
+                    return;
+                }
+                StartCast(v, spell, task);
+                Next(v, ref task, 2);
+                return;
+            }
+            if (!gone) Face(v, (int3)math.floor(target));
+            if (!KeepCasting(v)) return;
             string name = em.GetComponentData<Villager>(v).Name.ToString();
+            bool missed = gone || math.distance(em.GetComponentData<VillagerBody>(v).Position, target) > ForestRules.PowerReach + CastSlip
+                || Druids.NoTarget(em, power, task.Entity, task.Target, target) != null;
+            if (missed)
+            {
+                Spells.Missed(em, v, spell, _now);
+                ColonyLog.Post(em, $"{Druids.PowerName(power)}: o alvo se foi.", MessageKind.Work, null, v);
+                Finish(v);
+                return;
+            }
+            Spells.Done(em, v, spell, _now);
             switch (power)
             {
                 case DruidPower.Grow:
                     int grown = task.Entity != Entity.Null && em.Exists(task.Entity) && em.HasBuffer<FieldCell>(task.Entity) ? Druids.GrowField(em, task.Entity) : 0;
-                    bool sapling = grown == 0 && Druids.GrowSapling(em, task.Target);
-                    if (grown == 0 && !sapling) { ColonyLog.Post(em, "Fazer crescer: nada a crescer ali.", MessageKind.Work, null, v); break; }
-                    druid.Vigor -= ForestRules.GrowCost;
-                    ColonyLog.Post(em, sapling ? $"{name} fez a muda virar árvore." : $"{name} fez a lavoura avançar ({grown} blocos).", MessageKind.Work, (int3)math.floor(target), v);
+                    if (grown == 0) Druids.GrowSapling(em, task.Target);
+                    ColonyLog.Post(em, grown == 0 ? $"{name} fez a muda virar árvore." : $"{name} fez a lavoura avançar ({grown} blocos).", MessageKind.Work, (int3)math.floor(target), v);
                     break;
                 case DruidPower.HealLand:
-                {
                     // H4-4: um círculo de raio 6 da mancha volta a ser são por 5 dias (não mata o coração).
-                    if (!Swamps.InBlight(em, target)) { ColonyLog.Post(em, "Curar a terra: ali não há mancha.", MessageKind.Work, null, v); break; }
-                    druid.Vigor -= ForestRules.HealLandCost;
                     Swamps.Heal(em, target.xz, _now);
                     if (AncientForests.Inside(em, target)) AncientForests.Change(em, ForestRules.HealLand, "o Druida curou a terra");
                     ColonyLog.Post(em, $"{name} curou a terra corrompida (raio {ForestRules.HealLandRadius:0}, {ForestRules.HealLandDays:0} dias).", MessageKind.Work, (int3)math.floor(target), v);
                     break;
-                }
                 case DruidPower.Calm:
-                    if (Druids.CalmTarget(em, task.Entity) != null) break;
-                    druid.Vigor -= ForestRules.CalmCost;
-                    Druids.Calm(em, task.Entity, _now);
+                    Druids.Calm(em, task.Entity, _now, em.GetComponentData<VillagerBody>(v).Position);
                     ColonyLog.Post(em, $"{name} acalmou a fera.", MessageKind.Work, (int3)math.floor(target), v);
                     break;
             }
-            em.SetComponentData(v, druid);
             Finish(v);
         }
 

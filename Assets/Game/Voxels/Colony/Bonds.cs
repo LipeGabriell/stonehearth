@@ -33,10 +33,9 @@ namespace Hearth.Village
         public const int ReplaceBelow = 5;
         public const int FriendAt = 40;
         public const int MostFriends = 3;
-        public const int FriendNearby = 3, MostFriendNearby = 6;
-        public const int FarFromFriend = -4; public const float FarFromFriendDays = 5f;
-        public const int LostAFriend = -10; public const float LostAFriendDays = 5f;
-        public const int FriendCameBack = 8; public const float FriendCameBackDays = 3f;
+        /// <summary>O ânimo de cada amigo por perto (o humor da ficha), e o máximo que eles somam.</summary>
+        public static int FriendNearby => Thoughts.Value(ThoughtKind.FriendNearby);
+        public const int MostFriendNearby = 6;
         /// <summary>Courage a fighter has with a friend this near.</summary>
         public const int FriendCourage = 5;
         /// <summary>A fallen friend this near, in sight, is helped up before anything else.</summary>

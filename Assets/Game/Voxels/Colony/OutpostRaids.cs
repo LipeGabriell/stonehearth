@@ -50,9 +50,6 @@ namespace Hearth.Village
         /// pelo menos TakeOrcs orcs de pé: o posto é tomado.</summary>
         public const float TakeSeconds = 60f;
         public const int TakeOrcs = 2;
-        /// <summary>"Perdemos [posto]".</summary>
-        public const sbyte LostPostMood = -10;
-        public const float LostPostDays = 3f;
         /// <summary>Aviso tantos dias antes de a guarnição esvaziar o posto.</summary>
         public const float EmptyingWarnDays = 2f;
         /// <summary>Retomado sem moradores, o posto espera por eles tanto tempo; depois é abandonado (H2-1).</summary>

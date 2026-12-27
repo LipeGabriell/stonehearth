@@ -383,8 +383,6 @@ namespace Hearth.Village
         public const float BannerPickUpSeconds = 1f, BannerRaiseSeconds = 10f;
         /// <summary>A villager goes for the banner on the ground this near its place (farther: the day's wait brings it back).</summary>
         public const float BannerFetchReach = 48f;
-        /// <summary>Everyone's mood while the banner is out ("A vila perdeu o estandarte").</summary>
-        public const sbyte LostBannerMood = -15;
         /// <summary>The camp's alert does not go below this while the banner is out.</summary>
         public const float LostBannerAlert = 50f;
 

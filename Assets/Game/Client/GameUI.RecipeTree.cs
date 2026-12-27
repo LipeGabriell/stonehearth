@@ -301,9 +301,7 @@ namespace Hearth.Client
                 Station(PartKind.Forge, Recipes.AnvilWithForge(em));
                 work.Add(Cozy.Txt($"A forja fica a até {Smithing.ForgeReach:0} blocos da bigorna.", 14f, Cozy.CremeSuave, wrap: true));
             }
-            if (Recipes.All[index].Knowledge != Knowledge.None && !DeepKnowledge.Has(em, Recipes.All[index].Knowledge))
-                work.Add(Cozy.Txt($"Pede a {DeepKnowledge.Name(Recipes.All[index].Knowledge).ToLowerInvariant()}, de uma ruína.", 14f, Cozy.Falta, wrap: true));
-            else if (!Recipes.ForVillage(em, index)) work.Add(Cozy.Txt(Capital(Recipes.Missing(em, index)) + ".", 14f, Cozy.Falta, wrap: true));
+            if (!Recipes.ForVillage(em, index)) work.Add(Cozy.Txt(Capital(Recipes.Missing(em, index)) + ".", 14f, Cozy.Falta, wrap: true));
             Button open = Cozy.BotaoGuia("Ver receita", () => { _windowTab = RecipesView; Navigate(index); }, Cozy.BotaoTipo.Escolhido);
             open.name = "recipe-open";
             open.style.marginTop = 8;

@@ -80,62 +80,14 @@ namespace Hearth.Voxels.Tests
                 Assert.IsNotEmpty(Traits.Description(t));
             }
             Assert.AreEqual(Traits.Count, names.Count, "Traits.Count counts them all");
-            // The weather and a cold may weigh a little (the notebook: a light thought, never more);
-            // everything else from the traits on is a good thought.
-            var mild = new HashSet<ThoughtKind> { ThoughtKind.ColdOutside, ThoughtKind.HasACold };
-            // H3-4: what happens to one's people weighs, exactly as the spec gives it (and no more).
-            var lives = new Dictionary<ThoughtKind, int>
-            {
-                { ThoughtKind.RemembersCaptivity, -5 }, { ThoughtKind.FarFromFriend, -4 }, { ThoughtKind.LostAFriend, -10 },
-                { ThoughtKind.FarFromFamily, -8 }, { ThoughtKind.FamilyMourning, -15 },
-                // EXTRA-1: a named animal sold or slaughtered, or killed.
-                { ThoughtKind.AnimalTaken, -5 }, { ThoughtKind.LostAnAnimal, -8 },
-                // H2-1: left an outpost for hunger (the value is provisional: the spec gives none).
-                { ThoughtKind.StarvedAtPost, OutpostRules.StarvedAtPostMood },
-                // H4-1: na caverna fora do claro.
-                { ThoughtKind.InTheDark, -5 },
-                // H1-4: the banner out of its place.
-                { ThoughtKind.LostTheBanner, -15 },
-                // H2-4: the outpost was taken by the orcs ("Perdemos [posto]", −10 for 3 days).
-                { ThoughtKind.LostPost, OutpostRules.LostPostMood },
-                // H2-6: mais de 4 horas na milícia convocada.
-                { ThoughtKind.LongVigil, MilitiaRules.LongVigilMood },
-                // H3-2: a vila vizinha de onde veio virou inimiga.
-                { ThoughtKind.HomelandAtWar, DiplomacyRules.HomelandMood },
-                // H4-3: o frio ("Com frio" e "Gelando").
-                { ThoughtKind.ColdOutside, -5 }, { ThoughtKind.Freezing, -10 },
-                // H4-6: o dragão vencido (para todos) e o sopro sobre a vila.
-                { ThoughtKind.DragonSlain, DragonRules.SlayerThought }, { ThoughtKind.DragonFire, -10 },
-                // H3-3: tempos incertos (reforma, rei sem herdeiro), decreto duro (o valor base; o Mutirão põe −5), promessa quebrada.
-                { ThoughtKind.UncertainTimes, GovernmentRules.UnrestMood }, { ThoughtKind.HardDecree, GovernmentRules.RationingMood },
-                { ThoughtKind.PromiseBroken, -GovernmentRules.PromiseMood },
-                // H4-4: enjoado (Miasma de 50 a 99).
-                { ThoughtKind.Nauseous, SwampRules.NauseousMood },
-                // H4-7: a terra tremeu (sinais da erupção) e a cinza no ar (−3 cada).
-                { ThoughtKind.EarthShook, -3 }, { ThoughtKind.AshInTheAir, -3 },
-                // H4-6 Fúria Vulcânica: o rugido do dragão (valor de teste).
-                { ThoughtKind.DragonRoar, -6 },
-                // BASE-6: a febre e a podridão com o seu pensamento, no mesmo peso do resfriado (que as duas mostravam).
-                { ThoughtKind.HasAFever, -4 }, { ThoughtKind.HasRot, -4 },
-            };
+            // The weather and a cold may weigh a little (the notebook: a light thought, never more).
+            foreach (ThoughtKind k in new[] { ThoughtKind.ColdOutside, ThoughtKind.HasACold }) Assert.That(Thoughts.Value(k), Is.InRange(-5, -1), $"{k}: only a light thought");
+            // Grief for someone the orcs killed: heavy, but it passes.
+            Assert.Less(Thoughts.Value(ThoughtKind.Mourning), -5);
+            Assert.Greater(Thoughts.DurationDays(ThoughtKind.Mourning), 0f, "mourning passes");
+            // O peso de cada um está na ficha dele, e o retrato (CatalogosTests) diz se mudou.
             foreach (ThoughtKind k in System.Enum.GetValues(typeof(ThoughtKind)))
-            {
-                if (k < ThoughtKind.EnjoyingSolitude) continue;
-                if (lives.TryGetValue(k, out int weight))
-                {
-                    Assert.AreEqual(weight, Thoughts.Value(k), $"{k}");
-                    continue;
-                }
-                if (k == ThoughtKind.Mourning)
-                {
-                    // Grief for someone the orcs killed: heavy, but it passes.
-                    Assert.Less(Thoughts.Value(k), 0);
-                    Assert.Greater(Thoughts.DurationDays(k), 0f, "mourning passes");
-                    continue;
-                }
-                if (mild.Contains(k)) Assert.GreaterOrEqual(Thoughts.Value(k), -5, $"{k}: only a light thought");
-                else Assert.Greater(Thoughts.Value(k), 0, $"{k}: trait thoughts are only good ones");
-            }
+                if (k != ThoughtKind.None) Assert.AreNotEqual(0, Thoughts.Value(k), $"{k} não muda o ânimo");
         }
 
         [TestCase(Hearth.Voxels.Construction.SiteStatus.Complete)]

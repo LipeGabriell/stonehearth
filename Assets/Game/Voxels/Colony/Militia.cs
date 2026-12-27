@@ -53,12 +53,6 @@ namespace Hearth.Village
     {
         /// <summary>Morador novo com esta Coragem ou mais já chega marcado.</summary>
         public const int CourageMark = 50;
-        /// <summary>A lança: 1 tora, 6 s na bancada do carpinteiro.</summary>
-        public const int SpearLogs = 1;
-        public const float SpearSeconds = 6f;
-        /// <summary>O suporte: 2 toras (o tempo segue o das outras peças do carpinteiro).</summary>
-        public const int RackLogs = 2;
-        public const float RackSeconds = 14f;
         public const int RackSlots = 4;
         /// <summary>Lança: corpo a corpo, alcance 2,2, ataque 1,5. Funda: à distância, alcance 5, ataque 1.</summary>
         public const float SpearReach = 2.2f, SpearAttack = 1.5f;
@@ -70,13 +64,9 @@ namespace Hearth.Village
         public const int MostLevels = 4; // Ofícios (22/12): o Mestre ganha o quarto degrau
         /// <summary>Experiência de Guarda por segundo batendo num inimigo.</summary>
         public const float PracticePerSecond = 1f;
-        /// <summary>Horas convocada até a "Vigília longa" (renovada a cada hora).</summary>
+        /// <summary>Horas convocada até a "Vigília longa", renovada a cada hora: os dias dela na ficha são um
+        /// pouco mais que essa hora.</summary>
         public const float VigilHours = 4f;
-        public const sbyte LongVigilMood = -8;
-        /// <summary>Duração da "Vigília longa": um pouco mais que a hora até a renovação.</summary>
-        public const float LongVigilDays = 1.5f / 24f;
-        public const sbyte DefendedMood = 10;
-        public const float DefendedDays = 2f;
         /// <summary>Convocado, só come ou dorme na emergência: comida ou energia no fim.</summary>
         public const float EmergencyFood = 0f, EmergencyEnergy = 0f;
     }

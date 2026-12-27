@@ -11,16 +11,14 @@ namespace Hearth.Village
     /// <summary>Os números do que o gelo abre (H4-3): a caixa de gelo, a câmara fria e o gelo que derrete.</summary>
     public static class ColdStoreRules
     {
-        public const int IceBoxLogs = 3;
         /// <summary>A comida numa pilha a até tantos blocos da caixa de gelo (com gelo) não estraga.</summary>
         public const float IceBoxReach = 3f;
         /// <summary>A caixa gasta 1 gelo a cada tantos dias; cabem tantos nela.</summary>
         public const float IceDays = 3f;
         public const int IceBoxCapacity = 3;
-        public const int ChamberBricks = 8, ChamberCrystals = 2;
         public const float ChamberReach = 5f;
         /// <summary>Gelo em estoque comum, fora do bioma Frio, derrete em tantos dias.</summary>
-        public const float IceMeltDays = 3f;
+        public static float IceMeltDays => 1f / Spoilage.PerDay(Item.Ice);
         public const float FillSeconds = 2f;
     }
 

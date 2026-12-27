@@ -43,8 +43,6 @@ namespace Hearth.Village
         public const int CharterVillageRank = 2;
 
         // ------------------------------------------------------------------ a mesa do prefeito
-        public const int DeskLogs = 4, DeskCloth = 1;
-        public const float DeskSeconds = 16f;
 
         // ------------------------------------------------------------------ a cidade
         /// <summary>Teto de moradores da cidade. VALOR DE TESTE (22/12; era 12): para jogar com cidades grandes.</summary>
@@ -1153,7 +1151,9 @@ namespace Hearth.Village
             public int deliveries;
             public List<int> founders = new List<int>();
             public bool city;
-            public int mayorId, directive, product, coffer, taxInCart, dayCounted, lowMoodDays, fewDays, lastTurn, turn, decisionsTaken, rowsUsed;
+            /// <summary>O id da ficha da receita ("": nenhuma).</summary>
+            public string product;
+            public int mayorId, directive, coffer, taxInCart, dayCounted, lowMoodDays, fewDays, lastTurn, turn, decisionsTaken, rowsUsed;
             public double lastLink, mayorLostAt, nextImmigrant;
             public float progress;
             public bool militiaByMayor, warnedUnhappy, noLot;
@@ -1199,7 +1199,7 @@ namespace Hearth.Village
                     City c = Get(em, post);
                     s.city = IsCity(em, post);
                     s.postDesk = !s.city;
-                    s.mayorId = c.MayorId; s.directive = (int)c.Directive; s.product = c.Product; s.coffer = c.Coffer; s.taxInCart = c.TaxInCart;
+                    s.mayorId = c.MayorId; s.directive = (int)c.Directive; s.product = c.Product >= 0 ? Recipes.All[c.Product].Id : ""; s.coffer = c.Coffer; s.taxInCart = c.TaxInCart;
                     s.dayCounted = c.DayCounted; s.lowMoodDays = c.LowMoodDays; s.fewDays = c.FewDays; s.lastTurn = c.LastTurn; s.turn = c.Turn;
                     s.decisionsTaken = c.DecisionsTaken; s.rowsUsed = c.RowsUsed; s.lastLink = c.LastLink; s.mayorLostAt = c.MayorLostAt;
                     s.nextImmigrant = c.NextImmigrant; s.progress = c.DispatchProgress; s.militiaByMayor = c.MilitiaByMayor;
@@ -1246,7 +1246,7 @@ namespace Hearth.Village
                 if (!s.city && !s.postDesk) continue;
                 var c = new City
                 {
-                    MayorId = s.mayorId, Directive = (CityDirective)s.directive, Product = s.product, Coffer = s.coffer, TaxInCart = s.taxInCart,
+                    MayorId = s.mayorId, Directive = (CityDirective)s.directive, Product = Recipes.IndexOf(s.product), Coffer = s.coffer, TaxInCart = s.taxInCart,
                     DayCounted = s.dayCounted, LowMoodDays = (byte)s.lowMoodDays, FewDays = (byte)s.fewDays, LastTurn = s.lastTurn, Turn = s.turn,
                     DecisionsTaken = (byte)s.decisionsTaken, RowsUsed = (byte)s.rowsUsed, LastLink = s.lastLink, MayorLostAt = s.mayorLostAt,
                     NextImmigrant = s.nextImmigrant, DispatchProgress = s.progress, MilitiaByMayor = s.militiaByMayor, WarnedUnhappy = s.warnedUnhappy, NoLot = s.noLot,

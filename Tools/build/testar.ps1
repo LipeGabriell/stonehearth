@@ -1,14 +1,14 @@
 # Testes de regressao em copia isolada. Pode rodar com o projeto aberto no editor.
 [CmdletBinding()]
 param(
-    [ValidateSet('construcao','interface','hud','desempenho','h2','arte','nevoa','mundo','medidas','vulcao','rota','eventos','fogueira','fogueira-telas','mascote','mascote-telas','bancada','combate','cena','defeitos','mapa','mapa-telas','oficios-telas','cidade-telas','moradores-telas','ficha-telas','construir-telas','colocar-telas','zonas-telas','partida-geo','tudo')]
+    [ValidateSet('construcao','interface','hud','desempenho','h2','arte','nevoa','mundo','medidas','vulcao','rota','eventos','fogueira','fogueira-telas','mascote','mascote-telas','bancada','combate','cena','defeitos','mapa','mapa-telas','oficios-telas','cidade-telas','moradores-telas','ficha-telas','construir-telas','colocar-telas','zonas-telas','partida-geo','fichas','magias','magias-telas','magias-cena','tudo')]
     [string]$Grupo = 'construcao',
     # Grupo cena: nome em Tools/cenas (sem .cena), caminho de um .cena, lista separada por virgula, ou 'todas'.
     [string]$Cena = 'todas',
     # Grupo cena: para onde copiar capturas e despejos (padrao: Captures/cenas na worktree deste script).
     [string]$Saida = '',
     # So no h2: de 1 a 4 roda um quarto (de 16 a 22 minutos cada, em vez de 80); as quatro juntas sao o h2 inteiro.
-    [ValidateRange(0,4)][int]$Parte = 0,
+    [ValidateRange(0,5)][int]$Parte = 0,
     # Testes avulsos no lugar dos do grupo: 'CartTests;VillagerTests.Wolf' (o grupo ainda diz o modo).
     [string]$Filtro = '',
     # Apaga o que a vaga ja tinha importado e comeca do zero (uns 14 minutos a mais). Uma rodada por entrega.
@@ -36,6 +36,8 @@ $Cases = switch ($Grupo) {
         'VelocidadeRegraTests'
     }
     'tudo' { '' }
+    # BASE-6: o conferidor, o retrato dos catalogos e o que as fichas de conteudo dizem.
+    'fichas' { 'FichasTests'; 'FichasDeConteudoTests'; 'ReceitasTrancadasTests'; 'CatalogosTests'; 'ErrosDeConteudoRegrasTests'; 'ExplorationAndStatsTests' }
     # EXTRA-2: a rodada curta da rota por pontos (o h2 e o desempenho inteiros as incluem).
     'rota' {
         'RouteTests'
@@ -111,6 +113,13 @@ $Cases = switch ($Grupo) {
     'colocar-telas' { 'ObrasTelas.Colocar'; 'GameDemoCapture.PlaceMenu' }
     'zonas-telas' { 'ObrasTelas.Zonas'; 'GameDemoCapture.ZonesMenu'; 'GameDemoCapture.HarvestMenu'; 'ZoneMouseTests.Fences'; 'ZoneMouseTests.TheMouse' }
     'mascote-telas' { 'GameDemoCapture.PetSheets' }
+    # EXTRA-13: as magias do Druida e do Mago (a rodada curta) e a aba Magias.
+    'magias' { 'MagiasTests'; 'DragonTests.TheEmber'; 'DragonTests.TheLance'; 'DragonTests.TheDragonTheTreasure'
+        'AncientForestTests.WolfForm'; 'AncientForestTests.OwlForm'; 'AncientForestTests.Grow_'; 'AncientForestTests.BelowZero'; 'AncientForestTests.SaveAndLoad'
+        'OuroDeCombateTests'; 'DebugBenchTests' }
+    'magias-telas' { 'MagiasTelas' }
+    # As nove no jogo, para pôr ao lado das prévias, e o custo de seis ao mesmo tempo.
+    'magias-cena' { 'MagiasCapture' }
     # EXTRA-3: a rodada curta do mascote (e o que ele toca: o lobo de guarda, a caça).
     'mascote' {
         'PetTests'
@@ -243,6 +252,8 @@ $Cases = switch ($Grupo) {
         'DragonFuryTests'
         # H4-5: floresta ancestral e o Druida (Favor, guardiões, pacto, rito, formas, poderes, save).
         'AncientForestTests'
+        # EXTRA-13: níveis, modos, reserva, fogo perto da vila, preparo e save das magias.
+        'MagiasTests'
         # H3-3: postura, caminhos e governo (tributo, feira, treino, decreto, assembleia, contratos, Conselho, reforma, save).
         'GovernmentTests'
         # H4-4: pântano corrompido (lama, passadiço, resina, mancha, marcos, Miasma, podridão, criaturas, bruxa, receitas, save).
@@ -266,6 +277,11 @@ $Cases = switch ($Grupo) {
         # BASE-6, seção 6: os erros de conteúdo e as varreduras (pensamentos, itens, lava, roupa, texto usado como regra).
         'ErrosDeConteudoTests'
         'ErrosDeConteudoRegrasTests'
+        # BASE-6: o conferidor das fichas e o retrato de todos os catalogos.
+        'FichasTests'
+        'FichasDeConteudoTests'
+        'ReceitasTrancadasTests'
+        'CatalogosTests'
         # EXTRA-4: a pintura do mapa, os pinos, quem vê os outros, chamar de volta, largar a luta, save.
         'MapTests'
     }
@@ -308,6 +324,7 @@ $Cases = switch ($Grupo) {
         # Interface lotes 6 a 8.
         'ObrasTelas'
         'ZoneMouseTests'
+        'MagiasTelas'
         # 0,5×, 1×, 2×, 3× e a pausa, no jogo de verdade.
         'VelocidadeTests'
         # EXTRA-2: a ficha do caminho (prancha Caminho-B).
@@ -357,13 +374,15 @@ $Cases = switch ($Grupo) {
 if ($Parte -gt 0) {
     if ($Grupo -ne 'h2') { throw 'A parte so vale para o grupo h2.' }
     # As classes mais demoradas, repartidas pelo tempo medido em 25/12. O que nao estiver nas duas
-    # listas do 1, do 2 e do 4 vai na terceira: um teste novo nunca fica de fora.
+    # listas do 1, do 2, do 4 e do 5 vai na terceira: um teste novo nunca fica de fora.
     $Um = 'DiplomacyTests','AmbushTests','OrcPatrolTests','SettlementTests'
     $Dois = 'CityTests','OutpostRaidTests','CartTests','MilitiaEngineerExpeditionTests','StreamAnchorTests'
     $Quatro = 'RouteTests','OutpostLifeTests','PetTravelTests'
-    $Falta = @($Um + $Dois + $Quatro | Where-Object { $Cases -notcontains $_ })
+    # 27/12: a terceira passou de 660 testes e de 7 GB de memoria; estas sao metade do tempo dela.
+    $Cinco = 'MapTests','OrcCampTests','OrcCampFarTests','GovernmentTests','StockFlowTests'
+    $Falta = @($Um + $Dois + $Quatro + $Cinco | Where-Object { $Cases -notcontains $_ })
     if ($Falta.Count -gt 0) { throw "Fora do h2: $($Falta -join ', ')" }
-    $Cases = switch ($Parte) { 1 { $Um } 2 { $Dois } 4 { $Quatro } 3 { $Cases | Where-Object { $_ -notin $Um -and $_ -notin $Dois -and $_ -notin $Quatro } } }
+    $Cases = switch ($Parte) { 1 { $Um } 2 { $Dois } 4 { $Quatro } 5 { $Cinco } 3 { $Cases | Where-Object { $_ -notin $Um -and $_ -notin $Dois -and $_ -notin $Quatro -and $_ -notin $Cinco } } }
 }
 if ($Filtro) { $Cases = $Filtro.Split(';,') | ForEach-Object { $_.Trim() } | Where-Object { $_ } }
 $Tests = $Cases | ForEach-Object { if ($_) { "Hearth.Voxels.Tests.$_" } else { "Hearth.Voxels.Tests" } }
@@ -421,7 +440,7 @@ foreach ($Folder in 'Assets','Packages','ProjectSettings') {
     robocopy (Join-Path $Repo $Folder) (Join-Path $Projeto $Folder) /MIR /XJ /MT:8 /NFL /NDL /NJH /NJS /NP /XD _Recovery | Out-Null
     if ($LASTEXITCODE -ge 8) { $Vaga.Tranca.Dispose(); throw "Erro ao copiar $Folder" }
 }
-$Mode = if ($Grupo -in 'interface','hud','arte','nevoa','fogueira-telas','mascote-telas','mapa-telas','oficios-telas','cidade-telas','moradores-telas','ficha-telas','construir-telas','colocar-telas','zonas-telas','partida-geo','cena') { 'PlayMode' } else { 'EditMode' }
+$Mode = if ($Grupo -in 'interface','hud','arte','nevoa','fogueira-telas','mascote-telas','mapa-telas','oficios-telas','cidade-telas','moradores-telas','ficha-telas','construir-telas','colocar-telas','zonas-telas','partida-geo','magias-telas','magias-cena','cena') { 'PlayMode' } else { 'EditMode' }
 $PriorScene = $env:HEARTH_SCENE
 if ($Grupo -eq 'cena') {
     # Os roteiros vao junto na copia (ela so leva Assets, Packages e ProjectSettings).

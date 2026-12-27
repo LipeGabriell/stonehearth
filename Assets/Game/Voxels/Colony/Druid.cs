@@ -14,15 +14,16 @@ namespace Hearth.Village
     /// <summary>Os poderes, cada um uma ordem dada ao Druida. Salvos pelo número.</summary>
     public enum DruidPower : byte { Human, Wolf, Bear, Deer, Owl, Grow, Calm, HealLand }
 
-    /// <summary>O Druida (H4-5, Parte C): Vigor, forma, calado, as duas regras automáticas, e o voo da coruja.</summary>
+    /// <summary>O Druida (H4-5, Parte C): Vigor, forma, calado, e o voo da coruja. Os modos e a reserva das
+    /// magias dele estão em <see cref="Spellbook"/>.</summary>
     public struct Druid : IComponentData
     {
         public float Vigor;
         public DruidForm Form;
         /// <summary>Favor abaixo de 0: nenhum poder, Vigor parado, até o Favor voltar a 40.</summary>
         public bool Silenced;
-        /// <summary>"Virar lobo quando há ataque"; "fazer crescer a lavoura mais atrasada com o Vigor acima de 80".</summary>
-        public bool AutoFight, AutoGrow;
+        /// <summary>Virou bicho sozinho, no automático: passado o motivo, volta sozinho a ser gente.</summary>
+        public bool AutoForm;
         /// <summary>A coruja voa até aqui.</summary>
         public float3 OwlGoal;
         public bool OwlGoing;
@@ -36,6 +37,8 @@ namespace Hearth.Village
         public DruidPower Power;
         public Entity Target;
         public int3 Cell;
+        /// <summary>Foi ele que decidiu, no automático.</summary>
+        public bool Auto;
     }
 
     /// <summary>
@@ -60,30 +63,10 @@ namespace Hearth.Village
             _ => "gente",
         };
 
-        public static string PowerName(DruidPower p) => p switch
-        {
-            DruidPower.Wolf => "Forma de lobo",
-            DruidPower.Bear => "Forma de urso",
-            DruidPower.Deer => "Forma de cervo",
-            DruidPower.Owl => "Forma de coruja",
-            DruidPower.Grow => "Fazer crescer",
-            DruidPower.Calm => "Acalmar fera",
-            DruidPower.HealLand => "Curar a terra",
-            _ => "Voltar a ser gente",
-        };
+        public static string PowerName(DruidPower p) => p == DruidPower.Human ? "Voltar a ser gente" : Spells.Def(Spells.Of(p)).Name;
 
-        /// <summary>O que o poder custa ao virar (ou usar), e por hora numa forma.</summary>
-        public static float Cost(DruidPower p) => p switch
-        {
-            DruidPower.Wolf => ForestRules.WolfCost,
-            DruidPower.Bear => ForestRules.BearCost,
-            DruidPower.Deer => ForestRules.DeerCost,
-            DruidPower.Owl => ForestRules.OwlCost,
-            DruidPower.Grow => ForestRules.GrowCost,
-            DruidPower.Calm => ForestRules.CalmCost,
-            DruidPower.HealLand => ForestRules.HealLandCost,
-            _ => 0f,
-        };
+        /// <summary>O que o poder custa ao virar (ou usar).</summary>
+        public static float Cost(DruidPower p) => p == DruidPower.Human ? 0f : Spells.Def(Spells.Of(p)).Cost;
 
         public static float PerHour(DruidForm f) => f switch
         {
@@ -107,7 +90,7 @@ namespace Hearth.Village
             _ => "de graça",
         };
 
-        static DruidForm FormOf(DruidPower p) => p switch
+        public static DruidForm FormOf(DruidPower p) => p switch
         {
             DruidPower.Wolf => DruidForm.Wolf,
             DruidPower.Bear => DruidForm.Bear,
@@ -239,8 +222,31 @@ namespace Hearth.Village
             if (p == DruidPower.HealLand && !Swamps.Exists(em)) return "só vale na mancha do pântano, e este mundo não tem pântano";
             if (d.Form != DruidForm.Human) return "em forma de bicho não usa outros poderes";
             if (p == DruidPower.Owl && !night) return "a coruja só voa à noite";
-            if (d.Vigor < Cost(p)) return $"Vigor {d.Vigor:0} (pede {Cost(p):0})";
-            return null;
+            return Spells.Cannot(em, v, Spells.Of(p), em.GetComponentData<WorldTime>(Colony.Ensure(em)).Seconds);
+        }
+
+        /// <summary>Por que o poder não teria efeito ali (null: teria).</summary>
+        public static string NoTarget(EntityManager em, DruidPower p, Entity target, int3 cell, float3 at)
+        {
+            switch (p)
+            {
+                case DruidPower.Calm:
+                    return CalmTarget(em, target);
+                case DruidPower.Grow:
+                    return Grows(em, target) || GrowSapling(em, cell, dryRun: true) ? null : "sem lavoura crescendo nem muda ali";
+                case DruidPower.HealLand:
+                    return Swamps.InBlight(em, at) ? null : "ali não há mancha";
+                default:
+                    return null;
+            }
+        }
+
+        /// <summary>O canteiro tem o que crescer?</summary>
+        static bool Grows(EntityManager em, Entity field)
+        {
+            if (field == Entity.Null || !em.Exists(field) || !em.HasBuffer<FieldCell>(field)) return false;
+            foreach (FieldCell c in em.GetBuffer<FieldCell>(field, true)) if (c.Stage == CropStage.Growing) return true;
+            return false;
         }
 
         /// <summary>A ordem do jogador: recusada com o motivo, ou guardada para ele cumprir.</summary>
@@ -248,9 +254,7 @@ namespace Hearth.Village
         {
             bool night = em.GetComponentData<WorldTime>(Colony.Ensure(em)).IsNight;
             why = Cannot(em, v, p, night);
-            if (why == null && p == DruidPower.Calm)
-                why = CalmTarget(em, target);
-            if (why == null && p == DruidPower.Grow && target == Entity.Null && !GrowSapling(em, cell, dryRun: true)) why = "sem canteiro nem muda ali";
+            if (why == null) why = NoTarget(em, p, target, cell, VillagerBody.Centre(cell));
             if (why != null) return false;
             var order = new DruidOrder { Power = p, Target = target, Cell = cell };
             if (em.HasComponent<DruidOrder>(v)) em.SetComponentData(v, order);
@@ -272,7 +276,7 @@ namespace Hearth.Village
         }
 
         /// <summary>Vira a forma (o Vigor do virar sai na hora); voltar a ser gente é de graça.</summary>
-        public static void Become(EntityManager em, Entity v, DruidForm form)
+        public static void Become(EntityManager em, Entity v, DruidForm form, bool auto = false)
         {
             Druid d = em.GetComponentData<Druid>(v);
             if (form != DruidForm.Human)
@@ -289,11 +293,21 @@ namespace Hearth.Village
             }
             DruidForm was = d.Form;
             d.Form = form;
+            d.AutoForm = auto && form != DruidForm.Human;
             if (form != DruidForm.Owl) d.OwlGoing = false;
             em.SetComponentData(v, d);
             if (was == DruidForm.Owl && form != DruidForm.Owl) Land(em, v);
             ColonyLog.Post(em, $"{em.GetComponentData<Villager>(v).Name} virou {FormName(form)}.", MessageKind.Villager, null, v);
         }
+
+        /// <summary>Parte sozinho em viagem: com a Forma de cervo no automático, vai como cervo e volta a ser gente na chegada.</summary>
+        public static void TravelAsDeer(EntityManager em, Entity v)
+        {
+            if (!Is(em, v) || Carries(em, v) || Cannot(em, v, DruidPower.Deer, night: false) != null) return;
+            if (Spells.AutoReady(em, v, Spell.DeerForm, em.GetComponentData<WorldTime>(Colony.Ensure(em)).Seconds)) Become(em, v, DruidForm.Deer, auto: true);
+        }
+
+        static bool Carries(EntityManager em, Entity v) => em.HasComponent<Carrying>(v) && em.GetComponentData<Carrying>(v).Count > 0;
 
         /// <summary>A coruja pousa no chão firme mais perto de onde está.</summary>
         public static void Land(EntityManager em, Entity v)
@@ -330,6 +344,9 @@ namespace Hearth.Village
             }
             d.Vigor = math.max(0f, d.Vigor - PerHour(d.Form) * hours);
             em.SetComponentData(v, d);
+            // Em forma de bicho ele aprende lutando ou viajando.
+            if (em.HasComponent<OnJourney>(v) || em.HasComponent<VillagerTask>(v) && em.GetComponentData<VillagerTask>(v).Kind == TaskKind.Defend)
+                Spells.Practise(em, v, hours);
             if (d.Vigor <= 0f) Become(em, v, DruidForm.Human);
             else if (d.Form == DruidForm.Owl && !night)
             {
@@ -346,13 +363,9 @@ namespace Hearth.Village
         {
             if (!em.Exists(field) || !em.HasBuffer<FieldCell>(field)) return 0;
             DynamicBuffer<FieldCell> cells = em.GetBuffer<FieldCell>(field);
-            var order = new List<int>();
-            for (int i = 0; i < cells.Length; i++) if (cells[i].Stage == CropStage.Growing) order.Add(i);
-            order.Sort((x, y) => cells[x].Growth.CompareTo(cells[y].Growth));
             int done = 0;
-            foreach (int i in order)
+            foreach (int i in MostBehind(cells))
             {
-                if (done >= ForestRules.GrowCells) break;
                 FieldCell c = cells[i];
                 c.Growth = NextStage(c.Growth);
                 if (c.Growth >= 1f) { c.Growth = 1f; c.Stage = CropStage.Ripe; }
@@ -360,6 +373,21 @@ namespace Hearth.Village
                 done++;
             }
             return done;
+        }
+
+        /// <summary>Os blocos que a magia adianta: os que crescem, do mais atrasado ao mais adiantado (empate, pela ordem do canteiro).</summary>
+        public static List<int> MostBehind(DynamicBuffer<FieldCell> cells)
+        {
+            var order = new List<int>();
+            var growth = new List<float>(cells.Length);
+            for (int i = 0; i < cells.Length; i++)
+            {
+                growth.Add(cells[i].Growth);
+                if (cells[i].Stage == CropStage.Growing) order.Add(i);
+            }
+            order.Sort((x, y) => growth[x] != growth[y] ? growth[x].CompareTo(growth[y]) : x.CompareTo(y));
+            if (order.Count > ForestRules.GrowCells) order.RemoveRange(ForestRules.GrowCells, order.Count - ForestRules.GrowCells);
+            return order;
         }
 
         /// <summary>O próximo estágio da lavoura (os três desenhos: até 0,3, até 0,65, e madura em 1).</summary>
@@ -398,15 +426,22 @@ namespace Hearth.Village
             return false;
         }
 
-        /// <summary>Acalmar fera: o bicho para de atacar e vai embora; um lobo acalmado pode ser domado na hora.</summary>
-        public static void Calm(EntityManager em, Entity target, double now)
+        /// <summary>Acalmar fera: o bicho para de atacar e vai embora; um lobo acalmado pode ser domado na hora,
+        /// e o que já foi escolhido para domar chega perto de quem o acalmou e espera.</summary>
+        public static void Calm(EntityManager em, Entity target, double now, float3 by = default)
         {
             WildAnimal a = em.GetComponentData<WildAnimal>(target);
             a.CalmUntil = now + ForestRules.CalmSeconds;
+            a.CalmAt = a.Position;
+            if (a.Kind == WildAnimalKind.Wolf && a.Taming && math.any(by != default))
+                a.CalmAt = by + math.normalizesafe(a.Position - by, new float3(0f, 0f, 1f)) * CalmGap;
             a.State = WildAnimalState.Roam;
             a.NextDecision = 0;
             em.SetComponentData(target, a);
         }
+
+        /// <summary>O lobo que vai ser domado para a tanto de quem o acalmou (blocos).</summary>
+        const float CalmGap = 3.8f;
 
         public static bool Calmed(in WildAnimal a, double now) => now < a.CalmUntil;
 
@@ -425,6 +460,7 @@ namespace Hearth.Village
             var d = new Druid { Vigor = ForestRules.VigorStart };
             if (em.HasComponent<Druid>(v)) em.SetComponentData(v, d);
             else em.AddComponentData(v, d);
+            Spells.SetBook(em, v, Spellbook.New);
         }
 
         // ------------------------------------------------------------------ o cajado de quem morreu

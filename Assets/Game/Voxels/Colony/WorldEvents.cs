@@ -20,9 +20,6 @@ namespace Hearth.Village
         public const float SignDays = 3f, SignDaysHard = 2f, AstrolabeEarlierDays = 2f;
         /// <summary>A previsão do tempo: 1 dia; com astrolábio, 3.</summary>
         public const int ForecastDays = 1, ForecastDaysAstrolabe = 3;
-        /// <summary>O pensamento "A terra tremeu" e "Cinza no ar" (−3), renovados a cada hora.</summary>
-        public const sbyte QuakeMood = -3, AshMood = -3;
-        public const float MoodHours = 1.5f;
 
         // ------------------------------------------------------------ erupção
         public const float QuakeReach = 400f;
@@ -117,8 +114,7 @@ namespace Hearth.Village
         public const float CedeRelation = 0.05f, TakeRelation = -0.20f;
         /// <summary>Alguém da vila a tanto da cratera conta como "lá".</summary>
         public const float ContestReach = 24f;
-        /// <summary>O ferro-do-céu: barra (2 minérios e 1 carvão), lâmina (3 barras), astrolábio (3 barras e 4 tijolos).</summary>
-        public const int BarOre = 2, BarCoal = 1, BladeBars = 3, AstrolabeBars = 3, AstrolabeBricks = 4;
+        /// <summary>A lâmina estelar dá ao Guarda tanto de ataque.</summary>
         public const float StarBladeAttack = 6.5f;
     }
 

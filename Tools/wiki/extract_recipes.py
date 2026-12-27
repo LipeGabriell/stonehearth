@@ -1,6 +1,15 @@
-"""Reads the game's code and writes the recipe wiki's data (items, recipes, placed objects)."""
-import re, json, sys
+"""Writes the recipe wiki's data (items, recipes, placed objects): items and recipes from their sheets
+(Assets/StreamingAssets/Fichas/itens and receitas), the rest from the game's code. Run from Assets/Game."""
+import glob, re, json, sys
 def rd(p): return open(p, encoding='utf-8').read()
+
+def sheets(folder):
+    """Every sheet of a folder: a file has one or a list of them."""
+    out = []
+    for path in sorted(glob.glob('../StreamingAssets/Fichas/' + folder + '/*.json')):
+        d = json.loads(rd(path))
+        out += d if isinstance(d, list) else [d]
+    return out
 
 def switch_block(src, start):
     i = src.index(start)
@@ -22,13 +31,7 @@ colony = rd('Voxels/Construction/Colony.cs')
 enum = colony[colony.index('public enum Item'):]
 enum = enum[:enum.index('}')]
 items = {m.group(1): int(m.group(2)) for m in re.finditer(r'^\s+(\w+) = (\d+),', enum, re.M)}
-names = parse_switch(switch_block(colony, 'public static string Name(Item item)'), 'Item', r'"([^"]*)"')
-colors = parse_switch(switch_block(colony, 'public static UnityEngine.Color32 Color(Item item)'), 'Item', r'new UnityEngine\.Color32\((\d+), (\d+), (\d+)')
-values = parse_switch(switch_block(colony, 'public static int Value(Item item)'), 'Item', r'(\d+)')
-food = parse_switch(switch_block(colony, 'public static float FoodValue(Item item)'), 'Item', r'([\d.]+)f?')
-furn = colony[colony.index('public static bool IsFurniture(Item item)'):]
-furn = furn[:furn.index(';')]
-furniture = set(re.findall(r'Item\.(\w+)', furn))
+item_sheets = {i['id']: i for i in sheets('itens')}
 
 comp = rd('Voxels/Colony/ColonyComponents.cs')
 profs = parse_switch(switch_block(comp, 'public static string Name(Profession p)'), 'Profession', r'"([^"]*)"')
@@ -51,36 +54,29 @@ for line in costs_block.splitlines():
     args = [a.strip() for a in m.group(2).split(',')]
     need = []
     for k in range(0, len(args) - 1, 2):
-        need.append([args[k].replace('Item.', ''), int(args[k + 1])])
+        n = args[k + 1]
+        if not n.isdigit():  # WellCost.Stone: the constant's own value
+            cls, name = n.split('.')
+            n = re.search(r'class ' + cls + r'\b.*?\b' + name + r' = (\d+)', vc, re.S).group(1)
+        need.append([args[k].replace('Item.', ''), int(n)])
     for key in re.findall(r'PartKind\.(\w+)', m.group(1)):
         costs[key] = need
 
-prod = rd('Voxels/Colony/Production.cs')
 recipes = []
-for m in re.finditer(r'new RecipeDef \{([^}]*)\}', prod):
-    body = m.group(1)
-    def f(name, cast=str):
-        v = re.search(name + r'\s*=\s*([^,]+)', body)
-        return cast(v.group(1).strip()) if v else None
-    r = {
-        'name': f('Name').strip('"'),
-        'profession': (f('Profession') or '').replace('Profession.', ''),
-        'station': (f('Station') or '').replace('PartKind.', ''),
-        'out': (f('Out') or '').replace('Item.', ''),
-        'count': int(f('OutCount') or 1),
-        'seconds': float((f('Seconds') or '0').rstrip('f')),
-        'level': int(f('MinLevel') or 0),
-        'origin': (re.search(r'Origin\.(\w+)', f('Origin') or '') or [None, ''])[1],
-        'in': [],
-    }
-    for a, n in (('In1', 'N1'), ('In2', 'N2'), ('In3', 'N3')):
-        it = f(a)
-        if it: r['in'].append([it.replace('Item.', ''), int(f(n) or 1)])
-    recipes.append(r)
+for r in sorted(sheets('receitas'), key=lambda r: (r.get('ordem', 100000), r['id'])):
+    (out, count), = r['faz'].items()
+    locks = r.get('liberada_por', [])
+    recipes.append({
+        'id': r['id'], 'name': r['nome'], 'profession': r['oficio'], 'station': r['oficina'], 'out': out, 'count': count,
+        'seconds': float(r['segundos']), 'level': r.get('nivel', 0), 'forged': r.get('forjada', False), 'locks': locks,
+        'origin': next((k.split(':')[1] for k in locks if k.startswith('origem:')), ''),
+        'in': [[k, n] for k, n in r['usa'].items()],
+    })
 
 data = {
-    'items': [{'id': k, 'n': items[k], 'name': names.get(k, k), 'color': '#%02x%02x%02x' % tuple(int(c) for c in colors[k]) if k in colors else '#999',
-               'value': int(values.get(k, 0)), 'food': float(food.get(k, 0) or 0), 'furniture': k in furniture} for k in sorted(items, key=items.get)],
+    'items': [{'id': k, 'n': items[k], 'name': i['nome'], 'color': '#' + i['cor'].lower(), 'value': i['valor'],
+               'food': float(i.get('comida', {}).get('mata_fome', 0)), 'furniture': i.get('movel', False), 'from': i.get('vem_de', '')}
+              for k in sorted(items, key=items.get) for i in [item_sheets[k]]],
     'recipes': recipes,
     'professions': profs,
     'tools': tools,
