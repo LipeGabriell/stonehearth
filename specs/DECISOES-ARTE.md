@@ -40,6 +40,8 @@ Fonte: a mesma conversa, lida até 2h16, e `Captures/Arte/Modelos-Astra/DECISOES
 | 1:59 | **As 16 magias** do Druida e do Mago | **Aprovadas todas** ("curti tudo, bora manter todas então") | `rituais-todos.mp4`, `preview_rituais.py`, `EstudoFx60/Assets/Editor/Ritual.cs` | a integrar, com spec |
 | 2:05 | Quatro magias novas do Mago: Passo de brasa, Égide de cinzas, Coração da forja, Voo da fênix | **Aprovadas** ("curti todas") | `brasas-novas.mp4`, `preview_brasas.py` | a integrar, com spec |
 | 2:16 | Fênix: corpo e asas da B com a crista da A, pontas das penas virando chama | **Aprovada** ("curti") | `fenix-BA.vox`, `fenix-BA.mp4`, `preview_fenix_voo.py` | a integrar |
+| depois das 2:16, no chat de arte do Claude | **Iluminação das prévias no jogo**: noite azul-arroxeada, chão frio, todo fogo e magia emitindo luz quente | **Pedido de integração** ("deixar a iluminação igual à dos previews [...] adorei ela!!!!") | `voo-da-fenix.mp4`, `fenix-magia/ILUMINACAO.md` | em andamento; o dia fica como está |
+| depois das 2:16, no chat de arte do Claude | Prévias | Regra dele: a prévia só vale se o jogo reproduz igual. Sem raios de luz em leque nem distorção de calor. | `Modelos-Astra/DECISOES.md` | vale |
 | 1:29 | Classe secreta que junta Mago de Fogo e Druida, e outras combinações | Ideia dele, **para depois** | texto da conversa | não começar |
 
 **Progressão aprovada** (1:59), nos cinco níveis de ofício do jogo (Aprendiz, Praticante, Experiente, Especialista, Mestre):
