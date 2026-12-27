@@ -189,7 +189,7 @@ namespace Hearth.Client
                     int3 c = cells[i].Cell;
                     if (math.distance((float3)c, eye) > DrawReach || ViewSlice.HidesThingAt(c.y)) continue;
                     var foot = new Vector3(c.x + 0.5f, c.y, c.z + 0.5f);
-                    if (particle == "fogo") FireLights.Patch(4, foot + Vector3.up * 0.9f, FireLights.Blaze, 0.9f, 5.5f, magic: true);
+                    if (particle == "fogo") FireLights.Patch(4, foot + Vector3.up * 0.9f, FireLights.Blaze, 1f, 6f, magic: true);
                     if (particle == "fogo" && flames < Flames) { CubeFx.Fire(foot, 0.7f, t, c.x * 31 + c.z * 7, 10, 4); flames++; }
                     else if (particle == "fogo") CubeFx.Add(foot + Vector3.up * 0.06f, 0.3f, CubeFx.EmberSteps[(c.x + c.z) & 3], true);
                     else Burst(particle, foot, t, c.x * 31 + c.z * 7, 0.8f, 0.4f);

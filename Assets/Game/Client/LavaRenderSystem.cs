@@ -101,7 +101,7 @@ namespace Hearth.Client
             {
                 int3 p = pair.Key;
                 CubeFx.Fire(new Vector3(p.x + 0.5f, p.y + 0.2f, p.z + 0.5f), 0.7f, t, p.x * 31 + p.z * 17 + p.y);
-                FireLights.Patch(1, new Vector3(p.x + 0.5f, p.y + 1.3f, p.z + 0.5f), FireLights.Blaze, 0.9f, 5.5f);
+                FireLights.Patch(1, new Vector3(p.x + 0.5f, p.y + 1.3f, p.z + 0.5f), FireLights.Blaze, 1f, 6f);
             }
             if (!_burningParts.IsEmpty)
             {

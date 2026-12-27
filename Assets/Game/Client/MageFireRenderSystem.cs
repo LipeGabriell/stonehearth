@@ -42,7 +42,7 @@ namespace Hearth.Client
                     // No último segundo e meio ele baixa.
                     float left = Mathf.Clamp01((float)(c.Until - clock.Seconds) / 1.5f);
                     CubeFx.Fire(foot, 1.5f * Mathf.Max(0.3f, left), t, c.Cell.x * 31 + c.Cell.z * 7, 16, 5);
-                    FireLights.Patch(5, foot + Vector3.up * 1.4f, FireLights.Blaze, 0.8f * left, 6f, magic: true);
+                    FireLights.Patch(5, foot + Vector3.up * 1.4f, FireLights.Blaze, 1f * left, 6.5f, magic: true);
                 }
             }
             if (!_candles.IsEmpty)
