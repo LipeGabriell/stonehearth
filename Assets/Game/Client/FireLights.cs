@@ -328,9 +328,11 @@ namespace Hearth.Client
                     if (count == BoxesPerLight && s_boxFar[first + count - 1] <= far) continue;
                     // Do mundo para a caixa unitária.
                     Matrix4x4 inv = (m * Matrix4x4.TRS(box.center, Quaternion.identity, Vector3.Max(size, new Vector3(0.02f, 0.02f, 0.02f)))).inverse;
-                    // A chama dentro do modelo (o lampião, a forja, a lenha): ele não faz sombra nela.
+                    // A chama dentro do modelo, ou logo em cima dele (o lampião, a forja, as pedras da fogueira): é o
+                    // dono dela e não lhe faz sombra; o ponto da luz fica um bloco acima da lenha.
                     Vector3 inside = inv.MultiplyPoint3x4(l.At);
-                    if (Mathf.Abs(inside.x) < 0.62f && Mathf.Abs(inside.y) < 0.62f && Mathf.Abs(inside.z) < 0.62f) continue;
+                    float over = l.At.y - centre.y - size.y * 0.5f;
+                    if (Mathf.Abs(inside.x) < 0.62f && Mathf.Abs(inside.z) < 0.62f && inside.y > -0.62f && over < 1.6f) continue;
                     int at = first + Mathf.Min(count, BoxesPerLight - 1);
                     while (at > first && s_boxFar[at - 1] > far)
                     {

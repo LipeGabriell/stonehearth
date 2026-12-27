@@ -17,11 +17,11 @@ Pedido do Felipe em 27/12: "deixar a iluminação igual à dos previews [...] ad
 
 - **A conta é a da prévia.** Ela soma as luzes em sRGB, sem correção de gama. O jogo é linear, então o shader faz a soma no espaço da tela e devolve a cor já descontando a curva Neutral do fim do quadro (`HearthFromDisplay`). Por isso os números da receita entram como estão.
 - **Quanto é noite** (`DayNight.NightAt`): 0 até as 19:30, 1 das 21:30 às 5:00, 0 de novo às 7:00. Fora desse intervalo e longe do fogo o shader devolve exatamente a cor de antes.
-- **Sol e lua** são a mesma luz direcional. Ela se apaga antes da troca (20:24 e 5:42) e acende depois, para a sombra não pular de lado.
+- **Sol e lua** são a mesma luz direcional. Ela se apaga antes da troca (20:24 e 5:42) e acende depois, para a sombra não pular de lado. De noite a sombra dela usa uma cascata só: com quatro, as copas e os barrancos altos saíam nas cascatas de perto com faixas a mais e pedaços a menos, cortados em arco. O mesmo defeito aparece de dia, fraco, e não foi mexido.
 - **Cores frias**: `NightPalette` calcula, da paleta do dia, uma segunda paleta (grama `3d5446`, estrada `5a4a4b`, terra `40343d`, copas com a tinta 0,80 0,93 0,98). Só o shader da noite a lê; a do dia não foi tocada. Estação e seca passam para ela.
 - **O fogo**: queda `(1 - d²/r²)²`, nada além do raio, 26/255 somados à cor da superfície, em quadradinhos de um voxel.
 - **Sombra do fogo**: não usa os mapas de sombra do URP. O raio anda pelos blocos em volta da câmera (um bit por bloco, textura de 128 KB, relida só onde o mundo mudou) e testa a caixa dos até 14 modelos mais perto de cada luz.
-- **Brilho**: um Volume com peso igual a quanto é noite (limiar 0,59, que é 150/255). A interface é desenhada depois e não entra nele.
+- **Brilho**: um Volume com peso igual a quanto é noite (limiar 0,59, que é 150/255). No preset Baixo a noite não tem brilho. A interface é desenhada depois e não entra nele.
 
 ## Acender um fogo novo
 
@@ -40,4 +40,4 @@ Tetos: 24 luzes acesas (12 no preset Baixo), 4 de magia, 4 com sombra. Sombras e
 
 ## Conferir
 
-`Tools/cenas/iluminacao-noite.cena` e `Tools/cenas/iluminacao-lugares.cena` têm as câmeras da prova visual. `medir` grava o custo em `medidas.txt`.
+`Tools/cenas/iluminacao-noite.cena` e `Tools/cenas/iluminacao-lugares.cena` têm as câmeras da prova visual. `medir` grava o custo em `medidas.txt`. As cenas são capturadas num alvo HDR, como a tela do jogo; num alvo de 8 bits o URP corta os claros antes da curva do fim, e o fogo sai mais apagado do que é (as capturas de `GameDemoCapture` ainda são assim).
