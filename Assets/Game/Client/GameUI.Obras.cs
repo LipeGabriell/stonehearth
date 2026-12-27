@@ -22,11 +22,11 @@ namespace Hearth.Client
         string _recolhido;
 
         /// <summary>A altura do corpo de um painel sobre a barra (menos a faixa, o pé e as bordas).</summary>
-        float ObraHeight(float foot)
+        float ObraHeight(float foot, float most = 420f)
         {
             float h = _hud.layout.height;
             if (float.IsNaN(h) || h <= 0f) h = 900f;
-            return Mathf.Clamp(h - TopoLivre - BaseLivre - 12f - 59f - 36f - foot, 260f, 420f);
+            return Mathf.Clamp(h - TopoLivre - BaseLivre - 12f - 59f - 36f - foot, 260f, most);
         }
 
         /// <summary>Recolhe o painel quando o ponteiro sai dele para o mundo com uma ferramenta na mão.</summary>
@@ -192,7 +192,7 @@ namespace Hearth.Client
             var cols = Cozy.Row(0);
             cols.style.marginBottom = 0;
             cols.style.alignItems = Align.Stretch;
-            cols.style.height = ObraHeight(58f);
+            cols.style.height = ObraHeight(58f, 462f);
             VisualElement groups = Cozy.Trilho(222f), list = Cozy.Trilho(194f);
             for (int g = 0; g < BuildGroups.Length; g++)
             {
@@ -322,7 +322,7 @@ namespace Hearth.Client
             {
                 RoofStyle[] styles = { RoofStyle.Gable, RoofStyle.Hip, RoofStyle.Flat, RoofStyle.None };
                 body.Add(PaperTitle("Telhado"));
-                body.Add(PaperChoices("telhado", new[] { "Duas águas", "Quatro águas", "Plano", "Sem teto" }, System.Array.IndexOf(styles, tools.HouseRoof), i => tools.HouseRoof = styles[i]));
+                body.Add(PaperChoices("telhado", new[] { "Duas águas", "Quatro águas", "Plano", "Sem teto" }, System.Array.IndexOf(styles, tools.HouseRoof), i => tools.HouseRoof = styles[i], 38f));
             }
             void Walls() => Materials(body, PlaceCatalog.Walls, tools.HouseWall, stock, b => tools.HouseWall = b);
             void Floors() => Materials(body, PlaceCatalog.Floors, tools.FloorMaterial, stock, b => tools.FloorMaterial = b);
@@ -496,7 +496,7 @@ namespace Hearth.Client
                 VisualElement cell = Cozy.Peca(art, cut > 0 ? name.Substring(0, cut) : name, on, !remove && have == 0, () => { pick(block); OpenSubmenu("construir"); });
                 cell.name = "material-" + block;
                 cell.style.width = Length.Percent(19.2f);
-                cell.style.height = 88;
+                cell.style.height = 84;
                 cell.style.marginRight = i % 5 == 4 ? 0 : Length.Percent(1f);
                 cell.style.marginBottom = 6;
                 grid.Add(cell);

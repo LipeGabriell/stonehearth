@@ -83,7 +83,7 @@ namespace Hearth.Client
             void Put(string key, string icon, string label, Tool tool, string tip, GameAction? shortcut = null, bool last = false)
             {
                 string keys = shortcut.HasValue ? KeyBindings.Label(shortcut.Value) : "";
-                VisualElement b = Cozy.BotaoTecido(icon, label, now == tool, () => { PickTool(tool); OpenSubmenu("colher"); }, tip + (keys.Length > 0 ? $" Atalho: {keys}." : ""), last);
+                VisualElement b = Cozy.BotaoTecido(icon, label, now == tool, () => { PickTool(tool); OpenSubmenu("colher"); }, tip + (keys.Length > 0 ? $" Atalho: {keys}." : ""), last, 42f, 15f);
                 b.name = "colher-" + key;
                 tiles.Add(b);
             }
@@ -280,7 +280,7 @@ namespace Hearth.Client
             words.Add(Cozy.Txt($"De {HerdRules.SmallestSide(kind)} a {Pens.LongestSide} blocos por lado, {HerdRules.CellsPerHead(kind)} blocos por animal", 15f, Cozy.CremeSuave, wrap: true));
             words.Add(Cozy.Txt(hens ? "Ovos" : cattle ? "Leite, e o boi puxa o arado e a carroça" : "Lã", 15f, Cozy.Ganho, wrap: true));
             bool couple = Pens.StartsWithCouple(Em, kind);
-            Label start = Cozy.Txt(couple ? "Começa com um casal, dado por um vizinho" : cattle && !AnyPenOf(kind) ? "Começa vazio: o primeiro casal vem de uma vila de pastores conhecida" : "Começa vazio: traga os animais de outro cercado", 15f, couple ? Cozy.CremeSuave : Cozy.Falta, wrap: true);
+            Label start = Cozy.Txt(couple ? "Começa com um casal, dado por um vizinho" : cattle && !AnyPenOf(kind) ? "Começa vazio: conheça antes uma vila de pastores, que dá o primeiro casal" : "Começa vazio: traga os animais de outro cercado", 15f, couple ? Cozy.CremeSuave : Cozy.Falta, wrap: true);
             start.name = "pasto-comeco";
             words.Add(start);
             row.Add(words);

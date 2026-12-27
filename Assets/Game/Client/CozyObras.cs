@@ -128,6 +128,7 @@ namespace Hearth.Client
             e.Add(arte);
             Label l = Txt(nome, tamanhoNome, apagada ? CremeSuave : Hex(0xFFEDCC), wrap: true);
             l.style.unityTextAlign = TextAnchor.MiddleCenter;
+            l.style.alignSelf = Align.Stretch; // a largura da célula inteira: noutra escala o arredondamento não quebra a linha
             l.style.marginTop = 3;
             l.pickingMode = PickingMode.Ignore;
             e.Add(l);
@@ -140,7 +141,7 @@ namespace Hearth.Client
         }
 
         /// <summary>Um botão de um menu de tecido de uma linha (.tiles button): o ícone e o nome; o escolhido em mel claro.</summary>
-        public static VisualElement BotaoTecido(string icone, string nome, bool escolhido, System.Action escolher, string dica = null, bool ultimo = false)
+        public static VisualElement BotaoTecido(string icone, string nome, bool escolhido, System.Action escolher, string dica = null, bool ultimo = false, float lado = 48f, float letra = 16f)
         {
             var b = Row(0);
             b.style.marginBottom = 0;
@@ -154,10 +155,10 @@ namespace Hearth.Client
             b.style.backgroundColor = fundo;
             if (escolhido) BrilhoInterno(b, Hex(0xFFE8A6), 3f);
             else { b.style.borderBottomWidth = 3; b.style.borderBottomColor = new Color(0.14f, 0.09f, 0.035f, 0.33f); }
-            VisualElement i = Icone(icone, 48f);
+            VisualElement i = Icone(icone, lado);
             i.style.marginRight = 6;
             b.Add(i);
-            Label l = Txt(nome, 16f, escolhido ? Hex(0x482A19) : Hex(0xFFF0C9));
+            Label l = Txt(nome, letra, escolhido ? Hex(0x482A19) : Hex(0xFFF0C9));
             l.pickingMode = PickingMode.Ignore;
             b.Add(l);
             b.tooltip = dica;

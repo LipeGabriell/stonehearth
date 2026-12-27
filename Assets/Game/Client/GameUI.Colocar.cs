@@ -92,7 +92,10 @@ namespace Hearth.Client
             var cols = Cozy.Row(0);
             cols.style.marginBottom = 0;
             cols.style.alignItems = Align.Stretch;
-            cols.style.height = ObraHeight(inHand.HasValue ? 110f : 44f);
+            // O pé cresce com as escolhas da peça na mão (o modelo, a madeira): a grade cede o lugar.
+            float below = !inHand.HasValue ? _placeCat == PlaceCatalog.Engineering ? 54f : 12f
+                : 112f + (PartStyles.HasTiers(inHand.Value) ? 42f : 0f) + (PlaceCatalog.AncientChoice(inHand.Value) ? tools.AncientWood ? 76f : 52f : 0f);
+            cols.style.height = ObraHeight(below);
             VisualElement rail = Cozy.Trilho(222f);
             for (int c = 0; c < PlaceCats.Length; c++)
             {

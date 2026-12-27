@@ -248,6 +248,7 @@ namespace Hearth.Voxels.Tests
             Entity victim = people[0];
             var who = _em.GetComponentData<Villager>(victim);
             who.Stats.Spirit = 6;
+            who.Profession = Profession.Guard; // só quem luta encara a ameaça (Defense.FacesThreat)
             _em.SetComponentData(victim, who);
             Entity colony = Colony.Ensure(_em);
             Colony.SetClock(_em, new ColonyClock { TimeScale = 2f });
