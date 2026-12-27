@@ -814,12 +814,14 @@ namespace Hearth.Village
             double now = time.Seconds;
             Entity front = OrcCamps.FrontEntity(em);
             if (front == Entity.Null) FoundCamp(banner, now);
-            else if (em.GetComponentData<OrcCamp>(front).Cleared) Refound(front, banner, now);
+            bool cleared = front != Entity.Null && em.GetComponentData<OrcCamp>(front).Cleared;
+            if (cleared) Refound(front, banner, now);
             _second = now >= _nextLook || now < _nextLook - 2.0;
             if (_second) _nextLook = now + 1.0;
             _ledger = false;
             foreach (Entity camp in OrcCamps.All(em))
             {
+                if (cleared && camp == front) continue; // instalado agora: vive a partir do quadro seguinte
                 if (em.GetComponentData<OrcCamp>(camp).Far && !FarCampLife(camp, rules, now)) continue; // em números, por hora
                 MaintainCampAndPatrols(camp, banner);
                 CampLife(camp, banner, rules, dt, now);
