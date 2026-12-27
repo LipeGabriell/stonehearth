@@ -596,6 +596,12 @@ namespace Hearth.Client
             // left whenever the hands are free, a quiver on the back while standing.
             if (working && gear.MainHand != null)
                 DrawPart(gear.MainHand, gear.TwoHanded ? leftHand : rightHand, palette);
+            if (working && gear.MainHand == FireStaff && VoxArt.Mesh(FireStaff) != null)
+            {
+                // A brasa na ponta do cajado do Mago.
+                Bounds staff = VoxArt.Mesh(FireStaff).bounds;
+                FireLights.Magic((int)seed * 31 + 23, rightHand.MultiplyPoint3x4(new Vector3(staff.center.x, staff.max.y + 0.1f, staff.center.z)), FireLights.Ember, 1f, 4.6f);
+            }
             bool free = (use == Use.None || use == Use.Chat) && !holding;
             if (free && gear.OffHand != null && !gear.TwoHanded)
                 DrawPart(gear.OffHand, leftHand, palette);

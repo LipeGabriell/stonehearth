@@ -44,6 +44,9 @@ namespace Hearth.Client
             EnsureData();
             s_material = new Material(terrain) { name = "VoxArt (runtime)", hideFlags = HideFlags.DontSave, enableInstancing = true };
             s_material.SetTexture(BaseMap, s_baseTexture);
+            s_material.SetTexture(Hearth.Voxels.NightPalette.MapId, null); // the terrain's night colours are its own
+            s_plants = new MaterialPropertyBlock();
+            s_nightPlants = NightTexture(s_base);
             s_material.SetColor("_BaseColor", Color.white);
             s_ghost = Hearth.Voxels.SubchunkRenderSystem.CreateTransparent(s_material, new Color(0.85f, 0.95f, 1f, 0.45f), "VoxArt ghost (runtime)");
             s_ghostBad = Hearth.Voxels.SubchunkRenderSystem.CreateTransparent(s_material, new Color(1f, 0.45f, 0.4f, 0.5f), "VoxArt ghost, does not fit (runtime)");
@@ -168,6 +171,8 @@ namespace Hearth.Client
 
         sealed class Batch
         {
+            /// <summary>A caixa do modelo (para a sombra que ele faz na luz do fogo).</summary>
+            public Bounds Box;
             public readonly List<Matrix4x4> Matrices = new List<Matrix4x4>();
             public readonly List<float> Slots = new List<float>();
         }
@@ -231,7 +236,7 @@ namespace Hearth.Client
                 s_collecting = frame;
             }
             var key = new BatchKey { Mesh = mesh, Shadows = shadows, Atlas = slot >= 0 };
-            if (!s_batches.TryGetValue(key, out Batch batch)) s_batches[key] = batch = new Batch();
+            if (!s_batches.TryGetValue(key, out Batch batch)) s_batches[key] = batch = new Batch { Box = mesh.bounds };
             batch.Matrices.Add(matrix);
             if (slot >= 0) batch.Slots.Add(slot);
             Hearth.Voxels.DrawCounts.Parts++;
@@ -248,6 +253,12 @@ namespace Hearth.Client
         {
             if (s_material == null) return;
             if (s_atlasDirty && s_atlas != null) { s_atlas.Apply(false, false); s_atlasDirty = false; }
+            if (FireLights.WantsBoxes)
+            {
+                foreach (KeyValuePair<BatchKey, Batch> pair in s_batches)
+                    if (pair.Key.Shadows && pair.Value.Matrices.Count > 0) FireLights.Boxes(pair.Value.Box, pair.Value.Matrices);
+                FireLights.SendBoxes();
+            }
             foreach (KeyValuePair<BatchKey, Batch> pair in s_batches)
             {
                 Batch b = pair.Value;
@@ -279,7 +290,17 @@ namespace Hearth.Client
         public static void Draw(string path, Matrix4x4 matrix, Texture2D palette = null, bool shadows = true) =>
             Draw(Mesh(path), matrix, palette, shadows);
 
-        static Texture2D s_dryTexture;
+        static Texture2D s_dryTexture, s_nightPlants;
+        static MaterialPropertyBlock s_plants;
+
+        /// <summary>As cores da vegetação à noite (NightPalette): só o que DrawInstanced desenha as usa.</summary>
+        static Texture2D NightTexture(Color32[] day)
+        {
+            var colors = (Color32[])day.Clone();
+            foreach (var pair in s_index) colors[pair.Value] = Hearth.Voxels.NightPalette.Plant(pair.Key, colors[pair.Value]);
+            return MakeTexture(colors, "Vox palette, plants at night");
+        }
+
         static float s_dryness;
 
         /// <summary>
@@ -292,7 +313,12 @@ namespace Hearth.Client
             dry = Mathf.Clamp01(dry);
             if (dry == s_dryness || (Mathf.Abs(dry - s_dryness) < 0.03f && dry > 0f && dry < 1f)) return;
             s_dryness = dry;
-            if (dry <= 0f || !EnsureData()) return;
+            if (!EnsureData()) return;
+            if (dry <= 0f)
+            {
+                if (s_nightPlants != null) { Object.Destroy(s_nightPlants); s_nightPlants = NightTexture(s_base); }
+                return;
+            }
             var colors = (Color32[])s_base.Clone();
             var straw = new Color(0.80f, 0.66f, 0.36f);
             foreach (var pair in s_index)
@@ -302,6 +328,13 @@ namespace Hearth.Client
                 float amount = pair.Key.StartsWith("PINE") ? 0.3f : pair.Key.StartsWith("LEAF") ? 0.8f : 0.62f;
                 float light = Mathf.Max(c.r, c.g, c.b) / 0.8f * 1.08f;
                 colors[pair.Value] = Color.Lerp(c, new Color(straw.r * light, straw.g * light, straw.b * light, 1f), amount * dry);
+            }
+            if (s_nightPlants != null)
+            {
+                Texture2D night = NightTexture(colors);
+                s_nightPlants.SetPixels32(night.GetPixels32());
+                s_nightPlants.Apply(false, false);
+                Object.Destroy(night);
             }
             Texture2D made = MakeTexture(colors, "Vox palette, dry plants");
             if (s_dryTexture == null) { s_dryTexture = made; return; }
@@ -316,8 +349,9 @@ namespace Hearth.Client
             if (mesh == null || s_material == null || matrices.Count == 0) return;
             if (ClipProbe.Recording && s_paths.TryGetValue(mesh, out string path))
                 foreach (Matrix4x4 m in matrices) ClipProbe.Note(path, m);
-            s_props.SetTexture(BaseMap, s_dryness > 0f && s_dryTexture != null ? s_dryTexture : s_baseTexture);
-            var rp = new RenderParams(s_material) { matProps = s_props, shadowCastingMode = ShadowCastingMode.On, receiveShadows = true };
+            s_plants.SetTexture(BaseMap, s_dryness > 0f && s_dryTexture != null ? s_dryTexture : s_baseTexture);
+            if (s_nightPlants != null) s_plants.SetTexture(Hearth.Voxels.NightPalette.MapId, s_nightPlants);
+            var rp = new RenderParams(s_material) { matProps = s_plants, shadowCastingMode = ShadowCastingMode.On, receiveShadows = true };
             for (int start = 0; start < matrices.Count; start += 1023)
             {
                 Graphics.RenderMeshInstanced(rp, mesh, 0, matrices, Mathf.Min(1023, matrices.Count - start), start);

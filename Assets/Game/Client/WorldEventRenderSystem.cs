@@ -72,6 +72,7 @@ namespace Hearth.Client
             {
                 CubeFx.Plume(crater, t, 911, site.CraterRadius * 1.3f, 150f, 130, 11f, place);
                 CubeFx.Fountain(crater, t, 921, 46f, 20f, 90, 2.4f, place);
+                if (k >= 1f) FireLights.Add(921, crater + Vector3.up * 5f, FireLights.Seal, 2.4f * FireLights.Flicker(921, t), site.CraterRadius + 14f);
             }
             else CubeFx.Plume(crater, t, 911, site.CraterRadius * 0.8f, 95f, 60, 7f, place);
             if (!open || k < 0.5f || !em.HasBuffer<EruptionVent>(colony)) return;
@@ -82,6 +83,7 @@ namespace Hearth.Client
                 var mouth = new Vector3(c.x + 0.5f, c.y + 0.2f, c.z + 0.5f);
                 int seed = 940 + i * 31;
                 CubeFx.Fountain(mouth, t, seed, 17f, 7f, 46, 1.1f, place);
+                if (k >= 1f) FireLights.Add(seed, mouth + Vector3.up * 2.5f, FireLights.Seal, 2.2f * FireLights.Flicker(seed, t), 13f);
                 CubeFx.Plume(mouth + Vector3.up * 3f, t, seed + 5, 4f, 42f, 26, 3.6f, place);
                 // As brasas em volta da boca, num quadrado de blocos.
                 for (int e = 0; e < 24; e++)

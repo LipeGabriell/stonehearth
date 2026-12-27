@@ -56,13 +56,18 @@ namespace Hearth.Client
                     int3 c = trail[i].Cell;
                     if (math.distance((float3)c, eye) > DrawReach) continue;
                     var foot = new Vector3(c.x + 0.5f, c.y, c.z + 0.5f);
+                    FireLights.Patch(2, foot + Vector3.up * 0.9f, FireLights.Blaze, 1.1f, 6f);
                     if (flames < TrailFlames && (c.x + c.z) % 2 == 0) { CubeFx.Fire(foot, 0.6f, t, c.x * 31 + c.z * 7, 10, 4); flames++; }
                     else CubeFx.Add(foot + Vector3.up * 0.06f, 0.5f, CubeFx.EmberSteps[(c.x + c.z) & 3], true);
                 }
             }
             if (!d.Alive) return;
             bool near = math.distance(d.Position, eye) <= DrawReach || cam == null;
-            if (d.Fury && near) ScaleFire(d, t);
+            if (d.Fury && near)
+            {
+                ScaleFire(d, t);
+                FireLights.Add(FuryId, VolcanoRenderSystem.DragonPoint(d.Position, d.Heading, new Vector3(0f, 44f, 0f)), FireLights.Blaze, 1.7f * FireLights.Flicker(FuryId, t), 11f);
+            }
 
             DragonFuryState f = em.HasComponent<DragonFuryState>(colony) ? em.GetComponentData<DragonFuryState>(colony) : default;
             if (f.Special == DragonSpecial.None || math.distance(f.At, eye) > DrawReach) return;
@@ -86,6 +91,7 @@ namespace Hearth.Client
                         {
                             Ring(m.Centre, m.Radius, mark, 16, m.Centre.y);
                             CubeFx.Add((Vector3)(m.Centre + new float3(0f, 0.08f, 0f)), 0.5f + 0.6f * p, mark, true);
+                            FireLights.Patch(3, (Vector3)m.Centre + Vector3.up * 0.9f, FireLights.Seal, 0.5f + 1.1f * p, 6f);
                         }
                     CubeFx.Sparks(head, t, 57, 10);
                     break;
@@ -93,6 +99,7 @@ namespace Hearth.Client
                     if (f.Air) Strip(f.At, f.Dir, f.Length, f.Radius * 2f, mark);
                     else Cone(f.At, f.Dir, f.Length, mark);
                     CubeFx.Sparks(head, t, 23, 12); // "inspirando"
+                    FireLights.Add(BreathId, head, FireLights.Phoenix, 1.2f + 1.6f * p, 11.8f);
                     break;
                 case DragonSpecial.WingBeat:
                     for (int k = 0; k < 6; k++)
@@ -105,6 +112,9 @@ namespace Hearth.Client
                     break;
             }
         }
+
+        /// <summary>Os ids das luzes do Rubro (FireLights): as frestas em chamas e o sopro que vem.</summary>
+        const int FuryId = 0x52554201, BreathId = 0x52554202;
 
         /// <summary>O chão sob o dragão (no ar, 8 abaixo dele).</summary>
         static float Ground(float3 at, in DragonData d) => d.InAir ? d.Target.y : at.y;

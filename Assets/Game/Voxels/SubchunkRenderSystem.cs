@@ -44,6 +44,8 @@ namespace Hearth.Voxels
         Material _material;
         Material _waterMaterial;
         Texture2D _palette;
+        /// <summary>A mesma paleta com as cores da noite (NightPalette): só o shader da noite a lê.</summary>
+        Texture2D _nightPalette;
         Hearth.Village.MapPaintSystem _paint;
 
         /// <summary>For tests and profiling: subchunk water meshes built in the last update.</summary>
@@ -94,6 +96,7 @@ namespace Hearth.Voxels
             DestroyObject(_material);
             DestroyObject(_waterMaterial);
             DestroyObject(_palette);
+            DestroyObject(_nightPalette);
             if (_layout.IsCreated)
                 _layout.Dispose();
         }
@@ -135,12 +138,17 @@ namespace Hearth.Voxels
             foreach (ushort grass in new[] { BlockIds.Grass, BlockIds.GrassDark, BlockIds.ColdGrass })
             {
                 ref BlockDefinition def = ref blocks.Blocks[grass];
-                _palette.SetPixel(BlockCatalog.PaletteIndex(grass, BlockFace.Top) % BlockCatalog.PaletteWidth,
-                    BlockCatalog.PaletteIndex(grass, BlockFace.Top) / BlockCatalog.PaletteWidth, Color32.Lerp(Color32.Lerp(def.Top, towards, amount), DryGrass, dry));
-                _palette.SetPixel(BlockCatalog.PaletteIndex(grass, BlockFace.Side) % BlockCatalog.PaletteWidth,
-                    BlockCatalog.PaletteIndex(grass, BlockFace.Side) / BlockCatalog.PaletteWidth, Color32.Lerp(Color32.Lerp(def.Side, towards, amount * 0.8f), DryGrass, dry * 0.85f));
+                Paint(BlockFace.Top, Color32.Lerp(Color32.Lerp(def.Top, towards, amount), DryGrass, dry));
+                Paint(BlockFace.Side, Color32.Lerp(Color32.Lerp(def.Side, towards, amount * 0.8f), DryGrass, dry * 0.85f));
+                void Paint(BlockFace face, Color32 day)
+                {
+                    int i = BlockCatalog.PaletteIndex(grass, face), x = i % BlockCatalog.PaletteWidth, y = i / BlockCatalog.PaletteWidth;
+                    _palette.SetPixel(x, y, day);
+                    _nightPalette.SetPixel(x, y, NightPalette.Block(grass, day));
+                }
             }
             _palette.Apply(false, false);
+            _nightPalette.Apply(false, false);
         }
 
         void EnsureMaterial(BlockRegistry registry)
@@ -154,6 +162,8 @@ namespace Hearth.Voxels
             _palette = BlockCatalog.CreatePaletteTexture(ref registry.Value.Value);
             _material = new Material(template) { name = "VoxelTerrain (runtime)", hideFlags = HideFlags.DontSave };
             _material.SetTexture("_BaseMap", _palette);
+            _nightPalette = BlockCatalog.CreateNightPaletteTexture(_palette);
+            _material.SetTexture(NightPalette.MapId, _nightPalette);
 
             // Same palette, as a transparent surface, with the water's own shader (ripples, the sky
             // in it, glints) when its material is there.

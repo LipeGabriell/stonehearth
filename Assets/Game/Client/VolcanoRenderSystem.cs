@@ -175,7 +175,10 @@ namespace Hearth.Client
                 VoxArt.Draw(prefix + "wing_l", root * Matrix4x4.TRS(new Vector3(-WingRoot.x, WingRoot.y, WingRoot.z) * V, Quaternion.Euler(0f, 0f, flap), Vector3.one));
             }
             else VoxArt.Draw(prefix + "ground", root);
-            if (fire) CubeFx.Fire(root.MultiplyPoint3x4(Mouth * V), 1.2f, t, seed, 18, 6);
+            if (!fire) return;
+            Vector3 mouth = root.MultiplyPoint3x4(Mouth * V);
+            CubeFx.Fire(mouth, 1.2f, t, seed, 18, 6);
+            FireLights.Add(seed, mouth + Vector3.up * 0.6f, FireLights.Ember, 2f * FireLights.Flicker(seed, t), 11f);
         }
 
         static void Treasure(int3 nest, float t)
@@ -239,6 +242,8 @@ namespace Hearth.Client
                     }
                     for (int k = 0; k < ElementalFlames.Length; k++)
                         CubeFx.Fire(root.MultiplyPoint3x4(ElementalFlames[k] * V), k == 0 ? 0.9f : 0.6f, t, 31 + k * 17, 12, 4);
+                    int id = (int)math.hash(math.asuint(c.Home));
+                    FireLights.Add(id, feet + Vector3.up * 4.4f, FireLights.Blaze, 1.4f * FireLights.Flicker(id, t), 7f);
                     break;
                 }
             }
