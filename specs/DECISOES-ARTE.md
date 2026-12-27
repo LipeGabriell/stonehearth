@@ -42,6 +42,11 @@ Fonte: a mesma conversa, lida até 2h16, e `Captures/Arte/Modelos-Astra/DECISOES
 | 2:16 | Fênix: corpo e asas da B com a crista da A, pontas das penas virando chama | **Aprovada** ("curti") | `fenix-BA.vox`, `fenix-BA.mp4`, `preview_fenix_voo.py` | a integrar |
 | depois das 2:16, no chat de arte do Claude | **Iluminação das prévias no jogo**: noite azul-arroxeada, chão frio, todo fogo e magia emitindo luz quente | **Pedido de integração** ("deixar a iluminação igual à dos previews [...] adorei ela!!!!") | `voo-da-fenix.mp4`, `fenix-magia/ILUMINACAO.md` | em andamento; o dia fica como está |
 | depois das 2:16, no chat de arte do Claude | Prévias | Regra dele: a prévia só vale se o jogo reproduz igual. Sem raios de luz em leque nem distorção de calor. | `Modelos-Astra/DECISOES.md` | vale |
+| 10:17 | Voo da Fênix completo | **Aprovado** ("o voo da fenis eu aprovo"), com a cura onde ela se desfaz | `voo-da-fenix.mp4`, `preview_fenix_magia.py` | EXTRA-13, lote 4 |
+| 10:19 | Acalmar fera, o bicho que vai embora | **Aprovado** | `fera-recua.mp4`, `preview_fera_recua.py` | a integrar |
+| 10:19 | Fim das magias, os seis trechos | **Aprovado** ("curti demais"); o modelo do carvalho ainda muda | `fim-das-magias.mp4` | EXTRA-13, lotes 3 a 5 |
+| 10:22 | Balões do combate: Troca A, Cuidado B, Recuar A | **Aprovados**. Aqui e Ferido voltam para nova rodada. | `baloes-combate/`, `preview_baloes_combate.py` | esquadrões |
+| 10:17 | Carvalho desperto | Prefere o B; novas opções em avaliação | `carvalho-desperto-opcoes-2.png` | sem decisão |
 | 1:29 | Classe secreta que junta Mago de Fogo e Druida, e outras combinações | Ideia dele, **para depois** | texto da conversa | não começar |
 
 **Progressão aprovada** (1:59), nos cinco níveis de ofício do jogo (Aprendiz, Praticante, Experiente, Especialista, Mestre):
