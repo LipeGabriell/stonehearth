@@ -205,6 +205,10 @@ namespace Hearth.Village
         {
             Entity v = c.Who("1")[0];
             if (!c.Em.HasComponent<Druid>(v)) Druids.Make(c.Em, v); // o oficio=druida do aldeoes não passa pelo rito
+            // Com o Vigor cheio: sem ele a forma nova se desfaz no passo seguinte.
+            Druid full = c.Em.GetComponentData<Druid>(v);
+            full.Vigor = ForestRules.VigorMax;
+            c.Em.SetComponentData(v, full);
             if (c.Has("forma")) Druids.Become(c.Em, v, c.Pick("forma", c.Str("forma"), Forms));
             return $"{c.Em.GetComponentData<Villager>(v).Name} é o Druida.";
         }

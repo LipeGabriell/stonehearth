@@ -580,6 +580,24 @@ namespace Hearth.Voxels.Tests
             Assert.AreEqual(1, CombatArt.Aid(new VillagerTask { Kind = TaskKind.TreatPatient, Item = Item.FeverTonic }, true));
         }
 
+        /// <summary>Batidas as asas, o jogo põe o dragão no voo sobre o vulcão no mesmo passo; quem decide se ele está à
+        /// vista ainda o procura no chão de onde sai, senão ele some no lugar da decolagem.</summary>
+        [Test]
+        public void Dragon_TakingOff_IsStillSeenWhereItFought()
+        {
+            var here = new float3(20f, 30f, 20f);
+            var far = new float3(700f, 110f, -500f);
+            var d = new DragonData { State = DragonState.Grounded, Position = here, Health = 300f, Fury = true };
+            var f = new DragonFuryState { Special = DragonSpecial.WingBeat, Starts = 100.0, Ends = 102.0, At = here };
+            DragonArt.Draw(d, f, 101.0, 2f);
+            Assert.AreEqual(here, DragonArt.Seen(d, 101.0, 2f), "batendo as asas");
+            d.State = DragonState.Flying;
+            d.Position = far;
+            DragonArt.Draw(d, default, 102.1, 2f);
+            Assert.AreEqual(here, DragonArt.Seen(d, 104.0, 2f), "um segundo de tela depois, ainda sai dali");
+            Assert.AreEqual(far, DragonArt.Seen(d, 110.0, 2f), "e depois está onde o jogo o tem");
+        }
+
         /// <summary>A matilha mordendo o cervo que corre e comendo em volta dele e do coelho, no lugar em que o jogo põe cada um.</summary>
         static void Hunting(System.Func<float, float, float, Vector3> at, float t, int f)
         {

@@ -61,7 +61,7 @@ namespace Hearth.Client
             }
             if (!d.Alive) return;
             float rate = em.HasComponent<ColonyClock>(colony) ? em.GetComponentData<ColonyClock>(colony).EffectiveCalendarRate : 1f;
-            bool near = math.distance(d.Position, eye) <= DrawReach || cam == null;
+            bool near = math.distance(DragonArt.Seen(d, now, rate), eye) <= DrawReach || cam == null;
             if (d.Fury && near) ScaleFire(d, t, now);
 
             DragonFuryState f = em.HasComponent<DragonFuryState>(colony) ? em.GetComponentData<DragonFuryState>(colony) : default;
@@ -161,7 +161,15 @@ namespace Hearth.Client
         static readonly Color Sound = new Color(1.5f, 1.3f, 0.85f);
         static readonly Color DustLight = new Color(0.75f, 0.64f, 0.51f), DustDark = new Color(0.56f, 0.47f, 0.36f), DustPale = new Color(0.92f, 0.74f, 0.47f), DustDeep = new Color(0.45f, 0.36f, 0.29f);
 
-        static float Hash(int k, uint salt) => (math.hash(new uint2((uint)k, salt)) & 0xFFFFFF) / 16777216f;
+        /// <summary>Um sorteio de 0 a 1 para o cubo k. O math.hash sozinho é uma conta linear em k: os cubos saíam
+        /// em fileiras.</summary>
+        static float Hash(int k, uint salt)
+        {
+            uint h = math.hash(new uint2((uint)k, salt));
+            h = (h ^ (h >> 16)) * 0x85EBCA6Bu;
+            h = (h ^ (h >> 13)) * 0xC2B2AE35u;
+            return ((h ^ (h >> 16)) & 0xFFFFFF) / 16777216f;
+        }
 
         /// <summary>A poeira de uma pata da frente que bate no chão.</summary>
         static void Stomp(float3 at, float heading, float side, float s)

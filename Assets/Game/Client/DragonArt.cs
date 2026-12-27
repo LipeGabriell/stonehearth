@@ -70,6 +70,18 @@ namespace Hearth.Client
             return special != DragonSpecial.None && since >= 0f && since < 4f;
         }
 
+        /// <summary>Acabou de bater as asas e sai do chão (3,5 s de tela).</summary>
+        static bool Leaving(Body b, in DragonData d, float since) =>
+            b.Last == DragonSpecial.WingBeat && since >= 0f && since < 3.5f && d.State == DragonState.Flying;
+
+        /// <summary>Onde se vê o Rubro. Na decolagem o jogo já o põe no voo sobre o vulcão, mas ele ainda sai do
+        /// chão em que lutava: é por aqui, e não por d.Position, que se decide se ele está à vista.</summary>
+        public static float3 Seen(in DragonData d, double now, float rate)
+        {
+            Body b = Of(Rubro);
+            return Leaving(b, d, (float)((now - b.Released) / rate)) ? b.At : d.Position;
+        }
+
         // ------------------------------------------------------------------ o ato
 
         /// <summary>O Rubro, com o que ele prepara (`f`). `now`: o relógio do jogo; `rate`: quantos segundos dele
@@ -113,7 +125,7 @@ namespace Hearth.Client
                 act = b.Last == DragonSpecial.Roar ? DragonAct.Roar : DragonAct.Breath;
                 s = since;
             }
-            else if (b.Last == DragonSpecial.WingBeat && since >= 0f && since < 3.5f && d.State == DragonState.Flying)
+            else if (Leaving(b, d, since))
             {
                 // Decola de onde bateu as asas e some para o alto; dali em diante, onde o jogo o tem.
                 act = DragonAct.WingBeat;

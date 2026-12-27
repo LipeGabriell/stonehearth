@@ -53,7 +53,7 @@ Todo comando que muda o mundo deixa nele a marca **mundo de testes**. A marca va
 
 Para deslocar a posição, use `de=norte|sul|leste|oeste|nordeste... dist=40`. Com `livre=sim [lado=9]`, a bancada procura perto um chão aberto e plano, sem árvore. Ela só enxerga o que está carregado, então rode `carregar` antes.
 
-**Aldeões** (`quem=`): `todos`, `adultos`, `lutadores` (guardas, arqueiros, cavaleiros), `sel` (o escolhido na tela), `N` (o N-ésimo pelo Id), um nome ou o começo dele, ou `perto` (o mais perto do aqui). Com `n=`, o comando pega só os primeiros N.
+**Aldeões** (`quem=`): `todos`, `adultos`, `lutadores` (guardas, arqueiros, cavaleiros), `sel` (o escolhido na tela), `N` (o N-ésimo pelo Id; `-1` é o último criado), um nome ou o começo dele, ou `perto` (o mais perto do aqui). Com `n=`, o comando pega só os primeiros N.
 
 **Itens** (`item=`): o nome do enum (`Bread`, `Log`, `IronBar`) ou o nome do jogo sem acento e com hífen (`pao`, `tora`).
 

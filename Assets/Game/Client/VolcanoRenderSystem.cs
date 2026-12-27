@@ -37,8 +37,10 @@ namespace Hearth.Client
             if (EntityManager.HasComponent<DragonData>(colony))
             {
                 DragonData d = EntityManager.GetComponentData<DragonData>(colony);
-                bool seen = d.Alive && (d.InAir ? (cam == null || Vector3.Distance(eye, d.Position) <= DragonRules.SeenFrom) : Near(d.Position, bodies, 40f));
-                if (seen) DragonArt.Draw(d, EntityManager.HasComponent<DragonFuryState>(colony) ? EntityManager.GetComponentData<DragonFuryState>(colony) : default, SystemAPI.GetSingleton<WorldTime>().Seconds, Rate(colony));
+                double now = SystemAPI.GetSingleton<WorldTime>().Seconds;
+                float rate = Rate(colony);
+                bool seen = d.Alive && (d.InAir ? (cam == null || Vector3.Distance(eye, DragonArt.Seen(d, now, rate)) <= DragonRules.SeenFrom) : Near(d.Position, bodies, 40f));
+                if (seen) DragonArt.Draw(d, EntityManager.HasComponent<DragonFuryState>(colony) ? EntityManager.GetComponentData<DragonFuryState>(colony) : default, now, rate);
                 if (d.Set && Near(VillagerBody.Centre(d.Nest), bodies, 40f)) Treasure(d.Nest, t);
             }
             if (!_creatures.IsEmpty)

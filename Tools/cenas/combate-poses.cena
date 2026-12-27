@@ -4,14 +4,14 @@ mundo semente=12345
 vila aldeoes=1 comida=60
 hora h=11
 clima tipo=limpo
-carregar em=vila de=leste dist=30 raio=3
+carregar em=plano-longe raio=3
 esperar carregar
-aldeoes n=3 oficio=guarda nivel=3 em=vila de=leste dist=30 livre=sim lado=13
+aldeoes n=3 oficio=guarda nivel=3 em=plano-longe livre=sim lado=13
 camera olhar=ultimo distancia=15 giro=20 inclinacao=34
 velocidade x=0.5
-pose nome=espada-diagonal quem=2
-pose nome=espada-lateral quem=3
-pose nome=espada-estocada quem=4
+pose nome=espada-diagonal quem=-3
+pose nome=espada-lateral quem=-2
+pose nome=espada-estocada quem=-1
 esperar 0.7s
 pausar
 capturar espada-1.png ui=nao
@@ -20,9 +20,9 @@ esperar 0.5s
 pausar
 capturar espada-2.png ui=nao
 velocidade x=0.5
-pose nome=escudo-frente quem=2
-pose nome=escudo-alto quem=3
-pose nome=escudo-empurrao quem=4
+pose nome=escudo-frente quem=-3
+pose nome=escudo-alto quem=-2
+pose nome=escudo-empurrao quem=-1
 esperar 0.7s
 pausar
 capturar escudo-1.png ui=nao
@@ -31,9 +31,9 @@ esperar 0.5s
 pausar
 capturar escudo-2.png ui=nao
 velocidade x=0.5
-pose nome=esquiva-passo quem=2
-pose nome=esquiva-salto quem=3
-pose nome=esquiva-baixa quem=4
+pose nome=esquiva-passo quem=-3
+pose nome=esquiva-salto quem=-2
+pose nome=esquiva-baixa quem=-1
 esperar 0.7s
 pausar
 capturar esquiva-1.png ui=nao
@@ -42,9 +42,9 @@ esperar 0.5s
 pausar
 capturar esquiva-2.png ui=nao
 velocidade x=0.5
-pose nome=forte-cima quem=2
-pose nome=forte-varredura quem=3
-pose nome=forte-ascendente quem=4
+pose nome=forte-cima quem=-3
+pose nome=forte-varredura quem=-2
+pose nome=forte-ascendente quem=-1
 esperar 0.7s
 pausar
 capturar forte-1.png ui=nao
@@ -53,9 +53,9 @@ esperar 0.5s
 pausar
 capturar forte-2.png ui=nao
 velocidade x=0.5
-pose nome=arco-direto quem=2
-pose nome=arco-alto quem=3
-pose nome=arco-inclinado quem=4
+pose nome=arco-direto quem=-3
+pose nome=arco-alto quem=-2
+pose nome=arco-inclinado quem=-1
 esperar 0.7s
 pausar
 capturar arco-1.png ui=nao
@@ -64,9 +64,9 @@ esperar 0.5s
 pausar
 capturar arco-2.png ui=nao
 velocidade x=0.5
-pose nome=socorro-atadura quem=2
-pose nome=socorro-pocao quem=3
-pose nome=socorro-ervas quem=4
+pose nome=socorro-atadura quem=-3
+pose nome=socorro-pocao quem=-2
+pose nome=socorro-ervas quem=-1
 esperar 0.7s
 pausar
 capturar socorro-1.png ui=nao
@@ -75,9 +75,9 @@ esperar 0.5s
 pausar
 capturar socorro-2.png ui=nao
 velocidade x=0.5
-pose nome=tambor-alternado quem=2
-pose nome=tambor-duplo quem=3
-pose nome=tambor-rapido quem=4
+pose nome=tambor-alternado quem=-3
+pose nome=tambor-duplo quem=-2
+pose nome=tambor-rapido quem=-1
 esperar 0.7s
 pausar
 capturar tambor-1.png ui=nao
@@ -86,9 +86,9 @@ esperar 0.5s
 pausar
 capturar tambor-2.png ui=nao
 velocidade x=0.5
-pose nome=nenhuma quem=2
-pose nome=nenhuma quem=3
-pose nome=nenhuma quem=4
+pose nome=nenhuma quem=-3
+pose nome=nenhuma quem=-2
+pose nome=nenhuma quem=-1
 velocidade x=1
 aldeoes n=2 oficio=arqueiro nivel=2 em=ultimo de=oeste dist=4
 aldeoes n=1 oficio=curandeiro nivel=2 em=ultimo

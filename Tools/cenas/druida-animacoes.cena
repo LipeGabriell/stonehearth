@@ -5,14 +5,14 @@ mundo semente=12345
 vila aldeoes=1 comida=60
 hora h=11
 clima tipo=limpo
-carregar em=vila de=leste dist=30 raio=3
+carregar em=plano-longe raio=3
 esperar carregar
-aldeoes n=1 em=vila de=leste dist=30 livre=sim lado=11
-druida quem=2
+aldeoes n=1 em=plano-longe livre=sim lado=11
+druida quem=-1
 camera olhar=druida distancia=11 giro=60 inclinacao=24 seguir=sim
 esperar 2s
 velocidade x=0.5
-druida quem=2 forma=urso
+druida quem=-1 forma=urso
 esperar 1.6s
 pausar
 capturar transforma-1.png ui=nao
@@ -33,7 +33,7 @@ esperar 2s
 pausar
 capturar urso.png ui=nao
 velocidade x=0.5
-pose nome=morder quem=2
+pose nome=morder quem=-1
 esperar 1.2s
 pausar
 capturar urso-morde-1.png ui=nao
@@ -46,8 +46,8 @@ esperar 0.8s
 pausar
 capturar urso-morde-3.png ui=nao
 velocidade x=0.5
-pose nome=nenhuma quem=2
-pose nome=patas quem=2
+pose nome=nenhuma quem=-1
+pose nome=patas quem=-1
 esperar 1.2s
 pausar
 capturar urso-patas-1.png ui=nao
@@ -60,9 +60,9 @@ esperar 0.8s
 pausar
 capturar urso-patas-3.png ui=nao
 velocidade x=0.5
-pose nome=nenhuma quem=2
+pose nome=nenhuma quem=-1
 esperar 2s
-druida quem=2 forma=humano
+druida quem=-1 forma=humano
 esperar 1.6s
 pausar
 capturar volta-1.png ui=nao
@@ -76,9 +76,9 @@ pausar
 capturar volta-3.png ui=nao
 velocidade x=0.5
 esperar 2s
-druida quem=2 forma=lobo
+druida quem=-1 forma=lobo
 esperar 5.5s
-pose nome=morder quem=2
+pose nome=morder quem=-1
 esperar 1.2s
 pausar
 capturar lobo-morde-1.png ui=nao
@@ -91,12 +91,12 @@ esperar 0.8s
 pausar
 capturar lobo-morde-3.png ui=nao
 velocidade x=0.5
-pose nome=nenhuma quem=2
-druida quem=2 forma=humano
+pose nome=nenhuma quem=-1
+druida quem=-1 forma=humano
 esperar 5s
-druida quem=2 forma=cervo
+druida quem=-1 forma=cervo
 esperar 5.5s
-pose nome=chifrada quem=2
+pose nome=chifrada quem=-1
 esperar 1.2s
 pausar
 capturar cervo-chifrada-1.png ui=nao
@@ -109,8 +109,8 @@ esperar 0.8s
 pausar
 capturar cervo-chifrada-3.png ui=nao
 velocidade x=0.5
-pose nome=nenhuma quem=2
-pose nome=coice quem=2
+pose nome=nenhuma quem=-1
+pose nome=coice quem=-1
 esperar 1.2s
 pausar
 capturar cervo-coice-1.png ui=nao
@@ -123,16 +123,16 @@ esperar 0.8s
 pausar
 capturar cervo-coice-3.png ui=nao
 velocidade x=0.5
-pose nome=nenhuma quem=2
-druida quem=2 forma=humano
+pose nome=nenhuma quem=-1
+druida quem=-1 forma=humano
 esperar 5s
-druida quem=2 forma=coruja
+druida quem=-1 forma=coruja
 esperar 5.5s
 esperar 1s
 pausar
 capturar coruja-voa.png ui=nao
 velocidade x=0.5
-pose nome=garras quem=2
+pose nome=garras quem=-1
 esperar 1.2s
 pausar
 capturar coruja-garras-1.png ui=nao
@@ -145,5 +145,5 @@ esperar 0.8s
 pausar
 capturar coruja-garras-3.png ui=nao
 velocidade x=0.5
-pose nome=nenhuma quem=2
+pose nome=nenhuma quem=-1
 despejar estado.txt
