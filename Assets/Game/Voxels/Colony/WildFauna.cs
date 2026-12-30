@@ -28,6 +28,8 @@ namespace Hearth.Village
         public float Heading, Stride;
         public bool Moving, Marked, Taming, Tamed;
         [System.NonSerialized] public bool FollowingRoute;
+        /// <summary>Há quantos segundos quer andar e há outro corpo na frente (BodySpace).</summary>
+        [System.NonSerialized] public float Held;
         /// <summary>H4-3: o bicho do maciço gelado (<see cref="FaunaVariant"/>): lebre-das-neves e
         /// lobo-das-neves (Snow), cabra-montês (Goat, num cervo), urso-gigante (Giant, num urso).</summary>
         public byte Variant;
@@ -336,6 +338,8 @@ namespace Hearth.Village
         [ReadOnly] public NativeArray<PredatorOrder> Orders;
         /// <summary>As fichas dos bichos (Beasts.IndexOf).</summary>
         [ReadOnly] public NativeArray<BeastCard> Cards;
+        /// <summary>O espaço de uma pessoa.</summary>
+        public BodyShape Person;
         /// <summary>Segundos do relógio do jogo por segundo de ficha: os prazos do bicho são guardados no relógio do jogo.</summary>
         public float Rate;
         /// <summary>H4-4: o incenso aceso (lobos não chegam a menos de 10 blocos dele).</summary>
@@ -405,7 +409,7 @@ namespace Hearth.Village
                     bool fighter = Professions.Fights(p);
                     if (d < 64 && (fighter || p == Profession.Shepherd || p == Profession.Trapper)) protectedFlock = true;
                     float reach = p == Profession.Trapper ? Combat.BowReach : fighter ? Combat.Reach(p) : 0f;
-                    if (reach > 0 && d <= reach * reach)
+                    if (reach > 0 && (Person.Radius > 0 ? CombatBodies.Bite(person.At, a.Position, a.Heading, card.Shape) <= reach : d <= reach * reach))
                         a.Health -= CombatMath.Resolve(person.Numbers(), card.Numbers, new Blow { Weight = Dt }).Points;
                 } while (Grid.TryGetNextValue(out person, ref iterator));
             }
@@ -427,7 +431,12 @@ namespace Hearth.Village
                 }
             }
             bool huntingStock = victim.Id != Entity.Null;
-            bool close = best <= card.Reach * card.Reach;
+            // A mordida alcança do focinho; e ele para com o focinho no outro, sem entrar no corpo dele.
+            float3 mark = huntingStock ? victim.At : nearest.At;
+            bool touches = Person.Radius > 0 && best < float.MaxValue && math.lengthsq(mark) > 0f && CombatBodies.Bite(mark, a.Position, a.Heading, card.Shape) <= card.Reach;
+            // Em cima dele, morde de qualquer jeito; do comprimento do corpo, só o que está diante da boca.
+            bool close = best <= card.Reach * card.Reach || (touches && CombatBodies.Faces(a.Position.xz, a.Heading, mark.xz));
+            float stand = card.Shape.Front + Person.Radius + CombatSeats.Touch;
             if (!close || !huntingStock) a.AtPen = 0f;
             if (a.Tamed || calming)
             {
@@ -477,7 +486,7 @@ namespace Hearth.Village
             else if (!a.Prey && best < aggro * aggro)
             {
                 a.State = WildAnimalState.Hunt;
-                a.WanderTarget = huntingStock ? victim.At : nearest.At;
+                a.WanderTarget = Person.Radius == 0 ? mark : mark + math.normalizesafe(a.Position - mark, new float3(1f, 0f, 0f)) * stand;
                 if (huntingStock && Now >= a.NextWarning)
                 {
                     a.NextWarning = Now + 30;
@@ -492,11 +501,18 @@ namespace Hearth.Village
                         a.NextBite = Now + card.Every * Rate;
                         a.BackOffUntil = Now + card.Back * Rate;
                     }
-                    if (Now < a.BackOffUntil) a.WanderTarget = a.Position + away * 2.5f;
-                    else if (Now < a.NextBite) a.WanderTarget = nearest.At + away * 2.6f;
-                    else if (!close) a.WanderTarget = nearest.At + away * 1.1f;
+                    if (Now < a.BackOffUntil) a.WanderTarget = a.Position + away * 2.5f; // recua
+                    else if (Now < a.NextBite) a.WanderTarget = nearest.At + away * (Person.Radius == 0 ? 2.6f : stand + 0.9f);
+                    else if (!close) a.WanderTarget = nearest.At + away * (Person.Radius == 0 ? 1.1f : stand);
                 }
-                else if (close)
+                // Outro da matilha na frente: dá a volta e chega por outro lado.
+                if (a.Held > 0.2f && !close && Now >= a.BackOffUntil)
+                {
+                    float2 from = a.Position.xz - mark.xz;
+                    math.sincos(math.atan2(from.x, from.y) + ((Ids[index].Index & 1) == 0 ? 0.9f : -0.9f), out float sin, out float cos);
+                    a.WanderTarget = mark + new float3(sin, 0f, cos) * (stand + 0.5f);
+                }
+                else if (close && (huntingStock || a.Kind != WildAnimalKind.Wolf))
                 {
                     if (!huntingStock) result.Hurt = nearest.Id;
                     else if ((a.AtPen += Dt) >= 10f) { result.Livestock = victim.Id; a.AtPen = 0; }
@@ -616,8 +632,10 @@ namespace Hearth.Village
                 else a.NextDecision = 0;
             }
             // Parado diante de quem enfrenta, ou da presa caída: de frente para ela.
-            if (!a.Moving && (order.Foe || (order.Mode == PredatorOrder.Hunt && order.Phase == HuntPhase.Eat)) && math.distancesq(order.Look.xz, a.Position.xz) > 0.01f)
-                a.Heading = math.atan2(order.Look.x - a.Position.x, order.Look.z - a.Position.z);
+            bool ordered = order.Foe || (order.Mode == PredatorOrder.Hunt && order.Phase == HuntPhase.Eat);
+            float3 look = ordered ? order.Look : mark;
+            if (!a.Moving && (ordered || (touches && a.State == WildAnimalState.Hunt)) && math.distancesq(look.xz, a.Position.xz) > 0.01f)
+                a.Heading = math.atan2(look.x - a.Position.x, look.z - a.Position.z);
             Animals[index] = a;
             Events[index] = result;
         }
@@ -1077,7 +1095,7 @@ namespace Hearth.Village
             new WildMovementJob
             {
                 Ids = entities, Orders = orders, Grid = grid, Animals = animals, Flock = flock, Wolves = wolves, PackCenter = center / math.max(1, wolves), Events = events,
-                Terrain = view, Cards = cards, Rate = rate, Dt = dt, Now = now, Seed = _random.NextUInt(), Incense = incense,
+                Terrain = view, Cards = cards, Person = World.GetExistingSystemManaged<BodySpaceSystem>() == null ? default : CombatBodies.Table.Villager, Rate = rate, Dt = dt, Now = now, Seed = _random.NextUInt(), Incense = incense,
             }.Schedule(animals.Length, 4, JobHandle.CombineDependencies(indexed, livestock)).Complete();
             // The guard wolves' fights, and the oxen that butt the wolves at them (EXTRA-1 C and D).
             GuardWolves.Fight(em, animals, dt);

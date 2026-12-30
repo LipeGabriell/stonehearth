@@ -18,6 +18,7 @@ namespace Hearth.Fighting
             public CombatNumbers Numbers;
             public float Reach;
             public bool Ranged;
+            public BodyShape Shape;
             /// <summary>Quando ler de novo.</summary>
             public double Until;
         }
@@ -63,7 +64,7 @@ namespace Hearth.Fighting
         public static Card CardOf(EntityManager em, Entity v)
         {
             Villager who = em.GetComponentData<Villager>(v);
-            var c = new Card { Numbers = NumbersOf(em, v) };
+            var c = new Card { Numbers = NumbersOf(em, v), Shape = CombatBodies.OfVillager(em, v, CombatBodies.Table) };
             bool fights = Combat.Fighter(em, v), hunter = who.Profession == Profession.Trapper;
             if (!fights && !hunter) return c;
             c.Ranged = hunter || Combat.RangedOf(em, v, who.Profession);

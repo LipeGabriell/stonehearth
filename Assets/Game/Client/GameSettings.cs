@@ -21,7 +21,7 @@ namespace Hearth.Client
         static Quality s_picture;
         static float s_volume, s_brightness, s_renderScale;
         static int s_shadows, s_antialias, s_particles, s_frameCap, s_viewDistance;
-        static bool s_plantSway, s_windStreaks, s_clouds, s_cloudShadows, s_vsync, s_showFps, s_miniOpen, s_miniFar;
+        static bool s_plantSway, s_windStreaks, s_clouds, s_cloudShadows, s_vsync, s_showFps, s_fightCalls = true, s_miniOpen, s_miniFar;
         static Hearth.Village.MapLayers s_mapLayers;
 
         static void Load()
@@ -44,6 +44,7 @@ namespace Hearth.Client
             s_vsync = PlayerPrefs.GetInt(Prefix + "vsync", 1) != 0;
             s_frameCap = PlayerPrefs.GetInt(Prefix + "frameCap", 0);
             s_showFps = PlayerPrefs.GetInt(Prefix + "showFps", 1) != 0;
+            s_fightCalls = PlayerPrefs.GetInt(Prefix + "fightCalls", 1) != 0;
             s_viewDistance = Mathf.Clamp(PlayerPrefs.GetInt(Prefix + "viewDistance", 1), 0, 3);
             s_miniOpen = PlayerPrefs.GetInt(Prefix + "miniOpen", 1) != 0;
             s_miniFar = PlayerPrefs.GetInt(Prefix + "miniFar", 0) != 0;
@@ -89,6 +90,7 @@ namespace Hearth.Client
             SaveInt("vsync", s_vsync ? 1 : 0);
             SaveInt("frameCap", s_frameCap);
             SaveInt("showFps", s_showFps ? 1 : 0);
+            SaveInt("fightCalls", s_fightCalls ? 1 : 0);
             SaveInt("viewDistance", s_viewDistance);
             SaveInt("miniOpen", s_miniOpen ? 1 : 0);
             SaveInt("miniFar", s_miniFar ? 1 : 0);
@@ -152,6 +154,8 @@ namespace Hearth.Client
         public static void Reload() => s_loaded = false;
         /// <summary>The frames a second and the slowest frame, in a corner (F3).</summary>
         public static bool ShowFps { get { Load(); return s_showFps; } set { Load(); s_showFps = value; SaveAll(); } }
+        /// <summary>Os balões dos chamados na luta ("Troca!", "Cuidado!"). Desligados, os chamados valem do mesmo jeito.</summary>
+        public static bool FightCalls { get { Load(); return s_fightCalls; } set { Load(); s_fightCalls = value; SaveAll(); } }
         /// <summary>Frames a second at most (0: no cap).</summary>
         public static int FrameCap { get { Load(); return s_frameCap; } set { Load(); s_frameCap = value; SaveAll(); Apply(); } }
 

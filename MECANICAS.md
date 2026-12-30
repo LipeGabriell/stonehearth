@@ -306,7 +306,7 @@ Para ninguém colidir depois: o próximo número livre vai no fim de cada faixa.
 | `Potion` | 0 a 6 | 7 (`Warmth`) | — | 8 e 9 | — | 10 a 13 | — | 14 (`AlchemyRules.Count`, contado do enum; regra e reserva de cada poção ficam num buffer do tamanho dele, `PotionSetting`) |
 | `PotionRule` | 0 a 7 | 8 | — | 9 | — | 10 (`EnterBlight`), 11 (`AtLights`) | — | 12 |
 | `PartKind` | até 54 (`MayorDesk`) | 55 a 58 | 59 a 61 | 62 (`StandingStone`) | — | 63 (`ContainmentMarker`) | 64 (`Astrolabe`) | 66 (65 `AntlerTrophy`, EXTRA-10; 26 **reservado**, era o santuário) |
-| `TaskKind` | até 59 (`Dispatch`) | 60 a 62 | 63 a 66 | 67 a 72 | 73 (`Govern`) | 74 a 78 | — (a semente usa `CutCorruption` com o índice −2) | 85 (83 `MendCart`, EXTRA-8; 84 `LeadAnimal`, EXTRA-7; 79 `PackForJourney` e 80 `HarnessCart`, lacunas; 81 `BuildFire` e 82 `GiveRing`, EXTRA-10) |
+| `TaskKind` | até 59 (`Dispatch`) | 60 a 62 | 63 a 66 | 67 a 72 | 73 (`Govern`) | 74 a 78 | — (a semente usa `CutCorruption` com o índice −2) | 86 (85 `Dodge`, BASE-5; 83 `MendCart`, EXTRA-8; 84 `LeadAnimal`, EXTRA-7; 79 `PackForJourney` e 80 `HarnessCart`, lacunas; 81 `BuildFire` e 82 `GiveRing`, EXTRA-10) |
 | `BottleneckKind` | até 9 | 10 (`Freezing`) | 11 (`LavaNear`) | — | — | 12 (`BlightNear`) | 13 (`LavaComing`), 14 (`AshOnCrops`) | 19 (15 `WaitingLoad` e 16 `RunningOut`, H3-5; 17 `CartWorn`, EXTRA-8; 18 `AnimalTied`, EXTRA-7) |
 | `PlaceError` | até 7 | — | 8 (`NeedsLava`) | — | — | — | 9 (`NeedsSky`) | 13 (10 `LowCeiling`, 22/12; 11 `NeedsWall` e 12 `TooHigh`, EXTRA-10) |
 | `WildAnimalKind` | 0 a 3 | (variantes em `FaunaVariant`) | — | 4 e 5 | — | — (as criaturas do pântano são `SwampCreatureKind`) | — | 6 |

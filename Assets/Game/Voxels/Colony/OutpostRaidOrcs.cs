@@ -431,7 +431,7 @@ namespace Hearth.Village
             float3 d = foe - r.Position;
             d.y = 0f;
             float far = math.length(d);
-            float move = math.min(Combat.RaiderSpeed * dt, far - (Combat.MeleeReach - 0.3f));
+            float move = math.min(Combat.RaiderSpeed * dt, far - (Combat.StandReach - 0.07f));
             if (move <= 0f) return;
             float3 next = r.Position + d / far * move;
             int3 cell = (int3)math.floor(next + new float3(0f, 0.01f, 0f));

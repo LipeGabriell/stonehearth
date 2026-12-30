@@ -18,6 +18,8 @@ namespace Hearth.Village
         GotFruit = 4,
         /// <summary>A visitor came into the village (a trader, a traveller).</summary>
         Arrived = 5,
+        /// <summary>BASE-5, 3.16: um chamado na luta (Value: FightCall). O que ele muda já foi decidido; o balão só mostra.</summary>
+        Call = 6,
     }
 
     /// <summary>One moment for a balloon, waiting for the client to show it.</summary>

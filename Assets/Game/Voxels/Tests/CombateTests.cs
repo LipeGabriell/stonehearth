@@ -24,6 +24,7 @@ namespace Hearth.Voxels.Tests
         {
             public readonly World World;
             public readonly CombatSystem Combat;
+            public readonly BodySpaceSystem Espaco;
             public EntityManager Em => World.EntityManager;
             public readonly float Dt;
 
@@ -37,6 +38,7 @@ namespace Hearth.Voxels.Tests
                 Colony.SetClock(Em, new ColonyClock { FixedDeltaTime = dt, TimeScale = 1f, CalendarRate = WorldTime.DefaultCalendarRate });
                 Em.SetComponentData(Colony.Ensure(Em), new WorldTime { Seconds = 1000 });
                 Combat = World.CreateSystemManaged<CombatSystem>();
+                Espaco = World.CreateSystemManaged<BodySpaceSystem>();
             }
 
             public double Now => CombatClock.Now(Em);
@@ -46,6 +48,7 @@ namespace Hearth.Voxels.Tests
                 for (int i = 0; i < vezes; i++)
                 {
                     Combat.Update();
+                    Espaco.Update();
                     WorldTime t = Em.GetComponentData<WorldTime>(Colony.Ensure(Em));
                     t.Seconds += Dt * WorldTime.DefaultCalendarRate;
                     Em.SetComponentData(Colony.Ensure(Em), t);
@@ -470,25 +473,23 @@ namespace Hearth.Voxels.Tests
         }
 
         [Test]
-        public void DezNoMesmoAlvo_FicamEmVolta_CadaUmNaSuaCelula()
+        public void DezNoMesmoAlvo_FicamEmVolta_SemUmDentroDoOutro()
         {
             using var a = new ArenaDeCombate("Roda", 1f / 30f);
             EntityManager em = a.Em;
             a.Luta<CombatSystem>();
+            var espaco = a.Luta<BodySpaceSystem>();
             const int F = ArenaDeCombate.Floor;
             Entity boneco = Criar(em, "boneco", new float3(31.5f, F, 24.5f), 0f, "patente.veterano-de-teste");
             var feras = new List<Entity>();
-            for (int i = 0; i < 10; i++) feras.Add(Criar(em, "javali-de-treino", new float3(24.5f + i % 5, F, 19.5f + i / 5)));
+            for (int i = 0; i < 10; i++) feras.Add(Criar(em, "javali-de-treino", new float3(24.5f + 1.3f * (i % 5), F, 17.5f + 3f * (i / 5))));
             foreach (Entity e in feras) { CombatBody b = em.GetComponentData<CombatBody>(e); b.Home = new float3(31.5f, F, 24.5f); em.SetComponentData(e, b); }
             for (int i = 0; i < 180; i++) { a.Passo(); em.SetComponentData(boneco, new Vitals { Health = 560f, MaxHealth = 560f }); }
-            var celulas = new HashSet<int3>();
+            Assert.Greater(CorposTests.Menor(espaco, out string quem), -0.03f, "nenhum corpo dentro de outro: " + quem);
             int batendo = 0;
-            foreach (Entity e in feras)
-            {
-                Assert.IsTrue(celulas.Add(CombatGround.Feet(Onde(em, e))), "duas feras na mesma célula");
-                if (math.distance(Onde(em, e), Onde(em, boneco)) <= 1.7f + 0.4f) batendo++;
-            }
-            Assert.AreEqual(10, batendo, "as dez alcançam o alvo");
+            foreach (Entity e in feras) if (em.GetComponentData<CombatIntent>(e).Seat is { Has: true, Ring: 0 } && math.distance(Onde(em, e), Onde(em, boneco)) <= 2.2f) batendo++;
+            Assert.That(batendo, Is.InRange(5, 8), "encosta quem cabe em volta dele");
+            foreach (Entity e in feras) Assert.Less(math.distance(Onde(em, e), Onde(em, boneco)), 7f, "e os outros esperam logo atrás");
         }
 
         // ------------------------------------------------------------------ onde é perigoso e por onde se sai

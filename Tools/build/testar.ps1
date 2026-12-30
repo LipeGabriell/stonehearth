@@ -73,6 +73,10 @@ $Cases = switch ($Grupo) {
         'CombatMathTests'
         'CombateTests'
         'CombateBancadaTests'
+        'CorposTests'
+        'VillagerTests.Corpos_'
+        'VillagerTests.Esquiva_'
+        'VillagerTests.Esquadrao_'
         'CombatePerformanceTests'
         # Fase 2: a vila diante das fichas, a caça e o território.
         'VillagerTests.Fichas_'

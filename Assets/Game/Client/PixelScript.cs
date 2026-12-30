@@ -18,7 +18,8 @@ namespace Hearth.Client
         public const int Letters = 24;
 
         public const int Sleep = Letters, Heart = Letters + 1, Note = Letters + 2, Cry = Letters + 3, Up = Letters + 4,
-            Down = Letters + 5, Snow = Letters + 6, Star = Letters + 7, Coin = Letters + 8, Ask = Letters + 9;
+            Down = Letters + 5, Snow = Letters + 6, Star = Letters + 7, Coin = Letters + 8, Ask = Letters + 9,
+            Swap = Letters + 10, Back = Letters + 11;
 
         static readonly string[] Shapes =
         {
@@ -58,6 +59,8 @@ namespace Hearth.Client
             "..#..|#####|.###.|.#.#.|#...#",   // star
             ".###.|#####|##.##|#####|.###.",   // coin
             ".###.|#...#|..##.|.....|..#..",   // ask (?)
+            "...#.|#####|.....|#####|.#...",   // swap (two arrows)
+            "..#..|.#...|#####|.#...|..#..",   // back (an arrow)
         };
 
         static Texture2D s_atlas;

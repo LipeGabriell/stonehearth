@@ -1,0 +1,15 @@
+# BASE-5, 3.15: o javali-rei marca o chão e o esquadrão abre. O do meio é o teste: quem sai, quem fica, quem volta.
+mundo semente=12345
+vila aldeoes=1 comida=60
+hora h=11
+clima tipo=limpo
+ver-tudo sim
+carregar em=vila de=leste dist=20 raio=4
+esperar carregar
+velocidade x=1
+esquadrao nivel=3 entrosamento=70 em=vila de=leste dist=12 frente=leste
+criar ficha=javali-rei em=vila de=leste dist=24
+camera olhar=vila de=leste dist=15 distancia=30 giro=25 inclinacao=52
+placar zerar=sim
+filmar filme segundos=40 quadros=30 ate=fim-da-luta
+placar

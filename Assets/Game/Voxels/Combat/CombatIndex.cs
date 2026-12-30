@@ -13,6 +13,8 @@ namespace Hearth.Fighting
         public Entity Entity;
         public float3 Position;
         public float Radius, Heading;
+        /// <summary>O espaço que ocupa no chão.</summary>
+        public BodyShape Shape;
         /// <summary>Pontos (lutador) ou de 0 a 1 (aldeão).</summary>
         public float Health;
         /// <summary>O alcance de quem bate sem golpe marcado (aldeão que luta; 0: não bate).</summary>
@@ -22,6 +24,9 @@ namespace Hearth.Fighting
         /// <summary>Foi atingido neste quadro; por quem (id e posição na lista, −1 se não está nela).</summary>
         public bool Struck, Moved;
         public int StruckBy, StruckByIndex;
+        /// <summary>Quem ele escolheu bater (0: o mais perto), e quanto mais perto parece a quem escolhe alvo (a linha de frente).</summary>
+        public int Aim;
+        public float Threat;
         public CombatNumbers Numbers;
 
         public bool Up => !Fell && Health > 0f;
@@ -191,6 +196,21 @@ namespace Hearth.Fighting
         /// </summary>
         public DangerAnswer Ask(ref CombatGround ground, float3 at, byte side, int who, double now, ref CombatBlob db, in NativeHashSet<int3> taken)
         {
+            var path = new FixedList512Bytes<int3>();
+            return Ask(ref ground, new Dodger { Id = who, At = at, Level = Hearth.Village.TradeLevels.Experienced }, side, now, ref db, taken, default, ref path);
+        }
+
+        /// <summary>
+        /// A mesma pergunta, respondida como quem pergunta sabe responder (BASE-5, 3.15): o Aprendiz vai reto para
+        /// longe do meio, mesmo que caia em outra área; o Praticante, para a borda mais perto desta; daí em diante,
+        /// a mais perto fora de todas; o Especialista e o Mestre, a que os deixa ao alcance do inimigo. Devolve
+        /// também o caminho até lá.
+        /// </summary>
+        public DangerAnswer Ask(ref CombatGround ground, in Dodger p, byte side, double now, ref CombatBlob db, in NativeHashSet<int3> taken, in NativeHashSet<int3> walls, ref FixedList512Bytes<int3> path)
+        {
+            path.Clear();
+            int who = p.Id;
+            float3 at = p.At;
             var answer = new DangerAnswer { Area = Inside(at, side, ref db) };
             if (answer.Area < 0) { Release(who); return answer; }
             DangerArea area = Areas[answer.Area];
@@ -200,48 +220,103 @@ namespace Hearth.Fighting
             answer.Owner = area.Owner;
             answer.Away = area.Area.AwayFrom(at);
             int3 from = CombatGround.Feet(at);
-            if (Holds.TryGetValue(who, out DangerHold held) && Clear(held.Cell, side, ref db))
-            {
-                answer.HasExit = true;
-                answer.Exit = held.Cell;
-                answer.Steps = math.distance(at.xz, CombatGround.Centre(held.Cell).xz);
-                Hold(who, held.Cell, area.Lands);
-                return answer;
-            }
-            Release(who);
-
-            // Dijkstra curto a pé, a partir de onde está: a primeira célula limpa que sai da fila é a mais perto.
-            var cost = new NativeHashMap<int3, float>(256, Allocator.Temp);
-            var open = new NativeList<float4>(256, Allocator.Temp);
             var walk = new NativeList<Hearth.Village.NavStep>(16, Allocator.Temp);
             var none = new NativeArray<int3>(0, Allocator.Temp);
-            cost[from] = 0f;
+            if (p.Level <= Hearth.Village.TradeLevels.Apprentice && Straight(ref ground, area, from, answer.Away, walls, ref walk, none, ref path))
+            {
+                answer.HasExit = true;
+                answer.Exit = path[path.Length - 1];
+                answer.Steps = math.distance(at.xz, CombatGround.Centre(answer.Exit).xz);
+                return answer;
+            }
+            path.Clear();
+            bool wary = p.Level >= Hearth.Village.TradeLevels.Experienced, keen = p.Level >= Hearth.Village.TradeLevels.Specialist && p.Reach > 0f;
+            int3 held = default;
+            bool again = Holds.TryGetValue(who, out DangerHold h) && Clear(h.Cell, side, ref db);
+            if (again) held = h.Cell; else Release(who);
+
+            // Dijkstra curto a pé, a partir de onde está: a primeira célula limpa que sai da fila é a mais perto.
+            var cost = new NativeHashMap<int3, float4>(256, Allocator.Temp); // de onde veio, e quanto custou
+            var open = new NativeList<float4>(256, Allocator.Temp);
+            cost[from] = new float4(from, 0f);
             Push(ref open, new float4(from, 0f));
             int looked = 0;
+            float bestScore = float.MaxValue, nearest = float.MaxValue;
+            int3 best = default;
             while (open.Length > 0 && looked < MostCells)
             {
                 float4 top = Pop(ref open);
                 var cell = (int3)top.xyz;
-                if (top.w > cost[cell]) continue;
+                if (top.w > cost[cell].w) continue;
+                if (top.w > nearest + DodgeRules.ExtraSteps) break;
                 looked++;
-                if (!cell.Equals(from) && !taken.Contains(cell) && !Reserved.ContainsKey(cell) && Clear(cell, side, ref db))
+                bool free = wary ? Clear(cell, side, ref db) : !Burning.Contains(cell) && !area.Area.Contains(CombatGround.Centre(cell));
+                if (again ? cell.Equals(held) : !cell.Equals(from) && free && !taken.Contains(cell) && !Reserved.ContainsKey(cell))
                 {
-                    answer.HasExit = true;
-                    answer.Exit = cell;
-                    answer.Steps = top.w;
-                    Hold(who, cell, area.Lands);
-                    return answer;
+                    // O Especialista paga uns passos a mais para continuar ao alcance de quem enfrenta.
+                    float score = top.w;
+                    if (keen && !again) score += 2f * math.max(0f, math.distance(CombatGround.Centre(cell).xz, p.Foe.xz) - p.Reach) + (Crowded(cell) ? 1.5f : 0f);
+                    if (score < bestScore) { bestScore = score; best = cell; }
+                    nearest = math.min(nearest, top.w);
+                    if (!keen || again) break;
                 }
                 ground.Steps(cell, ref walk, none);
                 for (int i = 0; i < walk.Length; i++)
                 {
+                    if (walls.IsCreated && walls.Contains(walk[i].Cell)) continue;
                     float c = top.w + walk[i].Cost;
-                    if (cost.TryGetValue(walk[i].Cell, out float old) && old <= c) continue;
-                    cost[walk[i].Cell] = c;
+                    if (cost.TryGetValue(walk[i].Cell, out float4 old) && old.w <= c) continue;
+                    cost[walk[i].Cell] = new float4(cell, c);
                     Push(ref open, new float4(walk[i].Cell, c));
                 }
             }
+            if (bestScore == float.MaxValue)
+            {
+                if (!again) return answer;
+                Release(who); // o caminho até a saída guardada fechou
+                return Ask(ref ground, p, side, now, ref db, taken, walls, ref path);
+            }
+            answer.HasExit = true;
+            answer.Exit = best;
+            answer.Steps = cost[best].w;
+            Hold(who, best, area.Lands);
+            int count = 0;
+            for (int3 c = best; !c.Equals(from) && count < 64; c = (int3)cost[c].xyz) count++;
+            if (count > path.Capacity) { answer.HasExit = false; return answer; } // longe demais para sair a tempo
+            path.Length = count;
+            for (int3 c = best; count > 0; c = (int3)cost[c].xyz) path[--count] = c;
             return answer;
+        }
+
+        bool Crowded(int3 cell)
+        {
+            for (int z = -1; z <= 1; z++)
+                for (int x = -1; x <= 1; x++) if ((x != 0 || z != 0) && Reserved.ContainsKey(cell + new int3(x, 0, z))) return true;
+            return false;
+        }
+
+        /// <summary>Reto para longe, célula a célula, até sair desta área. Falso se algo o para antes.</summary>
+        static bool Straight(ref CombatGround ground, in DangerArea area, int3 from, float2 away, in NativeHashSet<int3> walls, ref NativeList<Hearth.Village.NavStep> walk, NativeArray<int3> none, ref FixedList512Bytes<int3> path)
+        {
+            int3 cur = from;
+            for (int k = 0; k < DodgeRules.MostSteps; k++)
+            {
+                ground.Steps(cur, ref walk, none);
+                int3 next = cur;
+                float best = 0.5f;
+                for (int i = 0; i < walk.Length; i++)
+                {
+                    int3 d = walk[i].Cell - cur;
+                    if (d.x == 0 && d.z == 0) continue;
+                    float along = math.dot(math.normalize(new float2(d.x, d.z)), away);
+                    if (along > best) { best = along; next = walk[i].Cell; }
+                }
+                if (next.Equals(cur) || (walls.IsCreated && walls.Contains(next))) return false;
+                cur = next;
+                path.Add(cur);
+                if (!area.Area.Contains(CombatGround.Centre(cur))) return true;
+            }
+            return false;
         }
 
         void Hold(int who, int3 cell, double lands)
@@ -281,37 +356,6 @@ namespace Hearth.Fighting
                 float4 t = heap[i]; heap[i] = heap[best]; heap[best] = t;
                 i = best;
             }
-        }
-    }
-
-    /// <summary>
-    /// O lugar de cada um em volta de um alvo: uma célula de pé, dentro do alcance, que ninguém mais tem.
-    /// Dez no mesmo inimigo se espalham em roda em vez de se empilhar.
-    /// </summary>
-    public static class CombatPlaces
-    {
-        /// <summary>A célula livre mais perto de quem chega, a até <paramref name="reach"/> do alvo (o alcance já com o raio do corpo).</summary>
-        public static bool Around(ref CombatGround ground, float3 target, float radius, float reach, float3 from, in NativeHashSet<int3> taken, out int3 place)
-        {
-            place = default;
-            int3 centre = CombatGround.Feet(target);
-            int r = (int)math.ceil(reach);
-            float best = float.MaxValue;
-            for (int z = -r; z <= r; z++)
-            for (int x = -r; x <= r; x++)
-            {
-                float2 middle = new float2(centre.x + x + 0.5f, centre.z + z + 0.5f);
-                float d = math.distance(middle, target.xz);
-                // Não em cima dele; e um pouco para dentro do alcance, para o golpe pegar.
-                if (d > reach - 0.05f || d < math.max(0.9f, radius)) continue;
-                float walk = math.distance(middle, from.xz);
-                if (walk > best || (walk == best && (x > place.x - centre.x || (x == place.x - centre.x && z > place.z - centre.z)))) continue;
-                if (!ground.Stand(centre.xz + new int2(x, z), centre.y, 1, out int3 feet) || taken.Contains(feet)) continue;
-                if (math.distance(CombatGround.Centre(feet), target) > reach || !ground.Sees(CombatGround.Centre(feet), target)) continue;
-                best = walk;
-                place = feet;
-            }
-            return best < float.MaxValue;
         }
     }
 }

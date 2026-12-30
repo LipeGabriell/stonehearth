@@ -842,7 +842,7 @@ namespace Hearth.Village
             {
                 case PatrolState.Chasing:
                     way = em.Exists(p.Quarry) && em.HasComponent<VillagerBody>(p.Quarry)
-                        ? Toward(e, ref r, em.GetComponentData<VillagerBody>(p.Quarry).Feet, Combat.MeleeReach * 0.8f, dt, now, ref world) : Way.NoWay;
+                        ? Toward(e, ref r, em.GetComponentData<VillagerBody>(p.Quarry).Feet, Combat.StandReach, dt, now, ref world) : Way.NoWay;
                     if (way != Way.NoWay) p.Since = now;
                     em.SetComponentData(pe, p);
                     break;

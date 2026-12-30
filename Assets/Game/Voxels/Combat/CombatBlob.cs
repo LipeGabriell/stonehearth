@@ -67,6 +67,8 @@ namespace Hearth.Fighting
         public float Calm;
         /// <summary>Do meio do corpo ao focinho: até onde dois se aproximam sem um entrar no outro.</summary>
         public float Front;
+        /// <summary>O espaço que ele ocupa no chão.</summary>
+        public BodyShape Shape;
         /// <summary>O multiplicador do dano por elemento (fisico, fogo, gelo, veneno).</summary>
         public float4 Resist;
         public float TerritoryRadius, ChaseTo;
@@ -199,6 +201,8 @@ namespace Hearth.Fighting
         /// <summary>O que cada lado (linha) faz com cada lado (coluna).</summary>
         public BlobArray<SideAnswer> Sides;
         public int SideCount;
+        /// <summary>O espaço de quem ainda não tem ficha (tamanhos.json).</summary>
+        public BlobArray<BodyShape> Sizes;
 
         public SideAnswer Answer(byte who, byte toWhom) => Sides[who * SideCount + toWhom];
 

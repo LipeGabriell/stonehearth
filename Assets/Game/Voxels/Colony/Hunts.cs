@@ -50,8 +50,8 @@ namespace Hearth.Village
         public const float LeastWary = 0.6f, MostWary = 2.2f;
         /// <summary>O orc a tanto da fera que enfrenta um dos seus vai ajudar.</summary>
         public const float OrcsHelp = 7f;
-        /// <summary>De quem luta fica do focinho do outro, e a folga em que o golpe ainda pega. Um orc ocupa tanto para a frente.</summary>
-        public const float Gap = 0.1f, StrikeSlack = 0.4f, OrcFront = 0.45f;
+        /// <summary>De quem luta fica do focinho do outro, e a folga em que o golpe ainda pega.</summary>
+        public const float Gap = 0.1f, StrikeSlack = 0.4f;
         /// <summary>Lobo de outra toca a tanto da toca é posto para fora.</summary>
         public const float RivalsNear = 14f;
 
@@ -506,7 +506,7 @@ namespace Hearth.Village
             return animals[index].Health > 0f;
         }
 
-        static float FrontOf(int animal, NativeArray<WildAnimal> animals) => animal >= 0 ? Beasts.Of(animals[animal]).Front : HuntRules.OrcFront;
+        static float FrontOf(int animal, NativeArray<WildAnimal> animals) => animal >= 0 ? Beasts.Of(animals[animal]).Front : CombatBodies.Table.Orc.Front;
 
         void FoeOrders(EntityManager em, NativeArray<Entity> entities, NativeArray<WildAnimal> animals, NativeArray<PredatorOrder> orders)
         {
@@ -558,7 +558,7 @@ namespace Hearth.Village
                         Raider r = raiders[j];
                         float d = math.distance(r.Position, a.Position);
                         if (r.Health <= 0f || r.State == RaiderState.Gone || (bands[j] != foe && d > HuntRules.OrcsHelp)) continue;
-                        float touch = me.Front + HuntRules.OrcFront + HuntRules.StrikeSlack;
+                        float touch = me.Front + CombatBodies.Of(CombatBodies.Table, r.Kind).Front + HuntRules.StrikeSlack;
                         _held[bands[j]] = new float4(a.Position, touch);
                         CombatNumbers his = OrcNumbers(em, bands[j], r);
                         if (d <= touch && clock >= r.StunnedUntil) a.Health -= CombatMath.Resolve(his, me.Numbers, new Blow { Weight = dt }).Points;

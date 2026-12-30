@@ -90,9 +90,8 @@ namespace Hearth.Fighting
         /// <summary>Quem o feriu por último, e quando.</summary>
         public int HurtBy;
         public double HurtAt;
-        /// <summary>A célula reservada para ele em volta do alvo.</summary>
-        public int3 Place;
-        [MarshalAs(UnmanagedType.U1)] public bool HasPlace;
+        /// <summary>O lugar dele em volta do alvo.</summary>
+        public Seat Seat;
         /// <summary>O último aldeão que ele mirou, e quando o faz correr de novo.</summary>
         public int AimedAt;
         public double NextAim;

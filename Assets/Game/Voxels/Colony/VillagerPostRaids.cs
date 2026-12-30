@@ -78,7 +78,7 @@ namespace Hearth.Village
             bool retake = p.Phase == OutpostPhase.Taken;
             if (ReliefTarget(at, p.Place, out Entity orc, out float3 orcAt))
             {
-                float reach = Combat.Ranged(villager.Profession) ? Combat.Reach(villager.Profession) - 1f : Combat.MeleeReach - 0.4f;
+                float reach = Combat.Ranged(villager.Profession) ? Combat.Reach(villager.Profession) - 1f : Combat.StandReach;
                 int3 rf = (int3)math.floor(orcAt + new float3(0f, 0.01f, 0f));
                 if (math.distance(at, orcAt) > reach)
                 {

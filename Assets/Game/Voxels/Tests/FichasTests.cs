@@ -146,7 +146,7 @@ namespace Hearth.Voxels.Tests
             Assert.AreEqual(5f, v.Num("ataque"), "dela");
             Assert.AreEqual(1f, v.Num("defesa"), "da base de baixo");
             Assert.AreEqual(4f, v.Sub("corpo").Num("passo"));
-            Assert.AreEqual(0.4f, v.Sub("corpo").Num("raio"), 1e-6f, "o objeto junta campo a campo");
+            Assert.AreEqual(0.5f, v.Sub("corpo").Num("raio"), 1e-6f, "o objeto junta campo a campo");
             Assert.AreEqual("combate/bancada/javali-de-treino.json", v.Node.Get("defesa").File);
             Assert.AreEqual(("combate/bancada/filhote.json", 2), (v.Node.Get("vida").File, v.Node.Get("vida").Line));
             Assert.AreEqual("filhote", set.Find(CombatSheets.Fighter, "filhote-bravo").Base.Id);

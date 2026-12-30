@@ -70,12 +70,18 @@ namespace Hearth.Fighting
         /// </summary>
         public bool Walk(ref float3 position, float2 dir, float length, int climb)
         {
+            if (!Flat) return Step(ref World, ref position, dir, length, climb);
+            position += new float3(dir.x, 0f, dir.y) * length;
+            return true;
+        }
+
+        public static bool Step(ref VoxelReader world, ref float3 position, float2 dir, float length, int climb)
+        {
             float3 next = position + new float3(dir.x, 0f, dir.y) * length;
-            if (Flat) { position = next; return true; }
             int y = (int)math.floor(position.y + 0.01f);
             int2 column = (int2)math.floor(next.xz);
             if (math.all(column == (int2)math.floor(position.xz))) { position = next; return true; }
-            if (!Nav.TryStandNear(ref World, column, y, climb, out int3 feet) || math.abs(feet.y - y) > climb) return false;
+            if (!Nav.TryStandNear(ref world, column, y, climb, out int3 feet) || math.abs(feet.y - y) > climb) return false;
             next.y = feet.y;
             position = next;
             return true;

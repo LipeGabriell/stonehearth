@@ -156,6 +156,24 @@ namespace Hearth.Voxels.Tests
                             Note($"{line} → {file}");
                             continue;
                         }
+                    case "filmar":
+                        {
+                            // filmar <nome> [segundos=20] [quadros=30] [ate=condição]: um JPG por quadro, no relógio do jogo (o vídeo sai liso, por mais que o quadro demore), só com os balões por cima.
+                            string film = words.Length > 1 ? words[1] : "filme";
+                            float seconds = 20f;
+                            int fps = 30;
+                            string stop = null;
+                            foreach (string w in words)
+                            {
+                                string x = DebugBench.Normalize(w);
+                                if (x.StartsWith("segundos=")) seconds = float.Parse(x.Substring(9), CultureInfo.InvariantCulture);
+                                if (x.StartsWith("quadros=")) fps = int.Parse(x.Substring(8), CultureInfo.InvariantCulture);
+                                if (x.StartsWith("ate=")) stop = x.Substring(4);
+                            }
+                            yield return Film(em, Path.Combine(outDir, film), seconds, fps, stop, Note);
+                            result.Captures++;
+                            continue;
+                        }
                     case "pausa-de-perigo":
                         _dangerPauses = words.Length > 1 && DebugBench.Normalize(words[1]) == "sim";
                         Note($"{line} → ok");
@@ -371,6 +389,35 @@ namespace Hearth.Voxels.Tests
             if (text == null) return; // pausado por outra coisa (janela de pausa): não mexe
             GameUI.Instance.SendMessage("SetSpeed", _speed);
             _note?.Invoke($"  perigo (o jogo pausou; o corredor continuou): {text}");
+        }
+
+        IEnumerator Film(EntityManager em, string dir, float seconds, int fps, string stop, Action<string> note)
+        {
+            Directory.CreateDirectory(dir);
+            VisualElement root = GameUI.Instance.GetComponent<UIDocument>().rootVisualElement;
+            GameUI.Instance.ShowHud(false);
+            int before = Time.captureFramerate, n = 0, most = (int)(seconds * fps);
+            Time.captureFramerate = fps;
+            for (; n < most; n++)
+            {
+                Frame(em);
+                yield return null;
+                Texture2D scene = Read(_scene), ui = Read(_ui);
+                Unity.Collections.NativeArray<Color32> a = scene.GetPixelData<Color32>(0), b = ui.GetPixelData<Color32>(0);
+                for (int i = 0; i < a.Length; i++)
+                {
+                    Color32 over = b[i];
+                    if (over.a == 0) continue;
+                    a[i] = Color32.Lerp(a[i], new Color32(over.r, over.g, over.b, 255), over.a / 255f);
+                }
+                File.WriteAllBytes(Path.Combine(dir, $"{n:00000}.jpg"), scene.EncodeToJPG(90));
+                UnityEngine.Object.Destroy(scene);
+                UnityEngine.Object.Destroy(ui);
+                if (stop != null && DebugBench.Condition(em, stop)) break;
+            }
+            Time.captureFramerate = before;
+            GameUI.Instance.ShowHud(true);
+            note($"filmar {Path.GetFileName(dir)} → {n} quadros a {fps} por segundo");
         }
 
         IEnumerator Capture(string path, bool withUi)

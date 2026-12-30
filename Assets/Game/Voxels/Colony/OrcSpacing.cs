@@ -7,15 +7,17 @@ using Unity.Mathematics;
 namespace Hearth.Village
 {
     /// <summary>
-    /// Cada orc na sua célula: um bando chegava ao mesmo ponto pela mesma rota e os quatro ficavam um
-    /// dentro do outro. No fim do passo dos invasores, quem vai pela mesma rota espera quem está na
-    /// frente (andam em fila), ninguém termina o caminho numa célula onde outro está parado, e quem já
-    /// divide a célula passa para a livre mais perto, andando. Quem só atravessa a célula de um parado
-    /// passa: um bando nunca trava num corredor.
+    /// Cada orc no seu lugar. Quem separa os corpos é o <see cref="Hearth.Fighting.BodySpaceSystem"/>, para orc,
+    /// fera e gente. Aqui, só o que é do caminho deles: não escolher para fim da rota um lugar onde outro já está
+    /// parado, e dar por chegado quem não cabe no último passo.
     /// </summary>
     public partial class RaidSystem
     {
-        /// <summary>Até quantas células de distância se procura um lugar livre.</summary>
+        /// <summary>Quem está barrado há tantos segundos, com no máximo tantos passos por andar, chegou.</summary>
+        const float ArrivedAfter = 0.5f;
+        const int ArrivedWithin = 3;
+
+        /// <summary>As células de quem estava parado no começo do passo (FindPath escolhe outra, se houver).</summary>
         const int AsideReach = 3;
         /// <summary>Um lugar livre só serve se o caminho até ele tiver no máximo tantos passos.</summary>
         const int AsideSteps = 5;
@@ -41,17 +43,17 @@ namespace Hearth.Village
         readonly Dictionary<Entity, int3> _aside = new Dictionary<Entity, int3>();
         readonly List<int3> _spots = new List<int3>(), _spotPath = new List<int3>();
 
-        /// <summary>Antes do passo: onde cada um está.</summary>
+        /// <summary>Antes do passo: onde está quem não anda.</summary>
         void MarkPlaces(NativeArray<Entity> raiders)
         {
             EntityManager em = EntityManager;
-            _was.Clear();
             _still.Clear();
+            _was.Clear();
             foreach (Entity e in raiders)
             {
                 if (em.HasComponent<Travelling>(e)) continue;
                 Raider r = em.GetComponentData<Raider>(e);
-                _was.Add(new Was { E = e, Position = r.Position, Next = r.Next, RepathAt = r.RepathAt });
+                if (_space == null) _was.Add(new Was { E = e, Position = r.Position, Next = r.Next, RepathAt = r.RepathAt });
                 if (!r.Moving) _still.Add(r.Feet);
             }
         }
@@ -67,6 +69,11 @@ namespace Hearth.Village
                 if (!_goals[i].Equals(from) && _still.Contains(_goals[i])) _goals.RemoveAt(i);
         }
 
+        /// <summary>O fim da rota está tomado por outro: fica onde coube.</summary>
+        static void NoRoomAhead(ref Raider r, DynamicBuffer<RaiderStep> steps)
+        {
+            if (r.Held > ArrivedAfter && steps.Length - r.Next <= ArrivedWithin) r.Next = steps.Length;
+        }
         /// <summary>Depois do passo: ninguém fica na célula de outro.</summary>
         void KeepApart(float dt, double now)
         {

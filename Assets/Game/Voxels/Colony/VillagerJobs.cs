@@ -125,6 +125,7 @@ namespace Hearth.Village
             if (fighter && TryCower(v)) return;
             // A raid: fighters defend; with the alert on, everyone else goes under a roof.
             if (fighter && TryDefend(v)) return;
+            if (!fighter && TrySupport(v)) return; // BASE-5, 3.16: o curandeiro do esquadrão
             if (TryMilitiaHold(v)) return; // armada e sem inimigo: no ponto de reunião até a dispensa
             // Whoever is on an engine's crew goes to it, fighter or not.
             if (TryManEngine(v, villager)) return;
@@ -1386,7 +1387,7 @@ namespace Hearth.Village
             if (!em.HasComponent<VillagerTask>(person) || em.HasComponent<KnockedOut>(person)) return;
             var task = em.GetComponentData<VillagerTask>(person);
             if (task.Kind is TaskKind.Defend or TaskKind.MoveOrder or TaskKind.HelpUp or TaskKind.Craft
-                or TaskKind.TakeProfession or TaskKind.Eat or TaskKind.TendStall) return;
+                or TaskKind.TakeProfession or TaskKind.Eat or TaskKind.TendStall or TaskKind.Dodge) return;
             if (task.Kind == TaskKind.Equip && FarFromEnemies(person)) return; // termina de vestir a armadura
             if (task.Kind == TaskKind.Haul) Release(task.Entity,person);
             if (task.Kind == TaskKind.BuildObject) UnreserveObject(task.Entity,person);
@@ -1450,7 +1451,14 @@ namespace Hearth.Village
             float health = em.GetComponentData<VillagerNeeds>(v).Health;
             float retreatBelow = 0.25f + (1f - math.saturate(Lives.FightCourage(em, v, villager) / 100f)) * 0.25f; // H3-4: marks, friends
             byte policy = Patrols.OnShift(villager, _time.IsNight) ? Patrols.Assigned(em,villager).Policy : (byte)0;
-            bool fallBack = _defense.Stance == Stance.Retreat || policy == 3 || health < retreatBelow;
+            // BASE-5, 3.16: quem luta em grupo sabe quando sair (a troca, o apoio); os outros saem sozinhos.
+            bool inGroup = _fightOrders.TryGetValue(v, out var part) && part.Move != Hearth.Fighting.FightMove.Free;
+            if (inGroup && part.HasStand && part.Move is Hearth.Fighting.FightMove.Behind or Hearth.Fighting.FightMove.Gather)
+            {
+                Begin(v, new VillagerTask { Kind = TaskKind.Defend, Timer = 1.5f }, Doing(part));
+                return true;
+            }
+            bool fallBack = _defense.Stance == Stance.Retreat || policy == 3 || (health < retreatBelow && !inGroup) || (inGroup && part.Move == Hearth.Fighting.FightMove.Leave);
             if (fallBack) rally = Defense.RallyPoint(em, HomeOf(v));
             Entity target = Entity.Null;
             float best = float.MaxValue, bestScore = float.MaxValue;
@@ -1498,6 +1506,12 @@ namespace Hearth.Village
                     float score = d * (Ambushes.Looting(em, local) ? 0.25f : 1f);
                     if (score < bestScore) { bestScore = score; best = d; target = local; }
                 }
+            // A tática do grupo escolhe entre os que a postura e a ronda deixam enfrentar.
+            if (target != Entity.Null && _fightOrders.TryGetValue(v, out var told) && told.Foe != 0 && _foeOf.TryGetValue(told.Foe, out Entity wanted) && wanted != target && Reasonable(target, wanted) && EnemyPosition(wanted, out var there))
+            {
+                target = wanted;
+                best = math.distancesq(there, at);
+            }
             if (policy == 2 && target != Entity.Null && _now >= _nextPatrolWarning)
             {
                 _nextPatrolWarning = _now + 30;
@@ -1507,16 +1521,11 @@ namespace Hearth.Village
             if (target != Entity.Null && EnemyPosition(target,out var targetPosition))
             {
                 bool ranged = Combat.RangedOf(em, v, villager.Profession); // H2-6: a funda da milícia também
-                float reach = (ranged ? Combat.ReachOf(em, v, villager.Profession, false) - 1f : Combat.MeleeReach - 0.4f) + EnemyRadius(target);
+                float reach = (ranged ? Combat.ReachOf(em, v, villager.Profession, false) - 1f : Combat.StandReach) + EnemyRadius(target);
                 int3 rf = (int3)math.floor(targetPosition);
-                if (!ranged && em.HasComponent<Hearth.Fighting.Fighter>(target) && FightSpot(v, target, targetPosition, out int3 mine))
-                {
-                    // Contra quem é grande, cada um no seu lugar em volta dele.
-                    if (_fightSpots.Count > 64) _fightSpots.Clear(); // quem já se foi não fica para sempre
-                    _fightSpots[v] = mine;
-                    if (!mine.Equals(em.GetComponentData<VillagerBody>(v).Feet) && !StartWalk(v, mine)) { _fightSpots.Remove(v); return false; }
-                }
-                else if (math.sqrt(best) > reach)
+                // Perto, no mesmo andar, vai direto ao lugar dele em volta do inimigo (FightStep), sem procurar caminho.
+                bool near = (!ranged || _fightOrders.TryGetValue(v, out var shoot) && shoot.Move == Hearth.Fighting.FightMove.Shoot) && math.sqrt(best) <= SteerFrom && math.abs(targetPosition.y - at.y) <= SteerHeight && !_detour.ContainsKey(v);
+                if (!near && math.sqrt(best) > reach)
                 {
                     Nav.WorkSpots(ref _w, rf, _goals);
                     if (_goals.Count == 0 || !StartWalk(v, _goals)) return false;
@@ -1537,40 +1546,6 @@ namespace Hearth.Village
             return true;
         }
 
-        /// <summary>O lugar que cada um tomou em volta de quem enfrenta.</summary>
-        readonly Dictionary<Entity, int3> _fightSpots = new Dictionary<Entity, int3>();
-
-        /// <summary>A célula livre mais perto de onde ele alcança o inimigo, fora do corpo dele e sem ninguém. Falso se todas estão tomadas.</summary>
-        bool FightSpot(Entity v, Entity target, float3 enemy, out int3 spot)
-        {
-            EntityManager em = EntityManager;
-            int3 feet = em.GetComponentData<VillagerBody>(v).Feet;
-            float reach = Combat.MeleeReach + EnemyRadius(target) - 0.05f, clear = math.max(0.9f, Hearth.Fighting.CombatFighters.FrontOf(em, target));
-            bool Mine(int3 c)
-            {
-                float d = math.distance(VillagerBody.Centre(c), enemy);
-                if (d > reach || d < clear) return false;
-                foreach (KeyValuePair<Entity, int3> other in _fightSpots)
-                    if (other.Key != v && other.Value.Equals(c) && em.Exists(other.Key) && em.GetComponentData<VillagerTask>(other.Key).Kind == TaskKind.Defend) return false;
-                return c.Equals(feet) || !_feet.Contains(c);
-            }
-            spot = feet;
-            if (Mine(feet)) return true;
-            int3 centre = (int3)math.floor(enemy + new float3(0f, 0.01f, 0f));
-            int r = (int)math.ceil(reach);
-            float best = float.MaxValue;
-            for (int z = -r; z <= r; z++)
-            for (int x = -r; x <= r; x++)
-            {
-                if (!Nav.TryStandNear(ref _w, centre.xz + new int2(x, z), centre.y, 1, out int3 c) || !Mine(c)) continue;
-                float d = math.distancesq((float3)c, (float3)feet);
-                if (d >= best) continue;
-                best = d;
-                spot = c;
-            }
-            return best < float.MaxValue;
-        }
-
         /// <summary>How far a defensive fighter strays from the rally point.</summary>
         public const float HoldRadius = 8f;
         /// <summary>An orc this near a villager is engaged even by fighters holding the rally point.</summary>
@@ -1582,31 +1557,10 @@ namespace Hearth.Village
         {
             EntityManager em = EntityManager;
             VillagerTask task = em.GetComponentData<VillagerTask>(v);
-            if (task.Kind != TaskKind.Defend || task.Entity == Entity.Null) return true;
-            if (!EnemyPosition(task.Entity, out var enemy) ||
-                ((Defense.AwayFromTheVillage(em, task.Entity) || em.HasComponent<WildAnimal>(task.Entity) || em.HasComponent<Hearth.Fighting.Fighter>(task.Entity))
-                 && !_localEnemies.Contains(task.Entity) && !em.HasComponent<Assaulting>(v) && !em.HasComponent<PostRelief>(v)
-                 && !em.HasComponent<TownRescue>(v) && !em.HasComponent<NeighbourFolk>(v))) // H3-2: socorro e guardas vizinhos vão atrás dos orcs da vila vizinha
-            {
-                em.SetComponentData(v, new PathState());
-                Finish(v);
-                _think[v] = 0;
-                return false;
-            }
+            if (task.Kind != TaskKind.Defend || task.Entity == Entity.Null || !EnemyPosition(task.Entity, out var enemy)) return true;
             float3 at = em.GetComponentData<VillagerBody>(v).Position;
             Profession job = em.GetComponentData<Villager>(v).Profession;
-            float reach = (Combat.RangedOf(em, v, job) ? Combat.ReachOf(em, v, job, false) - 1f : Combat.MeleeReach - 0.4f) + EnemyRadius(task.Entity);
-            var defender = em.GetComponentData<Villager>(v);
-            if (Patrols.OnShift(defender,_time.IsNight) && Patrols.Assigned(em,defender).Policy == 2 &&
-                math.distance(enemy, (float3)task.Extra) > HoldRadius + 2)
-            {
-                em.SetComponentData(v,new PathState());
-                Finish(v);
-                return false;
-            }
-            // Já alcança, mas ainda vai para o lugar dele em volta do inimigo (bate no caminho).
-            if (_fightSpots.TryGetValue(v, out int3 mine) && em.HasComponent<Hearth.Fighting.Fighter>(task.Entity) && !mine.Equals(em.GetComponentData<VillagerBody>(v).Feet)
-                && math.distance(VillagerBody.Centre(mine), enemy) <= Combat.MeleeReach + EnemyRadius(task.Entity) + 0.3f) return true;
+            float reach = (Combat.RangedOf(em, v, job) ? Combat.ReachOf(em, v, job, false) - 1f : Combat.StandReach) + EnemyRadius(task.Entity);
             if (math.distance(at, enemy) <= reach)
             {
                 em.SetComponentData(v, new PathState());
@@ -1624,6 +1578,34 @@ namespace Hearth.Village
             return true;
         }
 
+        /// <summary>Ainda vai atrás do mesmo inimigo? Falso quando ele caiu, foi embora ou saiu do que a ronda guarda: a
+        /// tarefa acaba e ele decide de novo já.</summary>
+        bool StillAfter(Entity v)
+        {
+            EntityManager em = EntityManager;
+            VillagerTask task = em.GetComponentData<VillagerTask>(v);
+            if (task.Kind != TaskKind.Defend || task.Entity == Entity.Null) return true;
+            if (!EnemyPosition(task.Entity, out var enemy) ||
+                ((Defense.AwayFromTheVillage(em, task.Entity) || em.HasComponent<WildAnimal>(task.Entity) || em.HasComponent<Hearth.Fighting.Fighter>(task.Entity))
+                 && !_localEnemies.Contains(task.Entity) && !em.HasComponent<Assaulting>(v) && !em.HasComponent<PostRelief>(v)
+                 && !em.HasComponent<TownRescue>(v) && !em.HasComponent<NeighbourFolk>(v))) // H3-2: socorro e guardas vizinhos vão atrás dos orcs da vila vizinha
+            {
+                em.SetComponentData(v, new PathState());
+                Finish(v);
+                _think[v] = 0;
+                return false;
+            }
+            var defender = em.GetComponentData<Villager>(v);
+            if (Patrols.OnShift(defender,_time.IsNight) && Patrols.Assigned(em,defender).Policy == 2 &&
+                math.distance(enemy, (float3)task.Extra) > HoldRadius + 2)
+            {
+                em.SetComponentData(v,new PathState());
+                Finish(v);
+                return false;
+            }
+            return true;
+        }
+
         void DoDefend(Entity v, VillagerTask task)
         {
             // The blows are traded by the raid system while they stand in reach; here they only
@@ -1632,9 +1614,17 @@ namespace Hearth.Village
             {
                 Face(v, (int3)math.floor(at));
                 var em = EntityManager;
+                if (HoldingFire.Count > 0 && HoldingFire.Contains(v))
+                {
+                    VillagerBody waits = em.GetComponentData<VillagerBody>(v);
+                    waits.Working = false;
+                    em.SetComponentData(v, waits);
+                }
                 Villager who = em.GetComponentData<Villager>(v);
-                float reach = Combat.ReachOf(em, v, who.Profession, who.IronSword) + EnemyRadius(task.Entity);
-                if (math.distancesq(em.GetComponentData<VillagerBody>(v).Position, at) > reach * reach)
+                float reach = Combat.ReachOf(em, v, who.Profession, who.IronSword);
+                float3 mine = em.GetComponentData<VillagerBody>(v).Position;
+                float far = _bodyOf.TryGetValue(task.Entity, out var enemy) ? FarFrom(mine, enemy) : math.distance(mine, at) - EnemyRadius(task.Entity);
+                if (far > reach)
                 { task.Timer = 0; _think[v] = 0; }
             }
             else if (task.Entity != Entity.Null) { task.Timer = 0; _think[v] = 0; }
@@ -1892,6 +1882,7 @@ namespace Hearth.Village
                 case TaskKind.BurnIncense: DoBurnIncense(v, task); break;
                 case TaskKind.BuildFire: DoFireWork(v, task); break; // EXTRA-10
                 case TaskKind.GiveRing: DoGiveRing(v, task); break;
+                case TaskKind.Dodge: DoDodge(v, task); break;
                 case TaskKind.TreatPatient: DoTreatPatient(v, task); break;
                 case TaskKind.TreatPen: DoTreatPen(v, task); break;
                 case TaskKind.BringFood: DoBringFood(v, task); break;

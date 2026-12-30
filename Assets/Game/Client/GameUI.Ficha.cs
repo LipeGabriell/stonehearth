@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using Hearth.Fighting;
 using Hearth.Village;
 using Hearth.Voxels;
 using Hearth.Voxels.Construction;
@@ -701,6 +702,23 @@ namespace Hearth.Client
                 row.pickingMode = PickingMode.Position;
                 trade.Add(row);
             }
+            void Fact(string name, string label, string value, string tip)
+            {
+                var row = Cozy.Row(0);
+                row.name = name;
+                row.style.marginBottom = 0;
+                row.style.marginTop = 4;
+                row.style.height = 24;
+                Label l = Cozy.Txt(label, 15f);
+                l.style.flexGrow = 1;
+                row.Add(l);
+                Label worth = Cozy.Txt(value, 15f, Cozy.CremeSuave);
+                worth.style.flexShrink = 0;
+                row.Add(worth);
+                row.tooltip = tip;
+                row.pickingMode = PickingMode.Position;
+                trade.Add(row);
+            }
             if (villager.Profession is Profession.Guard or Profession.Archer && Professions.Tool(villager.Profession, out Item plainWeapon))
             {
                 Professions.BetterWeapon(villager.Profession, int.MaxValue, out Item betterWeapon);
@@ -722,6 +740,40 @@ namespace Hearth.Client
                     Gear("tool-" + work, tool, (work == TaskKind.Mine ? "mineração " : "corte ") + Cozy.Change(tools.Speed(work == TaskKind.Mine) * Pieces.ToolFactor(em, v, work)),
                         note.Length > 0 ? note : "De qualidade comum.");
                 }
+            }
+
+            // BASE-5, 3.15: em quanto tempo sai de um golpe marcado no chão.
+            if (Combat.Fighter(em, v))
+            {
+                int level = VillagerSystem.ReflexLevel(em, v);
+                float reflex = VillagerSystem.ReflexOf(em, v);
+                string tip = $"Percebe um golpe marcado no chão em {reflex.ToString("0.0", PtBr)} s.";
+                if (level < TradeLevels.Master) tip += $" Como {TradeLevels.Name(level + 1)}, em {Hearth.Fighting.DodgeRules.Notices(level + 1).ToString("0.0", PtBr)} s.";
+                if (reflex > Hearth.Fighting.DodgeRules.Notices(level) + 0.01f) tip += " Ferido, doente ou exausto, demora mais.";
+                Fact("ficha-reflexo", "Reflexo", $"{reflex.ToString("0.0", PtBr)} s", tip);
+            }
+
+            // O papel na luta (3.16): o que o jogo escolheu e por quê; um clique fixa outro.
+            if (TacticsRules.On && (Combat.Fighter(em, v) || villager.Profession == Profession.Healer))
+            {
+                FightRole role = VillagerSystem.RoleOf(em, v, out string why), picked = Squads.Picked(em, villager.Id);
+                Button set = Cozy.BotaoGuia(Squads.RoleName(role) + (picked != FightRole.None ? " (fixado)" : ""), () =>
+                {
+                    if (!Em.Exists(self)) return;
+                    int id = Em.GetComponentData<Villager>(self).Id;
+                    Squads.Pick(Em, id, (FightRole)(((int)Squads.Picked(Em, id) + 1) % 5));
+                    RenderWindow();
+                }, altura: 28f, tamanho: 14f);
+                set.name = "ficha-papel";
+                set.tooltip = (picked != FightRole.None ? "Fixado por você." : why) + " Clique para escolher outro papel.";
+                var row = Cozy.Row(0);
+                row.style.marginTop = 4;
+                row.style.marginBottom = 0;
+                Label l = Cozy.Txt("Papel na luta", 15f);
+                l.style.flexGrow = 1;
+                row.Add(l);
+                row.Add(set);
+                trade.Add(row);
             }
 
             // As oficinas do ofício: abrir a que há, ou colocar.

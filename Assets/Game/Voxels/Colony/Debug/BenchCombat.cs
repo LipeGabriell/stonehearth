@@ -248,6 +248,7 @@ namespace Hearth.Fighting
                 Entity colony = Colony.Ensure(em);
                 Colony.SetClock(em, new ColonyClock { FixedDeltaTime = dt, TimeScale = 1f, CalendarRate = WorldTime.DefaultCalendarRate });
                 CombatSystem combat = world.CreateSystemManaged<CombatSystem>();
+                BodySpaceSystem space = world.CreateSystemManaged<BodySpaceSystem>();
                 Entity w = CombatFighters.World(em);
                 // O sorteio de cada luta sai do número de quem luta: outra luta, outros números.
                 em.SetComponentData(w, new CombatWorld { NextId = Fighter.FirstId + k * 10007 });
@@ -260,6 +261,7 @@ namespace Hearth.Fighting
                 for (; time < 300.0; time += dt)
                 {
                     combat.Update();
+                    space.Update();
                     em.SetComponentData(colony, new WorldTime { Seconds = 1000.0 + (time + dt) * WorldTime.DefaultCalendarRate });
                     leftA = Life(em, sideA);
                     leftB = Life(em, sideB);

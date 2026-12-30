@@ -172,6 +172,11 @@ namespace Hearth.Voxels.Tests
             Assert.IsTrue(reader.IsSolid(o + new int3(58, -1, 26)), "the test floor is in place");
             Vector3 At(float x, float y, float z) => new Vector3(o.x + x, o.y + y, o.z + z);
 
+            // BASE-5: quem luta, encostado no inimigo e nos seus, à distância que o jogo dá.
+            var guards = new List<Entity>();
+            foreach (Profession p in new[] { Profession.Guard, Profession.Guard, Profession.Guard, Profession.Knight, Profession.Guard, Profession.Guard, Profession.Guard, Profession.Guard })
+                guards.Add(ColonySetup.SpawnVillager(em, $"Luta{guards.Count}", o, p, (uint)(90 + guards.Count)));
+
             const int frames = 48;
             var worst = new Dictionary<string, (int voxels, int frames, string where)>();
             ClipProbe.Recording = true;
@@ -186,8 +191,9 @@ namespace Hearth.Voxels.Tests
                 ClipProbe.Owner = "elemental";
                 VolcanoRenderSystem.Creature(new VolcanoCreature { Kind = VolcanoCreatureKind.FireElemental, Position = At(32.5f, 0f, 2.5f), NextBlow = t + 1.5 - (f % 8) * 0.07 }, t);
                 Hunting(At, t, f);
+                Fighting(em, guards, At, t, f);
                 // Cada bicho com ele mesmo; e na caçada (BASE-5, 3.14), também um com o outro.
-                List<ClipProbe.Hit> hits = ClipProbe.Overlaps(ClipProbe.Frame, (a, b) => a.Owner.StartsWith("caçada") ? b.Owner.StartsWith("caçada") && a.Owner != b.Owner : a.Owner == b.Owner);
+                List<ClipProbe.Hit> hits = ClipProbe.Overlaps(ClipProbe.Frame, (a, b) => a.Owner.StartsWith("luta") ? Meet(a, b) : a.Owner.StartsWith("caçada") ? b.Owner.StartsWith("caçada") && a.Owner != b.Owner : a.Owner == b.Owner);
                 foreach (ClipProbe.Hit h in hits)
                     Note(worst, $"{h.OwnerA}: {h.PathA} x {h.PathB}", h.Voxels, $"{h.WhereModel} {h.Where}");
                 foreach (ClipProbe.Instance inst in ClipProbe.Frame)
@@ -596,6 +602,75 @@ namespace Hearth.Voxels.Tests
             DragonArt.Draw(d, default, 102.1, 2f);
             Assert.AreEqual(here, DragonArt.Seen(d, 104.0, 2f), "um segundo de tela depois, ainda sai dali");
             Assert.AreEqual(far, DragonArt.Seen(d, 110.0, 2f), "e depois está onde o jogo o tem");
+        }
+
+        /// <summary>Dois da mesma cena de luta, um com o outro. A arma que bate encosta em quem apanha: não conta, nem a mão que a leva.</summary>
+        static bool Meet(ClipProbe.Instance a, ClipProbe.Instance b)
+        {
+            if (!b.Owner.StartsWith("luta") || a.Owner == b.Owner) return false;
+            string Scene(string owner) => owner.Substring(0, owner.IndexOf('|'));
+            bool Weapon(string path) => path.StartsWith("villager/tool_");
+            return Scene(a.Owner) == Scene(b.Owner) && !Weapon(a.Path) && !Weapon(b.Path);
+        }
+
+        /// <summary>Guarda e orc de frente, dois lado a lado, a fila, o chefe, o lobo no peito e no flanco, o urso com o orc.</summary>
+        static void Fighting(EntityManager em, List<Entity> guards, System.Func<float, float, float, Vector3> at, float t, int f)
+        {
+            var sizes = Hearth.Fighting.CombatBodies.Table;
+            int next = 0;
+            void Guard(string scene, Vector3 where, float heading, bool strikes)
+            {
+                Entity v = guards[next++];
+                VillagerBody b = em.GetComponentData<VillagerBody>(v);
+                b.Position = (float3)where;
+                b.Heading = heading;
+                b.Working = strikes;
+                b.Gait = strikes ? VillagerGait.Path : VillagerGait.Stepping;
+                if (em.HasComponent<VillagerTask>(v)) em.SetComponentData(v, new VillagerTask { Kind = TaskKind.Defend, Timer = 100f }); else em.AddComponentData(v, new VillagerTask { Kind = TaskKind.Defend, Timer = 100f });
+                b.Walk = f * Mathf.PI / 12f;
+                em.SetComponentData(v, b);
+                if (em.HasComponent<PathState>(v)) em.SetComponentData(v, new PathState());
+                int from = ClipProbe.Frame.Count;
+                VillagerModel.Draw(em, v, t, false);
+                for (int i = from; i < ClipProbe.Frame.Count; i++) { ClipProbe.Instance n = ClipProbe.Frame[i]; n.Owner = $"luta {scene}|guarda{next}"; ClipProbe.Frame[i] = n; }
+            }
+            void Orc(string scene, Vector3 where, float heading, RaiderKind kind = RaiderKind.Raider, bool strikes = true, int k = 0)
+            {
+                ClipProbe.Owner = $"luta {scene}|orc{k}";
+                ColonyRenderSystem.DrawOrc(new Raider { Kind = kind, Position = (float3)where, Heading = heading, StrikeUntil = strikes ? t + 1f : 0f, Moving = !strikes, Stride = f * Mathf.PI / 12f }, t);
+            }
+            void Beast(string scene, WildAnimalKind kind, Vector3 where, float heading)
+            {
+                ClipProbe.Owner = $"luta {scene}|bicho";
+                WildFaunaRenderSystem.Draw(new WildAnimal { Kind = kind, State = WildAnimalState.Hunt, Position = (float3)where, Heading = heading, Stride = f * Mathf.PI / 12f, Moving = kind != WildAnimalKind.Bear && f % 2 == 0 }, t);
+            }
+            const float Back = Mathf.PI, Touch = Hearth.Fighting.CombatSeats.Touch;
+            float meet = sizes.Villager.Front + sizes.Orc.Radius + Touch, beside = 2f * (sizes.Villager.Radius + sizes.Villager.Side);
+            Vector3 a = at(2.5f, 0f, 22.5f);
+            Orc("frente", a, 0f);
+            Guard("frente", a + Vector3.forward * meet, Back, true);
+            Vector3 b0 = at(8.5f, 0f, 22.5f);
+            Guard("lado a lado", b0, 0f, true);
+            Guard("lado a lado", b0 + Vector3.right * beside, 0f, true);
+            Vector3 c = at(14.5f, 0f, 22.5f);
+            Orc("chefe", c, 0f, RaiderKind.Chief);
+            Guard("chefe", c + Vector3.forward * (sizes.Villager.Front + sizes.Chief.Radius + Touch), Back, true);
+            Vector3 d = at(19.5f, 0f, 22.5f);
+            Guard("fila", d, 0f, false);
+            Guard("fila", d + Vector3.forward * (2f * sizes.Villager.Radius), 0f, true);
+            var wolf = Hearth.Fighting.Beasts.Of(WildAnimalKind.Wolf).Shape;
+            var bear = Hearth.Fighting.Beasts.Of(WildAnimalKind.Bear).Shape;
+            Vector3 e = at(25.5f, 0f, 22.5f);
+            Beast("lobo", WildAnimalKind.Wolf, e, 0f);
+            Guard("lobo", e + Vector3.forward * (wolf.Front + sizes.Villager.Front + Touch), Back, true);
+            Guard("lobo", e + Vector3.right * (wolf.Radius + sizes.Villager.Front + Touch), -Mathf.PI / 2f, true);
+            Vector3 g = at(33.5f, 0f, 24.5f);
+            Beast("urso", WildAnimalKind.Bear, g, 0f);
+            Orc("urso", g + Vector3.forward * (bear.Front + sizes.Orc.Front + Touch), Back);
+            Orc("urso", g + Vector3.right * (bear.Radius + sizes.Orc.Front + Touch), -Mathf.PI / 2f, k: 1);
+            Vector3 h = at(42.5f, 0f, 24.5f);
+            Orc("orcs lado a lado", h, 0f);
+            Orc("orcs lado a lado", h + Vector3.right * (2f * (sizes.Orc.Radius + sizes.Orc.Side)), 0f, k: 1);
         }
 
         /// <summary>A matilha mordendo o cervo que corre e comendo em volta dele e do coelho, no lugar em que o jogo põe cada um.</summary>

@@ -84,7 +84,7 @@ namespace Hearth.Fighting
             for (int i = 0; i < states.Length; i++) stopped |= db.States[states[i].State].Stops;
             Contacts.AddNoResize(new CombatContact
             {
-                Id = f.Id, Entity = e, Position = b.Position, Radius = b.Radius, Heading = b.Heading, Health = v.Health, Side = f.Side, Stopped = stopped, Numbers = n.Value, StruckByIndex = -1,
+                Id = f.Id, Entity = e, Position = b.Position, Radius = b.Radius, Shape = db.Fighters[f.Sheet].Shape, Heading = b.Heading, Health = v.Health, Side = f.Side, Stopped = stopped, Numbers = n.Value, StruckByIndex = -1,
             });
         }
     }
@@ -201,7 +201,7 @@ namespace Hearth.Fighting
             ref StrikeBlob s = ref Db.Value.Strikes[c.Strike];
             if (!s.HasArea) return;
             for (int k = 0; k < math.max(1, marks.Length); k++)
-                Danger.Add(new DangerArea { Area = StrikeArea.Of(s, marks.Length > 0 ? marks[k].Centre : c.At, c.Dir), Lands = c.Ends, Owner = f.Id, Side = f.Side, Strike = c.Strike, Everyone = s.HitsEveryone });
+                Danger.Add(new DangerArea { Area = StrikeArea.Of(s, marks.Length > 0 ? marks[k].Centre : c.At, c.Dir), Lands = c.Ends + (s.Advance > 0f ? s.Length / s.Advance : 0f), Owner = f.Id, Side = f.Side, Strike = c.Strike, Everyone = s.HitsEveryone });
         }
     }
 
@@ -233,7 +233,7 @@ namespace Hearth.Fighting
 
     /// <summary>
     /// Os lugares em volta do alvo, um lutador de cada vez, em ordem de id: quem já tem um que serve fica
-    /// com ele; os outros pegam o livre mais perto. Célula com alguém parado não é lugar.
+    /// com ele; os outros pegam o livre mais perto, sem um corpo dentro do outro (CombatSeats).
     /// </summary>
     [BurstCompile]
     struct PlacesJob : IJob
@@ -243,49 +243,50 @@ namespace Hearth.Fighting
         [ReadOnly] public NativeParallelHashMap<int, int> Index;
         [ReadOnly] public VoxelReader.JobView Terrain;
         public bool Flat;
+        public double Now;
         public ComponentLookup<CombatIntent> Intents;
         [ReadOnly] public ComponentLookup<Fighter> Fighters;
-        [ReadOnly] public ComponentLookup<FighterStats> Stats;
         public NativeHashSet<int3> Taken;
 
         public void Execute()
         {
             Taken.Clear();
             var ground = new CombatGround { World = Flat ? default : Terrain.Open(), Flat = Flat };
-            for (int i = 0; i < Contacts.Length; i++) if (Contacts[i].Up) Taken.Add(CombatGround.Feet(Contacts[i].Position));
-            for (int pass = 0; pass < 2; pass++)
+            var bodies = new NativeArray<SeatBody>(Contacts.Length, Allocator.Temp);
+            for (int i = 0; i < Contacts.Length; i++)
+            {
+                CombatContact c = Contacts[i];
+                bodies[i] = new SeatBody { Id = c.Id, At = c.Position, Heading = c.Heading, Shape = c.Shape, Out = !c.Up };
+                if (c.Up) Taken.Add(CombatGround.Feet(c.Position));
+            }
+            for (int pass = 0; pass < 3; pass++)
                 for (int i = 0; i < Contacts.Length; i++)
                 {
                     CombatContact c = Contacts[i];
-                    if (c.Person || !c.Up) continue;
+                    if (c.Person || !c.Up || Db.Value.Fighters[Fighters[c.Entity].Sheet].Pace <= 0f) continue;
                     CombatIntent me = Intents[c.Entity];
-                    if (Db.Value.Fighters[Fighters[c.Entity].Sheet].Pace <= 0f) continue;
-                    if (me.Target == 0 || !Index.TryGetValue(me.Target, out int t) || !Contacts[t].Up)
+                    bool seeks = me.Target != 0 && Index.TryGetValue(me.Target, out int t) && Contacts[t].Up && math.distance(c.Position, Contacts[t].Position) <= CombatIndex.Cell; // longe, vai reto a ele
+                    if (!seeks)
                     {
-                        if (pass == 0 && me.HasPlace) { me.HasPlace = false; Intents[c.Entity] = me; }
+                        if (pass == 0 && me.Seat.Has) { me.Seat.Has = false; Intents[c.Entity] = me; }
                         continue;
                     }
-                    CombatContact target = Contacts[t];
-                    float reach = Stats[c.Entity].Reach + target.Radius;
-                    int3 mine = CombatGround.Feet(c.Position);
+                    Index.TryGetValue(me.Target, out t);
+                    SeatBody b = bodies[i];
                     if (pass == 0)
                     {
-                        // O lugar guardado ainda serve se o alvo não saiu de perto dele.
-                        bool keep = me.HasPlace && math.distance(CombatGround.Centre(me.Place), target.Position) <= reach && (me.Place.Equals(mine) || !Taken.Contains(me.Place));
-                        if (keep) Taken.Add(me.Place);
-                        else if (me.HasPlace) { me.HasPlace = false; Intents[c.Entity] = me; }
+                        // Ocupa o lugar dele, e não o chão em que ainda anda.
+                        if (me.Seat.Has && me.Seat.Target == me.Target) { b.At = me.Seat.At.Equals(float3.zero) ? b.At : me.Seat.At; b.Heading = me.Seat.Angle + math.PI; }
+                        else b.Out = true;
+                        bodies[i] = b;
                         continue;
                     }
-                    if (me.HasPlace || math.distance(c.Position, target.Position) > CombatIndex.Cell) continue; // longe, vai reto a ele
-                    Taken.Remove(mine);
-                    if (CombatPlaces.Around(ref ground, target.Position, math.max(c.Radius + target.Radius, Db.Value.Fighters[Fighters[c.Entity].Sheet].Front + target.Radius + 0.1f), reach, c.Position, Taken, out int3 place))
-                    {
-                        me.HasPlace = true;
-                        me.Place = place;
-                        Intents[c.Entity] = me;
-                        Taken.Add(place);
-                    }
-                    Taken.Add(mine);
+                    if (pass == 1 ? b.Out : !b.Out) continue;
+                    CombatSeats.Find(ref ground, c.Id, c.Position, c.Shape, bodies[t], bodies, Now, ref me.Seat);
+                    Intents[c.Entity] = me;
+                    b.Out = !me.Seat.Has;
+                    if (me.Seat.Has) { b.At = me.Seat.At; b.Heading = me.Seat.Angle + math.PI; }
+                    bodies[i] = b;
                 }
         }
     }
@@ -324,8 +325,10 @@ namespace Hearth.Fighting
                     CombatContact c = Contacts[j];
                     if (c.Person || !c.Up || !db.Hostile(me.Side, c.Side)) continue;
                     float high = me.Ranged ? math.clamp((me.Position.y - c.Position.y) * Hearth.Village.Combat.ReachPerBlockOfHeight, 0f, Hearth.Village.Combat.MostReachFromHeight) : 0f;
-                    float d = math.distance(me.Position, c.Position) - high - c.Radius;
-                    if (d > me.Reach || d > nearest || (d == nearest && best >= 0 && c.Id > Contacts[best].Id)) continue;
+                    float d = CombatBodies.Reach(me.Position, c.Position, c.Heading, c.Shape) - high - c.Radius;
+                    if (d > me.Reach) continue;
+                    if (c.Id == me.Aim) d = float.MinValue; // o alvo escolhido, se alcança
+                    if (d > nearest || (d == nearest && best >= 0 && c.Id > Contacts[best].Id)) continue;
                     if (!opened) { ground.World = Terrain.Open(); opened = true; }
                     if (!ground.Sees(me.Position, c.Position)) continue;
                     nearest = d;
@@ -473,13 +476,15 @@ namespace Hearth.Fighting
                 {
                     ushort strike = db.StrikeLists[sheet.Strikes.Start + k];
                     ref StrikeBlob s = ref db.Strikes[strike];
-                    if (!s.Continuous || math.distance(body.Position, Contacts[t].Position) > s.Length + Contacts[t].Radius) continue;
+                    if (!s.Continuous || Far(body, sheet.Shape, Contacts[t]) > s.Length + Contacts[t].Radius) continue;
                     if (!StrikeResolve.Touches(ref db, ref s, f.Side, Contacts[t], ref ground, body.Position)) continue;
                     fighting = true;
                     Hits.Enqueue(new CombatHit { Stage = 1, Target = t, TargetId = Contacts[t].Id, Source = me, SourceId = f.Id, Strike = strike, Weight = Dt, From = body.Position.xz });
                 }
             Move(ref sheet, ref body, intent, t, fighting, ref ground);
         }
+
+        static float Far(in CombatBody body, in BodyShape shape, in CombatContact c) => CombatBodies.Reach(body.Position, body.Heading, shape, c.Position, c.Heading, c.Shape);
 
         void Move(ref FighterBlob sheet, ref CombatBody body, in CombatIntent intent, int t, bool fighting, ref CombatGround ground)
         {
@@ -489,9 +494,11 @@ namespace Hearth.Fighting
             if (t >= 0)
             {
                 float3 at = Contacts[t].Position;
-                goal = intent.HasPlace ? CombatGround.Centre(intent.Place) : at;
+                // Sem lugar nenhum em volta dele, espera onde está em vez de se amontoar nos outros.
+                if (!intent.Seat.Has && math.distance(at, body.Position) < 7f) return;
+                goal = intent.Seat.Has ? intent.Seat.At : at;
                 // Para no focinho: o corpo dele não entra no do alvo.
-                near = intent.HasPlace ? 0.1f : math.max(body.Radius + Contacts[t].Radius + 0.4f, sheet.Front + Contacts[t].Radius + 0.35f);
+                near = intent.Seat.Has ? 0.1f : CombatBodies.Contact(sheet.Shape, Contacts[t].Shape, Contacts[t].Heading, math.normalizesafe(body.Position.xz - at.xz, new float2(0f, 1f))) + CombatSeats.Touch;
                 float2 to = at.xz - body.Position.xz;
                 if (math.lengthsq(to) > 0.01f) body.Heading = math.atan2(to.x, to.y);
             }
@@ -562,7 +569,7 @@ namespace Hearth.Fighting
                 {
                     if (!Index.TryGetValue(cast.Target, out int t) || !Contacts[t].Up) return;
                     CombatContact c = Contacts[t];
-                    if (math.distance(body.Position, c.Position) > s.Length + c.Radius || !StrikeResolve.Touches(ref db, ref s, f.Side, c, ref ground, body.Position)) return;
+                    if (Far(body, db.Fighters[f.Sheet].Shape, c) > s.Length + c.Radius || !StrikeResolve.Touches(ref db, ref s, f.Side, c, ref ground, body.Position)) return;
                     Hits.Enqueue(new CombatHit { Stage = 1, Target = t, TargetId = c.Id, Source = me, SourceId = f.Id, Strike = cast.Strike, Weight = 1f, From = body.Position.xz, Dir = cast.Dir });
                     StrikeResolve.Leave(ref db, ref s, cast.Strike, c.Position, cast.Dir, f.Id, f.Side, 0, Notes);
                     return;
@@ -600,6 +607,8 @@ namespace Hearth.Fighting
         public NativeQueue<CombatHit> Queue;
         public NativeList<CombatHit> Hits;
         [ReadOnly] public NativeList<Projectile> Shots;
+        /// <summary>Quantas pessoas uma área já pegou (só cresce; a conta da luta lê).</summary>
+        public NativeReference<int> AreaHits;
         public BufferLookup<ActiveState> States;
         public BufferLookup<PersonState> Persons;
         public Entity World;
@@ -637,6 +646,7 @@ namespace Hearth.Fighting
                     Contacts[h.Target] = target;
                     continue;
                 }
+                if (target.Person && db.Strikes[h.Strike].HasArea) AreaHits.Value++;
                 BlobSpan effects = db.Strikes[h.Strike].Effects;
                 for (int k = 0; k < effects.Count && target.Up; k++)
                 {
@@ -771,7 +781,7 @@ namespace Hearth.Fighting
                 return;
             }
             if (t < 0) return;
-            float d = math.distance(body.Position, Contacts[t].Position) - Contacts[t].Radius;
+            float d = CombatBodies.Reach(body.Position, body.Heading, sheet.Shape, Contacts[t].Position, Contacts[t].Heading, Contacts[t].Shape) - Contacts[t].Radius;
             int best = -1, ties = 0;
             byte highest = 0;
             for (int pass = 0; pass < 2; pass++)
@@ -815,7 +825,10 @@ namespace Hearth.Fighting
         /// chegou perto do lugar dele. O alvo de agora fica enquanto não passar do limite da perseguição.</summary>
         int Look(ref CombatBlob db, ref FighterBlob sheet, in Fighter f, in CombatBody body, in CombatIntent intent, ref CombatGround ground)
         {
-            if (intent.HurtBy != 0 && Now - intent.HurtAt < 10.0 && Index.TryGetValue(intent.HurtBy, out int by) && Contacts[by].Up && math.distance(Contacts[by].Position, body.Home) <= sheet.ChaseTo) return by;
+            // Com alguém encostado nele, não larga para ir atrás de quem atira de longe.
+            bool busy = intent.Target != 0 && Index.TryGetValue(intent.Target, out int close) && Contacts[close].Up
+                && CombatBodies.Reach(body.Position, body.Heading, sheet.Shape, Contacts[close].Position, Contacts[close].Heading, Contacts[close].Shape) <= 2.6f;
+            if (!busy && intent.HurtBy != 0 && Now - intent.HurtAt < 10.0 && Index.TryGetValue(intent.HurtBy, out int by) && Contacts[by].Up && math.distance(Contacts[by].Position, body.Home) <= sheet.ChaseTo) return by;
             int best = -1;
             float nearest = float.MaxValue;
             int2 lo = CombatIndex.CellOf(body.Position - sheet.ChaseTo), hi = CombatIndex.CellOf(body.Position + sheet.ChaseTo);
@@ -830,7 +843,7 @@ namespace Hearth.Fighting
                     float home = math.distance(c.Position, body.Home);
                     bool now = c.Id == intent.Target;
                     if (now ? home > sheet.ChaseTo : home > sheet.TerritoryRadius) continue;
-                    float d = math.distance(c.Position, body.Position) - (now ? 1.5f : 0f); // quem já é o alvo leva vantagem: não troca à toa
+                    float d = math.distance(c.Position, body.Position) - (now ? 1.5f : 0f) - 3f * c.Threat; // quem já é o alvo leva vantagem: não troca à toa
                     if (d > nearest || (d == nearest && c.Id > Contacts[best].Id)) continue;
                     if (!now && !ground.Sees(body.Position, c.Position)) continue;
                     nearest = d;

@@ -44,6 +44,7 @@ O tamanho e o passo.
 | --- | --- | --- | --- |
 | `raio` | número | `0.4` | Quem bate nele alcança tanto a mais. |
 | `frente` | número | `0.4` | Do meio do corpo ao focinho, em blocos: ninguém chega mais perto que isso (bichos). |
+| `lado` | número | `0` | Do meio do corpo ao ombro, em quem anda em pé e é mais largo que fundo. Zero: o raio. |
 | `passo` | número | `2.4` | Blocos por segundo, atrás de alguém. |
 | `calmo` | número | `1.6` | Blocos por segundo, só passeando (bichos). |
 | `correr` | número | `0` | Blocos por segundo na arrancada, caçando ou fugindo (bichos). Zero: não arranca. |
@@ -384,3 +385,16 @@ Onde: `combate/lados.json`. Um arquivo pode ter uma ficha ou uma lista delas.
 | `nome` | texto | obrigatório | O que o jogador lê. |
 | `padrao` | `ignora`, `revida`, `ataca`, `caca` | `ignora` | O que faz com quem não está em trata. |
 | `trata` | id de lado, cada um com `ignora`, `revida`, `ataca`, `caca` |  | O que faz com cada lado. caca: persegue para comer, só com fome. |
+
+## Tamanho
+
+O espaço que ocupa quem ainda não tem ficha de lutador (o aldeão, o orc): ninguém fica dentro de ninguém.
+
+Onde: `combate/tamanhos.json`. Um arquivo pode ter uma ficha ou uma lista delas.
+
+| Campo | Valor | Padrão | O que faz |
+| --- | --- | --- | --- |
+| `nome` | texto | obrigatório | O que o jogador lê. |
+| `raio` | número | obrigatório | Do meio do corpo ao peito, em blocos. |
+| `lado` | número | `0` | Do meio do corpo à ponta da mão, em quem anda em pé. Zero: o raio. |
+| `frente` | número | `0` | Do meio do corpo ao focinho, em quem anda em quatro patas. Zero: o raio. |

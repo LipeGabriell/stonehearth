@@ -515,7 +515,7 @@ namespace Hearth.Village
             {
                 float d = math.sqrt(dx * dx + dz * dz);
                 if (d < 0.5f || d > SiegeRules.WorkReach || !Nav.TryStandNear(ref world, work.From.xz + new int2(dx, dz), work.From.y, CharacterScale.MaxClimb, out int3 feet)
-                    || s.Places.ContainsValue(feet)) continue;
+                    || Crowded(s, feet)) continue;
                 for (int i = math.max(0, s.Front - 8); i <= s.Front; i++)
                     if (s.Steps[i].From.Equals(feet) || s.Steps[i].Cell.Equals(feet)) { d += 100f; break; }
                 if (d >= least) continue;
@@ -523,6 +523,15 @@ namespace Hearth.Village
                 found = feet;
             }
             return found;
+        }
+
+        /// <summary>De um lugar ao outro no trecho cabem dois corpos lado a lado.</summary>
+        const float PlaceApart = 1.9f;
+
+        static bool Crowded(Siege s, int3 at)
+        {
+            foreach (int3 other in s.Places.Values) if (math.abs(other.y - at.y) <= 2 && math.distance((float2)other.xz, (float2)at.xz) < PlaceApart) return true;
+            return math.distance((float2)s.Steps[s.Front].From.xz, (float2)at.xz) < PlaceApart; // a frente fica para quem chega
         }
 
         /// <summary>Os cercos em andamento, para uma falha de teste e para o console de desenvolvimento.</summary>

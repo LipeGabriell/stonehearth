@@ -170,6 +170,8 @@ namespace Hearth.Village
         public int Siege;
         /// <summary>Caiu para uma fera, e não para a vila: sem mérito, troféu nem favor. Não vai ao save.</summary>
         public bool FellToABeast;
+        /// <summary>Há quantos segundos quer andar e tem alguém na frente (BodySpace). Não vai ao save.</summary>
+        public float Held;
 
         public int3 Feet => (int3)math.floor(Position + new float3(0f, 0.01f, 0f));
     }
@@ -296,6 +298,8 @@ namespace Hearth.Village
     public static class Combat
     {
         public const float MeleeReach = 1.7f;
+        /// <summary>Quem luta de perto para de andar a tanto do inimigo: corpo com corpo, sem um entrar no outro, e ao alcance do golpe.</summary>
+        public const float StandReach = 1.62f;
         /// <summary>An orc with a guard (not an archer) this close stops to fight instead of walking on.</summary>
         public const float HoldReach = 2.6f;
         public const float BowReach = 7f;
@@ -524,7 +528,7 @@ namespace Hearth.Village
             for (int distance = 10; distance >= 3; distance -= 2)
                 if (Nav.TryStandNear(ref reader, body.Feet.xz + (int2)math.round(away * distance), body.Feet.y, 2, out var goal))
                 {
-                    sim.OrderMove(v, goal);
+                    sim.OrderMove(v, goal, afraid: true);
                     return;
                 }
         }
@@ -1643,6 +1647,7 @@ namespace Hearth.Village
                     if (em.HasComponent<KnockedOut>(v)) { if (!em.HasComponent<CarriedOut>(v)) _fallen.Add((v, at)); continue; }
                     _standing.Add((v, at));
                     if (Travel.Escaping(em, v)) continue; // largou a luta: apanha, e não bate
+                    if (em.HasComponent<VillagerTask>(v) && em.GetComponentData<VillagerTask>(v).Kind == TaskKind.Dodge) continue; // saindo de uma área marcada: idem
                     // H2-6: e a milícia armada; H4-5: e o Druida em forma de lobo ou urso.
                     if (Professions.Fights(villager.Profession) || Militia.Fights(em, v) || Druids.Fights(em, v))
                         fighters.Add((v, at, villager.Profession, em.HasComponent<Equipment>(v) ? em.GetComponentData<Equipment>(v) : default));
@@ -1652,32 +1657,64 @@ namespace Hearth.Village
                 if (f.p == Profession.Archer && Lookouts.OnWatch(em, f.v, out int3 post))
                     _watchReach[f.v] = Lookouts.ReachBonus(Lookouts.Height(ref world, post));
 
+            _sim ??= World.GetExistingSystemManaged<VillagerSystem>();
+            _space ??= World.GetExistingSystemManaged<Hearth.Fighting.BodySpaceSystem>();
+            _stepNow = now / Hearth.Fighting.CombatClock.Rate(em);
             // Each fighter fights one raider at a time: the nearest within reach that it can see.
             // Each engine likewise shoots at the nearest in its range.
             _aim.Clear();
             _better.Clear();
             _rangedFighter.Clear();
             _engineHit.Clear();
+            Hearth.Fighting.BodyTable sizes = Hearth.Fighting.CombatBodies.Table;
             var spots = new NativeArray<float3>(raiders.Length, Allocator.Temp);
-            for (int i = 0; i < raiders.Length; i++) spots[i] = em.GetComponentData<Raider>(raiders[i]).Position;
+            var facingOf = new NativeArray<float>(raiders.Length, Allocator.Temp);
+            var shapeOf = new NativeArray<Hearth.Fighting.BodyShape>(raiders.Length, Allocator.Temp);
+            for (int i = 0; i < raiders.Length; i++)
+            {
+                Raider o = em.GetComponentData<Raider>(raiders[i]);
+                spots[i] = o.Position;
+                facingOf[i] = o.Heading;
+                shapeOf[i] = Hearth.Fighting.CombatBodies.Of(sizes, o.Kind);
+            }
+            // BASE-5, 3.16: com um dos seus no meio, o arqueiro segura a flecha. O veterano procura outro lugar; o novato espera.
+            bool lines = _sim?.TacticsOn == true;
+            var alliesAt = new NativeArray<float3>(lines ? fighters.Count : 0, Allocator.Temp);
+            for (int i = 0; i < alliesAt.Length; i++) alliesAt[i] = fighters[i].at;
+            _sim?.HoldingFire.Clear();
+            int shooting = -1;
             foreach (var f in fighters)
             {
+                shooting++;
                 bool better = em.GetComponentData<Villager>(f.v).IronSword;
                 float reach = Combat.ReachOf(em, f.v, f.p, better) + (_watchReach.TryGetValue(f.v, out float up) ? up : 0f)
                     + (f.p == Profession.Archer && !better && f.gear.Longbow ? Combat.LongbowBonus : 0f); // H4-5
                 int aim = -1;
+                bool blocked = false;
                 float nearest = reach;
                 bool ranged = Combat.RangedOf(em, f.v, f.p);
                 _rangedFighter.Add(ranged);
+                if (lines && _sim.OrderOf(f.v, out var order) && (order.Looking || order.Move == Hearth.Fighting.FightMove.Flinch))
+                {
+                    _aim.Add(-1);
+                    _better.Add(better);
+                    continue;
+                }
+                Entity target = _sim?.TacticsOn == true && em.HasComponent<VillagerTask>(f.v) && em.GetComponentData<VillagerTask>(f.v) is { Kind: TaskKind.Defend } fight ? fight.Entity : Entity.Null;
                 for (int i = 0; i < spots.Length; i++)
                 {
                     float d = math.distance(f.at, spots[i]);
+                    if (_space != null && !ranged && d < 6f) d = Hearth.Fighting.CombatBodies.Reach(f.at, spots[i], facingOf[i], shapeOf[i]) - Hearth.Fighting.CombatBodies.Thick(shapeOf[i]);
+                    // BASE-5, 3.16: quem tem um alvo escolhido bate nele, se o alcança e vê; senão, no mais perto.
                     // From up on a wall or a tower a bow carries farther.
                     float high = ranged ? math.clamp((f.at.y - spots[i].y) * Combat.ReachPerBlockOfHeight, 0f, Combat.MostReachFromHeight) : 0f;
-                    if (d - high > nearest || !Combat.Sees(ref world, f.at, spots[i])) continue;
-                    nearest = d - high;
+                    bool chosen = raiders[i] == target && d - high <= reach;
+                    if ((d - high > nearest && !chosen) || !Combat.Sees(ref world, f.at, spots[i])) continue;
+                    if (lines && ranged && high <= 0.5f && Hearth.Fighting.TacticsJob.Blocked(alliesAt, shooting, f.at, spots[i])) { blocked = true; continue; }
+                    nearest = chosen ? float.MinValue : d - high;
                     aim = i;
                 }
+                if (blocked && aim < 0) _sim.HoldingFire.Add(f.v);
                 _aim.Add(aim);
                 _better.Add(better);
             }
@@ -1765,6 +1802,8 @@ namespace Hearth.Village
                 // home or gone, a route planned on the road) and the reader's cache with it.
                 world = VoxelReader.Create(em);
                 world.Barred = true;
+                _stepper = e;
+                _stepWorld = world;
                 Raider r = em.GetComponentData<Raider>(e);
                 float3 before = r.Position;
                 r.Moving = false;
@@ -1781,12 +1820,23 @@ namespace Hearth.Village
                     var f = fighters[fi];
                     float d = math.distance(f.at, r.Position);
                     if (!_rangedFighter[fi] && d <= Combat.HoldReach && !presses) engaged = true; // held by the guard coming at it
-                    if (_aim[fi] != index) continue;
+                    // Quem interrompeu o ataque continua ao alcance do orc.
+                    if (_aim[fi] != index)
+                    {
+                        if (!lines || d > Combat.MeleeReach || d >= facingAt ||
+                            !_sim.OrderOf(f.v, out var mind) || !(mind.Looking || mind.Move == Hearth.Fighting.FightMove.Flinch)
+                            || !Combat.Sees(ref world, r.Position, f.at)) continue;
+                        facingAt = d;
+                        facing = fi;
+                        continue;
+                    }
                     r.Health -= Combat.Hit(Combat.AttackOf(em, f.v, f.p, _better[fi]) * Pieces.GearFactor(em, f.v, weapon: true) + Combat.ArrowBonus(em, f.v) + VillagerTraits.OrcAttack(em.GetComponentData<Villager>(f.v)) + Alchemy.AttackBonus(em, f.v, living: true), War.RaiderDefense(em, e, r.Kind)) * dt;
                     if (!Professions.Fights(f.p) && Militia.Fights(em, f.v)) Militia.Practise(em, f.v, dt, Settlements.HomeOf(em, f.v)); // H2-6: aprende como guarda
                     r.StruckBy = f.v;
                     hurt = true;
-                    if (d <= facingAt && em.Exists(f.v) && !em.HasComponent<KnockedOut>(f.v)) { facingAt = d; facing = fi; }
+                    if (_space != null) d = Hearth.Fighting.CombatBodies.Reach(r.Position, f.at, em.GetComponentData<VillagerBody>(f.v).Heading, sizes.Villager) - Hearth.Fighting.CombatBodies.Thick(shapeOf[index]);
+                    float seems = d - (_sim?.ThreatOf(f.v) ?? 0f); // a linha de frente chama a atenção
+                    if (d <= Combat.MeleeReach && seems <= facingAt && em.Exists(f.v) && !em.HasComponent<KnockedOut>(f.v)) { facingAt = seems; facing = fi; }
                 }
                 if (!stunned && facing >= 0)
                 {
@@ -1795,7 +1845,14 @@ namespace Hearth.Village
                     engaged = true; // a fighter on it in melee: it stands and fights
                     VillagerNeeds n = em.GetComponentData<VillagerNeeds>(f.v);
                     Villager fv = em.GetComponentData<Villager>(f.v);
-                    n.Health -= Combat.WoundRate(War.RaiderAttack(em, e, r.Kind), Druids.DefenseOf(em, f.v, f.p, f.gear) * Pieces.GearFactor(em, f.v, weapon: false) + VillagerTraits.DefenseBonus(fv) + Alchemy.DefenseBonus(em, f.v), fv.Stats.MaxHealth) / Druids.HealthFactor(em, f.v) * dt;
+                    // A ameaça precisa chegar à tática para que a segunda linha possa se cobrir.
+                    if (lines)
+                    {
+                        VillagerBody defending = em.GetComponentData<VillagerBody>(f.v);
+                        defending.ThreatUntil = math.max(defending.ThreatUntil, now + 1.0);
+                        em.SetComponentData(f.v, defending);
+                    }
+                    n.Health -= Combat.WoundRate(War.RaiderAttack(em, e, r.Kind), Druids.DefenseOf(em, f.v, f.p, f.gear) * Pieces.GearFactor(em, f.v, weapon: false) + VillagerTraits.DefenseBonus(fv) + Alchemy.DefenseBonus(em, f.v), fv.Stats.MaxHealth) / Druids.HealthFactor(em, f.v) * dt * (lines ? Defense.Exposure(em, f.v, now) : 1f);
                     if (n.Health <= 0.1f) { n.Health = 0.1f; em.SetComponentData(f.v, n); Defense.KnockDown(em, f.v, now); }
                     else em.SetComponentData(f.v, n);
                 }
@@ -1928,7 +1985,7 @@ namespace Hearth.Village
                 }
                 em.SetComponentData(e, r);
             }
-            KeepApart(dt, now); // cada um na sua célula
+            if (_space == null) KeepApart(dt, now); // mundos sem a simulação de corpos
         }
 
         bool TrapAt(int3 cell)
@@ -1948,7 +2005,8 @@ namespace Hearth.Village
             float bestD = Combat.MeleeReach;
             foreach (var p in _standing)
             {
-                float d = math.distance(p.at, r.Position);
+                if (math.distancesq(p.at, r.Position) > 9f) continue;
+                float d = _space == null ? math.distance(p.at, r.Position) : Hearth.Fighting.CombatBodies.Reach(r.Position, p.at, em.Exists(p.v) ? em.GetComponentData<VillagerBody>(p.v).Heading : 0f, Hearth.Fighting.CombatBodies.Table.Villager) - Hearth.Fighting.CombatBodies.Thick(Hearth.Fighting.CombatBodies.Of(Hearth.Fighting.CombatBodies.Table, r.Kind));
                 if (d <= bestD && em.Exists(p.v) && !em.HasComponent<KnockedOut>(p.v)) { bestD = d; best = p.v; }
             }
             if (best == Entity.Null) return;
@@ -2306,8 +2364,16 @@ namespace Hearth.Village
             Step(ref r, steps, dt);
         }
 
-        static void Step(ref Raider r, DynamicBuffer<RaiderStep> steps, float dt)
+        void Step(ref Raider r, DynamicBuffer<RaiderStep> steps, float dt)
         {
+            NoRoomAhead(ref r, steps);
+            while (r.Held > 0f && r.Next + 1 < steps.Length && Narrows.Past(r.Position, steps[r.Next].Cell, steps[r.Next + 1].Cell)) r.Next++;
+            if (_space != null && r.Next < steps.Length && !_space.Narrows.MayStep(_stepper, r.Position, steps[r.Next].Cell, steps[math.min(r.Next + 1, steps.Length - 1)].Cell, ref _stepWorld, _stepNow))
+            {
+                // A vez na porta é de outro: abre espaço para ele.
+                if (_space.Narrows.BackOff(r.Position, out float2 away)) Hearth.Fighting.CombatGround.Step(ref _stepWorld, ref r.Position, away, Combat.RaiderSpeed * dt * 0.6f, 1);
+                return;
+            }
             float budget = Combat.RaiderSpeed * dt;
             while (budget > 0f && r.Next < steps.Length)
             {
@@ -2411,6 +2477,12 @@ namespace Hearth.Village
         }
 
         bool _toldOfWreckage;
+        VillagerSystem _sim;
+        Hearth.Fighting.BodySpaceSystem _space;
+        /// <summary>Quem dá o passo agora, para a vez nas passagens.</summary>
+        Entity _stepper;
+        VoxelReader _stepWorld;
+        double _stepNow;
         double _nextBarrierSync;
 
         bool FindPath(int3 from, ref VoxelReader world, DynamicBuffer<RaiderStep> steps, ref Raider r)

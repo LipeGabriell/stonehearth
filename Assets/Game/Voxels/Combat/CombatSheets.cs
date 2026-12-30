@@ -15,7 +15,7 @@ namespace Hearth.Fighting
     /// </summary>
     public static class CombatSheets
     {
-        public const string Fighter = "lutador", Strike = "golpe", State = "estado", Zone = "area", Side = "lado", Layer = "camada";
+        public const string Fighter = "lutador", Strike = "golpe", State = "estado", Zone = "area", Side = "lado", Layer = "camada", Size = "tamanho";
 
         // ------------------------------------------------------------------ nomes fechados
 
@@ -141,6 +141,7 @@ namespace Hearth.Fighting
         static readonly SheetShape s_body = new SheetShape("corpo", "O tamanho e o passo.")
             .Number("raio", "Quem bate nele alcança tanto a mais.", 0.4, aboveMin: true, max: 8)
             .Number("frente", "Do meio do corpo ao focinho, em blocos: ninguém chega mais perto que isso (bichos).", 0.4, aboveMin: true, max: 8)
+            .Number("lado", "Do meio do corpo ao ombro, em quem anda em pé e é mais largo que fundo. Zero: o raio.", max: 8)
             .Number("passo", "Blocos por segundo, atrás de alguém.", 2.4, max: 30)
             .Number("calmo", "Blocos por segundo, só passeando (bichos).", 1.6, max: 30)
             .Number("correr", "Blocos por segundo na arrancada, caçando ou fugindo (bichos). Zero: não arranca.", max: 30)
@@ -246,6 +247,12 @@ namespace Hearth.Fighting
             .Number("segundos_do_estado", "Por quanto tempo depois de sair. Zero: o tempo da ficha do estado.")
             .Choice("particula", "Cubinhos que sobem dela.", () => Particles);
 
+        static readonly SheetShape s_size = new SheetShape("tamanho", "O espaço que ocupa quem ainda não tem ficha de lutador (o aldeão, o orc): ninguém fica dentro de ninguém.")
+            .Text("nome", "O que o jogador lê.", required: true)
+            .Number("raio", "Do meio do corpo ao peito, em blocos.", required: true, aboveMin: true, max: 8)
+            .Number("lado", "Do meio do corpo à ponta da mão, em quem anda em pé. Zero: o raio.", max: 8)
+            .Number("frente", "Do meio do corpo ao focinho, em quem anda em quatro patas. Zero: o raio.", max: 8);
+
         static readonly SheetShape s_side = new SheetShape("lado", "Um lado da luta e o que ele faz com os outros.")
             .Text("nome", "O que o jogador lê.", required: true)
             .Choice("padrao", "O que faz com quem não está em trata.", () => s_answers, "ignora")
@@ -271,6 +278,7 @@ namespace Hearth.Fighting
                 new SheetKind { Name = State, Paths = new[] { "combate/estados.json" }, Shape = s_state },
                 new SheetKind { Name = Zone, Paths = new[] { "combate/areas.json" }, Shape = s_zone },
                 new SheetKind { Name = Side, Paths = new[] { "combate/lados.json" }, Shape = s_side },
+                new SheetKind { Name = Size, Paths = new[] { "combate/tamanhos.json" }, Shape = s_size },
             },
             Build = Build,
         };
@@ -437,7 +445,7 @@ namespace Hearth.Fighting
         /// <summary>As fichas em números. Público para os testes.</summary>
         public static BlobAssetReference<CombatBlob> Bake(SheetSet set)
         {
-            IReadOnlyList<Sheet> fighters = set.All(Fighter), layers = set.All(Layer), strikes = set.All(Strike), states = set.All(State), zones = set.All(Zone), sides = set.All(Side);
+            IReadOnlyList<Sheet> fighters = set.All(Fighter), layers = set.All(Layer), strikes = set.All(Strike), states = set.All(State), zones = set.All(Zone), sides = set.All(Side), sizes = set.All(Size);
             var lists = new List<ushort>();
             var phases = new List<PhaseBlob>();
             var drops = new List<DropBlob>();
@@ -462,7 +470,7 @@ namespace Hearth.Fighting
                 var b = new FighterBlob
                 {
                     Side = (byte)Ref(Side, v.Str("lado")), Nature = (Nature)Array.IndexOf(s_natures, v.Str("natureza")), Brain = CombatBrains.Of(v.Str("cerebro")),
-                    Health = v.Num("vida"), Attack = v.Num("ataque"), Defense = v.Num("defesa"), Radius = body.Num("raio"), Pace = body.Num("passo"), Calm = body.Num("calmo"), Front = body.Num("frente"), Run = body.Num("correr"), Breath = body.Num("folego"), FoesNear = ground.Num("feras"), Resist = 1f,
+                    Health = v.Num("vida"), Attack = v.Num("ataque"), Defense = v.Num("defesa"), Radius = body.Num("raio"), Pace = body.Num("passo"), Calm = body.Num("calmo"), Front = body.Num("frente"), Shape = BodyShape.Of(body.Num("raio"), body.Num("frente"), body.Num("lado")), Run = body.Num("correr"), Breath = body.Num("folego"), FoesNear = ground.Num("feras"), Resist = 1f,
                     TerritoryRadius = ground.Num("raio"), ChaseTo = ground.Num("persegue_ate"), Scale = v.Num("porte"), Strikes = StrikeList(v),
                     Inherited = InheritedOf(v),
                 };
@@ -520,6 +528,9 @@ namespace Hearth.Fighting
                 for (int j = 0; j < sides.Count; j++) si[i * sides.Count + j] = i == j ? SideAnswer.Ignores : otherwise;
                 foreach (KeyValuePair<string, SheetNode> p in v.Pairs("trata")) si[i * sides.Count + Ref(Side, p.Key)] = (SideAnswer)Array.IndexOf(s_answers, p.Value.Text);
             }
+
+            BlobBuilderArray<BodyShape> sz = builder.Allocate(ref root.Sizes, sizes.Count);
+            for (int i = 0; i < sizes.Count; i++) { SheetView v = sizes[i].View; sz[i] = BodyShape.Of(v.Num("raio"), v.Num("frente"), v.Num("lado")); }
 
             Copy(builder.Allocate(ref root.StrikeLists, lists.Count), lists);
             Copy(builder.Allocate(ref root.Phases, phases.Count), phases);

@@ -306,6 +306,9 @@ namespace Hearth.Village
         public float Health;
     }
 
+    /// <summary>Pelo caminho traçado; direto, um passo de cada vez, junto do inimigo; ou parado atrás de alguém.</summary>
+    public enum VillagerGait : byte { Path, Stepping, Waiting }
+
     /// <summary>Where the villager is: feet position in world units (voxel centre at +0.5 on x and z).</summary>
     public struct VillagerBody : IComponentData
     {
@@ -317,6 +320,14 @@ namespace Hearth.Village
         public double GuardUntil;
         public bool Sleeping;
         public bool Working;
+        /// <summary>Como anda na luta (sem caminho traçado), para o desenho; e há quantos segundos quer andar e tem alguém na frente (BodySpace). Não vão ao save.</summary>
+        public VillagerGait Gait;
+        public float Held;
+        /// <summary>Quanto o desenho ainda está abaixo (negativo) ou acima do degrau em que ele já pisa.</summary>
+        public float Rise;
+        /// <summary>O gesto da esquiva em curso e quando começou, para o desenho. Não vai ao save.</summary>
+        public Hearth.Fighting.DodgePose Dodge;
+        public double DodgeAt;
 
         public int3 Feet => (int3)math.floor(Position + new float3(0f, 0.01f, 0f));
 
@@ -482,6 +493,8 @@ namespace Hearth.Village
         MendCart = 83,
         /// <summary>EXTRA-7: pôr a corda num animal comprado (Entity) e levá-lo ao cercado. (83 é do conserto da carroça, EXTRA-8.)</summary>
         LeadAnimal = 84,
+        /// <summary>BASE-5, 3.15: sair de uma área marcada (Target a saída, Index o nível, Entity quem ele enfrentava).</summary>
+        Dodge = 85,
     }
 
     /// <summary>Practice when there is nothing else to do: a little experience, up to

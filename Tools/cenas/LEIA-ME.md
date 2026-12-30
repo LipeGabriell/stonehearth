@@ -59,7 +59,7 @@ Para deslocar a posição, use `de=norte|sul|leste|oeste|nordeste... dist=40`. C
 
 ## Comandos
 
-Há 85 comandos em 8 famílias. A ajuda completa sai de `ajuda`.
+Há 88 comandos em 8 famílias. A ajuda completa sai de `ajuda`.
 
 **tempo** (9):
 
@@ -73,10 +73,13 @@ Há 85 comandos em 8 famílias. A ajuda completa sai de `ajuda`.
 - `dia n=N`
 - `clima tipo=limpo|chuva|tempestade|neve|neblina|vento|seca|nevasca [horas=24]`
 
-**vila** (17):
+**vila** (20):
 
 - `vila [aldeoes=12] [comida=200] [tora=] [pedra=]`: completa até N aldeões, enche o estoque e as necessidades.
 - `aldeoes n= [oficio=] [nivel=0..4] [em=vila]`
+- `esquadrao [nivel=4] [entrosamento=90] [em=vila] [frente=leste]`: dez guerreiros com o mesmo equipamento, já num esquadrão. Só o nível e o entrosamento mudam.
+- `bando [n=14] [em=aqui]`: orcs em fileiras, cada um no seu lugar, já atrás da vila.
+- `placar [zerar=nao]`: a conta da luta desde a última vez que se zerou (tempo, vida perdida, caídos, trocas, golpes em área desviados, tiros com aliado na linha).
 - `dar item= [n=20] [qualidade=comum|fina|excelente|obra-prima]`: põe nas pilhas da vila. O que não couber vai para uma pilha nova junto do estandarte.
 - `tirar item= [n=]`
 - `encher [quem=todos]`
@@ -191,11 +194,13 @@ Um comando por linha. Linhas em branco e linhas que começam com `#` são ignora
 - `esperar ate=<condição> [max=60s]`. As condições:
   - `combate`, `orcs`, `sem-orcs`, `caido`;
   - `cacada-persegue`, `cacada-come`, `sem-cacada`, `fera-e-orc` (uma fera e um orc se enfrentando);
+  - `fim-da-luta`: houve luta, e há 1,5 s não há inimigo por perto;
   - `noite`, `dia`;
   - `evento`, `evento-depois`;
   - `dragao-voando`, `nevasca`, `seca`, `chuva`;
   - `acampamento` (de pé), `assalto` (o ataque ao acampamento chegou e luta), `encontro` (luta na estrada), `sem-rampa` (uma carroça não achou passagem), `caminho-aberto` (nenhuma carroça barrada), `meteoros` (há cratera).
 - `capturar nome.png [ui=nao]`: a cena com a interface, 1600 × 900.
+- `filmar <nome> [segundos=20] [quadros=30] [ate=condição]`: um JPG por quadro, na pasta `<nome>`, no relógio do jogo. O vídeo sai liso mesmo que o PC demore em cada quadro. Só os balões aparecem por cima. Para juntar: `ffmpeg -framerate 30 -i <nome>/%05d.jpg -c:v libx264 -pix_fmt yuv420p -crf 20 <nome>.mp4`.
 - `janela <id> [aba=Nome]` / `janela fechar`: o mesmo que clicar no estandarte da barra. Os ids são cidade, moradores, construir, colocar, colher, zonas, oficios, defesa, vizinhos, diario. `aba=` abre a aba da janela da Cidade (Geral, Travando, Estoque, Metas, Diário, Vizinhos, Mapa).
 - `ficha [quem=]`: a ficha de um aldeão.
 - `console [linha]`: abre o console do F10 e roda a linha nele. `console` de novo fecha.

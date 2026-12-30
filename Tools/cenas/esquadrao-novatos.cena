@@ -1,0 +1,17 @@
+# BASE-5, 3.16: a comparação às cegas. Os dois roteiros são iguais, linha por linha, menos o nível e o entrosamento.
+mundo semente=12345
+vila aldeoes=1 comida=60
+hora h=11
+clima tipo=limpo
+ver-tudo sim
+carregar em=vila de=leste dist=20 raio=4
+esperar carregar
+velocidade x=1
+esquadrao nivel=0 entrosamento=5 em=vila de=leste dist=10 frente=leste
+bando n=14 em=vila de=leste dist=34
+camera olhar=vila de=leste dist=16 distancia=34 giro=25 inclinacao=52
+placar zerar=sim
+filmar filme segundos=60 quadros=30 ate=fim-da-luta
+placar
+capturar depois.png ui=nao
+despejar estado.txt

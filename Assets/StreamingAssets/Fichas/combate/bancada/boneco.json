@@ -1,7 +1,7 @@
 {
   "id": "boneco", "nome": "Boneco de treino", "lado": "vila", "natureza": "morto", "cerebro": "parado",
   "vida": 400, "ataque": 3, "defesa": 1,
-  "corpo": { "raio": 0.4, "passo": 0 },
+  "corpo": { "raio": 0.5, "passo": 0 },
   "resistencias": { "fogo": 1.5 },
   "modelo": "boneco",
   "golpes": ["boneco.soco", "boneco.flecha", "boneco.pedra", "boneco.cone", "boneco.circulo", "boneco.chuva", "boneco.linha"],

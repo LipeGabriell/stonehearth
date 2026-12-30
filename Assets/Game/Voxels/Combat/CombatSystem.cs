@@ -53,9 +53,10 @@ namespace Hearth.Fighting
         DangerField _danger;
         SheetSet _set;
         Entity _colony, _world;
-        // Para um mundo sem terreno ou sem peças: os jobs exigem as coleções criadas, mesmo vazias.
-        NativeHashMap<int3, Entity> _noMap;
-        NativeHashSet<int3> _noSet;
+        CombatTerrain _ground;
+        NativeReference<int> _areaHits;
+        /// <summary>Quantas vezes uma área pegou alguém da vila neste mundo.</summary>
+        public int AreaHits => _areaHits.Value;
 
         readonly List<Entity> _dead = new List<Entity>();
         readonly List<CombatImpact> _impacts = new List<CombatImpact>();
@@ -93,8 +94,8 @@ namespace Hearth.Fighting
             _taken = new NativeHashSet<int3>(128, P);
             _cards = new NativeHashMap<Entity, CombatVillagers.Card>(64, P);
             _danger = DangerField.Create(P);
-            _noMap = new NativeHashMap<int3, Entity>(1, P);
-            _noSet = new NativeHashSet<int3>(1, P);
+            _ground = new CombatTerrain(this);
+            _areaHits = new NativeReference<int>(P);
             RequireForUpdate<WorldTime>();
         }
 
@@ -102,12 +103,15 @@ namespace Hearth.Fighting
         {
             CompleteDependency();
             _contacts.Dispose(); _grid.Dispose(); _index.Dispose(); _zoneCells.Dispose(); _zoneList.Dispose(); _shotList.Dispose(); _shotEntities.Dispose(); _hits.Dispose(); _hitList.Dispose();
-            _notes.Dispose(); _noteList.Dispose(); _taken.Dispose(); _cards.Dispose(); _danger.Dispose(); _noMap.Dispose(); _noSet.Dispose();
+            _notes.Dispose(); _noteList.Dispose(); _taken.Dispose(); _cards.Dispose(); _danger.Dispose(); _ground.Dispose(); _areaHits.Dispose();
         }
 
         protected override void OnUpdate()
         {
-            if (_fighters.IsEmptyIgnoreFilter && _zones.IsEmptyIgnoreFilter && _shots.IsEmptyIgnoreFilter)
+            bool fight = !_fighters.IsEmptyIgnoreFilter || !_zones.IsEmptyIgnoreFilter || !_shots.IsEmptyIgnoreFilter;
+            if (_colony == Entity.Null || !EntityManager.Exists(_colony)) _colony = Colony.Ensure(EntityManager);
+            bool dragon = DragonDanger.Any(EntityManager, _colony);
+            if (!fight && !dragon)
             {
                 if (_impacts.Count > 0) _impacts.Clear();
                 if (_danger.Areas.Length > 0 || _danger.Burning.Count > 0) _danger.Clear();
@@ -117,7 +121,6 @@ namespace Hearth.Fighting
             long started = System.Diagnostics.Stopwatch.GetTimestamp();
             EntityManager em = EntityManager;
             // Guardadas: procurar as duas a cada quadro alocaria.
-            if (_colony == Entity.Null || !em.Exists(_colony)) _colony = Colony.Ensure(em);
             if (_world == Entity.Null || !em.Exists(_world)) _world = CombatFighters.World(em);
             Entity colony = _colony, world = _world;
             if (_set != CombatSheets.Set)
@@ -131,17 +134,26 @@ namespace Hearth.Fighting
             // Tudo o que é ficha conta em segundos de tela; o que é do aldeão (Defender-se, o aviso, a queda), no relógio do jogo.
             double clockNow = em.GetComponentData<WorldTime>(colony).Seconds, now = clockNow / CombatClock.Rate(clock);
 
+            if (!fight)
+            {
+                // Só as marcas do Rubro: ninguém de ficha luta, e a esquiva precisa saber onde elas estão.
+                _danger.Clear();
+                DragonDanger.Read(em, colony, CombatClock.Rate(clock), ref _danger);
+                _danger.Expire(now);
+                return;
+            }
             ReadZonesAndShots(em, now);
             GatherPersons(em, now, clockNow);
             int persons = _contacts.Length;
             int most = persons + _fighters.CalculateEntityCountWithoutFiltering();
             if (_contacts.Capacity < most) _contacts.Capacity = most * 2;
             BlobAssetReference<CombatBlob> db = CombatSheets.Blob;
-            bool flat = !Ground(out VoxelReader.JobView terrain);
+            bool flat = !_ground.Open(out VoxelReader.JobView terrain);
             NativeArray<CombatContact> contacts = _contacts.AsDeferredJobArray();
             NativeQueue<CombatHit>.ParallelWriter hits = _hits.AsParallelWriter();
             NativeQueue<CombatNote>.ParallelWriter notes = _notes.AsParallelWriter();
             _danger.Clear();
+            DragonDanger.Read(em, colony, CombatClock.Rate(clock), ref _danger);
 
             // Índice; estados e áreas; o que está marcado no chão; os lugares em volta dos alvos.
             JobHandle h = new GatherFightersJob { Db = db, Contacts = _contacts.AsParallelWriter() }.ScheduleParallel(Dependency);
@@ -149,13 +161,13 @@ namespace Hearth.Fighting
             h = new StatesJob { Db = db, Contacts = _contacts, States = GetBufferLookup<ActiveState>(), Persons = GetBufferLookup<PersonState>(), World = world, ZoneCells = _zoneCells, Zones = _zoneList, Index = _index, Dt = dt, Now = now }.Schedule(h);
             h = new DangerJob { Db = db, Danger = _danger, Now = now }.Schedule(h);
             h = new DangerRestJob { Db = db, Danger = _danger, Shots = _shotList, ZoneCells = _zoneCells, Now = now }.Schedule(h);
-            h = new PlacesJob { Db = db, Contacts = _contacts, Index = _index, Terrain = terrain, Flat = flat, Intents = GetComponentLookup<CombatIntent>(), Fighters = GetComponentLookup<Fighter>(true), Stats = GetComponentLookup<FighterStats>(true), Taken = _taken }.Schedule(h);
+            h = new PlacesJob { Db = db, Contacts = _contacts, Index = _index, Terrain = terrain, Flat = flat, Now = now, Intents = GetComponentLookup<CombatIntent>(), Fighters = GetComponentLookup<Fighter>(true), Taken = _taken }.Schedule(h);
             // Os golpes: a vila, o que cai do ar, as criaturas.
             JobHandle village = persons > 0 ? new PersonStrikesJob { Db = db, Contacts = contacts, Grid = _grid, Terrain = terrain, Flat = flat, Hits = hits, Dt = dt }.Schedule(_contacts, 8, h) : h;
             JobHandle landing = _shotList.Length > 0 ? new LandingsJob { Db = db, Contacts = contacts, Grid = _grid, Shots = _shotList, Terrain = terrain, Flat = flat, Hits = hits, Notes = notes, Now = now }.Schedule(village) : village;
             h = new ActJob { Db = db, Contacts = contacts, Index = _index, Grid = _grid, Terrain = terrain, Flat = flat, Hits = hits, Notes = notes, Dt = dt, Now = now }.ScheduleParallel(landing);
             // O dano, em sequência e em ordem; depois a fase e o próximo golpe.
-            h = new ApplyJob { Db = db, Contacts = _contacts, Queue = _hits, Hits = _hitList, Shots = _shotList, States = GetBufferLookup<ActiveState>(), Persons = GetBufferLookup<PersonState>(), World = world,
+            h = new ApplyJob { Db = db, Contacts = _contacts, Queue = _hits, Hits = _hitList, Shots = _shotList, AreaHits = _areaHits, States = GetBufferLookup<ActiveState>(), Persons = GetBufferLookup<PersonState>(), World = world,
                 Vitals = GetComponentLookup<Vitals>(), Bodies = GetComponentLookup<CombatBody>(), Intents = GetComponentLookup<CombatIntent>(), Terrain = terrain, Flat = flat, Now = now }.Schedule(h);
             h = new ChooseJob { Db = db, Contacts = contacts, Index = _index, Grid = _grid, Danger = _danger, Terrain = terrain, Flat = flat, Free = em.GetComponentData<CombatWorld>(world).FreeStrikes, Notes = notes, Now = now }.ScheduleParallel(h);
             long scheduled = System.Diagnostics.Stopwatch.GetTimestamp();
@@ -177,31 +189,6 @@ namespace Hearth.Fighting
         }
 
         // ------------------------------------------------------------------ antes dos jobs
-
-        /// <summary>O terreno para os jobs. Falso num mundo sem terreno (chão plano).</summary>
-        bool Ground(out VoxelReader.JobView view)
-        {
-            view = default;
-            bool has = SystemAPI.HasSingleton<VoxelWorldState>() && SystemAPI.HasSingleton<VoxelWorldConfig>() && SystemAPI.HasSingleton<BlockRegistry>();
-            BufferLookup<VoxelCell> cells = GetBufferLookup<VoxelCell>(true);
-            if (has)
-            {
-                // O mesmo que VoxelReader.Create(em).ForJobs, montado dos singletons: aquele faz consultas e aloca a cada chamada.
-                view.Config = SystemAPI.GetSingleton<VoxelWorldConfig>();
-                view.Loaded = SystemAPI.GetSingleton<VoxelWorldState>().LoadedSubchunks;
-                view.Blocks = SystemAPI.GetSingleton<BlockRegistry>().Value;
-                if (SystemAPI.TryGetSingleton(out MechanicsState parts)) { view.Objects = parts.Occupancy; view.Passable = parts.Passable; view.Barriers = parts.Barriers; }
-                if (SystemAPI.TryGetSingleton(out LavaState lava)) view.Lava = lava.Cells;
-                if (SystemAPI.TryGetSingleton(out FireWallState wall)) view.FireWall = wall.Cells;
-                view.Barred = true; // porta fechada barra quem vem de fora, como com os orcs
-            }
-            view.Cells = cells;
-            if (!view.Loaded.IsCreated) view.Loaded = _noMap;
-            if (!view.Objects.IsCreated) view.Objects = _noMap;
-            if (!view.Passable.IsCreated) view.Passable = _noSet;
-            if (!view.Barriers.IsCreated) view.Barriers = _noSet;
-            return has;
-        }
 
         void ReadZonesAndShots(EntityManager em, double now)
         {
@@ -242,6 +229,7 @@ namespace Hearth.Fighting
                     foreach (int3 c in cells) { lo = math.min(lo, c.xz); hi = math.max(hi, c.xz); }
             lo -= PersonsNear;
             hi += PersonsNear;
+            _sim ??= World.GetExistingSystemManaged<VillagerSystem>();
             using NativeArray<Entity> all = _persons.ToEntityArray(Allocator.Temp);
             using NativeArray<VillagerBody> at = _persons.ToComponentDataArray<VillagerBody>(Allocator.Temp);
             for (int i = 0; i < all.Length; i++)
@@ -260,11 +248,20 @@ namespace Hearth.Fighting
                 n.Exposure = at[i].GuardUntil > clock ? 0.5f : 1f;
                 _contacts.Add(new CombatContact
                 {
-                    Id = who.Id, Entity = all[i], Position = at[i].Position, Heading = at[i].Heading, Radius = 0f, Health = em.GetComponentData<VillagerNeeds>(all[i]).Health, Reach = card.Reach, Ranged = card.Ranged,
-                    Side = (byte)village, Person = true, Numbers = n, StruckByIndex = -1,
+                    Id = who.Id, Entity = all[i], Position = at[i].Position, Heading = at[i].Heading, Radius = 0f, Shape = card.Shape, Health = em.GetComponentData<VillagerNeeds>(all[i]).Health, Reach = em.GetComponentData<VillagerTask>(all[i]).Kind == TaskKind.Dodge ? 0f : card.Reach, Ranged = card.Ranged,
+                    Side = (byte)village, Person = true, Numbers = n, StruckByIndex = -1, Aim = _sim?.TacticsOn == true ? AimOf(em, all[i]) : 0, Threat = _sim?.ThreatOf(all[i]) ?? 0f,
                 });
             }
             if (_cards.Count > 512) _cards.Clear(); // gente que foi embora não fica para sempre
+        }
+
+        VillagerSystem _sim;
+
+        /// <summary>O lutador de ficha que ele escolheu enfrentar (0: nenhum).</summary>
+        static int AimOf(EntityManager em, Entity v)
+        {
+            VillagerTask t = em.GetComponentData<VillagerTask>(v);
+            return t.Kind == TaskKind.Defend && t.Entity != Entity.Null && em.HasComponent<Fighter>(t.Entity) ? em.GetComponentData<Fighter>(t.Entity).Id : 0;
         }
 
         // ------------------------------------------------------------------ depois dos jobs
@@ -439,19 +436,22 @@ namespace Hearth.Fighting
 
         // ------------------------------------------------------------------ perguntas
 
+        /// <summary>O campo do perigo da última conta, para a esquiva (que reserva saídas nele).</summary>
+        public DangerField Danger => _danger;
+
         /// <summary>As áreas marcadas agora (a última conta), para a bancada e o desenho.</summary>
         public NativeArray<DangerArea>.ReadOnly Dangers => _danger.Areas.AsArray().AsReadOnly();
 
         /// <summary>
         /// Para cada um: está numa área que o fere, quando ela cai, de que lado é, e a saída mais perto, já
-        /// reservada. As perguntas vão em ordem de id. É a base da esquiva; nenhum aldeão a usa ainda.
+        /// reservada. As perguntas vão em ordem de id. É para a bancada; a vila pergunta pelo DodgeJob.
         /// </summary>
         public void Ask(IReadOnlyList<Entity> who, List<DangerAnswer> answers)
         {
             answers.Clear();
             EntityManager em = EntityManager;
             if (!CombatSheets.Ready || _set != CombatSheets.Set) { foreach (Entity _ in who) answers.Add(new DangerAnswer { Area = -1 }); return; }
-            bool flat = !Ground(out VoxelReader.JobView terrain);
+            bool flat = !_ground.Open(out VoxelReader.JobView terrain);
             using var list = new NativeArray<CombatContact>(who.Count, Allocator.TempJob);
             using var said = new NativeArray<DangerAnswer>(who.Count, Allocator.TempJob);
             var order = new int[who.Count];

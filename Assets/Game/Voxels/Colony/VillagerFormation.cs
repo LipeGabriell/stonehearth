@@ -15,8 +15,8 @@ namespace Hearth.Village
     public partial class VillagerSystem
     {
         const int FormationWidth = 5, FormationRows = 12;
-        /// <summary>De um lugar ao outro (blocos): um aldeão tem 1,3 de largura.</summary>
-        const int FormationStep = 2;
+        /// <summary>De um lugar ao outro, para o lado e para trás (blocos): um aldeão tem quase 2,4 de uma mão à outra.</summary>
+        const int FormationStep = 3, FormationDepth = 2;
         /// <summary>A primeira fileira fica a tantos blocos do ponto de reunião.</summary>
         const int FormationFront = 2;
         /// <summary>Um lugar sem dono por tantos segundos fica livre para outro.</summary>
@@ -38,7 +38,7 @@ namespace Hearth.Village
         static int2 FormationCell(int side, int row, int place)
         {
             // Do meio para as pontas: 0, 1, -1, 2, -2.
-            int along = (place + 1) / 2 * ((place & 1) == 1 ? 1 : -1) * FormationStep, away = FormationFront + row * FormationStep;
+            int along = (place + 1) / 2 * ((place & 1) == 1 ? 1 : -1) * FormationStep, away = FormationFront + row * FormationDepth;
             return side switch { 0 => new int2(along, away), 1 => new int2(along, -away), 2 => new int2(away, along), _ => new int2(-away, along) };
         }
 

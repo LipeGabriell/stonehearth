@@ -397,7 +397,7 @@ namespace Hearth.Client
             }
         }
 
-        internal static void DrawOrc(in Raider r, double now, ClanId clan = ClanId.None)
+        public static void DrawOrc(in Raider r, double now, ClanId clan = ClanId.None)
         {
             bool down = now < r.StunnedUntil;
             bool laden = r.Carrying != Entity.Null || r.LootCount > 0;
@@ -407,7 +407,7 @@ namespace Hearth.Client
             float stride = r.Moving && !down ? Mathf.Sin(r.Stride) : 0f;
             float breath = down ? 0f : Mathf.Sin(t * 2.6f + r.Home.x) * 0.018f;
             float swing = !down && now < r.StrikeUntil ? Mathf.Pow(0.5f + 0.5f * Mathf.Sin(t * 11f), 2) : 0f;
-            float lean = down ? 84f : reaching ? 22f : laden ? 12f : taking ? -6f : 8f * swing;
+            float lean = down ? 84f : reaching ? 22f : laden ? 12f : taking ? -6f : 0f; // no soco, reto: encostado, a cabeça não entra na de quem ele bate
             float scale = r.Kind == RaiderKind.Chief ? 1.25f : 1f;
             var root = Matrix4x4.TRS((Vector3)r.Position, Quaternion.Euler(0, r.Heading * Mathf.Rad2Deg, 0), Vector3.one * scale);
             float lift = down ? 0.76f : 0.05f + breath + 0.065f * Mathf.Abs(stride);
@@ -426,7 +426,7 @@ namespace Hearth.Client
                     : root * Matrix4x4.TRS(boot, Quaternion.Euler(-foot * 9f, 0, 0), Vector3.one));
                 float punch = side > 0 ? swing : 0f;
                 float raise = down ? 0 : taking ? 0.66f + 0.12f * Mathf.Sin(t * 5f) : laden ? 0.38f : 0.31f * punch;
-                float reach = down ? 0 : taking || reaching ? 0.58f : laden ? 0.28f : 0.67f * punch - foot * 0.32f;
+                float reach = down ? 0 : taking || reaching ? 0.58f : laden ? 0.28f : 0.35f * punch - foot * 0.32f;
                 var hand = new Vector3(side * 0.9f, 0.8f + raise + 0.08f * Mathf.Abs(foot), 0.1f + reach);
                 VoxArt.Draw(side < 0 ? "animals/orc_hand_left" : "animals/orc_hand", torso * Matrix4x4.TRS(hand, Quaternion.Euler(-raise * 48, 0, 0), Vector3.one));
             }

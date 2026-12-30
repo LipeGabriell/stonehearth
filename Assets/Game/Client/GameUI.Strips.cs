@@ -187,6 +187,7 @@ namespace Hearth.Client
             panel.Add(strip);
             MilitiaRows(panel);
             NotorietyRows(panel, em);
+            SquadRows(panel);
 
             // The danger.
             WorldTime time = em.GetComponentData<WorldTime>(colony);

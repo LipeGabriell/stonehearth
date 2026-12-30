@@ -1,7 +1,7 @@
 {
   "id": "javali-de-treino", "nome": "Javali de treino", "lado": "feras", "natureza": "vivo", "cerebro": "territorio",
   "vida": 28, "ataque": 3, "defesa": 1,
-  "corpo": { "raio": 0.4, "passo": 3.4 },
+  "corpo": { "raio": 0.5, "frente": 1.25, "passo": 3.4 },
   "territorio": { "raio": 12, "persegue_ate": 24 },
   "modelo": "javali-de-musgo",
   "golpes": ["javali-de-treino.presas"],

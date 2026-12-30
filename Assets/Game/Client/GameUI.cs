@@ -65,6 +65,9 @@ namespace Hearth.Client
             BuildHud();
         }
 
+        /// <summary>For capture tests: only the balloons over the world, without the bars and windows.</summary>
+        public void ShowHud(bool on) { _hud.style.visibility = on ? Visibility.Visible : Visibility.Hidden; _hud.style.opacity = on ? 1f : 0f; }
+
         /// <summary>For capture tests: render the interface into a texture instead of the screen.</summary>
         public void RenderTo(RenderTexture texture)
         {
@@ -527,6 +530,7 @@ namespace Hearth.Client
                 new[] { "Sem limite", "30", "60", "120" }, GameSettings.FrameCap switch { 30 => 1, 60 => 2, 120 => 3, _ => 0 },
                 i => GameSettings.FrameCap = i switch { 1 => 30, 2 => 60, 3 => 120, _ => 0 });
             OnOff("Sincronia vertical", "Sincroniza os quadros com o monitor para evitar cortes na imagem.", GameSettings.VSync, on => GameSettings.VSync = on);
+            if (Hearth.Fighting.TacticsRules.On) OnOff("Chamados na luta", "Os balões de quem avisa os outros", GameSettings.FightCalls, on => GameSettings.FightCalls = on);
             OnOff("Mostrar FPS", "Atalho: F3", GameSettings.ShowFps, on => GameSettings.ShowFps = on);
             OnOff("Bancada de testes", "Atalho: F10. Os mundos em que for usada ficam marcados como mundo de testes.", GameSettings.Bench, on => GameSettings.Bench = on);
 

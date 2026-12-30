@@ -38,7 +38,7 @@ namespace Hearth.Village
                     }
                 if (target != Entity.Null)
                 {
-                    float reach = Combat.Ranged(who.Profession) ? Combat.Reach(who.Profession) - 1f : Combat.MeleeReach - 0.4f;
+                    float reach = Combat.Ranged(who.Profession) ? Combat.Reach(who.Profession) - 1f : Combat.StandReach;
                     int3 rf = (int3)math.floor(targetAt + new float3(0f, 0.01f, 0f));
                     if (math.distance(targetAt, at) > reach)
                     {

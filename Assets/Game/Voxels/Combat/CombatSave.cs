@@ -28,13 +28,19 @@ namespace Hearth.Fighting
             public string cast = ""; public int castTarget; public float ax, ay, az, dx, dz, gone; public double starts, ends; public bool advancing; public long rolls;
             public List<int> struck = new List<int>();
             public string ordered = ""; public bool orderedAt; public float ox, oy, oz;
-            public double nextLook, nextAim; public int aimedAt; public bool wake, inDanger, hasPlace; public int px, py, pz;
+            public double nextLook, nextAim; public int aimedAt; public bool wake, inDanger, seated; public float seatAngle, sx, sy, sz; public int seatRing; public double seatTry;
+            /// <summary>Onde estava no quadro de antes, para que lado, e há quanto tempo espera a vez (BodySpace).</summary>
+            public bool body; public float bx, by, bz, bh, held;
             public List<StateDto> states = new List<StateDto>();
             public List<CoolDto> cooldowns = new List<CoolDto>();
             public List<PointDto> marks = new List<PointDto>();
         }
         [Serializable] public class ZoneDto { public string id, side; public double until; public int owner; public List<int> cells = new List<int>(); }
         [Serializable] public class PersonDto { public int who; public string state; public double until; public int by; }
+
+        /// <summary>Quem já viu uma área marcada: quando entrou nela, quando reage, quando ela cai.</summary>
+        [Serializable] public class DodgeDto { public int who; public double saw, acts, lands; }
+        public List<DodgeDto> dodges = new List<DodgeDto>();
 
         public int nextId;
         /// <summary>As fichas eram as que vieram com o jogo? (o resumo do texto delas, para entender um relato de erro)</summary>
@@ -46,12 +52,14 @@ namespace Hearth.Fighting
         public static CombatSave Capture(EntityManager em)
         {
             var save = new CombatSave();
+            em.World.GetExistingSystemManaged<Hearth.Village.VillagerSystem>()?.SaveDodges(save.dodges);
             using var world = em.CreateEntityQuery(ComponentType.ReadOnly<CombatWorld>());
             if (world.IsEmpty || CombatSheets.Set == null) return save;
             Entity w = world.GetSingletonEntity();
             save.nextId = em.GetComponentData<CombatWorld>(w).NextId;
             save.sheets = CombatSheets.Set.Fingerprint;
             SheetSet set = CombatSheets.Set;
+            BodySpaceSystem space = em.World.GetExistingSystemManaged<BodySpaceSystem>();
             foreach (PersonState p in em.GetBuffer<PersonState>(w)) save.persons.Add(new PersonDto { who = p.Id, state = set.IdOf(CombatSheets.State, p.State), until = p.Until, by = p.By });
             using (var q = em.CreateEntityQuery(ComponentType.ReadOnly<Fighter>()))
             using (var all = q.ToEntityArray(Allocator.Temp))
@@ -66,12 +74,13 @@ namespace Hearth.Fighting
                         fighter = f.Id, owner = f.Owner, sheet = set.IdOf(CombatSheets.Fighter, f.Sheet), phases = f.PhasesDone, phase = f.Phase, coolTimes = f.CooldownTimes, health = em.GetComponentData<Vitals>(e).Health,
                         x = b.Position.x, y = b.Position.y, z = b.Position.z, hx = b.Home.x, hy = b.Home.y, hz = b.Home.z, heading = b.Heading, posture = (int)b.Posture,
                         target = i.Target, hurtBy = i.HurtBy, hurtAt = i.HurtAt, ordered = set.IdOf(CombatSheets.Strike, i.Ordered), orderedAt = i.OrderedAt, ox = i.OrderPoint.x, oy = i.OrderPoint.y, oz = i.OrderPoint.z,
-                        nextLook = i.NextLook, nextAim = i.NextAim, aimedAt = i.AimedAt, wake = i.Wake, inDanger = i.InDanger, hasPlace = i.HasPlace, px = i.Place.x, py = i.Place.y, pz = i.Place.z,
+                        nextLook = i.NextLook, nextAim = i.NextAim, aimedAt = i.AimedAt, wake = i.Wake, inDanger = i.InDanger, seated = i.Seat.Has, seatAngle = i.Seat.Angle, seatRing = i.Seat.Ring, sx = i.Seat.At.x, sy = i.Seat.At.y, sz = i.Seat.At.z, seatTry = i.Seat.NextTry,
                         cast = set.IdOf(CombatSheets.Strike, c.Strike), castTarget = c.Target, ax = c.At.x, ay = c.At.y, az = c.At.z, dx = c.Dir.x, dz = c.Dir.y, starts = c.Starts, ends = c.Ends,
                         advancing = c.Advancing, gone = c.Gone, rolls = c.Rolls,
                     };
                     for (int l = 0; l < 3; l++) if (f.Layer(l) != SheetIds.None) d.layers.Add(set.IdOf(CombatSheets.Layer, f.Layer(l)));
                     for (int k = 0; k < c.Struck.Length; k++) d.struck.Add(c.Struck[k]);
+                    if (space != null && space.Recall(e, out BodyMemory was)) { d.body = true; d.bx = was.At.x; d.by = was.At.y; d.bz = was.At.z; d.bh = was.Heading; d.held = was.Held; }
                     foreach (ActiveState s in em.GetBuffer<ActiveState>(e)) d.states.Add(new StateDto { id = set.IdOf(CombatSheets.State, s.State), until = s.Until, by = s.By });
                     foreach (Cooldown s in em.GetBuffer<Cooldown>(e)) d.cooldowns.Add(new CoolDto { id = set.IdOf(CombatSheets.Strike, s.Strike), ready = s.ReadyAt });
                     foreach (GroundMark m in em.GetBuffer<GroundMark>(e)) d.marks.Add(new PointDto { x = m.Centre.x, y = m.Centre.y, z = m.Centre.z });
@@ -93,7 +102,9 @@ namespace Hearth.Fighting
         /// <summary>Depois dos aldeões (os estados deles são pelo id).</summary>
         public static void Restore(EntityManager em, CombatSave save)
         {
-            if (save == null || save.nextId == 0) return;
+            if (save == null) return;
+            em.World.GetExistingSystemManaged<Hearth.Village.VillagerSystem>()?.LoadDodges(save.dodges);
+            if (save.nextId == 0) return;
             if (!CombatSheets.Ready) { UnityEngine.Debug.LogError("[Fichas] a luta do save não entrou: " + SheetLibrary.LastReport?.Text(5)); return; }
             SheetSet set = CombatSheets.Set;
             Entity w = CombatFighters.World(em);
@@ -124,10 +135,11 @@ namespace Hearth.Fighting
                 em.SetComponentData(e, v);
                 CombatIntent i = CombatIntent.Idle;
                 i.Target = d.target; i.HurtBy = d.hurtBy; i.HurtAt = d.hurtAt; i.Ordered = Of(CombatSheets.Strike, d.ordered, d.sheet);
-                i.OrderedAt = d.orderedAt; i.OrderPoint = new float3(d.ox, d.oy, d.oz); i.NextLook = d.nextLook; i.NextAim = d.nextAim; i.AimedAt = d.aimedAt; i.Wake = d.wake; i.InDanger = d.inDanger; i.HasPlace = d.hasPlace; i.Place = new int3(d.px, d.py, d.pz);
+                i.OrderedAt = d.orderedAt; i.OrderPoint = new float3(d.ox, d.oy, d.oz); i.NextLook = d.nextLook; i.NextAim = d.nextAim; i.AimedAt = d.aimedAt; i.Wake = d.wake; i.InDanger = d.inDanger; i.Seat = new Seat { Has = d.seated, Target = i.Target, Angle = d.seatAngle, Ring = (byte)d.seatRing, At = new float3(d.sx, d.sy, d.sz), NextTry = d.seatTry };
                 em.SetComponentData(e, i);
                 var c = new Casting { Strike = Of(CombatSheets.Strike, d.cast, d.sheet), Target = d.castTarget, At = new float3(d.ax, d.ay, d.az), Dir = new float2(d.dx, d.dz), Starts = d.starts, Ends = d.ends,
                     Advancing = d.advancing, Gone = d.gone, Rolls = (uint)d.rolls };
+                if (d.body) em.World.GetExistingSystemManaged<BodySpaceSystem>()?.Remember(e, new BodyMemory { At = new float3(d.bx, d.by, d.bz), Heading = d.bh, Held = d.held });
                 foreach (int s in d.struck) if (c.Struck.Length < c.Struck.Capacity) c.Struck.Add(s);
                 em.SetComponentData(e, c);
                 foreach (StateDto s in d.states) { ushort k = Of(CombatSheets.State, s.id, d.sheet); if (k != SheetIds.None) em.GetBuffer<ActiveState>(e).Add(new ActiveState { State = k, Until = s.until, By = s.by }); }

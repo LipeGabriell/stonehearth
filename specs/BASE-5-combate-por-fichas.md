@@ -487,6 +487,14 @@ Os passos 5 a 8 copiam a ordem do Rubro de hoje: primeiro ele apanha, depois mor
 
 Uma grade única em células de 12 blocos, como a da fauna (`FaunaContact.Cell`), com posição, raio, lado e `FighterId` de cada lutador. Refeita uma vez por quadro num job. Substitui a grade da fauna, as listas `_people` de cinco sistemas e a `s_people` da Fúria, `_standing`, `s_foes` e os laços de `GuardWolves`.
 
+**O espaço de cada corpo (27/12).** Ninguém fica dentro de ninguém: vale para orc, fera, guarda, milícia e lutador de ficha.
+
+- **Tamanho:** `corpo` na ficha do lutador (`raio`, `frente` para quem anda em quatro patas, `lado` para quem anda em pé) e `tamanhos.json` para quem ainda não tem ficha: aldeão, orc, chefe, sequestrador, Druida em forma. O corpo é um traço com espessura: o bicho é comprido, a pessoa é mais larga que funda, com a cabeça e as mãos na conta.
+- **Lugar:** quem vai bater toma um lado do inimigo (`CombatSeats`), encosta de frente e acompanha se ele anda. Sem lado livre, espera na volta de fora. Perto do inimigo ninguém usa a busca de caminho.
+- **Separação:** depois que todos andaram, `BodySpaceSystem` tira quem entrou no espaço de outro. Quem anda cede a quem está parado, e quem bate quase não sai do lugar. É daí que sai a fila na porta. Dois que se cruzam num corredor sem espaço dos lados passam um pelo outro depois de 1 segundo; é a única hora em que dois corpos se atravessam.
+- **Alcance:** conta até o ponto mais perto do corpo. De frente é a distância de sempre; de lado alcança o ombro, e no bicho, o focinho.
+- **Fica de fora:** o civil que não luta continua passando pelos seus como antes, o mascote e as criaturas das regiões que ainda não são ficha.
+
 ### 3.14 As criaturas brigam entre si
 
 Decisão do Felipe (26/12). Uma quarta resposta entra na tabela de lados: `caca` (persegue para comer, só com fome), ao lado de `ataca`, `revida` e `ignora`.
@@ -559,6 +567,16 @@ Números de teste. O atributo Velocidade e os traços somam por cima; ferido, do
 **Testes:** com a mesma marca de 2,5 blocos e aviso de 2 s, o Mestre sai sempre, o Experiente quase sempre e o Aprendiz só se estiver perto da borda; vinte pessoas saem sem se empilhar; ninguém sai de uma área para dentro de outra a partir de Experiente; ordem de ficar é respeitada; salvar no meio do aviso e carregar dá o mesmo resultado.
 
 **Quando entra:** a base (fase 1) já nasce sabendo responder "onde é perigoso e por onde se sai". Os aldeões passam a usar logo depois da fase 2, com o Rubro nas fichas, porque é a luta que mais marca o chão. É 1 lote.
+
+**Como ficou (27/12).** `CombatDodge.cs` (a conta, em Burst), `VillagerDodge.cs` (a vila) e `DragonDanger.cs` (as marcas do Rubro de hoje, só leitura; sai quando ele virar ficha).
+
+- A tabela vale como está. Especialista também avisa, não só o Mestre (é o "Cuidado!" de 3.16).
+- Do Experiente em diante, ninguém anda de fora para dentro de uma área marcada, em nenhuma tarefa. Especialista e Mestre continuam batendo da borda se alcançam.
+- Ordem de ficar: a de andar que o jogador deu, e a ronda que guarda um ponto. Quem corre por medo não conta como ordem.
+- Escapar com menos de 0,6 s de sobra dá 2 de experiência a quem luta por ofício. A marca por sobreviver a um chefe ainda não existe.
+- O escudo vale metade só contra os golpes das fichas; o fogo do Rubro ainda não olha o "Defender-se".
+- As três poses entram por `DodgePoses.Apply`, no cliente; o gesto e o começo dele já vêm em `VillagerBody.Dodge` e `DodgeAt`.
+- Orcs e feras ainda não esquivam. O rugido e as asas do Rubro não entram: não ferem.
 
 ### 3.16 Papéis na luta: o equipamento e o estado decidem
 
@@ -648,6 +666,17 @@ Os números são de teste. Um grupo misto fica no meio, e um Mestre entre Aprend
 **Quando entra:** junto com a esquiva (3.15), depois da fase 2 contra o Rubro, e vale contra orcs a partir da fase 6. São 2 lotes no total com a esquiva.
 
 ---
+
+**Como ficou (27/12).** `CombatTactics.cs` (papel, alvo, lugar, troca e chamados, num job só, todo quadro), `VillagerBattle.cs` (a vila cumpre), `Squads.cs` (esquadrões e save) e `GameUI.Squads.cs` (a tela).
+
+- **Coordenação de cada um:** 65% do nível e 35% do entrosamento do esquadrão. Abaixo de 0,3, a pessoa luta por conta própria; daí em diante, respeita o papel. O dano é sempre o mesmo.
+- **Papel:** curandeiro é apoio; alcance de 5 ou mais é à distância; defesa 3 ou mais, ou muita vida, é linha de frente. Na luta, os mais resistentes do grupo tomam a frente mesmo abaixo disso.
+- **Contra vários:** cada um da frente segura um, e o resto cai em cima do mesmo alvo. **Contra um grande:** de um a três na frente, os outros pelos lados.
+- **Ferido:** a frente pede troca com 60% da vida, cobre-se com o escudo enquanto ela não chega, e sai quando o substituto encosta. Abaixo de 30% sai da luta e vai até o apoio, que devolve 6% da vida por segundo até 70%, só a quem está ao lado dele e fora da luta.
+- **Chamados:** os cinco, em balão com desenho e palavra. No máximo dois por vez no grupo. Desligar os balões nas opções não desliga os chamados.
+- **Entrosamento:** começa em 10, sobe cerca de 9 por vitória (menos perto de 100; mais entre amigos), e cai meio ponto por dia depois de 24 dias sem lutar.
+- **Tela:** na faixa de Defesa, "Montar esquadrões" reparte quem está livre em grupos de uns dez; cada um abre para pôr e tirar gente. A ficha do aldeão mostra o papel com o motivo e deixa fixar outro.
+- **Ainda não:** dois esquadrões repartindo alvos entre si, orcs com papéis e chamados, e o bardo ou quem leva atadura como apoio.
 
 ## 4. O que não entra
 

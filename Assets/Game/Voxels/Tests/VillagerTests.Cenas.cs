@@ -116,6 +116,7 @@ namespace Hearth.Voxels.Tests
             {
                 Tick();
                 raids.Update();
+                Espaco.Update();
                 var cells = new HashSet<int3>();
                 foreach (Entity e in orcs) if (_em.Exists(e)) cells.Add(_em.GetComponentData<Raider>(e).Feet);
                 if (cells.Count == orcs.Count && apart < 0) apart = i;
@@ -126,6 +127,7 @@ namespace Hearth.Voxels.Tests
             {
                 Tick();
                 raids.Update();
+                Espaco.Update();
                 var last = new HashSet<int3>();
                 foreach (Entity e in orcs) last.Add(_em.GetComponentData<Raider>(e).Feet);
                 Assert.AreEqual(orcs.Count, last.Count, $"and they stay so ({i})");

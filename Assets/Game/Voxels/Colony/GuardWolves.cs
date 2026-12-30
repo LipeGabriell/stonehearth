@@ -87,17 +87,18 @@ namespace Hearth.Village
                 {
                     float best = float.MaxValue;
                     float3 foe = default;
-                    void Consider(float3 at)
+                    bool spatial = em.World.GetExistingSystemManaged<BodySpaceSystem>() != null;
+                    void Consider(float3 at, float heading, BodyShape body)
                     {
                         bool post = math.distance(at.xz, a.Den.xz) <= FaunaRules.GuardReach;
                         bool atKeeper = keeper && math.distance(at.xz, keeperAt.xz) <= FaunaRules.KeeperAttackedReach
                                         && math.distance(a.Position.xz, keeperAt.xz) <= FaunaRules.GuardReach;
                         if (!post && !atKeeper) return;
                         float d = math.distancesq(at, a.Position);
-                        if (d < best) { best = d; foe = at; }
+                        if (d < best) { best = d; float2 from = math.normalizesafe(a.Position.xz - at.xz, new float2(1f, 0f)); foe = at; if (!spatial) return; foe.xz += from * (CombatBodies.Contact(Beasts.Of(a).Shape, body, heading, from) + HuntRules.Gap); }
                     }
-                    for (int j = 0; j < animals.Length; j++) if (Beast(animals[j])) Consider(animals[j].Position);
-                    foreach (float3 orc in orcs) Consider(orc);
+                    for (int j = 0; j < animals.Length; j++) if (Beast(animals[j])) Consider(animals[j].Position, animals[j].Heading, Beasts.Of(animals[j]).Shape);
+                    foreach (float3 orc in orcs) Consider(orc, 0f, CombatBodies.Table.Orc);
                     if (best < float.MaxValue)
                     {
                         a.WanderTarget = foe;
@@ -116,10 +117,15 @@ namespace Hearth.Village
             }
         }
 
+        /// <summary>Encostados, sem um corpo dentro do outro, já dá para morder; cada um só o que está diante da boca.</summary>
+        static bool Meets(in WildAnimal g, float3 at, float heading, in BodyShape other) => math.abs(g.Position.y - at.y) < BodySpace.Tall
+            && CombatBodies.Gap(g.Position.xz, g.Heading, Beasts.Of(g).Shape, at.xz, heading, other) <= HuntRules.StrikeSlack;
+
         /// <summary>After the movement job: blows with whatever beast or orc stands within reach of a
         /// guard. They all bite it; it bites the nearest back, unless it is falling back.</summary>
         public static void Fight(EntityManager em, NativeArray<WildAnimal> animals, float dt)
         {
+            bool spatial = em.World.GetExistingSystemManaged<BodySpaceSystem>() != null;
             float reach = Combat.MeleeReach * Combat.MeleeReach;
             NativeArray<Entity> raiderIds = default;
             NativeArray<Raider> raiders = default;
@@ -138,9 +144,17 @@ namespace Hearth.Village
                         WildAnimal w = animals[j];
                         if (j == i || !Beast(w)) continue;
                         float d = math.distancesq(w.Position, g.Position);
-                        if (d > reach) continue;
-                        g.Health -= CombatMath.Resolve(Beasts.Of(w).Numbers, Numbers(g), new Blow { Weight = dt }).Points;
-                        if (d < best) { best = d; target = j; }
+                        bool on = d <= reach, meets = on || spatial && Meets(g, w.Position, w.Heading, Beasts.Of(w).Shape);
+                        if (!meets) continue;
+                        bool faces = CombatBodies.Faces(w.Position.xz, w.Heading, g.Position.xz);
+                        if (!faces && w.State != WildAnimalState.Hunt)
+                        {
+                            // Atacado de lado, vira-se para quem o morde.
+                            w.Heading = math.atan2(g.Position.x - w.Position.x, g.Position.z - w.Position.z);
+                            animals[j] = w;
+                        }
+                        if (on || faces) g.Health -= CombatMath.Resolve(Beasts.Of(w).Numbers, Numbers(g), new Blow { Weight = dt }).Points;
+                        if (d < best && (on || CombatBodies.Faces(g.Position.xz, g.Heading, w.Position.xz))) { best = d; target = j; }
                     }
                     if (!raiders.IsCreated)
                     {
@@ -154,9 +168,9 @@ namespace Hearth.Village
                         Raider o = raiders[r];
                         if (o.Health <= 0f || o.State == RaiderState.Gone) continue;
                         float d = math.distancesq(o.Position, g.Position);
-                        if (d > reach) continue;
+                        if (d > reach && (!spatial || !Meets(g, o.Position, o.Heading, CombatBodies.Of(CombatBodies.Table, o.Kind)))) continue;
                         g.Health -= Combat.Hit(Combat.RaiderAttack(o.Kind), FaunaRules.WolfDefense) * dt;
-                        if (d < best) { best = d; orc = r; target = -1; }
+                        if (d < best && (d <= reach || CombatBodies.Faces(g.Position.xz, g.Heading, o.Position.xz))) { best = d; orc = r; target = -1; }
                     }
                     if (!back)
                     {
@@ -188,6 +202,7 @@ namespace Hearth.Village
         /// nearest. Two wolves do not bring down an ox; an ox brought down is lost.</summary>
         public static void OxenFightBack(EntityManager em, NativeArray<WildAnimal> animals, float dt)
         {
+            bool spatial = em.World.GetExistingSystemManaged<BodySpaceSystem>() != null;
             using var q = em.CreateEntityQuery(typeof(Animal));
             if (q.IsEmpty) return;
             using var stock = q.ToEntityArray(Allocator.Temp);
@@ -204,7 +219,7 @@ namespace Hearth.Village
                     WildAnimal w = animals[j];
                     if (w.Kind != WildAnimalKind.Wolf || w.Tamed || w.Health <= 0f) continue;
                     float d = math.distancesq(w.Position, ox.Position);
-                    if (d > reach) continue;
+                    if (d > reach && (!spatial || CombatBodies.Bite(ox.Position, w.Position, w.Heading, Beasts.Of(w).Shape) > Combat.MeleeReach)) continue; // do focinho, e não do meio do lobo
                     bitten = true;
                     ox.Health -= CombatMath.Resolve(Beasts.Of(w).Numbers, Beasts.Tame(HerdRules.OxAttack, HerdRules.OxDefense, HerdRules.OxHealth), new Blow { Weight = dt }).Points;
                     if (d < best) { best = d; target = j; }

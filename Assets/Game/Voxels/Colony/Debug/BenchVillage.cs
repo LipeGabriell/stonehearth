@@ -24,6 +24,9 @@ namespace Hearth.Village
         {
             DebugBench.Register(F, "vila", "[aldeoes=12] [comida=200] [tora=0] [pedra=0]", "Completa a vila: aldeões até N (trabalhadores), pão e materiais no estoque, necessidades cheias.", Village);
             DebugBench.Register(F, "aldeoes","n=1 [oficio=trabalhador] [nivel=0] [em=vila]", "Cria N aldeões (nível de 0, Aprendiz, a 4, Mestre).", Spawn);
+            DebugBench.Register(F, "esquadrao", "[nivel=4] [entrosamento=90] [em=vila] [frente=leste]", "Dez guerreiros com o mesmo equipamento, já num esquadrão: um cavaleiro, cinco guardas (dois de elmo), três arqueiros e um curandeiro. Só o nível e o entrosamento mudam.", Squad_);
+            DebugBench.Register(F, "bando", "[n=14] [em=aqui]", "Orcs em fileiras, cada um no seu lugar, já atrás da vila.", Band);
+            DebugBench.Register(F, "placar", "[zerar=nao]", "A conta da luta desde a última vez que se zerou: tempo, vida perdida, caídos, trocas, golpes em área desviados e tiros com aliado na linha.", Tally);
             DebugBench.Register(F, "dar", "item=pao [n=20] [qualidade=comum]", "Põe itens no estoque (nas pilhas da vila; sem lugar, numa pilha nova junto do estandarte). qualidade= vale para móveis.", Give);
             DebugBench.Register(F, "tirar", "item=pao [n=20]", "Tira itens das pilhas da vila.", Take);
             DebugBench.Register(F, "encher", "[quem=todos]", "Enche as necessidades (comida, energia, humor e saúde em 1).", Fill);
@@ -85,6 +88,57 @@ namespace Hearth.Village
             }
             DebugBench.LastSpot = at;
             return $"{n} aldeão(ões) ({Professions.Name(p)}, nível {level}): {c.Names(made)}.";
+        }
+
+        static string Squad_(BenchCall c)
+        {
+            int level = math.clamp(c.Int("nivel", 4), 0, 4);
+            float bond = math.clamp(c.Float("entrosamento", 90f), 0f, 100f);
+            int3 at = c.Pos("em", "vila");
+            int2 ahead = c.Str("frente", "leste") switch { "norte" => new int2(0, 1), "sul" => new int2(0, -1), "oeste" => new int2(-1, 0), _ => new int2(1, 0) }, side = new int2(-ahead.y, ahead.x);
+            Profession[] trades = { Profession.Knight, Profession.Archer, Profession.Guard, Profession.Healer, Profession.Guard, Profession.Archer, Profession.Guard, Profession.Guard, Profession.Archer, Profession.Guard };
+            var random = Unity.Mathematics.Random.CreateFromIndex(77u);
+            var ids = new List<int>();
+            for (int i = 0; i < trades.Length; i++)
+            {
+                int3 feet = c.Ground(at.xz + side * (i % 5 * 3 - 6) - ahead * (i / 5 * 3), at.y);
+                Entity v = ColonySetup.SpawnVillager(c.Em, ColonySetup.RandomName(ref random), feet, trades[i], random.NextUInt(1, uint.MaxValue));
+                Villager who = c.Em.GetComponentData<Villager>(v);
+                who.Experience = XpFor(level);
+                who.Stats = new VillagerStats { Mind = 3, Body = 3, Spirit = 3 };
+                who.Trait = default;
+                c.Em.SetComponentData(v, who);
+                var gear = new Equipment { Helmet = i is 0 or 2 or 4 };
+                if (c.Em.HasComponent<Equipment>(v)) c.Em.SetComponentData(v, gear); else c.Em.AddComponentData(v, gear);
+                c.Em.SetComponentData(v, new VillagerNeeds { Food = 1f, Energy = 1f, Mood = 1f, Health = 1f });
+                ids.Add(who.Id);
+            }
+            int squad = Squads.Make(c.Em, ids);
+            Squads.SetBond(c.Em, squad, bond);
+            DebugBench.LastSpot = at;
+            return $"Dez guerreiros de nível {level} e entrosamento {bond:0} em {at}.";
+        }
+
+        static string Band(BenchCall c)
+        {
+            int n = math.clamp(c.Int("n", 14), 1, 60);
+            int3 at = c.Pos("em", "aqui");
+            RaidSystem raids = c.Em.World.GetExistingSystemManaged<RaidSystem>() ?? throw new BenchError("Este mundo não tem ataques.");
+            int2 ahead = c.Banner.xz - at.xz;
+            ahead = math.abs(ahead.x) >= math.abs(ahead.y) ? new int2(ahead.x >= 0 ? 1 : -1, 0) : new int2(0, ahead.y >= 0 ? 1 : -1);
+            var side = new int2(-ahead.y, ahead.x);
+            for (int i = 0; i < n; i++) raids.Spawn(c.Ground(at.xz + side * (i % 5 * 3 - 6) - ahead * (i / 5 * 3), at.y), RaiderKind.Raider);
+            DebugBench.LastSpot = at;
+            return $"{n} orcs em fileiras em {at}.";
+        }
+
+        static string Tally(BenchCall c)
+        {
+            VillagerSystem sim = c.Em.World.GetExistingSystemManaged<VillagerSystem>();
+            if (sim == null) throw new BenchError("Este mundo não tem a vila.");
+            string said = sim.Tally.ToString();
+            if (c.Bool("zerar", false)) sim.Tally = new BattleTally();
+            return said;
         }
 
         /// <summary>XP do nível (TradeLevels: 0 Aprendiz a 4 Mestre).</summary>

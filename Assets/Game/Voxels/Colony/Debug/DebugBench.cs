@@ -272,6 +272,7 @@ namespace Hearth.Village
                 case "caminho-aberto": return Count<CartBarrier>(em) == 0;
                 case "encontro": return Count<TravelMeeting>(em) > 0;
                 case "orcs": return Count<Raider>(em) > 0;
+                case "fim-da-luta": return em.World.GetExistingSystemManaged<VillagerSystem>()?.Tally is { Seconds: > 1f, Quiet: > 1.5f };
                 case "sem-orcs": return Count<Raider>(em) == 0 || !AnyRaiderNear(em, 80f);
                 case "caido": return Count<KnockedOut>(em) > 0;
                 case "cacada-persegue": return Hunting(em, HuntPhase.Chase);

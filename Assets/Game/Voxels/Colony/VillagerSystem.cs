@@ -98,8 +98,23 @@ namespace Hearth.Village
         float _scheduleTimer;
         Unity.Mathematics.Random _random = new Unity.Mathematics.Random(12345);
 
+        /// <summary>Segundos do relógio do jogo por segundo de ficha (CombatClock).</summary>
+        float _clockRate = 1f;
+        /// <summary>O passo do último que andou, em vezes o normal (testes).</summary>
+        public float LastPace { get; private set; }
+
+        protected override void OnDestroy()
+        {
+            DestroyFight();
+            DestroyDodge();
+            DestroyBattle();
+        }
+
         protected override void OnCreate()
         {
+            CreateFight();
+            CreateDodge();
+            CreateBattle();
             _villagers = GetEntityQuery(typeof(Villager), typeof(VillagerTask), typeof(VillagerBody));
             _stockpiles = GetEntityQuery(typeof(Stockpile), typeof(StockpileSlot));
             _urgentGoods = GetEntityQuery(typeof(GroundItem), typeof(HaulFirst));
@@ -143,12 +158,16 @@ namespace Hearth.Village
             !em.HasComponent<KnockedOut>(v) && !em.HasComponent<Captive>(v) && !em.HasComponent<Travelling>(v);
 
         /// <param name="quiet">Ordem do próprio jogo (quem viaja): sem caminho, não vai ao diário (TookNoWay).</param>
-        public bool OrderMove(Entity v, int3 feet, bool rescue = false, bool quiet = false)
+        public bool OrderMove(Entity v, int3 feet, bool rescue = false, bool quiet = false, bool afraid = false)
         {
             if (!CanDirect(EntityManager, v)) return false;
             _moveOrders[v] = (feet, rescue, quiet);
+            if (afraid) _afraid.Add(v); else _afraid.Remove(v);
             return true;
         }
+
+        /// <summary>Quem anda por medo, e não por ordem do jogador.</summary>
+        readonly HashSet<Entity> _afraid = new HashSet<Entity>();
 
         void ApplyMoveOrders()
         {
@@ -182,9 +201,10 @@ namespace Hearth.Village
                 if (task.Kind == TaskKind.Haul) Release(task.Entity, v);
                 if (task.Kind == TaskKind.BuildObject) UnreserveObject(task.Entity, v);
                 Finish(v);
-                Begin(v, new VillagerTask { Kind = TaskKind.MoveOrder, Target = pair.Value.Feet, Timer = pair.Value.Rescue ? 9f : 2f }, pair.Value.Rescue ? "socorrendo a carroça" : "indo ao ponto marcado");
+                Begin(v, new VillagerTask { Kind = TaskKind.MoveOrder, Target = pair.Value.Feet, Index = _afraid.Contains(v) ? FleeMark : 0, Timer = pair.Value.Rescue ? 9f : 2f }, pair.Value.Rescue ? "socorrendo a carroça" : "indo ao ponto marcado");
             }
             _moveOrders.Clear();
+            _afraid.Clear();
         }
 
         protected override void OnUpdate()
@@ -200,6 +220,7 @@ namespace Hearth.Village
             if (_dt <= 0f) return;
             _time = em.GetComponentData<WorldTime>(_colony);
             _now = _time.Seconds;
+            _clockRate = math.max(0.01f, clock.EffectiveCalendarRate);
             _mayorId = Mayors.MayorId(EntityManager);
             CityFrame(); // H3-1
             GovernFrame(); // H3-3
@@ -267,6 +288,9 @@ namespace Hearth.Village
             if (_packOrders.Count > 0) ApplyPackOrders(); // lacunas M-003 a M-005
             FindContagious(villagers);
             CheckWatch(villagers);
+            SquadDay(villagers);
+            FightFrame(villagers);
+            DodgeFrame(villagers);
             KeepNoAccessReasons();
             if (_recheck)
             {
@@ -297,7 +321,7 @@ namespace Hearth.Village
                 if (_anyJourney && em.HasComponent<OnJourney>(v) && Journey(v)) continue; // on the road (BASE-2)
                 bool knockedOut = _anyKnockedOut && em.HasComponent<KnockedOut>(v);
                 PathState path = default;
-                bool canBatch = batchWalks && kind != (int)TaskKind.Defend && !knockedOut && kind != (int)TaskKind.Hunt
+                bool canBatch = batchWalks && !Marked && kind != (int)TaskKind.Defend && !knockedOut && kind != (int)TaskKind.Hunt
                     && (path = em.GetComponentData<PathState>(v)).Active;
                 // Other actions may inspect movers' positions or change what blocks their paths.
                 if (batchWalks && !canBatch) FlushWalks();
@@ -331,9 +355,26 @@ namespace Hearth.Village
                         em.SetComponentData(v, path);
                     }
                 }
+                if (kind == (int)TaskKind.Defend)
+                {
+                    if (!StillAfter(v) || Obeys(v) || FightStep(v)) continue;
+                    path = em.GetComponentData<PathState>(v);
+                }
                 if (path.Active && kind == (int)TaskKind.Defend && !Chase(v)) path.Active = false; // close enough: stand and fight
+                if (path.Active && kind == (int)TaskKind.Dodge && em.GetComponentData<VillagerBody>(v).Held > 0.7f)
+                {
+                    // A saída fechou (gente ou inimigo na frente): desiste dela e volta a lutar dali.
+                    path.Active = false;
+                    em.SetComponentData(v, path);
+                    Finish(v);
+                    _think[v] = 0;
+                    _urgent.Add(v);
+                    continue;
+                }
                 if (path.Active)
                 {
+                    if (kind == (int)TaskKind.Defend && _seats.Count + _bodyOf.Count > 0 && !ItsTurn(v, path)) continue;
+                    if (kind != (int)TaskKind.Dodge && Marked && NextStep(v, path, out float3 next) && KeepsOut(v, em.GetComponentData<VillagerBody>(v).Position, next)) continue; // espera a área cair
                     Move(v);
                     continue;
                 }
@@ -393,6 +434,12 @@ namespace Hearth.Village
             VillagerNeeds needs = em.GetComponentData<VillagerNeeds>(v);
             VillagerBody body = em.GetComponentData<VillagerBody>(v);
             Villager villager = em.GetComponentData<Villager>(v);
+            if (body.Gait != VillagerGait.Path || body.Rise != 0f)
+            {
+                body.Gait = VillagerGait.Path;
+                body.Rise = body.Rise > 0f ? math.max(0f, body.Rise - 5f * _dt) : math.min(0f, body.Rise + 5f * _dt);
+                em.SetComponentData(v, body);
+            }
             float day = _dayFraction;
             float hunger = villager.Trait == Trait.Hearty ? 0.75f : 1f;
             hunger *= VillagerTraits.FoodFactor(villager);
@@ -1003,6 +1050,9 @@ namespace Hearth.Village
                          * BlizzardPace(v) // H4-3: a nevasca no frio de base
                          * Druids.WalkFactor(em, v) // H4-5: lobo e cervo correm, o urso é lento
                          * (em.HasComponent<LeadingAnimals>(v) ? em.GetComponentData<LeadingAnimals>(v).Pace : 1f); // EXTRA-7: com gado na corda
+            VillagerTask doing = em.GetComponentData<VillagerTask>(v);
+            if (doing.Kind == TaskKind.Dodge) pace *= Hearth.Fighting.DodgeRules.Rush(doing.Index);
+            LastPace = pace;
             return new Walk
             {
                 Villager = v, State = state, Body = body, Budget = VillagerRules.WalkSpeed * _dt * pace
@@ -1069,6 +1119,13 @@ namespace Hearth.Village
         {
             AdvanceWalk(ref walk, ref _w, EntityManager.GetBuffer<PathStep>(walk.Villager, true));
             ApplyWalk(walk);
+        }
+
+        bool NextStep(Entity v, in PathState path, out float3 at)
+        {
+            DynamicBuffer<PathStep> steps = EntityManager.GetBuffer<PathStep>(v, true);
+            at = path.Next < steps.Length ? VillagerBody.Centre(steps[path.Next].Cell) : default;
+            return path.Next < steps.Length;
         }
 
         void Move(Entity v) => AdvanceAndApplyWalk(PrepareWalk(v, EntityManager.GetComponentData<PathState>(v)));

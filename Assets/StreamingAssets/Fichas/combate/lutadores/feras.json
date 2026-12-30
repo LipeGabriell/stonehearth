@@ -27,7 +27,7 @@
     "territorio": { "raio": 12, "persegue_ate": 40, "feras": 12 },
     "herdado": { "defesa_do_alvo": 1, "milicia": "de-fora", "druida": "de-fora", "cacador_sem_oleo": true, "defesa_usada": 0.5, "ataque_contra_animais": 2.5 } },
   { "id": "javali-de-musgo", "base": "urso", "nome": "Javali-de-musgo", "lado": "feras", "vida": 28, "ataque": 3, "defesa": 1,
-    "corpo": { "raio": 0.4, "frente": 1.25, "calmo": 1.6, "passo": 3.4 },
+    "corpo": { "raio": 0.5, "frente": 1.25, "calmo": 1.6, "passo": 3.4 },
     "territorio": { "raio": 4, "persegue_ate": 24 },
     "modelo": "javali-de-musgo",
     "herdado": { "defesa_do_alvo": 1, "milicia": "de-fora", "druida": "de-fora", "cacador_sem_oleo": true } }

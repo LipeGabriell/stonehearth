@@ -25,6 +25,7 @@ namespace Hearth.Fighting
         /// <summary>A arrancada e o fôlego dela; o tamanho do corpo; a que distância enfrenta fera e orc.</summary>
         public float Run, Breath, Radius, Front, FoesNear;
         public byte Side;
+        public BodyShape Shape;
         public PreyBlob Prey;
         public HuntBlob Hunt;
 
@@ -82,7 +83,7 @@ namespace Hearth.Fighting
             if (sheet == SheetIds.None) throw new InvalidOperationException($"Falta a ficha do bicho \"{id}\" em Fichas/combate/lutadores.");
             ref CombatBlob db = ref CombatSheets.Blob.Value;
             FighterBlob f = db.Fighters[sheet];
-            var c = new BeastCard { Numbers = CombatNumbers.Of(f, f.Health, f.Attack, f.Defense), Notice = f.TerritoryRadius, Calm = f.Calm, Pace = f.Pace, Run = f.Run, Breath = f.Breath, Radius = f.Radius, Front = f.Front, FoesNear = f.FoesNear, Side = f.Side, Prey = f.Prey, Hunt = f.Hunt };
+            var c = new BeastCard { Numbers = CombatNumbers.Of(f, f.Health, f.Attack, f.Defense), Notice = f.TerritoryRadius, Calm = f.Calm, Pace = f.Pace, Run = f.Run, Breath = f.Breath, Radius = f.Radius, Front = f.Front, Shape = f.Shape, FoesNear = f.FoesNear, Side = f.Side, Prey = f.Prey, Hunt = f.Hunt };
             for (int i = 0; i < f.Strikes.Count; i++)
             {
                 StrikeBlob s = db.Strikes[db.StrikeLists[f.Strikes.Start + i]];

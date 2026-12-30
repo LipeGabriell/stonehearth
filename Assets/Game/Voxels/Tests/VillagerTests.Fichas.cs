@@ -15,7 +15,7 @@ namespace Hearth.Voxels.Tests
 
         Entity Fera(string ficha, int3 at)
         {
-            _fichas ??= _world.CreateSystemManaged<CombatSystem>();
+            _fichas = _world.GetExistingSystemManaged<CombatSystem>() ?? _world.CreateSystemManaged<CombatSystem>();
             Entity e = CombatFighters.Spawn(_em, ficha, VillagerBody.Centre(at), 0f, out string why);
             Assert.AreNotEqual(Entity.Null, e, why);
             return e;
@@ -23,7 +23,7 @@ namespace Hearth.Voxels.Tests
 
         void Luta(int times = 1)
         {
-            for (int i = 0; i < times; i++) { Tick(); _fichas.Update(); }
+            for (int i = 0; i < times; i++) { Tick(); _fichas.Update(); Espaco.Update(); }
         }
 
         TaskKind Faz(Entity v) => _em.GetComponentData<VillagerTask>(v).Kind;

@@ -311,6 +311,9 @@ namespace Hearth.Client
             DragonArt.Toss(em, villager.Id, ref body);
             Carrying carrying = em.HasComponent<Carrying>(v) ? em.GetComponentData<Carrying>(v) : default;
             bool walking = em.HasComponent<PathState>(v) && em.GetComponentData<PathState>(v).Active;
+            // Na luta: o passo direto junto do inimigo, ou parado atrás de alguém.
+            walking = body.Gait != VillagerGait.Waiting && (walking || body.Gait == VillagerGait.Stepping);
+            body.Position.y += body.Rise;
             uint look = villager.VisualLook;
             bool trader = villager.IsTrader;
             Profession job = villager.Profession;
@@ -392,6 +395,16 @@ namespace Hearth.Client
             BodyPose stance = PoseGiven(em, v, villager, task, body, gear, holding, time);
             if (stance.On)
             {
+                // O passo já foi aplicado pela simulação. No contato, preserve o golpe
+                // dos braços sem avançar o tronco para dentro do adversário.
+                if (task.Kind == TaskKind.Defend && !gear.TwoHanded)
+                {
+                    stance.Shift.xz = float2.zero;
+                    stance.Torso = new float3x3(math.nlerp(quaternion.identity, new quaternion(stance.Torso), 0.22f));
+                    stance.Head = new float3x3(math.nlerp(quaternion.identity, new quaternion(stance.Head), 0.3f));
+                    stance.RightHand.xz = math.clamp(stance.RightHand.xz, new float2(-7f, -4f), new float2(8.7f, 4.2f));
+                    stance.LeftHand.xz = math.clamp(stance.LeftHand.xz, new float2(-8.7f, -4f), new float2(7f, 4.2f));
+                }
                 use = Use.None;
                 working = walking = holding = false;
                 torsoY = TorsoY;
@@ -400,6 +413,9 @@ namespace Hearth.Client
             bool pushing = use == Use.Push;
             bool seated = use == Use.Sit || use == Use.Nap || use == Use.SitGround;
 
+            if (body.Dodge != Hearth.Fighting.DodgePose.None) DodgePoses.Apply(body, time, ref root); // a esquiva: as poses aprovadas entram por aqui
+            // Na luta, encostado no inimigo e nos seus, o corpo fica reto: o golpe é do braço, e a cabeça de um não entra na do outro.
+            bool fights = (working || walking) && (body.Gait == VillagerGait.Stepping || (em.HasComponent<VillagerTask>(v) && em.GetComponentData<VillagerTask>(v).Kind == TaskKind.Defend));
             float w = body.Walk;
             float bounce = walking ? Mathf.Abs(Mathf.Sin(w)) * 0.9f : 0f;
             if (use == Use.Cheer)
@@ -410,7 +426,7 @@ namespace Hearth.Client
                 root = root * Matrix4x4.Translate(new Vector3(0f, up * V, 0f));
             }
             float breathe = Mathf.Sin(time * 2.1f + seed) * (body.Sleeping ? 0.035f : 0.018f);
-            float sway = walking ? Mathf.Sin(w) * 4f : 0f;
+            float sway = walking && !fights ? Mathf.Sin(w) * 4f : 0f;
 
             // Working: the tool hand rises beside the head, then comes down in a quick strike.
             float strike = 0f;
@@ -425,7 +441,7 @@ namespace Hearth.Client
             // peito, ela recua e sai reta para a frente; o corpo acompanha um pouco.
             // O cajado do Druida e do Mago vai do mesmo jeito: apontado para a frente.
             bool thrusting = working && (gear.MainHand == Spear || gear.MainHand == DruidStaff || gear.MainHand == FireStaff);
-            float lean = use == Use.Cart ? 6f : pushing || use != Use.None ? 0f : aiming ? 2f : thrusting ? Mathf.Lerp(-3f, 6f, strike) : working ? Mathf.Lerp(-5f, 12f, strike) : walking ? 5f : 0f;
+            float lean = fights ? 0f : use == Use.Cart ? 6f : pushing || use != Use.None ? 0f : aiming ? 2f : thrusting ? Mathf.Lerp(-3f, 6f, strike) : working ? Mathf.Lerp(-5f, 12f, strike) : walking ? 5f : 0f;
 
             // Standing about: look around now and then, blink.
             bool still = !walking && !working && !body.Sleeping && use == Use.None;
@@ -433,7 +449,7 @@ namespace Hearth.Client
             // Small enough that the head's edges never dip into the shoulders (3° is under half a
             // voxel at the head's edge).
             float lookTilt = still ? Mathf.Sin(time * 0.53f + seed) * 3f : 0f;
-            float nod = working ? Mathf.Lerp(-3f, 3f, strike) : use == Use.Nap ? 3f : use == Use.Chat ? Mathf.Sin(time * 3.3f + seed) * 2f : walking ? Mathf.Sin(w * 2f) * 2f : 0f;
+            float nod = fights ? 0f : working ? Mathf.Lerp(-3f, 3f, strike) : use == Use.Nap ? 3f : use == Use.Chat ? Mathf.Sin(time * 3.3f + seed) * 2f : walking ? Mathf.Sin(w * 2f) * 2f : 0f;
             bool blink = body.Sleeping || Mathf.Repeat(time / 3.7f + seed * 0.21f, 1f) < 0.035f;
 
             if (use == Use.Pull)
@@ -587,6 +603,12 @@ namespace Hearth.Client
                 right = new Vector3(Mathf.Lerp(11f, 8.5f, strike * strike * strike) + wide, Mathf.Lerp(handY + 4f, handY, strike), Mathf.Lerp(-1f, 8.5f, strike));
                 rightTurn = Quaternion.Euler(Mathf.Lerp(-130f, 5f, strike), 0, 0);
                 left = new Vector3(-9.5f - wide, handY + 1.5f, 4f);
+                if (fights)
+                {
+                    right.x = Mathf.Lerp(9.7f, 8.5f, strike) + wide;
+                    right.z = Mathf.Lerp(-1f, 6f, strike);
+                    left = new Vector3(-9.2f - wide, handY + 1.5f, 2f);
+                }
             }
             else
             {

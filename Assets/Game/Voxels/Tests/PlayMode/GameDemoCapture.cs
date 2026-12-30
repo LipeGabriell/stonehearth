@@ -775,6 +775,20 @@ namespace Hearth.Voxels.Tests
             for (int i = 0; i < 30; i++) yield return null;
             Assert.IsNotNull(GameUI.Instance.GetComponent<UIDocument>().rootVisualElement.Q("notoriety"), "a barra da notoriedade");
             yield return Capture("clas-notoriedade.png");
+
+            for (int i = 0; i < Squads.Fewest; i++)
+                ColonySetup.SpawnVillager(em, $"Guarda {i+1}", banner + new int3(i, 0, 1), Profession.Guard, (uint)(81 + i));
+            GameUI.Instance.SendMessage("OpenSubmenu", "defesa");
+            for (int i = 0; i < 10; i++) yield return null;
+            var root = GameUI.Instance.GetComponent<UIDocument>().rootVisualElement;
+            Button form = root.Q<Button>("esquadrao-montar");
+            Assert.IsNotNull(form);
+            using (var press = NavigationSubmitEvent.GetPooled()) { press.target = form; form.SendEvent(press); }
+            for (int i = 0; i < 10; i++) yield return null;
+            Assert.Greater(Squads.All(em).Length, 0);
+            Assert.IsNotNull(root.Q("esquadrao-" + Squads.All(em)[0].Id));
+            Assert.IsNotNull(root.Q("notoriety"));
+            yield return Capture("defesa-esquadrao.png");
         }
 
         /// <summary>O lugar mais plano a esta distância do estandarte, para o acampamento aparecer inteiro.</summary>
