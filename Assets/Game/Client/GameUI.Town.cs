@@ -72,7 +72,7 @@ namespace Hearth.Client
         {
             _townPlace = Entity.Null;
             _townPart = TownPart.Summary;
-            _townTrading = false;
+            _townTrading = _townAnimals = false;
         }
 
         /// <summary>O lugar que a janela mostra: o escolhido nela, senão o da câmera.</summary>
@@ -645,6 +645,15 @@ namespace Hearth.Client
                 shown.Add(item);
                 most = Mathf.Max(most, n);
             }
+            // As marcas de cada item (H3-5 B), pelo movimento dos últimos dias.
+            Dictionary<Item, FlowSummary> flow = StockFlows.Summaries(em, place);
+            var loose = new HashSet<Item>();
+            var map = new SettlementMap();
+            map.Refresh(em);
+            using (var q = em.CreateEntityQuery(typeof(GroundItem)))
+            using (var all2 = q.ToComponentDataArray<GroundItem>(Allocator.Temp))
+                foreach (GroundItem g in all2) if (!loose.Contains(g.Item) && map.Of(g.Cell) == place) loose.Add(g.Item);
+            float hour = em.GetComponentData<WorldTime>(Colony.Ensure(em)).Hour;
             foreach (Item item in shown)
             {
                 int n = stock.Get(item), space = 0;
@@ -676,12 +685,18 @@ namespace Hearth.Client
                 count.style.width = 50;
                 count.style.unityTextAlign = TextAnchor.MiddleRight;
                 row.Add(count);
-                Label note = Cozy.Txt(full ? "Cheio" : "", 15f, Cozy.Falta);
-                note.style.width = 52;
+                flow.TryGetValue(item, out FlowSummary moves);
+                StockMark marks = StockFlows.Marks(moves, n, space == 0 && loose.Contains(item), hour);
+                Label note = Cozy.Txt(marks != StockMark.None ? StockFlows.MarkName(marks) : full ? "Cheio" : "", 15f,
+                    (marks & (StockMark.NoRoom | StockMark.RunningOut)) != 0 || full ? Cozy.Falta : Cozy.CremeSuave);
+                note.name = "estoque-marca";
+                note.style.width = 112;
                 note.style.marginLeft = 8;
                 row.Add(note);
                 string tool = ToolNote(item);
-                row.tooltip = $"{ItemCatalog.Name(item)}: {n}" + (full ? ", sem lugar para mais" : "") + (tool.Length > 0 ? "\n" + Capital(tool) : "") + PiecesNote(em, place, item)
+                string lasts = moves.UsedPerDay > 0f ? $"\nGasto por dia: {moves.UsedPerDay.ToString("0.#", PtBr)}, dura {Bottlenecks.Days(moves.Lasts(n))}" : "";
+                if ((marks & StockMark.Stuck) != 0) lasts += $"\nNenhuma saída há {moves.StillDays} dias";
+                row.tooltip = $"{ItemCatalog.Name(item)}: {n}" + (full ? ", sem lugar para mais" : "") + lasts + (tool.Length > 0 ? "\n" + Capital(tool) : "") + PiecesNote(em, place, item)
                     + (pinned ? "\nFixado ao lado do relógio: clique para tirar" : "");
                 row.pickingMode = PickingMode.Position;
                 row.RegisterCallback<PointerEnterEvent>(_ => row.style.backgroundColor = Cozy.ZebraFundo);

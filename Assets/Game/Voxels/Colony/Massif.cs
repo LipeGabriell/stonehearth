@@ -309,7 +309,7 @@ namespace Hearth.Village
             using var all = q.ToEntityArray(Allocator.Temp);
             foreach (Entity v in all)
             {
-                if (em.GetComponentData<Villager>(v).IsTrader || em.HasComponent<Away>(v) || em.HasComponent<Captive>(v) || em.HasComponent<Travelling>(v)) continue;
+                if (em.GetComponentData<Villager>(v).IsTrader || em.HasComponent<Captive>(v) || em.HasComponent<Travelling>(v)) continue;
                 _people.Add(v);
                 if (s.Set && math.distance(em.GetComponentData<VillagerBody>(v).Position.xz, s.Centre) <= s.Radius + MassifCreatureRules.TrollTerritory) _anyoneNear = true;
             }

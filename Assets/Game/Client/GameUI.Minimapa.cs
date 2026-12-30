@@ -541,7 +541,7 @@ namespace Hearth.Client
         /// volta, e a cor da relação numa vila vizinha.</summary>
         static Color CorDaMarca(in MapPin m) => m.Kind switch
         {
-            PinKind.Group => m.State is PinState.Fighting or PinState.Stopped ? Cozy.Telha : m.State == PinState.Returning ? Cozy.Creme : Cozy.Mel,
+            PinKind.Group => m.Fragile || m.State is PinState.Fighting or PinState.Stopped ? Cozy.Telha : m.State == PinState.Returning ? Cozy.Creme : Cozy.Mel,
             PinKind.Cart => Cozy.Telha,
             PinKind.Ruin => Cozy.CremeSuave,
             PinKind.Town => CorDaRelacao(m.Band),
@@ -567,14 +567,39 @@ namespace Hearth.Client
 
         static string IconeDaTarefa(PinTask t) => t switch
         {
-            PinTask.Cart => "icons/pouch", PinTask.Expedition => "icons/bussola", PinTask.Works => "icones/hammer", PinTask.Assault => "icones/espadas",
+            PinTask.Cart => "icons/pouch", PinTask.Expedition => "icons/bussola", PinTask.Works or PinTask.Mend => "icones/hammer", PinTask.Assault => "icones/espadas",
             PinTask.Help => "icones/sword", PinTask.Rescue => "icones/heart", PinTask.Embassy => "icons/notepad", PinTask.Tribute => "icones/presente",
             PinTask.Move => "icones/house", PinTask.Home => "icones/flag", PinTask.Raid or PinTask.Patrol => "icones/espadas", PinTask.Clan => "icones/people",
             _ => "icones/people",
         };
 
         static VisualElement DesenhoDaMarca(in MapPin m, float tamanho) =>
+            m.Stop == PinStop.Broken ? DesenhoDaRodaPartida(tamanho) :
+            m.Heads > 0 ? Cozy.Icon(AnimalSheets.Of(m.Herd).Icon, Cozy.Mel, tamanho) : // EXTRA-7: a carroça que volta com animais
             m.Kind == PinKind.Cart || (m.Kind == PinKind.Group && m.Task == PinTask.Cart) ? Cozy.Icon("icons/pouch", Cozy.Mel, tamanho) : Cozy.IconeOu(IconeDaMarca(m), Cozy.Mel, tamanho);
+
+        /// <summary>EXTRA-8, PROVISÓRIO: a roda partida, em quadradinhos, até o ícone próprio.</summary>
+        static VisualElement DesenhoDaRodaPartida(float tamanho)
+        {
+            string[] grade = { "..####..", ".#..#.#.", "#...#..#", "####...#", "#...##..", "#..#.#.#", ".#.#..#.", "..#..#.." };
+            var roda = new VisualElement { pickingMode = PickingMode.Ignore };
+            roda.style.width = roda.style.height = tamanho;
+            roda.style.flexShrink = 0;
+            float passo = tamanho / grade.Length;
+            for (int y = 0; y < grade.Length; y++)
+            for (int x = 0; x < grade[y].Length; x++)
+            {
+                if (grade[y][x] != '#') continue;
+                var b = new VisualElement { pickingMode = PickingMode.Ignore };
+                b.style.position = Position.Absolute;
+                b.style.left = x * passo;
+                b.style.top = y * passo;
+                b.style.width = b.style.height = passo + 0.5f;
+                b.style.backgroundColor = Cozy.Telha;
+                roda.Add(b);
+            }
+            return roda;
+        }
 
         static string Quantos(int n, string um, string muitos) => n == 1 ? $"1 {um}" : $"{n} {muitos}";
 
@@ -608,9 +633,9 @@ namespace Hearth.Client
                 {
                     string quem = string.IsNullOrEmpty(m.Name) ? "" : " · " + m.Name;
                     string horas = MapPins.HoursText(m.Hours);
-                    return $"{Capital(MapPins.TaskName(m.Task))}{quem} · {Quantos(m.People, "pessoa", "pessoas")}{(horas != null ? " · " + horas : "")}\n{Capital(MapPins.StateName(m.State, m.Stop))}";
+                    return $"{Capital(MapPins.TaskName(m.Task))}{quem} · {Quantos(m.People, "pessoa", "pessoas")}{(horas != null ? " · " + horas : "")}\n{Capital(MapPins.StateName(m.State, m.Stop))}{(m.Heads > 0 ? $" · com {AnimalSheets.Of(m.Herd).Noun.Count(m.Heads)}" : "")}";
                 }
-                case PinKind.Cart: return $"Carroça parada · {MapPins.StateName(m.State, m.Stop)}\n{Quantos(m.Count, "pilha", "pilhas")} na carroça";
+                case PinKind.Cart: return $"Carroça {(m.Stop == PinStop.Broken ? QuebradaHa(m.SeenAt) + (m.Patched ? " · já remendada" : "") : "parada · " + MapPins.StateName(m.State, m.Stop))}\n{Quantos(m.Count, "pilha", "pilhas")} na carroça";
                 case PinKind.Other:
                 {
                     double agora = Em.GetComponentData<WorldTime>(Colony.Ensure(Em)).Seconds;
@@ -662,6 +687,7 @@ namespace Hearth.Client
             int inicio = math.max(0, (int)t.Progress);
             if (rota.Length - inicio < 2) return;
             const float Traco = 5f, Vao = 4f;
+            PiorTrecho(grupo, out int piorDe, out int piorAte); // EXTRA-8: o que mais gasta, em terracota
             Painter2D p = ctx.painter2D;
             p.strokeColor = cor;
             p.lineWidth = largura;
@@ -687,6 +713,15 @@ namespace Hearth.Client
                 de = ate;
             }
             p.Stroke();
+            if (piorAte > 0)
+            {
+                p.strokeColor = Cozy.Telha;
+                p.lineWidth = largura + 1f;
+                p.BeginPath();
+                p.MoveTo(ponto(((float3)rota[piorDe].Cell).xz + 0.5f));
+                for (int i = piorDe + 1; i <= piorAte && i < rota.Length; i++) p.LineTo(ponto(((float3)rota[i].Cell).xz + 0.5f));
+                p.Stroke();
+            }
             if (!em.HasBuffer<TravelVia>(grupo)) return;
             int numero = 0;
             foreach (TravelVia v in em.GetBuffer<TravelVia>(grupo, true))

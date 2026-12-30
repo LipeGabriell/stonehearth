@@ -706,6 +706,7 @@ namespace Hearth.Village
             camp.Built = true; // no chão, com as estruturas, quando alguém chegar perto (RaidSystem.Ground)
             camp.Center = centre;
             camp.Warriors = warriors;
+            if (Fame.On(em)) camp.Tier = CampTier.Settled; // EXTRA-11, 9.6: quem migra funda um acampamento estabelecido
             camp.LastAt = camp.SeenAt = now;
             camp.SeenWarriors = warriors;
             camp.Raids = OrcCamps.FrontCamp(em).Raids; // ninguém começa do zero: a vila já é conhecida

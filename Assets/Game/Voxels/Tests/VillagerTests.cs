@@ -398,7 +398,8 @@ namespace Hearth.Voxels.Tests
             Assert.AreEqual(Entity.Null, Zones.CreatePen(_em, new int3(17, Floor, 17), new int2(6, 6), AnimalKind.Sheep), "over the stockpile");
             Entity pen = Zones.CreatePen(_em, new int3(30, Floor, 20), new int2(6, 6), AnimalKind.Sheep);
             Assert.AreNotEqual(Entity.Null, pen);
-            Assert.AreEqual(2, Pens.Count(_em, pen), "a neighbour's two to start with");
+            Assert.AreEqual(0, Pens.Count(_em, pen), "EXTRA-7: empty, its animals are bought");
+            Pens.Add(_em, pen, AnimalKind.Sheep, 1u);
             Pens.Remove(_em, pen);
             using var q = _em.CreateEntityQuery(typeof(Animal));
             Assert.AreEqual(0, q.CalculateEntityCount());

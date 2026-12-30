@@ -127,7 +127,7 @@ namespace Hearth.Village
                         PostRaids.TakenLife(em, e, now);
                         if (em.Exists(e)) PostRaids.ReliefLife(em, e, now);
                         break;
-                    case OutpostPhase.Ruin: Fall(e); Leftovers(e); break;
+                    case OutpostPhase.Ruin: Fall(e); Leftovers(e); PostRaids.ReliefOver(em, e); break;
                 }
                 if (em.Exists(e)) Cart(e, now);
             }
@@ -149,6 +149,7 @@ namespace Hearth.Village
             Outpost p = Get(e);
             Entity village = Settlements.Village(em);
             var keep = new List<OutpostTraveller>();
+            var stray = new List<Entity>();
             foreach (OutpostTraveller t in list)
             {
                 Entity v = t.Villager;
@@ -166,10 +167,12 @@ namespace Hearth.Village
                     Settlements.SetHome(em, v, village);
                     ColonyLog.Post(em, $"{em.GetComponentData<Villager>(v).Name} voltou para a vila.", MessageKind.Villager, null, v);
                 }
+                else if (t.ToPost && p.Phase == OutpostPhase.Ruin && at == p.Place) stray.Add(v); // M-002: chegou com o posto já desfeito
             }
             DynamicBuffer<OutpostTraveller> buffer = em.GetBuffer<OutpostTraveller>(e);
             buffer.Clear();
             foreach (OutpostTraveller t in keep) buffer.Add(t);
+            foreach (Entity v in stray) Outposts.GoHome(em, e, v, out _, byGame: true);
         }
 
         /// <summary>Children whose home moved with a parent's (Lives.MoveByOrder) travel there too.</summary>
@@ -230,9 +233,20 @@ namespace Hearth.Village
                 Tell(e, "sem caminho para a carroça", p.Site);
                 return;
             }
+            // EXTRA-8: a mesma conta das linhas, antes de o grupo sair: ir com a carga e voltar vazia.
+            Cart mine = em.GetComponentData<Cart>(cart);
+            float wear = travel.EmptyWear(_route) * (CartCare.Strain(em, cart) + CartCare.Strain(em, cart, 0));
+            if (mine.Broken || (!mine.Anyway && CartCare.State(mine) < wear))
+            {
+                mine.Need = wear;
+                mine.Hold = mine.Broken ? CartHold.Broken : CartHold.NeedsMending;
+                em.SetComponentData(cart, mine);
+                Tell(e, "a carroça precisa de conserto", p.Site);
+                return;
+            }
             var going = new List<Entity>();
             foreach (Entity v in founders)
-                if (!em.HasComponent<OnJourney>(v) && !em.HasComponent<Captive>(v) && !em.HasComponent<KnockedOut>(v) && !em.HasComponent<Away>(v)) going.Add(v);
+                if (!em.HasComponent<OnJourney>(v) && !em.HasComponent<Captive>(v) && !em.HasComponent<KnockedOut>(v)) going.Add(v);
             if (going.Count == 0) return;
             // O grupo vai com a carroça (o primeiro conduz), no passo dela.
             if (!Carts.Go(em, p.Cart, p.Site, going, e, TravelErrand.None, Outposts.Name(em, e), out Entity group, out string why))
@@ -731,6 +745,9 @@ namespace Hearth.Village
         {
             Outpost p = Get(e);
             if (p.Phase != OutpostPhase.Founded || p.CartAt != CartEnd.Village || now < p.NextRoute || now < p.HoldUntil) return;
+            EntityManager em = EntityManager;
+            // EXTRA-8: não carrega o que não vai levar: espera o conserto (ou a ordem de ir assim mesmo).
+            if (p.Cart != Entity.Null && em.Exists(p.Cart) && em.HasComponent<Cart>(p.Cart) && (em.GetComponentData<Cart>(p.Cart).Broken || CartCare.MustMend(em.GetComponentData<Cart>(p.Cart)))) return;
             Day(ref p, now);
             p.NextRoute = now + Step * 4;
             if (p.TripsToday >= OutpostRules.MostTripsPerDay) { Set(e, p); return; }
@@ -882,6 +899,13 @@ namespace Hearth.Village
                     return;
                 }
                 // Parada no caminho (o condutor caiu): fica ali; alguém vem buscá-la (CartSystem).
+            }
+            if (c.Broken || CartCare.MustMend(c))
+            {
+                // EXTRA-8: quebrada, espera uma ordem ou o Engenheiro; sem aguentar a viagem, o conserto.
+                p.RouteBlocked = true;
+                Set(e, p);
+                return;
             }
             if (now < p.NextRoute) { Set(e, p); return; }
             p.NextRoute = now + OutpostRules.RetryRoute;

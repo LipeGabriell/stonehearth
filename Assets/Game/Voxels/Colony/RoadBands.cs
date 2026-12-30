@@ -52,6 +52,7 @@ namespace Hearth.Village
             RoadBandLog log = em.GetComponentData<RoadBandLog>(colony);
             if (log.LastOut > 0 && now < log.LastOut + CampRules.RoadBandEveryDays * WorldTime.DayLength && now >= log.LastOut) return;
             if (camp.Alert < CampRules.RoadBandAlert || camp.Alert >= CampRules.GatherAlert || camp.Warriors < CampRules.RoadBandWarriors) return;
+            if (!Threats.SmallFree(em, camp)) return; // EXTRA-11, 7.1
             // O trecho conhecido mais perto do acampamento, a até RoadBandReach.
             int3 spot = default;
             float best = CampRules.RoadBandReach;
@@ -110,6 +111,10 @@ namespace Hearth.Village
             using (var q = em.CreateEntityQuery(typeof(NeighbourCaravan), typeof(TravelGroup), typeof(TravelStep)))
             using (var groups = q.ToEntityArray(Allocator.Temp))
                 foreach (Entity g in groups) Lead(g);
+            // EXTRA-8: a quebrada que ficou sozinha na estrada também se vê.
+            using (var q = em.CreateEntityQuery(typeof(Cart)))
+            using (var carts = q.ToComponentDataArray<Cart>(Allocator.Temp))
+                foreach (Cart c in carts) if (c.Broken && (c.Group == Entity.Null || !em.Exists(c.Group))) _movingCarts.Add(c.Cell);
 
             void Lead(Entity g)
             {
@@ -185,7 +190,7 @@ namespace Hearth.Village
                     // Em casa: o boi levado vale Suprimento (EXTRA-1); a carga e o cativo, OrcCamps.Enter.
                     if (b.Ox && OrcCamps.Of(em, r.CampId, out Entity home, out OrcCamp camp))
                     {
-                        OrcCamps.AddSupply(ref camp, HerdRules.OxStolenSupply);
+                        OrcCamps.AddSupply(ref camp, StolenAnimal.SupplyOf(em, e));
                         em.SetComponentData(home, camp);
                     }
                     em.RemoveComponent<RoadBand>(e);
@@ -220,7 +225,7 @@ namespace Hearth.Village
         /// <summary>
         /// Um orc que vai à carga: à carroça (ou à caravana vizinha) com pilhas mais perto; ali, 5 s
         /// e leva uma pilha. Sem carga, de mãos livres, leva um caído como cativo; sem ninguém de pé,
-        /// leva o boi; senão parte com o que tem.
+        /// leva o boi ou um animal comprado; senão parte com o que tem.
         /// </summary>
         void Loot(Entity e, ref Raider r, ref RoadBand b, Entity g, int3 spot, float dt, double now, ref VoxelReader world)
         {
@@ -245,6 +250,7 @@ namespace Hearth.Village
                             taken = ++a.Taken;
                             em.SetComponentData(g, a);
                         }
+                        if (taken == 1) CartCare.Hit(em, cart, CartWear.AmbushWear); // EXTRA-8
                         ColonyLog.Post(em, taken == 1 ? $"Os orcs levaram uma pilha de {ItemCatalog.Name(item).ToLowerInvariant()} da carroça."
                             : $"Os orcs levaram mais uma pilha da carroça ({taken} pilhas).", MessageKind.Danger, cell);
                     }
@@ -270,7 +276,7 @@ namespace Hearth.Village
                 GoTo(e, ref r, (int3)math.floor(preyAt + new float3(0f, 0.01f, 0f)), dt, now, ref world);
                 return;
             }
-            if (r.LootCount == 0 && r.Carrying == Entity.Null && !FoeNear(spot, r.Position, out _) && TakeOx(centre)) b.Ox = true;
+            if (r.LootCount == 0 && r.Carrying == Entity.Null && !FoeNear(spot, r.Position, out _) && (TakeOx(centre) || AnimalRoad.Steal(em, e, centre))) b.Ox = true; // EXTRA-7: ou um animal comprado
             b.Role = RoadBandRole.Leave;
         }
 

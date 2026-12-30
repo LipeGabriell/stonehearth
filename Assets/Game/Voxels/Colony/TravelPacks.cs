@@ -19,6 +19,8 @@ namespace Hearth.Village
         TentLogs,
         /// <summary>A dose de cura que cada um da expedição leva consigo (H4-2).</summary>
         Dose,
+        /// <summary>As toras e a barra do conserto na estrada (EXTRA-8): vão com o Engenheiro (FieldMend).</summary>
+        Repair,
     }
 
     /// <summary>Por que uma busca está parada (0: não está).</summary>
@@ -193,6 +195,15 @@ namespace Hearth.Village
                     Alchemy.Carry(em, member, Potion.Healing, count);
                     Empty(em, member, p.Item, count);
                     break;
+                case PackInto.Repair:
+                {
+                    FieldMend mend = em.HasComponent<FieldMend>(group) ? em.GetComponentData<FieldMend>(group) : default;
+                    if (p.Item == Item.Log) mend.Logs += count; else mend.Iron += count;
+                    if (em.HasComponent<FieldMend>(group)) em.SetComponentData(group, mend);
+                    else em.AddComponentData(group, mend);
+                    Empty(em, member, p.Item, count);
+                    break;
+                }
                 case PackInto.Tent:
                     if (!em.HasComponent<TravelTent>(group)) em.AddComponentData(group, new TravelTent());
                     Empty(em, member, p.Item, count);
@@ -249,7 +260,6 @@ namespace Hearth.Village
             if (em.HasComponent<Captive>(member)) return "está com os orcs";
             if (em.HasComponent<KnockedOut>(member)) return "está caído, com ferimentos graves";
             if (Colds.HasFever(em, member)) return "está de cama, com febre";
-            if (em.HasComponent<Away>(member)) return "está fora";
             return VillagerSystem.CanDirect(em, member) ? null : "não pode ir agora";
         }
 
@@ -292,6 +302,7 @@ namespace Hearth.Village
                 PackInto.Hands => why + " para a escada",
                 PackInto.Lunch => why + " para as provisões",
                 PackInto.Dose => why + " para levar",
+                PackInto.Repair => why + " para o conserto",
                 _ => why + " para a tenda",
             };
         }

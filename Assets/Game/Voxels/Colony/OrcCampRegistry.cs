@@ -99,7 +99,7 @@ namespace Hearth.Village
             {
                 camp = em.GetComponentData<OrcCamp>(e);
                 entity = e;
-                if (camp.Built && math.distance((float2)at, (float2)camp.Center.xz) <= CampRules.CampRadius + beyond) return true;
+                if (camp.Built && math.distance((float2)at, (float2)camp.Center.xz) <= camp.Radius + beyond) return true;
             }
             entity = Entity.Null;
             camp = default;
@@ -158,6 +158,14 @@ namespace Hearth.Village
         public static void Clear(EntityManager em)
         {
             foreach (Entity e in All(em, cleared: true)) em.DestroyEntity(e);
+        }
+
+        /// <summary>O bando levou alguma coisa (saque ou gente): não foi vencido.</summary>
+        public static void BandTook(EntityManager em, int campId)
+        {
+            if (!Of(em, campId, out Entity e, out OrcCamp camp)) return;
+            camp.BandTook = true;
+            em.SetComponentData(e, camp);
         }
 
         /// <summary>O suprimento de um acampamento de pé sobe (ou desce).</summary>
@@ -225,17 +233,26 @@ namespace Hearth.Village
         }
 
         /// <summary>
-        /// Um bando por vez no mundo, de qualquer acampamento (EXTRA-11, 7.1, fases 1 e 2). Com dois
+        /// Um bando por vez no mundo, de qualquer acampamento, nas fases 1 e 2; da 3 em diante, um grande e até
+        /// dois pequenos (EXTRA-11, 7.1; ThreatAgenda). Com dois
         /// prontos sai o de mais alerta e, no empate, o de número menor. Quem espera não perde nada.
         /// </summary>
-        public static bool MayGather(EntityManager em, in OrcCamp mine)
+        public static bool MayGather(EntityManager em, in OrcCamp mine, bool big = true)
         {
+            double now = em.GetComponentData<WorldTime>(Colony.Ensure(em)).Seconds;
+            bool agenda = Fame.On(em) && Fame.Phase(em) >= ThreatRules.BudgetFrom;
+            if (!big)
+            {
+                if (!Threats.SmallFree(em, mine)) return false;
+                if (agenda) return true;
+            }
+            if (big && (!Threats.BigFree(em, now) || !Threats.FarMay(em, mine))) return false;
             foreach (Entity e in All(em))
             {
                 OrcCamp other = em.GetComponentData<OrcCamp>(e);
                 if (other.CampId == mine.CampId) continue;
-                if (other.Band != BandPhase.None) return false;
-                if (Ready(other) && (other.Alert > mine.Alert || (other.Alert == mine.Alert && other.CampId < mine.CampId))) return false;
+                if (other.Band != BandPhase.None && !(agenda && Threats.Small(em, other))) return false;
+                if (Ready(other) && Threats.FarMay(em, other) && (other.Alert > mine.Alert || (other.Alert == mine.Alert && (other.BigAt < mine.BigAt || (other.BigAt == mine.BigAt && other.CampId < mine.CampId))))) return false;
             }
             return true;
         }

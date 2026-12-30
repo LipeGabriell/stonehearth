@@ -22,7 +22,7 @@ namespace Hearth.Client
         {
             _creatures = GetEntityQuery(ComponentType.ReadOnly<MassifCreature>());
             _cold = GetEntityQuery(ComponentType.ReadOnly<Warmth>(), ComponentType.ReadOnly<VillagerBody>(),
-                ComponentType.Exclude<Travelling>(), ComponentType.Exclude<Away>(), ComponentType.Exclude<Captive>());
+                ComponentType.Exclude<Travelling>(), ComponentType.Exclude<Captive>());
             RequireForUpdate<WorldTime>();
         }
 

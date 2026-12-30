@@ -587,8 +587,24 @@ namespace Hearth.Village
             Open(work, ref world);
             s.Work = 0f;
             Advance(s);
+            if (s.Front >= s.Steps.Count) Keep(s);
             s.Places.Clear(); // outro trecho, outros lugares
             r.RepathAt = now;
+        }
+
+        /// <summary>O caminho está inteiro: a escada e o piso que ele usa ficam depois do ataque (M-067).</summary>
+        void Keep(Siege s)
+        {
+            var columns = new HashSet<int2>();
+            foreach (SiegeStep step in s.Steps) { columns.Add(step.From.xz); columns.Add(step.Cell.xz); }
+            SiegeEdits(out DynamicBuffer<RaidEdit> placed);
+            for (int i = 0; i < placed.Length; i++)
+            {
+                RaidEdit e = placed[i];
+                if (e.Kept || !columns.Contains(e.Voxel.xz)) continue;
+                e.Kept = true;
+                placed[i] = e;
+            }
         }
 
         static void Advance(Siege s)
@@ -675,7 +691,7 @@ namespace Hearth.Village
             if (work.Work != SiegeWork.Passage) return;
             int3 floor = work.Cell - new int3(0, 1, 0);
             if (world.IsSolid(floor)) return;
-            edits.Add(new VoxelEditRequest { Voxel = floor, Block = NearLava(ref world, floor) ? BlockIds.StoneDark : BlockIds.Log });
+            edits.Add(new VoxelEditRequest { Voxel = floor, Block = NearLava(ref world, floor) ? BlockIds.StoneDark : CampRules.Timber });
             kept.Add(new RaidEdit { Voxel = floor });
         }
 

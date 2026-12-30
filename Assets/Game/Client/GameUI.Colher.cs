@@ -120,7 +120,6 @@ namespace Hearth.Client
             Label note = _submenu.Q<Label>("menu-nota");
             note.tooltip = "Na chuva e por 6 h depois, as plantações crescem 50% mais rápido. Após 3 dias sem chuva, 30% mais devagar.";
             note.pickingMode = PickingMode.Position;
-            bool cattle = tools != null && tools.PastureKind == AnimalKind.Cattle;
             void Zone(string key, string label, string icon, Tool tool, GameAction? shortcut = null, bool last = false)
             {
                 string keys = shortcut.HasValue ? KeyBindings.Label(shortcut.Value) : "";
@@ -130,7 +129,7 @@ namespace Hearth.Client
             }
             Zone("estoque", "Estoque", "estoque", Tool.Stockpile, GameAction.Stockpile);
             Zone("campo", "Campo", "campo", Tool.Field, GameAction.Field);
-            Zone("pasto", "Pasto", cattle ? "gado" : "pasto", Tool.Pasture);
+            Zone("pasto", "Pasto", AnimalSheets.Of(tools != null ? tools.PastureKind : AnimalKind.Sheep).Drawing, Tool.Pasture);
             Zone("galinheiro", "Galinheiro", "galinheiro", Tool.Coop);
             Zone("caca", "Caça", "caca", Tool.HuntingArea, last: true);
 
@@ -139,7 +138,7 @@ namespace Hearth.Client
                 case "estoque": PorAcima(StockCardAbove(tools)); break;
                 case "campo": PorAcima(CropCard(tools, time, rain)); break;
                 case "pasto":
-                case "galinheiro": PorAcima(PenCard(tools, _zoneKind == "galinheiro" ? AnimalKind.Hen : tools.PastureKind)); break;
+                case "galinheiro": PorAcima(PenCard(tools, _zoneKind == "galinheiro" ? ToolController.CoopKind : tools.PastureKind)); break;
                 case "caca": PorAcima(HuntCard(em, colony)); break;
             }
         }
@@ -244,19 +243,19 @@ namespace Hearth.Client
         {
             VisualElement card = Cozy.CartaoAcima(990f);
             card.name = "zona-opcoes";
-            bool hens = kind == AnimalKind.Hen, cattle = kind == AnimalKind.Cattle;
-            if (!hens)
+            AnimalSpecies species = AnimalSheets.Of(kind);
+            if (species.Zone == PenZone.Pasture)
             {
                 card.Add(AboveHead("Pasto", null, null, out VisualElement head));
-                foreach (AnimalKind k in new[] { AnimalKind.Sheep, AnimalKind.Cattle })
+                foreach (AnimalSpecies s in AnimalSheets.OfZone(PenZone.Pasture))
                 {
-                    AnimalKind pick = k;
-                    bool on = k == kind;
-                    Button b = Cozy.BotaoGuia(k == AnimalKind.Cattle ? "Gado" : "Ovelhas", () => { tools.PastureKind = pick; PickTool(Tool.Pasture); OpenSubmenu("zonas"); }, on ? Cozy.BotaoTipo.Escolhido : Cozy.BotaoTipo.Normal, altura: 46f);
-                    b.name = "pasto-" + k;
+                    AnimalKind pick = s.Kind;
+                    bool on = pick == kind;
+                    Button b = Cozy.BotaoGuia(s.Group, () => { tools.PastureKind = pick; PickTool(Tool.Pasture); OpenSubmenu("zonas"); }, on ? Cozy.BotaoTipo.Escolhido : Cozy.BotaoTipo.Normal, altura: 46f);
+                    b.name = "pasto-" + pick;
                     b.style.minWidth = 150;
                     b.style.marginLeft = 9;
-                    VisualElement icon = Cozy.Icone(k == AnimalKind.Cattle ? "gado" : "pasto", 36f);
+                    VisualElement icon = Cozy.Icone(s.Drawing, 36f);
                     icon.style.marginRight = 9;
                     b.Insert(0, icon);
                     head.Add(b);
@@ -267,8 +266,8 @@ namespace Hearth.Client
             }
             var row = Cozy.Row(0);
             row.style.marginBottom = 0;
-            // (O gado ainda não tem o modelo dele no mundo: o desenho é o aprovado da interface.)
-            VisualElement art = cattle ? Cozy.Icone("gado", 72f) : Cozy.Imagem(VoxPortrait.Animal(hens ? "chicken" : "sheep"), 88f);
+            // (Com o modelo emprestado de outro bicho, o desenho é o aprovado da interface.)
+            VisualElement art = species.BorrowedModel ? Cozy.Icone(species.Drawing, 72f) : Cozy.Imagem(VoxPortrait.Animal(species.Portrait), 88f);
             art.style.marginLeft = 8;
             art.style.marginRight = 18;
             row.Add(art);
@@ -276,11 +275,12 @@ namespace Hearth.Client
             words.style.flexGrow = 1;
             words.style.flexShrink = 1;
             words.style.flexBasis = 0;
-            words.Add(Cozy.Heading(hens ? "Galinheiro" : cattle ? "Vacas, bois e bezerros" : "Ovelhas", 20f));
+            words.Add(Cozy.Heading(species.Title, 20f));
             words.Add(Cozy.Txt($"De {HerdRules.SmallestSide(kind)} a {Pens.LongestSide} blocos por lado, {HerdRules.CellsPerHead(kind)} blocos por animal", 15f, Cozy.CremeSuave, wrap: true));
-            words.Add(Cozy.Txt(hens ? "Ovos" : cattle ? "Leite, e o boi puxa o arado e a carroça" : "Lã", 15f, Cozy.Ganho, wrap: true));
-            bool couple = Pens.StartsWithCouple(Em, kind);
-            Label start = Cozy.Txt(couple ? "Começa com um casal, dado por um vizinho" : cattle && !AnyPenOf(kind) ? "Começa vazio: conheça antes uma vila de pastores, que dá o primeiro casal" : "Começa vazio: traga os animais de outro cercado", 15f, couple ? Cozy.CremeSuave : Cozy.Falta, wrap: true);
+            words.Add(Cozy.Txt(species.Gives, 15f, Cozy.Ganho, wrap: true));
+            string no = AnimalTrade.NoSeller(Em, kind);
+            AnimalTrade.Seller(Em, kind, out Entity seller);
+            Label start = Cozy.Txt(no != null ? $"Começa vazio. {no}" : $"Começa vazio. {Em.GetComponentData<Town>(seller).Name} vende por {Quantos(AnimalTrade.Price(Em, seller, kind), "moeda", "moedas")}", 15f, no != null ? Cozy.Falta : Cozy.CremeSuave, wrap: true);
             start.name = "pasto-comeco";
             words.Add(start);
             row.Add(words);

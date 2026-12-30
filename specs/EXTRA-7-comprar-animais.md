@@ -1,6 +1,6 @@
 # EXTRA-7 · Comprar animais
 
-O Felipe pediu em 22/12 comprar animais. Hoje o primeiro casal vem de graça de um vizinho e, depois disso, só a cria aumenta o rebanho; quem não conhece os pastores não tem gado nunca. A compra passa a ser a única porta de entrada do rebanho (depois, cresce por cria), e o animal comprado vem andando pela estrada. **Aprovada em 22/12; nada disto está implementado.**
+O Felipe pediu em 22/12 comprar animais. Hoje o primeiro casal vem de graça de um vizinho e, depois disso, só a cria aumenta o rebanho; quem não conhece os pastores não tem gado nunca. A compra passa a ser a única porta de entrada do rebanho (depois, cresce por cria), e o animal comprado vem andando pela estrada. **Aprovada em 22/12; implementada em 27/12** (`AnimalTrade.cs`, `AnimalRoad.cs`, `GameUI.Animais.cs`; testes `CompraDeAnimaisTests`, `AnimaisNaEstradaTests` e `AnimaisTelas`). O que a spec não dizia e foi assumido: mundo sem lavradores, os pastores vendem galinha, 50% mais cara; a cotação do animal é a do que ele dá (ovo, lã, leite); a postura da vila também vale no preço; a oferta abre dentro da janela do vizinho, como Negociar.
 
 Fecha o que EXTRA-1 deixou de fora ("comprar animais do mascate", LACUNAS M-054) e muda duas regras dela: "o vizinho dá um casal" e "o jogador escolhe o sexo".
 

@@ -1,6 +1,6 @@
 # EXTRA-8 · Carroça que quebra
 
-O Felipe pediu em 22/12 a carroça que quebra. Ela passa a ter um **estado** que cai com o caminho, pouco na estrada boa e muito no mato, e o Engenheiro a conserta. Quem cuida dela não vê quebra nenhuma; quem a manda gasta vê a conta antes de partir. Quebrada no meio do caminho, a carroça, a carga e o condutor ficam lá de verdade. **Aprovada em 22/12; nada disto está implementado.**
+O Felipe pediu em 22/12 a carroça que quebra. Ela passa a ter um **estado** que cai com o caminho, pouco na estrada boa e muito no mato, e o Engenheiro a conserta. Quem cuida dela não vê quebra nenhuma; quem a manda gasta vê a conta antes de partir. Quebrada no meio do caminho, a carroça, a carga e o condutor ficam lá de verdade. **Aprovada em 22/12 e implementada em 27/12**, com o eixo de bronze decidido em 25/12.
 
 Fecha a lacuna de H2-2 e H2-6 "a carroça quebrada e o conserto pelo Engenheiro" (LACUNAS M-011).
 

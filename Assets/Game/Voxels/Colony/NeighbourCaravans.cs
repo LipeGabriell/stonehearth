@@ -81,6 +81,8 @@ namespace Hearth.Village
                 NeighbourCaravan load = em.GetComponentData<NeighbourCaravan>(g);
                 load.Stacks = Residents.CaravanStacks(em, town, t.Produces1); // H3-2: o dobro do item de um artesão amigo
                 em.SetComponentData(g, load);
+                AnimalTrade.Board(em, town, caravan: true); // EXTRA-7: os animais encomendados vêm com ela
+                AnimalTrade.SetCaravanPace(em, g, town);
             }
             if (g == Entity.Null)
             {

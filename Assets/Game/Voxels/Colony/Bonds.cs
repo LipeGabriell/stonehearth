@@ -225,7 +225,7 @@ namespace Hearth.Village
                 {
                     if (!Lives.IsResident(em, e)) continue;
                     VillagerBody body = em.GetComponentData<VillagerBody>(e);
-                    if (body.Sleeping || em.HasComponent<Captive>(e) || em.HasComponent<KnockedOut>(e) || em.HasComponent<Away>(e)) continue;
+                    if (body.Sleeping || em.HasComponent<Captive>(e) || em.HasComponent<KnockedOut>(e)) continue;
                     VillagerTask task = em.GetComponentData<VillagerTask>(e);
                     VillagerLife life = em.HasComponent<VillagerLife>(e) ? em.GetComponentData<VillagerLife>(e) : default;
                     var p = new Person

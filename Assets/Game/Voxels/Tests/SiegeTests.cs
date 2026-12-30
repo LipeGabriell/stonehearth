@@ -273,7 +273,7 @@ namespace Hearth.Voxels.Tests
             List<Entity> band = Band(3);
             AssertGetsIn(band, 6f + wide, 6f, $"fosso de água de {wide}");
             int logs = 0;
-            foreach (int2 c in Ring(7, 6 + wide)) for (int y = 1; y <= 4; y++) if (Block(new int3(c.x, Floor - y, c.y)) == BlockIds.Log) logs++;
+            foreach (int2 c in Ring(7, 6 + wide)) for (int y = 1; y <= 4; y++) if (Block(new int3(c.x, Floor - y, c.y)) == CampRules.Timber) logs++;
             Assert.GreaterOrEqual(logs, wide, "a passagem está lá");
         }
 
@@ -389,13 +389,53 @@ namespace Hearth.Voxels.Tests
             AssertGetsIn(band, 7f, 4f, "muro erguido na frente deles");
         }
 
-        /// <summary>Acabado o ataque, as escadas e as passagens saem.</summary>
+        bool WalksIn()
+        {
+            VoxelReader w = VoxelReader.Create(_em);
+            return Nav.FindPath(ref w, new int3(StartX, Floor, Banner.z), new List<int3> { Banner }, new List<int3>());
+        }
+
+        /// <summary>M-067: acabado o ataque, a passagem que ficou pronta continua servindo de caminho, com a escada
+        /// e o piso que ela usa; desmontada pelo jogador, fecha de novo.</summary>
         [Test]
-        public void WhenTheRaidIsOver_TheirPassagesComeDown()
+        public void WhenTheRaidIsOver_AFinishedPassageStaysAWay_UntilThePlayerTakesItDown()
+        {
+            Ditch(7, 4, 5);
+            Assert.IsFalse(WalksIn(), "a vala fecha a vila");
+            List<Entity> band = Band(2);
+            AssertGetsIn(band, 10f, 6f, "vala");
+            foreach (Entity e in band) if (_em.Exists(e)) _em.DestroyEntity(e);
+            for (int i = 0; i < 10; i++) Tick();
+            Assert.AreEqual(0, _em.GetBuffer<RaidEdit>(Colony.Ensure(_em)).Length, "o que ficou é um bloco como os outros");
+            Assert.IsTrue(WalksIn(), "a passagem deles é um caminho agora");
+            int put = 0;
+            foreach (int2 c in Ring(6, 11))
+                for (int y = -6; y < 3; y++)
+                {
+                    var v = new int3(c.x, Floor + y, c.y);
+                    if (Block(v) != BlockIds.Ladder && Block(v) != CampRules.Timber) continue;
+                    put++;
+                    VoxelWorldBootstrap.RequestEdit(_em, v, BlockIds.Air);
+                }
+            Assert.Greater(put, 0, "com escada ou piso deles");
+            Tick(false);
+            Assert.IsFalse(WalksIn(), "desmontada, fecha de novo");
+        }
+
+        /// <summary>O que ficou pela metade sai quando o ataque acaba.</summary>
+        [Test]
+        public void WhenTheRaidIsOver_AnUnfinishedPassageComesDown()
         {
             Ditch(7, 4, 5);
             List<Entity> band = Band(2);
-            AssertGetsIn(band, 10f, 6f, "vala");
+            bool started = false;
+            for (int i = 0; i < 20000 && !started; i++)
+            {
+                Tick();
+                started = _em.HasBuffer<RaidEdit>(Colony.Ensure(_em)) && _em.GetBuffer<RaidEdit>(Colony.Ensure(_em)).Length > 0;
+            }
+            Assert.IsTrue(started, "começaram");
+            foreach (RaidEdit e in _em.GetBuffer<RaidEdit>(Colony.Ensure(_em))) Assert.IsFalse(e.Kept, "o caminho ainda não está inteiro");
             foreach (Entity e in band) if (_em.Exists(e)) _em.DestroyEntity(e);
             for (int i = 0; i < 10; i++) Tick();
             foreach (int2 c in Ring(6, 11))

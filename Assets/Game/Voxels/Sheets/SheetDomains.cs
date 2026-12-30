@@ -9,6 +9,7 @@ namespace Hearth.Sheets
         public static void Register(List<SheetDomain> domains)
         {
             domains.Add(Hearth.Fighting.CombatSheets.Domain());
+            domains.Add(Hearth.Village.AnimalSheets.Domain());
         }
     }
 }

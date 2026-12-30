@@ -399,7 +399,7 @@ namespace Hearth.Village
         public static bool CanSend(EntityManager em, Entity v)
         {
             if (!em.Exists(v) || !em.HasComponent<Villager>(v) || !em.HasComponent<VillagerBody>(v)
-                || em.HasComponent<Away>(v) || em.HasComponent<Captive>(v) || em.HasComponent<KnockedOut>(v) || em.HasComponent<Child>(v)
+                || em.HasComponent<Captive>(v) || em.HasComponent<KnockedOut>(v) || em.HasComponent<Child>(v)
                 || em.HasComponent<OnJourney>(v)) return false;
             Villager who = em.GetComponentData<Villager>(v);
             return !who.IsTrader && !who.Retired && who.Id > 0 && !Moving(em, v);
@@ -893,6 +893,27 @@ namespace Hearth.Village
         }
 
         /// <summary>The cart's state in a few words, for the list.</summary>
+        /// <summary>EXTRA-8: a carroça da linha foi consertada, ou vai assim mesmo: tenta partir já.</summary>
+        public static void CartReady(EntityManager em, Entity post)
+        {
+            if (post == Entity.Null || !em.Exists(post) || !em.HasComponent<Outpost>(post)) return;
+            Outpost p = em.GetComponentData<Outpost>(post);
+            p.NextRoute = 0;
+            em.SetComponentData(post, p);
+        }
+
+        /// <summary>O estado da linha com o da carroça dela: quebrada, ou à espera do Engenheiro (EXTRA-8).</summary>
+        public static string CartStatus(EntityManager em, in Outpost p)
+        {
+            if (!p.CartRetired && p.Cart != Entity.Null && em.Exists(p.Cart) && em.HasComponent<Cart>(p.Cart))
+            {
+                Cart c = em.GetComponentData<Cart>(p.Cart);
+                if (c.Broken) return "quebrada na estrada";
+                if (CartCare.MustMend(c)) return "precisa de conserto";
+            }
+            return CartStatus(p);
+        }
+
         public static string CartStatus(in Outpost p)
         {
             if (p.CartRetired) return "sem carroça";

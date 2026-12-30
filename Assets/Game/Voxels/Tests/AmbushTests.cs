@@ -354,6 +354,36 @@ namespace Hearth.Voxels.Tests
             Assert.IsFalse(Em.Exists(band), "the band's group is over");
         }
 
+        /// <summary>EXTRA-7, aceite 5: sem carga a pegar, o orc livre leva a ovelha que vinha com a carroça, e o
+        /// acampamento ganha 10 de Suprimento quando ele chega.</summary>
+        [Test]
+        public void ACartWithABoughtSheep_LosesItToAFreeOrc_AndTheCampGainsItsSupply()
+        {
+            Waiting();
+            List<Entity> orcs = Band();
+            Entity cart = CartOut(out Entity driver, piles: 0);
+            Em.AddComponentData(cart, new CartFetch { Pace = 1f });
+            Entity sheep = AnimalRoad.Make(Em, AnimalKind.Sheep, true, 0, VillagerBody.Centre(Em.GetComponentData<Cart>(cart).Cell), new AnimalDelivery { Stage = DeliveryStage.Cart, With = cart });
+            float supply = CampNow.Supply;
+            bool carried = false;
+            for (int i = 0; i < 6000; i++)
+            {
+                Rest(driver);
+                Tick();
+                bool home = true;
+                foreach (Entity o in orcs)
+                {
+                    carried |= Em.Exists(o) && Em.HasComponent<StolenAnimal>(o);
+                    home &= Em.Exists(o) && Em.HasComponent<AtCamp>(o);
+                }
+                if (home && carried) break;
+            }
+            Assert.IsTrue(carried, "um orc saiu com ela: " + Describe());
+            Assert.IsFalse(Em.Exists(sheep), "a ovelha foi");
+            Assert.AreEqual(supply + AnimalSheets.Of(AnimalKind.Sheep).StolenSupply, CampNow.Supply, 0.5f, "10 de Suprimento, uma vez só");
+            foreach (Entity o in orcs) Assert.IsFalse(Em.HasComponent<StolenAnimal>(o));
+        }
+
         /// <summary>
         /// Aceite 4 e 5: carroça com 2 guardas de escolta contra 2 orcs: há luta pelas regras da vila,
         /// orc morto baixa Guerreiros, e um lutador ferido pode cair (não há piso de 20% de vida).

@@ -210,7 +210,7 @@ namespace Hearth.Voxels.Tests
                 b.Heading = 0f;
                 em.SetComponentData(d, b);
                 // Os sistemas do jogo também o desenhariam, longe do instante pedido.
-                em.AddComponentData(d, new Away());
+                em.AddComponentData(d, new Travelling());
                 float start = clock += 100f;
                 BeastArt.Draw(em, d, start - 0.05f);
                 em.SetComponentData(d, new Druid { Form = (DruidForm)(kind + 1) });
@@ -239,7 +239,7 @@ namespace Hearth.Voxels.Tests
                 Villager who = em.GetComponentData<Villager>(e);
                 who.Face = Appearance.Make(1, 1, 0, false, 0);
                 em.SetComponentData(e, who);
-                em.AddComponentData(e, new Away());
+                em.AddComponentData(e, new Travelling());
                 VillagerBody b = em.GetComponentData<VillagerBody>(e);
                 b.Position = _at;
                 b.Heading = 0f;

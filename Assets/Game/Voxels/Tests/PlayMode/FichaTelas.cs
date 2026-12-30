@@ -175,7 +175,7 @@ namespace Hearth.Voxels.Tests
             yield return Both(_people[13], "companhia", wrong);
             Bench("enviar expedicao");
             yield return Frames(6);
-            Assert.IsTrue(_em.HasComponent<OnJourney>(_people[12]) || _em.HasComponent<Away>(_people[12]) || Journeys.PartyOf(_em, IdOf(_people[12])) != Entity.Null, "saiu em expedição");
+            Assert.IsTrue(_em.HasComponent<OnJourney>(_people[12]) || Journeys.PartyOf(_em, IdOf(_people[12])) != Entity.Null, "saiu em expedição");
             yield return Both(_people[12], "viagem", wrong);
 
             // A aba Ordens só existe para quem tem o que mandar ou poderes.

@@ -1,0 +1,31 @@
+[
+  { "id": "Fox", "nome": "raposa", "um": "uma raposa",
+    "vem_de": { "bicho": "Rabbit", "variante": "nenhuma" },
+    "come": "carne", "come_a_cada": 2, "passo": 3, "distancia": 1.5, "brincar": 6, "sono": 0.1, "luto": 1,
+    "adocao": { "segundos": 10, "chance": 0.35, "tentativas": 3 },
+    "foge": true, "e_presa": true, "arte": "fox" },
+
+  { "id": "Rabbit", "ligada": true, "nome": "coelho", "um": "um coelho",
+    "vem_de": { "bicho": "Rabbit" },
+    "come": "vegetal", "come_a_cada": 2, "passo": 2.6, "distancia": 1.5, "brincar": 6, "sono": 0.1, "luto": 1,
+    "adocao": { "segundos": 10, "chance": 0.5, "tentativas": 3 },
+    "foge": true, "e_presa": true, "arte": "rabbit" },
+
+  { "id": "SnowHare", "ligada": true, "nome": "lebre-das-neves", "um": "uma lebre-das-neves",
+    "vem_de": { "bicho": "Rabbit", "variante": "neve" },
+    "come": "vegetal", "come_a_cada": 2, "passo": 2.8, "distancia": 1.5, "brincar": 6, "sono": 0.1, "luto": 1,
+    "adocao": { "segundos": 10, "chance": 0.4, "tentativas": 3 },
+    "foge": true, "e_presa": true, "arte": "rabbit" },
+
+  { "id": "WildCat", "nome": "gato-do-mato", "um": "um gato-do-mato",
+    "vem_de": { "bicho": "Rabbit", "variante": "nenhuma" },
+    "come": "carne", "come_a_cada": 2, "passo": 2.8, "distancia": 1.5, "brincar": 6, "sono": 0.1, "luto": 1,
+    "adocao": { "segundos": 10, "chance": 0.3, "tentativas": 3 },
+    "foge": true, "e_presa": true, "arte": "wildcat" },
+
+  { "id": "Wolf", "ligada": true, "nome": "lobo", "um": "um lobo",
+    "vem_de": { "bicho": "Wolf", "variante": "qualquer" },
+    "come": "carne", "come_a_cada": 1, "passo": 3, "distancia": 2, "brincar": 6, "sono": 0.1, "luto": 1,
+    "adocao": { "segundos": 6, "chance": 1, "tentativas": 1, "quem": "cacador", "nivel": 2, "por_dono": 3 },
+    "luta": true, "vai_a_caca": true, "come_da_presa": true, "arte": "wolf" }
+]

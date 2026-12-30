@@ -132,7 +132,7 @@ namespace Hearth.Village
         void BoardCart(Entity g, Entity cart, Entity owner, Entity driver)
         {
             EntityManager em = EntityManager;
-            em.AddComponentData(g, new TravelCart { Cart = cart, Owner = owner, PaceDirty = true, Driver = driver });
+            em.AddComponentData(g, new TravelCart { Cart = cart, Owner = owner, PaceDirty = true, Driver = driver, Strain = 1f });
             em.AddBuffer<CartPace>(g);
             Cart c = em.GetComponentData<Cart>(cart);
             c.Group = g;
@@ -295,13 +295,16 @@ namespace Hearth.Village
             DynamicBuffer<TravelStep> route = em.GetBuffer<TravelStep>(g);
             int last = route.Length - 1;
             var pace = new NativeArray<CartPace>(math.max(0, last), Allocator.Temp);
+            float worn = 0f; // EXTRA-8: o desgaste (vazia) somado ao longo da rota
             for (int i = 0; i < last; i++)
             {
                 int3 a = route[i].Cell, b = route[i + 1].Cell;
                 int kind = surface.CartStep(a, b);
                 if (kind == CartSurface.CartNone) kind = CartSurface.CartLevel; // um corte: Edits replaneja
                 float length = Travel.StepLength(route[math.max(i - 1, 0)].Cell, a, b, route[math.min(i + 2, last)].Cell);
-                pace[i] = new CartPace { Seconds = length * surface.CartSeconds(a, b, kind), Kind = (byte)kind };
+                float wear = CartWear.Step(kind, surface.BlockOf(b - new int3(0, 1, 0)), length);
+                pace[i] = new CartPace { Seconds = length * surface.CartSeconds(a, b, kind), Wear = wear, Before = worn, Kind = (byte)kind };
+                worn += wear;
             }
             DynamicBuffer<CartPace> buffer = em.GetBuffer<CartPace>(g);
             buffer.Clear();
@@ -309,6 +312,7 @@ namespace Hearth.Village
             pace.Dispose();
             TravelCart tc = em.GetComponentData<TravelCart>(g);
             tc.PaceDirty = false;
+            if (em.Exists(tc.Cart) && em.HasComponent<Cart>(tc.Cart)) tc.Strain = CartCare.Strain(em, tc.Cart);
             em.SetComponentData(g, tc);
         }
 
@@ -321,16 +325,28 @@ namespace Hearth.Village
             EntityManager em = EntityManager;
             TravelCart tc = em.GetComponentData<TravelCart>(g);
             if (tc.PaceDirty || em.GetBuffer<CartPace>(g).Length != em.GetBuffer<TravelStep>(g).Length - 1) RefreshPace(g);
+            tc = em.GetComponentData<TravelCart>(g);
+            float to = CartReach(g, progress, dt * Carts.PaceFactor(em, tc.Cart));
+            if (to <= progress) return to;
+            long began = System.Diagnostics.Stopwatch.GetTimestamp();
+            to = WearOn(g, tc, progress, to); // EXTRA-8: gasta o que andou
+            WearMs += Elapsed(began);
+            return to;
+        }
+
+        /// <summary>Até onde ela vai neste tempo, sem passar de um degrau por abrir.</summary>
+        float CartReach(Entity g, float progress, float time)
+        {
+            EntityManager em = EntityManager;
             DynamicBuffer<CartPace> pace = em.GetBuffer<CartPace>(g);
             int last = pace.Length;
-            float time = dt * Carts.PaceFactor(em, tc.Cart);
             while (time > 0f && progress < last)
             {
                 int i = (int)progress;
                 CartPace step = pace[i];
                 if (step.Kind == CartSurface.CartOpen && progress - i < 1e-4f)
                 {
-                    tc = em.GetComponentData<TravelCart>(g);
+                    TravelCart tc = em.GetComponentData<TravelCart>(g);
                     tc.Opening = true;
                     tc.Work = 0f;
                     em.SetComponentData(g, tc);
@@ -387,6 +403,7 @@ namespace Hearth.Village
                 route = em.GetBuffer<TravelStep>(g);
                 int k = up ? i + 1 : i;
                 route[k] = new TravelStep { Cell = high - new int3(0, 1, 0) };
+                CartCare.Hit(em, tc.Cart, CartWear.WearOpen * tc.Strain); // EXTRA-8
                 return;
             }
             if (kind != CartSurface.CartNone) return; // aberto por outro, ou já passável
@@ -446,6 +463,7 @@ namespace Hearth.Village
                 Crew(g, ref t, dt, now, config);
                 return true;
             }
+            if (t.Errand == TravelErrand.Salvage) return SalvageThere(g, ref t, dt, now, config); // EXTRA-8
             if (t.Errand == TravelErrand.Tribute)
             {
                 // H3-3: o tributo chega à beira do acampamento: a comida fica, o grupo volta.
@@ -468,7 +486,7 @@ namespace Hearth.Village
             c.Cell = cell;
             em.SetComponentData(cart, c);
             UnyokeOx(cart);
-            if (t.Errand is TravelErrand.Deliver or TravelErrand.Works or TravelErrand.Tribute)
+            if (t.Errand is TravelErrand.Deliver or TravelErrand.Works or TravelErrand.Tribute or TravelErrand.Salvage)
             {
                 Carts.Unload(em, cart, cell);
                 if (t.Errand == TravelErrand.Deliver) Trade.CartBack(em, tc.Owner);
@@ -502,7 +520,7 @@ namespace Hearth.Village
                 Carts.Release(em, cart);
                 return;
             }
-            if ((t.Errand is TravelErrand.Works or TravelErrand.Tribute) && home)
+            if ((t.Errand is TravelErrand.Works or TravelErrand.Tribute or TravelErrand.Salvage) && home)
             {
                 Carts.Unload(em, cart, c.Cell);
                 Carts.Release(em, cart);

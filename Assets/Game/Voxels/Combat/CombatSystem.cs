@@ -76,7 +76,7 @@ namespace Hearth.Fighting
             _persons = GetEntityQuery(new EntityQueryDesc
             {
                 All = new[] { ComponentType.ReadOnly<Villager>(), ComponentType.ReadOnly<VillagerBody>(), ComponentType.ReadOnly<VillagerNeeds>() },
-                None = new[] { ComponentType.ReadOnly<Away>(), ComponentType.ReadOnly<Captive>(), ComponentType.ReadOnly<Travelling>(), ComponentType.ReadOnly<KnockedOut>() },
+                None = new[] { ComponentType.ReadOnly<Captive>(), ComponentType.ReadOnly<Travelling>(), ComponentType.ReadOnly<KnockedOut>() },
             });
             const Allocator P = Allocator.Persistent;
             _contacts = new NativeList<CombatContact>(64, P);

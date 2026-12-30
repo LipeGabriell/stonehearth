@@ -93,7 +93,7 @@ namespace Hearth.Voxels.Construction
             CollectAvoid();
             _overlay.Clear();
             _stocks.Begin(em); // each site takes from its settlement's stock (BASE-3)
-            BuildCredit credit = BuildCredit.Of(em);
+            var credits = new System.Collections.Generic.Dictionary<Entity, BuildCredit>(); // one per settlement (BASE-3)
             DynamicBuffer<VoxelEditRequest> edits = em.GetBuffer<VoxelEditRequest>(SystemAPI.GetSingletonEntity<VoxelWorldState>());
 
             using NativeArray<Entity> sites = _sites.ToEntityArray(Allocator.Temp);
@@ -156,6 +156,7 @@ namespace Hearth.Voxels.Construction
                     bool stuck = false;
                     Entity owner = tasks.Length > 0 ? _stocks.OwnerOf(tasks[0].Voxel) : Settlements.Village(em);
                     ColonyStock stock = _stocks.Get(owner);
+                    if (!credits.TryGetValue(owner, out BuildCredit credit)) credit = BuildCredit.Of(em, owner);
                     while (site.Work >= 1f)
                     {
                         if (!Step(ref site, tasks, towers, planCells, ref stock, ref credit, edits, ref reason, ref reasonVoxel))
@@ -166,13 +167,14 @@ namespace Hearth.Voxels.Construction
                         site.Work -= 1f;
                     }
                     _stocks.Put(owner, stock);
+                    credits[owner] = credit;
                     Summarize(ref site, tasks, towers, stuck, reason, reasonVoxel);
                     _cooldown[entity] = stuck ? BlockedRetrySeconds : 0f;
                 }
                 em.SetComponentData(entity, site);
             }
             _stocks.End();
-            BuildCredit.Save(em, credit);
+            foreach (var paid in credits) BuildCredit.Save(em, paid.Value, paid.Key);
         }
 
         bool Step(ref ConstructionSite site, DynamicBuffer<BuildTask> tasks, DynamicBuffer<ScaffoldTower> towers,

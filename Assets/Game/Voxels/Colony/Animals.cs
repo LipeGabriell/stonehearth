@@ -7,8 +7,7 @@ using Unity.Mathematics;
 
 namespace Hearth.Village
 {
-    /// <summary>The herd's kinds. Saved as its number: new kinds at the end. The goat waits for H4-3
-    /// (<see cref="HerdRules.GoatEnabled"/>).</summary>
+    /// <summary>The herd's kinds, each with its sheet (<see cref="AnimalSheets"/>). Saved as its number: new kinds at the end.</summary>
     public enum AnimalKind : byte { Hen, Sheep, Cattle, Goat }
 
     /// <summary>What a pen does with animals over its cap (the shepherd's choice; selling is the default).</summary>
@@ -111,11 +110,11 @@ namespace Hearth.Village
         public float3 Via;
         /// <summary>What it ate this morning: 0 nothing, 1 pasture, 2 grain.</summary>
         public byte Ate;
-        /// <summary>A pelagem, para a vida toda (HerdRules.CattleCoats; 0 nos outros bichos).</summary>
+        /// <summary>A pelagem, para a vida toda (AnimalSpecies.Coats; 0 em quem só tem uma).</summary>
         public byte Coat;
 
         public bool Adult => Grow == 0;
-        public bool IsOx => Kind == AnimalKind.Cattle && !Female && Grow == 0;
+        public bool IsOx => !Female && Grow == 0 && AnimalSheets.Of(Kind).MaleWorks;
 
         /// <summary>Tended by a villager: a new keeper starts with half of what the last one had.</summary>
         public void Tend(int keeperId, float gain)
@@ -171,54 +170,12 @@ namespace Hearth.Village
             p.WellMornings = 0;
         }
 
-        /// <summary>A herders' town the village knows, that gives the first cattle.</summary>
-        static bool KnowsHerders(EntityManager em)
-        {
-            using var q = em.CreateEntityQuery(typeof(Town));
-            using var towns = q.ToComponentDataArray<Town>(Allocator.Temp);
-            // A town keeps no kind of its own: the herders are the ones that make their goods.
-            TownKinds.Goods herders = TownKinds.GoodsOf(TownKind.Herders);
-            foreach (Town t in towns)
-                if (t.Known && t.Produces1 == herders.P1 && t.Produces2 == herders.P2) return true;
-            return false;
-        }
-
-        /// <summary>Um cercado novo deste bicho já começa com um casal? (O primeiro de cada um; o do gado, só com uma
-        /// vila de pastores conhecida.) A tela diz antes de marcar.</summary>
-        public static bool StartsWithCouple(EntityManager em, AnimalKind kind)
-        {
-            using (var q = em.CreateEntityQuery(typeof(Pen)))
-            using (var pens = q.ToComponentDataArray<Pen>(Allocator.Temp))
-                foreach (Pen other in pens) if (other.Kind == kind) return false;
-            return kind != AnimalKind.Cattle || KnowsHerders(em);
-        }
-
-        /// <summary>Open a pen. The first of each kind: a neighbour gives a couple to start with
-        /// (cattle only from a herders' town the village knows; otherwise they are bought).</summary>
+        /// <summary>Abre um cercado, vazio: todo animal é comprado de uma vila vizinha (EXTRA-7, AnimalTrade).</summary>
         public static Entity Found(EntityManager em, int3 min, int2 size, AnimalKind kind)
         {
-            bool first = true;
-            using (var q = em.CreateEntityQuery(typeof(Pen)))
-            using (var pens = q.ToComponentDataArray<Pen>(Allocator.Temp))
-                foreach (Pen other in pens) if (other.Kind == kind) first = false;
             Entity pen = Create(em, min, size, kind);
-            if (!first) return pen;
-            if (kind == AnimalKind.Cattle && !KnowsHerders(em))
-            {
-                // Hook: buying live animals from the trader (Herd.Buy) is not in the game yet.
-                ColonyLog.Post(em, "Pasto de gado pronto e vazio: o primeiro casal só vem de uma vila de pastores já conhecida quando o pasto é feito.", MessageKind.Villager, min);
-                return pen;
-            }
-            // O casal sai sorteado pelo lugar e pela hora: cada pasto de gado começa com as suas pelagens.
-            uint luck = math.hash(new int4(min, (int)(em.GetComponentData<WorldTime>(Colony.Ensure(em)).Seconds * 10.0))) | 1u;
-            Add(em, pen, kind, kind == AnimalKind.Cattle ? luck : 11u, female: true);
-            Add(em, pen, kind, kind == AnimalKind.Cattle ? luck ^ 0x5BD1E995u : 29u, female: false);
-            ColonyLog.Post(em, kind switch
-            {
-                AnimalKind.Hen => "Galinheiro pronto: um vizinho deu um galo e uma galinha para começar.",
-                AnimalKind.Cattle => "Pasto de gado pronto: os pastores deram um boi e uma vaca para começar.",
-                _ => "Pasto pronto: um vizinho deu um carneiro e uma ovelha para começar.",
-            }, MessageKind.Villager, min);
+            string name = AnimalSheets.Of(kind).PenName, none = AnimalTrade.NoSeller(em, kind);
+            ColonyLog.Post(em, none == null ? $"{name} pronto e vazio. Compre os animais de uma vila vizinha." : $"{name} pronto e vazio. {none}.", MessageKind.Villager, min);
             return pen;
         }
 
@@ -238,18 +195,10 @@ namespace Hearth.Village
             em.DestroyEntity(pen);
         }
 
-        public static string KindName(AnimalKind kind) => kind switch
-        {
-            AnimalKind.Hen => "Coop",
-            AnimalKind.Cattle => "Cattle pasture",
-            AnimalKind.Goat => "Goat pasture",
-            _ => "Pasture",
-        };
-
         public static Entity Create(EntityManager em, int3 min, int2 size, AnimalKind kind)
         {
             Entity e = em.CreateEntity(typeof(Pen));
-            em.SetName(e, KindName(kind));
+            em.SetName(e, AnimalSheets.Of(kind).PenName);
             em.SetComponentData(e, new Pen { Min = min, Size = size, Kind = kind, GrainNeed = -1 });
             em.AddBuffer<ShornCell>(e);
             return e;
@@ -268,11 +217,9 @@ namespace Hearth.Village
                 Kind = kind, Pen = pen, Position = at, Target = at, Heading = random.NextFloat(0f, 6.28f),
                 Female = female, Grow = grow, Born = born,
             };
-            if (kind == AnimalKind.Cattle)
-            {
-                animal.Health = HerdRules.OxHealth;
-                animal.Coat = FounderCoat(seed);
-            }
+            AnimalSpecies species = AnimalSheets.Of(kind);
+            animal.Health = species.Health;
+            if (species.Coats > 0) animal.Coat = FounderCoat(kind, seed);
             em.SetComponentData(a, animal);
             return a;
         }
@@ -290,9 +237,9 @@ namespace Hearth.Village
         public static bool NewbornFemale(int day, Entity pen, int birth) =>
             Random.CreateFromIndex((uint)(day * 7919 + pen.Index * 104729 + birth * 31 + 1)).NextBool();
 
-        /// <summary>A pelagem de quem não nasceu na vila: sorteada, as três com a mesma chance.</summary>
-        public static byte FounderCoat(uint seed) =>
-            (byte)Random.CreateFromIndex(math.hash(new uint2(seed, 0xC0A7u))).NextInt(HerdRules.CattleCoats);
+        /// <summary>A pelagem de quem não nasceu na vila: sorteada, todas com a mesma chance.</summary>
+        public static byte FounderCoat(AnimalKind kind, uint seed) =>
+            (byte)Random.CreateFromIndex(math.hash(new uint2(seed, 0xC0A7u))).NextInt(math.max(1, HerdRules.Coats(kind)));
 
         /// <summary>A pelagem do bezerro: a da mãe ou a do pai, metade de chance para cada uma.</summary>
         public static byte NewbornCoat(byte mother, byte father, int day, Entity pen, int birth) =>
@@ -308,6 +255,7 @@ namespace Hearth.Village
             foreach (Entity e in animals)
             {
                 Animal a = em.GetComponentData<Animal>(e);
+                if (em.HasComponent<AnimalDelivery>(e)) { AnimalRoad.Step(em, e, ref a, dt); em.SetComponentData(e, a); continue; } // EXTRA-7: comprado, a caminho
                 if (!em.Exists(a.Pen)) { em.DestroyEntity(e); continue; }
                 Pen p = em.GetComponentData<Pen>(a.Pen);
                 bool loose = false;
@@ -384,6 +332,7 @@ namespace Hearth.Village
             foreach (Entity pen in pens)
             {
                 Pen p = em.GetComponentData<Pen>(pen);
+                AnimalSpecies species = AnimalSheets.Of(p.Kind);
                 bool sick = p.Sick;
                 Pasture.Regrow(em, pen, day);
                 Pasture.Grass(em, pen, p, grass);
@@ -437,7 +386,7 @@ namespace Hearth.Village
                     }
                     a.Fed = a.Ate != 0;
                     if (a.Fed) fedAdults++;
-                    if (a.Fed && !a.Female) { males++; sires.Add(a.Coat); if (a.Kind == AnimalKind.Hen) cock = true; }
+                    if (a.Fed && !a.Female) { males++; sires.Add(a.Coat); cock = true; }
                     a.Milk = false;
                     em.SetComponentData(e, a);
                 }
@@ -445,23 +394,23 @@ namespace Hearth.Village
                 p.GrainNeed = (short)math.min(short.MaxValue, grainNeed);
                 // Giving: eggs, wool, milk; and young, from a couple.
                 int covered = males * HerdRules.FemalesPerMale, births = 0;
-                bool breeds = !sick && (p.Kind != AnimalKind.Hen || p.Brood);
+                bool breeds = !sick && (!species.NeedsBrood || p.Brood);
                 foreach (Entity e in herd)
                 {
                     Animal a = em.GetComponentData<Animal>(e);
                     if (!a.Adult || !a.Fed || sick) continue;
-                    if (a.Kind == AnimalKind.Hen && a.Female)
+                    if (species.Yield == AnimalYield.Lays && a.Female)
                     {
                         // A friendly hen now and then lays a second egg; with the brood on (and a
                         // cock) one egg in two is kept to brood.
                         bool second = (math.hash(new int2(day, e.Index)) & 0xFF) / 255f < a.Friendship * 0.5f;
                         int eggs = second ? 2 : 1;
                         if (p.Brood && cock && (day + e.Index) % HerdRules.BroodShare == 0) eggs--;
-                        if (eggs > 0) StockpileOps.Drop(em, Item.Egg, eggs, (int3)math.floor(a.Position));
+                        if (eggs > 0) StockpileOps.Drop(em, species.Product, eggs, (int3)math.floor(a.Position));
                     }
-                    else if (a.Kind == AnimalKind.Sheep)
+                    else if (species.Yield == AnimalYield.Fleece)
                         a.Wool = math.min(1f, a.Wool + 0.34f * (1f + 0.5f * a.Friendship));
-                    else if (a.Kind == AnimalKind.Cattle && a.Female)
+                    else if (species.Yield == AnimalYield.Milk && a.Female)
                         a.Milk = true;
                     if (a.Female && breeds && covered > 0)
                     {
@@ -473,7 +422,7 @@ namespace Hearth.Village
                             load += HerdRules.YoungLoad;
                             Entity young = Add(em, pen, p.Kind, (uint)(day * 977 + pen.Index * 13 + births), NewbornFemale(day, pen, births),
                                 (byte)HerdRules.DaysToGrow(p.Kind), day);
-                            if (p.Kind == AnimalKind.Cattle)
+                            if (species.Coats > 0)
                             {
                                 // O pai é o macho da vez: um cobre até seis fêmeas, na ordem delas.
                                 Animal calf = em.GetComponentData<Animal>(young);
@@ -504,12 +453,7 @@ namespace Hearth.Village
                             if (days > IllnessRules.PenDaysBeforeLosses && count > 0 && LoseOne(em, pen))
                             {
                                 count--;
-                                ColonyLog.Post(em, p.Kind switch
-                                {
-                                    AnimalKind.Hen => "Uma galinha morreu da doença do cercado.",
-                                    AnimalKind.Cattle => "Uma cabeça de gado morreu da doença do cercado.",
-                                    _ => "Uma ovelha morreu da doença do cercado.",
-                                }, MessageKind.Danger, p.Min);
+                                ColonyLog.Post(em, $"{species.Noun.AtStart} morreu da doença do cercado.", MessageKind.Danger, p.Min);
                             }
                         }
                     }

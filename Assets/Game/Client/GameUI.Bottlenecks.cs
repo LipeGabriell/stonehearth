@@ -116,7 +116,7 @@ namespace Hearth.Client
             BottleneckKind.SiteStopped => "Ver obra",
             BottleneckKind.OrdersStopped => "Ver pedidos",
             BottleneckKind.Idle => "Ver moradores",
-            BottleneckKind.CartStopped => "Ver carroça",
+            BottleneckKind.CartStopped or BottleneckKind.CartWorn => "Ver carroça",
             BottleneckKind.PenNoCouple or BottleneckKind.PastureEnding => "Ver cercado",
             _ => "Ir até lá",
         };
@@ -132,8 +132,9 @@ namespace Hearth.Client
                 BottleneckKind.SiteStopped => Cozy.Icone("house", 34f),
                 BottleneckKind.OrdersStopped => Cozy.Icone("hammer", 34f),
                 BottleneckKind.Idle => Cozy.Icone("people", 34f),
-                BottleneckKind.CartStopped => Cozy.Icon("icons/pouch", Cozy.Mel, 32f),
+                BottleneckKind.CartStopped or BottleneckKind.CartWorn => Cozy.Icon("icons/pouch", Cozy.Mel, 32f),
                 BottleneckKind.PenNoCouple => Cozy.Icon(KindIcon(b.Target != Entity.Null && Em.Exists(b.Target) && Em.HasComponent<Pen>(b.Target) ? Em.GetComponentData<Pen>(b.Target).Kind : AnimalKind.Sheep), Cozy.Creme, 32f),
+                BottleneckKind.AnimalTied => Cozy.Icon(KindIcon(Em.Exists(b.Target) && Em.HasComponent<Animal>(b.Target) ? Em.GetComponentData<Animal>(b.Target).Kind : AnimalKind.Sheep), Cozy.Creme, 32f),
                 BottleneckKind.Freezing => Cozy.ItemIcon(Item.FurCoat, 34f), // H4-3 (provisório: o ícone do casaco)
                 _ => Cozy.Icone("wheat", 34f),
             };
@@ -146,6 +147,15 @@ namespace Hearth.Client
                 right.Add(grave);
             }
             Bottleneck line = b;
+            // EXTRA-7: o cercado sem casal leva direto a quem vende.
+            if (b.Kind == BottleneckKind.PenNoCouple && Em.Exists(b.Target) && Em.HasComponent<Pen>(b.Target)
+                && AnimalTrade.Seller(Em, Em.GetComponentData<Pen>(b.Target).Kind, out Entity seller) == SellerState.Known)
+            {
+                Button buy = Cozy.BotaoGuia("Comprar", () => OpenAnimalMarket(seller), altura: 34f, tamanho: 15f);
+                buy.name = "travando-comprar";
+                buy.style.marginRight = 6;
+                right.Add(buy);
+            }
             Button go = Cozy.BotaoGuia(StuckGo(b.Kind), () => GoToStuck(line), altura: 34f, tamanho: 15f);
             go.name = "travando-ir";
             right.Add(go);
@@ -194,6 +204,7 @@ namespace Hearth.Client
                 case BottleneckKind.Idle:
                     OpenWindow("moradores");
                     return;
+                case BottleneckKind.CartWorn: AbrirCarroca(b.Target); return;
                 case BottleneckKind.CartStopped:
                     // Falta rampa ou ponte: direto ao lugar, com a ferramenta na mão (como o alerta).
                     if (b.Target != Entity.Null && em.Exists(b.Target) && em.HasComponent<Outpost>(b.Target)

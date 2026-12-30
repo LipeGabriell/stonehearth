@@ -126,13 +126,13 @@ namespace Hearth.Client
         string TituloDoGrupo(Entity alvo)
         {
             EntityManager em = Em;
-            if (em.HasComponent<Cart>(alvo)) return "Carroça parada";
+            if (em.HasComponent<Cart>(alvo)) return em.GetComponentData<Cart>(alvo).Broken ? "Carroça quebrada" : CartCare.PlaceOf(em, alvo) != Entity.Null ? "Carroça " + em.GetComponentData<Cart>(alvo).Id : "Carroça parada";
             TravelGroup t = em.GetComponentData<TravelGroup>(alvo);
             return MapPins.TaskOf(em, alvo, t) switch
             {
                 PinTask.Cart => "Carroça", PinTask.Expedition => "Expedição", PinTask.Works => "Frente de obra", PinTask.Assault => "Grupo de ataque",
                 PinTask.Help => "Ajuda", PinTask.Rescue => "Socorro", PinTask.Embassy => "Emissário", PinTask.Tribute => "Tributo", PinTask.Move => "Mudança",
-                PinTask.Home => "Grupo de volta", _ => "Grupo",
+                PinTask.Home => "Grupo de volta", PinTask.Mend => "Conserto na estrada", _ => "Grupo",
             };
         }
 
@@ -140,7 +140,7 @@ namespace Hearth.Client
 
         void ConteudoDoGrupo(VisualElement corpo, Entity alvo, System.Action refazer)
         {
-            if (Em.HasComponent<Cart>(alvo)) { ConteudoDaCarroca(corpo, alvo); return; }
+            if (Em.HasComponent<Cart>(alvo)) { ConteudoDaCarroca(corpo, alvo, refazer); return; }
             EntityManager em = Em;
             TravelGroup t = em.GetComponentData<TravelGroup>(alvo);
             MapPin marca = MapPins.GroupPin(em, alvo, Agora);
@@ -152,7 +152,7 @@ namespace Hearth.Client
             VisualElement palavra = Cozy.Chip(MapPins.StateName(marca.State, marca.Stop), mal ? Cozy.ChipKind.Alarm : Cozy.ChipKind.Honey);
             palavra.name = "grupo-estado";
             Etiqueta(palavra);
-            string horas = marca.State is PinState.Planning or PinState.Exploring or PinState.Working ? null : MapPins.HoursText(marca.Hours);
+            string horas = marca.Stop == PinStop.Broken || marca.State is PinState.Planning or PinState.Exploring or PinState.Working ? null : MapPins.HoursText(marca.Hours);
             if (horas != null) Etiqueta(Cozy.Chip(horas, Cozy.ChipKind.Plain, "icons/hourglass"));
             if (em.HasBuffer<TravelVia>(alvo) && em.GetBuffer<TravelVia>(alvo).Length > 0)
             {
@@ -161,6 +161,13 @@ namespace Hearth.Client
             }
             if (Ambushes.RouteKnown(em, em.GetBuffer<TravelStep>(alvo))) Etiqueta(Cozy.Chip("trecho conhecido", Cozy.ChipKind.Bad));
             corpo.Add(estado);
+            Entity levada = em.HasComponent<TravelCart>(alvo) ? em.GetComponentData<TravelCart>(alvo).Cart : Entity.Null;
+            if (levada != Entity.Null && em.Exists(levada) && em.HasComponent<Cart>(levada))
+            {
+                // EXTRA-8: o estado dela; quebrada, as ordens.
+                EstadoDaCarroca(corpo, estado, levada, alvo);
+                if (em.GetComponentData<Cart>(levada).Broken) OrdensDaQuebrada(corpo, levada, refazer);
+            }
             // Chamando de volta, as escolhas vêm antes de tudo (o pé só confirma): com o minimapa em cima, a ficha é baixa.
             bool chamando = _chamando == alvo && Recalls.Blocked(em, alvo) == RecallBlock.None;
             if (chamando) EscolhasDaVolta(corpo, alvo, refazer);
@@ -229,13 +236,23 @@ namespace Hearth.Client
         static string LadoDaLuta(string quem, int dePe, int feridos, int caidos) =>
             $"{quem}: {dePe} de pé" + (feridos > 0 ? $", {Quantos(feridos, "ferido", "feridos")}" : "") + (caidos > 0 ? $", {Quantos(caidos, "caído", "caídos")}" : "");
 
-        void ConteudoDaCarroca(VisualElement corpo, Entity carroca)
+        void ConteudoDaCarroca(VisualElement corpo, Entity carroca, System.Action refazer)
         {
             MapPin marca = MapPins.CartPin(Em, carroca);
-            VisualElement motivo = Cozy.Chip(MapPins.StateName(marca.State, marca.Stop), Cozy.ChipKind.Alarm);
+            Cart c = Em.GetComponentData<Cart>(carroca);
+            Entity lugar = CartCare.PlaceOf(Em, carroca);
+            bool bem = !c.Broken && lugar != Entity.Null && !CartCare.MustMend(c);
+            VisualElement motivo = Cozy.Chip(c.Broken ? QuebradaHa(c.BrokenSince) : bem ? "em " + Settlements.Name(Em, lugar) : MapPins.StateName(marca.State, marca.Stop), bem ? Cozy.ChipKind.Honey : Cozy.ChipKind.Alarm);
             motivo.name = "grupo-estado";
-            motivo.style.alignSelf = Align.FlexStart;
-            corpo.Add(motivo);
+            motivo.style.marginRight = 6;
+            motivo.style.marginBottom = 6;
+            var etiquetas = Cozy.Row(0);
+            etiquetas.style.flexWrap = Wrap.Wrap;
+            etiquetas.Add(motivo);
+            corpo.Add(etiquetas);
+            EstadoDaCarroca(corpo, etiquetas, carroca, Entity.Null);
+            if (c.Broken && lugar == Entity.Null) OrdensDaQuebrada(corpo, carroca, refazer);
+            else ManutencaoDaCarroca(corpo, carroca, refazer);
             CargaDaCarroca(corpo, carroca);
         }
 
@@ -321,12 +338,15 @@ namespace Hearth.Client
         /// </summary>
         public void ChamarDeVolta(Entity grupo)
         {
-            if (Recalls.Blocked(Em, grupo) != RecallBlock.None) return;
+            if (Recalls.Blocked(Em, grupo) != RecallBlock.None || Quebrada(grupo)) return; // EXTRA-8: a quebrada tem as ordens dela
             if (!Recalls.SetOff(Em, grupo)) { Recalls.Order(Em, grupo); return; }
             LargarEscolhas();
             _chamando = grupo;
             TravelSys()?.AskWayHome(grupo);
         }
+
+        static bool Quebrada(Entity grupo) => Em.HasComponent<TravelCart>(grupo) && Em.Exists(Em.GetComponentData<TravelCart>(grupo).Cart)
+            && Em.GetComponentData<Cart>(Em.GetComponentData<TravelCart>(grupo).Cart).Broken;
 
         void RodapeDoGrupo(VisualElement pe, Entity alvo, System.Action refazer)
         {
@@ -340,7 +360,7 @@ namespace Hearth.Client
                 pe.Add(ir);
                 return;
             }
-            RecallBlock bloqueio = Recalls.Blocked(em, alvo);
+            RecallBlock bloqueio = Quebrada(alvo) ? RecallBlock.ByGame : Recalls.Blocked(em, alvo);
             if (_chamando == alvo && bloqueio == RecallBlock.None) { ConfirmarVolta(pe, alvo, refazer); return; }
 
             bool depois = Recalls.AfterFight(em, alvo);

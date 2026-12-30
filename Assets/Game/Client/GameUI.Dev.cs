@@ -83,6 +83,16 @@ namespace Hearth.Client
 
             DevWorldEvents(Row("Evento"), Small); // H4-7: forçar um evento mundial
 
+            VisualElement carts = Row("Carroça"); // EXTRA-8: o estado de todas, para ver a quebra
+            foreach (int state in new[] { 100, 30, 5 })
+            {
+                int to = state;
+                Small(carts, to.ToString(), () =>
+                {
+                    foreach (var e in Carts.All(Em)) { Cart c = Em.GetComponentData<Cart>(e); c.Worn = 100f - to; Em.SetComponentData(e, c); }
+                });
+            }
+
             VisualElement items = Row("Item");
             var names = new List<string>();
             var values = new List<Item>();

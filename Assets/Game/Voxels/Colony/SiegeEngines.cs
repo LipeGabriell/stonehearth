@@ -64,6 +64,8 @@ namespace Hearth.Village
             EngineCrew crew = CrewOf(em, part);
             if (crew.Shooter == villagerId) { crew.Shooter = crew.Loader; crew.Loader = 0; SetCrew(em, part, crew); return; }
             if (crew.Loader == villagerId) { crew.Loader = 0; SetCrew(em, part, crew); return; }
+            Entity hand = ColonyLog.Find(em, villagerId);
+            if (hand != Entity.Null && DirectOrders.Refusal(em, hand, em.GetComponentData<MechanicalPart>(part).Anchor) != null) return; // M-007
             using (var q = em.CreateEntityQuery(typeof(EngineCrew)))
             using (var all = q.ToEntityArray(Allocator.Temp))
                 foreach (Entity other in all)
@@ -155,7 +157,7 @@ namespace Hearth.Village
         {
             v = villagerId == 0 ? Entity.Null : ColonyLog.Find(em, villagerId);
             if (v == Entity.Null || !em.Exists(v) || !em.HasComponent<VillagerBody>(v)) return false;
-            if (em.HasComponent<KnockedOut>(v) || em.HasComponent<Captive>(v) || em.HasComponent<Away>(v) || em.HasComponent<OnJourney>(v)) return false;
+            if (em.HasComponent<KnockedOut>(v) || em.HasComponent<Captive>(v) || em.HasComponent<OnJourney>(v)) return false;
             return math.distance(em.GetComponentData<VillagerBody>(v).Position, Muzzle(part)) <= CrewReach;
         }
 

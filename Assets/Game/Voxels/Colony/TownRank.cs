@@ -362,7 +362,7 @@ namespace Hearth.Village
             return score;
         }
 
-        static int Worth(in ColonyStock stock)
+        internal static int Worth(in ColonyStock stock)
         {
             int value = 0;
             for (int i = 0; i < ColonyStock.ItemCount; i++)

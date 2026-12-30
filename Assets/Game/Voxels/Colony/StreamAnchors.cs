@@ -209,7 +209,7 @@ namespace Hearth.Village
             _drop = new NativeList<int2>(64, Allocator.Persistent);
             _last = new NativeList<StreamAnchor>(64, Allocator.Persistent);
             // Not away, not captive, not on the road (BASE-2: a traveller loads nothing on the way).
-            _villagers = GetEntityQuery(ComponentType.ReadOnly<VillagerBody>(), ComponentType.Exclude<Away>(), ComponentType.Exclude<Captive>(),
+            _villagers = GetEntityQuery(ComponentType.ReadOnly<VillagerBody>(), ComponentType.Exclude<Captive>(),
                 ComponentType.Exclude<Travelling>(), ComponentType.Exclude<TownFigurant>()); // H3-2: o figurante não segura a área da vila dele
             _banners = GetEntityQuery(ComponentType.ReadOnly<ColonyBanner>());
             _camps = GetEntityQuery(ComponentType.ReadOnly<OrcCamp>());
@@ -369,7 +369,7 @@ namespace Hearth.Village
                 anchors.Add(new StreamAnchor
                 {
                     Column = StreamAnchors.ColumnOf(new float3(camps[i].Location.x, 0f, camps[i].Location.y), config),
-                    Radius = StreamRules.OrcCampRadius, Kind = AnchorKind.OrcCamp, Owner = campOwners[i],
+                    Radius = CampTiers.AnchorRadius(camps[i].Tier), Kind = AnchorKind.OrcCamp, Owner = campOwners[i],
                 });
             }
             for (int i = 0; i < bodies.Length; i++)

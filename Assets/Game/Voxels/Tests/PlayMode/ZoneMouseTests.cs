@@ -425,7 +425,8 @@ namespace Hearth.Voxels.Tests
             yield return LookAt(Top(ground + new int3(4, 0, 4)), 30f);
             yield return Drag(Tool.Pasture, ground, ground + new int3(7, 0, 7));
             Assert.AreEqual(1, Count<Hearth.Village.Pen>(), ToolController.Instance.Message);
-            Assert.AreEqual(2, Count<Animal>());
+            Assert.AreEqual(0, Count<Animal>(), "EXTRA-7: o pasto nasce vazio");
+            using (var q = _em.CreateEntityQuery(typeof(Hearth.Village.Pen))) Pens.Add(_em, q.GetSingletonEntity(), AnimalKind.Sheep, 11u);
             ToolController.Instance.SetTool(Tool.Select);
             float3 sheep;
             using (var q = _em.CreateEntityQuery(typeof(Animal)))

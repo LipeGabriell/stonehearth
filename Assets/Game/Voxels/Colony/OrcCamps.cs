@@ -32,6 +32,9 @@ namespace Hearth.Village
         public const float AlertPerWork = 10f, WorkReach = 40f;
         public const float AlertPerOrcKilled = 8f;
         public const float AlertPerBand = 50f;
+        /// <summary>A madeira que os orcs põem no mundo (paliçada, piso do cerco). Não é BlockIds.Log: o tronco
+        /// é invisível no terreno, porque quem o desenha é o modelo da árvore.</summary>
+        public const ushort Timber = BlockIds.DarkWood;
         public const float AlertPerToll = 30f;
         /// <summary>A band gathers with at least this alert, these warriors and this supply.</summary>
         public const float GatherAlert = 75f, GatherSupply = 20f;
@@ -176,7 +179,7 @@ namespace Hearth.Village
         };
 
         public static void AddAlert(ref OrcCamp camp, float amount) => camp.Alert = math.clamp(camp.Alert + amount, 0f, CampRules.MostAlert);
-        public static void AddSupply(ref OrcCamp camp, float amount) => camp.Supply = math.clamp(camp.Supply + amount, 0f, CampRules.MostSupply);
+        public static void AddSupply(ref OrcCamp camp, float amount) => camp.Supply = math.clamp(camp.Supply + amount, 0f, CampTiers.MostSupply(camp.Tier));
 
         /// <summary>An orc of a camp (0: the front one) fell, anywhere: one warrior less, or the chief gone until a warrior takes over; the camp grows more alert.</summary>
         public static void Fallen(EntityManager em, RaiderKind kind, double now, int campId = 0)
@@ -193,7 +196,7 @@ namespace Hearth.Village
         }
 
         /// <summary>Tents standing for so many warriors.</summary>
-        public static int Tents(int warriors) => math.min(CampRules.MostTents, (warriors + CampRules.WarriorsPerTent - 1) / CampRules.WarriorsPerTent);
+        public static int Tents(int warriors, CampTier tier = CampTier.Small) => math.min(CampTiers.MostTents(tier), (warriors + CampRules.WarriorsPerTent - 1) / CampRules.WarriorsPerTent);
 
         /// <summary>The depot's piles for a supply: 0, 1 or 2.</summary>
         public static int Piles(float supply) => supply < CampRules.Scant ? 0 : supply < CampRules.Plenty ? 1 : 2;
@@ -293,6 +296,7 @@ namespace Hearth.Village
         public static void Enter(EntityManager em, Entity orc, double now)
         {
             Raider r = em.GetComponentData<Raider>(orc);
+            if (em.HasComponent<Warband>(orc) && (r.LootCount > 0 || r.Carrying != Entity.Null)) BandTook(em, r.CampId);
             if (Of(em, r.CampId, out Entity entity, out OrcCamp camp) && r.LootCount > 0)
             {
                 AddSupply(ref camp, CampRules.SupplyPerPile);
@@ -308,7 +312,7 @@ namespace Hearth.Village
                 b.Position = VillagerBody.Centre(cage);
                 em.SetComponentData(v, b);
                 int hours = Hold(em, v, now, r.CampId);
-                ColonyLog.Post(em, $"{em.GetComponentData<Villager>(v).Name} está na jaula do acampamento orc! Pague o resgate ({Combat.RansomCoins} moedas) ou mande lutadores. Quem não for salvo em {hours} horas morre.", MessageKind.Danger, null, v);
+                ColonyLog.Post(em, $"{em.GetComponentData<Villager>(v).Name} está na jaula do acampamento orc! Pague o resgate ({Defense.Ransom(em, v)} moedas) ou mande lutadores. Quem não for salvo em {hours} horas morre.", MessageKind.Danger, null, v);
             }
             r.Carrying = Entity.Null;
             r.State = RaiderState.Approach;

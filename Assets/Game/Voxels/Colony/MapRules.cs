@@ -48,11 +48,11 @@ namespace Hearth.Village
     public enum PinKind : byte { Banner, Outpost, City, Taken, Ruin, Town, Camp, WolfDen, BearDen, Forest, Known, Group, Cart, Other, BannerOut }
 
     /// <summary>A tarefa de um grupo em viagem, para o ícone do pino.</summary>
-    public enum PinTask : byte { None, Cart, Expedition, Works, Assault, Help, Rescue, Embassy, Tribute, Move, Home, Raid, Patrol, Visitor, Clan }
+    public enum PinTask : byte { None, Cart, Expedition, Works, Assault, Help, Rescue, Embassy, Tribute, Move, Home, Raid, Patrol, Visitor, Clan, Mend }
 
     /// <summary>O estado de um grupo em viagem, numa palavra.</summary>
     public enum PinState : byte { Going, Returning, Planning, Eating, Sleeping, Fighting, Stopped, Exploring, Working }
 
     /// <summary>Por que está parado.</summary>
-    public enum PinStop : byte { None, Cut, NoWood, Blizzard, NoDriver, NoWay }
+    public enum PinStop : byte { None, Cut, NoWood, Blizzard, NoDriver, NoWay, Broken, NeedsMending }
 }

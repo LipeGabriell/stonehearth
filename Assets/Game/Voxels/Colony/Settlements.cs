@@ -239,6 +239,7 @@ namespace Hearth.Village
             Settlement s = em.GetComponentData<Settlement>(settlement);
             if (s.Kind != SettlementKind.Outpost && s.Kind != SettlementKind.Taken && s.Kind != SettlementKind.City) return;
             StreamAnchors.Remove(em, settlement, AnchorKind.Outpost);
+            if (em.HasComponent<SettlementRally>(settlement)) em.RemoveComponent<SettlementRally>(settlement);
             s.Kind = SettlementKind.Ruin;
             em.SetComponentData(settlement, s);
         }
@@ -334,6 +335,10 @@ namespace Hearth.Village
             public GameSave.V3 centre;
             /// <summary>Counts by item (index), as the stock held them.</summary>
             public List<int> stock = new List<int>();
+            /// <summary>O ponto de reunião marcado lá, e o crédito de material de um posto ou cidade (o da vila vai com a colônia).</summary>
+            public bool hasRally;
+            public GameSave.V3 rally;
+            public int[] credit;
         }
 
         /// <summary>Every settlement, the village first, and its stock. A villager's home is saved
@@ -348,6 +353,8 @@ namespace Hearth.Village
                 ColonyStock stock = Stock(em, e);
                 var dto = new SettlementSave { kind = (int)s.Kind, radius = s.Radius, centre = new GameSave.V3(s.Centre) };
                 for (int i = 0; i < ColonyStock.ItemCount; i++) dto.stock.Add(stock.Get((Item)i));
+                if (em.HasComponent<SettlementRally>(e)) { dto.hasRally = true; dto.rally = new GameSave.V3(em.GetComponentData<SettlementRally>(e).At); }
+                if (list.Count > 0 && em.HasComponent<BuildCredit>(e)) dto.credit = em.GetComponentData<BuildCredit>(e).Capture();
                 list.Add(dto);
             }
             return list;
@@ -391,6 +398,8 @@ namespace Hearth.Village
                     for (int i = 0; i < dto.stock.Count && i < ColonyStock.ItemCount; i++)
                         if (dto.stock[i] != 0) stock.Set((Item)i, dto.stock[i]);
                 SetStock(em, e, stock);
+                if (dto.hasRally && n > 0) em.AddComponentData(e, new SettlementRally { At = dto.rally.I });
+                if (dto.credit != null && dto.credit.Length > 0 && n > 0) BuildCredit.Save(em, BuildCredit.Restore(dto.credit), e);
             }
             return order;
         }

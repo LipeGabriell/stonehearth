@@ -68,6 +68,7 @@ namespace Hearth.Village
             DebugBench.Register(F, "cacada", "[presa=veado] [lobos=3] [em=aqui] [longe=16] [vindos=oeste]", "Uma presa no ponto e uma matilha a tantos blocos dela, já caçando (sem olhar hora nem fome). presa= veado, cabra-montes, coelho ou lebre-das-neves.", StartHunt);
             DebugBench.Register(F, "orcs atacar", "[n=6] [em=vila] [de=norte] [dist=45]", "N orcs (misto: saqueador, escalador, sequestrador, chefe) chegando à vila pelo lado dado.", c => VillageAttack(c));
             DebugBench.Register(F, "orcs acampamento", "[em=aqui]", "Funda o acampamento orc no ponto (se ainda não há um). Precisa do chão carregado para erguer.", Camp);
+            DebugBench.Register(F, "notoriedade", "[n=45]", "Sem n: a notoriedade, a fase e a agenda de ataques. Com n: põe a vila na fase desse número.", Fame_);
             DebugBench.Register(F, "orcs patrulha", "", "A patrulha do acampamento sai agora.", Patrol);
             DebugBench.Register(F, "orcs estrada", "[em=] [alerta=60]", "Bando de estrada: o trecho em em= fica conhecido dos orcs e o Alerta do acampamento vai a 60 (o bando sai e espera a carroça).", c => RoadBand(c));
             DebugBench.Register(F, "orcs posto", "[n=4] [posto=1]", "Um bando de N orcs já na área do posto, indo ao marco (como o teste do posto atacado).", c => PostBand(c));
@@ -274,6 +275,22 @@ namespace Hearth.Village
             if (!OrcCamps.Has(c.Em, out _, out OrcCamp camp)) throw new BenchError("Não há acampamento orc (orcs acampamento em=...).");
             if (built && !camp.Built) throw new BenchError("O acampamento ainda não está de pé (carregue o chão dele: carregar em=acampamento).");
             return camp;
+        }
+
+        static string Fame_(BenchCall c)
+        {
+            Notoriety n = Fame.Of(c.Em);
+            if (c.Has("n"))
+            {
+                n.Phase = NotorietyRules.PhaseFor(c.Float("n", 0f));
+                n.PhaseAt = c.Now;
+                n.BelowDays = 0;
+                n.Forced = true;
+                Fame.Set(c.Em, n);
+            }
+            ThreatAgenda a = Threats.Of(c.Em);
+            string big = Threats.BigNow(c.Em) ? "um ataque grande em curso" : a.FreeAt > c.Now ? $"descanso por mais {(a.FreeAt - c.Now) / WorldTime.DayLength:0.0} dias" : "vaga livre";
+            return $"Notoriedade {n.Parts.Sum:0.0} (gente {n.Parts.People:0.0}, riqueza {n.Parts.Wealth:0.0}, território {n.Parts.Land:0.0}, força {n.Parts.Force:0.0}, vitórias {n.Parts.Wins:0.0}); fase {Fame.Phase(c.Em)}, {NotorietyRules.Name(Fame.Phase(c.Em))}; {big}.";
         }
 
         static string Patrol(BenchCall c)

@@ -468,7 +468,7 @@ namespace Hearth.Client
                     AddSubButton("Posto de vigia", "icons/flag", false, "", () => UseTool(Tool.Lookout), "Marque o alto de uma torre para avisar a vila mais cedo; arqueiros também ganham alcance.");
                     using (var wq = Em.CreateEntityQuery(typeof(RaidWarning)))
                         if (!wq.IsEmpty)
-                            AddSubButton($"Pagar pedágio ({Defense.TollCoins} moedas)", "icons/coins", false, "", () =>
+                            AddSubButton($"Pagar pedágio ({Defense.Toll(Em)} moedas)", "icons/coins", false, "", () =>
                             {
                                 if (!Defense.PayToll(Em, out string why)) ToolController.Instance.Message = "Não deu: " + why + ".";
                                 OpenSubmenu("defesa");
@@ -482,11 +482,11 @@ namespace Hearth.Client
                         {
                             Entity who = captive;
                             double left = (Em.GetComponentData<Captive>(who).KillAt - now) / (WorldTime.DayLength / 24.0);
-                            AddSubButton($"Resgatar {Em.GetComponentData<Villager>(who).Name} ({Combat.RansomCoins} moedas, {math.max(0, left):0} h)", "icons/coins", false, "", () =>
+                            AddSubButton($"Resgatar {Em.GetComponentData<Villager>(who).Name} ({Defense.Ransom(Em, who)} moedas, {math.max(0, left):0} h)", "icons/coins", false, "", () =>
                             {
                                 if (!Defense.PayRansom(Em, who, out string why)) ToolController.Instance.Message = "Não deu: " + why + ".";
                                 OpenSubmenu("defesa");
-                            }, $"Paga {Combat.RansomCoins} moedas para trazer {Em.GetComponentData<Villager>(who).Name} de volta.");
+                            }, $"Paga {Defense.Ransom(Em, who)} moedas para trazer {Em.GetComponentData<Villager>(who).Name} de volta.");
                         }
                     }
                     break;
@@ -1013,7 +1013,7 @@ namespace Hearth.Client
             }
             if (trend != 0)
             {
-                Label arrow = Cozy.Text(trend > 0 ? "▲" : "▼", Mathf.Max(9f, size * 0.6f), trend > 0 ? Cozy.SageDark : Cozy.Terracotta);
+                VisualElement arrow = Cozy.Simbolo(trend > 0 ? Cozy.Sinal.Cima : Cozy.Sinal.Baixo, trend > 0 ? Cozy.SageDark : Cozy.Terracotta, Mathf.Max(8f, size * 0.5f)); // desenhada: a fonte não tem a seta
                 arrow.style.marginLeft = 4;
                 row.Add(arrow);
             }
@@ -1109,7 +1109,7 @@ namespace Hearth.Client
             foreach (Entity e in villagers)
             {
                 Hearth.Village.Villager v = em.GetComponentData<Hearth.Village.Villager>(e);
-                if (v.Profession == Profession.Cartographer && !v.IsTrader && !em.HasComponent<Away>(e)) return e;
+                if (v.Profession == Profession.Cartographer && !v.IsTrader) return e;
             }
             return Entity.Null;
         }

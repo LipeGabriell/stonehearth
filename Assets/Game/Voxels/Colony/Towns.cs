@@ -190,7 +190,7 @@ namespace Hearth.Village
             return true;
         }
 
-        static float TreatyBuy(in Town t) => t.Treaty ? 0.9f : 1f;
+        internal static float TreatyBuy(in Town t) => t.Treaty ? 0.9f : 1f;
         static float TreatySell(in Town t) => (t.Treaty ? 1.1f : 1f) * (s_coast ? 1.05f : 1f);
 
         /// <summary>Coast folk sell a little dearer (set by the town system each frame).</summary>
@@ -241,7 +241,7 @@ namespace Hearth.Village
         /// H3-2: um negócio com o mascate soma +0,02 de relação uma vez por visita; durante uma rixa,
         /// negociar com uma vila custa −0,05 com a outra, também uma vez por visita.
         /// </summary>
-        static void Dealt(EntityManager em, Entity town)
+        internal static void Dealt(EntityManager em, Entity town)
         {
             int visit = VisitId(em, town);
             TownDiplomacy d = Diplomacy.Of(em, town);
@@ -369,14 +369,14 @@ namespace Hearth.Village
             Entity cart = Carts.Free(em, banner);
             if (cart == Entity.Null) { why = "sem carroça livre"; }
             else if (Outposts.Stacks(count) > Carts.Capacity(em, cart)) why = $"a carroça leva {Carts.Capacity(em, cart)} pilhas";
-            else if (Count(em, item) < count) why = $"faltam {ItemCatalog.Name(item).ToLowerInvariant()}";
+            else if (count > 0 && Count(em, item) < count) why = $"faltam {ItemCatalog.Name(item).ToLowerInvariant()}";
             if (why == null) Carts.PickDriver(em, cart, null, out why);
             if (why != null)
             {
                 ColonyLog.Post(em, $"A caravana para {t.Name} não partiu: {why}.", MessageKind.Trade, banner);
                 return false;
             }
-            Take(em, item, count);
+            if (count > 0) Take(em, item, count); // EXTRA-7: a que só vai buscar animais sai sem carga
             Carts.Put(em, cart, item, count);
             Carts.Claim(em, cart, town);
             int3 to = TownGate(em, t);
@@ -401,7 +401,7 @@ namespace Hearth.Village
             t.LastTravel = now;
             if (t.Treaty && !gift) t.TreatyDue = math.max(t.TreatyDue, now + WorldTime.DayLength);
             em.SetComponentData(town, t);
-            ColonyLog.Post(em, gift ? $"Presente a caminho de {t.Name}: {ItemCatalog.CountName(item, count)}." : $"Caravana a caminho de {t.Name} com {ItemCatalog.CountName(item, count)}.", MessageKind.Trade);
+            if (count > 0) ColonyLog.Post(em, gift ? $"Presente a caminho de {t.Name}: {ItemCatalog.CountName(item, count)}." : $"Caravana a caminho de {t.Name} com {ItemCatalog.CountName(item, count)}.", MessageKind.Trade);
             return true;
         }
 
@@ -418,6 +418,7 @@ namespace Hearth.Village
         public static void Delivered(EntityManager em, Entity town, Entity cart, DynamicBuffer<TravelStep> route)
         {
             if (!em.Exists(town) || !em.HasComponent<Town>(town)) return;
+            bool onlyFetching = AnimalTrade.OnlyFetching(em, cart);
             Town t = em.GetComponentData<Town>(town);
             Entity colony = Colony.Ensure(em);
             TownDiplomacy d = Diplomacy.Of(em, town);
@@ -443,7 +444,7 @@ namespace Hearth.Village
                 }
                 t = em.GetComponentData<Town>(town);
             }
-            else
+            else if (!onlyFetching)
             {
                 int asked = math.max(1, t.RequestCount);
                 int came = Carts.Take(em, cart, t.RequestItem, t.RequestCount, town);
@@ -473,6 +474,7 @@ namespace Hearth.Village
             cells.Dispose();
             t.RouteReady = road.Length > 1;
             em.SetComponentData(town, t);
+            AnimalTrade.Arrived(em, town, cart); // EXTRA-7: os animais que ela foi buscar (por último: cria entidades, e a rota é um buffer)
         }
 
         /// <summary>A carroça da entrega voltou (ou nem saiu): a vila vizinha não espera mais por ela.</summary>
@@ -809,6 +811,7 @@ namespace Hearth.Village
                         int3 banner = em.GetComponentData<ColonyBanner>(colony).Cell;
                         if (Trade.ArrivalRoute(em, banner, (float2)(t.Location - banner.xz), Entity.Null, out int3 start, out var walk))
                         {
+                            AnimalTrade.Board(em, e, caravan: false); // EXTRA-7
                             t.Trader = SendTrader(e, t, now, start);
                             Trade.WalkIn(em, t.Trader, walk);
                         }
@@ -826,7 +829,8 @@ namespace Hearth.Village
                     else if (t.Visitor.Active && NeighbourCaravans.GroupOf(em, e) == Entity.Null)
                     {
                         // H2-3: a caravana não chegou (perdeu a luta na estrada): a visita é cancelada e a próxima vem 1 dia depois.
-                        ColonyLog.Post(em, $"A caravana de {t.Name} não chegou. A visita foi cancelada.", MessageKind.Danger, t.Visitor.Cell);
+                        int back = AnimalTrade.Refund(em, e, aboard: true); // EXTRA-7: a encomenda que vinha com ela
+                        ColonyLog.Post(em, $"A caravana de {t.Name} não chegou. A visita foi cancelada." + (back > 0 ? $" As {back} moedas da encomenda voltaram." : ""), MessageKind.Danger, t.Visitor.Cell);
                         t.Visitor = default;
                         t.NextTrader = now + WorldTime.DayLength;
                     }
@@ -1024,6 +1028,7 @@ namespace Hearth.Village
             em.AddComponentData(trader, new TraderVisit { Town = town, Person = who, LeaveAt = now + WorldTime.DayLength * 0.45, Exit = start });
             Balloons.Cue(em, trader, BalloonCueKind.Arrived);
             em.SetComponentData(trader, new VillagerNeeds { Food = 1f, Energy = 1f, Mood = 1f, Health = 1f });
+            AnimalTrade.ComeIn(em, town, trader); // EXTRA-7: os animais encomendados, ao lado dele
             ColonyLog.Post(em, person.Visits > 1 ? $"{person.Name}, de {t.Name}, está voltando com mercadorias." : $"{person.Name}, comerciante de {t.Name}, está a caminho.", MessageKind.Trade, cue: MessageCue.Trader);
             return trader;
         }

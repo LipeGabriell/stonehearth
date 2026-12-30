@@ -6,21 +6,21 @@ Fontes: `specs/README.md` (o índice), `specs/PENDENCIAS-TELA-E-ARTE.md`, `MECAN
 
 ## Resumo
 
-**Contagem por categoria** (226 abertas em 27/12, contadas linha a linha; eram 251 no levantamento. As fechadas estão na seção "Fechadas", no fim):
+**Contagem por categoria** (216 abertas em 30/12, contadas linha a linha; eram 251 no levantamento. As fechadas estão na seção "Fechadas", no fim):
 
 | Categoria | Linhas |
 |---|---|
-| 1. Mecânica que falta | 57 |
+| 1. Mecânica que falta | 47 |
 | 2. Divergências e leituras assumidas | 30 |
-| 3. Sem teste ou não verificado | 26 |
+| 3. Sem teste ou não verificado | 25 |
 | 4. Defeitos conhecidos | 5 |
 | 5. Telas | 32 |
 | 6. Arte e animações | 38 |
 | 7. Som | 3 |
 | 8. Decisões abertas | 25 |
-| 9. Desempenho | 10 |
+| 9. Desempenho | 11 |
 
-Por quem resolve: 78 das abertas são "código, sem decisão".
+Por quem resolve: 67 das abertas são "código, sem decisão".
 
 **As 10 que mais pesam para quem joga agora (começo e meio do jogo):**
 1. **T-001**: a defesa e o combate inteiros nunca foram vistos no jogo (MECANICAS §6). Dos roteiros manuais das specs, nenhum tem registro de ter sido feito (T-032).
@@ -41,18 +41,10 @@ Por quem resolve: 78 das abertas são "código, sem decisão".
 | # | Spec | Lacuna | Tamanho | Quem resolve | Fonte |
 |---|---|---|---|---|---|
 | M-001 | BASE-2 | Quem morre em viagem não deixa corpo no chão (não existe corpo no jogo). | M | código, sem decisão | README BASE-2: "o corpo no chão de quem morre em viagem (não há corpo no jogo…)" |
-| M-002 | BASE-2 | "O destino deixa de existir" só é tratado para o acampamento orc. Falta conferir e tratar o posto e a cidade que somem com um grupo a caminho. | P | código, sem decisão | README BASE-2: "'destino deixa de existir' só para o acampamento (posto: H2-1)" |
 | M-006 | BASE-2, H2-2 | A carroça não sobe a escada que o grupo constrói no paredão. | M | decisão do Felipe | README BASE-2: "a carroça não sobe escada, H2-2" |
-| M-007 | BASE-3, H2-1, H2-4 | Falta a recusa de ordem direta "é de outro lugar", e a ordem sobre o posto tomado. Hoje não há ordem sobre objeto, só "andar até um ponto". | M | código, sem decisão | README BASE-3, H2-1 e H2-4 |
-| M-008 | BASE-3, H2-1 | O ponto de reunião por assentamento está pela metade. A vila usa o ponto marcado e o posto usa o marco (`Defense.RallyPoint(em, settlement)`, conferido). O jogador não marca ponto num posto nem numa cidade. | P | código, sem decisão | README BASE-3 ("gancho em `Defense.RallyPoint`") e H2-1; `Defense.cs:472` |
-| M-009 | BASE-3 | O crédito de material (`BuildCredit`) é um só para a colônia, não por assentamento (`BuildCredit.Of(em)`, conferido). Também faltam: o rebanho pertencer ao lugar pelo cercado, e o assentamento removido ficar "de ninguém" (hoje volta a ser da vila). | M | código, sem decisão | README BASE-3; `Construction/Colony.cs:409` |
 | M-010 | H2-2 | A carroça não é peça colocada (2 × 1): fica estacionada perto do estandarte. | M | código, sem decisão | README H2-2; PENDENCIAS, Arte provisória, "Peça colocada na vila (2 × 1)" |
-| M-011 | H2-2, H2-6 | Não existem a carroça quebrada nem o conserto pelo Engenheiro. | M | código, sem decisão | README H2-2 e H2-6 |
 | M-013 | H2-2 | A marca de "falta rampa/ponte" não vai para o save. | P | código, sem decisão | MECANICAS, Carroça, Save: "A marca de 'falta rampa/ponte' não é salva" |
 | M-014 | H2-1 | A carroça não vai uma última vez à ruína buscar o que sobrou; e falta definir quem a carrega lá. **Fechada em 22/12 (F-016): o jogador escolhe Buscar ou Ignorar; quem leva a carroça e a carrega lá é um morador da vila.** | M | decisão do Felipe | README H2-1 ("quem a carrega lá continua em aberto") |
-| M-015 | H2-4 | Com Alerta de 50 a 74, o acampamento não escolhe entre o bando de estrada (H2-3) e o bando ao posto: cada um sai pela sua regra (`RoadBands`, `GatherForPost`), e os dois podem estar fora ao mesmo tempo. | M | código, sem decisão | README H2-4 |
-| M-016 | H2-6 | Com o estandarte tomado, a expedição volta à vila em vez de ir ao assentamento de pé mais perto. | P | código, sem decisão | README H2-6 |
-| M-017 | H2-6 | O tipo `Away` continua no código (81 referências), mas só o carregamento de save o põe (`GameSave.cs:1221`). É código morto (conferido). | P | código, sem decisão | README H2-6: "o tipo `Away` ainda existe (sem uso)" |
 | M-018 | H1-3 | "Sem caminho" só aparece ao tentar atacar. A rota não é calculada antes para apagar o botão. | P | código, sem decisão | README H1-3 |
 | M-019 | H1-3 | O grupo de ataque se junta onde entra na estrada, não no estandarte. | P | código, sem decisão | README H1-3 |
 | M-020 | H1-2, H2-2 | A estrada no território da patrulha (gancho `RaidSystem.Works`). **Contradição:** o README H1-2 a dá como faltando, mas o MECANICAS diz que a patrulha já olha "obra, posto, estrada, rampa ou ponte marcada fora da vila". Conferir no código e corrigir o documento errado. | P | código, sem decisão | README H1-2 × MECANICAS §6, Patrulha |
@@ -85,8 +77,8 @@ Por quem resolve: 78 das abertas são "código, sem decisão".
 | M-050 | H4-6, H4-5 | A coruja do Druida não está ligada à H4-6. | P | código, sem decisão | README H4-6: "a coruja do Druida (H4-5)" |
 | M-051 | H4-6 | A carroça não queima como madeira: `Fire.Wooden` não a inclui. | P | código, sem decisão | README H4-6 |
 | M-052 | EXTRA-1, H4-6 | O dragão não leva o boi (na emboscada da H2-3, já leva). | P | código, sem decisão | README EXTRA-1 |
-| M-053 | EXTRA-1, H4-3 | A cabra de criação está declarada e desligada (`HerdRules.GoatEnabled = false`, conferido). | M | código, sem decisão | README EXTRA-1; `Herd.cs:56` |
-| M-054 | EXTRA-1 | Não se compram animais do mascate. O primeiro casal vem do vizinho; gado, só com vila de pastores conhecida. | M | código, sem decisão | README EXTRA-1; MECANICAS, Criação |
+| M-053 | EXTRA-1, H4-3 | A cabra de criação está declarada e desligada (`"ligada": false` em `Fichas/animais/criacao.json`). Falta o que ela dá. | M | código, sem decisão | README EXTRA-1 |
+| M-054 | EXTRA-1, EXTRA-7 | ~~Não se compram animais do mascate.~~ **Feito em 27/12** (EXTRA-7): encomenda ao mascate, busca com a carroça, e o cercado nasce vazio. Falta a arte: corda, gaiola de galinha e ícone Animais. | P | arte | MECANICAS, Comprar animais |
 | M-055 | EXTRA-1, BASE-2 | O lobo de guarda não acompanha o tratador em viagem. O campo `Follows` (`WildFauna.cs:76`) existe e ninguém o lê (conferido). | M | código, sem decisão | README EXTRA-1 |
 | M-056 | EXTRA-1 | Os orcs não vão atrás do lobo de guarda: só batem nele quando estão colados (`Defense.cs` não foi mexido). | P | código, sem decisão | README EXTRA-1 |
 | M-057 | EXTRA-1 | O filhote não fica 2 dias depois da morte da ursa. | P | código, sem decisão | README EXTRA-1 |
@@ -95,8 +87,6 @@ Por quem resolve: 78 das abertas são "código, sem decisão".
 | M-063 | Ofícios | A peça notável (autoria e qualidade) não acompanha a unidade em vários caminhos: venda na barraca a viajantes, saque de pilha pelos orcs na vila e no posto, estrago de comida, lava e fogo, a arma da milícia (onde o efeito não vale) e o farnel da viagem. Hoje a conferência do dia apaga a peça. **(ramo ainda não integrado)** | M | código, sem decisão | ramo ofícios: MECANICAS, "Ainda não ligados" |
 | M-064 | Ofícios | O mestre que ensina o aprendiz enquanto trabalham juntos não tem regra nova. Ficaram as de antes: treino em dobro com alguém Experiente a 8 blocos e a marca Mestre. **(ramo ainda não integrado)** | M | decisão do Felipe | ramo ofícios: `specs/MECANICAS-APROVADAS-ASTRA.md` §1 ("Não foi definido multiplicador"); MECANICAS do ramo, Treino |
 | M-065 | Ofícios | A qualidade das ferramentas muda só o preço, não o trabalho; e não vale na arma da milícia. **(ramo ainda não integrado)** | P | decisão do Felipe | ramo ofícios: MECANICAS, "Pendente para o Felipe" |
-| M-066 | H1-3, EXTRA-11 | A faixa de Defesa não diz antes do envio que falta caminho até o acampamento. A rota é planejada depois da ordem, em segundo plano: o grupo não parte e o motivo só aparece no diário ("O grupo para o acampamento orc não partiu"). Vale para todos os objetivos do ataque, soltar os cativos inclusive. O resgate pago em moedas não usa caminho. Falta pedir a rota ao abrir a faixa e apagar os botões com o motivo (sem caminho, ou toras que faltam para a escada). | M | código, sem decisão | `CampAssaults.Send` e `Unworkable`, `CampAssault.cs`; `TravelSystem.SendNow`, `Travel.cs` |
-| M-067 | F-001, EXTRA-11 | O caminho que os orcs abrem num ataque só fica em parte. O bloco que eles tiram continua tirado e já conta nas rotas de todos. A escada e o piso que eles põem somem quando o ataque acaba (`RaidSystem.CleanUpRaidEdits`), e a rota que dependia deles se fecha de novo. | M | código, sem decisão | `Siege.cs`, `Open` e `Rungs`; `Defense.cs`, `CleanUpRaidEdits` |
 
 ## 2. Divergências da spec e leituras assumidas
 
@@ -156,11 +146,10 @@ Nas 27 specs desta ponta, os critérios de aceite foram lidos um a um contra os 
 | T-018 | BASE-4 | Aceites 1 e 2: "todos os lugares em terra" e "caminho por terra até cada lugar" não têm asserção. Só a checagem interna do plano é conferida (`PlanFailures == 0`). | P | código, sem decisão | `WorldPlanTests.ThePlan_HoldsInThirtySeeds` |
 | T-019 | BASE-4 | Aceite 4: falta conferir que nenhum rio corta o cone do vulcão. | P | código, sem decisão | `WorldPlanTests.TheTerrain_FollowsThePlan`; `VolcanoGenerationTests` |
 | T-020 | BASE-4 | Aceite 8: o orçamento de carga de BASE-1 não é testado no mundo Grande: `StreamLoadTests` não usa `WorldSize.Large`. | M | código, sem decisão | `StreamLoadTests.cs` |
-| T-021 | BASE-4 | Aceite 11: falta conferir que a expedição nunca recebe `Away` e que as regiões do caminho ficam conhecidas. | P | código, sem decisão | `MilitiaEngineerExpeditionTests.TheCartographerAlone_…` |
 | T-022 | EXTRA-1 | Aceite 18: o save do boi atrelado à carroça em viagem não é testado. | P | código, sem decisão | `HerdTests.HerdAndFauna_RoundTrip` |
 | T-023 | H3-4 | Aceites 2, 3 e 9c (Veterano, Cicatriz, amigo perto): só a Coragem é medida (`Lives.FightCourage`); o recuo numa luta de verdade não é simulado. | M | código, sem decisão | `LivesTests` |
 | T-024 | H3-4 | Aceite 12: a árvore da família na tela (o avô morto com rosto e causa) não é testada; só os dados do livro. | P | lote de interface 2 | `LivesTests.TheBook_KeepsADeadGrandparent_…` |
-| T-026 | H3-5 | Aceite 7 (a tela de transporte, com "Ninguém carrega" e "Faltam braços") não tem código nem teste, e do aceite 12 só está medida a aba Travando com a capital e 2 cidades (`CityLoadTests`), não com 3 nem com a tela de estoque. Da parte B faltam as marcas Encalhado e Parou de entrar. Ver I-023. | M | lote de interface 2 | spec H3-5, Aceite; levantamento de cobertura |
+| T-026 | H3-5 | Aceite 7: a tela de transporte, com "Ninguém carrega" e "Faltam braços", não tem código nem teste. Ver I-023. | M | lote de interface 12 | spec H3-5, Aceite |
 | T-027 | H4-2 | Aceites 2, 5, 6 e 9, cobertos só em parte. Insumos e frasco: só a poção de cura é testada. Elixir de visão: o ataque do rastejante não é testado. Óleo: só o bônus, sem luta contra orc, rastejante ou sentinela. Adubo: a colheita seguinte, no tempo normal, não é medida. | M | código, sem decisão | `AlchemyTests` |
 | T-028 | H4-3 | Aceite 5: a carroça parada pela nevasca no frio não tem teste. Ver M-041. | P | código, sem decisão | `FrostTests.InTheBlizzard_…` |
 | T-029 | H4-5 | Aceite 14 ("curar a terra limpa a mancha num raio de 6 por 5 dias") não tem teste. O teste só confere a recusa num mundo sem pântano, mas o efeito existe em `Swamps.cs:311`. | P | código, sem decisão | `AncientForestTests.Grow_…HealLandWaitsForTheSwamp…` |
@@ -206,7 +195,7 @@ Tudo aqui é provisório e espera mockup ou o lote de interface do guia (`specs/
 | I-022 | Comércio e logística | Janela de expedição (A ou B, em aberto); janela do grupo em viagem (roupa, tenda, poções, aviso de rota fria). O botão de chamar de volta e a ficha do grupo entraram com a EXTRA-4. | M | decisão do Felipe | README H2-6, BASE-2, H4-2 e H4-3; PENDENCIAS |
 | I-023 | Comércio e logística | Aba Transporte (sem mockup) da janela Cidade; o nome do lugar junto da barra de estoque. A aba Estoque foi feita no lote 3 da interface. | M | lote de interface 2 | README H3-5; PENDENCIAS, H3-5 e BASE-3 |
 | I-024 | Vizinhos | Guerra-A, ainda sem escolha; o rosto do artesão na grade do comerciante; o retrato do chefe. A ficha da vila e a proposta seguem `vizinhos-lista` e `vizinhos-tratado` desde o lote 3 da interface. | M | decisão do Felipe | README H3-2; PENDENCIAS, H3-2 |
-| I-025 | Mundo, animais | Fichas do boi e do lobo de guarda (a do lobo foi escolhida; a do cercado já está feita); "Poupar fêmeas" na ficha do caçador (escolhido); a linha "[Lobo] com fome"; priorizar o tratamento de um cercado; comprar animal escolhendo o sexo. | M | lote de interface 2 | README EXTRA-1; PENDENCIAS (EXTRA-1, H2-5) |
+| I-025 | Mundo, animais | Fichas do boi e do lobo de guarda (a do lobo foi escolhida; a do cercado já está feita); "Poupar fêmeas" na ficha do caçador (escolhido); a linha "[Lobo] com fome"; priorizar o tratamento de um cercado. (Comprar animal: feito na EXTRA-7, com o sexo sorteado.) | M | lote de interface 2 | README EXTRA-1; PENDENCIAS (EXTRA-1, H2-5) |
 | I-026 | Mundo/oficinas | Painel de alquimia (Alquimia B escolhida, com os cartões por poção) e a marcação do canteiro para o adubo. O pedido da poção na janela da oficina já mostra efeito, uso e reserva. | M | lote de interface 2 | README H4-2; PENDENCIAS, H4-2 |
 | I-027 | Mundo | Cavernas: janela do conhecimento das tábuas, confirmação ao marcar a porta da ruína (porta escolhida) e a relíquia como presente. | P | lote de interface 2 | README H4-1; PENDENCIAS, H4-1 |
 | I-028 | Mundo | H4-3: cursor da ordem com "frio 2, sem roupa"; escolher ervas ou flor-da-neve no horto; ícone próprio do gargalo "gelando" (hoje o casaco). | P | lote de interface 2 | PENDENCIAS, H4-3 |
@@ -322,6 +311,7 @@ O plano está em `specs/OTIMIZACAO-pesquisa.md`, que **não está nesta ponta**:
 | P-008 | H4-4 | Gerar de novo o pedaço da terra que sara custa cerca de 18 ms (um por quadro). Está medido no grupo desempenho (`SwampPerformanceTests`). | P | otimização | MECANICAS, Pântano |
 | P-009 | H4-7 | O campo de basalto da erupção vai ao chão a 4 pontos por segundo, e a 1 por quadro quando há fila (mediana de 1,3 ms). **(ramo ainda não integrado)** | P | otimização | ramo H4-7: log de commits |
 | P-010 | H2-2 | A rota de uma carroça para muito longe leva uns 15 s para ser planejada (em segundo plano, sem travar o jogo). | M | fase de otimização | CENAS-relatorio, defeito 2 |
+| P-011 | H1-1 | A escolha do lugar do acampamento, em segundo plano, levou até 5 minutos no pior mundo Grande (12 sementes, com outras rodadas na máquina); no Médio, até 76 s; no Pequeno, até 31 s. O jogo não trava, mas o acampamento só aparece depois. | M | código, sem decisão | medida de 27/12, `OrcCampReachMeasures`; `RaidSystem.FindSite`, `CampSites.cs` |
 
 ---
 
@@ -333,8 +323,8 @@ Só entra o que é "código, sem decisão", em lotes pequenos e independentes, d
 2. **Tudo físico: alguém anda até a pilha**: M-003, M-004, M-005, M-012, M-028. **Fechado em 22/12** (ver "Fechadas").
 3. **Defesa vista no jogo**: o roteiro da defesa com captura (T-001), o portão arrombado no posto (T-009), o Veterano do miliciano (M-032), o recuo numa luta real (T-023) e o arqueiro sem linha de visão na escolta (T-017).
 4. **Rebanho e fauna** (começo): M-053, M-054, M-055, M-056, M-057, M-021, T-014, T-022.
-5. **Carroça e estrada** (meio): M-010, M-011, M-013, M-018, M-019, M-020, M-023, T-015, T-016.
-6. **Assentamentos e postos** (meio): M-002, M-007, M-008, M-009, M-015, M-016, M-017, T-021.
+5. **Carroça e estrada** (meio): M-010, M-013, M-018, M-019, M-020, M-023, T-015, T-016.
+6. **Assentamentos e postos** (meio): M-002, M-007, M-008, M-009, M-015, M-016, M-017, T-021. **Fechado em 30/12** com a M-015 dos clãs (ver "Fechadas").
 7. **Aba Travando completa**: M-033, M-034, T-025, mais a parte de regra de T-026 (`StockFlow`, "Acabando", save). **Fechado em 27/12** (ver "Fechadas").
 8. **Governo testado** (meio): T-002, T-003, T-004, T-005, T-006. **Fechado em 27/12** (ver "Fechadas").
 9. **Cidade e vizinhos** (meio e fim): M-024, M-025, M-026, M-027, M-029, M-030.
@@ -391,4 +381,16 @@ Linhas tiradas das seções acima quando fechadas, com o commit e o que passou a
 | D-033 | BASE-1 | **Contradição:** o README diz "posto ainda sem dono no jogo: só a API", e o MECANICAS diz que o posto (H2-1) já põe âncora de raio 3. O README está desatualizado. | documentos em dia (lote 10), 27/12 | O README diz quais âncoras existem, com a do posto (raio 3, 4 na cidade). |
 | D-034 | H3-4 | **Contradição:** o README H3-4 e o MECANICAS (Vivência) dizem que Calejado de fome, Fundador e as viagens de emissário "só têm a função". O código já chama os três (`OutpostSystem.cs:455`, `Cities.cs:639`, `Envoys.cs:342`), e os postos já usam `Lives.MoveByOrder`. Conferido: os dois documentos estão desatualizados. | documentos em dia (lote 10), 27/12 | README H3-4 e MECANICAS (Vivência) dizem quando cada uma sai: Calejado de fome, Fundador e as viagens de emissário estão ligadas no código (`OutpostSystem`, `Cities`, `Envoys`), e `Lives.MoveByOrder` é usado pelos postos. |
 | D-035 | H4-1 | **Contradição:** o PENDENCIAS diz que a lente "não se monta: falta a ordem de montar" e que o sino espera a milícia. O MECANICAS e o código já têm "Montar lente" (`GameUI.Gearbox.cs:115`) e o sino ligado à milícia (`VillagerMilitia.cs:60` e `:174`). Conferido: o PENDENCIAS está desatualizado. | documentos em dia (lote 10), 27/12 | PENDENCIAS diz que a ordem "Montar lente" e o sino com a milícia já estão no jogo, e que falta só a arte (e o som do sino). |
+| M-015 | H2-4 | Com Alerta de 50 a 74, o acampamento não escolhe entre o bando de estrada (H2-3) e o bando ao posto: cada um sai pela sua regra (`RoadBands`, `GatherForPost`), e os dois podem estar fora ao mesmo tempo. | 30/12 | Estrada e posto disputam uma vaga nas fases 1 e 2. Da fase 3 em diante, até dois bandos pequenos de clãs diferentes. Testes em ThreatTests. |
 | M-015 (parte) | H2-4 | O README dizia que a H2-3 não existe. | documentos em dia (lote 10), 27/12 | A linha da H2-4 diz que a H2-3 existe e o que ainda falta (a escolha entre os dois bandos). |
+| M-011 | H2-2, H2-6 | Não existiam a carroça quebrada nem o conserto pelo Engenheiro. | `8139dc35` | EXTRA-8: a carroça tem estado, gasta pelo caminho, quebra na estrada e é consertada pelo Engenheiro, na vila ou no lugar. Testes: `CartWearTests` e `CartWearScreenTests`. |
+| M-002 | BASE-2 | "O destino deixa de existir" só é tratado para o acampamento orc. Falta conferir e tratar o posto e a cidade que somem com um grupo a caminho. | assentamentos e postos (lote 6), 27/12 | Posto ou cidade que acaba com gente a caminho: o morador, o reforço e a carroça da linha dão meia-volta, com o aviso no diário; quem já estava lá volta para a vila. O reforço de um posto que virava ruína ficava preso como reforço para sempre: também consertado. Teste: `OutpostLifeTests.ThePostAbandoned_WithPeopleOnTheRoad_…`. |
+| M-007 | BASE-3, H2-1, H2-4 | Falta a recusa de ordem direta "é de outro lugar", e a ordem sobre o posto tomado. Hoje não há ordem sobre objeto, só "andar até um ponto". | assentamentos e postos (lote 6), 27/12 | `DirectOrders`: andar até a área de outro lugar, dar uma cama e pôr na equipe de uma máquina são recusados com "é de outro lugar"; num posto tomado, com "os orcs tomaram …: mande retomar o posto". Quem não pode aparece apagado, com o motivo na dica. Teste: `SettlementTests.ADirectOrder_…`. |
+| M-008 | BASE-3, H2-1 | O ponto de reunião por assentamento está pela metade. A vila usa o ponto marcado e o posto usa o marco (`Defense.RallyPoint(em, settlement)`, conferido). O jogador não marca ponto num posto nem numa cidade. | assentamentos e postos (lote 6), 27/12 | O clique do ponto de reunião vale para o lugar em cuja área cai (`Defense.SetRally`, `SettlementRally`), e vai no save. Teste: `SettlementTests.ThePostHasItsOwnRallyPoint_…`. |
+| M-009 | BASE-3 | O crédito de material (`BuildCredit`) é um só para a colônia, não por assentamento (`BuildCredit.Of(em)`, conferido). Também faltam: o rebanho pertencer ao lugar pelo cercado, e o assentamento removido ficar "de ninguém" (hoje volta a ser da vila). | assentamentos e postos (lote 6), 27/12 | `BuildCredit` por assentamento, com save; tosquia, ordenha, arado e o pasto do lobo domado pelo cercado (`OurHerd`). O "de ninguém" já estava resolvido pela ruína da H2-1 (`Settlements.MakeRuin`, `OutpostLifeTests.ARuin_SurvivesASave`). Teste: `SettlementTests.MaterialCredit_AndTheHerd_…`. |
+| M-016 | H2-6 | Com o estandarte tomado, a expedição volta à vila em vez de ir ao assentamento de pé mais perto. | assentamentos e postos (lote 6), 27/12 | Na volta, com a vila sem estandarte, a expedição segue para o posto ou cidade de pé mais perto e passa a morar lá; sem nenhum ou sem rota, volta à vila. Teste: `MilitiaEngineerExpeditionTests.TheBannerTakenWhileTheyAreOut_…`. |
+| M-017 | H2-6 | O tipo `Away` continua no código (81 referências), mas só o carregamento de save o põe (`GameSave.cs:1221`). É código morto (conferido). | assentamentos e postos (lote 6), 27/12 | O tipo `Away`, as perguntas por ele e o campo do save saíram do código. |
+| T-021 | BASE-4 | Aceite 11: falta conferir que a expedição nunca recebe `Away` e que as regiões do caminho ficam conhecidas. | assentamentos e postos (lote 6), 27/12 | Sem o tipo `Away`, ninguém some do mundo; as regiões por onde a rota passou ficam conhecidas (`MilitiaEngineerExpeditionTests.TheCartographerAlone_…`). |
+| T-026 (parte) | H3-5 | As marcas Encalhado e Parou de entrar e a medida com 3 cidades. | assentamentos e postos (lote 6), 27/12 | As marcas saem na linha do item na aba Estoque (`StockFlowTests.TheMarks_…`). A capital de 24 e três cidades de 12: `CityLoadTests.TheHourlyPanel_…`. |
+| M-066 | H1-3, EXTRA-11 | A faixa de Defesa não diz antes do envio que falta caminho até o acampamento. A rota é planejada depois da ordem, em segundo plano: o grupo não parte e o motivo só aparece no diário ("O grupo para o acampamento orc não partiu"). Vale para todos os objetivos do ataque, soltar os cativos inclusive. O resgate pago em moedas não usa caminho. Falta pedir a rota ao abrir a faixa e apagar os botões com o motivo (sem caminho, ou toras que faltam para a escada). | 27/12 | A faixa de Defesa procura o caminho antes da ordem e mostra os blocos e as toras de escada que ele pede, com o que há no estoque. Sem caminho, sem toras ou sem mãos para levá-las, os botões de ataque ficam apagados com o motivo (`OrcCampWay.cs`). Teste: `OrcCampWayTests`. |
+| M-067 | F-001, EXTRA-11 | O caminho que os orcs abrem num ataque só fica em parte. O bloco que eles tiram continua tirado e já conta nas rotas de todos. A escada e o piso que eles põem somem quando o ataque acaba (`RaidSystem.CleanUpRaidEdits`), e a rota que dependia deles se fecha de novo. | 27/12 | A escada e o piso de uma passagem que ficou pronta continuam lá depois do ataque, e a rota de todos passa por ela; o jogador desmonta se quiser. O que ficou pela metade sai (`RaidEdit.Kept`). Teste: `WhenTheRaidIsOver_AFinishedPassageStaysAWay_UntilThePlayerTakesItDown`. |

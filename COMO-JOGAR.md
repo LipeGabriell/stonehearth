@@ -33,10 +33,14 @@ Quando um morador sofrer um ataque, o aviso pausa a partida. **Defender-se** red
 - **Cidade → Mapa** mostra as regiões conhecidas; aproxime com a roda do mouse para ver o terreno já visto. Os botões de cima ligam e desligam território, vizinhos, ameaças e gente. Envie o cartógrafo para explorar, clique nos povoados ou procure uma entrada de caverna no Diário de exploração.
 - Em **Cidade → Geral**, funde um posto em uma região mapeada. Reserve 12 toras, um carrinho de mão e comida. Designe moradores e acompanhe o retorno da carga.
 - Quem está na estrada aparece no mapa e no minimapa, com as horas que faltam. Clique no pino para ver o grupo, **Seguir** com a câmera ou **Chamar de volta**. Antes de confirmar, a ficha mostra o que se perde e quanto demora cada caminho; no meio de uma luta, você escolhe entre voltar quando ela acabar ou voltar agora, com quem e o que fica para trás.
+- A carroça se gasta com o caminho: pouco na estrada, muito no mato e nas subidas. Clique nela para ver o estado e quanto a próxima viagem gasta. O **Engenheiro** conserta a que está parada na vila; sem estado para a viagem, ela não parte, a menos que você escolha **Mandar assim mesmo**. Se quebrar na estrada, a ficha dela oferece mandar o conserto, buscar a carga com outra carroça ou largá-la.
 - Bandos de orcs e caravanas só aparecem no mapa quando alguém da vila os vê, e somem 2 horas depois.
 - Para desbloquear o **Centro Regional**, mantenha duas cidades satélites conectadas e seguras, alcance a pontuação indicada e leve a fogueira da vila ao nível 4, a Chama da capital.
+- Pasto e galinheiro nascem vazios. Os animais vêm das vilas vizinhas: lavradores vendem galinhas, e pastores, ovelhas e gado. Conhecida a vila, abra **Cidade > Vizinhos** e escolha **Comprar**. Com o mascate na sua vila, dá para encomendar; com uma carroça livre, dá para buscar. Cada animal pode vir macho ou fêmea, e é preciso ter os dois para criar.
 - A seca de verão desacelera os campos sem água. Mantenha um canal abastecido. Se o rebanho adoecer, confira o alimento no cercado e o tratamento disponível na ficha.
 - Cada acampamento orc é de um clã, com nome e cor. A faixa de **Defesa** diz de quem é o ataque e de que lado ele vem. O primeiro acampamento fica a uns 170 blocos da vila, mas a patrulha dele ronda bem mais perto.
+- Quanto mais gente, riqueza, postos, lutadores e vitórias a vila tem, mais notória ela fica. A barra em **Defesa** mostra a fase: cada uma traz bandos maiores e papéis novos, sempre uma por vez. Depois de um ataque à vila há pelo menos dois dias de descanso.
+- Acampamento orc deixado em paz cresce: ganha gente, paliçada e saques maiores. Queimar o depósito duas vezes em dez dias, ou deixá-lo quase sem guerreiros, faz com que encolha.
 - Se o chefe orc ocupar o estandarte por 12 segundos, a vila cai. Em **Defesa**, a ordem **Expulsar orcs** leva os combatentes disponíveis para fora da vila por meio dia.
 
 

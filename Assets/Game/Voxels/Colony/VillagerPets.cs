@@ -135,7 +135,7 @@ namespace Hearth.Village
                 {
                     if (partner == 0 || a.KeeperId != partner) continue;
                     Entity owner = a.Owner != Entity.Null && em.Exists(a.Owner) ? a.Owner : ColonyLog.Find(em, partner);
-                    bool away = owner == Entity.Null || em.HasComponent<Away>(owner) || em.HasComponent<Travelling>(owner) || em.HasComponent<Captive>(owner);
+                    bool away = owner == Entity.Null || em.HasComponent<Travelling>(owner) || em.HasComponent<Captive>(owner);
                     if (!away) continue;
                 }
                 PetSpecies s = Pets.SpeciesOf(a);

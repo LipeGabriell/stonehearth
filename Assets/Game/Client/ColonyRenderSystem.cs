@@ -156,7 +156,7 @@ namespace Hearth.Client
                 foreach (Entity v in villagers)
                     // Away on a journey, or carried off by the orcs (in the captor's sack): not here.
                     // On the road (BASE-2): drawn on it only where the camera draws the ground.
-                    if (!em.HasComponent<Away>(v) && !em.HasComponent<Captive>(v)
+                    if (!em.HasComponent<Captive>(v)
                         && Travel.Drawn(em, v, em.GetComponentData<VillagerBody>(v).Position))
                     {
                         Highlight.Capturing = v == ToolController.HoverVillager;
@@ -432,14 +432,41 @@ namespace Hearth.Client
             }
         }
 
+        /// <summary>EXTRA-7: os animais encomendados que vêm com a caravana, ao lado do mercador (até a vila são só a
+        /// encomenda, sem corpo próprio).</summary>
+        static void DrawCaravanHerds(EntityManager em, float time)
+        {
+            using var q = em.CreateEntityQuery(typeof(NeighbourCaravan), typeof(TravelMember));
+            if (q.IsEmpty) return;
+            using var groups = q.ToEntityArray(Allocator.Temp);
+            foreach (Entity g in groups)
+            {
+                Entity town = em.GetComponentData<NeighbourCaravan>(g).Town;
+                DynamicBuffer<TravelMember> members = em.GetBuffer<TravelMember>(g, true);
+                if (!em.Exists(town) || !em.HasBuffer<AnimalOrder>(town) || members.Length == 0 || !em.Exists(members[0].Member) || !em.HasComponent<VillagerBody>(members[0].Member)) continue;
+                VillagerBody lead = em.GetComponentData<VillagerBody>(members[0].Member);
+                if (ViewSlice.HidesThingAt(lead.Position.y)) continue;
+                int i = 0;
+                foreach (AnimalOrder o in em.GetBuffer<AnimalOrder>(town, true))
+                {
+                    if (!o.Aboard) continue;
+                    AnimalSpecies s = AnimalSheets.Of(o.Kind);
+                    float bob = s.Caged || lead.Sleeping ? 0f : Mathf.Abs(Mathf.Sin(time * 8f + i)) * 0.05f;
+                    Vector3 at = (Vector3)lead.Position + (s.Caged ? new Vector3(0.25f * (i % 4) - 0.4f, 2.2f, 0f) : new Vector3(i % 2 == 0 ? -1.2f : 1.2f, bob, 0f));
+                    VoxArt.Draw(s.Model, Matrix4x4.TRS(at, Quaternion.Euler(0f, lead.Heading * Mathf.Rad2Deg, 0f), Vector3.one * s.Scale));
+                    i++;
+                }
+            }
+        }
+
         /// <summary>Pens: their animals pecking and grazing inside the fence.</summary>
         static void DrawPens(EntityManager em, float time)
         {
             if (!VoxArt.Ready) return;
-            using var pq = em.CreateEntityQuery(typeof(Pen));
-            if (pq.IsEmpty) return;
+            DrawCaravanHerds(em, time);
             // (The fence round a pen is the player's own: fence pieces, a gate.)
             using var aq = em.CreateEntityQuery(typeof(Animal));
+            if (aq.IsEmpty) return;
             using var animalEntities = aq.ToEntityArray(Allocator.Temp);
             foreach (Entity ae in animalEntities)
             {
@@ -453,9 +480,10 @@ namespace Hearth.Client
                 Quaternion turn = Quaternion.Euler(peck, a.Heading * Mathf.Rad2Deg, 0f);
                 // Stand-ins until the herd's own models (EXTRA-1, see PENDENCIAS): cattle are a big
                 // sheep, the young a small one of their kind.
-                float scale = (a.Kind == AnimalKind.Hen ? 0.5f : a.Kind == AnimalKind.Cattle ? 1.6f : 1f) * (a.Adult ? 1f : 0.6f);
+                AnimalSpecies species = AnimalSheets.Of(a.Kind);
+                float scale = species.Scale * (a.Adult ? 1f : 0.6f);
                 Highlight.Capturing = ae == ToolController.HoverAnimal;
-                VoxArt.Draw(a.Kind == AnimalKind.Hen ? "animals/chicken" : "animals/sheep", Matrix4x4.TRS(at, turn, Vector3.one * scale));
+                VoxArt.Draw(species.Model, Matrix4x4.TRS(at, turn, Vector3.one * scale));
                 Highlight.Capturing = false;
             }
         }

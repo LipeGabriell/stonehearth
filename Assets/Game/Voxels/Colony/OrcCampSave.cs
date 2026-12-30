@@ -15,12 +15,12 @@ namespace Hearth.Village
         [Serializable]
         public sealed class CampDto
         {
-            public int id, x, z, raids, warriors, band, seenWarriors, seenBy;
+            public int tier, fence, fullFor, lowFor, bandSize, bandLost, sinceChief, id, x, z, raids, warriors, band, seenWarriors, seenBy;
             public string clan;
-            public bool scouting, villageSeen, postNext, front, far, awake, built, cleared, started, chiefAlive, bandArrived;
+            public bool scouting, villageSeen, postNext, front, far, awake, bandTook, built, cleared, started, chiefAlive, bandArrived;
             public GameSave.V3 center, beat;
             public float supply, alert;
-            public double chiefBackAt, growAt, departAt, retryAt, seenAt, returnAt, lastAt, awakeAt;
+            public double chiefBackAt, growAt, departAt, retryAt, seenAt, returnAt, lastAt, awakeAt, workEnds, dayAt, burntAt, bigAt;
             public List<GameSave.CampStructureDto> structures = new List<GameSave.CampStructureDto>();
             /// <summary>O depósito em pares: item, quantos.</summary>
             public List<int> loot = new List<int>();
@@ -43,7 +43,7 @@ namespace Hearth.Village
                 OrcCamp c = em.GetComponentData<OrcCamp>(e);
                 var d = new CampDto
                 {
-                    id = c.CampId, clan = ClanRules.IdOf(c.Clan), front = c.Front, far = c.Far, awake = c.Awake, awakeAt = c.AwakeAt, x = c.Location.x, z = c.Location.y, raids = c.Raids,
+                    id = c.CampId, clan = ClanRules.IdOf(c.Clan), front = c.Front, far = c.Far, tier = (int)c.Tier, fence = (int)c.Fence, fullFor = c.FullFor, lowFor = c.LowFor, workEnds = c.WorkEnds, dayAt = c.DayAt, burntAt = c.BurntAt, bandSize = c.BandSize, bandLost = c.BandLost, bandTook = c.BandTook, sinceChief = c.SinceChief, bigAt = c.BigAt, awake = c.Awake, awakeAt = c.AwakeAt, x = c.Location.x, z = c.Location.y, raids = c.Raids,
                     warriors = c.Warriors, band = (int)c.Band, seenWarriors = c.SeenWarriors, seenBy = c.SeenBy, built = c.Built, cleared = c.Cleared,
                     started = c.Started, chiefAlive = c.ChiefAlive, bandArrived = c.BandArrived, center = new GameSave.V3(c.Center), beat = new GameSave.V3(c.Beat),
                     supply = c.Supply, alert = c.Alert, chiefBackAt = c.ChiefBackAt, growAt = c.GrowAt, departAt = c.DepartAt, retryAt = c.RetryAt,
@@ -73,7 +73,7 @@ namespace Hearth.Village
             {
                 Entity e = OrcCamps.Put(em, new OrcCamp
                 {
-                    CampId = d.id, Clan = ClanRules.Parse(d.clan), Front = d.front, Far = d.far, Awake = d.awake, AwakeAt = d.awakeAt, Location = new int2(d.x, d.z), Raids = d.raids,
+                    CampId = d.id, Clan = ClanRules.Parse(d.clan), Front = d.front, Far = d.far, Tier = (CampTier)d.tier, Fence = (CampTier)d.fence, FullFor = d.fullFor, LowFor = d.lowFor, WorkEnds = d.workEnds, DayAt = d.dayAt, BurntAt = d.burntAt, BandSize = d.bandSize, BandLost = d.bandLost, BandTook = d.bandTook, SinceChief = d.sinceChief, BigAt = d.bigAt, Awake = d.awake, AwakeAt = d.awakeAt, Location = new int2(d.x, d.z), Raids = d.raids,
                     Warriors = d.warriors, Band = (BandPhase)d.band, SeenWarriors = d.seenWarriors, SeenBy = d.seenBy, Built = d.built, Cleared = d.cleared,
                     Started = d.started, ChiefAlive = d.chiefAlive, BandArrived = d.bandArrived, Center = d.center.I, Beat = d.beat.I,
                     Supply = d.supply, Alert = d.alert, ChiefBackAt = d.chiefBackAt, GrowAt = d.growAt, DepartAt = d.departAt, RetryAt = d.retryAt,

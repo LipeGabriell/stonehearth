@@ -49,13 +49,13 @@ namespace Hearth.Client
                 Add(empty);
                 return;
             }
-            if (!known.Contains(_townChosen)) { _townChosen = known[0]; _townTrading = false; }
+            if (!known.Contains(_townChosen)) { _townChosen = known[0]; _townTrading = _townAnimals = false; }
 
             var columns = Cozy.Row(0);
             columns.style.marginBottom = 0;
             columns.style.alignItems = Align.FlexStart;
             var left = Cozy.Column();
-            left.style.width = 300;
+            left.style.width = 332; // o nome de vila mais comprido, ao lado dos dois avisos
             left.style.flexShrink = 0;
             left.style.marginRight = 12;
             int2 banner = em.GetComponentData<ColonyBanner>(Colony.Ensure(em)).Cell.xz;
@@ -76,6 +76,7 @@ namespace Hearth.Client
             right.style.flexBasis = 0;
             right.style.minWidth = 0;
             if (_townDiplomacy) DiplomacyDetail(_townChosen, right);
+            else if (_townAnimals) TownAnimals(_townChosen, right); // EXTRA-7
             else if (_townTrading && Trade.TraderPresent(em, _townChosen)) TownMarket(_townChosen, right);
             else TownDetail(_townChosen, right);
             foreach (VisualElement card in right.Children()) card.style.marginBottom = 11;
@@ -111,7 +112,7 @@ namespace Hearth.Client
             if (Trade.TraderPresent(em, town)) card.Add(Tagged(Cozy.Icone("coins", 24f), "O mercador está na vila"));
             card.RegisterCallback<PointerEnterEvent>(_ => card.style.backgroundColor = Color.Lerp(rest, Color.white, 0.07f));
             card.RegisterCallback<PointerLeaveEvent>(_ => card.style.backgroundColor = rest);
-            card.RegisterCallback<ClickEvent>(_ => { Sounds.Ui("click", 0.3f); _townChosen = town; _townTrading = false; RenderWindow(); });
+            card.RegisterCallback<ClickEvent>(_ => { Sounds.Ui("click", 0.3f); _townChosen = town; _townTrading = _townAnimals = false; RenderWindow(); });
             card.pickingMode = PickingMode.Position;
             return card;
         }
@@ -170,6 +171,7 @@ namespace Hearth.Client
             if (t.Visitor.Active) TownCaravan(town, t, about);
             if (t.OnRoad) TownDelivery(town, t, about);
             else if (t.RequestCount > 0) TownRequest(town, t, about, stock, now);
+            AnimalsEntry(town, about); // EXTRA-7
             if (t.Relation >= Spending.RareOrderFriendship)
             {
                 int offered = 0, coins = em.GetComponentData<Treasury>(colony).Coins;
@@ -226,7 +228,8 @@ namespace Hearth.Client
             Entity cart = Entity.Null;
             foreach (Entity c in Carts.All(em)) if (em.GetComponentData<Cart>(c).Owner == town) cart = c;
             Entity ambush = Ambushes.MeetingOf(em, cart);
-            string state = ambush != Entity.Null ? "Orcs na estrada" : t.RoadBlocked ? "Caminho bloqueado: espera e volta em até 1 dia" : $"{t.RequestReward} moedas na chegada";
+            string state = ambush != Entity.Null ? "Orcs na estrada" : t.RoadBlocked ? "Caminho bloqueado: espera e volta em até 1 dia" : AnimalTrade.OnlyFetching(em, cart) ? "Paga na chegada" : $"{t.RequestReward} moedas na chegada";
+            string fetching = FetchText(em, cart); // EXTRA-7
             int3 cell = t.CartCell;
             var buttons = Cozy.Row(0);
             buttons.style.marginBottom = 0;
@@ -242,7 +245,9 @@ namespace Hearth.Client
                 if (block != RecallBlock.None) back.tooltip = Capital(Recalls.Why(block));
                 buttons.Add(back);
             }
-            about.Add(Cozy.Entrada(Cozy.ItemIcon(t.RequestItem, 32f), $"A caminho: {ItemCatalog.CountName(t.RequestItem, t.RequestCount)}", state, buttons,
+            bool goods = t.RequestCount > 0 && !AnimalTrade.OnlyFetching(em, cart);
+            string load = goods ? $"A caminho: {ItemCatalog.CountName(t.RequestItem, t.RequestCount)}" + (fetching.Length > 0 ? " · " + fetching.ToLowerInvariant() : "") : fetching.Length > 0 ? fetching : "Carroça na estrada";
+            about.Add(Cozy.Entrada(goods || fetching.Length == 0 ? Cozy.ItemIcon(t.RequestItem, 32f) : Cozy.Icone("pasto", 32f), load, state, buttons,
                 ambush != Entity.Null || t.RoadBlocked ? Cozy.Falta : Cozy.Ganho, 3f));
             if (ambush != Entity.Null) about.Add(HelpRow(em.GetComponentData<TravelMeeting>(ambush).Cell));
         }

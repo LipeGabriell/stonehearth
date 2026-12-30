@@ -63,8 +63,9 @@ namespace Hearth.Village
             camp.LastAt = now;
             float perDay = rules.Difficulty == Difficulty.Challenging ? CampRules.AlertPerDayChallenging : CampRules.AlertPerDay;
             OrcCamps.AddAlert(ref camp, perDay * days / TownStances.RaidSpacing(em));
-            OrcCamps.AddSupply(ref camp, CampRules.SupplyPerHunt * days); // a caça que a patrulha traria
-            Grow(ref camp, now);
+            OrcCamps.AddSupply(ref camp, CampTiers.HuntPerDay(camp.Tier) * days); // a caça que a patrulha traria
+            CampTiers.Grow(ref camp, now);
+            CampDays(ref camp, now);
             if (Wants(camp, now)) { camp.Awake = true; camp.AwakeAt = now; }
             em.SetComponentData(home, camp);
             // A gente dele volta a ser número (o cativo na jaula e as estruturas ficam).
@@ -78,8 +79,9 @@ namespace Hearth.Village
         bool Wants(in OrcCamp camp, double now)
         {
             EntityManager em = EntityManager;
-            if (now < camp.RetryAt || !OrcCamps.MayGather(em, camp)) return false;
-            if (OrcCamps.Ready(camp)) return true;
+            if (now < camp.RetryAt) return false;
+            if (OrcCamps.Ready(camp)) return OrcCamps.MayGather(em, camp);
+            if (!OrcCamps.MayGather(em, camp, big: false)) return false;
             if (camp.Alert < CampRules.RoadBandAlert || camp.Alert >= CampRules.GatherAlert) return false;
             if (camp.Alert >= CampRules.PostBandAlert && camp.Warriors >= CampRules.PostBandWarriors && PostRaids.Target(em, camp) != Entity.Null) return true;
             if (camp.Warriors < CampRules.RoadBandWarriors) return false;
@@ -97,24 +99,6 @@ namespace Hearth.Village
             using var all = q.ToComponentDataArray<Raider>(Allocator.Temp);
             foreach (Raider r in all) if (r.CampId == campId && r.Health > 0f) return true;
             return false;
-        }
-
-        /// <summary>Um guerreiro novo quando há suprimento, e outro chefe dias depois de o último cair.</summary>
-        static void Grow(ref OrcCamp camp, double now)
-        {
-            if (now >= camp.GrowAt)
-            {
-                camp.GrowAt = now + CampRules.GrowEveryDays * WorldTime.DayLength;
-                if (camp.Supply >= CampRules.GrowSupply && camp.Warriors < CampRules.MostWarriors)
-                {
-                    camp.Warriors++;
-                    OrcCamps.AddSupply(ref camp, -CampRules.WarriorCost);
-                }
-            }
-            if (camp.ChiefAlive || camp.ChiefBackAt <= 0 || now < camp.ChiefBackAt || camp.Warriors <= 0) return;
-            camp.Warriors--;
-            camp.ChiefAlive = true;
-            camp.ChiefBackAt = 0;
         }
 
         /// <summary>O acampamento que chegou como número, no chão: o totem no lugar livre mais perto e as estruturas,

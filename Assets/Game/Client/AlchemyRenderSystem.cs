@@ -24,7 +24,7 @@ namespace Hearth.Client
         {
             float time = (float)SystemAPI.GetSingleton<WorldTime>().Seconds;
             using var q = EntityManager.CreateEntityQuery(ComponentType.ReadOnly<PotionEffect>(), ComponentType.ReadOnly<VillagerBody>(),
-                ComponentType.Exclude<Travelling>(), ComponentType.Exclude<Away>(), ComponentType.Exclude<Captive>());
+                ComponentType.Exclude<Travelling>(), ComponentType.Exclude<Captive>());
             using var effects = q.ToComponentDataArray<PotionEffect>(Allocator.Temp);
             using var bodies = q.ToComponentDataArray<VillagerBody>(Allocator.Temp);
             using var who = q.ToEntityArray(Allocator.Temp);

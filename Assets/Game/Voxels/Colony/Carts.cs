@@ -108,6 +108,23 @@ namespace Hearth.Village
         public FixedString64Bytes Why;
         /// <summary>O mesmo motivo, para as regras: Why é só a frase.</summary>
         public CartHold Hold;
+        /// <summary>EXTRA-8: o que já gastou, de 0 (nova) a 100 (quebra). O estado que a tela mostra é 100 menos isto.</summary>
+        public float Worn;
+        /// <summary>O que a última viagem pedida gasta, ida e volta (para a tela, e para a linha esperar o conserto).</summary>
+        public float Need;
+        /// <summary>A manutenção automática começa abaixo deste estado.</summary>
+        public byte Keep;
+        [MarshalAs(UnmanagedType.U1)] public bool Broken;
+        public double BrokenSince;
+        /// <summary>O condutor já a remendou: outra quebra só o Engenheiro resolve, até ele a consertar.</summary>
+        [MarshalAs(UnmanagedType.U1)] public bool Patched;
+        /// <summary>O eixo de bronze (gasta menos), e o pedido de pôr um.</summary>
+        [MarshalAs(UnmanagedType.U1)] public bool Bronze, WantsBronze;
+        /// <summary>Consertar agora, mesmo acima do limite; e mandar a próxima viagem assim mesmo.</summary>
+        [MarshalAs(UnmanagedType.U1)] public bool MendNow, Anyway;
+        [MarshalAs(UnmanagedType.U1)] public bool FragileTold;
+        /// <summary>As pilhas que alguém da vila viu nela por último (o que os orcs levam sem ninguém ver não se sabe).</summary>
+        public int SeenPiles;
     }
 
     /// <summary>Por que uma carroça não partiu. Valores salvos.</summary>
@@ -121,6 +138,9 @@ namespace Hearth.Village
         /// <summary>A viagem procurou a rota e não achou, e já disse isso no diário.</summary>
         NoWay = 3,
         Other = 4,
+        /// <summary>EXTRA-8: a viagem gasta mais do que resta à carroça, ou o conserto já começou.</summary>
+        NeedsMending = 5,
+        Broken = 6,
     }
 
     /// <summary>A carga de uma carroça, item por item (as entregas e a frente de obra; o posto usa a sua).</summary>
@@ -144,6 +164,9 @@ namespace Hearth.Village
         [MarshalAs(UnmanagedType.U1)] public bool PaceDirty;
         /// <summary>Parada (o boi sendo atrelado) até então.</summary>
         public double HoldUntil;
+        /// <summary>EXTRA-8: quanto a carga, o eixo e a dificuldade multiplicam o desgaste (refeito com o passo e uma
+        /// vez por segundo), e os segundos de remendo já feitos.</summary>
+        public float Strain, Patch;
         /// <summary>Quem conduz (H2-3: o condutor que não luta foge da emboscada sem escolta de pé).</summary>
         public Entity Driver;
     }
@@ -153,6 +176,8 @@ namespace Hearth.Village
     public struct CartPace : IBufferElementData
     {
         public float Seconds;
+        /// <summary>EXTRA-8: o desgaste do passo, vazia, e o somado antes dele.</summary>
+        public float Wear, Before;
         public byte Kind;
     }
 
@@ -194,11 +219,11 @@ namespace Hearth.Village
             foreach (Entity c in All(em)) id = math.max(id, em.GetComponentData<Cart>(c).Id + 1);
             Entity e = em.CreateEntity(typeof(Cart), typeof(CartLoad), typeof(Piece));
             em.SetName(e, "Carroça");
-            em.SetComponentData(e, new Cart { Id = id, Cell = cell, Harness = harness });
+            em.SetComponentData(e, new Cart { Id = id, Cell = cell, Harness = harness, Keep = CartWear.KeepAbove });
             return e;
         }
 
-        /// <summary>A carroça livre (ninguém a ocupa, parada) mais perto de um ponto, ou Null.</summary>
+        /// <summary>A carroça livre (ninguém a ocupa, parada, inteira) mais perto de um ponto, ou Null. A frágil, só sem outra.</summary>
         public static Entity Free(EntityManager em, int3 near)
         {
             Entity best = Entity.Null;
@@ -207,7 +232,8 @@ namespace Hearth.Village
             {
                 Cart c = em.GetComponentData<Cart>(e);
                 if (c.Owner != Entity.Null || c.Group != Entity.Null) continue;
-                float here = math.distancesq((float3)c.Cell, (float3)near);
+                if (c.Broken) continue;
+                float here = math.distancesq((float3)c.Cell, (float3)near) + (CartCare.Fragile(c) ? 1e12f : 0f);
                 if (here >= d) continue;
                 d = here;
                 best = e;
@@ -232,6 +258,7 @@ namespace Hearth.Village
             Cart c = em.GetComponentData<Cart>(cart);
             c.Owner = Entity.Null;
             em.SetComponentData(cart, c);
+            AnimalRoad.CartHome(em, cart, c.Cell); // EXTRA-7: os animais que vieram com ela ficam amarrados ali
         }
 
         /// <summary>Pilhas que ela leva: 24, 32 com arreio; com boi 40 e 48 (EXTRA-1).</summary>
@@ -250,8 +277,10 @@ namespace Hearth.Village
         {
             if (!em.Exists(cart) || !em.HasComponent<Cart>(cart)) return 1f;
             Cart c = em.GetComponentData<Cart>(cart);
-            if (!HasOx(em, c)) return 1f;
-            return HerdRules.CartPaceOx * (c.OxHungry >= HerdRules.OxUnfedRoadDays ? HerdRules.OxUnfedPace : 1f);
+            float state = CartCare.Pace(c); // EXTRA-8: gasta ou frágil, anda mais devagar
+            float herd = AnimalRoad.CartPace(em, cart); // EXTRA-7: os animais que andam ao lado
+            if (!HasOx(em, c)) return state * herd;
+            return state * math.min(herd, HerdRules.CartPaceOx * (c.OxHungry >= HerdRules.OxUnfedRoadDays ? HerdRules.OxUnfedPace : 1f));
         }
 
         /// <summary>Pilhas que tanta coisa ocupa (cada uma até um espaço de pilha de um item).</summary>
@@ -334,7 +363,7 @@ namespace Hearth.Village
         public static bool CanDrive(EntityManager em, Entity v)
         {
             if (!em.Exists(v) || !em.HasComponent<Villager>(v) || !em.HasComponent<VillagerBody>(v)) return false;
-            if (em.HasComponent<Away>(v) || em.HasComponent<Captive>(v) || em.HasComponent<KnockedOut>(v) || em.HasComponent<Child>(v)
+            if (em.HasComponent<Captive>(v) || em.HasComponent<KnockedOut>(v) || em.HasComponent<Child>(v)
                 || em.HasComponent<OnJourney>(v) || em.HasComponent<Travelling>(v)) return false;
             Villager who = em.GetComponentData<Villager>(v);
             return !who.IsTrader && !who.Retired && who.Id > 0 && !em.HasComponent<Traveller>(v);
@@ -406,6 +435,16 @@ namespace Hearth.Village
             if (!em.Exists(cart) || !em.HasComponent<Cart>(cart)) { why = "sem carroça"; return false; }
             Cart c = em.GetComponentData<Cart>(cart);
             if (c.Group != Entity.Null && em.Exists(c.Group)) { why = "a carroça já está na estrada"; return false; }
+            // EXTRA-8: a quebrada não anda, e a que o Engenheiro já começou a consertar espera por ele.
+            bool mending = em.HasComponent<CartMend>(cart) && em.GetComponentData<CartMend>(cart).Started && Engineers.Any(em);
+            if (c.Broken || mending)
+            {
+                why = c.Broken ? "a carroça está quebrada" : "a carroça está em conserto";
+                c.Why = Travel.Label64(c.Broken ? "quebrada" : "em conserto");
+                c.Hold = c.Broken ? CartHold.Broken : CartHold.NeedsMending;
+                em.SetComponentData(cart, c);
+                return false;
+            }
             var members = new List<Entity>();
             Entity driver = Entity.Null;
             if (others != null)
@@ -579,6 +618,12 @@ namespace Hearth.Village
             public int ownerKind;
             public string ownerName;
             public List<GameSave.V3> load = new List<GameSave.V3>();
+            /// <summary>EXTRA-8: o estado, a quebra, o remendo, o eixo, os pedidos e o conserto pela metade.</summary>
+            public float worn, need, mendWork;
+            public int keep, seenPiles;
+            public bool broken, patched, bronze, wantsBronze, mendNow, anyway, fragileTold, mending;
+            public double brokenSince;
+            public List<int> mend = new List<int>();
         }
 
         public static List<CartSave> Capture(EntityManager em)
@@ -593,6 +638,16 @@ namespace Hearth.Village
                     driver = c.Driver != Entity.Null && em.Exists(c.Driver) && em.HasComponent<Villager>(c.Driver) ? em.GetComponentData<Villager>(c.Driver).Id : 0,
                 };
                 TravelSystem.OwnerOf(em, c.Owner, out dto.ownerKind, out dto.ownerName);
+                dto.worn = c.Worn; dto.need = c.Need; dto.keep = c.Keep; dto.seenPiles = c.SeenPiles;
+                dto.broken = c.Broken; dto.brokenSince = c.BrokenSince; dto.patched = c.Patched; dto.bronze = c.Bronze; dto.wantsBronze = c.WantsBronze;
+                dto.mendNow = c.MendNow; dto.anyway = c.Anyway; dto.fragileTold = c.FragileTold;
+                if (em.HasComponent<CartMend>(e))
+                {
+                    CartMend m = em.GetComponentData<CartMend>(e);
+                    dto.mending = true;
+                    dto.mendWork = m.Work;
+                    dto.mend.AddRange(new[] { m.Logs, m.LogsHave, m.Iron, m.IronHave, m.Bronze, m.BronzeHave });
+                }
                 if (c.Ox != Entity.Null && em.Exists(c.Ox) && em.HasComponent<Animal>(c.Ox))
                 {
                     dto.hasOx = true;
@@ -620,7 +675,11 @@ namespace Hearth.Village
                     Ox = dto.hasOx ? NearestOx(em, dto.oxAt) : Entity.Null,
                     Why = Travel.Label64(dto.why), Hold = (CartHold)dto.hold,
                     Owner = TravelSystem.FindOwner(em, dto.ownerKind, dto.ownerName),
+                    Worn = dto.worn, Need = dto.need, Keep = (byte)dto.keep, SeenPiles = dto.seenPiles, Broken = dto.broken, BrokenSince = dto.brokenSince,
+                    Patched = dto.patched, Bronze = dto.bronze, WantsBronze = dto.wantsBronze, MendNow = dto.mendNow, Anyway = dto.anyway, FragileTold = dto.fragileTold,
                 };
+                if (dto.mending && dto.mend != null && dto.mend.Count == 6)
+                    em.AddComponentData(e, new CartMend { Logs = dto.mend[0], LogsHave = dto.mend[1], Iron = dto.mend[2], IronHave = dto.mend[3], Bronze = dto.mend[4], BronzeHave = dto.mend[5], Work = dto.mendWork });
                 em.SetComponentData(e, c);
                 DynamicBuffer<CartLoad> load = em.GetBuffer<CartLoad>(e);
                 foreach (GameSave.V3 l in dto.load)

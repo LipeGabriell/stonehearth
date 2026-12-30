@@ -640,6 +640,37 @@ namespace Hearth.Voxels.Tests
             Assert.AreEqual(0, CityOf(post).TaxInCart, "o imposto foi com os orcs");
         }
 
+        /// <summary>EXTRA-4: a carroça que traz o imposto, chamada de volta: o cofre volta para a cidade, e a viagem não liga.</summary>
+        [Test, Timeout(600000)]
+        public void TheTaxCartCalledBack_PutsTheTaxBackInTheCoffer()
+        {
+            Entity post = CityPost(4, out List<Entity> people);
+            Pile(AtPost(2, 1), new int2(4, 4), (Item.Bread, 60), (Item.Stone, 20 * OutpostRules.BringBackStacks));
+            var home = new List<Entity>();
+            for (int i = 0; i < 2; i++) home.Add(_w.Villager(new int3(_w.Banner.x + 2 + i, _w.Banner.y, _w.Banner.z - 4), Profession.Worker, (uint)(70 + i)));
+            Outposts.SetFoodPerResident(Em, post, 0);
+            Outposts.SetRule(Em, post, Item.Stone, 0, false);
+            City c = CityOf(post);
+            c.Coffer = 30;
+            c.LastLink = _w.Now;
+            c.DayCounted = int.MaxValue / 2;
+            Em.SetComponentData(post, c);
+            int coins = Em.GetComponentData<Treasury>(Colony.Ensure(Em)).Coins;
+            var all = new List<Entity>(people);
+            all.AddRange(home);
+            Entity cart = Get(post).Cart;
+            Entity Group() => Em.GetComponentData<Cart>(cart).Group;
+            for (int i = 0; i < 20000 && !(CityOf(post).TaxInCart > 0 && Group() != Entity.Null && Em.GetComponentData<TravelGroup>(Group()).Progress > 40f); i++) { Fed(all); Tick(); }
+            Assert.AreEqual(30, CityOf(post).TaxInCart, "the tax is on the road");
+            Assert.AreEqual(RecallLoss.CityLine, Recalls.Loss(Em, Group(), out _));
+            double link = CityOf(post).LastLink;
+            Assert.IsTrue(Recalls.Order(Em, Group()));
+            for (int i = 0; i < 6000 && CityOf(post).TaxInCart > 0; i++) { Fed(all); Tick(); }
+            Assert.AreEqual(30, CityOf(post).Coffer, "back in the coffer");
+            Assert.AreEqual(coins, Em.GetComponentData<Treasury>(Colony.Ensure(Em)).Coins, "not in the treasury");
+            Assert.AreEqual(link, CityOf(post).LastLink, 1e-3, "not a link");
+        }
+
         // ------------------------------------------------------------------ 10 · cidade infeliz
 
         /// <summary>Aceite 10: humor baixo por 3 dias: um morador por dia volta à capital.</summary>

@@ -478,6 +478,10 @@ namespace Hearth.Village
         BuildFire = 81,
         /// <summary>EXTRA-10: levar uma aliança (uma joia de ouro) ao par (Entity).</summary>
         GiveRing = 82,
+        /// <summary>EXTRA-8: o Engenheiro conserta a carroça parada (Entity a carroça).</summary>
+        MendCart = 83,
+        /// <summary>EXTRA-7: pôr a corda num animal comprado (Entity) e levá-lo ao cercado. (83 é do conserto da carroça, EXTRA-8.)</summary>
+        LeadAnimal = 84,
     }
 
     /// <summary>Practice when there is nothing else to do: a little experience, up to

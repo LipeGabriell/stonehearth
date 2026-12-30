@@ -638,9 +638,10 @@ namespace Hearth.Client
                     DrawRect(_hover.Voxel, _hover.Voxel);
                     if (m.leftButton.wasPressedThisFrame && !overUi)
                     {
-                        bool ok = Em.World.GetExistingSystemManaged<VillagerSystem>()?.OrderMove(DirectedVillager, feet) == true;
+                        string refused = Em.Exists(DirectedVillager) ? DirectOrders.Refusal(Em, DirectedVillager, feet, ground: true) : null;
+                        bool ok = refused == null && Em.World.GetExistingSystemManaged<VillagerSystem>()?.OrderMove(DirectedVillager, feet) == true;
                         SetTool(Tool.Select);
-                        Message = ok ? "Destino marcado." : "Morador indisponível.";
+                        Message = refused != null ? "Não vai: " + refused + "." : ok ? "Destino marcado." : "Morador indisponível.";
                     }
                     break;
                 }
@@ -697,11 +698,13 @@ namespace Hearth.Client
                     DrawRect(feet - new int3(1, 1, 1), feet + new int3(1, -1, 1));
                     if (m.leftButton.wasPressedThisFrame && !overUi)
                     {
-                        DefenseRules r = Defense.Rules(Em);
-                        r.Rally = feet;
-                        r.HasRally = true;
-                        Defense.SetRules(Em, r);
-                        Message = "Ponto de reunião marcado.";
+                        if (!Defense.SetRally(Em, feet, out Entity rallied, out string noRally))
+                        {
+                            Message = "Não dá para marcar aqui: " + noRally + ".";
+                            Sounds.Ui("error", 0.4f);
+                            break;
+                        }
+                        Message = $"Ponto de reunião de {Settlements.Name(Em, rallied)} marcado.";
                         Sounds.Ui("confirm", 0.4f);
                         SetTool(Tool.Select);
                     }
@@ -1086,6 +1089,7 @@ namespace Hearth.Client
             Entity best = VillagerAt(screen);
             // H4-6: o alvo de um poder do Mago; um clique no dragão abre a ficha dele.
             if (GameUI.Instance != null && _hasHover && GameUI.Instance.TryMageTarget(Em, _hover.Voxel + _hover.Normal, best)) return;
+            if (GameUI.Instance != null && best == Entity.Null && GameUI.CartUnder(Em, _camera.ScreenPointToRay(screen)) is Entity cart && cart != Entity.Null) { GameUI.Instance.AbrirCarroca(cart); return; } // EXTRA-8
             if (GameUI.Instance != null && best == Entity.Null && GameUI.IsDragonUnder(Em, _camera.ScreenPointToRay(screen))) { GameUI.Instance.OpenDragon(); return; }
             if (best == Entity.Null && GameUI.Instance != null)
             {
@@ -1560,7 +1564,7 @@ namespace Hearth.Client
                     int3 at = min + new int3(0, 1, 0);
                     if (math.all(size == 1) && FencedUnderCursor(min, out int3 fencedMin, out int2 fenced)) { at = fencedMin; size = fenced; }
                     int least = HerdRules.SmallestSide(kind);
-                    ZoneMade(Zones.CreatePen(em, at, size, kind), kind == AnimalKind.Hen ? "Galinheiro criado." : kind == AnimalKind.Cattle ? "Pasto de gado criado." : "Pasto criado.",
+                    ZoneMade(Zones.CreatePen(em, at, size, kind), AnimalSheets.Of(kind).PenName + " criado.",
                         math.any(size < least) ? $"Pequeno demais: pelo menos {least} × {least}." : "Precisa de chão plano e livre na área toda.");
                     break;
                 }

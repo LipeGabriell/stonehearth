@@ -233,10 +233,24 @@ namespace Hearth.Voxels.Tests
             Object.Destroy(ui);
         }
 
+        /// <summary>A tela se refaz sozinha: um elemento que acabou de entrar ainda não tem medida (NaN) até o fim do
+        /// quadro. Espera todos terem a deles, para a conferência olhar o que o jogador vê.</summary>
+        protected static IEnumerator Measured(VisualElement of)
+        {
+            for (int i = 0; i < 20; i++)
+            {
+                bool missing = false;
+                of.Query<TextElement>().ForEach(l => missing |= float.IsNaN(l.layout.width) || float.IsNaN(l.worldBound.width));
+                if (!missing) yield break;
+                yield return null;
+            }
+        }
+
         /// <summary>Um menu aberto sobre a barra (e o cartão acima dele): a conferência e a captura.</summary>
         protected IEnumerator MenuShot(string name, List<string> wrong, bool scrolls = false)
         {
             yield return Frames(6);
+            yield return Measured(GameUI.Instance.PainelDoMenu);
             int before = wrong.Count;
             NothingCut(name, wrong, scrolls, GameUI.Instance.PainelDoMenu);
             VisualElement above = _root.Q("menu-acima");
@@ -248,6 +262,7 @@ namespace Hearth.Voxels.Tests
         protected IEnumerator Shot(string name, List<string> wrong, bool scrolls = false)
         {
             yield return Frames(6);
+            yield return Measured(Get<VisualElement>("_window"));
             int before = wrong.Count;
             NothingCut(name, wrong, scrolls);
             for (int i = before; i < wrong.Count; i++) Debug.Log("[telas] " + wrong[i]);

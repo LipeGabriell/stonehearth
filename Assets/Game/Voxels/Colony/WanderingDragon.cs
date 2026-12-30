@@ -365,7 +365,7 @@ namespace Hearth.Village
                 if (StoneRoofed(ref w, (int3)math.floor(an.Position))) continue;
                 int3 at = (int3)math.floor(an.Position);
                 HerdNames.Gone(em, an.KeeperId, an.Name, killed: true, at);
-                ColonyLog.Post(em, $"{d.Name} levou um animal do cercado.", MessageKind.Danger, at);
+                ColonyLog.Post(em, $"{d.Name} levou um animal {(an.Pen == Entity.Null ? "que estava amarrado" : "do cercado")}.", MessageKind.Danger, at);
                 em.DestroyEntity(a);
                 return;
             }

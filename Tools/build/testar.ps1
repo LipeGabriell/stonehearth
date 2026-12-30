@@ -1,7 +1,7 @@
 # Testes de regressao em copia isolada. Pode rodar com o projeto aberto no editor.
 [CmdletBinding()]
 param(
-    [ValidateSet('construcao','interface','hud','desempenho','h2','arte','nevoa','mundo','medidas','vulcao','rota','eventos','fogueira','fogueira-telas','mascote','mascote-telas','bancada','combate','cena','defeitos','mapa','mapa-telas','oficios-telas','cidade-telas','moradores-telas','ficha-telas','construir-telas','colocar-telas','zonas-telas','tudo')]
+    [ValidateSet('construcao','interface','hud','desempenho','h2','arte','nevoa','mundo','medidas','vulcao','rota','eventos','fogueira','fogueira-telas','mascote','mascote-telas','bancada','combate','cena','defeitos','mapa','mapa-telas','animais','animais-telas','carroca','carroca-telas','oficios-telas','cidade-telas','moradores-telas','ficha-telas','construir-telas','colocar-telas','zonas-telas','tudo')]
     [string]$Grupo = 'construcao',
     # Grupo cena: nome em Tools/cenas (sem .cena), caminho de um .cena, lista separada por virgula, ou 'todas'.
     [string]$Cena = 'todas',
@@ -47,7 +47,10 @@ $Cases = switch ($Grupo) {
         'CartHallTests'
     }
     # EXTRA-4: a pintura do mapa, os pinos, chamar de volta (e a luta largada); as telas em mapa-telas.
-    'mapa' { 'MapTests'; 'MapPerformanceTests' }
+    'mapa' { 'MapTests'; 'MapPerformanceTests'; 'RecallTests'; 'CityTests.TheTaxCartCalledBack_PutsTheTaxBackInTheCoffer' }
+    # EXTRA-8: o estado da carroça, a quebra, o remendo, o conserto e as ordens; as telas em carroca-telas.
+    'carroca' { 'CartWearTests'; 'CartTests'; 'CartHallTests' }
+    'carroca-telas' { 'CartWearScreenTests' }
     'mapa-telas' { 'MapScreenTests' }
     # Bancada de depuracao: os comandos (ajuda, sem excecao, chave desligada, marca no save).
     'bancada' { 'DebugBenchTests' }
@@ -109,6 +112,9 @@ $Cases = switch ($Grupo) {
     'colocar-telas' { 'ObrasTelas.Colocar'; 'GameDemoCapture.PlaceMenu' }
     'zonas-telas' { 'ObrasTelas.Zonas'; 'GameDemoCapture.ZonesMenu'; 'GameDemoCapture.HarvestMenu'; 'ZoneMouseTests.Fences'; 'ZoneMouseTests.TheMouse' }
     'mascote-telas' { 'GameDemoCapture.PetSheets' }
+    # EXTRA-7: a compra de animais (regras, mascate, carroca, roubo, save) e as fichas deles.
+    'animais' { 'CompraDeAnimaisTests'; 'AnimaisNaEstradaTests'; 'AnimaisTests'; 'HerdTests' }
+    'animais-telas' { 'AnimaisTelas' }
     # EXTRA-3: a rodada curta do mascote (e o que ele toca: o lobo de guarda, a caça).
     'mascote' {
         'PetTests'
@@ -203,6 +209,10 @@ $Cases = switch ($Grupo) {
         'OrcCampReachTests'
         'OrcClansTests'
         'OrcCampFarTests'
+        'OrcCampWayTests'
+        'ThreatTests'
+        'VillagerTests.Threats_'
+        'OrcCampTierTests'
         'LivesTests'
         'OrcPatrolTests'
         # H2-4: posto atacado, tomado e retomado.
@@ -261,6 +271,9 @@ $Cases = switch ($Grupo) {
         'ErrosDeConteudoRegrasTests'
         # EXTRA-4: a pintura do mapa, os pinos, quem vê os outros, chamar de volta, largar a luta, save.
         'MapTests'
+        'RecallTests'
+        # EXTRA-8: a carroça que quebra.
+        'CartWearTests'
     }
     # Interface: a rodada curta do HUD B (estandartes, tecido, alertas) e do menu de Ofícios.
     'hud' {
@@ -296,6 +309,8 @@ $Cases = switch ($Grupo) {
         'GameDemoCapture.WorkshopRecipeMenu'
         # Interface lotes 3 a 5.
         'CidadeTelas'
+        # EXTRA-7: a compra de animais.
+        'AnimaisTelas'
         'MoradoresTelas'
         'FichaTelas'
         # Interface lotes 6 a 8.
@@ -316,6 +331,8 @@ $Cases = switch ($Grupo) {
         'ErrosDeConteudoLuzTests'
         # EXTRA-4: o minimapa nas duas escalas, recolhido e com ficha, o mapa grande, a ficha do grupo.
         'MapScreenTests'
+        # EXTRA-8: a ficha da carroça gasta, quebrada e no conserto, o pino e o aviso.
+        'CartWearScreenTests'
     }
     'desempenho' {
         'GameScenarioTests.TwelveVillagers_StayWithinTheFrameBudget'
@@ -414,7 +431,7 @@ foreach ($Folder in 'Assets','Packages','ProjectSettings') {
     robocopy (Join-Path $Repo $Folder) (Join-Path $Projeto $Folder) /MIR /XJ /MT:8 /NFL /NDL /NJH /NJS /NP /XD _Recovery | Out-Null
     if ($LASTEXITCODE -ge 8) { $Vaga.Tranca.Dispose(); throw "Erro ao copiar $Folder" }
 }
-$Mode = if ($Grupo -in 'interface','hud','arte','nevoa','fogueira-telas','mascote-telas','mapa-telas','oficios-telas','cidade-telas','moradores-telas','ficha-telas','construir-telas','colocar-telas','zonas-telas','cena') { 'PlayMode' } else { 'EditMode' }
+$Mode = if ($Grupo -in 'interface','hud','arte','nevoa','fogueira-telas','mascote-telas','mapa-telas','animais-telas','carroca-telas','oficios-telas','cidade-telas','moradores-telas','ficha-telas','construir-telas','colocar-telas','zonas-telas','cena') { 'PlayMode' } else { 'EditMode' }
 $PriorScene = $env:HEARTH_SCENE
 if ($Grupo -eq 'cena') {
     # Os roteiros vao junto na copia (ela so leva Assets, Packages e ProjectSettings).

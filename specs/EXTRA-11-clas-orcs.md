@@ -293,7 +293,7 @@ Um lugar só (`ThreatAgenda`, na colônia) dá licença para sair. Quem não tem
 | Aviso antes de chegar, sem contar vigia e Bastião | 6 h | 8 h | 10 h | 14 h |
 
 5. O mesmo clã leva chefe de guerra no máximo uma vez a cada 5 dias. **Senhor da guerra vem no máximo uma vez a cada 20 dias**, contando todos os clãs, com aviso de 24 h.
-6. Com dois clãs prontos, sai o de mais alerta. Empate: o de lar mais perto. Quem espera não perde suprimento nem alerta.
+6. Com dois clãs prontos, sai o de mais alerta. Empate: o que não ataca há mais tempo e, depois, o de número menor (27/12: com o alerta no máximo, todos empatam, e o mais perto atacaria sempre). Quem espera não perde suprimento nem alerta.
 
 ### 7.2 Quem pode mandar
 
@@ -972,7 +972,7 @@ A EXTRA-9 deixou estas para cá. Nenhuma vale no Pacífico.
 
 Cada lote é um commit testado e jogável. Os lotes 1 a 6 usam o combate de hoje. Do 7 em diante, dependem da **fase 6 da BASE-5** (orcs em ficha).
 
-**Estado em 26/12:** lotes 1 e 2 feitos (`Clans.cs`, `OrcCampRegistry.cs`, `OrcCampFar.cs`, `OrcCampSave.cs`). Diferenças para a 5.3: o aviso de ataque, o bando ao posto e os trechos de estrada conhecidos ficaram na colônia, com o `CampId` de quem é, porque nas fases 1 e 2 sai um bando por vez no mundo. Até o lote 3, o de frente é da Presa Rubra em todo mundo.
+**Estado em 27/12:** lotes 1, 2, 4 e 5 feitos. Do 5 ficam para depois a cidadela, a carga do clã e a ajuda de outro acampamento do mesmo clã (precisam do lar, lote 3), e os portões e torres da fortaleza (precisam do arqueiro, lote 7): por ora ela tem a paliçada maior, com as aberturas. O 6 espera o 3 (o 4 veio antes do 3, que espera a geração nova: vale para os acampamentos que já existem) (`Clans.cs`, `OrcCampRegistry.cs`, `OrcCampFar.cs`, `OrcCampSave.cs`). Diferenças para a 5.3: o aviso de ataque, o bando ao posto e os trechos de estrada conhecidos ficaram na colônia, com o `CampId` de quem é, porque nas fases 1 e 2 sai um bando por vez no mundo. Até o lote 3, o de frente é da Presa Rubra em todo mundo.
 
 | Lote | O que entra | Depende de | O que se joga | Aceite |
 | ---: | --- | --- | --- | --- |

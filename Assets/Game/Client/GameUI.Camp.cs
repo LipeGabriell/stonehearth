@@ -32,7 +32,7 @@ namespace Hearth.Client
             foreach (Entity e in OrcCamps.All(em))
             {
                 OrcCamp camp = em.GetComponentData<OrcCamp>(e);
-                if (!camp.Built || math.cmax(math.abs(cell.xz - camp.Center.xz)) > CampRules.CampRadius || math.abs(cell.y - camp.Center.y) > 6) continue;
+                if (!camp.Built || math.cmax(math.abs(cell.xz - camp.Center.xz)) > camp.Radius || math.abs(cell.y - camp.Center.y) > 6) continue;
                 campId = camp.CampId;
                 return true;
             }
@@ -78,6 +78,19 @@ namespace Hearth.Client
             top.style.flexWrap = Wrap.Wrap;
             top.style.marginBottom = 12;
             top.Add(ClanArt.Tag(camp.Clan));
+            VisualElement size = Cozy.Chip(CampTiers.Name(camp.Tier) + (camp.WorkEnds > 0 ? " · em obras" : ""));
+            size.style.marginRight = 6;
+            CampTier most = CampTiers.Allowed(em, camp);
+            size.tooltip = camp.WorkEnds > 0 ? $"Fica maior em {math.max(0.0, (camp.WorkEnds - now) / WorldTime.DayLength):0.#} dias"
+                : camp.Tier < most ? $"Cresce com {CampTiers.MostWarriors(camp.Tier) - 1} guerreiros e {CampTiers.MostSupply(camp.Tier) * CampTiers.FullSupply:0} de suprimento por {CampTiers.FullDays} dias" : "Não cresce mais por agora";
+            top.Add(size);
+            int away = OrcCamps.BandOut(em, camp.CampId).Count + OrcPatrols.Members(em, camp.CampId).Count;
+            if (away > 0)
+            {
+                VisualElement outs = Cozy.Chip($"{away} fora");
+                outs.style.marginRight = 6;
+                top.Add(outs);
+            }
             string seen;
             if (camp.SeenAt <= 0) seen = "nunca visto";
             else
@@ -104,13 +117,13 @@ namespace Hearth.Client
 
             // Warriors, supply, alert.
             bool fresh = camp.SeenAt > 0 && now - camp.SeenAt <= WorldTime.DayLength;
-            string warriors = fresh ? $"{camp.SeenWarriors} de {math.max(CampRules.MostWarriors, camp.SeenWarriors)}"
+            string warriors = fresh ? $"{camp.SeenWarriors} de {math.max(CampTiers.MostWarriors(camp.Tier), camp.SeenWarriors)}"
                 : camp.SeenAt > 0 ? $"cerca de {camp.SeenWarriors}" : "?";
-            float known = camp.SeenAt > 0 ? camp.SeenWarriors / (float)CampRules.MostWarriors : 0f;
+            float known = camp.SeenAt > 0 ? camp.SeenWarriors / (float)CampTiers.MostWarriors(camp.Tier) : 0f;
             body.Add(CampRow("icons/espadas", "Guerreiros", known, Cozy.Telha, -1f, warriors,
-                $"Um novo a cada {CampRules.GrowEveryDays:0} dias, se houver suprimento"));
+                $"Um novo a cada {CampTiers.GrowEvery(camp.Tier):0.##} dias, se houver suprimento"));
             string supply = camp.Supply < CampRules.Scant ? "escasso" : camp.Supply >= CampRules.Plenty ? "farto" : "justo";
-            body.Add(CampRow("icons/pouch", "Suprimento", camp.Supply / CampRules.MostSupply, Cozy.Mel, -1f, supply,
+            body.Add(CampRow("icons/pouch", "Suprimento", camp.Supply / CampTiers.MostSupply(camp.Tier), Cozy.Mel, -1f, supply,
                 $"Cada pilha roubada rende {CampRules.SupplyPerPile:0}; cada bando gasta {CampRules.SupplyPerBand:0}"));
             string alert = camp.Alert < CampRules.Calm ? "calmo" : camp.Alert >= CampRules.GatherAlert ? "reunindo" : "atento";
             body.Add(CampRow("icons/sino", "Alerta", camp.Alert / CampRules.MostAlert, Cozy.AlarmeVivo, CampRules.GatherAlert / CampRules.MostAlert, alert,
@@ -159,15 +172,15 @@ namespace Hearth.Client
             var actions = Cozy.Row(0);
             actions.style.justifyContent = Justify.FlexEnd;
             actions.style.marginTop = 6;
-            bool gathering = em.HasComponent<RaidWarning>(colony) && OrcCamps.Same(em, em.GetComponentData<RaidWarning>(colony).CampId, camp.CampId) && camp.Band != BandPhase.Out;
-            Button toll = Cozy.Btn($"Pedágio · {Defense.TollCoins}", () =>
+            bool gathering = em.HasComponent<RaidWarning>(colony) && OrcCamps.Same(em, em.GetComponentData<RaidWarning>(colony).CampId, camp.CampId) && camp.Band != BandPhase.Out && Defense.Toll(em) > 0;
+            Button toll = Cozy.Btn(Defense.Toll(em) > 0 ? $"Pedágio · {Defense.Toll(em)}" : "Pedágio", () =>
             {
                 if (!Defense.PayToll(Em, out string why) && ToolController.Instance != null) ToolController.Instance.Message = "Não deu: " + why + ".";
                 RenderWindow();
             }, Cozy.BtnKind.Secondary, "icons/coins");
             toll.SetEnabled(gathering);
             if (!gathering) toll.style.opacity = 0.5f;
-            toll.tooltip = gathering ? $"O bando se desfaz e o alerta cai {CampRules.AlertPerToll:0}" : "Só enquanto o bando se reúne";
+            toll.tooltip = gathering ? $"O bando se desfaz e o alerta cai {CampRules.AlertPerToll:0}" : Defense.Toll(em) <= 0 ? "Os orcs não aceitam mais pedágio" : "Só enquanto o bando se reúne";
             toll.style.marginRight = 8;
             actions.Add(toll);
             Button attack = Cozy.Btn("Atacar", () =>

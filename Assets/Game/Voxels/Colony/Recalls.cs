@@ -234,6 +234,9 @@ namespace Hearth.Village
         /// </summary>
         public static bool Order(EntityManager em, Entity group, bool fast = false, bool leaveFight = false)
         {
+            // EXTRA-8: chamar de volta uma carroça quebrada é largá-la.
+            if (em.Exists(group) && em.HasComponent<TravelCart>(group) && em.GetComponentData<Cart>(em.GetComponentData<TravelCart>(group).Cart).Broken)
+                return CartCare.Abandon(em, em.GetComponentData<TravelCart>(group).Cart);
             if (Blocked(em, group) != RecallBlock.None) return false;
             TravelSystem travel = em.World.GetExistingSystemManaged<TravelSystem>();
             if (travel == null) return false;

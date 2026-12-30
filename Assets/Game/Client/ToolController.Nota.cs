@@ -26,7 +26,9 @@ namespace Hearth.Client
         /// <summary>O que o estoque novo aceita (null: tudo).</summary>
         public ItemKind? StockKind;
 
-        public AnimalKind PenKindInHand => Current == Tool.Coop ? AnimalKind.Hen : PastureKind;
+        public AnimalKind PenKindInHand => Current == Tool.Coop ? CoopKind : PastureKind;
+        /// <summary>O bicho da zona Galinheiro.</summary>
+        public static AnimalKind CoopKind => AnimalSheets.OfZone(PenZone.Coop)[0].Kind;
 
         readonly PlanCost _noteCost = new PlanCost();
         (Tool, int3, int3, int, int) _noteKey;
@@ -69,13 +71,7 @@ namespace Hearth.Client
         static string Counted(int n, string one, string many) => n == 1 ? "1 " + one : $"{n} {many}";
 
         /// <summary>"8 ovelhas", "5 cabeças de gado", "16 galinhas".</summary>
-        public static string Heads(AnimalKind kind, int n) => kind switch
-        {
-            AnimalKind.Hen => Counted(n, "galinha", "galinhas"),
-            AnimalKind.Cattle => Counted(n, "bovino", "bovinos"),
-            AnimalKind.Goat => Counted(n, "cabra", "cabras"),
-            _ => Counted(n, "ovelha", "ovelhas"),
-        };
+        public static string Heads(AnimalKind kind, int n) => AnimalSheets.Of(kind).Noun.Count(n);
 
         public static int PenCap(AnimalKind kind, int2 size) => new Pen { Kind = kind, Size = size }.Cap;
 
@@ -247,7 +243,10 @@ namespace Hearth.Client
             if (fits == 0) { SayNote("Não cabe cerca aqui", true); return; }
             int2 inside = hi.xz - lo.xz - 1;
             string text = Bill(ObjectCosts.For(PartKind.Fence), fits, 0);
-            if (math.all(inside >= Pens.SmallestSide)) text += $"\nDentro, {inside.x} × {inside.y}: até {Heads(AnimalKind.Sheep, PenCap(AnimalKind.Sheep, inside))}" + (math.all(inside >= HerdRules.SmallestSide(AnimalKind.Cattle)) ? $" ou {Heads(AnimalKind.Cattle, PenCap(AnimalKind.Cattle, inside))}" : "");
+            var room = new List<string>();
+            foreach (AnimalSpecies species in AnimalSheets.OfZone(PenZone.Pasture))
+                if (math.all(inside >= species.SmallestSide)) room.Add(Heads(species.Kind, PenCap(species.Kind, inside)));
+            if (room.Count > 0) text += $"\nDentro, {inside.x} × {inside.y}: até {string.Join(" ou ", room)}";
             if (no > 0) text += $"\n{Counted(no, "peça não cabe", "peças não cabem")}: a cerca fica aberta ali";
             SayNote(text, no > 0);
         }

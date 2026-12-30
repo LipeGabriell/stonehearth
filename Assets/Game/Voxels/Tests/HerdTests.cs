@@ -749,8 +749,8 @@ namespace Hearth.Voxels.Tests
         [Test]
         public void FoundersCoats_AreDrawnAmongTheThree()
         {
-            var seen = new int[HerdRules.CattleCoats];
-            for (uint s = 1; s <= 600; s++) seen[Pens.FounderCoat(s)]++;
+            var seen = new int[HerdRules.Coats(AnimalKind.Cattle)];
+            for (uint s = 1; s <= 600; s++) seen[Pens.FounderCoat(AnimalKind.Cattle, s)]++;
             foreach (int n in seen) Assert.That(n, Is.InRange(150, 250), string.Join(", ", seen));
         }
 

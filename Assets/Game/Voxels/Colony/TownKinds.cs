@@ -61,6 +61,19 @@ namespace Hearth.Village
             _ => new Goods { P1 = Item.Honey, P2 = Item.Honey, W1 = Item.Axe, W2 = Item.Cloth },
         };
 
+        /// <summary>Quem mora nela, no plural: "os pastores".</summary>
+        public static string Folk(TownKind kind) => kind switch
+        {
+            TownKind.Miners => "mineiros",
+            TownKind.Farmers => "lavradores",
+            TownKind.Woodcutters => "lenhadores",
+            TownKind.Fishers => "pescadores",
+            TownKind.Herders => "pastores",
+            TownKind.Frost => "moradores do frio",
+            TownKind.Bog => "moradores do brejo",
+            _ => "moradores da mata",
+        };
+
         public static string Description(TownKind kind) => kind switch
         {
             TownKind.Miners => "vila de mineiros nas montanhas",

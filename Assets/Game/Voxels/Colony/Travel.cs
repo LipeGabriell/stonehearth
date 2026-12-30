@@ -31,7 +31,11 @@ namespace Hearth.Village
     /// de guerra de uma vila inimiga ataca (WarBand).</summary>
     public enum TravelErrand : byte { None, Assault, Raid, Return, Home, Deliver, Works, Expedition, Ambush, Help, Visit, Envoy, Embassy, Ally, Rescue, WarBand, Tribute,
         /// <summary>H4-7: o clã orc que migra de uma borda para o lugar do novo acampamento.</summary>
-        Migration }
+        Migration,
+        /// <summary>EXTRA-8: o Engenheiro que vai consertar uma carroça quebrada na estrada.</summary>
+        Mend,
+        /// <summary>EXTRA-8: outra carroça que busca a carga de uma quebrada, ou traz para casa a que ficou na estrada.</summary>
+        Salvage }
 
     /// <summary>Where a member is: walking (in the world) to where the group joins the road, on
     /// the road (no body in the world), or walking on its own again (arrived, or at a meeting).</summary>
@@ -499,6 +503,9 @@ namespace Hearth.Village
             public string ownerName;
             public float cartWork;
             public bool opening;
+            /// <summary>EXTRA-8: o remendo pela metade; o conserto na estrada (a carroça, o que leva, o trabalho); a carga a buscar.</summary>
+            public float patch, mendWork, fetchWork;
+            public int mendCart, mendLogs, mendIron, fetchFrom, fetchMoved;
             public double holdUntil;
             public List<int> works = new List<int>();
             /// <summary>H2-3: o condutor (número do morador; 0 nenhum) e, no bando de estrada, o ponto de tocaia,
@@ -573,7 +580,18 @@ namespace Hearth.Village
                     dto.cartWork = tc.Work;
                     dto.opening = tc.Opening;
                     dto.holdUntil = tc.HoldUntil;
+                    dto.patch = tc.Patch;
                     dto.driver = tc.Driver != Entity.Null && em.Exists(tc.Driver) && em.HasComponent<Villager>(tc.Driver) ? em.GetComponentData<Villager>(tc.Driver).Id : 0;
+                }
+                if (em.HasComponent<FieldMend>(g))
+                {
+                    FieldMend f = em.GetComponentData<FieldMend>(g);
+                    dto.mendCart = Carts.IdOf(em, f.Cart); dto.mendLogs = f.Logs; dto.mendIron = f.Iron; dto.mendWork = f.Work;
+                }
+                if (em.HasComponent<LoadFetch>(g))
+                {
+                    LoadFetch f = em.GetComponentData<LoadFetch>(g);
+                    dto.fetchFrom = Carts.IdOf(em, f.Broken); dto.fetchWork = f.Work; dto.fetchMoved = f.Moved;
                 }
                 if (em.HasComponent<RoadAmbush>(g))
                 {
@@ -651,6 +669,8 @@ namespace Hearth.Village
                 if (dto.escaping) em.AddComponent<Escaping>(g);
                 MapSeen.Restore(em, g, dto.seen);
                 if (dto.tentLogs >= 0) em.AddComponentData(g, new TravelTent { Logs = dto.tentLogs, Pitched = dto.tentPitched, FireUntil = dto.tentFire });
+                if (dto.mendCart > 0) em.AddComponentData(g, new FieldMend { Cart = Carts.ById(em, dto.mendCart), Logs = dto.mendLogs, Iron = dto.mendIron, Work = dto.mendWork });
+                if (dto.fetchFrom > 0) em.AddComponentData(g, new LoadFetch { Broken = Carts.ById(em, dto.fetchFrom), Work = dto.fetchWork, Moved = dto.fetchMoved });
                 Entity cart = Carts.ById(em, dto.cart);
                 if (cart != Entity.Null)
                 {
@@ -658,6 +678,7 @@ namespace Hearth.Village
                     {
                         Cart = cart, Owner = TravelSystem.FindOwner(em, dto.ownerKind, dto.ownerName), Work = dto.cartWork,
                         Opening = dto.opening, HoldUntil = dto.holdUntil, PaceDirty = true, Driver = ColonyLog.Find(em, dto.driver),
+                        Strain = 1f, Patch = dto.patch,
                     });
                     em.AddBuffer<CartPace>(g);
                     Cart c = em.GetComponentData<Cart>(cart);
@@ -1110,8 +1131,13 @@ namespace Hearth.Village
         /// chega mais perto, a até tantos blocos de to (WalkPlanJob.NearWithin). Com natural, o terreno
         /// gerado, sem as obras de ninguém.
         /// </summary>
-        public RouteAnswer RouteLater(Entity asker, int3 from, int3 to, List<int3> route, bool ladders = false, bool cart = false, float nearWithin = 0f, bool natural = false)
+        public RouteAnswer RouteLater(Entity asker, int3 from, int3 to, List<int3> route, bool ladders = false, bool cart = false, float nearWithin = 0f, bool natural = false) =>
+            RouteLater(asker, from, to, route, out _, ladders, cart, nearWithin, natural);
+
+        /// <summary>O mesmo, dizendo quantas toras as escadas novas da rota pedem.</summary>
+        public RouteAnswer RouteLater(Entity asker, int3 from, int3 to, List<int3> route, out int logs, bool ladders = false, bool cart = false, float nearWithin = 0f, bool natural = false)
         {
+            logs = 0;
             route.Clear();
             if (!_queries.TryGetValue(asker, out Pending p))
             {
@@ -1124,6 +1150,7 @@ namespace Hearth.Village
             p.Handle.Complete();
             bool found = p.Result[WalkPlanJob.Found] != 0;
             if (found) for (int i = 0; i < p.Route.Length; i++) route.Add(p.Route[i]);
+            if (found) logs = p.Result[WalkPlanJob.Logs];
             p.Dispose();
             return found ? RouteAnswer.Found : RouteAnswer.None;
         }
@@ -1164,6 +1191,13 @@ namespace Hearth.Village
                 {
                     int logs = planLogs;
                     if (logs > 0) TakeWood(g, members, logs, out why);
+                }
+                if (found && cart && !t.Homeward && TooWorn(g, t, out why))
+                {
+                    // EXTRA-8: a viagem gasta mais do que resta à carroça.
+                    NotLeaving($"{Capital(CartCare.NameOf(em, em.GetComponentData<TravelCart>(g).Cart))} não partiu: {why}.", t.From, now);
+                    Dissolve(g, setOff: false);
+                    return why;
                 }
                 if (why != null)
                 {
@@ -1212,6 +1246,7 @@ namespace Hearth.Village
             if (home && (!found || planLogs > WoodCarried(g)))
             {
                 em.RemoveComponent<RouteFastReturn>(g);
+                KeepOldRoad(g, ref t, config); // M-016: sem rota até o outro lugar, a volta de sempre
                 return null;
             }
             if (found && _plan.Count > 0 && _plan[0].Equals(from))
@@ -1417,6 +1452,7 @@ namespace Hearth.Village
         {
             int last = route.Length - 1;
             if (EntityManager.HasComponent<TravelCart>(g)) return last; // a carroça vai até o fim da rota
+            if (t.Errand == TravelErrand.Mend && !t.Homeward) return last; // EXTRA-8: até a carroça, pela estrada
             if (t.Errand == TravelErrand.Ambush && !t.Homeward) return last; // H2-3: o bando de estrada fica de tocaia no ponto, na estrada
             Covering(t.To, config, _destination, encounters: false);
             if (_destination.Count == 0) return last;
@@ -1587,6 +1623,21 @@ namespace Hearth.Village
                 return;
             }
 
+            if (em.HasComponent<TravelCart>(g))
+            {
+                long began = System.Diagnostics.Stopwatch.GetTimestamp();
+                if (check) Restrain(g);
+                bool down = BrokenDown(g, ref t, dt, now, config);
+                WearMs += Elapsed(began);
+                if (down)
+                {
+                    // EXTRA-8: parada na estrada; quem está com ela come e dorme como sempre.
+                    if (check) Needs(g, ref t, now, night);
+                    em.SetComponentData(g, t);
+                    Place(g, t);
+                    return;
+                }
+            }
             if (t.Recalled)
             {
                 t.Recalled = false;
@@ -1600,6 +1651,12 @@ namespace Hearth.Village
                     ColonyLog.Post(em, "O acampamento orc não existe mais. O grupo volta para a vila.", MessageKind.Villager);
                     TurnBack(g, ref t, "a vila", config);
                 }
+                if (PostGone(g, t, out string gone))
+                {
+                    ColonyLog.Post(em, $"{gone} não existe mais. O grupo a caminho volta.", MessageKind.Villager, t.To);
+                    TurnBack(g, ref t, BackTo(t.From), config); // M-002
+                }
+                SeekRefuge(g, ref t); // M-016
                 Needs(g, ref t, now, night);
                 Edits(g, ref t, changed, now, config);
                 if (t.Blocked && now - t.Since >= (em.HasComponent<TravelCart>(g) ? CartRules.BlockedPatience : TravelRules.BlockedPatience))
@@ -1638,6 +1695,14 @@ namespace Hearth.Village
                 {
                     // H2-6: a expedição explora meio dia no destino, na estrada, e volta.
                     if (Journeys.Explore(em, g, now)) TurnHome(g, ref t, "a vila", config);
+                    em.SetComponentData(g, t);
+                    Place(g, t);
+                    return;
+                }
+                if (MendThere(g, ref t, dt, now, config))
+                {
+                    // EXTRA-8: o Engenheiro conserta a carroça ali e volta.
+                    if (!em.Exists(g)) return;
                     em.SetComponentData(g, t);
                     Place(g, t);
                     return;
@@ -1997,6 +2062,7 @@ namespace Hearth.Village
             // O ataque que não saiu acaba aqui: sem isto, um grupo desfeito contava como chegado ao acampamento.
             if (!setOff && em.GetComponentData<TravelGroup>(g).Errand == TravelErrand.Assault) CampAssaults.CallOff(em);
             if (em.HasComponent<TravelCart>(g)) CartStops(g, setOff);
+            DropRepair(g, setOff); // EXTRA-8
             if (setOff && em.GetBuffer<TravelStep>(g).Length > 0)
                 Frost.UnpackTent(em, g, em.GetBuffer<TravelStep>(g)[math.clamp((int)em.GetComponentData<TravelGroup>(g).Progress, 0, em.GetBuffer<TravelStep>(g).Length - 1)].Cell); // H4-3
             else if (em.HasComponent<TravelTent>(g))

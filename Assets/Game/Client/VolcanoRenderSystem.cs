@@ -23,7 +23,7 @@ namespace Hearth.Client
         protected override void OnCreate()
         {
             _creatures = GetEntityQuery(ComponentType.ReadOnly<VolcanoCreature>());
-            _people = GetEntityQuery(ComponentType.ReadOnly<VillagerBody>(), ComponentType.Exclude<Travelling>(), ComponentType.Exclude<Away>());
+            _people = GetEntityQuery(ComponentType.ReadOnly<VillagerBody>(), ComponentType.Exclude<Travelling>());
             RequireForUpdate<WorldTime>();
         }
 

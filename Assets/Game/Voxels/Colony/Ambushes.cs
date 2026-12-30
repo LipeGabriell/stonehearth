@@ -79,7 +79,7 @@ namespace Hearth.Village
         public RoadBandRole Role;
         /// <summary>Segundos pegando a pilha (ou o caído).</summary>
         public float Work;
-        /// <summary>Leva o boi da carroça (EXTRA-1): Suprimento ao chegar.</summary>
+        /// <summary>Leva o boi da carroça (EXTRA-1) ou um animal comprado (EXTRA-7, StolenAnimal): Suprimento ao chegar.</summary>
         [MarshalAs(UnmanagedType.U1)] public bool Ox;
     }
 

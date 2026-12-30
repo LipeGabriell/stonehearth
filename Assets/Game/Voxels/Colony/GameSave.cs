@@ -98,7 +98,6 @@ namespace Hearth.Village
             public bool helmet, vest; public double knockedUntil; public float knockedFinishing;
             /// <summary>H4-3: o casaco de pele; o Calor (-1: ainda sem conta), a última conta, o nível sentido e o do lugar.</summary>
             public bool coat; public bool suit, scales; public float warmth = -1f; public double warmthSince; public int warmthFelt, warmthLevel; public bool warmthColdGround, warmthNearFire;
-            public double awayUntil; public int awayX, awayZ; public V3 awayGate; public int towardX, towardZ;
             /// <summary>Deadline at the camp (also used by older saves). Captives in transit are
             /// linked to their carrier after the villagers and raiders have been restored.</summary>
             public double captiveKillAt; public int captiveCamp;
@@ -246,6 +245,8 @@ namespace Hearth.Village
             public bool raidComing; public double raidAt; public int raidStrength, raidCamp; public bool raidChief;
             public List<RaiderDto> raiders = new List<RaiderDto>();
             public List<V3> raidEdits = new List<V3>();
+            /// <summary>Quais deles ficam depois do ataque (M-067), pela posição na lista.</summary>
+            public List<int> raidEditsKept = new List<int>();
             /// <summary>What the trapper does with a catch (0 let go, 1 meat). EXTRA-3: os mascotes vão
             /// com a fauna (WildAnimal domado com Pet), sem lista própria.</summary>
             public int catchPolicy;
@@ -339,6 +340,8 @@ namespace Hearth.Village
             public Cities.CitiesSave cities = new Cities.CitiesSave();
             /// <summary>H3-2: chefe, guerra, aliança, queixa, rixa, enviados e emissários, bandos, ruínas.</summary>
             public DiplomacySave diplomacy = new DiplomacySave();
+            /// <summary>EXTRA-7: encomendas, estoque de animais das vilas, a carroça que foi buscar e os animais a caminho.</summary>
+            public AnimalRoad.Save animalTrade = new AnimalRoad.Save();
             /// <summary>H4-3: o fogo das tendas armadas.</summary>
             public FrostSave frost = new FrostSave();
             /// <summary>H4-3: o gelo das caixas de gelo; o maciço (urso, troll, elementais, populações).</summary>
@@ -354,6 +357,8 @@ namespace Hearth.Village
             public SwampSave swamp = new SwampSave();
             /// <summary>H3-3: governo, decreto, assembleia e promessa, contratos, tributo, feira e treino.</summary>
             public GovernmentSave government3 = new GovernmentSave();
+            /// <summary>EXTRA-11: notoriedade, fase e agenda de ameaças.</summary>
+            public ThreatSave threats = new ThreatSave();
             /// <summary>H3-5: o movimento do estoque de cada lugar, e os tempos e as linhas silenciadas da aba Travando.</summary>
             public StockFlowSave stockFlow = new StockFlowSave();
             /// <summary>Ofícios (lote 1): as peças notáveis (qualidade e autoria) com quem as guarda.</summary>
@@ -475,7 +480,9 @@ namespace Hearth.Village
             dto.mapPaint = em.World.GetExistingSystemManaged<MapPaintSystem>()?.Capture(); // EXTRA-4
             dto.looseSeen = MapSeen.Capture(em, colony);
             dto.diplomacy = DiplomacySave.Capture(em, All(em, typeof(Raider))); // H3-2
+            dto.animalTrade = AnimalRoad.Capture(em, All(em, typeof(Raider))); // EXTRA-7
             dto.government3 = GovernmentSave.Capture(em); // H3-3
+            dto.threats = ThreatSave.Capture(em);
             dto.stockFlow = StockFlowSave.Capture(em); // H3-5
             dto.pieces = PiecesSave.Capture(em); // Ofícios
             using (var stateQuery = em.CreateEntityQuery(typeof(VoxelWorldState)))
@@ -491,7 +498,10 @@ namespace Hearth.Village
                 dto.harvest.Add(new HarvestDto { kind = (int)h.Kind, voxel = new V3(h.Voxel) });
             if (em.HasBuffer<RaidEdit>(colony))
                 foreach (RaidEdit edit in em.GetBuffer<RaidEdit>(colony))
+                {
+                    if (edit.Kept) dto.raidEditsKept.Add(dto.raidEdits.Count);
                     dto.raidEdits.Add(new V3(edit.Voxel));
+                }
             dto.mayorId = Mayors.MayorId(em);
             dto.suspended = WorkRules.Rules(em).Suspended;
             dto.rank = TownRanks.Of(em).Rank;
@@ -659,7 +669,6 @@ namespace Hearth.Village
                     vd.knockedUntil = knocked.DiesAt;
                     vd.knockedFinishing = knocked.Finishing;
                 }
-                if (em.HasComponent<Away>(e)) { Away a = em.GetComponentData<Away>(e); vd.awayUntil = a.ReturnAt; vd.awayX = a.Region.x; vd.awayZ = a.Region.y; vd.awayGate = new V3(a.Gate); vd.towardX = a.Toward.x; vd.towardZ = a.Toward.y; }
                 if (em.HasBuffer<VillagerDeed>(e))
                     foreach (VillagerDeed d in em.GetBuffer<VillagerDeed>(e)) { vd.deeds.Add((int)d.Kind); vd.deeds.Add(d.Count); }
                 vd.titlesTold = em.HasComponent<VillagerTitles>(e) ? em.GetComponentData<VillagerTitles>(e).Announced : 0;
@@ -959,7 +968,8 @@ namespace Hearth.Village
             if (dto.raidEdits != null && dto.raidEdits.Count > 0)
             {
                 DynamicBuffer<RaidEdit> edits = em.AddBuffer<RaidEdit>(colony);
-                foreach (V3 voxel in dto.raidEdits) edits.Add(new RaidEdit { Voxel = voxel.I });
+                for (int i = 0; i < dto.raidEdits.Count; i++)
+                    edits.Add(new RaidEdit { Voxel = dto.raidEdits[i].I, Kept = dto.raidEditsKept != null && dto.raidEditsKept.Contains(i) });
             }
             if (dto.pens != null)
                 foreach (PenDto pd in dto.pens)
@@ -1235,7 +1245,6 @@ namespace Hearth.Village
                 if (v.knockedUntil > 0)
                     em.AddComponentData(e, new KnockedOut { DiesAt = v.knockedUntil, Finishing = v.knockedFinishing });
                 if (v.urgent && v.knockedUntil > 0) em.AddComponent<WorkFirst>(e);
-                if (v.awayUntil > 0) em.AddComponentData(e, new Away { ReturnAt = v.awayUntil, Region = new int2(v.awayX, v.awayZ), Gate = v.awayGate.I, Toward = new int2(v.towardX, v.towardZ) });
                 if (v.captiveInTransit || v.captiveKillAt > 0)
                     em.AddComponentData(e, new Captive { CampId = v.captiveCamp, AtCamp = !v.captiveInTransit, KillAt = v.captiveKillAt, Warned = v.captiveWarned });
                 if (v.assaulting) em.AddComponentData(e, new Assaulting { Freed = v.assaultFreed, LastHealth = v.assaultHealth });
@@ -1549,9 +1558,11 @@ namespace Hearth.Village
             PostRaids.Restore(em, dto.postRaids, raiders);
             H26Save.Restore(em, dto.h26); // H2-6: depois dos moradores, das peças e dos grupos de viagem
             DiplomacySave.Restore(em, dto.diplomacy, raiders); // H3-2: depois das vilas, dos moradores e dos grupos
+            ThreatSave.Restore(em, dto.threats);
             GovernmentSave.Restore(em, dto.government3); // H3-3: depois das vilas e dos moradores
             StockFlowSave.Restore(em, dto.stockFlow); // H3-5: depois dos assentamentos
             PiecesSave.Restore(em, dto.pieces); // Ofícios: depois dos assentamentos, carroças, postos, moradores e pedidos
+            AnimalRoad.Restore(em, dto.animalTrade, raiders); // EXTRA-7: depois das vilas, das carroças e das caravanas
             WorldEventSave.Restore(em, dto.worldEvents, raiders); // H4-7: depois dos grupos em viagem (o clã) e das vilas
         }
         static List<RaiderDto> RaidersOf(EntityManager em)

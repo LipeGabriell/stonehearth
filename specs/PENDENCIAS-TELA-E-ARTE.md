@@ -78,6 +78,9 @@ Mockups do que ainda vai entrar, publicados em 20/12 (esperando reação): Cidad
 | BASE-3 assentamentos | Nome do lugar junto da barra de estoque | A barra já lê o estoque do lugar que a câmera olha; o rótulo da vila mostra "Posto" |
 | BASE-3 assentamentos | Filtro por lugar na lista de moradores | Nada |
 | BASE-3 assentamentos | Avisos e diário dizendo o lugar | Nada |
+| EXTRA-8 carroça | A carroça quebrada (roda caída, inclinada, com e sem carga) | A de hoje tombada de lado, com a roda esquerda caída no chão |
+| EXTRA-8 carroça | A pose do conserto (ajoelhado, com martelo) | A pose de trabalho comum |
+| EXTRA-8 carroça | O ícone do estado da carroça e o do pino da quebrada (roda partida); o do eixo de bronze | A barra com o número; a roda partida em quadradinhos, na interface; só o texto |
 | EXTRA-4 mapa | Os oito ícones de tarefa do pino (carroça, expedição, frente de obra, ataque, ajuda, socorro, emissário, tributo) e o de mudança, 36 × 36; o pino da carroça parada e o da quebrada | Ícones do atlas que já existem: a carroça do item, bússola, martelo, espadas, espada, coração, bloco de notas, presente e casa; a carroça parada, a do item com a borda terracota |
 | H1-3 ataque | Na ficha do acampamento: Atacar com a escolha de quem vai (lista dos que lutam, com vida, arma e o motivo de quem não pode) e do objetivo; com o grupo fora, a lista do grupo com vida, o objetivo com barra de progresso, trocar objetivo e Recuar (o mockup A da ficha não traz essas partes) | Na faixa de Defesa: um botão "Atacar: objetivo" por objetivo (vão todos os lutadores em condição), a lista dos lutadores com o motivo de quem não pode; com o grupo fora, uma linha com a fase, o objetivo e o trabalho em %, os nomes com vida, "Trocar: objetivo" e Recuar |
 | H1-4 estandarte | Barra do medidor de tomada no alto da tela, com o estandarte como ícone, enquanto passa de 0 | Uma linha na faixa de Defesa ("Estandarte sendo tomado: N%"); avisos no diário (com pausa no começo, sem pausa em 50% e 80%) |
@@ -90,7 +93,7 @@ Mockups do que ainda vai entrar, publicados em 20/12 (esperando reação): Cidad
 | EXTRA-1 gado | Ficha do boi (uso e a quem está ligado) | Na ficha do animal: botões Cercado, Arado e Carroça e "No arado com [nome]" ou "Atrelado à carroça N"; nome do bicho por sexo e idade (Boi, Vaca, Bezerro...) |
 | EXTRA-1 lobo de guarda | Ficha do lobo de guarda (vida, fome, tratador, posto, amizade) | Na ficha do lobo: nome, tratador, filhote, dias sem carne e o alcance; sem amizade à vista |
 | EXTRA-1 caça | "Poupar fêmeas" na zona de caça e na ficha do caçador, com machos e fêmeas estimados | Botão "Poupar fêmeas: sim/não" e a linha "Na região: N machos, N fêmeas · só fêmeas por aqui" na faixa de zonas (região do centro da zona); nada na ficha do caçador |
-| EXTRA-1 compra | Comprar animal vivo do mascate, escolhendo o sexo | Não existe: o primeiro casal vem do vizinho (gado só com vila de pastores conhecida) |
+| EXTRA-7 compra | Corda no animal levado; gaiola de galinha (às costas e na carroça); ícone Animais no comércio | O animal anda ao lado sem corda; a galinha vai em pé às costas do mascate ou em cima da carroça; os ícones das zonas Pasto e Galinheiro |
 | EXTRA-1 e H3-5 | Linha do painel de gargalos "[Lobo] com fome" | Nada ("sem casal" e "pasto acaba" já estão na aba Travando) |
 | EXTRA-1 e H2-2 | Linha "boi" na ficha da carroça | Nada (não há ficha da carroça); na ficha do boi: "Atrelado à carroça N, com [condutor]" |
 | H2-2 carroça | Ficha da carroça (clicando nela): condutor (e fixar um), carga, destino, a rota no mapa por trechos de velocidade | Nada; o condutor fixo existe na API (`Cart.Driver`); o motivo de não partir fica em `Cart.Why` e no diário |

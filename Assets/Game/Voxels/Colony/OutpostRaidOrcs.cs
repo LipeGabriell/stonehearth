@@ -60,7 +60,7 @@ namespace Hearth.Village
                 em.RemoveComponent<PostBand>(colony); // de um bando que já acabou
             }
             if (!camp.Built || !camp.Started || now < camp.RetryAt || camp.Alert < CampRules.PostBandAlert || camp.Alert >= CampRules.GatherAlert
-                || camp.Warriors < CampRules.PostBandWarriors || !OrcCamps.MayGather(em, camp)) return false;
+                || camp.Warriors < CampRules.PostBandWarriors || !OrcCamps.MayGather(em, camp, big: false)) return false;
             Entity post = PostRaids.Target(em, camp);
             if (post == Entity.Null) return false;
             int size = camp.Warriors >= CampRules.PostBandBigWarriors ? CampRules.PostBandBigSize : CampRules.PostBandSize;
@@ -249,7 +249,7 @@ namespace Hearth.Village
             EntityManager em = EntityManager;
             VoxelReader world = VoxelReader.Create(em);
             using var q = em.CreateEntityQuery(ComponentType.ReadOnly<Villager>(), ComponentType.ReadOnly<VillagerBody>(),
-                ComponentType.Exclude<Travelling>(), ComponentType.Exclude<KnockedOut>(), ComponentType.Exclude<Captive>(), ComponentType.Exclude<Away>());
+                ComponentType.Exclude<Travelling>(), ComponentType.Exclude<KnockedOut>(), ComponentType.Exclude<Captive>());
             using var all = q.ToEntityArray(Allocator.Temp);
             foreach (Entity v in all)
             {

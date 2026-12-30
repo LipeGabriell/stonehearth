@@ -230,7 +230,7 @@ namespace Hearth.Voxels.Tests
             yield return Press("zona-pasto");
             yield return Press("pasto-" + AnimalKind.Sheep);
             Assert.AreEqual(AnimalKind.Sheep, Tools.PastureKind);
-            StringAssert.Contains("casal", TextOf("pasto-comeco"));
+            StringAssert.Contains("Começa vazio", TextOf("pasto-comeco"));
             StringAssert.Contains("32", TextOf("pasto-capacidade"), "16 × 16 a 8 por ovelha");
             yield return Press("pasto-" + AnimalKind.Cattle);
             Assert.AreEqual(AnimalKind.Cattle, Tools.PastureKind);

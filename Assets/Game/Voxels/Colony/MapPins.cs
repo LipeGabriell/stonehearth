@@ -23,11 +23,16 @@ namespace Hearth.Village
         public float Hours;
         /// <summary>A carroça parada fora: as pilhas que ficaram nela. O posto tomado: os dias que faltam. O acampamento orc: o número dele.</summary>
         public int Count;
+        /// <summary>EXTRA-7: a carroça que volta com animais: o primeiro deles, e quantos são.</summary>
+        public AnimalKind Herd;
+        public int Heads;
         /// <summary>A relação de uma vila vizinha (a cor do pino).</summary>
         public TownBand Band;
         /// <summary>Um grupo dos outros: a facção, e quando foi visto.</summary>
         public TravelFaction Faction;
         public double SeenAt;
+        /// <summary>EXTRA-8: a carroça está frágil; o condutor já a remendou.</summary>
+        public bool Fragile, Patched;
     }
 
     /// <summary>
@@ -146,6 +151,8 @@ namespace Hearth.Village
                 case TravelErrand.Expedition: return PinTask.Expedition;
                 case TravelErrand.Assault: return PinTask.Assault;
                 case TravelErrand.Help: return PinTask.Help;
+                case TravelErrand.Mend: return PinTask.Mend;
+                case TravelErrand.Salvage: return PinTask.Cart;
                 case TravelErrand.Rescue: return PinTask.Rescue;
                 case TravelErrand.Embassy: return PinTask.Embassy;
                 case TravelErrand.Home: return PinTask.Home;
@@ -172,6 +179,7 @@ namespace Hearth.Village
             stop = PinStop.None;
             if (t.State == TravelState.Planning || t.Replanning) return PinState.Planning;
             if (t.State == TravelState.Meeting) return PinState.Fighting;
+            if (BrokenCart(em, g)) { stop = PinStop.Broken; return PinState.Stopped; } // EXTRA-8
             if (t.Asleep) return PinState.Sleeping;
             if (t.Blocked) { stop = t.NoWood ? PinStop.NoWood : PinStop.Cut; return PinState.Stopped; }
             if (now < t.MealUntil) return PinState.Eating;
@@ -189,6 +197,13 @@ namespace Hearth.Village
             return PinState.Going;
         }
 
+        static bool BrokenCart(EntityManager em, Entity g)
+        {
+            if (!em.HasComponent<TravelCart>(g)) return false;
+            Entity cart = em.GetComponentData<TravelCart>(g).Cart;
+            return em.Exists(cart) && em.HasComponent<Cart>(cart) && em.GetComponentData<Cart>(cart).Broken;
+        }
+
         /// <summary>O marcador de um grupo da vila.</summary>
         public static MapPin GroupPin(EntityManager em, Entity g, double now)
         {
@@ -199,9 +214,16 @@ namespace Hearth.Village
                 Kind = PinKind.Group, Target = g, At = PlaceOf(em, g, t), Task = TaskOf(em, g, t), State = StateOf(em, g, t, now, out PinStop stop), Stop = stop,
                 People = em.GetBuffer<TravelMember>(g, true).Length, Faction = t.Faction, Hours = travel != null ? travel.SecondsLeft(g) / Hour : 0f,
             };
+            if (em.HasComponent<TravelCart>(g))
+            {
+                List<Entity> herd = AnimalRoad.WithCart(em, em.GetComponentData<TravelCart>(g).Cart);
+                pin.Heads = herd.Count;
+                if (herd.Count > 0) pin.Herd = em.GetComponentData<Animal>(herd[0]).Kind;
+            }
             // A carroça leva o nome de quem a conduz; os outros, o da tarefa (a tela o escreve).
             Entity named = em.HasComponent<TravelCart>(g) ? em.GetComponentData<TravelCart>(g).Driver : Entity.Null;
             if (named == Entity.Null && pin.People == 1) named = em.GetBuffer<TravelMember>(g, true)[0].Member;
+            if (em.HasComponent<TravelCart>(g) && em.Exists(em.GetComponentData<TravelCart>(g).Cart)) pin.Fragile = CartCare.Fragile(em.GetComponentData<Cart>(em.GetComponentData<TravelCart>(g).Cart));
             if (named != Entity.Null && em.Exists(named) && em.HasComponent<Villager>(named)) pin.Name = em.GetComponentData<Villager>(named).Name.ToString();
             return pin;
         }
@@ -265,7 +287,8 @@ namespace Hearth.Village
             return new MapPin
             {
                 Kind = PinKind.Cart, Target = cart, At = VillagerBody.Centre(c.Cell), Task = PinTask.Cart, State = PinState.Stopped,
-                Stop = c.Hold == CartHold.NoWay ? PinStop.NoWay : PinStop.NoDriver, Count = Ambushes.Piles(em, cart), Name = "Carroça",
+                Stop = c.Broken ? PinStop.Broken : CartCare.MustMend(c) ? PinStop.NeedsMending : c.Hold == CartHold.NoWay ? PinStop.NoWay : PinStop.NoDriver,
+                Count = c.Broken ? c.SeenPiles : Ambushes.Piles(em, cart), Name = "Carroça", SeenAt = c.BrokenSince, Fragile = CartCare.Fragile(c), Patched = c.Patched,
             };
         }
 
@@ -285,7 +308,7 @@ namespace Hearth.Village
         {
             PinTask.Cart => "carroça", PinTask.Expedition => "expedição", PinTask.Works => "frente de obra", PinTask.Assault => "ataque",
             PinTask.Help => "ajuda", PinTask.Rescue => "socorro", PinTask.Embassy => "emissário", PinTask.Tribute => "tributo", PinTask.Move => "mudança",
-            PinTask.Home => "de volta", PinTask.Raid => "bando orc", PinTask.Patrol => "patrulha orc", PinTask.Visitor => "visita", PinTask.Clan => "clã orc",
+            PinTask.Home => "de volta", PinTask.Raid => "bando orc", PinTask.Patrol => "patrulha orc", PinTask.Visitor => "visita", PinTask.Clan => "clã orc", PinTask.Mend => "conserto",
             _ => "grupo",
         };
 
@@ -297,7 +320,7 @@ namespace Hearth.Village
             PinState.Stopped => stop switch
             {
                 PinStop.Cut => "caminho cortado", PinStop.NoWood => "falta madeira", PinStop.Blizzard => "nevasca",
-                PinStop.NoDriver => "sem condutor", PinStop.NoWay => "sem caminho", _ => "parado",
+                PinStop.NoDriver => "sem condutor", PinStop.Broken => "quebrada", PinStop.NeedsMending => "precisa de conserto", PinStop.NoWay => "sem caminho", _ => "parado",
             },
             _ => "a caminho",
         };

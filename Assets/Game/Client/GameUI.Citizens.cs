@@ -380,7 +380,6 @@ namespace Hearth.Client
             if (em.HasComponent<Captive>(v))
                 return ($"Com os orcs, {Mathf.Max(0, Mathf.CeilToInt((float)((em.GetComponentData<Captive>(v).KillAt - now) / Hour)))} h", "Pague o resgate ou envie lutadores em Defesa.", true);
             if (em.HasComponent<Child>(v)) return ("Criança, " + Mathf.FloorToInt(em.GetComponentData<Child>(v).AgeDays) + " dias", null, false);
-            if (em.HasComponent<Away>(v)) return ("Em expedição", null, false);
             if (em.HasComponent<OnJourney>(v)) return (Capital(Travel.Status(em, v)), null, false);
             VillagerStatus status = em.GetComponentData<VillagerStatus>(v);
             string text = status.Text.ToString();

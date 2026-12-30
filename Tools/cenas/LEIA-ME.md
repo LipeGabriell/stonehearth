@@ -106,6 +106,7 @@ Há 85 comandos em 8 famílias. A ajuda completa sai de `ajuda`.
   - da floresta: guardiao (entra na lista da floresta), espirito (aparece onde a floresta o põe);
   - do pântano: lagarto, sapo, aranha, afogado.
 - `orcs atacar [n=6] [em=vila de=norte dist=45]`: um grupo misto (chefe, sequestrador e escalador conforme o tamanho).
+- `notoriedade [n=45]`
 - `orcs acampamento [em=aqui]`
 - `orcs patrulha`
 - `orcs estrada [em=] [alerta=60]`: sem `em=`, o trecho é o ponto da linha até uma vizinha que passa mais perto do acampamento.

@@ -100,7 +100,9 @@ namespace Hearth.Client
                 var row = Cozy.Row(6);
                 row.style.alignItems = Align.Center;
                 row.style.marginTop = 4;
-                row.Add(Cozy.Text($"Milícia · {Settlements.Name(em, place)}", 12f, Cozy.Creme, bold: true));
+                Label title = Cozy.Text($"Milícia · {Settlements.Name(em, place)}", 12f, Cozy.Creme, bold: true);
+                title.style.marginRight = 8;
+                row.Add(title);
                 row.Add(Cozy.Chip($"{t.Marked} marcados", Cozy.ChipKind.Plain));
                 if (t.Called)
                 {
@@ -184,6 +186,7 @@ namespace Hearth.Client
             panel.style.width = 612;
             panel.Add(strip);
             MilitiaRows(panel);
+            NotorietyRows(panel, em);
 
             // The danger.
             WorldTime time = em.GetComponentData<WorldTime>(colony);
@@ -221,7 +224,7 @@ namespace Hearth.Client
             else if (campKnown)
             {
                 title = "Patrulhas orcs na região";
-                detail = "Evite mandar moradores para perto do acampamento até ter guardas.";
+                detail = null;
             }
             else { title = "Sem ataque anunciado"; detail = null; }
             // The camp's numbers are on its own sheet now (Acampamento A): "Ver acampamento" opens it.
@@ -240,28 +243,33 @@ namespace Hearth.Client
             var actions = Cozy.Row(4);
             actions.style.flexWrap = Wrap.Wrap;
             actions.style.marginTop = 4;
-            if (warning)
+            int price = Defense.Toll(em);
+            if (warning && price > 0)
             {
                 Treasury treasury = em.GetComponentData<Treasury>(colony);
-                Button toll = Cozy.Button($"Adiar 2 dias · {Defense.TollCoins} moedas", () =>
+                bool pays = treasury.Coins >= price;
+                Button toll = Cozy.BotaoGuia($"Adiar 2 dias · {price} moedas", () =>
                 {
                     if (!Defense.PayToll(Em, out string why)) ToolController.Instance.Message = "Falha ao pagar pedágio. " + Capital(why) + ".";
                     OpenSubmenu("defesa");
-                }, Cozy.Terracotta, 11f);
-                toll.SetEnabled(treasury.Coins >= Defense.TollCoins);
-                toll.tooltip = $"Paga {Defense.TollCoins} moedas aos orcs para adiar o ataque. Tesouro: {treasury.Coins}.";
+                }, altura: 32f, ligado: pays, tamanho: 13f);
+                toll.style.marginRight = toll.style.marginBottom = 6;
+                toll.tooltip = pays ? $"Paga {price} moedas aos orcs para adiar o ataque. Tesouro: {treasury.Coins}."
+                    : $"Faltam {price - treasury.Coins} moedas. Tesouro: {treasury.Coins}.";
                 actions.Add(toll);
             }
             if (campKnown)
             {
-                actions.Add(Cozy.Button("Ver acampamento", () =>
+                Button see = Cozy.BotaoGuia("Ver acampamento", () =>
                 {
                     var terrain = VoxelWorldBootstrap.TerrainContextOf(Em);
                     int y = TerrainGenerator.SurfaceHeight(camp.Location.x, camp.Location.y, terrain);
                     CloseSubmenu();
                     Rig?.MoveTo(new Vector3(camp.Location.x + 0.5f, y + 1f, camp.Location.y + 0.5f));
                     OpenCamp(camp.CampId);
-                }, Cozy.CreamDark, 11f));
+                }, altura: 32f, tamanho: 13f);
+                see.style.marginRight = see.style.marginBottom = 6;
+                actions.Add(see);
             }
             // Mais de um acampamento conhecido: qual a faixa mostra (e qual se ataca).
             if (known.Count > 1 && !warning && !CampAssaults.Out(em))
@@ -280,7 +288,7 @@ namespace Hearth.Client
                     Entity who = captive;
                     string name = em.GetComponentData<Villager>(who).Name.ToString();
                     double left = (em.GetComponentData<Captive>(who).KillAt - time.Seconds) / hour;
-                    Button ransom = Cozy.Button($"Resgatar {name} · {Combat.RansomCoins} moedas · {math.max(0, left):0} h", () =>
+                    Button ransom = Cozy.Button($"Resgatar {name} · {Defense.Ransom(em, who)} moedas · {math.max(0, left):0} h", () =>
                     {
                         if (!Defense.PayRansom(Em, who, out string why)) ToolController.Instance.Message = "Não deu: " + why + ".";
                         OpenSubmenu("defesa");
@@ -326,6 +334,27 @@ namespace Hearth.Client
         /// goes) and who cannot go and why; with the group out, who is in it with their health, the
         /// objective and how far its work is, another objective, and Recuar.
         /// </summary>
+        /// <summary>A linha do caminho até o acampamento: procurando, quantos blocos e quantas toras de escada. Quando a
+        /// resposta muda, a faixa é refeita (os botões dependem dela).</summary>
+        void CampWayLine(VisualElement box, int campId, CampWay shown)
+        {
+            string text = shown.State switch
+            {
+                CampWayState.Asking => "Caminho: procurando",
+                CampWayState.NoWay => "Caminho: nenhum",
+                _ => $"Caminho: {shown.Blocks:0} blocos" + (shown.Logs == 0 ? "" : $" · escada: {shown.Logs} {(shown.Logs == 1 ? "tora" : "toras")}, {TravelPacks.Free(Em, Item.Log)} no estoque"),
+            };
+            Label line = Cozy.Txt(text, 11f, shown.State == CampWayState.NoWay ? Cozy.Telha : Cozy.Creme, wrap: true);
+            line.name = "camp-way";
+            line.style.marginLeft = 8;
+            line.schedule.Execute(() =>
+            {
+                CampWay now = CampAssaults.Way(Em, campId);
+                if (now.State != shown.State || now.Logs != shown.Logs) OpenSubmenu("defesa");
+            }).Every(400);
+            box.Add(line);
+        }
+
         /// <summary>O acampamento escolhido na faixa de Defesa (0: o de frente).</summary>
         int _attackCamp;
 
@@ -337,27 +366,38 @@ namespace Hearth.Client
             if (!CampAssaults.Has(em, out _, out CampAssault a))
             {
                 string blocked = CampAssaults.Blocked(em, campId);
+                // M-066: o caminho é procurado antes da ordem. Com um traçado pelo jogador, vale o dele (a ficha do caminho já diz).
+                bool drawn = WayDraft("ataque") != null;
+                CampWay way = drawn ? default : CampAssaults.Way(em, campId);
+                string far = drawn ? null : CampAssaults.WayBlock(em, way, CampAssaults.Ready(em));
+                blocked ??= far;
                 foreach (CampObjective o in Objectives(em, campId))
                 {
                     CampObjective chosen = o;
                     string why = blocked ?? CampAssaults.Unworkable(em, o, campId) ?? (o == CampObjective.Totem ? CampAssaults.TotemBlock(em, campId) : null);
-                    Button b = Cozy.Button($"Atacar: {CampAssaults.Name(o)}", () =>
+                    Button b = Cozy.BotaoGuia($"Atacar: {CampAssaults.Name(o)}", () =>
                     {
                         string no = null;
                         // EXTRA-2: pelo caminho traçado, se houver.
                         if (!WithWay("ataque", () => CampAssaults.Send(Em, CampAssaults.Ready(Em), chosen, out no, campId))) ToolController.Instance.Message = "Não deu: " + no + ".";
                         else _wayDrafts.Remove("ataque");
                         OpenSubmenu("defesa");
-                    }, Cozy.Sage, 11f);
+                    }, altura: 32f, ligado: blocked == null && CampAssaults.Unworkable(em, o, campId) == null, tamanho: 13f);
+                    b.style.marginRight = b.style.marginBottom = 6;
                     // The totem may be chosen with the chief there (the group fights it first); the rest only when it can be done.
-                    b.SetEnabled(blocked == null && CampAssaults.Unworkable(em, o, campId) == null);
                     if (why != null) b.tooltip = Capital(why) + ".";
                     row.Add(b);
                 }
                 box.Add(row);
                 // EXTRA-2: traçar o caminho do ataque.
                 if (OrcCamps.Of(em, campId, out _, out OrcCamp camp) && camp.Built)
-                    box.Add(WayButton("ataque", "acampamento orc", Defense.RallyPoint(em), CampAssaults.Approach(em, camp), false, () => OpenSubmenu("defesa")));
+                {
+                    var line = Cozy.Row(8);
+                    line.style.alignItems = Align.Center;
+                    line.Add(WayButton("ataque", "acampamento orc", Defense.RallyPoint(em), CampAssaults.Approach(em, camp), false, () => OpenSubmenu("defesa")));
+                    if (!drawn) CampWayLine(line, campId, way);
+                    box.Add(line);
+                }
                 var who = new List<string>();
                 foreach (var (v, why) in CampAssaults.Fighters(em))
                     who.Add($"{em.GetComponentData<Villager>(v).Name}{(why == null ? "" : $" ({why})")}");

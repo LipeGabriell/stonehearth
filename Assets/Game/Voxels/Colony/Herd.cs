@@ -20,75 +20,37 @@ namespace Hearth.Village
         public const int FemalesPerMale = 6;
 
         /// <summary>Days between young for each fed female (hens: only with the brood on).</summary>
-        public static int DaysPerYoung(AnimalKind kind) => kind switch
-        {
-            AnimalKind.Hen => 4,
-            AnimalKind.Sheep => 6,
-            AnimalKind.Cattle => 10,
-            _ => 6, // goat (H4-3)
-        };
+        public static int DaysPerYoung(AnimalKind kind) => AnimalSheets.Of(kind).DaysPerYoung;
 
         /// <summary>Days a young one takes to grow up.</summary>
-        public static int DaysToGrow(AnimalKind kind) => kind switch
-        {
-            AnimalKind.Hen => 3,
-            AnimalKind.Sheep => 5,
-            AnimalKind.Cattle => 8,
-            _ => 5,
-        };
+        public static int DaysToGrow(AnimalKind kind) => AnimalSheets.Of(kind).DaysToGrow;
 
         /// <summary>A young one counts as this much of an animal toward the pen's cap.</summary>
         public const float YoungLoad = 0.5f;
 
-        /// <summary>Cells of pen for each head: the cap (one hen in 4, one sheep in 8, one head of cattle in 12).
-        /// The goat's is not in the spec: taken as the sheep's (off until H4-3).</summary>
-        public static int CellsPerHead(AnimalKind kind) => kind switch
-        {
-            AnimalKind.Hen => 4,
-            AnimalKind.Cattle => 12,
-            _ => 8,
-        };
+        /// <summary>Cells of pen for each head: the cap (one hen in 4, one sheep in 8, one head of cattle in 12).</summary>
+        public static int CellsPerHead(AnimalKind kind) => AnimalSheets.Of(kind).CellsPerHead;
 
         /// <summary>As pelagens do gado (22/12): malhada, castanha e serra, nesta ordem. Cada fundador sorteia a sua, e
         /// o bezerro herda a do pai ou a da mãe, metade de chance para cada um. Os outros bichos têm só a 0.</summary>
-        public const int CattleCoats = 3;
+        public static int Coats(AnimalKind kind) => AnimalSheets.Of(kind).Coats;
 
         /// <summary>The shortest side of a pen of a kind (cattle need 4).</summary>
-        public static int SmallestSide(AnimalKind kind) => kind == AnimalKind.Cattle ? 4 : Pens.SmallestSide;
-
-        /// <summary>The goat waits for the frozen mountains (H4-3): its pen is not offered.</summary>
-        public const bool GoatEnabled = false;
+        public static int SmallestSide(AnimalKind kind) => AnimalSheets.Of(kind).SmallestSide;
 
         /// <summary>With the brood on and a cock in the coop, one egg in this many is kept to brood
         /// instead of going to the stock (half of them).</summary>
         public const int BroodShare = 2;
 
-        /// <summary>Prices of a live animal bought from a trader (the trader's live animals are a hook: see Herd.Buy).</summary>
-        public static int BuyPrice(AnimalKind kind) => kind switch
-        {
-            AnimalKind.Hen => 15,
-            AnimalKind.Sheep => 40,
-            AnimalKind.Cattle => 120,
-            _ => 40,
-        };
+        /// <summary>Prices of a live animal bought from a trader (EXTRA-7: AnimalTrade).</summary>
+        public static int BuyPrice(AnimalKind kind) => AnimalSheets.Of(kind).BuyPrice;
 
         /// <summary>Coins a trader pays for a surplus animal. Cattle are not in the spec: provisional,
         /// in the same proportion to the buying price as the sheep's.</summary>
-        public static int SellPrice(AnimalKind kind) => kind switch
-        {
-            AnimalKind.Hen => 6,
-            AnimalKind.Sheep => 18,
-            AnimalKind.Cattle => 54,
-            _ => 18,
-        };
+        public static int SellPrice(AnimalKind kind) => AnimalSheets.Of(kind).SellPrice;
 
         /// <summary>What slaughtering an animal gives (meat, hides).</summary>
-        public static int2 Slaughter(AnimalKind kind) => kind switch
-        {
-            AnimalKind.Hen => new int2(1, 0),
-            AnimalKind.Cattle => new int2(4, 2),
-            _ => new int2(3, 0),
-        };
+        public static int2 Slaughter(AnimalKind kind) => new int2(AnimalSheets.Of(kind).Meat, AnimalSheets.Of(kind).Hides);
 
         /// <summary>Herd animals a settlement keeps at most: past this the surplus goes even with
         /// room in the pens.</summary>
@@ -110,16 +72,10 @@ namespace Hearth.Village
         /// <summary>Grass cells an adult grazes bare in a day (none: it eats only grain). The spec
         /// gives one cell for sheep and goats, and a pasture that keeps one head of cattle in 12
         /// cells: read as two cells a day.</summary>
-        public static int GrazeCells(AnimalKind kind) => kind switch
-        {
-            AnimalKind.Sheep => 1,
-            AnimalKind.Cattle => 2,
-            AnimalKind.Goat => 1,
-            _ => 0,
-        };
+        public static int GrazeCells(AnimalKind kind) => AnimalSheets.Of(kind).GrazeCells;
 
         /// <summary>Grain an adult eats from the trough in a day when it finds no pasture.</summary>
-        public static int GrainPerDay(AnimalKind kind) => kind == AnimalKind.Cattle ? 2 : 1;
+        public static int GrainPerDay(AnimalKind kind) => AnimalSheets.Of(kind).Grain;
 
         /// <summary>A grazed cell grows back to grass in this many days.</summary>
         public const int RegrowDays = 5;
@@ -129,7 +85,7 @@ namespace Hearth.Village
 
         /// <summary>What a kind grazes on: grass, and the goat also cold grass (and bushes: H4-3).</summary>
         public static bool Grazes(AnimalKind kind, ushort ground) =>
-            ground == BlockIds.Grass || ground == BlockIds.GrassDark || (kind == AnimalKind.Goat && ground == BlockIds.ColdGrass);
+            ground == BlockIds.Grass || ground == BlockIds.GrassDark || (ground == BlockIds.ColdGrass && AnimalSheets.Of(kind).ColdGrass);
 
         // ------------------------------------------------------------ C · cattle
 
@@ -157,8 +113,7 @@ namespace Hearth.Village
         /// many days without, the cart goes at half its pace.</summary>
         public const int OxRoadGrain = 2, OxUnfedRoadDays = 2;
         public const float OxUnfedPace = 0.5f;
-        /// <summary>An ox taken by orcs in an ambush (H2-3): Supply it is worth, days to rescue it alive.</summary>
-        public const float OxStolenSupply = 30f;
+        /// <summary>An ox taken by orcs in an ambush (H2-3): days to rescue it alive (its Supply: the sheet's).</summary>
         public const int OxRescueDays = 2;
     }
 
@@ -354,7 +309,7 @@ namespace Hearth.Village
             {
                 Animal a = em.GetComponentData<Animal>(e);
                 if (!a.IsOx || a.Use != OxUse.Plough || a.Yoke != Entity.Null || !em.Exists(a.Pen)) continue;
-                if (settlement != Entity.Null && Settlements.Of(em, a.Position) != settlement) continue;
+                if (settlement != Entity.Null && Settlements.Of(em, em.GetComponentData<Pen>(a.Pen).Centre) != settlement) continue; // do cercado (BASE-3)
                 return e;
             }
             return Entity.Null;

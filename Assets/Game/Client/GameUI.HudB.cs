@@ -314,11 +314,13 @@ namespace Hearth.Client
             layers.style.marginTop = 6;
             layers.style.marginBottom = 0;
             layers.Add(Cozy.Icon("icons/layers", Cozy.Mel, 18f));
-            Button down = Cozy.Button("▼", () => Rig?.StepLayer(-1), null, 12f);
+            Button down = Cozy.Button("", () => Rig?.StepLayer(-1), null, 12f);
+            SetaDesenhada(down, false);
             _layerLabel = Cozy.Txt("Superfície", 13f, Cozy.Creme);
             _layerLabel.style.width = 112;
             _layerLabel.style.unityTextAlign = TextAnchor.MiddleCenter;
-            Button up = Cozy.Button("▲", () => Rig?.StepLayer(+1), null, 12f);
+            Button up = Cozy.Button("", () => Rig?.StepLayer(+1), null, 12f);
+            SetaDesenhada(up, true);
             Button surface = Cozy.Button("Voltar", () => Rig?.ToSurface(), Cozy.CreamDark, 11f);
             down.tooltip = "Descer uma camada e ver o subterrâneo ([, Page Down ou Ctrl + roda)";
             up.tooltip = "Subir uma camada (], Page Up ou Ctrl + roda)";
@@ -343,6 +345,16 @@ namespace Hearth.Client
             _pins = ItemPins.Parse(PlayerPrefs.GetString(PinsKey, ""));
             RebuildTracker();
             _hud.Add(topRight);
+        }
+
+        /// <summary>A seta do botão, desenhada: a de texto não existe na fonte do jogo e, sem a fonte de reserva do sistema, saía um quadrado vazio.</summary>
+        static void SetaDesenhada(Button b, bool cima)
+        {
+            b.style.alignItems = Align.Center;
+            b.style.justifyContent = Justify.Center;
+            b.style.minWidth = 34;
+            b.style.minHeight = 28;
+            b.Add(Cozy.Simbolo(cima ? Cozy.Sinal.Cima : Cozy.Sinal.Baixo, Cozy.Creme, 14f));
         }
 
         /// <summary>As duas barras da pausa, desenhadas: o símbolo de texto não existe nas fontes do jogo, e quando a

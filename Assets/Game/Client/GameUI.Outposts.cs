@@ -204,7 +204,7 @@ namespace Hearth.Client
             }
             int stacks = 0;
             foreach (OutpostCargo c in em.GetBuffer<OutpostCargo>(e, true)) stacks += Outposts.Stacks(c.Count);
-            string state = Outposts.CartStatus(p);
+            string state = Outposts.CartStatus(em, p);
             return stacks > 0 ? $"{state} · {stacks} {(stacks == 1 ? "pilha" : "pilhas")}" : state;
         }
 
@@ -450,6 +450,15 @@ namespace Hearth.Client
                 Button look = Cozy.Btn("", () => ShowOutpostLocation(at), Cozy.BtnKind.Secondary, "icons/olho", small: true);
                 look.tooltip = "Ver a carroça";
                 state.Add(look);
+                Entity dela = p.Cart;
+                if (dela != Entity.Null && em.Exists(dela) && em.HasComponent<Cart>(dela))
+                {
+                    // EXTRA-8: o estado, e a ficha com o conserto e as ordens.
+                    Button ficha = Cozy.Btn($"Estado {CartCare.Shown(em.GetComponentData<Cart>(dela))}", () => { CloseWindow(); AbrirCarroca(dela); }, Cozy.BtnKind.Secondary, small: true);
+                    ficha.name = "posto-carroca";
+                    ficha.style.marginLeft = 6;
+                    state.Add(ficha);
+                }
                 column.Add(state);
                 // EXTRA-2: o caminho guardado da linha (vale para toda viagem dela até apagar).
                 column.Add(WayButton("linha:" + Outposts.Name(em, post), Outposts.Name(em, post), Carts.ParkingSpot(em), p.Site, true, () => OpenWindow("postos"), line: post));
@@ -686,6 +695,33 @@ namespace Hearth.Client
             return items;
         }
 
+        /// <summary>EXTRA-8: o que a ida e a volta gastam da carroça que iria, contado uma vez por lugar em segundo plano.</summary>
+        int3 _foundWearAt;
+        Entity _foundWearCart;
+        float _foundWear = -1f;
+        bool _foundWearDone;
+        readonly List<int3> _foundRoute = new List<int3>();
+
+        /// <summary>A carroça que faria a viagem e o desgaste dela com esta carga (−1: ainda contando, ou sem rota).</summary>
+        Entity FoundCart(int stacks, out float wear)
+        {
+            wear = -1f;
+            EntityManager em = Em;
+            Entity cart = Carts.Free(em, Outposts.Gate(em, _foundSite.Value));
+            TravelSystem travel = TravelSys();
+            if (cart == Entity.Null || travel == null) return cart;
+            if (!_foundWearAt.Equals(_foundSite.Value) || _foundWearCart != cart) { _foundWearAt = _foundSite.Value; _foundWearCart = cart; _foundWearDone = false; _foundWear = -1f; }
+            if (!_foundWearDone)
+            {
+                RouteAnswer answer = travel.RouteLater(cart, em.GetComponentData<Cart>(cart).Cell, _foundSite.Value, _foundRoute, cart: true);
+                if (answer == RouteAnswer.Waiting) return cart;
+                _foundWearDone = true;
+                _foundWear = answer == RouteAnswer.Found ? travel.EmptyWear(_foundRoute) : -1f;
+            }
+            if (_foundWear >= 0f) wear = _foundWear * (CartCare.Strain(em, cart, stacks) + CartCare.Strain(em, cart, 0));
+            return cart;
+        }
+
         void FoundWindow()
         {
             EntityManager em = Em;
@@ -799,6 +835,17 @@ namespace Hearth.Client
 
             // Why not, and the departure.
             string why = FoundWhy(load, stacks);
+            Entity vai = FoundCart(stacks, out float gasto);
+            if (vai != Entity.Null)
+            {
+                Cart dela = em.GetComponentData<Cart>(vai);
+                int chega = Mathf.RoundToInt(CartCare.State(dela) - gasto);
+                if (why == null && gasto >= 0f && chega <= 0 && !dela.Anyway) why = "a carroça precisa de conserto";
+                Button estado = Cozy.Btn(gasto < 0f ? $"Carroça · estado {CartCare.Shown(dela)}" : $"Carroça · gasta {Mathf.CeilToInt(gasto)}" + (chega > 0 ? $" · chega com {chega}" : $" · tem {CartCare.Shown(dela)}"),
+                    () => { CloseWindow(); AbrirCarroca(vai); }, Cozy.BtnKind.Ghost, small: true);
+                estado.name = "fundar-carroca";
+                Foot(estado);
+            }
             if (why != null) Foot(Cozy.Chip(why, Cozy.ChipKind.Alarm));
             Foot(Cozy.Grow());
             Button go = Cozy.Btn("Partir", () =>

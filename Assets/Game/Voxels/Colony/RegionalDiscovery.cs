@@ -217,7 +217,7 @@ namespace Hearth.Village
         static bool ReadyToScout(EntityManager em, Entity cartographer, out string why)
         {
             why = null;
-            if (cartographer == Entity.Null || !em.Exists(cartographer) || em.HasComponent<Away>(cartographer) || em.HasComponent<OnJourney>(cartographer)
+            if (cartographer == Entity.Null || !em.Exists(cartographer) || em.HasComponent<OnJourney>(cartographer)
                 || em.HasComponent<KnockedOut>(cartographer) || em.HasComponent<Captive>(cartographer))
             { why = "Designe um cartógrafo disponível."; return false; }
             Villager person = em.GetComponentData<Villager>(cartographer);

@@ -723,6 +723,79 @@ namespace Hearth.Voxels.Tests
             yield return Capture("clas-defesa-ataque.png");
         }
 
+        /// <summary>EXTRA-11, lotes 4 e 5: um acampamento estabelecido, com a paliçada, a ficha dele com o tamanho, e a
+        /// notoriedade na faixa de Defesa.</summary>
+        [UnityTest, Timeout(900000)]
+        public IEnumerator ASettledCampAndTheNotorietyBar()
+        {
+            GameBootstrap.AutoStartSeed = 12345;
+            SceneManager.LoadScene("Game");
+            for (int i = 0; i < 4000 && !GameBootstrap.Playing; i++) yield return null;
+            Assert.IsTrue(GameBootstrap.Playing, "the game started");
+            EntityManager em = World.DefaultGameObjectInjectionWorld.EntityManager;
+            int3 banner = UnityEngine.Object.FindAnyObjectByType<GameBootstrap>().Banner;
+            _scene = new RenderTexture(1600, 900, 24, RenderTextureFormat.ARGB32);
+            _ui = new RenderTexture(1600, 900, 0, RenderTextureFormat.ARGB32);
+            Camera.main.targetTexture = _scene;
+            GameUI.Instance.RenderTo(_ui);
+            DevControls.SetHour(10f);
+            Entity colony = Colony.Ensure(em);
+            OrcCamps.Clear(em);
+            using (var q = em.CreateEntityQuery(typeof(CampStructure))) em.DestroyEntity(q);
+            using (var q = em.CreateEntityQuery(typeof(Raider))) em.DestroyEntity(q);
+            double now = em.GetComponentData<WorldTime>(colony).Seconds;
+            Fame.Set(em, new Notoriety
+            {
+                Phase = 4, PhaseAt = now, Day = em.GetComponentData<WorldTime>(colony).Day, Forced = true, Parts = NotorietyParts.Of(35, 3300f, 2, 0, 6, 6, 1, 8f),
+            });
+            OrcCamp camp = OrcCamps.Founded(FlatNear(em, banner.xz, 46, CampTiers.Radius(CampTier.Settled)), now);
+            camp.Alert = 0f;
+            camp.Tier = CampTier.Settled;
+            camp.Warriors = 12;
+            camp.Supply = 110f;
+            OrcCamps.Put(em, camp);
+            for (int i = 0; i < 6000 && OrcCamps.FrontCamp(em).Fence != CampTier.Settled; i++) yield return null;
+            Assert.AreEqual(CampTier.Settled, OrcCamps.FrontCamp(em).Fence, "a paliçada está de pé");
+            using (var orcs = em.CreateEntityQuery(typeof(AtCamp)))
+                for (int i = 0; i < 3000 && orcs.CalculateEntityCount() < 8; i++) yield return null;
+            camp = OrcCamps.FrontCamp(em);
+            camp.SeenAt = now;
+            camp.SeenWarriors = camp.Warriors;
+            OrcCamps.SetFront(em, camp);
+            CameraRig rig = Camera.main.GetComponent<CameraRig>();
+            rig.JumpTo(new Vector3(camp.Center.x, camp.Center.y, camp.Center.z));
+            rig.SetView(35f, 50f, 34f);
+            for (int i = 0; i < 20; i++) yield return null;
+            yield return Capture("clas-estabelecido.png");
+            GameUI.Instance.OpenCamp();
+            for (int i = 0; i < 10; i++) yield return null;
+            yield return Capture("clas-estabelecido-ficha.png");
+            GameUI.Instance.SendMessage("CloseWindow");
+            GameUI.Instance.SendMessage("OpenSubmenu", "defesa");
+            for (int i = 0; i < 30; i++) yield return null;
+            Assert.IsNotNull(GameUI.Instance.GetComponent<UIDocument>().rootVisualElement.Q("notoriety"), "a barra da notoriedade");
+            yield return Capture("clas-notoriedade.png");
+        }
+
+        /// <summary>O lugar mais plano a esta distância do estandarte, para o acampamento aparecer inteiro.</summary>
+        static int2 FlatNear(EntityManager em, int2 from, int distance, int radius)
+        {
+            var ctx = VoxelWorldBootstrap.TerrainContextOf(em);
+            int2 best = from + new int2(-distance, 0);
+            int least = int.MaxValue;
+            for (int k = 0; k < 24; k++)
+            {
+                math.sincos(k * math.PI2 / 24f, out float s, out float c);
+                int2 at = from + (int2)math.round(new float2(c, s) * distance);
+                int middle = TerrainGenerator.SurfaceHeight(at.x, at.y, ctx), off = 0;
+                for (int z = -radius; z <= radius; z += 2)
+                for (int x = -radius; x <= radius; x += 2)
+                    off += math.abs(TerrainGenerator.SurfaceHeight(at.x + x, at.y + z, ctx) - middle);
+                if (off < least) { least = off; best = at; }
+            }
+            return best;
+        }
+
         static bool Stands(EntityManager em, int camp) =>
             OrcCamps.Of(em, camp, out _, out OrcCamp c) && c.Built && OrcCamps.Structure(em, CampStructureKind.Totem, out _, camp);
 

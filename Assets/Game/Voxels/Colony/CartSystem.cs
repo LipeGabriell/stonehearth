@@ -44,8 +44,9 @@ namespace Hearth.Village
             _next = now + 1.0;
             Edited();
             Made();
-            Deliveries();
+            Deliveries(now);
             Oxen(now);
+            Stranded(now);
             Fetch(now);
             if (now >= _nextCrew || now < _nextCrew - CartRules.CrewRetry * 2)
             {
@@ -70,7 +71,7 @@ namespace Hearth.Village
         }
 
         /// <summary>A entrega na estrada: onde a carroça está (o desenho e a lista da vila vizinha).</summary>
-        void Deliveries()
+        void Deliveries(double now)
         {
             EntityManager em = EntityManager;
             using var q = em.CreateEntityQuery(typeof(Town));
@@ -86,6 +87,16 @@ namespace Hearth.Village
                 if (cart == Entity.Null) { Trade.CartBack(em, e); continue; }
                 Cart data = em.GetComponentData<Cart>(cart);
                 t.CartCell = data.Cell;
+                if (data.Broken && (data.Group == Entity.Null || !em.Exists(data.Group)))
+                {
+                    // EXTRA-8: largada na estrada: espera uma ordem; depois de uns dias, a vila vizinha não espera mais.
+                    t.RoadBlocked = true;
+                    em.SetComponentData(e, t);
+                    if (now - data.BrokenSince < CartWear.AbandonDays * WorldTime.DayLength) continue;
+                    Trade.CartBack(em, e);
+                    Carts.Release(em, cart);
+                    continue;
+                }
                 if (data.Group == Entity.Null || !em.Exists(data.Group))
                 {
                     // Parada no caminho (o condutor caiu): segue para a vila vizinha com quem vier buscá-la.
@@ -117,6 +128,64 @@ namespace Hearth.Village
                 if (grass || Carts.Take(em, cart, Item.Grain, HerdRules.OxRoadGrain) == HerdRules.OxRoadGrain) c.OxHungry = 0f;
                 else c.OxHungry += 1f;
                 em.SetComponentData(cart, c);
+            }
+        }
+
+        /// <summary>
+        /// EXTRA-8: as quebradas na estrada: o que há nelas só se sabe quando alguém da vila está perto; e um
+        /// grupo orc que volta ao acampamento e passa por uma sem ninguém leva 1 pilha por orc.
+        /// </summary>
+        void Stranded(double now)
+        {
+            EntityManager em = EntityManager;
+            foreach (Entity cart in Carts.All(em))
+            {
+                Cart c = em.GetComponentData<Cart>(cart);
+                if (!c.Broken) continue;
+                bool alone = c.Group == Entity.Null || !em.Exists(c.Group);
+                float3 at = VillagerBody.Centre(c.Cell);
+                if (alone) Pillage(cart, at);
+                if (alone && !Watched(at)) continue;
+                int piles = Ambushes.Piles(em, cart);
+                if (piles == c.SeenPiles) continue;
+                c = em.GetComponentData<Cart>(cart);
+                c.SeenPiles = piles;
+                em.SetComponentData(cart, c);
+            }
+        }
+
+        /// <summary>Alguém da vila, no chão ou na estrada, a até SightReach dali.</summary>
+        bool Watched(float3 at)
+        {
+            EntityManager em = EntityManager;
+            using var q = em.CreateEntityQuery(ComponentType.ReadOnly<Villager>(), ComponentType.ReadOnly<VillagerBody>());
+            using var all = q.ToEntityArray(Allocator.Temp);
+            foreach (Entity v in all)
+                if (!em.GetComponentData<Villager>(v).IsTrader && !em.HasComponent<Captive>(v) && math.distance(Travel.PositionOf(em, v), at) <= MapRules.SightReach) return true;
+            return false;
+        }
+
+        void Pillage(Entity cart, float3 at)
+        {
+            EntityManager em = EntityManager;
+            using var q = em.CreateEntityQuery(ComponentType.ReadOnly<TravelGroup>(), ComponentType.ReadOnly<TravelMember>(), ComponentType.ReadOnly<TravelStep>());
+            using var groups = q.ToEntityArray(Allocator.Temp);
+            foreach (Entity g in groups)
+            {
+                TravelGroup t = em.GetComponentData<TravelGroup>(g);
+                if (t.Faction != TravelFaction.Orcs || t.State == TravelState.Planning || !(t.Homeward || t.Errand == TravelErrand.Return)) continue;
+                if (math.distance(MapPins.PlaceOf(em, g, t), at) > CartWear.LootReach) continue;
+                var orcs = new List<Entity>();
+                foreach (TravelMember m in em.GetBuffer<TravelMember>(g, true)) if (em.Exists(m.Member) && em.HasComponent<Raider>(m.Member)) orcs.Add(m.Member);
+                foreach (Entity o in orcs)
+                {
+                    Raider r = em.GetComponentData<Raider>(o);
+                    if (r.LootCount > 0 || r.Carrying != Entity.Null) continue; // uma vez cada um
+                    if (!Ambushes.TakePile(em, cart, out Item item, out int count)) return;
+                    r.Loot = item;
+                    r.LootCount = count;
+                    em.SetComponentData(o, r);
+                }
             }
         }
 

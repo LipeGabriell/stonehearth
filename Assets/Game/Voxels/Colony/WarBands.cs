@@ -87,6 +87,7 @@ namespace Hearth.Village
         /// <summary>O bando sai quando a rota da vila dele ao estandarte fica pronta: soldados (invasores com a marca da vila), em viagem.</summary>
         static void Depart(EntityManager em, Entity town, TravelSystem travel, RaidSystem raids, double now, List<int3> scratch)
         {
+            if (!Threats.BigFree(em, now)) return; // sem vaga, o bando espera pronto (EXTRA-11, 7.1)
             Town t = em.GetComponentData<Town>(town);
             int3 banner = Banners.HomeCell(em);
             RouteAnswer answer = travel.RouteLater(town, Trade.TownGate(em, t), banner, scratch, nearWithin: CampRules.AnyDistance); // F-001: sem escalar

@@ -85,7 +85,7 @@ namespace Hearth.Village
             foreach (Entity v in all)
             {
                 Villager who = em.GetComponentData<Villager>(v);
-                if (who.IsTrader || em.HasComponent<Away>(v) || em.HasComponent<Travelling>(v) || em.HasComponent<Captive>(v)) continue;
+                if (who.IsTrader || em.HasComponent<Travelling>(v) || em.HasComponent<Captive>(v)) continue;
                 VillagerBody body = em.GetComponentData<VillagerBody>(v);
                 VillagerTask task = em.GetComponentData<VillagerTask>(v);
                 _people.Add((v, body.Position, map.Forest.Contains(body.Position.xz), who.Profession, task.Kind, task.Target,

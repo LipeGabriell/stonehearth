@@ -239,7 +239,7 @@ namespace Hearth.Village
             using (var all = q.ToEntityArray(Allocator.Temp))
                 foreach (Entity o in all)
                 {
-                    if (o == v || em.HasComponent<KnockedOut>(o) || em.HasComponent<Captive>(o) || em.HasComponent<Away>(o)) continue;
+                    if (o == v || em.HasComponent<KnockedOut>(o) || em.HasComponent<Captive>(o)) continue;
                     float d2 = math.distancesq(at, em.GetComponentData<VillagerBody>(o).Position);
                     Villager other = em.GetComponentData<Villager>(o);
                     if (!veteranNear && d2 <= MarkRules.VeteranReach * MarkRules.VeteranReach && Marks.Has(other, VillagerMark.Veteran)) veteranNear = true;

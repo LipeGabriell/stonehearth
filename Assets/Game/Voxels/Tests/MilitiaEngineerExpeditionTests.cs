@@ -661,8 +661,15 @@ namespace Hearth.Voxels.Tests
             Assert.IsTrue(Journeys.Send(w.Em, c, new int2(0, -1), w.FarFeet, out string why), why);
             Assert.IsFalse(Journeys.Send(w.Em, c, new int2(0, -1), w.FarFeet, out _), "um grupo por cartógrafo");
             bool travelled = false, counted = false;
+            // T-021 (BASE-4, aceite 11): as regiões por onde a rota passou.
+            var passed = new HashSet<int2>();
             RunExpedition(w, members, () =>
             {
+                if (Travel.InGroup(w.Em, c, out Entity g, out TravelGroup road) && !road.Homeward && w.Em.HasComponent<Travelling>(c))
+                {
+                    DynamicBuffer<TravelStep> steps = w.Em.GetBuffer<TravelStep>(g, true);
+                    if (steps.Length > 0) passed.Add(Regions.Of(steps[math.clamp((int)road.Progress, 0, steps.Length - 1)].Cell.xz));
+                }
                 travelled |= w.Em.HasComponent<Travelling>(c);
                 counted |= w.Em.HasComponent<Travelling>(c) && Militia.Answers(w.Em, c, Colony.Ensure(w.Em));
                 return false;
@@ -673,6 +680,44 @@ namespace Hearth.Voxels.Tests
             Assert.IsFalse(w.Em.HasComponent<OnJourney>(c), "em casa");
             Assert.AreEqual(1, Piles(w, members, out _), "com a pilha na mão");
             Assert.IsTrue(Journeys.Known(w.Em, Colony.Ensure(w.Em), Regions.Of(w.FarFeet.xz)), "o destino ficou no mapa");
+            Assert.Greater(passed.Count, 1, "passou por mais de uma região");
+            foreach (int2 r in passed) Assert.IsTrue(Journeys.Known(w.Em, Colony.Ensure(w.Em), r), $"a região {r} do caminho ficou no mapa");
+        }
+
+        /// <summary>M-016: a vila perde o estandarte com a expedição fora: ela volta para o posto de pé mais perto, traz o que achou e passa a morar lá.</summary>
+        [Test]
+        public void TheBannerTakenWhileTheyAreOut_TheExpeditionGoesToTheNearestStandingPost()
+        {
+            JourneyRules.ForceDanger = false;
+            try
+            {
+                using var w = new TravelWorld("Expedição · sem estandarte");
+                w.World.CreateSystemManaged<OutpostSystem>();
+                w.Village();
+                Entity post = Outposts.FoundForTests(w.Em, w.FarFeet, null);
+                Assert.AreNotEqual(Entity.Null, post);
+                w.Tick(160);
+                Entity c = Cartographer(w);
+                var members = new List<Entity> { c };
+                Assert.IsTrue(Journeys.Send(w.Em, c, new int2(0, -1), w.Along(180f), out string why), why);
+                bool turned = false;
+                RunExpedition(w, members, () =>
+                {
+                    if (!turned && Travel.InGroup(w.Em, c, out _, out TravelGroup t) && t.Homeward)
+                    {
+                        turned = true;
+                        Banners.Set(w.Em, new BannerState { Place = BannerPlace.Town, Cell = w.Banner, Town = w.Em.CreateEntity(typeof(Town)) }); // sem vila que o guarde, ele voltaria sozinho
+                    }
+                    return false;
+                });
+                Assert.IsTrue(turned, "já voltava quando o estandarte caiu");
+                Entity place = w.Em.GetComponentData<Outpost>(post).Place;
+                Assert.AreEqual(place, Settlements.Of(w.Em, w.Em.GetComponentData<VillagerBody>(c).Position), "chegou ao posto");
+                Assert.AreEqual(place, Settlements.HomeOf(w.Em, c), "e passa a morar nele");
+                Assert.AreEqual(Entity.Null, Party(w.Em));
+                Assert.AreEqual(1, Piles(w, members, out _), "com o que achou");
+            }
+            finally { JourneyRules.ForceDanger = null; }
         }
 
         /// <summary>Aceite 2: sem comida para o grupo, não parte, e diz quanto falta.</summary>

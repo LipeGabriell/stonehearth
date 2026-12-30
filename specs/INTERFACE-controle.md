@@ -76,6 +76,7 @@ Família = família do guia; Prancha = referência (ou "sem prancha: padrão X")
 | GameUI.Mapa.cs | kind "cidade" aba Mapa (EXTRA-4): grade de regiões e pintura aproximada, camadas, pinos com nome, cartão do pino ao lado, expedição (+ sem cartógrafo) | Vizinhos | vizinhos-mapa, Mapa-Grupos-A | portada | mapa-grande-*.png |
 | GameUI.Minimapa.cs | Minimapa (EXTRA-4): cabeçalho com o lugar, recolher, duas escalas, trapézio da câmera, pinos | HUD | sem prancha: moldura do HUD e pinos de Mapa-Grupos-A | portada | mapa-mini-*.png |
 | GameUI.Grupo.cs | Ficha do grupo em viagem e da carroça parada (EXTRA-4): estado, caminho, gente, carga, lados da luta, Seguir, Chamar de volta com as escolhas | Comércio e logística | Atacar-Fora-A, Carroca-A, defesa-grupo | portada | mapa-ficha-*.png, mapa-volta-*.png |
+| GameUI.Carroca.cs | Ficha da carroça (EXTRA-8): estado, conta da viagem, limite do conserto, consertar agora, eixo de bronze, mandar assim mesmo; quebrada, as três ordens com o custo | Comércio e logística | Carroca-A, Atacar-Fora-A | portada | carroca-*.png |
 | GameUI.Hud.cs | PolicyRow (regras de comer/dormir) na parte Tesouro e regras | Cidade | sem prancha: filtros | portada | cidade-tesouro-1600.png |
 | GameUI.Hud.cs | ToggleSubmenu: botões antigos (AddSubButton/AddGroup), inalcançável | — | — | pendente (código morto: apagar num lote) | — |
 | GameUI.Town.cs | aba Geral: o lugar escolhido, a faixa da vila e as partes Resumo, Rumo, Tesouro e regras, Governo e Postos | Cidade | cidade-geral | portada | cidade-geral-*.png, cidade-geral-escolha-1600.png, cidade-tesouro-1600.png, cidade-postos-*.png |
@@ -127,7 +128,7 @@ Família = família do guia; Prancha = referência (ou "sem prancha: padrão X")
 | GameUI.Banner.cs | Onde fica a vila (escolha do estandarte e etiqueta do local) | Início | vizinhos-mapa | só tema | berco-A.png |
 | GameUI.Dev.cs | Controles de teste (F9) | — | — | só tema | — |
 
-Totais (linhas acima, cada linha pode juntar vários estados do mesmo painel): 82 linhas; **portada 40** (Ofícios no lote 2; Cidade, Vizinhos e Diário no lote 3; Moradores no lote 4; Ficha no lote 5; Construir, Colocar, Colher e Zonas nos lotes 6 a 8; a ficha do caminho, EXTRA-2; o mapa, o minimapa e a ficha do grupo, EXTRA-4),
+Totais (linhas acima, cada linha pode juntar vários estados do mesmo painel): 83 linhas; **portada 41** (Ofícios no lote 2; Cidade, Vizinhos e Diário no lote 3; Moradores no lote 4; Ficha no lote 5; Construir, Colocar, Colher e Zonas nos lotes 6 a 8; a ficha do caminho, EXTRA-2; o mapa, o minimapa e a ficha do grupo, EXTRA-4; a ficha da carroça, EXTRA-8),
 **só tema 37**, **pendente 5** (incluindo o código morto do ToggleSubmenu e do _dock, e as etiquetas no mundo).
 
 ## Lacunas registradas
@@ -179,3 +180,7 @@ Peças novas em `CozyObras.cs`: `PainelObra` (a madeira com a faixa da família)
 - **Cômodo e Sobrado voltaram ao menu**: tinham saído em 17/12, e a prancha aprovada em 22/12 os traz. Parede, piso e blocos continuam livres.
 - **A cerca só marcada já conta** (27/12): o pasto não passa por cima dela, como já não passava pela pronta, e ela fecha o cercado para o clique.
 - **Conferido em 27/12**: grupo `interface` 44 de 44, nas três resoluções, sem texto cortado.
+
+## Comprar animais (EXTRA-7, 27/12)
+
+`GameUI.Animais.cs`, sem prancha própria, com as peças do guia: a oferta abre dentro de Vizinhos, como Negociar (preço, quanto tem, a chance de ter casal, Encomendar, Buscar com a carroça, e o motivo escrito embaixo do botão apagado). A ficha do cercado diz o que vem e tem Comprar; o Travando também. A lista de vilas passou de 300 para 332 px, para o nome mais comprido caber. A ficha do cercado ainda é a de 19/12, fora do guia.

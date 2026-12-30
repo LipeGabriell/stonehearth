@@ -96,7 +96,7 @@ namespace Hearth.Client
                     position = At(steps, g.Progress, c.Cell, out facing);
                 }
                 bool loaded = em.GetBuffer<CartLoad>(e, true).Length > 0 || (c.Owner != Entity.Null && em.Exists(c.Owner) && em.HasComponent<Outpost>(c.Owner) && OutpostSystem.CargoCount(em, c.Owner) > 0);
-                DrawCart(position, facing, false, loaded, c.Harness && !HasPuller(em, c.Group, c));
+                DrawCart(position, facing, false, loaded, c.Harness && !HasPuller(em, c.Group, c), c.Broken);
             }
             // Marca provisória de "falta rampa" (estaca de pedra) e "falta ponte" (estaca de madeira com tábua).
             using var barriers = _barriers.ToComponentDataArray<CartBarrier>(Allocator.Temp);
@@ -220,13 +220,28 @@ namespace Hearth.Client
             return false;
         }
 
-        public static void DrawCart(Vector3 position, Quaternion direction, bool visitor, bool loaded, bool harness = false)
+        public static void DrawCart(Vector3 position, Quaternion direction, bool visitor, bool loaded, bool harness = false, bool broken = false)
         {
             if (!VoxArt.Ready) return;
             ClipProbe.Owner = "cart";
             var cart = Matrix4x4.TRS(position + Vector3.up * (VoxMesher.VoxelSize * 0.5f), direction, Vector3.one);
+            if (broken)
+            {
+                // EXTRA-8, PROVISÓRIO até a arte: a mesma carroça tombada de lado, com a roda esquerda caída no chão.
+                Matrix4x4 fallen = Matrix4x4.TRS(cart.GetPosition(), direction, Vector3.one);
+                Mesh wheel = VoxArt.Mesh("frontier/roda_esquerda");
+                if (wheel != null)
+                {
+                    // Deitada no chão, ao lado de onde ela rodava: gira em volta do próprio centro.
+                    Bounds b = wheel.bounds;
+                    float side = Mathf.Sign(b.center.x);
+                    var lying = new Vector3(b.center.x + side * 1.1f, b.extents.x + 0.05f, b.center.z - 0.4f);
+                    VoxArt.Draw(wheel, fallen * Matrix4x4.TRS(lying, Quaternion.Euler(0f, 25f, 84f), Vector3.one) * Matrix4x4.Translate(-b.center));
+                    cart = fallen * Matrix4x4.TRS(new Vector3(0f, -0.12f, 0f), Quaternion.Euler(0f, 0f, -14f * side), Vector3.one);
+                }
+            }
             VoxArt.Draw(visitor ? "frontier/carroca_viagem" : "frontier/carroca_campo", cart);
-            VoxArt.Draw("frontier/roda_esquerda", cart);
+            if (!broken) VoxArt.Draw("frontier/roda_esquerda", cart);
             VoxArt.Draw("frontier/roda_direita", cart);
             if (loaded) VoxArt.Draw("frontier/carga", cart);
             if (harness) VoxArt.Draw("frontier/arreio", cart);
