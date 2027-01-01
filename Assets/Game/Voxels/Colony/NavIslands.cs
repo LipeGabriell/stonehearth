@@ -142,8 +142,8 @@ namespace Hearth.Village
                     if (!seen.Contains(known)) Drop(known);
             }
 
-            // O que foi editado chega pelo aviso de quem editou, de quatro em quatro quadros.
-            if (++s_touchAge >= 4 && state.GroundChanged.IsCreated && !state.GroundChanged.IsEmpty)
+            // O que foi editado chega pelo aviso de quem editou, de oito em oito quadros.
+            if (++s_touchAge >= 8 && state.GroundChanged.IsCreated && !state.GroundChanged.IsEmpty)
             {
                 s_touchAge = 0;
                 using (var touched = state.GroundChanged.ToNativeArray(Allocator.Temp))
