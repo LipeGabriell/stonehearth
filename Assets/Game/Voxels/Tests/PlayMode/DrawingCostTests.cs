@@ -51,6 +51,15 @@ namespace Hearth.Voxels.Tests
             PartKind.Beehive, PartKind.Lamp, PartKind.Workbench, PartKind.Loom, PartKind.ClothBanner, PartKind.Vase, PartKind.Rug, PartKind.TrainingDummy,
         };
 
+        /// <summary>O que o motor gasta fora dos sistemas do jogo: juntar, cortar, mandar e esperar a placa de vídeo.</summary>
+        static readonly HashSet<string> Engine = new HashSet<string>
+        {
+            "PostLateUpdate.FinishFrameRendering", "UniversalRenderPipeline.RenderSingleCameraInternal", "RenderPipelineManager.DoRenderLoop_Internal()",
+            "Gfx.WaitForPresentOnGfxThread", "Gfx.WaitForRenderThread", "Gfx.WaitForGfxCommandsFromMainThread", "Gfx.PresentFrame", "Semaphore.WaitForSignal", "WaitForJobGroupID",
+            "CullScriptable", "ScriptableRenderContext.Cull", "ScriptableRenderContext.Submit", "RenderLoopNewBatcher.Draw", "RenderLoop.DrawSRPBatcher", "Shadows.ExecuteDrawShadows",
+            "MainLightShadow", "RenderGraph.Execute", "RenderGraph.Compile", "EditorLoop", "PlayerLoop", "UIElementsRuntimeUtility.DoDispatch", "UIR.DrawChain", "GC.Collect",
+        };
+
         [UnityTest, Timeout(900000)]
         public IEnumerator FinishedVillage_TheCostOfEachDrawingSystem()
         {
@@ -142,7 +151,7 @@ namespace Hearth.Voxels.Tests
             {
                 string name = ProfilerRecorderHandle.GetDescription(h).Name;
                 if (name.Contains("Hearth.")
-                    || name is "PresentationSystemGroup" or "SimulationSystemGroup" || name.EndsWith(".LateUpdate()") || name.EndsWith(".Update()") && !name.Contains("UnityEngine"))
+                    || Engine.Contains(name) || name is "PresentationSystemGroup" or "SimulationSystemGroup" || name.EndsWith(".LateUpdate()") || name.EndsWith(".Update()") && !name.Contains("UnityEngine"))
                     systems.Add((name, new ProfilerRecorder(h, 1, ProfilerRecorderOptions.StartImmediately | ProfilerRecorderOptions.SumAllSamplesInFrame)));
             }
             using var garbage = ProfilerRecorder.StartNew(ProfilerCategory.Memory, "GC Allocated In Frame", 1);
