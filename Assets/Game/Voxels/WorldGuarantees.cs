@@ -356,11 +356,11 @@ namespace Hearth.Voxels
         {
             if (!Place(PlaceKind.Cradle, out PlanPlace cradle)) return;
             int total = 0, good = 0, clay = 0;
-            for (float z = -cradle.Radius; z <= cradle.Radius; z += WorldMeasure.ClayStep)
-            for (float x = -cradle.Radius; x <= cradle.Radius; x += WorldMeasure.ClayStep)
+            for (float z = -cradle.Shape.Reach; z <= cradle.Shape.Reach; z += WorldMeasure.ClayStep)
+            for (float x = -cradle.Shape.Reach; x <= cradle.Shape.Reach; x += WorldMeasure.ClayStep)
             {
-                if (x * x + z * z > cradle.Radius * cradle.Radius) continue;
                 float2 p = cradle.Centre + new float2(x, z);
+                if (!cradle.Shape.Contains(p)) continue;
                 TerrainColumn c = Col((int2)math.floor(p));
                 total++;
                 if (c.Clay && !c.Rocky) clay++;
@@ -377,13 +377,13 @@ namespace Hearth.Voxels
         void CradleWoods()
         {
             if (!Place(PlaceKind.Cradle, out PlanPlace cradle)) return;
-            int2 lo = (int2)math.floor((cradle.Centre - cradle.Radius) / Flora.Grid), hi = (int2)math.floor((cradle.Centre + cradle.Radius) / Flora.Grid);
+            int2 lo = (int2)math.floor((cradle.Centre - cradle.Shape.Reach) / Flora.Grid), hi = (int2)math.floor((cradle.Centre + cradle.Shape.Reach) / Flora.Grid);
             int trees = 0, fruit = 0, bushes = 0;
             for (int z = lo.y; z <= hi.y; z++)
             for (int x = lo.x; x <= hi.x; x++)
             {
                 var cell = new int2(x, z);
-                if (math.distance(((float2)cell + 0.5f) * Flora.Grid, cradle.Centre) > cradle.Radius) continue;
+                if (!cradle.Shape.Contains(((float2)cell + 0.5f) * Flora.Grid)) continue;
                 if (Flora.TryBush(cell, Ctx, out _)) bushes++;
                 if (x % WorldMeasure.TreeStep != 0 || z % WorldMeasure.TreeStep != 0 || !Flora.TryTreeAlone(cell, Ctx, out TreeSite tree)) continue;
                 trees++;
@@ -424,10 +424,10 @@ namespace Hearth.Voxels
 
         void Count(in PlanPlace place, int reach, int every, NativeArray<int> kinds)
         {
-            int2 lo = (int2)math.floor((place.Centre - place.Radius) / Geology.Cell), hi = (int2)math.floor((place.Centre + place.Radius) / Geology.Cell);
+            int2 lo = (int2)math.floor((place.Centre - place.Shape.Reach) / Geology.Cell), hi = (int2)math.floor((place.Centre + place.Shape.Reach) / Geology.Cell);
             for (int z = lo.y; z <= hi.y; z += every)
             for (int x = lo.x; x <= hi.x; x += every)
-                if (math.distance(((float2)new int2(x, z) + 0.5f) * Geology.Cell, place.Centre) <= place.Radius)
+                if (place.Shape.Contains(((float2)new int2(x, z) + 0.5f) * Geology.Cell))
                     Geology.CountColumn(new int2(x, z), reach, Ctx, kinds);
         }
 
@@ -445,8 +445,9 @@ namespace Hearth.Voxels
                 {
                     PlanPlace b = plan[j];
                     float d = math.distance(a.Centre, b.Centre);
-                    // Nenhum disco em cima de outro; vila nenhuma no território do dragão.
-                    float least = a.Radius + b.Radius;
+                    // Nenhum contorno em cima de outro; vila nenhuma no território do dragão.
+                    float2 to = b.Centre - a.Centre;
+                    float least = a.Shape.Rim(to) + b.Shape.Rim(-to);
                     if (a.IsTown || b.IsTown) least = math.max(least, a.Keep + b.Keep);
                     if (d < least - 1f) apart = false;
                 }
@@ -501,6 +502,7 @@ namespace Hearth.Voxels
                         _ => new float2(u * extent.x, extent.y - 7f),
                     };
                     edges++;
+                    if (Ctx.Map.Blocks.Made && !Geo.GeoBridge.Landing(Ctx.Map, side, u, out p)) continue;
                     if (Reach(p) && Col((int2)math.floor(p)).Surface > WorldMap.SeaLevel) edge++;
                 }
             }
@@ -524,8 +526,8 @@ namespace Hearth.Voxels
             if (!s.Exists) return;
             int step = WorldMeasure.SwampStep, area = step * step;
             int mud = 0, pools = 0, flowers = 0, fungus = 0, weed = 0;
-            for (float z = -s.Radius; z <= s.Radius; z += step)
-            for (float x = -s.Radius; x <= s.Radius; x += step)
+            for (float z = -s.Shape.Reach; z <= s.Shape.Reach; z += step)
+            for (float x = -s.Shape.Reach; x <= s.Shape.Reach; x += step)
             {
                 int2 p = (int2)math.floor(s.Centre + new float2(x, z));
                 TerrainColumn c = Col(p);
@@ -548,7 +550,7 @@ namespace Hearth.Voxels
                 else if (plant == BlockIds.WitchWeed) weed++;
             }
             int willows = 0;
-            int2 lo = (int2)math.floor((s.Centre - s.Radius) / SwampRules.WillowGrid), hi = (int2)math.floor((s.Centre + s.Radius) / SwampRules.WillowGrid);
+            int2 lo = (int2)math.floor((s.Centre - s.Shape.Reach) / SwampRules.WillowGrid), hi = (int2)math.floor((s.Centre + s.Shape.Reach) / SwampRules.WillowGrid);
             for (int z = lo.y; z <= hi.y; z++)
             for (int x = lo.x; x <= hi.x; x++)
             {
@@ -576,7 +578,7 @@ namespace Hearth.Voxels
 
         /// <summary>A palafita em chão seco, alcançável, dentro do pântano ou na beira dele.</summary>
         bool Hut(int2 at) => !Col(at).HasWater && Reach(at)
-            && math.distance((float2)at, Ctx.Map.Swamp.Centre) <= Ctx.Map.Swamp.Radius + SwampRules.EdgeWobble + SwampRules.BlightBeyond;
+            && Ctx.Map.Swamp.Shape.Edge(at) <= SwampRules.EdgeWobble + SwampRules.BlightBeyond;
 
         // ------------------------------------------------------------------ floresta
 
@@ -596,8 +598,8 @@ namespace Hearth.Voxels
             Set(WorldNeed.Stones, stones);
             Set(WorldNeed.Spirit, !Col(f.Spirit.xz).HasWater && Reach(f.Spirit.xz) ? 1 : 0);
             int moon = 0;
-            for (float z = -f.Radius; z <= f.Radius; z += WorldMeasure.MoonStep)
-            for (float x = -f.Radius; x <= f.Radius; x += WorldMeasure.MoonStep)
+            for (float z = -f.Shape.Reach; z <= f.Shape.Reach; z += WorldMeasure.MoonStep)
+            for (float x = -f.Shape.Reach; x <= f.Shape.Reach; x += WorldMeasure.MoonStep)
             {
                 int2 p = (int2)math.floor(f.Centre + new float2(x, z));
                 if (!AncientGrove.MoonflowerAt(Ctx.Map, p, Ctx.SeedOffset)) continue;
@@ -617,7 +619,7 @@ namespace Hearth.Voxels
             for (int a = 0; a < 24 && !way; a++)
             {
                 float angle = a * 2f * math.PI / 24f;
-                way = Reach(s.Centre + new float2(math.cos(angle), math.sin(angle)) * s.BaseRadius);
+                way = Reach(s.Shape.Toward(new float2(math.cos(angle), math.sin(angle)), 1f));
             }
             Set(WorldNeed.Volcano, way && s.LakeTop > s.CraterFloor ? 1 : 0);
             int open = 0;
@@ -678,14 +680,14 @@ namespace Hearth.Voxels
             MassifSite s = Ctx.Map.Massif;
             if (!s.Has) return;
             int step = WorldMeasure.MassifStep, area = step * step, snow = 0, goats = 0;
-            for (float z = -s.Radius; z <= s.Radius; z += step)
-            for (float x = -s.Radius; x <= s.Radius; x += step)
+            for (float z = -s.Shape.Reach; z <= s.Shape.Reach; z += step)
+            for (float x = -s.Shape.Reach; x <= s.Shape.Reach; x += step)
             {
-                if (x * x + z * z > s.Radius * s.Radius) continue;
                 float2 p = s.Centre + new float2(x, z);
+                if (!s.Shape.Contains(p)) continue;
                 TerrainColumn c = Col((int2)math.floor(p));
                 if (c.HasWater || !Reach(p)) continue;
-                if (c.Surface >= TerrainGenerator.SnowCapFrom) snow++;
+                if (c.SnowCap) snow++;
                 if (!c.Boulder) goats++;
             }
             Set(WorldNeed.Snow, snow * area);

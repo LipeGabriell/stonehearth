@@ -13,8 +13,10 @@ namespace Hearth.Voxels
     public struct MassifSite
     {
         public bool Has;
-        public float2 Centre;
-        public float Radius;
+        /// <summary>O contorno: quem pergunta se um ponto está dentro pergunta a ele.</summary>
+        public PlaceShape Shape;
+        public float2 Centre { get => Shape.Centre; set => Shape.Centre = value; }
+        public float Radius { get => Shape.Radius; set => Shape.Radius = value; }
         /// <summary>O chão da toca (os pés de quem está dentro, no fundo) e a boca dela.</summary>
         public int3 Den, DenMouth;
         /// <summary>Os pés de quem fica junto à mesa do troll (o canto dela) e o seu meio.</summary>
@@ -56,7 +58,7 @@ namespace Hearth.Voxels
         {
             if (!map.Plan.IsCreated) return false;
             for (int i = 0; i < map.Plan.Length; i++)
-                if (map.Plan[i].Kind == PlaceKind.FrozenMassif && math.distance(p, map.Plan[i].Centre) <= map.Plan[i].Radius) return true;
+                if (map.Plan[i].Kind == PlaceKind.FrozenMassif && map.Plan[i].Shape.Contains(p)) return true;
             return false;
         }
 
@@ -72,16 +74,18 @@ namespace Hearth.Voxels
             if (!found) return;
             var ctx = new TerrainContext { SeedOffset = seedOffset, Map = map };
             var random = Random.CreateFromIndex(math.hash(new float3(place.Centre, place.Radius)) ^ math.hash(seedOffset));
-            var site = new MassifSite { Has = true, Centre = place.Centre, Radius = place.Radius };
+            var site = new MassifSite { Has = true, Shape = place.Shape };
             int2 extent = map.Size * WorldMap.CellSize;
+            // No mundo novo, a toca e a mesa nascem onde já se chega a pé; só sem lugar assim, em qualquer um.
+            using NativeArray<byte> seen = map.Blocks.Made ? Geo.GeoBridge.Walk(map.Blocks, map.GeoPlan.Cradle) : default;
 
             // Os pontos altos do maciço (pela altura grossa do mapa) e as encostas geladas.
             var high = new NativeList<int2>(256, Allocator.Temp);
             var slopes = new NativeList<int2>(256, Allocator.Temp);
             for (int s = 0; s < MassifRules.Samples; s++)
             {
-                float2 d = random.NextFloat2Direction() * math.sqrt(random.NextFloat()) * place.Radius;
-                int2 p = (int2)math.floor(place.Centre + d);
+                float2 way = random.NextFloat2Direction();
+                int2 p = (int2)math.floor(place.Shape.Toward(way, math.sqrt(random.NextFloat())));
                 if (math.any(p < 8) || math.any(p >= extent - 8)) continue;
                 float h = map.HeightAt(new float2(p));
                 if (h >= MassifRules.CrystalFrom - 2) high.Add(p);
@@ -106,6 +110,11 @@ namespace Hearth.Voxels
             }
 
             // A toca de gelo: um vão raso cavado numa face na neve eterna, com o chão de gelo.
+            if (seen.IsCreated)
+            {
+                using NativeList<int2> near = Search(map, place, MassifRules.DenFrom - TerrainGenerator.MountainStep, float.MaxValue);
+                for (int i = 0; i < near.Length && site.Den.Equals(default(int3)); i++) TryDen(ref map, ref site, near[i], ctx, seen);
+            }
             for (int i = 0; i < high.Length * 2 && site.Den.Equals(default(int3)); i++)
                 TryDen(ref map, ref site, high[random.NextInt(high.Length)], ctx);
             if (site.Den.Equals(default(int3)))
@@ -123,6 +132,7 @@ namespace Hearth.Voxels
                 int2 p = anchor + random.NextInt2(-reach, reach + 1);
                 if (math.distancesq((float2)p, (float2)anchor) < 16f) continue;
                 if (!Flat(p, ctx, out int surface)) continue;
+                if (seen.IsCreated && tries < 80 + MassifRules.TableSearch && seen[map.Blocks.Index(p)] == 0) continue;
                 for (int z = 0; z < MassifRules.TableSide; z++)
                 for (int x = 0; x < MassifRules.TableSide; x++)
                     Put(ref map, new int3(p.x + x, surface + 1, p.y + z), TableBlock);
@@ -147,12 +157,12 @@ namespace Hearth.Voxels
         static NativeList<int2> Search(in WorldMap map, in PlanPlace place, float from, float to)
         {
             var found = new NativeList<int2>(1024, Allocator.Temp);
-            int r = (int)place.Radius, step = MassifRules.SearchStep;
+            int r = (int)place.Shape.Reach, step = MassifRules.SearchStep;
             int2 extent = map.Size * WorldMap.CellSize;
             for (int z = -r; z <= r; z += step)
             for (int x = -r; x <= r; x += step)
             {
-                if (x * x + z * z > r * r) continue;
+                if (place.Shape.Far(place.Centre + new float2(x, z)) > (int)place.Radius) continue;
                 int2 p = (int2)math.floor(place.Centre) + new int2(x, z);
                 if (math.any(p < 8) || math.any(p >= extent - 8)) continue;
                 float h = map.HeightAt(new float2(p));
@@ -196,12 +206,13 @@ namespace Hearth.Voxels
             }
         }
 
-        static void TryDen(ref WorldMap map, ref MassifSite site, int2 p, in TerrainContext ctx)
+        static void TryDen(ref WorldMap map, ref MassifSite site, int2 p, in TerrainContext ctx, NativeArray<byte> seen = default)
         {
             TerrainColumn c = TerrainGenerator.Column(p.x, p.y, ctx);
             if (c.Surface < MassifRules.DenFrom || c.HasWater) return;
             if (!FaceDirection(p, c.Surface, 2, ctx, out int2 outward, out int floor)) return;
             if (c.Surface - floor < 6) return;
+            if (seen.IsCreated && seen[map.Blocks.Index(p + outward * 2)] == 0) return;
             // Da boca (na face) para dentro: três de largura, três de altura, DenDepth de fundo.
             int2 side = new int2(-outward.y, outward.x);
             for (int k = 0; k < MassifRules.DenDepth; k++)

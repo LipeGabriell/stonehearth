@@ -116,7 +116,7 @@ namespace Hearth.Client
         string PrepCategoryValue(int section) => section switch
         {
             0 => WorldSizes.Name(ChosenWorldSize),
-            1 => ChosenStyle == TerrainStyles.Highlands ? "Platôs amplos" : "Natural",
+            1 => TerrainStyles.Name(ChosenStyle),
             2 => PrepDifficultyName(ChosenDifficulty),
             3 => ColonySetup.OriginName(ChosenOrigin),
             _ => ColonySetup.KitName(ChosenKit),
@@ -252,9 +252,9 @@ namespace Hearth.Client
                             PrepSizeArt);
                         break;
                     case 1:
-                        Options(new[] { TerrainStyles.Highlands, TerrainStyles.Natural }, ChosenStyle,
-                            v => v == TerrainStyles.Highlands ? "Platôs amplos" : "Natural", v => ChosenStyle = v,
-                            (v, w) => PrepTerrain(v == TerrainStyles.Highlands ? 1 : 2, 12, w - 18, 170, .96f));
+                        Options(new[] { TerrainStyles.Highlands, TerrainStyles.Natural, TerrainStyles.Geo }, ChosenStyle,
+                            TerrainStyles.Name, v => ChosenStyle = v,
+                            (v, w) => PrepTerrain(v == TerrainStyles.Highlands ? 1 : v == TerrainStyles.Geo ? 6 : 2, 12, w - 18, 170, .96f));
                         break;
                     case 2:
                         Options(PrepDifficulties, ChosenDifficulty, PrepDifficultyName, v => ChosenDifficulty = v, PrepDifficultyArt);
@@ -295,7 +295,13 @@ namespace Hearth.Client
                         break;
                     case 1:
                         bool high = ChosenStyle == TerrainStyles.Highlands;
-                        Explanation(high ? "Mais espaço plano para construir." : "Encostas mais suaves e desníveis menores.");
+                        bool geo = ChosenStyle == TerrainStyles.Geo;
+                        Explanation(high ? "Mais espaço plano para construir." : geo ? "Rios até o mar, cachoeiras, serras e estradas entre as vilas." : "Encostas mais suaves e desníveis menores.");
+                        if (geo)
+                        {
+                            PrepIcon(details, "hourglass", 0, 112, 38);
+                            PrepText(details, ChosenWorldSize == WorldSize.Large ? "Criar este mundo leva até 2 minutos." : "Criar este mundo leva até meio minuto.", 54, 106, 526, 51, 20, Cozy.TintaSuave);
+                        }
                         if (high)
                         {
                             PrepIcon(details, "escada", 0, 92, 42);
@@ -407,13 +413,17 @@ namespace Hearth.Client
                         float u = x / (float)count, v = y / (float)count;
                         bool river = mode == 0 && Mathf.Abs(u - .5f - .17f * Mathf.Sin(v * 6)) < .085f;
                         bool coast = mode == 5 && u > .45f + .24f * v;
-                        bool water = river || coast;
+                        // Vales e rios: o rio desce em cachoeira entre encostas em degraus.
+                        float bank = Mathf.Abs(u - .5f - .15f * Mathf.Sin(v * 5f));
+                        bool valley = mode == 6 && bank < .085f, upper = v < .42f;
+                        bool water = river || coast || valley;
                         bool crop = mode == 3 && u < .66f && v > .39f;
                         float top = mode switch
                         {
                             1 => 1 + (v < .62f ? 2 : 0) + (v < .27f && u < .73f ? 2 : 0),
                             2 => 1 + Mathf.Floor(Mathf.Max(0, 3 - 3 * (u + v) * .74f)),
                             4 => 1 + Mathf.Floor(Mathf.Max(0, 9 - 16 * Vector2.Distance(new Vector2(u, v), new Vector2(.34f, .36f)))),
+                            6 => valley ? (upper ? 2.5f : .5f) : (upper ? 3 : 1) + Mathf.Floor(Mathf.Clamp((bank - .17f) * 9f, 0, upper ? 3 : 2)),
                             _ => water ? .5f : 1,
                         };
                         int grain = (x * 81 + y * 97 + x * y * 61) % 101;

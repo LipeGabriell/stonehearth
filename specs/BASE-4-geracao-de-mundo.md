@@ -229,3 +229,33 @@ Tempo do mapa (média de 40 sementes, em ms, com a máquina dividida com outras 
 | Dos quais uma conta das garantias | 106 | 147 | 205 | 204 | 342 | 428 |
 
 O conserto, quando é preciso, custa as 8 tentativas e mais uma: 6 a 9 s no Pequeno, 12 a 26 s no Médio e 23 a 39 s no Grande.
+
+## Adendo: geração nova, 26/12
+
+Pedido do Felipe: os biomas têm de fazer sentido entre si ("não tem como ter vulcão do lado do gelo, nem gelo do lado do deserto") e o mundo todo tem de fazer sentido geograficamente. Sem limite curto de tempo: alvo de cerca de 1 minuto no Grande, 2 no máximo. Pesquisa em `GERACAO-pesquisa.md`. Código em `Assets/Game/Voxels/Geo/`; o jogo o abre com o relevo `TerrainStyles.Geo`, que ainda não aparece na tela de novo mundo.
+
+Cada lugar é uma causa posta antes da erosão, nunca um carimbo depois. A ordem:
+
+1. **Tipo de mundo** (`GeoType`): costa, península, ilha, golfo, vale entre serras, planalto com lagos, arquipélago e divisor. Cada oito sementes seguidas trazem os oito, embaralhados. O berço é igual em função e nunca em desenho: miolo livre para construir, morros, bosques com clareiras, lagoas, afluentes, um marco de rocha e uma cinta de colinas com 2 a 4 passagens planejadas.
+2. **Plano** (`GeoPlan`): o lado do mar (às vezes dois), o eixo frio-quente atravessado na costa com o berço no meio, o vento que vem do mar, e as cadeias: a fria (o maciço é o ponto mais alto dela), a serra de dentro, a serra quente atravessada no vento (o deserto fica atrás) e, em metade dos mundos, uma serra solta.
+3. **Erosão** (`GeoErosion`): em células de 16, 8 e 4 blocos, cada passo enche as bacias, acha o caminho da água, soma a vazão pesada pela chuva, corta enquanto a terra sobe, deposita na baixada e deixa a encosta escorrer. O cone do vulcão, de rocha dura, entra perto do fim.
+4. **Chuva**: uma varredura no sentido do vento, refeita três vezes enquanto o relevo muda.
+5. **Água** (`GeoWater`): bacias de lago no caminho dos rios, vales alargados pela vazão, rios que sempre nascem em serra ou lago e sempre acabam no mar, com o nível só descendo.
+6. **Clima e biomas** (`GeoClimate`): temperatura do plano menos a altitude; umidade da chuva, da beira d'água e da costa.
+7. **Lugares**: pântano, floresta ancestral e maciço crescem a partir do melhor ponto perto do que o plano marcou, pelo chão que combina com cada um, até a área de antes, respeitando as distâncias de `WorldSense.Rules`. Nenhum entra no berço.
+8. **Blocos** (`GeoBlocks`): altura do chão, alto da água e cobertura de cada coluna, gravados uma vez (6 bytes por coluna). Primeiro os rios, com nível inteiro que só desce: um bloco é corredeira, mais é cachoeira, e há vaus rasos com cascalho. Depois a terra em patamares (`GeoTerraces`), baixos na planície e altos na serra. Por fim dunas atravessadas no vento, praia onde a costa é mansa, mistura dos biomas na borda e a vedação da água. O meio dos rios largos tem 2 blocos de fundo, não mais: a navegação não conhece água funda.
+
+9. **Platôs e grandes quedas** (`GeoTables`): entram antes do traçado final da água, como rocha dura que ela não gastou. O das quedas pega um trecho de rio que descia depressa e o faz descer de uma vez, na frente do platô, com poço embaixo e a frente sem árvores. Os outros ficam no berço (fora do miolo), na planície e no deserto, com topo largo, contorno em lobos e duas rampas a pé. Os patamares da planície têm paredes de 5 a 9 blocos com trechos de escada, em vez de degraus soltos.
+10. **Sorteio** (`GeoDraft`): se falta alguma garantia, sorteia outro mundo do mesmo tipo, até 6 vezes. A semente dá sempre o mesmo mundo.
+11. **Planta** (`GeoLayout`): tirada do mundo pronto. Cada lugar ganha o contorno que o terreno deu a ele (`PlaceShape` com a borda em 32 direções), o deserto é o miolo mais largo do bioma e as vilas ficam em chão plano, perto de água doce e, quando dá, na beira de um lugar especial.
+12. **Estradas e trilhas** (`GeoRoads`): do berço a cada vila, o caminho mais barato, com rampa de um em um bloco e vau raso. Onde a pé não se chega a um destino (a toca, a mesa do troll, o ninho do dragão, o coração e a palafita do pântano, o espírito da floresta), uma trilha é cortada na encosta. O miolo do berço fica sem estrada.
+13. **O que há em cada lugar**: os mesmos construtores de antes (cavernas, camada profunda, maciço, vulcão, floresta ancestral, pântano), agora sobre o terreno gravado. O vulcão usa a encosta que a erosão deixou; só a cratera, a borda e a vala da lava são dele.
+14. **Conferência**: a tabela inteira de `WorldGuarantees` e todo destino ao alcance a pé (`GeoBridge.Unreached`). Se só faltam cavernas, elas são sorteadas de novo no mesmo relevo; se falta outra coisa, outro mundo.
+
+O que todo mundo tem: uma queda de 10 blocos ou mais, com 5 de largura, a até 1,8 raio do berço e com caminho; um platô no berço e um de dois andares perto dele; subida a pé em todos os platôs; 90% da terra ao alcance a pé.
+
+Medidas: `GeoSense` (vizinhanças, rios, berço, semelhança entre mundos, vazamentos) e `GeoWorldTests`. Capturas no jogo: `GeoCapture`.
+
+Garantia de 27/12: nas Terras da vila, de todo ponto seco se sai a pé, e o acampamento orc do começo (153 a 246 blocos do estandarte) sempre tem lugar com caminho até a vila. Cada destino da planta é conferido na altura certa: um paredão ao lado dele não conta como chegar.
+
+Fases: F1 e F2 aprovadas; F3 lugares, estradas, cavernas e garantias; F4 rascunhos com nota, barra de etapas e troca do padrão. A geração antiga continua sendo a padrão até a F4.

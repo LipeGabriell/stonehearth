@@ -170,7 +170,18 @@ namespace Hearth.Voxels
             {
                 if (!map.IsRiver(i) || hasUpstream[i]) continue;
                 var p = (int2)math.floor(TerrainGenerator.RiverPoint(map.CellOfIndex(i), ctx.SeedOffset));
+                if (map.Blocks.Made) p = (int2)math.floor(map.RiverAt[i]);
                 TerrainColumn column = TerrainGenerator.Column(p.x, p.y, ctx);
+                // Na geração nova o canal não passa pelo ponto sorteado da célula: a primeira coluna de água dela.
+                if (!column.HasWater && map.Blocks.Made)
+                {
+                    int2 corner = map.CellOfIndex(i) * WorldMap.CellSize;
+                    for (int k = 0; k < WorldMap.CellSize * WorldMap.CellSize && !column.HasWater; k++)
+                    {
+                        p = corner + new int2(k % WorldMap.CellSize, k / WorldMap.CellSize);
+                        column = TerrainGenerator.Column(p.x, p.y, ctx);
+                    }
+                }
                 if (!column.HasWater) continue;
                 springs.Add(new WaterSpring { Voxel = new int3(p.x, column.WaterTop, p.y), RatePerStep = 4 }); // half a voxel a second at 8 steps/s
             }
@@ -214,8 +225,7 @@ namespace Hearth.Voxels
         public bool IsSea(int3 voxel)
         {
             if (voxel.y > WorldMap.SeaWaterTop) return false;
-            int2 cell = WorldMap.CellOf(voxel.xz);
-            return Map.InBounds(cell) && Map.IsSea(Map.Index(cell));
+            return Map.IsSeaAt(voxel.xz);
         }
 
         public byte Get(int3 voxel)

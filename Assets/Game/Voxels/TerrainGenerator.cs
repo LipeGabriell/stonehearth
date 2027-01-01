@@ -73,6 +73,8 @@ namespace Hearth.Voxels
         public bool Blight;
         /// <summary>H4-7: o surto passou por aqui: as árvores ficaram sem folhas (madeira morta).</summary>
         public bool Bare;
+        /// <summary>Uma estrada ou trilha do mundo novo.</summary>
+        public bool Road;
 
         public bool HasDeep => DeepHeight > 0;
         public bool HasDeepWater => HasDeep && DeepWaterTop > DeepFloor;
@@ -232,11 +234,14 @@ namespace Hearth.Voxels
     public static class TerrainStyles
     {
         public const byte Terraces = 0, Natural = 1, Highlands = 2;
-        public static bool UsesNaturalLevels(byte style) => style == Natural || style == Highlands;
+        /// <summary>A geração nova (Geo): o mundo feito por erosão, gravado bloco a bloco.</summary>
+        public const byte Geo = 3;
+        public static bool UsesNaturalLevels(byte style) => style == Natural || style == Highlands || style == Geo;
         public static string Name(byte style) => style switch
         {
             Natural => "Natural",
             Highlands => "Platôs amplos",
+            Geo => "Vales e rios",
             _ => "Patamares",
         };
     }
@@ -474,6 +479,7 @@ namespace Hearth.Voxels
         /// </summary>
         public static int NaturalLevel(float2 p, in TerrainContext ctx)
         {
+            if (ctx.Map.Blocks.Made) return ctx.Map.Blocks.Ground[ctx.Map.Blocks.Index((int2)math.floor(p))];
             float2 s = ctx.SeedOffset;
             float2 warp = new float2(noise.snoise(p * 0.011f + s * 3.7f), noise.snoise(p * 0.011f + s * 3.9f + 41.3f)) * 18f
                         + new float2(noise.snoise(p * 0.045f + s * 2.1f + 7.7f), noise.snoise(p * 0.045f + s * 2.3f + 63.1f)) * 3f;
@@ -697,8 +703,17 @@ namespace Hearth.Voxels
         public static void RiverSegment(in WorldMap map, int i, float2 seedOffset, out float2 a, out float2 b)
         {
             int r = map.Downstream[i];
-            a = RiverPoint(map.CellOfIndex(i), seedOffset);
-            b = RiverPoint(map.CellOfIndex(r), seedOffset);
+            if (map.RiverAt.IsCreated && map.RiverAt.Length > 0)
+            {
+                a = map.RiverAt[i];
+                b = map.RiverAt[r];
+                if (math.all(b == 0f)) b = WorldMap.CellCentre(map.CellOfIndex(r)); // a foz, no mar
+            }
+            else
+            {
+                a = RiverPoint(map.CellOfIndex(i), seedOffset);
+                b = RiverPoint(map.CellOfIndex(r), seedOffset);
+            }
             if (map.IsSea(r))
                 b += math.normalizesafe(b - a) * RiverMouthReach;
         }
@@ -840,6 +855,17 @@ namespace Hearth.Voxels
             shore = float.MaxValue;
             beach = false;
             boulder = 0;
+            if (ctx.Map.Blocks.Made)
+            {
+                Baked(p, ctx, out surface, out waterTop, out bank, out shore, out beach, out boulder);
+                caveFloor = 0;
+                caveHeight = 0;
+                int dry = surface;
+                Karst.Carve(p, ctx, ref surface, ref caveFloor, ref caveHeight, ref waterTop, ref caveWater, ref caveKind);
+                if (surface != dry) { boulder = 0; beach = false; bank = false; }
+                if (caveHeight > 0) caveHeight = math.max(0, math.min(caveHeight, surface - MinCaveRoof - caveFloor));
+                return;
+            }
             float2 seedOffset = ctx.SeedOffset;
             // Snapped to terrace levels: flat plateaus, vertical cliffs between them, decided on
             // the WallGrain grid and cleaned by the majority filter.
@@ -965,6 +991,21 @@ namespace Hearth.Voxels
             }
         }
 
+        /// <summary>A forma de uma coluna da geração nova: está gravada (GeoBlocks).</summary>
+        static void Baked(float2 p, in TerrainContext ctx, out int surface, out int waterTop, out bool bank, out float shore, out bool beach, out int boulder)
+        {
+            int i = ctx.Map.Blocks.Index((int2)math.floor(p));
+            surface = ctx.Map.Blocks.Ground[i];
+            int water = ctx.Map.Blocks.Water[i];
+            waterTop = water == Geo.GeoBlocks.Dry ? int.MinValue : water;
+            ushort cover = ctx.Map.Blocks.Cover[i];
+            bank = (cover & Geo.GeoBlocks.Clay) != 0;
+            beach = (cover & Geo.GeoBlocks.Beach) != 0;
+            boulder = (cover & Geo.GeoBlocks.Stone) != 0 ? 1 : 0;
+            int near = (cover >> Geo.GeoBlocks.BankAt) & 7;
+            shore = near == 0 ? float.MaxValue : (7 - near) * RiparianWidth / 7f;
+        }
+
         /// <summary>The highest open space of a site's branching passages over a column centre.</summary>
         static float PassagesTop(in FeatureSite site, float2 c)
         {
@@ -1021,7 +1062,7 @@ namespace Hearth.Voxels
         /// </summary>
         public static int LooseRockHeight(int x, int z, in TerrainColumn column, float2 seedOffset)
         {
-            if (column.HasWater || column.Beach || column.Boulder || column.Clay) return 0;
+            if (column.HasWater || column.Beach || column.Boulder || column.Clay || column.Road) return 0;
             float chance = column.Rocky ? 0.55f : column.Biome == Biome.Desert ? 0.3f : 0.16f;
             var p = new float2(x + 0.5f, z + 0.5f);
             int2 cell = (int2)math.floor(p / RockGrain);
@@ -1354,6 +1395,18 @@ namespace Hearth.Voxels
             humidity = noise.snoise(p * 0.0011f + seedOffset * 0.53f + 53.9f) * 0.5f + 0.5f;
         }
 
+        /// <summary>The climate of a column whose ground is this high: the fields, a little noise (jitter)
+        /// and the plan's push (BASE-4: inside the cradle nothing is cold or desert).</summary>
+        public static void ClimateAt(float2 p, int surface, float jitter, in TerrainContext ctx, out float temperature, out float humidity, out bool cradle)
+        {
+            Climate(p, math.max(0, surface), ctx.SeedOffset, out temperature, out humidity);
+            temperature += jitter;
+            humidity += jitter;
+            cradle = false;
+            if (ctx.Map.Plan.IsCreated && ctx.Map.Plan.Length > 0)
+                PlanPush.PushClimate(p, ctx.Map.Plan, ref temperature, ref humidity, out cradle);
+        }
+
         /// <summary>One column. Without a feature-site table in the context, sites are computed on
         /// the spot: fine for a few columns, slow in bulk.</summary>
         public static TerrainColumn Column(int x, int z, in TerrainContext ctx)
@@ -1364,36 +1417,49 @@ namespace Hearth.Voxels
                 out int caveWater, out byte caveKind);
             // H4-6: o cone do vulcão cobre o terreno (depois da erosão; só no lugar dele).
             byte volcano = 0;
+            // No mundo novo o cone já está no terreno: nenhuma caverna de cima se abre nele.
+            if (ctx.Map.Blocks.Made)
+            {
+                int here = ctx.Map.Blocks.Index(new int2(x, z));
+                Geo.GeoPlace on = Geo.GeoBlocks.PlaceOf(ctx.Map.Blocks.Cover[here]);
+                if (on == Geo.GeoPlace.Volcano || on == Geo.GeoPlace.Crater) { surface = ctx.Map.Blocks.Ground[here]; caveHeight = 0; caveKind = 0; }
+            }
             if (ctx.Map.Volcano.Has) VolcanoShape.Column(ctx.Map.Volcano, p + 0.5f, ref surface, ref waterTop, ref caveHeight, ref caveKind, out volcano);
+            bool baked = ctx.Map.Blocks.Made;
+            ushort cover = baked ? ctx.Map.Blocks.Cover[ctx.Map.Blocks.Index(new int2(x, z))] : (ushort)0;
+            Geo.GeoPlace place = Geo.GeoBlocks.PlaceOf(cover);
+            // O pé do cone e a cinza seguem o terreno; a cratera é a do vulcão.
+            if (baked && volcano != VolcanoShape.Crater)
+                volcano = place == Geo.GeoPlace.Crater || place == Geo.GeoPlace.Volcano ? VolcanoShape.Cone : place == Geo.GeoPlace.Ash ? VolcanoShape.Ring : (byte)0;
+            bool road = baked && ctx.Map.Blocks.IsRoad(ctx.Map.Blocks.Index(new int2(x, z)));
             if (volcano >= VolcanoShape.Cone) { boulder = 0; beach = false; bank = false; }
 
             // Climate fields vary over hundreds of voxels; a little fine noise breaks up the
             // borders so biomes meet along a ragged edge instead of a smooth curve.
             float jitter = noise.snoise(p * 0.06f + seedOffset * 3.1f) * 0.025f;
-            Climate(p, math.max(0, surface), seedOffset, out float temperature, out float humidity);
-            temperature += jitter;
-            humidity += jitter;
-            // BASE-4: the plan's places push both fields; inside the cradle nothing is cold or desert.
-            bool cradle = false;
-            if (ctx.Map.Plan.IsCreated && ctx.Map.Plan.Length > 0)
-                PlanPush.PushClimate(p, ctx.Map.Plan, ref temperature, ref humidity, out cradle);
+            ClimateAt(p, surface, jitter, ctx, out float temperature, out float humidity, out bool cradle);
 
             Biome biome = cradle ? Biome.Temperate
                 : temperature < 0.24f ? Biome.Cold
                 : humidity < 0.38f && temperature > 0.45f ? Biome.Desert
                 : Biome.Temperate;
 
+            if (baked) biome = Geo.GeoBlocks.BiomeOf(cover);
+
             // H4-4: o pântano (lama, poças de 1 de fundo, ilhotas) e a mancha em volta do coração.
             byte swamp = 0, peat = 0;
             bool blight = false, bare = false;
             if (ctx.Map.Swamp.Exists)
             {
-                if (volcano == 0 && boulder == 0)
+                if (volcano == 0 && boulder == 0 && !baked)
                     swamp = Swamp.Ground(ctx.Map.Swamp, p, seedOffset, humidity, !ctx.Map.HasPlan, ref surface, ref waterTop, out peat);
                 if (swamp != 0) { beach = false; bank = false; }
                 blight = Swamp.Blighted(ctx.Map.Swamp, p + 0.5f);
                 bare = Swamp.Bare(ctx.Map.Swamp, p + 0.5f); // H4-7: a madeira morta que o surto deixou
             }
+
+            if (baked && place == Geo.GeoPlace.Swamp && waterTop <= surface && boulder == 0 && !road)
+                swamp = Swamp.Marsh(ctx.Map.Swamp, p, seedOffset, ref surface, ref waterTop, out peat);
 
             const bool mountains = true;
             int rockyFrom = MountainRockFrom;
@@ -1405,12 +1471,13 @@ namespace Hearth.Voxels
             return new TerrainColumn
             {
                 Volcano = volcano,
-                ConeFrom = volcano >= VolcanoShape.Cone ? ctx.Map.Volcano.BaseY - 8 : int.MaxValue,
-                Mossy = biome == Biome.Temperate && AncientGrove.Mossy(ctx.Map, p, seedOffset),
+                ConeFrom = volcano < VolcanoShape.Cone ? int.MaxValue : baked ? surface - 40 : ctx.Map.Volcano.BaseY - 8,
+                Mossy = biome == Biome.Temperate && (baked ? place == Geo.GeoPlace.Forest : AncientGrove.Mossy(ctx.Map, p, seedOffset)),
                 Swamp = swamp,
                 Peat = peat,
                 Blight = blight,
                 Bare = bare,
+                Road = road && swamp == 0 && waterTop <= surface && caveKind != 3,
                 DeepFloor = deepFloor,
                 DeepHeight = deepHeight,
                 DeepWaterTop = deepHeight > 0 ? math.min(deepWater, deepFloor + deepHeight - 1) : int.MinValue,
@@ -1423,8 +1490,8 @@ namespace Hearth.Voxels
                 Beach = beach && surface < rockyFrom,
                 Boulder = boulder > 0,
                 RockHeight = (byte)boulder,
-                SnowCap = mountains && surface >= SnowCapFrom && waterTop <= surface,
-                Rocky = surface >= rockyFrom,
+                SnowCap = mountains && waterTop <= surface && (baked ? biome == Biome.Cold && surface >= Geo.GeoRules.SnowFrom : surface >= SnowCapFrom),
+                Rocky = surface >= rockyFrom || (cover & Geo.GeoBlocks.Rock) != 0,
                 Patch = noise.snoise(p * 0.025f + seedOffset * 1.7f + 211.4f) > 0.35f,
                 // River banks have clay under the grass, in patches.
                 Clay = bank && biome != Biome.Desert && surface < rockyFrom && waterTop <= surface && boulder == 0
@@ -1480,6 +1547,7 @@ namespace Hearth.Voxels
 
         public static ushort TopBlock(in TerrainColumn column)
         {
+            if (column.Road) return BlockIds.Trail;
             // H4-6: o cone de basalto com faixas de cinza; o anel de terra de cinza em volta.
             if (column.Volcano >= VolcanoShape.Cone) return VolcanoShape.ConeBlock(column.Surface);
             if (column.Volcano == VolcanoShape.Ring && !column.HasWater) return BlockIds.Ash;
@@ -1563,13 +1631,12 @@ namespace Hearth.Voxels
             var ancient = new NativeList<int>(4, Allocator.Temp);
             if (ctx.Map.Forest.Exists)
                 AncientGrove.Collect(ctx.Map, origin, origin + size - 1, ancient);
-            bool forest = ctx.Map.Forest.Exists && math.distancesq((float2)(origin.xz + size.xz / 2), ctx.Map.Forest.Centre)
-                          <= (ctx.Map.Forest.Radius + size.x) * (ctx.Map.Forest.Radius + size.x);
+            bool forest = ctx.Map.Forest.Exists && ctx.Map.Forest.Shape.Edge(origin.xz + size.xz / 2) <= size.x;
             // H4-4: o pântano perto (salgueiros, coração, raízes, palafita, plantas) e a mancha (folhas que caem).
             SwampSite swampSite = ctx.Map.Swamp;
-            float swampReach = swampSite.Radius + SwampRules.EdgeWobble + SwampRules.BlightBeyond + size.x;
+            float swampReach = SwampRules.EdgeWobble + SwampRules.BlightBeyond + size.x;
             float2 subMid = (float2)(origin.xz + size.xz / 2);
-            bool swampNear = swampSite.Exists && (math.distancesq(subMid, swampSite.Centre) <= swampReach * swampReach
+            bool swampNear = swampSite.Exists && (swampSite.Shape.Edge(subMid) <= swampReach
                 // H4-7: o coração nascido da semente e a própria semente, fora do pântano.
                 || (swampSite.HeartMoved && math.distance(subMid, swampSite.HeartCentre) <= Hearth.Village.WorldEventRules.SeedMax + SwampRules.RootDistance + size.x)
                 || (swampSite.SeedBlight > 0f && math.distance(subMid, swampSite.SeedAt) <= swampSite.SeedBlight + size.x));

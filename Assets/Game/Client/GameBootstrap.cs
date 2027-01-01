@@ -121,6 +121,7 @@ namespace Hearth.Client
                 StartCoroutine(NewGame(seed, settlers));
             }
             else if (AutoStartSeed.HasValue) { if (AutoStartSize.HasValue) _ui.ChosenWorldSize = AutoStartSize.Value; StartCoroutine(NewGame(AutoStartSeed.Value, null)); }
+            else if (ChooseBannerSeed.HasValue && AutoStartSize.HasValue) { _ui.ChosenWorldSize = AutoStartSize.Value; StartCoroutine(NewGame(ChooseBannerSeed.Value, null)); }
             else if (ChooseBannerSeed.HasValue) StartCoroutine(NewGame(ChooseBannerSeed.Value, null));
             else
             {

@@ -82,8 +82,10 @@ namespace Hearth.Village
         public bool Set;
         /// <summary>A planta já foi olhada (sem maciço nela, não olha de novo).</summary>
         public bool Looked;
-        public float2 Centre;
-        public float Radius;
+        /// <summary>O contorno do maciço (o do mapa).</summary>
+        public PlaceShape Shape;
+        public float2 Centre => Shape.Centre;
+        public float Radius => Shape.Radius;
         public int3 Table, Den;
         public bool HasTable, HasDen;
         public bool TrollDead, TrollFound;
@@ -109,7 +111,7 @@ namespace Hearth.Village
         public static bool InMassif(EntityManager em, float2 p)
         {
             MassifState s = Massif.State(em);
-            return s.Set && s.Radius > 0f && math.distance(p, s.Centre) <= s.Radius;
+            return s.Set && s.Radius > 0f && s.Shape.Contains(p);
         }
 
         /// <summary>A toca do urso-gigante e uma matilha de lobos-das-neves no maciço (uma vez, com as outras tocas).</summary>
@@ -121,7 +123,7 @@ namespace Hearth.Village
             int bear = Lairs.Add(em, colony, WildAnimalKind.Bear, s.Den, 1, now);
             SetVariant(em, colony, bear, FaunaVariant.Giant);
             // A matilha no outro lado do maciço (a toca do urso é dele).
-            float2 away = s.Centre + math.normalizesafe(s.Centre - (float2)s.Den.xz, new float2(1f, 0f)) * s.Radius * 0.4f;
+            float2 away = s.Shape.Toward(math.normalizesafe(s.Centre - (float2)s.Den.xz, new float2(1f, 0f)), 0.4f);
             using var q = em.CreateEntityQuery(typeof(VoxelWorldConfig), typeof(WorldMapData));
             if (q.IsEmpty) return;
             TerrainContext ctx = VoxelWorldBootstrap.TerrainContextOf(em);
@@ -157,7 +159,7 @@ namespace Hearth.Village
             }
             s = new MassifState
             {
-                Set = true, Centre = site.Centre, Radius = site.Radius,
+                Set = true, Shape = site.Shape,
                 Table = site.Table, HasTable = !site.Table.Equals(default(int3)),
                 Den = site.Den, HasDen = !site.Den.Equals(default(int3)),
                 TrollHealth = MassifCreatureRules.TrollHealth,
@@ -178,7 +180,7 @@ namespace Hearth.Village
         {
             Save(em, new MassifState
             {
-                Set = true, Centre = centre, Radius = radius, Table = table, HasTable = true, Den = den, HasDen = !den.Equals(default(int3)),
+                Set = true, Shape = new PlaceShape(centre, radius), Table = table, HasTable = true, Den = den, HasDen = !den.Equals(default(int3)),
                 TrollHealth = MassifCreatureRules.TrollHealth,
             });
         }
@@ -311,7 +313,7 @@ namespace Hearth.Village
             {
                 if (em.GetComponentData<Villager>(v).IsTrader || em.HasComponent<Captive>(v) || em.HasComponent<Travelling>(v)) continue;
                 _people.Add(v);
-                if (s.Set && math.distance(em.GetComponentData<VillagerBody>(v).Position.xz, s.Centre) <= s.Radius + MassifCreatureRules.TrollTerritory) _anyoneNear = true;
+                if (s.Set && s.Shape.Edge(em.GetComponentData<VillagerBody>(v).Position.xz) <= MassifCreatureRules.TrollTerritory) _anyoneNear = true;
             }
         }
 
@@ -483,7 +485,7 @@ namespace Hearth.Village
             foreach (Entity v in _people)
             {
                 float3 at = em.GetComponentData<VillagerBody>(v).Position;
-                if (at.y < FrostRules.SnowLine || math.distance(at.xz, s.Centre) > s.Radius) continue;
+                if (at.y < FrostRules.SnowLine || !s.Shape.Contains(at.xz)) continue;
                 for (int tries = 0; tries < 6 && bodies < s.Elementals; tries++)
                 {
                     float2 off = _random.NextFloat2Direction() * _random.NextFloat(MassifCreatureRules.ElementalSpawnNear, MassifCreatureRules.ElementalSpawnFar);
@@ -681,6 +683,18 @@ namespace Hearth.Village
             return save;
         }
 
+        /// <summary>O contorno vem do mapa (feito da semente); o disco guardado só serve a um mundo sem mapa.</summary>
+        static PlaceShape Outline(EntityManager em, MassifSave save)
+        {
+            using var q = em.CreateEntityQuery(typeof(WorldMapData));
+            if (!q.IsEmpty)
+            {
+                MassifSite site = q.GetSingleton<WorldMapData>().Map.Massif;
+                if (site.Has) return site.Shape;
+            }
+            return new PlaceShape(new float2(save.cx, save.cz), save.radius);
+        }
+
         public static void Restore(EntityManager em, MassifSave save)
         {
             Entity colony = Colony.Ensure(em);
@@ -688,7 +702,7 @@ namespace Hearth.Village
             if (save.set)
                 Massif.Save(em, new MassifState
                 {
-                    Set = true, Centre = new float2(save.cx, save.cz), Radius = save.radius,
+                    Set = true, Shape = Outline(em, save),
                     Table = new int3(save.tx, save.ty, save.tz), Den = new int3(save.dx, save.dy, save.dz), HasTable = save.hasTable, HasDen = save.hasDen,
                     TrollDead = save.trollDead, TrollFound = save.trollFound, TrollHealth = save.trollHealth,
                     OfferingUntil = save.offeringUntil, BlizzardUntil = save.blizzardUntil, Elementals = save.elementals,

@@ -24,18 +24,18 @@ namespace Hearth.Voxels.Tests
         /// <summary>HEARTH_GUARANTEE_SEEDS muda quantas sementes por combinação (rodada curta ou longa).</summary>
         static int SeedCount => int.TryParse(Environment.GetEnvironmentVariable("HEARTH_GUARANTEE_SEEDS"), out int n) ? n : Seeds;
 
-        static string Relief(byte style) => style == TerrainStyles.Highlands ? "Platôs amplos" : "Natural";
+        static string Relief(byte style) => style == TerrainStyles.Highlands ? "Platôs amplos" : style == TerrainStyles.Geo ? "geração nova" : "Natural";
 
         [Test, Timeout(LongTest)]
         public void EveryGoal_CanBeCompleted_InEveryWorld(
             [Values(WorldSize.Small, WorldSize.Medium, WorldSize.Large)] WorldSize size,
-            [Values(TerrainStyles.Highlands, TerrainStyles.Natural)] byte style)
+            [Values(TerrainStyles.Highlands, TerrainStyles.Natural, TerrainStyles.Geo)] byte style)
         {
             var missing = new Dictionary<string, List<string>>();
             var impossible = new Dictionary<WorldGoal, int>();
             var least = new int[WorldGuarantees.Table.Length];
             for (int i = 0; i < least.Length; i++) least[i] = int.MaxValue;
-            int planFailed = 0, retried = 0, incomplete = 0;
+            int planFailed = 0, retried = 0, incomplete = 0, fewestSpots = int.MaxValue;
             double total = 0, slowest = 0, measured = 0;
             void Lacks(string what, string where)
             {
@@ -49,6 +49,17 @@ namespace Hearth.Voxels.Tests
                 slowest = math.max(slowest, WorldMapTimes.Last.Total);
                 if (map.PlanAttempts > 1) retried++;
                 if (map.PlanFailures != 0) { planFailed++; Lacks("a conferência da planta", $"{seed}:{map.PlanFailures}"); }
+                // Na geração nova, todo destino tem caminho a pé, e quase toda a terra: os orcs sempre chegam à vila.
+                if (style == TerrainStyles.Geo)
+                {
+                    int lost = Geo.GeoBridge.Unreached(map);
+                    if (lost > 0) { Lacks("caminho a pé até um destino", $"{seed}:{lost}"); planFailed++; }
+                    // De todo ponto das Terras da vila se sai a pé, e há lugar para o acampamento orc entre 153 e 246 blocos.
+                    int stranded = Geo.GeoBridge.Stranded(map), spots = Geo.GeoBridge.CampSpots(map, out int2 worst);
+                    fewestSpots = math.min(fewestSpots, spots);
+                    if (stranded > 0) { Lacks("saída a pé das Terras da vila", $"{seed}:{stranded} colunas"); planFailed++; }
+                    if (spots < Geo.GeoBridge.CampLeast) { Lacks("lugar do acampamento orc", $"{seed}:{spots} em {worst}"); planFailed++; }
+                }
                 var clock = System.Diagnostics.Stopwatch.StartNew();
                 int[] found = WorldGuarantees.Measure(map, TerrainGenerator.SeedOffset(seed));
                 measured += clock.Elapsed.TotalMilliseconds;
@@ -80,18 +91,20 @@ namespace Hearth.Voxels.Tests
             foreach (KeyValuePair<string, List<string>> m in missing) report.Append($"  FALTA {m.Key} em {m.Value.Count}: {string.Join(" ", m.Value)}\n");
             foreach (WorldGuarantees.Line line in WorldGuarantees.Table)
                 report.Append($"    {line.Goal} · {line.Name}: mínimo {line.Least(size)}, menor visto {least[(int)line.Need]}\n");
+            if (style == TerrainStyles.Geo) report.Append($"  acampamento orc: {fewestSpots} de {Geo.GeoBridge.CampRings.Length * Geo.GeoBridge.CampAngles} lugares no pior estandarte; o último sorteio: {Geo.GeoDraft.Times}\n");
             Debug.Log(report.ToString());
             Assert.AreEqual(0, incomplete, report.ToString());
+            if (style == TerrainStyles.Geo) Assert.AreEqual(0, planFailed, report.ToString());
         }
 
         /// <summary>Coelhos (x) e cervos (y) que as regiões de um lugar da planta sustentam.</summary>
         static int2 Prey(in WorldMap map, in TerrainContext ctx, ulong seed, PlaceKind kind)
         {
             Assert.IsTrue(WorldPlan.TryFind(map.Plan, kind, out PlanPlace place));
-            int2 lo = Regions.Of((int2)(place.Centre - place.Radius)), hi = Regions.Of((int2)(place.Centre + place.Radius)), prey = 0;
+            int2 lo = Regions.Of((int2)(place.Centre - place.Shape.Reach)), hi = Regions.Of((int2)(place.Centre + place.Shape.Reach)), prey = 0;
             for (int z = lo.y; z <= hi.y; z++)
             for (int x = lo.x; x <= hi.x; x++)
-                if (math.distance(Regions.Centre(new int2(x, z)), place.Centre) <= place.Radius)
+                if (place.Shape.Contains(Regions.Centre(new int2(x, z))))
                     prey += Fauna.Cap(Regions.Rate(new int2(x, z), ctx, seed).Fauna);
             return prey;
         }

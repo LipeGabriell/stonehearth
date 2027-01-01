@@ -823,6 +823,28 @@ namespace Hearth.Voxels.Tests
             Assert.Greater(NavCore.FloorFactor(BlockIds.Trail), NavCore.FloorFactor(BlockIds.Road), "half the road's gain");
         }
 
+        /// <summary>Um passo fora do que está carregado, entre dois no mesmo pedaço carregado, não trava a conta dos outros.</summary>
+        [Test]
+        public void AStepOutsideTheLoadedWorld_DoesNotStopTheCounting()
+        {
+            _w.Village();
+            Tick();
+            VoxelReader reader = VoxelReader.Create(Em);
+            int3 near = _w.Banner + new int3(1, 0, 0), beside = _w.Banner + new int3(2, 0, 0);
+            int3 away = _w.Feet(new int2(8, 8));
+            Assert.IsTrue(reader.IsLoaded(near) && reader.IsLoaded(beside), "junto do estandarte está carregado");
+            Assert.IsFalse(reader.IsLoaded(away), "o canto do mundo não está");
+            VoxelWorldBootstrap.RequestEdit(Em, near - new int3(0, 1, 0), BlockIds.Trail);
+            VoxelWorldBootstrap.RequestEdit(Em, beside - new int3(0, 1, 0), BlockIds.Trail);
+            Tick(4);
+            _trails.Step(near, CartRules.TrailStep);
+            _trails.Step(away, CartRules.TrailStep);
+            _trails.Step(beside, CartRules.TrailStep);
+            Tick(8);
+            Assert.AreEqual(CartRules.TrailStep, _trails.PointsAt(near - new int3(0, 1, 0)), "o de antes");
+            Assert.AreEqual(CartRules.TrailStep, _trails.PointsAt(beside - new int3(0, 1, 0)), "o de depois");
+        }
+
         /// <summary>A trilha volta do save com os pontos de cada bloco.</summary>
         [Test]
         public void TheTrailTable_GoesThroughTheSave()

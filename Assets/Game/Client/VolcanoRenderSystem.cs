@@ -56,7 +56,7 @@ namespace Hearth.Client
             {
                 if (q.IsEmpty) return;
                 VolcanoSite site = q.GetSingleton<WorldMapData>().Map.Volcano;
-                if (!site.Has || cam == null || math.distance(((float3)eye).xz, site.Centre) > site.BaseRadius + 200f) return;
+                if (!site.Has || cam == null || site.Shape.Edge(((float3)eye).xz) > 200f) return;
                 Vultures(site, t);
                 for (int i = 0; i < site.Fumaroles.Length; i++)
                 {

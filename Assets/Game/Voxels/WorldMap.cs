@@ -98,6 +98,14 @@ namespace Hearth.Voxels
         /// <summary>H4-4: o pântano (coração, raízes, palafitas) e o estado da mancha que o gerador lê
         /// (SwampSystem o atualiza no jogo). Vazio num mundo sem pântano.</summary>
         public SwampSite Swamp;
+        /// <summary>A geração nova: o mundo pronto bloco a bloco (vazio nos outros relevos).</summary>
+        [ReadOnly] public Geo.GeoBlocks Blocks;
+        /// <summary>Por onde o rio passa em cada célula de rio dela (vazio nos outros relevos: o ponto é sorteado).</summary>
+        [ReadOnly] public NativeArray<float2> RiverAt;
+        /// <summary>O sorteio das cavernas (0: o primeiro): quando falta alguma, só elas são sorteadas de novo, no mesmo relevo.</summary>
+        public uint CaveDraw;
+        /// <summary>A planta de causas dela (o vento, as cadeias, o berço).</summary>
+        public Geo.GeoPlan GeoPlan;
 
         public bool HasPlan => Plan.IsCreated && Plan.Length > 0;
 
@@ -129,6 +137,19 @@ namespace Hearth.Voxels
 
         public bool IsSea(int i) => Height[i] < SeaLevel;
 
+        /// <summary>A coluna é de mar: a célula dela é, ou (na geração nova) a própria coluna.</summary>
+        public bool IsSeaAt(int2 column)
+        {
+            if (Blocks.Made)
+            {
+                if (math.any(column < 0) || math.any(column >= Blocks.Side)) return false;
+                int i = Blocks.Index(column);
+                return Blocks.Water[i] == SeaWaterTop && Blocks.Ground[i] < SeaLevel - 1;
+            }
+            int2 cell = CellOf(column);
+            return InBounds(cell) && IsSea(Index(cell));
+        }
+
         public bool IsRiver(int i) => Flow[i] >= MinRiverFlow && !IsSea(i) && Downstream[i] >= 0;
 
         /// <summary>River half width in voxels, growing with the water it carries.</summary>
@@ -152,6 +173,8 @@ namespace Hearth.Voxels
             while (steps.MoveNext()) { }
             return made[0];
         }
+
+        const uint MostCaveDraws = 12;
 
         /// <summary>The stages of making a world map, in order (BASE-4: for the creation's progress).</summary>
         public static readonly string[] Stages = { "planta", "relevo", "rios", "cavernas" };
@@ -188,6 +211,49 @@ namespace Hearth.Voxels
                 MinRiverFlow = RiverMinFlow,
             };
             float2 seedOffset = TerrainGenerator.SeedOffset(seed);
+            map.Blocks = new Geo.GeoBlocks(0, allocator);
+            map.RiverAt = new NativeArray<float2>(style == TerrainStyles.Geo ? n : 0, allocator);
+            if (style == TerrainStyles.Geo && WorldSizes.OfVoxels(worldSizeInVoxels) != WorldSize.Test)
+            {
+                // Sorteia de novo, a partir de onde parou, enquanto a tabela de garantias não fecha; se nenhum serve, o melhor.
+                WorldSize whole = WorldSizes.OfVoxels(worldSizeInVoxels);
+                int draft = 1, kept = 1, fewest = int.MaxValue;
+                for (bool last = false; ;)
+                {
+                    yield return Stages[1];
+                    var clock = System.Diagnostics.Stopwatch.StartNew();
+                    map.Blocks.Dispose();
+                    int made = Geo.GeoBridge.Fill(ref map, seed, draft, allocator, out int lacks);
+                    times.Erosion += clock.Elapsed.TotalMilliseconds;
+                    yield return Stages[3];
+                    int caves = 0, rest = 0;
+                    for (map.CaveDraw = 0; ; map.CaveDraw++)
+                    {
+                        Contents(ref map, seedOffset, allocator, ref times);
+                        if (map.CaveDraw == 0) Geo.GeoBridge.Trails(ref map);
+                        clock.Restart();
+                        caves = rest = 0;
+                        foreach (WorldGuarantees.Line line in WorldGuarantees.Missing(WorldGuarantees.Measure(map, seedOffset), whole))
+                            if (line.Goal == WorldGoal.Caves || line.Need == WorldNeed.Caverns) caves++;
+                            else rest++;
+                        times.Guarantees += clock.Elapsed.TotalMilliseconds;
+                        if (caves == 0 || rest + lacks > 0 || map.CaveDraw == MostCaveDraws) break;
+                        map.DisposeContents(keepLakes: true);
+                    }
+                    clock.Restart();
+                    lacks += caves + rest + Geo.GeoBridge.Unreached(map) + (Geo.GeoBridge.Stranded(map) > 0 ? 1 : 0) + (Geo.GeoBridge.CampSpots(map, out _) < Geo.GeoBridge.CampLeast ? 1 : 0);
+                    times.Guarantees += clock.Elapsed.TotalMilliseconds;
+                    map.PlanFailures = lacks > 0 ? WorldPlan.FailGuarantee : 0;
+                    if (lacks == 0 || last) break;
+                    if (lacks < fewest) { fewest = lacks; kept = made; }
+                    last = made >= Geo.GeoDraft.Most;
+                    if (last && kept == made) break;
+                    draft = last ? kept : made + 1;
+                    map.DisposeContents();
+                }
+                Finish(ref map, ref times, into);
+                yield break;
+            }
 
             // The plan (the three world sizes only), laid again with a sub-seed while its check fails.
             // The finished world is then counted against the table of guarantees (WorldGuarantees):
@@ -406,14 +472,21 @@ namespace Hearth.Voxels
             if (RiverDrop.IsCreated) RiverDrop.Dispose();
             if (RiverNear.IsCreated) RiverNear.Dispose();
             if (Plan.IsCreated) Plan.Dispose();
+            Blocks.Dispose();
+            if (RiverAt.IsCreated) RiverAt.Dispose();
         }
 
         /// <summary>Throw away what Rivers and Contents made (a try that failed its count), so
         /// another can be made on the same map.</summary>
-        void DisposeContents()
+        void DisposeContents(bool keepLakes = false)
         {
-            if (Lakes.IsCreated) Lakes.Dispose();
-            if (LakeAt.IsCreated) LakeAt.Dispose();
+            if (!keepLakes)
+            {
+                if (Lakes.IsCreated) Lakes.Dispose();
+                if (LakeAt.IsCreated) LakeAt.Dispose();
+                Lakes = default;
+                LakeAt = default;
+            }
             if (Caverns.IsCreated) Caverns.Dispose();
             if (Tunnels.IsCreated) Tunnels.Dispose();
             if (Sinks.IsCreated) Sinks.Dispose();
@@ -424,8 +497,6 @@ namespace Hearth.Voxels
             if (DeepProps.IsCreated) DeepProps.Dispose();
             if (DeepPropColumns.IsCreated) DeepPropColumns.Dispose();
             if (AncientTrees.IsCreated) AncientTrees.Dispose();
-            Lakes = default;
-            LakeAt = default;
             Caverns = default;
             Tunnels = default;
             Sinks = default;
@@ -803,7 +874,7 @@ namespace Hearth.Voxels
                 float h = PlanPush.PushRelief(p, Height[i], Plan, SeedOffset, cradleAnchor, forestAnchor, massifCrest);
                 for (int k = 0; k < Plan.Length; k++)
                 {
-                    float d = math.distance(p, Plan[k].Centre);
+                    float d = Plan[k].Shape.Far(p);
                     if (d > Plan[k].Radius) continue;
                     if (h < WorldMap.SeaLevel + WorldPlanRules.MendLand && Plan[k].Kind != PlaceKind.Swamp) h = WorldMap.SeaLevel + WorldPlanRules.MendLand;
                     else if (h < WorldMap.SeaLevel) h = WorldMap.SeaLevel + 0.5f;

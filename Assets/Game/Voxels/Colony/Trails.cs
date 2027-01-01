@@ -130,7 +130,10 @@ namespace Hearth.Village
         {
             if (reader.IsLoaded(at)) return reader.Block(at);
             TravelSystem travel = World.GetExistingSystemManaged<TravelSystem>();
-            return travel != null ? travel.BlockAt(at) : BlockIds.Air;
+            if (travel == null) return BlockIds.Air;
+            ushort block = travel.BlockAt(at);
+            reader = VoxelReader.Create(em); // BlockAt termina os trabalhos e invalida o que o leitor guardava
+            return block;
         }
 
         void Count(EntityManager em)

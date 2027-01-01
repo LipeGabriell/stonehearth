@@ -130,8 +130,8 @@ namespace Hearth.Village
             {
                 uint k = math.hash(new uint2(h, (uint)n));
                 float a = (k & 0xFFFF) / 65536f * 6.2831853f;
-                float r = s.Radius * (0.35f + 0.5f * ((k >> 16) & 0xFF) / 255f);
-                int2 cell = (int2)math.floor((s.Centre + new float2(math.cos(a), math.sin(a)) * r) / SwampRules.WillowGrid);
+                float share = 0.35f + 0.5f * ((k >> 16) & 0xFF) / 255f;
+                int2 cell = (int2)math.floor(s.Shape.Toward(new float2(math.cos(a), math.sin(a)), share) / SwampRules.WillowGrid);
                 if (!Swamp.WillowOfCell(s, cell, seedOffset, out int2 trunk, out _, out _)) continue;
                 bool apart = true;
                 foreach (SpiderNest o in nests) if (math.distance((float2)o.At.xz, trunk) < 40f) apart = false;

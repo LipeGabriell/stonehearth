@@ -1,14 +1,14 @@
 # Testes de regressao em copia isolada. Pode rodar com o projeto aberto no editor.
 [CmdletBinding()]
 param(
-    [ValidateSet('construcao','interface','hud','desempenho','h2','arte','nevoa','mundo','medidas','vulcao','rota','eventos','fogueira','fogueira-telas','mascote','mascote-telas','bancada','combate','cena','defeitos','mapa','mapa-telas','animais','animais-telas','carroca','carroca-telas','oficios-telas','cidade-telas','moradores-telas','ficha-telas','construir-telas','colocar-telas','zonas-telas','fichas','inicio-telas','magias','magias-telas','magias-cena','tudo')]
+    [ValidateSet('construcao','interface','hud','desempenho','h2','arte','nevoa','mundo','medidas','vulcao','rota','eventos','fogueira','fogueira-telas','mascote','mascote-telas','bancada','combate','cena','defeitos','mapa','mapa-telas','animais','animais-telas','carroca','carroca-telas','oficios-telas','cidade-telas','moradores-telas','ficha-telas','construir-telas','colocar-telas','zonas-telas','partida-geo','fichas','inicio-telas','magias','magias-telas','magias-cena','tudo')]
     [string]$Grupo = 'construcao',
     # Grupo cena: nome em Tools/cenas (sem .cena), caminho de um .cena, lista separada por virgula, ou 'todas'.
     [string]$Cena = 'todas',
     # Grupo cena: para onde copiar capturas e despejos (padrao: Captures/cenas na worktree deste script).
     [string]$Saida = '',
     # So no h2: de 1 a 4 roda um quarto (de 16 a 22 minutos cada, em vez de 80); as quatro juntas sao o h2 inteiro.
-    [ValidateRange(0,4)][int]$Parte = 0,
+    [ValidateRange(0,5)][int]$Parte = 0,
     # Testes avulsos no lugar dos do grupo: 'CartTests;VillagerTests.Wolf' (o grupo ainda diz o modo).
     [string]$Filtro = '',
     # Nome de produto descartavel: as preferencias (teclas, volumes) ficam fora das de quem joga. O mesmo perfil em
@@ -96,6 +96,8 @@ $Cases = switch ($Grupo) {
     }
     # Cenas roteirizadas da bancada (Tools/cenas/LEIA-ME.md): capturas e despejos para olhar.
     'cena' { 'SceneScriptRunner' }
+    # O começo de uma partida na geração nova, em cada tamanho.
+    'partida-geo' { 'GeoStartTests' }
     # H4-6: só o que a lava, o vulcão, o dragão e o Mago tocam (a rodada curta; o h2 inteiro os inclui).
     'vulcao' {
         'PlaceCatalogTests'
@@ -167,6 +169,11 @@ $Cases = switch ($Grupo) {
         'WorldPlanTests'
         # Garantias (22/12): todo objetivo possivel em toda semente, tamanho e relevo.
         'WorldGuaranteesTests'
+        # 26/12: vizinhancas proibidas, agua e as pranchas.
+        'WorldSenseTests'
+        # A geracao nova: rios, vizinhancas, berco, platos, quedas, blocos, semelhanca entre mundos e rotas.
+        'GeoWorldTests'
+        'GeoRoutesTests'
         # H4-1: a camada profunda gerada.
         'DeepCaveGenerationTests'
         # H4-5: a floresta ancestral gerada.
@@ -403,13 +410,15 @@ $Cases = switch ($Grupo) {
 if ($Parte -gt 0) {
     if ($Grupo -ne 'h2') { throw 'A parte so vale para o grupo h2.' }
     # As classes mais demoradas, repartidas pelo tempo medido em 25/12. O que nao estiver nas duas
-    # listas do 1, do 2 e do 4 vai na terceira: um teste novo nunca fica de fora.
+    # listas do 1, do 2, do 4 e do 5 vai na terceira: um teste novo nunca fica de fora.
     $Um = 'DiplomacyTests','AmbushTests','OrcPatrolTests','SettlementTests'
     $Dois = 'CityTests','OutpostRaidTests','CartTests','MilitiaEngineerExpeditionTests','StreamAnchorTests'
     $Quatro = 'RouteTests','OutpostLifeTests','PetTravelTests'
-    $Falta = @($Um + $Dois + $Quatro | Where-Object { $Cases -notcontains $_ })
+    # 27/12: a terceira passou de 660 testes e de 7 GB de memoria; estas sao metade do tempo dela.
+    $Cinco = 'MapTests','OrcCampTests','OrcCampFarTests','GovernmentTests','StockFlowTests'
+    $Falta = @($Um + $Dois + $Quatro + $Cinco | Where-Object { $Cases -notcontains $_ })
     if ($Falta.Count -gt 0) { throw "Fora do h2: $($Falta -join ', ')" }
-    $Cases = switch ($Parte) { 1 { $Um } 2 { $Dois } 4 { $Quatro } 3 { $Cases | Where-Object { $_ -notin $Um -and $_ -notin $Dois -and $_ -notin $Quatro } } }
+    $Cases = switch ($Parte) { 1 { $Um } 2 { $Dois } 4 { $Quatro } 5 { $Cinco } 3 { $Cases | Where-Object { $_ -notin $Um -and $_ -notin $Dois -and $_ -notin $Quatro -and $_ -notin $Cinco } } }
 }
 if ($Filtro) { $Cases = $Filtro.Split(';,') | ForEach-Object { $_.Trim() } | Where-Object { $_ } }
 $Tests = $Cases | ForEach-Object { if ($_) { "Hearth.Voxels.Tests.$_" } else { "Hearth.Voxels.Tests" } }
@@ -476,7 +485,7 @@ if ($Perfil) {
     if ($Novo -eq $Txt) { $Vaga.Tranca.Dispose(); throw 'productName nao encontrado em ProjectSettings' }
     [IO.File]::WriteAllText($Cfg, $Novo)
 }
-$Mode = if ($Grupo -in 'interface','hud','arte','nevoa','fogueira-telas','mascote-telas','mapa-telas','animais-telas','carroca-telas','oficios-telas','cidade-telas','moradores-telas','ficha-telas','construir-telas','colocar-telas','zonas-telas','inicio-telas','magias-telas','magias-cena','cena') { 'PlayMode' } else { 'EditMode' }
+$Mode = if ($Grupo -in 'interface','hud','arte','nevoa','fogueira-telas','mascote-telas','mapa-telas','animais-telas','carroca-telas','oficios-telas','cidade-telas','moradores-telas','ficha-telas','construir-telas','colocar-telas','zonas-telas','partida-geo','inicio-telas','magias-telas','magias-cena','cena') { 'PlayMode' } else { 'EditMode' }
 $PriorScene = $env:HEARTH_SCENE
 if ($Grupo -eq 'cena') {
     # Os roteiros vao junto na copia (ela so leva Assets, Packages e ProjectSettings).

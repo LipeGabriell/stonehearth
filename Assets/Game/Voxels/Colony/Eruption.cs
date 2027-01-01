@@ -147,9 +147,9 @@ namespace Hearth.Village
             for (int i = 0; i < n; i++)
             {
                 float a = start + i * (2f * math.PI / n) + r.NextFloat(-0.4f, 0.4f);
-                float2 p = site.Centre + new float2(math.cos(a), math.sin(a)) * site.BaseRadius * WorldEventRules.VentSlope;
+                float2 p = site.Shape.Toward(new float2(math.cos(a), math.sin(a)), WorldEventRules.VentSlope);
                 // No chão de verdade: perto da base o terreno pode passar por cima do cone, e a boca ficava enterrada.
-                int y = math.max(VolcanoShape.ConeSurface(site, p), Ground(em, (int2)math.floor(p)));
+                int y = math.max(VolcanoShape.Ground(site, map, p), Ground(em, (int2)math.floor(p)));
                 var vent = new int3((int)math.floor(p.x), y + 1, (int)math.floor(p.y));
                 vents = Vents(em);
                 vents.Add(new EruptionVent { Cell = vent });
@@ -203,7 +203,7 @@ namespace Hearth.Village
                 along += WorldEventRules.FlowStep;
                 if (map.IsCreated && map.Height.IsCreated && map.HeightAt(p) < WorldMap.SeaLevel) break; // no mar: basalto ali
                 if (map.IsCreated && (math.any(p < 1f) || math.any(p > (float2)(map.Size * WorldMap.CellSize) - 1f))) break; // a borda do mundo
-                if (math.distance(p, site.Centre) > site.BaseRadius) beyond += WorldEventRules.FlowStep;
+                if (!site.Shape.Contains(p)) beyond += WorldEventRules.FlowStep;
                 if (beyond >= beyondBase) break;
             }
             return along;
@@ -212,7 +212,8 @@ namespace Hearth.Village
         /// <summary>A altura do relevo para a lava: o cone dentro dele, o mapa geral fora.</summary>
         static float Height(in WorldMap map, in VolcanoSite site, float2 p)
         {
-            if (site.Has && math.distance(p, site.Centre) <= site.BaseRadius) return VolcanoShape.ConeSurface(site, p);
+            if (site.Has && site.Shape.Contains(p)) return VolcanoShape.Ground(site, map, p);
+            if (map.IsCreated && map.Blocks.Made) return map.Blocks.Ground[map.Blocks.Index((int2)math.floor(p))];
             return map.IsCreated && map.Height.IsCreated ? map.HeightAt(p) : 0f;
         }
 
@@ -324,7 +325,7 @@ namespace Hearth.Village
             for (int i = 0; i < n; i++)
             {
                 float a = r.NextFloat(0f, 2f * math.PI), d = r.NextFloat(0.35f, 0.85f);
-                float2 p = s.Volcano + new float2(math.cos(a), math.sin(a)) * s.BaseRadius * d;
+                float2 p = (site.Has ? site.Shape : new PlaceShape(s.Volcano, s.BaseRadius)).Toward(new float2(math.cos(a), math.sin(a)), d);
                 ushort block = i < crystals ? BlockIds.IgneousCrystal : (i % 2 == 0 ? BlockIds.BlackIron : BlockIds.Obsidian);
                 veins = Veins(em);
                 veins.Add(new EruptionVein { Column = (int2)math.floor(p), Block = block });

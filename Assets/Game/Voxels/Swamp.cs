@@ -12,8 +12,10 @@ namespace Hearth.Voxels
     public struct SwampSite
     {
         public bool Exists;
-        public float2 Centre;
-        public float Radius;
+        /// <summary>O contorno: quem pergunta se um ponto está dentro pergunta a ele.</summary>
+        public PlaceShape Shape;
+        public float2 Centre { get => Shape.Centre; set => Shape.Centre = value; }
+        public float Radius { get => Shape.Radius; set => Shape.Radius = value; }
         /// <summary>O canto do tronco do coração (3 × 3) e o chão debaixo dele.</summary>
         public int2 Heart;
         public int HeartBase;
@@ -48,7 +50,7 @@ namespace Hearth.Voxels
         public float2 HeartCentre => (float2)Heart + SwampRules.HeartTrunk * 0.5f;
         public int2 Hut => WitchAt == 0 ? HutA : HutB;
         public int HutBase => WitchAt == 0 ? HutABase : HutBBase;
-        public bool Contains(float2 p) => Exists && math.distancesq(p, Centre) <= Radius * Radius;
+        public bool Contains(float2 p) => Exists && Shape.Contains(p);
     }
 
     /// <summary>Os números do pântano gerado (H4-4, Parte A) e da mancha que o gerador desenha.</summary>
@@ -118,7 +120,7 @@ namespace Hearth.Voxels
         public static bool InSwamp(in SwampSite s, float2 p, float2 seedOffset)
         {
             if (!s.Exists) return false;
-            float d = math.distance(p, s.Centre);
+            float d = s.Shape.Far(p);
             if (d > s.Radius + SwampRules.EdgeWobble) return false;
             float wobble = noise.snoise(p * 0.025f + seedOffset * 1.3f + 57.1f) * SwampRules.EdgeWobble;
             return d <= s.Radius + wobble;
@@ -172,6 +174,12 @@ namespace Hearth.Voxels
             peat = 0;
             if (!s.Exists || waterTop > surface || !InSwamp(s, p, seedOffset)) return SwampGround.None;
             if (!test && (surface > WorldMap.SeaLevel + SwampRules.MaxAboveSea || humidity <= SwampRules.Humidity)) return SwampGround.None;
+            return Marsh(s, p, seedOffset, ref surface, ref waterTop, out peat);
+        }
+
+        /// <summary>A lama, a poça ou a ilhota de uma coluna que é do pântano.</summary>
+        public static byte Marsh(in SwampSite s, float2 p, float2 seedOffset, ref int surface, ref int waterTop, out byte peat)
+        {
             peat = (byte)(SwampRules.PeatMin + (int)(Hash((int2)math.floor(p), seedOffset, 0x9EA7) % (uint)(SwampRules.PeatMax - SwampRules.PeatMin + 1)));
             if (IsletAt(p, seedOffset)) return SwampGround.Islet;
             if (PoolAt(p, seedOffset) && !Structure(s, (int2)math.floor(p)))
@@ -293,7 +301,7 @@ namespace Hearth.Voxels
             into.Clear();
             if (!s.Exists) return;
             int reach = SwampRules.WillowCrownMax + 1;
-            float far = s.Radius + SwampRules.EdgeWobble + reach;
+            float far = s.Shape.Reach + SwampRules.EdgeWobble + reach;
             float2 mid = (float2)(lo + hi) * 0.5f;
             if (math.distance(mid, s.Centre) > far + math.length((float2)(hi - lo)) * 0.5f) return;
             int2 c0 = (int2)math.floor((float2)(lo - reach) / SwampRules.WillowGrid), c1 = (int2)math.floor((float2)(hi + reach) / SwampRules.WillowGrid);
@@ -376,8 +384,8 @@ namespace Hearth.Voxels
         {
             map.Swamp = default;
             var s = new SwampSite();
-            if (WorldPlan.TryFind(map.Plan, PlaceKind.Swamp, out PlanPlace place)) { s.Centre = place.Centre; s.Radius = place.Radius; }
-            else if (!map.HasPlan && SwampTest.Swamp.HasValue) { s.Centre = SwampTest.Swamp.Value.xy; s.Radius = SwampTest.Swamp.Value.z; }
+            if (WorldPlan.TryFind(map.Plan, PlaceKind.Swamp, out PlanPlace place)) s.Shape = place.Shape;
+            else if (!map.HasPlan && SwampTest.Swamp.HasValue) s.Shape = new PlaceShape(SwampTest.Swamp.Value.xy, SwampTest.Swamp.Value.z);
             else return;
             if (!TerrainStyles.UsesNaturalLevels(map.Style)) return;
             s.Exists = true;
@@ -405,9 +413,40 @@ namespace Hearth.Voxels
             float hutTurn = Unit(Hash(seedOffset, 9, 0x4877)) * 6.2831853f;
             float2 dir = new float2(math.cos(hutTurn), math.sin(hutTurn));
             float far = math.max(s.Radius * SwampRules.HutShare, SwampRules.BlightStart + 25f);
-            s.HutA = Dry(ctx, heart + dir * far, 0x4877, out s.HutABase);
-            s.HutB = Dry(ctx, heart - dir * far, 0x4878, out s.HutBBase);
+            if (s.Shape.IsDisc)
+            {
+                s.HutA = Dry(ctx, heart + dir * far, 0x4877, out s.HutABase);
+                s.HutB = Dry(ctx, heart - dir * far, 0x4878, out s.HutBBase);
+            }
+            else
+            {
+                // Num pântano de contorno irregular, as duas beiras mais compridas dele, uma longe da outra.
+                s.HutA = Edge(s, ctx, heart, hutTurn, 0f, new int2(int.MinValue / 4), out s.HutABase);
+                s.HutB = Edge(s, ctx, heart, hutTurn + math.PI, SwampRules.BlightStart, s.HutA, out s.HutBBase);
+            }
             map.Swamp = s;
+        }
+
+        /// <summary>Um lugar seco na beira do pântano, fora da mancha de partida e a tanto da outra palafita: a direção mais
+        /// perto da sorteada que serve.</summary>
+        static int2 Edge(in SwampSite s, in TerrainContext ctx, float2 heart, float turn, float apart, int2 other, out int ground)
+        {
+            int2 best = default;
+            ground = 0;
+            for (int k = 0; k < 48; k++)
+            {
+                float a = turn + (k % 2 == 0 ? -1f : 1f) * ((k + 1) / 2) * math.PI / 24f;
+                float2 way = new float2(math.cos(a), math.sin(a));
+                float2 at = s.Shape.Toward(way, SwampRules.HutShare);
+                if (math.distance(at, heart) < SwampRules.BlightStart + 12f) at = heart + way * (SwampRules.BlightStart + 12f);
+                int2 dry = Dry(ctx, at, 0x4877, out int b);
+                TerrainColumn c = TerrainGenerator.Column(dry.x, dry.y, ctx);
+                if (k == 0) { best = dry; ground = b; }
+                if (c.HasWater || c.Surface <= WorldMap.SeaLevel - 1 || s.Shape.Edge(dry) > SwampRules.EdgeWobble + SwampRules.BlightBeyond - 4f || math.distance((float2)dry, (float2)other) < apart) continue;
+                ground = b;
+                return dry;
+            }
+            return best;
         }
 
         /// <summary>A coluna seca (lama, ilhota ou terra) mais perto de um ponto, numa espiral curta; o chão dela.</summary>

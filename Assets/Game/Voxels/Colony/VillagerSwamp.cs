@@ -234,7 +234,7 @@ namespace Hearth.Village
             {
                 MechanicalPart p = em.GetComponentData<MechanicalPart>(e);
                 if (!Incense.Holder(p.Kind) || !MechanicsSystem.IsBuilt(em, e) || !Ours(v, p.Anchor)) continue;
-                if (math.distance(((float3)p.Anchor).xz, map.Swamp.Centre) > map.Swamp.Radius + 60f) continue;
+                if (map.Swamp.Shape.Edge(((float3)p.Anchor).xz) > 60f) continue;
                 if (em.HasComponent<IncenseBurning>(e) && em.GetComponentData<IncenseBurning>(e).Until > _now) continue;
                 if (IsReserved(p.Anchor, v) || !Reserve(p.Anchor, v)) continue;
                 Begin(v, new VillagerTask { Kind = TaskKind.BurnIncense, Entity = e, Target = p.Anchor, Item = Item.RepellentIncense, Count = 1 }, "acendendo incenso repelente");
@@ -256,7 +256,7 @@ namespace Hearth.Village
             if (!flower && !fungus && !weed) { _needCooldown[(v, TaskKind.PickSwamp)] = _now + 60.0; return false; }
             int3 feet = em.GetComponentData<VillagerBody>(v).Feet;
             WorldMap map = SwampMap();
-            if (math.distance(((float3)feet).xz, map.Swamp.Centre) > map.Swamp.Radius + 40f) { _needCooldown[(v, TaskKind.PickSwamp)] = _now + 60.0; return false; }
+            if (map.Swamp.Shape.Edge(((float3)feet).xz) > 40f) { _needCooldown[(v, TaskKind.PickSwamp)] = _now + 60.0; return false; }
             float best = float.MaxValue;
             int3 found = default;
             for (int dz = -32; dz <= 32; dz++)

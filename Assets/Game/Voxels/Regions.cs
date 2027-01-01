@@ -113,7 +113,7 @@ namespace Hearth.Voxels
         public const int MassifFauna = 2;
 
         static bool OnMassif(int2 region, in WorldMap map) =>
-            WorldPlan.TryFind(map.Plan, PlaceKind.FrozenMassif, out PlanPlace massif) && math.distance(Centre(region), massif.Centre) <= massif.Radius;
+            WorldPlan.TryFind(map.Plan, PlaceKind.FrozenMassif, out PlanPlace massif) && massif.Shape.Contains(Centre(region));
 
         /// <summary>The place of the world plan a region belongs to (its centre inside the place's
         /// radius, the nearest centre if two hold it); -1 for none, as in a world without a plan.</summary>

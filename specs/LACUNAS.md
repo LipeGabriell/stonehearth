@@ -166,6 +166,10 @@ Nas 27 specs desta ponta, os critérios de aceite foram lidos um a um contra os 
 | X-008 | Interface | `ToggleSubmenu` (os botões antigos `AddSubButton` e `AddGroup`) é código morto e inalcançável. | P | lote de interface 1 | INTERFACE-controle, inventário |
 | X-009 | H2-6 | A lança tem 4,1 blocos: na estocada, a ponta vai a 4 blocos do corpo. | P | decisão do Felipe | ARTE-controle §5, decisões abertas |
 | X-010 | H4-6 | O Guarda com espada de ferro que pega a de aço negro devolve a de ferro ao estoque e volta a contar como tendo a de madeira. Ao deixar o ofício, devolve uma espada de madeira que já tinha devolvido: sobra uma. `VillagerJobs.TakeBlackSword` e `ReturnProfessionTool`. | P | lote de equipamentos (seis espaços) | relatório do lote Acesso, 26/12 |
+| X-020 | BASE-4 | No relevo Vales e rios, a encosta aberta num morro alto das Terras da vila sai como uma pirâmide regular. Falta dar contorno de terra caída. | P | código, sem decisão | geração nova, 27/12 |
+| X-021 | BASE-4 | No relevo Vales e rios, o mundo que falta alguma coisa é sorteado de novo por inteiro. No Grande isso já passou de um minuto e meio, e a tela não anda durante cada sorteio. | M | código, sem decisão | geração nova, 27/12 |
+| X-022 | BASE-2 | A busca de rota em dois níveis, a pé e sem escada, às vezes não acha o caminho serra acima que existe (toca do urso em 2 de 6 mundos medidos). A busca completa, dos orcs, acha. | M | código, sem decisão | geração nova, 27/12 |
+| X-023 | BASE-4 | No relevo Vales e rios, a régua antiga de nascente (31 blocos acima do mar) acusa rios que nascem baixo; a nova usa 14. Falta unificar. | P | código, sem decisão | geração nova, 27/12 |
 
 O item do coordenador "soldados de vila vizinha desenhados como orcs" não está aqui. Pela fala do Felipe, não é defeito para corrigir com um visual genérico: virou A-038, com D-010 e D-011.
 

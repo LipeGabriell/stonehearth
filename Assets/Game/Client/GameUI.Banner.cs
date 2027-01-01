@@ -232,7 +232,7 @@ namespace Hearth.Client
             for (int i = 0; i < Points; i++)
             {
                 float a = i * 2f * math.PI / Points;
-                float2 p = cradle.Centre + new float2(math.sin(a), math.cos(a)) * cradle.Radius;
+                float2 p = cradle.Shape.Toward(new float2(math.sin(a), math.cos(a)), 1f);
                 int x = (int)math.floor(p.x), z = (int)math.floor(p.y);
                 float y = TerrainGenerator.SurfaceHeight(x, z, ctx) + 1f;
                 _cradleEdge.Add(new Vector3(p.x, y, p.y));
