@@ -510,6 +510,8 @@ namespace Hearth.Voxels.Tests
             TownSystem towns = _w.World.CreateSystemManaged<TownSystem>();
             Entity town = Em.CreateEntity(typeof(Town), typeof(OutpostRoad), typeof(TownResident));
             int3 gate = _w.Along(295);
+            // Como no jogo: os corpos ocupam lugar, e três orcs têm de caber em volta de um guarda.
+            var bodies = _w.World.CreateSystemManaged<Hearth.Fighting.BodySpaceSystem>();
             Em.SetComponentData(town, new Town { Name = "Vau Claro", Known = true, Location = gate.xz, NextTrader = _w.Now, NextDay = 1e9,
                 Population = guards == 2 ? 45 : 20, RouteReady = true, Relation = 0.2f, VillageLots = -1 });
             DynamicBuffer<OutpostRoad> road = Em.GetBuffer<OutpostRoad>(town);
@@ -537,6 +539,7 @@ namespace Hearth.Voxels.Tests
             for (int i = 0; i < 5000; i++)
             {
                 Tick();
+                bodies.Update();
                 towns.Update();
                 met |= MeetingCount() > 0;
                 Town t = Em.GetComponentData<Town>(town);

@@ -167,8 +167,11 @@ namespace Hearth.Village
                 {
                     if (FoeNear(spot, r.Position, out float3 foe))
                     {
-                        if (math.distance(foe, r.Position) > Combat.MeleeReach) GoTo(e, ref r, (int3)math.floor(foe + new float3(0f, 0.01f, 0f)), dt, now, ref world);
-                        else FaceAndStrike(ref r, foe, now);
+                        float far = math.distance(foe, r.Position);
+                        if (far <= Combat.MeleeReach) FaceAndStrike(ref r, foe, now);
+                        // A um passo dele, direto: barrado pelos outros, o caminho acabava ali e o orc só assistia à luta.
+                        else if (far <= Combat.MeleeReach + 1f && math.abs(foe.y - r.Position.y) < 0.5f) Close(ref r, foe, dt, ref world);
+                        else GoTo(e, ref r, (int3)math.floor(foe + new float3(0f, 0.01f, 0f)), dt, now, ref world);
                         em.SetComponentData(e, b);
                         return;
                     }
