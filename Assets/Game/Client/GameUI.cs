@@ -789,7 +789,7 @@ namespace Hearth.Client
                 _tip.style.display = DisplayStyle.None;
                 _root.Add(_tip);
             }
-            if (_tip.parent != _root || _tip != _root[_root.childCount - 1]) { _tip.RemoveFromHierarchy(); _root.Add(_tip); }
+            KeepOnTop(_tip, _fps);
             string text = null;
             VisualElement owner = null;
             TextElement pickedText = picked as TextElement;
@@ -836,6 +836,17 @@ namespace Hearth.Client
             }
             _tip.style.left = x;
             _tip.style.top = y;
+        }
+
+        /// <summary>Over everything else on the screen, except what is given to stand above it: moved only
+        /// when something new was put over it (taking it out and in again lays the whole screen out anew).</summary>
+        void KeepOnTop(VisualElement e, VisualElement above)
+        {
+            int at = _root.childCount - 1;
+            if (above != null && at >= 0 && _root[at] == above) at--;
+            if (at >= 0 && _root[at] == e) return;
+            e.RemoveFromHierarchy();
+            _root.Add(e);
         }
 
         string _tipPinned;
@@ -894,7 +905,7 @@ namespace Hearth.Client
                 _fps.style.paddingTop = _fps.style.paddingBottom = 2;
                 _root.Add(_fps);
             }
-            if (_fps.parent != _root || _fps != _root[_root.childCount - 1]) { _fps.RemoveFromHierarchy(); _root.Add(_fps); }
+            KeepOnTop(_fps, null);
             _fps.style.display = GameSettings.ShowFps ? DisplayStyle.Flex : DisplayStyle.None;
             float dt = Time.unscaledDeltaTime;
             _fpsFrames++;

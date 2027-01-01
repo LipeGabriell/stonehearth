@@ -27,6 +27,10 @@ namespace Hearth.Client
             public bool Wanted;
             /// <summary>A count under the icon (a dig's "12/40"), when it has one.</summary>
             public Label Count;
+            /// <summary>As it is on the screen now: shown at all, where, and how big (it pops up growing).</summary>
+            public bool Seen;
+            public Vector2 Spot = new Vector2(float.NaN, 0f);
+            public float Size;
         }
 
         readonly Dictionary<long, TaskMark> _marks = new Dictionary<long, TaskMark>();
@@ -63,6 +67,7 @@ namespace Hearth.Client
                     TerrainContext ctx = default;
                     bool haveCtx = false;
                     VoxelReader reader = VoxelReader.Create(em);
+                    if (_markSpots.Count > orders.Length + 4 * MostMarks) ForgetSpots(orders);
                     for (int i = 0; i < orders.Length && shown < MostMarks; i++)
                     {
                         HarvestOrder o = orders[i];
@@ -98,24 +103,48 @@ namespace Hearth.Client
             }
 
             _marksGone.Clear();
+            float pixel = _root.panel?.scaledPixelsPerPoint ?? 1f;
             foreach (KeyValuePair<long, TaskMark> pair in _marks)
             {
                 TaskMark m = pair.Value;
                 if (!m.Wanted) { _marksGone.Add(pair.Key); continue; }
-                if (!PanelPoint(m.At, out Vector2 panel)) { m.Root.style.display = DisplayStyle.None; continue; }
-                float age = now - m.Born;
-                m.Root.style.display = DisplayStyle.Flex;
-                m.Root.style.left = panel.x;
-                m.Root.style.top = panel.y + Mathf.Round(Mathf.Sin(now * 2.2f + m.At.x * 0.7f + m.At.z * 0.3f) * 2f);
-                m.Root.style.scale = new Scale(Vector2.one * Mathf.Min(1f, 0.4f + age * 4f));
+                bool seen = PanelPoint(m.At, out Vector2 panel);
+                if (seen != m.Seen)
+                {
+                    m.Seen = seen;
+                    m.Root.style.display = seen ? DisplayStyle.Flex : DisplayStyle.None;
+                }
+                if (!seen) continue;
+                // Moved by its transform alone, and only when it goes to another pixel: nothing is laid out again.
+                var spot = new Vector2(Mathf.Round(panel.x * pixel) / pixel, Mathf.Round((panel.y + Mathf.Round(Mathf.Sin(now * 2.2f + m.At.x * 0.7f + m.At.z * 0.3f) * 2f)) * pixel) / pixel);
+                if (spot != m.Spot)
+                {
+                    m.Spot = spot;
+                    m.Root.style.translate = new Translate(spot.x, spot.y);
+                }
+                float size = Mathf.Min(1f, 0.4f + (now - m.Born) * 4f);
+                if (size != m.Size)
+                {
+                    m.Size = size;
+                    m.Root[0].style.scale = new Scale(Vector2.one * size);
+                }
             }
             foreach (long key in _marksGone)
             {
                 _marks[key].Root.RemoveFromHierarchy();
                 _marks.Remove(key);
             }
-            if (_markSpots.Count > 4 * MostMarks) _markSpots.Clear(); // orders done long ago
             TaskMarksShown = _marks.Count;
+        }
+
+        /// <summary>Orders done long ago: where their marks were is forgotten (the others keep theirs).</summary>
+        void ForgetSpots(DynamicBuffer<HarvestOrder> orders)
+        {
+            var standing = new HashSet<int3>();
+            for (int i = 0; i < orders.Length; i++) standing.Add(orders[i].Voxel);
+            var gone = new List<int3>();
+            foreach (int3 spot in _markSpots.Keys) if (!standing.Contains(spot)) gone.Add(spot);
+            foreach (int3 spot in gone) _markSpots.Remove(spot);
         }
 
         void Mark(long key, Vector3 at, Item icon, float now, string count = null)
@@ -136,7 +165,13 @@ namespace Hearth.Client
                     box.Add(counter);
                     inside = box;
                 }
-                m = new TaskMark { Root = Frame(BalloonShape.Speech, BalloonInk, inside), Born = now, Count = counter };
+                // A plain box that moves over the screen, the balloon hanging over its corner.
+                var point = new VisualElement { pickingMode = PickingMode.Ignore, usageHints = UsageHints.DynamicTransform };
+                point.style.position = Position.Absolute;
+                point.style.left = point.style.top = 0;
+                point.style.width = point.style.height = 200;
+                point.Add(Frame(BalloonShape.Speech, BalloonInk, inside));
+                m = new TaskMark { Root = point, Born = now, Count = counter, Seen = true };
                 _tags.Insert(0, m.Root); // under the villagers' balloons
                 _marks[key] = m;
             }
