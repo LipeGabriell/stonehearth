@@ -22,6 +22,19 @@ namespace Hearth.Voxels.Tests
             yield return Frames(6);
         }
 
+        /// <summary>Rola só a lista: a última linha aparece e a energia continua à vista.</summary>
+        IEnumerator ToTheEnd(string last)
+        {
+            // A janela se refaz e repõe a rolagem nos primeiros quadros: rola depois disso, e confere que ficou.
+            yield return Frames(20);
+            UnityEngine.UIElements.ScrollView List() => _root.Q("ficha-magias-lista").Q<UnityEngine.UIElements.ScrollView>();
+            List().scrollOffset = new UnityEngine.Vector2(0f, 9999f);
+            yield return Frames(6);
+            UnityEngine.UIElements.ScrollView view = List();
+            Assert.LessOrEqual(_root.Q(last).worldBound.yMax, view.contentViewport.worldBound.yMax + 2f, $"{last} aparece no fim da lista (conteúdo {view.contentContainer.layout.height:0}, tabela {view.contentContainer[0].layout.height:0}, janela {view.contentViewport.layout.height:0}, rolou {view.scrollOffset.y:0} de {view.verticalScroller.highValue:0})");
+            Assert.LessOrEqual(_root.Q("magias-energia").worldBound.yMax, view.worldBound.yMin + 1f, "a energia fica fora da rolagem");
+        }
+
         [UnityTest, Timeout(480000)]
         public IEnumerator Telas()
         {
@@ -59,8 +72,13 @@ namespace Hearth.Voxels.Tests
                 yield return Frames(6);
                 yield return Open(druid);
                 yield return Shot($"magias-druida-mestre-{w}", wrong, scrolls: h < 900);
+                yield return ToTheEnd("magia-Tempest");
+                yield return Shot($"magias-druida-mestre-fim-{w}", wrong, scrolls: h < 900);
                 yield return Open(mage);
+                Assert.AreEqual(0f, _root.Q("ficha-magias-lista").Q<UnityEngine.UIElements.ScrollView>().scrollOffset.y, 1f, "a lista do outro começa do alto");
                 yield return Shot($"magias-mago-mestre-{w}", wrong, scrolls: h < 900);
+                yield return ToTheEnd("magia-CalmDragon");
+                yield return Shot($"magias-mago-mestre-fim-{w}", wrong, scrolls: h < 900);
             }
             Screen(1600, 900);
             yield return Frames(6);

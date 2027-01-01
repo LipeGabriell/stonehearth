@@ -33,6 +33,8 @@ namespace Hearth.Client
         {
             var tab = Cozy.Column();
             tab.name = "ficha-magias";
+            tab.style.marginBottom = -14; // como as colunas da aba Vida
+            tab.style.height = SheetHeight(); // a energia e a reserva ficam; só a lista rola
             tab.Add(SpellEnergy(em, v, villager));
             double now = em.GetComponentData<WorldTime>(Colony.Ensure(em)).Seconds;
             VisualElement box = SheetBox(null, "ficha-magias-lista");
@@ -40,7 +42,18 @@ namespace Hearth.Client
             table[0].style.display = DisplayStyle.None; // as linhas se explicam sozinhas
             foreach (SpellDef d in Spells.All)
                 if (d.Trade == SpellTrade(em, v) && !Spells.IsHeld(d.Spell)) SpellRow(em, v, d, now, table);
-            box.Add(table);
+            box.style.flexShrink = 1;
+            box.style.minHeight = 0;
+            box.style.marginBottom = 0;
+            var view = new ScrollView(ScrollViewMode.Vertical) { name = "magias-rolagem-" + villager.Id }; // a janela repõe a rolagem pelo nome: cada um com a sua
+            view.horizontalScrollerVisibility = ScrollerVisibility.Hidden;
+            Cozy.StyleScroll(view);
+            view.style.flexShrink = 1;
+            view.style.minHeight = 0;
+            table.style.flexShrink = 0;
+            foreach (VisualElement line in table.Children()) line.style.flexShrink = 0;
+            view.Add(table);
+            box.Add(view);
             tab.Add(box);
             return tab;
         }
@@ -206,7 +219,7 @@ namespace Hearth.Client
 
         static VisualElement SpellIcon(Spell spell, float size)
         {
-            string animal = spell switch { Spell.WolfForm => "wolf", Spell.BearForm => "bear", Spell.DeerForm => "deer", Spell.OwlForm => "fauna/druid_owl", _ => null };
+            string animal = spell switch { Spell.WolfForm => "wolf", Spell.BearForm => "bear", Spell.DeerForm => "deer", Spell.OwlForm => "fauna/owl_a", _ => null };
             if (animal != null)
             {
                 var face = new VisualElement();
@@ -252,15 +265,15 @@ namespace Hearth.Client
             Spell.Fireball => $"{MageRules.BallDamage:0} de dano a até {MageRules.BallReach:0} blocos, e queima madeira",
             Spell.FireLance => $"{SpellTargets.Power * FireSpells.LanceWeight:0} de dano em todos numa linha de {FireSpells.LanceReach:0} blocos",
             Spell.EmberStep => $"Some e reaparece a até {FireSpells.StepReach:0} blocos, sem atravessar parede",
-            Spell.Roots => $"Prende por {DruidSpells.RootsSeconds:0} s num raio de {DruidSpells.RootsRadius:0}; {SpellTargets.Power * DruidSpells.RootsWeight:0} de dano. Chefe e bicho grande só ficam lentos",
-            Spell.Flock => $"Um inimigo erra os golpes por {DruidSpells.FlockSeconds:0} s, a {DruidSpells.FlockPace * 100f:0}% do passo; {SpellTargets.Power * DruidSpells.FlockWeight:0.#} de dano por segundo",
+            Spell.Roots => $"{SpellTargets.Power * DruidSpells.RootsWeight:0} de dano e prende por {DruidSpells.RootsSeconds:0} s em raio {DruidSpells.RootsRadius:0}; chefe fica lento",
+            Spell.Flock => $"Por {DruidSpells.FlockSeconds:0} s o alvo erra, anda a {DruidSpells.FlockPace * 100f:0}% e perde {SpellTargets.Power * DruidSpells.FlockWeight:0.#} por segundo",
             Spell.Thorns => $"{MageRules.WallLength} blocos por {DruidSpells.ThornSeconds:0} s; barra os orcs e fere quem encosta",
-            Spell.OakSkin => $"Defesa +{DruidSpells.OakDefense:0} em alguém da vila por {DruidSpells.OakSeconds:0} s; não soma com a pele de pedra",
-            Spell.AshAegis => $"Em alguém da vila: segura {FireSpells.AegisCharges} tiros ou dura {FireSpells.AegisSeconds:0} s; uma pedra gasta tudo",
-            Spell.ForgeHeart => $"Forja ou fornalha {FireSpells.HeartFaster * 100f:0}% mais rápida e com metade do combustível por {FireSpells.HeartHours:0} h",
+            Spell.OakSkin => $"Defesa +{DruidSpells.OakDefense:0} por {DruidSpells.OakSeconds:0} s; não soma com a poção pele de pedra",
+            Spell.AshAegis => $"Segura {FireSpells.AegisCharges} tiros ou dura {FireSpells.AegisSeconds:0} s; uma pedra gasta tudo",
+            Spell.ForgeHeart => $"Forja {FireSpells.HeartFaster * 100f:0}% mais rápida e metade do combustível por {FireSpells.HeartHours:0} h",
             Spell.SpiritPack => $"{WildSpells.PackWolves} lobos espirituais lutam por {WildSpells.PackSeconds:0} s",
-            Spell.Tempest => $"Raio {WildSpells.StormRadius:0} por {WildSpells.StormSeconds:0} s: a cada {WildSpells.StormEvery:0.#} s cai um raio de {SpellTargets.Power * WildSpells.StormWeight:0} de dano. Apaga fogo",
-            Spell.Phoenix => $"{SpellTargets.Power * FireSpells.PhoenixWeight:0} de dano e fogo numa faixa de {FireSpells.PhoenixReach:0} por {FireSpells.PhoenixHalf * 2f:0}; cura {FireSpells.PhoenixHealShare * 100f:0}% da vida onde ela se desfaz",
+            Spell.Tempest => $"{WildSpells.StormSeconds:0} s em raio {WildSpells.StormRadius:0}: {SpellTargets.Power * WildSpells.StormWeight:0} de dano a cada {WildSpells.StormEvery:0.#} s; apaga o fogo",
+            Spell.Phoenix => $"{SpellTargets.Power * FireSpells.PhoenixWeight:0} de dano em {FireSpells.PhoenixReach:0} × {FireSpells.PhoenixHalf * 2f:0}; onde ela some, cura {FireSpells.PhoenixHealShare * 100f:0}% da vida",
             Spell.FireWall => $"{MageRules.WallLength} blocos por {MageRules.WallSeconds / CombatClock.Rate(em):0} s; quem passa perde {MageRules.WallHurt * 100f:0}% da vida",
             Spell.CoolLava => $"A lava vira basalto num raio de {MageRules.CoolRadius}",
             Spell.CallLava => $"Acorda uma boca de lava a até {MageRules.CallReach:0} blocos por {MageRules.CallDays:0} dia",
