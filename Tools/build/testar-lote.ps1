@@ -24,6 +24,9 @@ foreach ($G in ($Grupos | ForEach-Object { $_.Split(',') } | ForEach-Object { $_
 }
 if ($Listar) { $Fila | Format-Table Nome, Casos, Filtro -Wrap; return }
 
+# Um erro de C# derrubaria todas as rodadas: melhor saber antes de abrir o Unity.
+if (Test-Path (Join-Path ([IO.Path]::GetTempPath()) 'aconchego-vagas\vaga-*\pronta.txt')) { & (Join-Path $PSScriptRoot 'compilar.ps1') }
+
 # O desempenho mede tempo: roda sozinho, depois dos outros, para a medida valer.
 $Ordem = @($Fila | Where-Object { $_.Grupo -ne 'desempenho' }) + @($Fila | Where-Object { $_.Grupo -eq 'desempenho' })
 $Ativos = @{}

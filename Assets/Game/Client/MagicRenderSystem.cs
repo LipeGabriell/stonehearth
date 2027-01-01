@@ -359,7 +359,8 @@ namespace Hearth.Client
         static Vector3 Snout(EntityManager em)
         {
             DragonData d = Dragon.State(em);
-            return VolcanoRenderSystem.DragonPoint(d.Position, d.Heading, d.State == DragonState.Sleeping ? new Vector3(0f, 12f, 50f) : VolcanoRenderSystem.Mouth);
+            double now = em.GetComponentData<WorldTime>(Colony.Ensure(em)).Seconds;
+            return DragonArt.Point(DragonArt.Rubro, DragonPose.Head, DragonArt.Mouth, d.Position, d.Heading, now);
         }
 
         /// <summary>Os Espinheiros de pé, e os que caíram há pouco: a idade vem do prazo, para o save abrir com eles crescidos.</summary>

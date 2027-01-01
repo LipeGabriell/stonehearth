@@ -84,7 +84,7 @@ namespace Hearth.Village
         }
 
         public static bool Friend(EntityManager em, Entity v) => v != Entity.Null && em.Exists(v) && em.HasComponent<Villager>(v) && !em.HasComponent<Captive>(v)
-            && !em.HasComponent<Away>(v) && !em.GetComponentData<Villager>(v).IsTrader;
+            && !em.GetComponentData<Villager>(v).IsTrader;
 
         // ------------------------------------------------------------------ lançar
 
