@@ -23,6 +23,8 @@ namespace Hearth.Village
         readonly Dictionary<Entity, LivedUntil> _livedUntil = new Dictionary<Entity, LivedUntil>();
         LivedUntil _lived;
         int _lifeTurns = 1;
+        /// <summary>Foi a vez deste aldeão agora.</summary>
+        bool _livedNow;
 
         void ShareLife(int villagers)
         {
@@ -37,7 +39,8 @@ namespace Hearth.Village
         {
             SettleBody(v);
             bool fighting = kind is (int)TaskKind.Defend or (int)TaskKind.Dodge;
-            if (fighting || turn % _lifeTurns == 0 || !_livedUntil.ContainsKey(v)) LiveNow(v);
+            _livedNow = fighting || turn % _lifeTurns == 0 || !_livedUntil.ContainsKey(v);
+            if (_livedNow) LiveNow(v);
             if (!EntityManager.Exists(v)) return;
             UpdateHeat(v); // H4-6: lava nos pés, calor do vulcão sem traje
             UpdateDragonShove(v); // H4-6 Fúria: empurrado pelas asas, larga o que fazia

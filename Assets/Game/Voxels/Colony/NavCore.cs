@@ -321,26 +321,23 @@ namespace Hearth.Village
             for (int z = 0; z < size.y; z++)
             for (int x = 0; x < size.x; x++)
             {
-                // Down the column: a cell over something solid with room above, or by a ladder.
-                bool solidAbove = false;
+                // Down the column: a cell over something solid with room above, or by a ladder. Each block is
+                // read once: the one below is the next one's own.
                 int air = Body; // above the loaded part counts as open
+                ushort block = w.Block(new int3(x0 + x, highest + Body, z0 + z));
                 for (int y = highest + Body; y >= lowest; y--)
                 {
                     var c = new int3(x0 + x, y, z0 + z);
-                    ushort block = w.Block(c);
+                    ushort below = w.Block(c - new int3(0, 1, 0));
                     bool solid = w.IsSolidBlock(block);
-                    bool ladder = block == BlockIds.Ladder;
-                    if (y <= highest && (ladder || (!solid && (w.IsSolid(c - new int3(0, 1, 0)) || w.Block(c - new int3(0, 1, 0)) == BlockIds.Ladder) && air >= Body - 1)))
+                    if (y <= highest && (block == BlockIds.Ladder || (!solid && air >= Body - 1 && (below == BlockIds.Ladder || w.IsSolidBlock(below))))
+                        && IsStandable(ref w, c) && index.TryAdd(c, cells.Length))
                     {
-                        if (IsStandable(ref w, c) && !index.ContainsKey(c))
-                        {
-                            index.Add(c, cells.Length);
-                            cells.Add(c);
-                            region.Add(-1);
-                        }
+                        cells.Add(c);
+                        region.Add(-1);
                     }
                     air = solid ? 0 : air + 1;
-                    solidAbove = solid;
+                    block = below;
                 }
             }
             NativeArray<int3> none = default;
@@ -482,38 +479,36 @@ namespace Hearth.Village
             return top;
         }
 
-        /// <summary>Are the goals shut in a small pocket the start is not in? Looks backwards from
-        /// them over at most `budget` places; true only when it saw the whole pocket.</summary>
-        static bool ShutIn(ref VoxelReader w, int3 start, NativeArray<int3> goals, ref NativeList<NavStep> steps,
-            ref NativeHashSet<int3> seen, ref NativeList<int3> queue, int budget, ref int looked, ref NativeHashMap<int3, byte> memo)
+        static bool CouldStandOn(ref VoxelReader w, int3 goal) =>
+            IsStandable(ref w, goal) || IsLadder(ref w, goal) || IsLadder(ref w, goal - new int3(0, 1, 0));
+
+        /// <summary>
+        /// Um passo da busca de trás para a frente, a partir dos destinos. Ela anda junto com a da frente e serve só
+        /// para dizer "não há caminho": se acaba o que ver sem encostar no que a da frente já viu, os destinos estão
+        /// num bolsão fechado (um telhado sem subida, minério dentro da rocha). Encostou: dali o bolsão não é fechado
+        /// (todo passo da frente também é dado para trás), e ela para.
+        /// </summary>
+        static void LookBack(ref VoxelReader w, int3 start, NativeArray<int3> goals, ref NativeList<NavStep> steps,
+            ref NativeHashSet<int3> seen, ref NativeList<int3> queue, ref int head, ref NativeHashMap<int3, byte> memo,
+            ref NativeHashMap<int3, Node> nodes, ref bool looking)
         {
-            seen.Clear();
-            queue.Clear();
-            for (int g = 0; g < goals.Length; g++)
-                if (seen.Add(goals[g])) queue.Add(goals[g]);
-            int head = 0;
-            while (head < queue.Length)
+            int3 c = queue[head++];
+            Neighbours(ref w, c, ref steps, goals, true, start, ref memo);
+            for (int i = 0; i < steps.Length; i++)
             {
-                if (head >= budget) { looked += head; return false; }
-                int3 c = queue[head++];
-                Neighbours(ref w, c, ref steps, goals, true, start, ref memo);
-                for (int i = 0; i < steps.Length; i++)
-                {
-                    int3 n = steps[i].Cell;
-                    if (n.Equals(start)) { looked += head; return false; }
-                    if (seen.Add(n)) queue.Add(n);
-                }
+                int3 n = steps[i].Cell;
+                if (nodes.ContainsKey(n)) { looking = false; return; }
+                if (seen.Add(n)) queue.Add(n);
             }
-            looked += head;
-            return true;
         }
 
         /// <summary>
         /// A* from a feet voxel to the nearest of the goals (the path leaves out the start and ends
         /// on a goal). 1 if found, 0 if not within maxExpansions. A queued place that a cheaper way
-        /// has reached since is skipped, not searched again. Before searching, a short look
-        /// backwards from the goals: if they sit in a pocket the start is not in (a tree on a
-        /// pillar, ore sealed in rock), the answer is no at once instead of after the whole budget.
+        /// has reached since is skipped, not searched again. Alongside it, a look backwards from the
+        /// goals (LookBack): two places for each of the search's while it is short, up to `probe`, then
+        /// one for every four, so a "no" costs about the smaller of the two sides and a "yes" little more
+        /// than itself.
         /// `capped` says the search stopped at the budget (rather than running out of places).
         /// </summary>
         [BurstCompile(DisableSafetyChecks = true)] // plain lists walked by index; checks only slow the editor
@@ -529,14 +524,19 @@ namespace Hearth.Village
             if (goals.Length == 0) return 0;
             for (int g = 0; g < goals.Length; g++)
                 if (goals[g].Equals(start)) return 1;
+            // Um destino que virou parede, ou perdeu o chão, não se alcança: sem nenhum que preste, nem se procura.
+            bool any = false;
+            for (int g = 0; g < goals.Length && !any; g++) any = CouldStandOn(ref w, goals[g]);
+            if (!any) return 0;
 
             int looked = 0;
+            bool looking = probe > 0;
             memo.Clear();
-            if (probe > 0 && ShutIn(ref w, start, goals, ref steps, ref seen, ref queue, probe, ref looked, ref memo))
-            {
-                expansions = looked;
-                return 0;
-            }
+            seen.Clear();
+            queue.Clear();
+            if (looking)
+                for (int g = 0; g < goals.Length; g++)
+                    if (seen.Add(goals[g])) queue.Add(goals[g]);
 
             nodes.Clear();
             heap.Clear();
@@ -547,6 +547,11 @@ namespace Hearth.Village
             while (heap.Length > 0)
             {
                 if (n >= maxExpansions) { capped = 1; break; }
+                while (looking && looked < math.min(2 * n + 2, probe + n / 4))
+                {
+                    if (looked == queue.Length) { expansions = n + looked; return 0; } // viu o bolsão inteiro
+                    LookBack(ref w, start, goals, ref steps, ref seen, ref queue, ref looked, ref memo, ref nodes, ref looking);
+                }
                 Open top = Pop(ref heap);
                 Node here = nodes[top.Cell];
                 if (top.G > here.G) continue; // a cheaper way here was found after this was queued
@@ -575,6 +580,7 @@ namespace Hearth.Village
                     float cost = here.G + s.Cost;
                     if (nodes.TryGetValue(s.Cell, out Node known) && known.G <= cost) continue;
                     nodes[s.Cell] = new Node { G = cost, Came = top.Cell };
+                    if (looking && seen.Contains(s.Cell)) looking = false;
                     Push(ref heap, new Open { F = cost + Heuristic(s.Cell, goals) * weight, G = cost, Cell = s.Cell });
                 }
             }

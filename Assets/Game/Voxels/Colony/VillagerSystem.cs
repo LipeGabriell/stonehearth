@@ -341,7 +341,7 @@ namespace Hearth.Village
                 // H4-5: sem a ferramenta, no rito, em voo de coruja: nada mais neste quadro.
                 if (_anyForestCare && ForestBody(v)) { FlushWalks(); continue; }
                 if (SwampBody(v)) { FlushWalks(); continue; } // H4-4: puxado pelo sapo-boi
-                Unbury(v);
+                if (_livedNow) Unbury(v); // um bloco posto em cima dele: sai na sua vez
                 Explore(v);
                 if (canBatch)
                 {
@@ -742,18 +742,23 @@ namespace Hearth.Village
 
         bool ApplyRoute(Entity v, List<int3> goals, int3 feet, ulong key, bool found)
         {
-            EntityManager em = EntityManager;
             if (!found)
             {
                 RememberNoWay(goals, feet, key, MaxWayBack);
                 return false;
             }
             _noWay.Remove(key);
-            DynamicBuffer<PathStep> steps = em.GetBuffer<PathStep>(v);
+            TakePath(v);
+            return true;
+        }
+
+        /// <summary>Anda pelo caminho que se acabou de achar (_path).</summary>
+        void TakePath(Entity v)
+        {
+            DynamicBuffer<PathStep> steps = EntityManager.GetBuffer<PathStep>(v);
             steps.Clear();
             foreach (int3 cell in _path) steps.Add(new PathStep { Cell = cell });
-            em.SetComponentData(v, new PathState { Next = 0, Active = steps.Length > 0 });
-            return true;
+            EntityManager.SetComponentData(v, new PathState { Next = 0, Active = steps.Length > 0 });
         }
 
         // Only the two travel stages of an already reserved haul can wait until the end

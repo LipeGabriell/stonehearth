@@ -74,10 +74,12 @@ namespace Hearth.Voxels.Tests
                 ConstructionSite s = _em.GetComponentData<ConstructionSite>(site);
                 if (s.Status == SiteStatus.Complete) break;
                 _construction.BeginWork();
-                _construction.Candidates(site, _ => false, kept, 8);
+                int page = 0;
+                _construction.Candidates(site, (_, _) => false, kept, 8, ref page);
                 bool down = _construction.FindTakeDown(site, out ConstructionSystem.SiteWork tower);
                 _construction.ForgetLooks();
-                _construction.Candidates(site, _ => false, anew, 8);
+                page = 0;
+                _construction.Candidates(site, (_, _) => false, anew, 8, ref page);
                 Assert.AreEqual(down, _construction.FindTakeDown(site, out ConstructionSystem.SiteWork towerAnew));
                 Assert.AreEqual(towerAnew.TowerBase, tower.TowerBase);
                 Assert.AreEqual(anew.Count, kept.Count, $"no passo {tick}");

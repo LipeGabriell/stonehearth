@@ -96,12 +96,16 @@ namespace Hearth.Village
         /// o que alguém dali acabou de não alcançar não é procurado de novo até o chão mudar. Antes, cada pessoa livre
         /// procurava outra vez o mesmo bloco, e era isso que mais travava o quadro.
         /// </summary>
-        bool WayToWork(Entity v, List<int3> spots, out bool searched)
+        /// <remarks><paramref name="wait"/>: o chão acabou de mudar e a resposta sai em uns quadros; vale esperar.</remarks>
+        /// <remarks><paramref name="apart"/>: é de outra ilha, e continuará sendo enquanto o chão for este.</remarks>
+        bool WayToWork(Entity v, List<int3> spots, out bool searched, out bool wait, out bool apart)
         {
-            searched = false;
+            searched = wait = apart = false;
             int3 feet = EntityManager.GetComponentData<VillagerBody>(v).Feet;
             ForgetWaysWhenSomethingIsFinished();
-            if (NavIslands.Ask(EntityManager, feet, spots) == Reach.No) return false;
+            Reach reach = NavIslands.Ask(EntityManager, feet, spots);
+            if (reach == Reach.No) { apart = true; return false; }
+            if (reach == Reach.Unknown && NavIslands.Settling(EntityManager, feet, spots)) { wait = true; return false; }
             ulong key = GoalsKey(spots, feet);
             if (_noWay.TryGetValue(key, out NoWay no) && _now < no.Until
                 && (_now < no.Failed + RetryAfterAChange || EditsNear(spots, feet) == no.Edits))
@@ -110,6 +114,33 @@ namespace Hearth.Village
             if (Nav.FindPath(ref _w, feet, spots, _path)) { _noWay.Remove(key); return true; }
             RememberNoWay(spots, feet, key, MostNoAccessWait);
             return false;
+        }
+
+        /// <summary>Os blocos de uma obra que são de outra ilha que não a de quem olha: ninguém dali precisa perguntar por
+        /// eles de novo enquanto a lista da obra e as ilhas forem as mesmas.</summary>
+        sealed class ApartBlocks
+        {
+            public int List, Islands;
+            public readonly HashSet<int> Tasks = new HashSet<int>();
+        }
+        readonly Dictionary<(Entity Site, int Island), ApartBlocks> _apart = new Dictionary<(Entity, int), ApartBlocks>();
+        readonly ApartBlocks _nowhere = new ApartBlocks();
+
+        ApartBlocks ApartFrom(Entity v, Entity site)
+        {
+            int island = IslandOf(v);
+            if (island < 0) { _nowhere.Tasks.Clear(); return _nowhere; } // não se sabe onde está: nada fica guardado
+            if (!_apart.TryGetValue((site, island), out ApartBlocks apart))
+            {
+                if (_apart.Count > 512) _apart.Clear();
+                _apart.Add((site, island), apart = new ApartBlocks());
+            }
+            int list = _construction.TurnOf(site);
+            if (apart.List == list && apart.Islands == NavIslands.Turn) return apart;
+            apart.List = list;
+            apart.Islands = NavIslands.Turn;
+            apart.Tasks.Clear();
+            return apart;
         }
 
         readonly Dictionary<(Entity Site, int3 Voxel, int3 From), NoWay> _noScaffold = new Dictionary<(Entity, int3, int3), NoWay>();

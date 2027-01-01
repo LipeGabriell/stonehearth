@@ -60,6 +60,9 @@ namespace Hearth.Voxels.Construction
             RequireForUpdate(_sites);
             _overlay = new NativeHashMap<int3, ushort>(64, Allocator.Persistent);
             _spotScan = new NativeList<int3>(128, Allocator.Persistent);
+            _openTasks = new NativeList<int>(OpenAtATime, Allocator.Persistent);
+            _openEnds = new NativeList<int>(OpenAtATime, Allocator.Persistent);
+            _openSpots = new NativeList<int3>(256, Allocator.Persistent);
             Colony.Ensure(EntityManager);
         }
 
@@ -70,6 +73,7 @@ namespace Hearth.Voxels.Construction
             _planCells.Clear();
             if (_overlay.IsCreated) _overlay.Dispose();
             if (_spotScan.IsCreated) _spotScan.Dispose();
+            if (_openTasks.IsCreated) { _openTasks.Dispose(); _openEnds.Dispose(); _openSpots.Dispose(); }
         }
 
         /// <summary>A site was finished this frame: the building view takes in its roof and walls.</summary>
@@ -710,7 +714,7 @@ namespace Hearth.Voxels.Construction
             Edit(EditBuffer(), task.Voxel, task.Block);
             task.Done = true;
             tasks[taskIndex] = task;
-            Bump(site);
+            Laid(site);
         }
 
         /// <summary>Raise (or start) a scaffold column to a height in one go.</summary>

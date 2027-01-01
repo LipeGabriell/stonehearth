@@ -10,6 +10,8 @@ namespace Hearth.Voxels.Construction
     {
         public int Remaining;
         public BuildStage Stage;
+        /// <summary>Quantos faltam nessa etapa.</summary>
+        public int InStage;
         /// <summary>A altura do bloco mais alto por fazer.</summary>
         public int Top;
         /// <summary>A caixa do plano inteiro, feito ou não.</summary>
@@ -30,6 +32,11 @@ namespace Hearth.Voxels.Construction
         public static void StandSpots(ref VoxelReader w, ref NativeHashMap<int3, BuildStage> plan, in int3 target, ref NativeList<int3> spots)
         {
             spots.Clear();
+            AddStandSpots(ref w, ref plan, target, ref spots);
+        }
+
+        static void AddStandSpots(ref VoxelReader w, ref NativeHashMap<int3, BuildStage> plan, int3 target, ref NativeList<int3> spots)
+        {
             if (w.Block(target + new int3(0, 1, 0)) == BlockIds.Ladder) spots.Add(target + new int3(0, 1, 0));
             const int r = CharacterScale.ReachRadius;
             bool planned = plan.IsCreated;
@@ -48,10 +55,48 @@ namespace Hearth.Voxels.Construction
             }
         }
 
+        /// <summary>
+        /// Os próximos blocos da etapa que dá para pôr agora, a partir da tarefa <paramref name="next"/>: ainda por fazer,
+        /// com apoio, fora de tronco de árvore e com onde ficar de pé. Os lugares de todos vão juntos em
+        /// <paramref name="spots"/>, e <paramref name="ends"/> diz onde acaba a parte de cada um.
+        /// </summary>
+        [BurstCompile(DisableSafetyChecks = true)]
+        public static void FindOpen(ref VoxelReader w, ref NativeHashMap<int3, BuildStage> plan, ref NativeArray<BuildTask> tasks, byte stage, byte digging, int max,
+            ref int next, ref int tree, ref int aloft, ref NativeList<int> found, ref NativeList<int> ends, ref NativeList<int3> spots)
+        {
+            found.Clear();
+            ends.Clear();
+            spots.Clear();
+            for (; next < tasks.Length && found.Length < max; next++)
+            {
+                BuildTask task = tasks[next];
+                if (task.Done || (byte)task.Stage != stage) continue;
+                ushort here = w.Block(task.Voxel);
+                if (Satisfied(ref w, task, here, digging != 0)) continue;
+                // A standing trunk is not built over: the woodcutter fells the tree first (its
+                // leaves and fruit may be built over: they go when it falls, the building stays).
+                if (task.Block != BlockIds.Air && here == BlockIds.Log) { tree = next; continue; }
+                if (task.Block != BlockIds.Air && !Supported(ref w, task.Voxel, task.Block)) continue;
+                int before = spots.Length;
+                AddStandSpots(ref w, ref plan, task.Voxel, ref spots);
+                if (spots.Length == before) { if (aloft < 0) aloft = next; continue; }
+                found.Add(next);
+                ends.Add(spots.Length);
+            }
+        }
+
+        static bool Supported(ref VoxelReader w, int3 voxel, ushort block)
+        {
+            // A ladder stands on the rung below it or hangs from the one above (built down into a pit).
+            if (block == BlockIds.Ladder && (w.Block(voxel - new int3(0, 1, 0)) == BlockIds.Ladder || w.Block(voxel + new int3(0, 1, 0)) == BlockIds.Ladder)) return true;
+            return w.IsStructural(voxel - new int3(0, 1, 0)) || w.IsStructural(voxel + new int3(1, 0, 0)) || w.IsStructural(voxel - new int3(1, 0, 0))
+                || w.IsStructural(voxel + new int3(0, 0, 1)) || w.IsStructural(voxel - new int3(0, 0, 1)) || w.IsStructural(voxel + new int3(0, 1, 0));
+        }
+
         [BurstCompile(DisableSafetyChecks = true)]
         public static void Count(ref NativeArray<BuildTask> tasks, out SiteCount count)
         {
-            count = new SiteCount { Top = int.MinValue, Stage = (BuildStage)byte.MaxValue };
+            count = new SiteCount { Top = int.MinValue, Stage = BuildStage.Roof };
             if (tasks.Length == 0) return;
             count.Lo = count.Hi = tasks[0].Voxel;
             for (int i = 0; i < tasks.Length; i++)
@@ -63,7 +108,8 @@ namespace Hearth.Voxels.Construction
                 count.Remaining++;
                 count.Top = math.max(count.Top, t.Voxel.y);
                 if (t.Block == BlockIds.Ladder) count.Ladders++;
-                if (t.Stage < count.Stage) count.Stage = t.Stage;
+                if (t.Stage < count.Stage) { count.Stage = t.Stage; count.InStage = 0; }
+                if (t.Stage == count.Stage) count.InStage++;
             }
         }
 

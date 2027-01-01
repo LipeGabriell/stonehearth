@@ -189,7 +189,9 @@ namespace Hearth.Village
                     for (int r = 0; r < pair.Value; r++) s_regionList.Add(baseId + r);
                 }
                 NavCore.LabelIslands(ref s_regionList, ref s_edges, ref s_island);
+                Turn++;
             }
+            s_unsettled = s_relabel || s_dirty.Count > 0 ? s_unsettled + 1 : 0;
         }
 
         /// <summary>The ground of a column as edit counts: it changes whenever anything there is built or dug.</summary>
@@ -267,6 +269,33 @@ namespace Hearth.Village
             Refused++;
             return Reach.No;
         }
+
+        /// <summary>
+        /// O chão em volta mudou há instantes e as ilhas ainda estão sendo refeitas: quem puder esperar uns quadros
+        /// terá a resposta pronta, em vez de varrer o mundo atrás de um caminho que talvez não exista.
+        /// </summary>
+        public static bool Settling(EntityManager em, int3 start, List<int3> goals)
+        {
+            if (!s_made || em.WorldUnmanaged.SequenceNumber != s_world || s_signature.Count == 0) return false;
+            if (s_dirty.Count > 0 || s_relabel) return s_unsettled < LongestSettling;
+            using var query = Lookup.Of<VoxelWorldState>(em);
+            using var configQuery = Lookup.Of<VoxelWorldConfig>(em);
+            if (query.IsEmpty || configQuery.IsEmpty) return false;
+            NativeParallelHashSet<int2> changed = query.GetSingleton<VoxelWorldState>().GroundChanged;
+            if (!changed.IsCreated || changed.IsEmpty) return false;
+            int3 size = configQuery.GetSingleton<VoxelWorldConfig>().SubchunkSize;
+            if (!s_cellRegion.ContainsKey(start) && changed.Contains(VoxelMath.WorldToSubchunk(start, size).xz)) return true;
+            foreach (int3 g in goals)
+                if (!s_cellRegion.ContainsKey(g) && changed.Contains(VoxelMath.WorldToSubchunk(g, size).xz)) return true;
+            return false;
+        }
+
+        /// <summary>Muda a cada vez que as ilhas são numeradas de novo.</summary>
+        public static int Turn;
+
+        /// <summary>Há quantos quadros seguidos as ilhas estão sendo refeitas; passado o limite, procura-se assim mesmo.</summary>
+        static int s_unsettled;
+        const int LongestSettling = 20;
 
         static bool IslandOf(int3 cell, out int island)
         {

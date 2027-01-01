@@ -3635,6 +3635,15 @@ namespace Hearth.Village
             }
         }
 
+        /// <summary>Segundos da vila que quem procura obra espera quando o chão dali acabou de mudar.</summary>
+        const float SettlingWait = 0.2f;
+        /// <summary>Quantos caminhos uma pessoa procura de verdade numa obra, por vez.</summary>
+        const int SiteSearches = 3;
+        /// <summary>Quanto leva pôr um bloco.</summary>
+        const float LayingSeconds = 1.2f;
+        /// <summary>Quantos blocos possíveis da obra a pessoa olha de cada vez.</summary>
+        const int OpenPage = 8;
+
         bool SomeoneUpOn(Entity site)
         {
             if (!_construction.BoxOf(site, out int3 lo, out int3 hi)) return false;
@@ -3668,16 +3677,64 @@ namespace Hearth.Village
                 }
                 if (KnownOutOfReach(v, site)) continue; // outra pessoa daqui já viu que não se chega, e nada mudou
 
-                _construction.Candidates(site, voxel => IsReserved(voxel, v) || _occupied.Contains(voxel), _candidates, 8);
-                if (_candidates.Count == 0)
+                if (TryOpenBlocks(v, site, out SiteTry seen)) return true;
+                if (!seen.Any && !seen.AnyStuck)
                 {
                     if (_construction.TreeInTheWay.y != int.MinValue) _construction.ReportBlocked(site, BlockReason.TreeInTheWay, _construction.TreeInTheWay);
                     continue;
                 }
-                DynamicBuffer<BuildTask> tasks = em.GetBuffer<BuildTask>(site);
-                int3 firstStuck = default;
-                bool anyStuck = false, noMaterial = false;
-                int tried = 0;
+                int3 stuck = seen.AnyStuck ? em.GetBuffer<BuildTask>(site, true)[seen.StuckTask].Voxel : default;
+                if (seen.AnyStuck && ScaffoldWorthATry(v, site, stuck))
+                {
+                    if (PlanReachableScaffold(v, site, stuck, out ConstructionSystem.SiteWork scaffold))
+                    {
+                        if (BeginScaffold(v, site, scaffold, stuck)) return true;
+                        continue;
+                    }
+                    RememberNoScaffold(v, site, stuck);
+                    if (!seen.NoMaterial) MarkOutOfReach(v, site, stuck);
+                }
+                // O motivo aparece na obra. Ela só se fecha para os dali quando um andaime foi procurado agora e não deu.
+                if (seen.NoMaterial) _construction.ReportBlocked(site, BlockReason.NoMaterial, seen.Missing);
+                else if (seen.AnyStuck) _construction.ReportBlocked(site, BlockReason.Unreachable, stuck);
+            }
+            return false;
+        }
+
+        /// <summary>O que uma pessoa viu numa obra em que não achou bloco para pôr.</summary>
+        struct SiteTry
+        {
+            /// <summary>Havia bloco possível, com a mão livre?</summary>
+            public bool Any;
+            public bool NoMaterial;
+            public int3 Missing;
+            /// <summary>A primeira tarefa da obra a que não se chega, mais um (0: nenhuma).</summary>
+            int _stuck;
+
+            public bool AnyStuck => _stuck > 0;
+            public int StuckTask => _stuck - 1;
+            public void Stands(int task)
+            {
+                Any = true;
+                if (_stuck == 0 || task < _stuck - 1) _stuck = task + 1;
+            }
+        }
+
+        /// <summary>Começa o primeiro bloco da obra a que esta pessoa chega. Verdadeiro também quando ela deve parar por
+        /// aqui neste quadro: o chão acabou de mudar, ou já se procurou caminho demais.</summary>
+        bool TryOpenBlocks(Entity v, Entity site, out SiteTry seen)
+        {
+            EntityManager em = EntityManager;
+            DynamicBuffer<BuildTask> tasks = em.GetBuffer<BuildTask>(site);
+            seen = default;
+            ApartBlocks apart = ApartFrom(v, site);
+            foreach (int index in apart.Tasks) seen.Stands(index);
+            int tried = 0;
+            for (int page = 0; page >= 0;)
+            {
+                _construction.Candidates(site, (index, voxel) => apart.Tasks.Contains(index) || IsReserved(voxel, v) || _occupied.Contains(voxel),
+                    _candidates, OpenPage, ref page);
+                seen.Any |= _candidates.Count > 0;
                 foreach (var (index, spots) in _candidates)
                 {
                     BuildTask t = tasks[index];
@@ -3685,33 +3742,38 @@ namespace Hearth.Village
                     // Blocks already paid for (a log lays four) need nothing fetched.
                     BuildCredit paid = costs ? BuildCredit.Of(em, _places.Of(t.Voxel)) : default;
                     bool needs = costs && paid.Get(cost) <= 0;
+                    bool missing = false;
                     if (costs && Colony.AlsoCosts(t.Block, out Item also) && paid.Get(also) <= 0)
                     {
                         // H4-4: o passadiço leva dois materiais: sem um deles, nem se começa; traz-se um de cada vez.
-                        if (!Available(v, also, 1)) { noMaterial = true; continue; }
+                        missing = !Available(v, also, 1);
                         if (!needs) { cost = also; needs = true; }
                     }
-                    if (needs && !Available(v, cost, 1)) { noMaterial = true; continue; }
-                    if (spots.Count == 0 || Unreachable(t.Voxel))
+                    if (missing || (needs && !Available(v, cost, 1)))
                     {
-                        if (!anyStuck) { anyStuck = true; firstStuck = t.Voxel; }
+                        if (!seen.NoMaterial) { seen.NoMaterial = true; seen.Missing = t.Voxel; }
                         continue;
                     }
-                    if (tried >= 3) break;
-                    if (!WayToWork(v, spots, out bool searched))
+                    bool searched = false, wait = false, otherIsland = false;
+                    if (Unreachable(t.Voxel) || !WayToWork(v, spots, out searched, out wait, out otherIsland))
                     {
-                        if (searched) tried++; // o que já se sabia não gasta a vez dos outros blocos
-                        if (!anyStuck) { anyStuck = true; firstStuck = t.Voxel; }
-                        if (searched && Nav.Expansions > PathBudget)
+                        if (wait) { _think[v] = SettlingWait; return true; }
+                        if (otherIsland) apart.Tasks.Add(index);
+                        seen.Stands(index);
+                        if (!searched) continue; // o que já se sabia não gasta a vez dos outros blocos
+                        if (Nav.Expansions > PathBudget)
                         {
                             // O quadro já procurou o bastante: esta pessoa segue daqui no próximo. O que falhou fica
                             // lembrado, então cada vez sobra menos a procurar.
                             _think[v] = 0f;
                             return true;
                         }
+                        if (++tried == SiteSearches) return false;
                         continue;
                     }
                     if (!Reserve(t.Voxel, v)) continue;
+                    // Sem nada a buscar, já sai pelo caminho que acabou de achar.
+                    if (!needs) TakePath(v);
                     Begin(v, new VillagerTask
                     {
                         Kind = TaskKind.Build,
@@ -3721,32 +3783,14 @@ namespace Hearth.Village
                         Block = t.Block,
                         Item = needs ? cost : default,
                         Count = needs ? 1 : 0,
-                        Step = needs ? (byte)0 : (byte)2,
+                        Step = needs ? (byte)0 : (byte)3,
+                        Timer = needs ? 0f : LayingSeconds,
                     }, "construindo");
                     return true;
                 }
-
-                ConstructionSystem.SiteWork scaffold = default;
-                bool canScaffold = anyStuck && ScaffoldWorthATry(v, site, firstStuck) && PlanReachableScaffold(v, site, firstStuck, out scaffold);
-                if (canScaffold)
-                {
-                    if (BeginScaffold(v, site, scaffold, firstStuck)) return true;
-                    continue;
-                }
-                if (anyStuck && !noMaterial && !ScaffoldWorthATry(v, site, firstStuck))
-                {
-                    // Nada novo foi procurado agora: o motivo aparece, mas a obra não se fecha outra vez por isso.
-                    _construction.ReportBlocked(site, BlockReason.Unreachable, firstStuck);
-                    continue;
-                }
-                if (anyStuck) RememberNoScaffold(v, site, firstStuck);
-                if (noMaterial) _construction.ReportBlocked(site, BlockReason.NoMaterial, tasks[_candidates[0].Index].Voxel);
-                else if (anyStuck)
-                {
-                    _construction.ReportBlocked(site, BlockReason.Unreachable, firstStuck);
-                    MarkOutOfReach(v, site, firstStuck);
-                }
             }
+            int aloft = _construction.Aloft(site);
+            if (aloft >= 0) seen.Stands(aloft);
             return false;
         }
 
@@ -3880,7 +3924,7 @@ namespace Hearth.Village
                     Fail(v, task.Target, "não alcança a obra");
                     return;
                 }
-                float seconds = task.Kind == TaskKind.Mine ? 2.5f : 1.2f;
+                float seconds = task.Kind == TaskKind.Mine ? 2.5f : LayingSeconds;
                 // H4-1: a porta da ruína e o ninho levam o tempo deles a picareta.
                 if (task.Kind == TaskKind.Mine && CaveRules.MineSeconds(_construction.CurrentBlock(task.Target)) > 0f)
                     seconds = CaveRules.MineSeconds(_construction.CurrentBlock(task.Target));
