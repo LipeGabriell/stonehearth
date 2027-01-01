@@ -3359,7 +3359,7 @@ namespace Hearth.Village
                 if (em.GetBuffer<ScaffoldTower>(site).Length == 0 || !OurSite(v, site)) continue;
                 DynamicBuffer<BuildTask> tasks = em.GetBuffer<BuildTask>(site);
                 if (tasks.Length == 0) continue;
-                (int3 lo, int3 hi) = BoxOf(site, tasks);
+                _construction.BoxOf(site, out int3 lo, out int3 hi);
                 bool up = feet.y > lo.y + 3 && feet.x >= lo.x - 2 && feet.x <= hi.x + 2 && feet.z >= lo.z - 2 && feet.z <= hi.z + 2;
                 if (!up) continue;
                 // Down beside the building, on the ground.
@@ -3635,23 +3635,9 @@ namespace Hearth.Village
             }
         }
 
-        readonly Dictionary<Entity, (int Count, int3 Lo, int3 Hi)> _siteBoxes = new Dictionary<Entity, (int, int3, int3)>();
-
-        /// <summary>A caixa de uma obra: somada uma vez por quadro, e não a cada pessoa que pergunta.</summary>
-        (int3 Lo, int3 Hi) BoxOf(Entity site, DynamicBuffer<BuildTask> tasks)
-        {
-            if (_siteBoxes.TryGetValue(site, out var known) && known.Count == tasks.Length) return (known.Lo, known.Hi);
-            int3 lo = tasks[0].Voxel, hi = lo;
-            for (int i = 1; i < tasks.Length; i++) { lo = math.min(lo, tasks[i].Voxel); hi = math.max(hi, tasks[i].Voxel); }
-            _siteBoxes[site] = (tasks.Length, lo, hi);
-            return (lo, hi);
-        }
-
         bool SomeoneUpOn(Entity site)
         {
-            DynamicBuffer<BuildTask> tasks = EntityManager.GetBuffer<BuildTask>(site);
-            if (tasks.Length == 0) return false;
-            (int3 lo, int3 hi) = BoxOf(site, tasks);
+            if (!_construction.BoxOf(site, out int3 lo, out int3 hi)) return false;
             foreach (int3 f in _feet)
                 if (f.y > lo.y + 3 && f.x >= lo.x - 2 && f.x <= hi.x + 2 && f.z >= lo.z - 2 && f.z <= hi.z + 2)
                     return true;

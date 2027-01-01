@@ -5,6 +5,19 @@ using Unity.Mathematics;
 
 namespace Hearth.Voxels.Construction
 {
+    /// <summary>Uma obra em números: o que falta, na etapa mais cedo por fazer.</summary>
+    public struct SiteCount
+    {
+        public int Remaining;
+        public BuildStage Stage;
+        /// <summary>A altura do bloco mais alto por fazer.</summary>
+        public int Top;
+        /// <summary>A caixa do plano inteiro, feito ou não.</summary>
+        public int3 Lo, Hi;
+        /// <summary>Degraus de escada por pôr (um número: o Burst não deixa passar bool daqui para fora).</summary>
+        public int Ladders;
+    }
+
     /// <summary>
     /// As varreduras de bloco que a escolha de obra, o andaime e a revelação de caverna repetem centenas de
     /// vezes, compiladas pelo Burst. Cada uma dá exatamente a resposta, e na mesma ordem, da conta comum.
@@ -33,6 +46,61 @@ namespace Hearth.Voxels.Construction
                 for (int h = 0; h < CharacterScale.BodyCells && clear; h++) clear = !w.IsSolid(at + new int3(0, h, 0));
                 if (clear) spots.Add(at);
             }
+        }
+
+        [BurstCompile(DisableSafetyChecks = true)]
+        public static void Count(ref NativeArray<BuildTask> tasks, out SiteCount count)
+        {
+            count = new SiteCount { Top = int.MinValue, Stage = (BuildStage)byte.MaxValue };
+            if (tasks.Length == 0) return;
+            count.Lo = count.Hi = tasks[0].Voxel;
+            for (int i = 0; i < tasks.Length; i++)
+            {
+                BuildTask t = tasks[i];
+                count.Lo = math.min(count.Lo, t.Voxel);
+                count.Hi = math.max(count.Hi, t.Voxel);
+                if (t.Done) continue;
+                count.Remaining++;
+                count.Top = math.max(count.Top, t.Voxel.y);
+                if (t.Block == BlockIds.Ladder) count.Ladders++;
+                if (t.Stage < count.Stage) count.Stage = t.Stage;
+            }
+        }
+
+        /// <summary>O plano contra o mundo, tarefa por tarefa; <paramref name="changed"/>: quantas mudaram.</summary>
+        [BurstCompile(DisableSafetyChecks = true)]
+        public static void Check(ref VoxelReader w, ref NativeArray<BuildTask> tasks, byte digging, out int changed)
+        {
+            changed = 0;
+            for (int i = 0; i < tasks.Length; i++)
+            {
+                BuildTask t = tasks[i];
+                if (!Recheck(ref w, ref t, w.Block(t.Voxel), digging != 0)) continue;
+                tasks[i] = t;
+                changed++;
+            }
+        }
+
+        /// <summary>Uma tarefa contra o bloco que está lá; verdadeiro se ela mudou.</summary>
+        internal static bool Recheck(ref VoxelReader w, ref BuildTask t, ushort here, bool digging)
+        {
+            bool satisfied = Satisfied(ref w, t, here, digging);
+            if (satisfied == t.Done) return false;
+            // A block it laid (or found there) is gone: a tree it counted on was felled, someone dug it
+            // out. It is work to do again, or what stands on it would wait for support for ever.
+            if (t.Done && (t.Block == BlockIds.Air || !w.IsLoaded(t.Voxel))) return false;
+            t.Done = satisfied;
+            return true;
+        }
+
+        /// <summary>O bloco que está lá já serve para a tarefa?</summary>
+        internal static bool Satisfied(ref VoxelReader w, in BuildTask task, ushort here, bool digging)
+        {
+            bool solid = w.IsSolidBlock(here);
+            if (task.Block == BlockIds.Air)
+                return (!solid && here != BlockIds.Ladder) || (!digging && task.Stage == BuildStage.Foundation && !ConstructionApi.Diggable(here));
+            return here == task.Block || (solid && here != BlockIds.Scaffold && !ConstructionApi.Diggable(here)
+                && !ConstructionSystem.Resurfaces(task.Block) && !ConstructionSystem.IsTreeBlock(here));
         }
 
         /// <summary>As células que se alcançam a pé a partir de algumas, das mais perto às mais longe (Nav.Flood).</summary>

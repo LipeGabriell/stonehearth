@@ -277,7 +277,6 @@ namespace Hearth.Village
             using NativeArray<Entity> villagers = _villagers.ToEntityArray(Allocator.Temp);
             _occupied.Clear();
             _feet.Clear();
-            _siteBoxes.Clear();
             _idsOf = -1;
             foreach (Entity v in villagers)
             {

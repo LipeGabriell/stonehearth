@@ -48,5 +48,61 @@ namespace Hearth.Voxels.Tests
             Tick(4); // 60 aldeões: quatro vezes
             foreach (Entity v in all) Assert.IsTrue(Thinks(v, ThoughtKind.Tired), "cansado, e já sabe disso");
         }
+
+        /// <summary>O olhar guardado da obra (ConstructionSystem.Look.cs) diz o mesmo que uma conta feita do zero, com a
+        /// casa subindo, o andaime indo e vindo, e alguém arrancando um bloco já posto.</summary>
+        [Test]
+        public void SiteLook_AnswersAsIfLookedAtAnew()
+        {
+            Stock(Item.Log, 200);
+            Stock(Item.Stone, 100);
+            var spec = new RoomSpec
+            {
+                Corner = new int3(26, Floor, 20), Size = new int2(6, 5), WallHeight = 4, Floor = BlockIds.StoneBrick,
+                Wall = BlockIds.Planks, Roof = BlockIds.RoofTiles, Foundation = BlockIds.StoneBrick, RoofStyle = RoofStyle.Gable,
+            };
+            Assert.IsTrue(ConstructionApi.SubmitRoom(_em, spec, out Entity site, builders: 0).Ok);
+            var team = new[] { Villager(new int3(20, Floor, 24)), Villager(new int3(21, Floor, 24)), Villager(new int3(22, Floor, 24)) };
+            var kept = new List<(int Index, List<int3> Spots)>();
+            var anew = new List<(int Index, List<int3> Spots)>();
+            bool tore = false;
+            int compared = 0;
+            for (int tick = 0; tick < 1500; tick++)
+            {
+                foreach (Entity v in team) FeedAndRest(v);
+                Tick();
+                ConstructionSite s = _em.GetComponentData<ConstructionSite>(site);
+                if (s.Status == SiteStatus.Complete) break;
+                _construction.BeginWork();
+                _construction.Candidates(site, _ => false, kept, 8);
+                bool down = _construction.FindTakeDown(site, out ConstructionSystem.SiteWork tower);
+                _construction.ForgetLooks();
+                _construction.Candidates(site, _ => false, anew, 8);
+                Assert.AreEqual(down, _construction.FindTakeDown(site, out ConstructionSystem.SiteWork towerAnew));
+                Assert.AreEqual(towerAnew.TowerBase, tower.TowerBase);
+                Assert.AreEqual(anew.Count, kept.Count, $"no passo {tick}");
+                for (int i = 0; i < anew.Count; i++)
+                {
+                    Assert.AreEqual(anew[i].Index, kept[i].Index, $"no passo {tick}");
+                    CollectionAssert.AreEqual(anew[i].Spots, kept[i].Spots, $"no passo {tick}");
+                }
+                compared++;
+                _construction.Update(); // o resumo é feito antes de os aldeões trabalharem
+                int left = 0;
+                int3 laid = default;
+                DynamicBuffer<BuildTask> tasks = _em.GetBuffer<BuildTask>(site);
+                for (int i = 0; i < tasks.Length; i++)
+                    if (!tasks[i].Done) left++;
+                    else if (tasks[i].Block == BlockIds.Planks) laid = tasks[i].Voxel;
+                Assert.AreEqual(left, _em.GetComponentData<ConstructionSite>(site).Remaining, "o resumo da obra é o do plano");
+                if (tore || laid.Equals(default)) continue;
+                tore = true;
+                VoxelWorldBootstrap.RequestEdit(_em, laid, BlockIds.Air);
+                Tick(2);
+                foreach (BuildTask t in _em.GetBuffer<BuildTask>(site)) if (t.Voxel.Equals(laid)) Assert.IsFalse(t.Done, "o que sumiu volta a faltar");
+            }
+            Assert.IsTrue(tore);
+            Assert.Greater(compared, 100);
+        }
     }
 }

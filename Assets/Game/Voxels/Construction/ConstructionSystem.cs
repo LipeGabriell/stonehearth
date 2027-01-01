@@ -94,6 +94,7 @@ namespace Hearth.Voxels.Construction
                 && em.GetComponentData<Hearth.Village.ColonyRules>(colony).VillagersDoTheWork;
             ForgetRemovedSites();
             _world = VoxelReader.Create(em);
+            BeginLooking();
             _avoidKnown = false;
             _overlay.Clear();
             _stocks.Begin(em); // each site takes from its settlement's stock (BASE-3)
@@ -121,29 +122,10 @@ namespace Hearth.Voxels.Construction
                 if (site.Builders <= 0)
                 {
                     // Villagers do this site's work (see the worker API below); keep its summary current.
-                    for (int i = 0; i < tasks.Length; i++)
-                    {
-                        BuildTask t = tasks[i];
-                        bool satisfied = IsSatisfied(t);
-                        if (t.Done)
-                        {
-                            // A block it laid (or found there) is gone: a tree it counted on was
-                            // felled, someone dug it out. It is work to do again, or what stands on
-                            // it would wait for support for ever.
-                            if (satisfied || t.Block == BlockIds.Air || !_world.IsLoaded(t.Voxel)) continue;
-                            t.Done = false;
-                            tasks[i] = t;
-                            site.Version++;
-                            continue;
-                        }
-                        if (!satisfied) continue;
-                        t.Done = true;
-                        tasks[i] = t;
-                        site.Version++;
-                    }
+                    SiteLook look = CheckPlan(entity, ref site, tasks);
                     site.ReasonAge += dt;
                     BlockReason kept = site.ReasonAge < 3f ? site.Reason : BlockReason.None;
-                    Summarize(ref site, tasks, towers, kept != BlockReason.None, kept, site.ReasonVoxel);
+                    Summarize(ref site, look.Count, towers.Length, kept != BlockReason.None, kept, site.ReasonVoxel);
                     em.SetComponentData(entity, site);
                     continue;
                 }
@@ -286,18 +268,18 @@ namespace Hearth.Voxels.Construction
         static void Summarize(ref ConstructionSite site, DynamicBuffer<BuildTask> tasks, DynamicBuffer<ScaffoldTower> towers,
             bool stuck, BlockReason reason, int3 reasonVoxel)
         {
-            int remaining = 0;
-            int stage = int.MaxValue;
-            for (int i = 0; i < tasks.Length; i++)
-            {
-                if (tasks[i].Done) continue;
-                remaining++;
-                stage = math.min(stage, (int)tasks[i].Stage);
-            }
-            site.Remaining = remaining;
-            if (stage != int.MaxValue) site.Stage = (BuildStage)stage;
+            NativeArray<BuildTask> all = tasks.AsNativeArray();
+            BuildScan.Count(ref all, out SiteCount count);
+            Summarize(ref site, count, towers.Length, stuck, reason, reasonVoxel);
+        }
 
-            if (remaining == 0 && towers.Length == 0)
+        static void Summarize(ref ConstructionSite site, in SiteCount count, int towers, bool stuck, BlockReason reason, int3 reasonVoxel)
+        {
+            int remaining = count.Remaining;
+            site.Remaining = remaining;
+            if (remaining > 0) site.Stage = count.Stage;
+
+            if (remaining == 0 && towers == 0)
             {
                 if (site.Status != SiteStatus.Complete) { s_finishedOne = true; Finished++; }
                 site.Status = SiteStatus.Complete;
@@ -354,9 +336,7 @@ namespace Hearth.Voxels.Construction
             return block != BlockIds.Scaffold && _world.IsSolidBlock(block);
         }
 
-        bool IsSatisfied(in BuildTask task) =>
-            task.Block == BlockIds.Air ? (!IsSolid(task.Voxel) && BlockAt(task.Voxel) != BlockIds.Ladder) || (!_digging && task.Stage == BuildStage.Foundation && !ConstructionApi.Diggable(BlockAt(task.Voxel)))
-            : BlockAt(task.Voxel) == task.Block || (IsStructural(task.Voxel) && !ConstructionApi.Diggable(BlockAt(task.Voxel)) && !Resurfaces(task.Block) && !IsTreeBlock(BlockAt(task.Voxel)));
+        bool IsSatisfied(in BuildTask task) => BuildScan.Satisfied(ref _world, task, BlockAt(task.Voxel), _digging);
 
         /// <summary>A tree's blocks (its wood, leaves, fruit): they stand in for nothing of a
         /// building, since the tree is felled and they go with it.</summary>
@@ -549,6 +529,7 @@ namespace Hearth.Voxels.Construction
             foreach (var cell in _expiredBases) _rejectedBases.Remove(cell);
             _avoidKnown = false;
             _world = VoxelReader.Create(EntityManager);
+            BeginLooking();
             _overlay.Clear();
         }
 
@@ -602,65 +583,6 @@ namespace Hearth.Voxels.Construction
             for (int d = 0; d < 6; d++)
                 if (!IsSolid(voxel + VoxelMath.FaceDirections[d])) return true;
             return false;
-        }
-
-        /// <summary>Scaffolding the site no longer needs, if any.</summary>
-        public bool FindTakeDown(Entity site, out SiteWork work)
-        {
-            work = default;
-            DynamicBuffer<BuildTask> tasks = EntityManager.GetBuffer<BuildTask>(site);
-            DynamicBuffer<ScaffoldTower> towers = EntityManager.GetBuffer<ScaffoldTower>(site);
-            for (int i = 0; i < towers.Length; i++)
-            {
-                if (TowerNeeded(towers[i], tasks)) continue;
-                work = new SiteWork { Kind = WorkKind.TakeDown, TowerIndex = i, TowerBase = towers[i].Base, TowerTop = towers[i].Top };
-                return true;
-            }
-            return false;
-        }
-
-        /// <summary>
-        /// Voxels of the current stage that can be worked on now (supported, not reserved), lowest
-        /// first, with the feet voxels a villager could stand in to reach each. The caller picks
-        /// one it can walk to.
-        /// </summary>
-        public void Candidates(Entity site, System.Func<int3, bool> reserved, List<(int Index, List<int3> Spots)> result, int max)
-        {
-            result.Clear();
-            Select(site);
-            DynamicBuffer<BuildTask> tasks = EntityManager.GetBuffer<BuildTask>(site);
-            int stage = int.MaxValue;
-            for (int i = 0; i < tasks.Length; i++)
-                if (!tasks[i].Done) stage = math.min(stage, (int)tasks[i].Stage);
-            if (stage == int.MaxValue) return;
-            TreeInTheWay = new int3(0, int.MinValue, 0);
-            for (int i = 0; i < tasks.Length && result.Count < max; i++)
-            {
-                BuildTask task = tasks[i];
-                if (task.Done || (int)task.Stage != stage || reserved(task.Voxel)) continue;
-                if (IsSatisfied(task)) continue;
-                // A standing trunk is not built over: the woodcutter fells the tree first (its
-                // leaves and fruit may be built over: they go when it falls, the building stays).
-                if (task.Block != BlockIds.Air && BlockAt(task.Voxel) == BlockIds.Log) { TreeInTheWay = task.Voxel; continue; }
-                if (task.Block != BlockIds.Air && !IsSupported(task.Voxel, task.Block)) continue;
-                var spots = new List<int3>();
-                StandSpots(task.Voxel, spots);
-                result.Add((i, spots));
-            }
-            // A ladder may only be reachable from its top (down into a pit): its highest rungs that
-            // can go in now are offered first, the lowest ones after them.
-            int fromTheTop = 0;
-            for (int i = tasks.Length - 1; i >= 0 && fromTheTop < 2; i--)
-            {
-                BuildTask task = tasks[i];
-                if (task.Done || (int)task.Stage != stage || task.Block != BlockIds.Ladder || reserved(task.Voxel)) continue;
-                if (IsSatisfied(task) || !IsSupported(task.Voxel, task.Block)) continue;
-                int already = result.FindIndex(c => c.Index == i);
-                if (already >= 0) result.RemoveAt(already);
-                var spots = new List<int3>();
-                StandSpots(task.Voxel, spots);
-                result.Insert(fromTheTop++, (i, spots));
-            }
         }
 
         /// <summary>Feet voxels from which a voxel of a site is within reach.</summary>
@@ -949,6 +871,7 @@ namespace Hearth.Voxels.Construction
                 _planCells[site].Dispose();
                 _planCells.Remove(site);
                 _cooldown.Remove(site);
+                _looks.Remove(site);
             }
         }
     }
