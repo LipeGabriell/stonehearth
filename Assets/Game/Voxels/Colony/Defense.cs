@@ -1665,6 +1665,8 @@ namespace Hearth.Village
             _rangedFighter.Clear();
             _engineHit.Clear();
             Hearth.Fighting.BodyTable sizes = Hearth.Fighting.CombatBodies.Table;
+            // A mesma medida de quem encosta (VillagerSystem.FarFrom): com duas, cada um parava achando que alcançava, e ninguém batia.
+            bool bodies = Hearth.Fighting.CombatSheets.Ready;
             var spots = new NativeArray<float3>(raiders.Length, Allocator.Temp);
             var facingOf = new NativeArray<float>(raiders.Length, Allocator.Temp);
             var shapeOf = new NativeArray<Hearth.Fighting.BodyShape>(raiders.Length, Allocator.Temp);
@@ -1702,7 +1704,7 @@ namespace Hearth.Village
                 for (int i = 0; i < spots.Length; i++)
                 {
                     float d = math.distance(f.at, spots[i]);
-                    if (_space != null && !ranged && d < 6f) d = Hearth.Fighting.CombatBodies.Reach(f.at, spots[i], facingOf[i], shapeOf[i]) - Hearth.Fighting.CombatBodies.Thick(shapeOf[i]);
+                    if (bodies && !ranged && d < 6f) d = Hearth.Fighting.CombatBodies.Reach(f.at, spots[i], facingOf[i], shapeOf[i]) - Hearth.Fighting.CombatBodies.Thick(shapeOf[i]);
                     // BASE-5, 3.16: quem tem um alvo escolhido bate nele, se o alcança e vê; senão, no mais perto.
                     // From up on a wall or a tower a bow carries farther.
                     float high = ranged ? math.clamp((f.at.y - spots[i].y) * Combat.ReachPerBlockOfHeight, 0f, Combat.MostReachFromHeight) : 0f;
@@ -1832,7 +1834,7 @@ namespace Hearth.Village
                     if (!Professions.Fights(f.p) && Militia.Fights(em, f.v)) Militia.Practise(em, f.v, dt, Settlements.HomeOf(em, f.v)); // H2-6: aprende como guarda
                     r.StruckBy = f.v;
                     hurt = true;
-                    if (_space != null) d = Hearth.Fighting.CombatBodies.Reach(r.Position, f.at, em.GetComponentData<VillagerBody>(f.v).Heading, sizes.Villager) - Hearth.Fighting.CombatBodies.Thick(shapeOf[index]);
+                    if (bodies) d = Hearth.Fighting.CombatBodies.Reach(r.Position, f.at, em.GetComponentData<VillagerBody>(f.v).Heading, sizes.Villager) - Hearth.Fighting.CombatBodies.Thick(shapeOf[index]);
                     float seems = d - (_sim?.ThreatOf(f.v) ?? 0f); // a linha de frente chama a atenção
                     if (d <= Combat.MeleeReach && seems <= facingAt && em.Exists(f.v) && !em.HasComponent<KnockedOut>(f.v)) { facingAt = seems; facing = fi; }
                 }

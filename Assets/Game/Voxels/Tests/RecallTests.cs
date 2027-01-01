@@ -74,7 +74,7 @@ namespace Hearth.Voxels.Tests
             camp.Built = true;
             camp.Alert = 60f;
             camp.SeenAt = _w.Now;
-            Em.AddComponentData(colony, camp);
+            OrcCamps.SetFront(Em, camp);
             ColonyPaths paths = TownPaths.Of(Em);
             paths.Stance = TownStance.Peaceful;
             TownPaths.Set(Em, paths);
@@ -84,7 +84,7 @@ namespace Hearth.Voxels.Tests
             for (int i = 0; i < 4; i++) Tick();
             Assert.IsTrue(StanceActions.SendTribute(Em, envoy, out string why), why);
             CallBack(envoy, RecallLoss.Tribute);
-            Assert.AreEqual(60f, Em.GetComponentData<OrcCamp>(colony).Alert, 2f, "the camp got nothing");
+            Assert.AreEqual(60f, OrcCamps.FrontCamp(Em).Alert, 2f, "the camp got nothing");
             Assert.AreEqual(0, Carts.Count(Em, cart, Item.Bread), "the food is out of the cart, at home");
             Until(() => StanceActions.CannotTribute(Em) == null, 3000, "another may leave today: " + StanceActions.CannotTribute(Em));
         }
