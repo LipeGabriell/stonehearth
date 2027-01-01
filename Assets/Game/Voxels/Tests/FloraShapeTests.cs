@@ -113,6 +113,76 @@ namespace Hearth.Voxels.Tests
             Assert.Greater(scan.Count, 50);
         }
 
+        [Unity.Burst.BurstCompile]
+        struct FillJob : Unity.Jobs.IJobParallelFor
+        {
+            [Unity.Collections.ReadOnly] public Unity.Collections.NativeArray<int3> Coords;
+            [Unity.Collections.ReadOnly] public TerrainContext Context;
+            [Unity.Collections.ReadOnly] public TreeTable Trees;
+            public VoxelWorldConfig Config;
+            public bool UseTable;
+            [Unity.Collections.NativeDisableParallelForRestriction] public Unity.Collections.NativeArray<VoxelCell> Cells;
+
+            public void Execute(int i)
+            {
+                int volume = Config.SubchunkVolume;
+                var water = new Unity.Collections.NativeArray<WaterCell>(volume, Unity.Collections.Allocator.Temp);
+                var cells = Cells.GetSubArray(i * volume, volume);
+                if (UseTable) TerrainGenerator.Fill(cells, water, Coords[i], Config, Context, Trees);
+                else TerrainGenerator.Fill(cells, water, Coords[i], Config, Context);
+            }
+        }
+
+        /// <summary>The ground filled from the batch's table of trees is block for block the one filled by each subchunk
+        /// looking for its own.</summary>
+        [Test]
+        public void GroundFromTheTreeTable_IsTheSame_AsEachSubchunkLookingForItself([Values(TerrainStyles.Natural, TerrainStyles.Highlands)] byte style)
+        {
+            const int Side = 512;
+            using var map = WorldMap.Create(4321, new int2(Side), Unity.Collections.Allocator.TempJob, TerrainGenerator.CurrentVersion, style);
+            var config = VoxelWorldBootstrap.DefaultConfig(4321);
+            int2 size = config.SubchunkSize.xz;
+            var coords = new Unity.Collections.NativeList<int3>(Unity.Collections.Allocator.TempJob);
+            // Duas ilhas de colunas e uma sozinha, como a câmera pede: o lote não é um retângulo.
+            for (int z = 0; z < 12; z++)
+            for (int x = 0; x < 12; x++)
+                if ((x < 5 && z < 6) || (x > 6 && z > 4) || (x == 6 && z == 0))
+                    for (int y = config.MinY / config.SubchunkSize.y; y < config.MaxY / config.SubchunkSize.y; y++)
+                        coords.Add(new int3(x + 8, y, z + 8));
+            TerrainContext ctx = TerrainContext.For(4321, map).WithSites(8 * size - Flora.LookAround, 20 * size + Flora.LookAround, Unity.Collections.Allocator.TempJob);
+            var plain = new Unity.Collections.NativeArray<VoxelCell>(coords.Length * config.SubchunkVolume, Unity.Collections.Allocator.TempJob);
+            var fast = new Unity.Collections.NativeArray<VoxelCell>(coords.Length * config.SubchunkVolume, Unity.Collections.Allocator.TempJob);
+            TreeTable table = TreeTable.For(coords.AsArray(), config.SubchunkSize, ctx, out Unity.Jobs.JobHandle ready);
+            ready.Complete();
+            var job = new FillJob { Coords = coords.AsArray(), Context = ctx, Trees = table, Config = config, Cells = plain };
+            Unity.Jobs.IJobParallelForExtensions.Schedule(job, coords.Length, 1).Complete(); // (Burst compiles here, not in the measure.)
+            var watch = System.Diagnostics.Stopwatch.StartNew();
+            Unity.Jobs.IJobParallelForExtensions.Schedule(job, coords.Length, 1).Complete();
+            double before = watch.Elapsed.TotalMilliseconds;
+            table.Dispose();
+            watch.Restart();
+            table = TreeTable.For(coords.AsArray(), config.SubchunkSize, ctx, out ready);
+            job.Trees = table;
+            job.UseTable = true;
+            job.Cells = fast;
+            Unity.Jobs.IJobParallelForExtensions.Schedule(job, coords.Length, 1, ready).Complete();
+            double after = watch.Elapsed.TotalMilliseconds;
+            int wrong = 0, wood = 0;
+            for (int i = 0; i < plain.Length; i++)
+            {
+                if (plain[i].Block != fast[i].Block) wrong++;
+                if (plain[i].Block == BlockIds.Log) wood++;
+            }
+            Debug.Log($"[Medida] chão de {coords.Length} pedaços, relevo {style}: cada um com suas árvores {before:0.0} ms, com a tabela {after:0.0} ms; {wood} blocos de tronco");
+            table.Dispose();
+            ctx.Sites.Dispose();
+            coords.Dispose();
+            plain.Dispose();
+            fast.Dispose();
+            Assert.Greater(wood, 1000);
+            Assert.AreEqual(0, wrong);
+        }
+
         /// <summary>In a stretch of generated world, no two trees' trunks, roots or branches share
         /// a block (their leaves may), and no wood goes into the ground.</summary>
         [Test]

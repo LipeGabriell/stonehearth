@@ -176,6 +176,8 @@ namespace Hearth.Voxels
             // (Wider than the subchunks: their trees ask about the ground round them and their neighbours.)
             TerrainContext ctx = TerrainContext.For(config.Seed, map).WithSites(minVoxel - Flora.LookAround, maxVoxel + Flora.LookAround, Allocator.TempJob);
 
+            TreeTable trees = TreeTable.For(coords, config.SubchunkSize, ctx, out JobHandle treesReady);
+
             _cells.Update(ref state);
             _water.Update(ref state);
             var job = new GenerateSubchunksJob
@@ -190,10 +192,11 @@ namespace Hearth.Voxels
                 WaterKeptIndex = _owned.WaterKeptIndex,
                 Config = config,
                 Context = ctx,
+                Trees = trees,
             };
             // Completed here for now: callers can read a subchunk right after the update that
             // loaded it. Spreading generation across frames is a later, measured change.
-            state.Dependency = job.Schedule(entities.Length, 1, state.Dependency);
+            state.Dependency = job.Schedule(entities.Length, 1, JobHandle.CombineDependencies(state.Dependency, treesReady));
             state.Dependency.Complete();
             // Kept water is in them now: from here their water is the loaded one (recorded again
             // when they unload or the game is saved).
@@ -203,6 +206,7 @@ namespace Hearth.Voxels
                 if (WaterKeep.Forget(_owned, coords[i])) _owned.WaterChanged.Add(coords[i]);
             }
 
+            trees.Dispose();
             ctx.Sites.Dispose();
             entities.Dispose();
             coords.Dispose();

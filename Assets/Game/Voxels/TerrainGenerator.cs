@@ -1600,7 +1600,7 @@ namespace Hearth.Voxels
 
         /// <summary>Fill one subchunk's cells and water (both the subchunk volume long). Returns
         /// whether it holds any water.</summary>
-        public static bool Fill(NativeArray<VoxelCell> cells, NativeArray<WaterCell> water, int3 subchunk, in VoxelWorldConfig config, in TerrainContext ctx)
+        public static bool Fill(NativeArray<VoxelCell> cells, NativeArray<WaterCell> water, int3 subchunk, in VoxelWorldConfig config, in TerrainContext ctx, in TreeTable table = default)
         {
             int3 size = config.SubchunkSize;
             int3 origin = VoxelMath.SubchunkOrigin(subchunk, size);
@@ -1620,7 +1620,7 @@ namespace Hearth.Voxels
             var bushes = new NativeList<int3>(8, Allocator.Temp);
             // Flora only matters where this subchunk spans the ground and the air above it.
             if (origin.y + size.y > lowest && origin.y <= highest + Flora.MaxHeight)
-                Flora.Collect(origin.xz, origin.xz + size.xz - 1, ctx, trees, bushes);
+                Flora.Collect(origin.xz, origin.xz + size.xz - 1, ctx, trees, bushes, table);
             for (int t = trees.Length - 1; t >= 0; t--)
             {
                 // Keep only trees that reach into this subchunk's height range.
@@ -1756,13 +1756,15 @@ namespace Hearth.Voxels
 
         public VoxelWorldConfig Config;
         [ReadOnly] public TerrainContext Context;
+        /// <summary>The trees near these subchunks, already worked out.</summary>
+        [ReadOnly] public TreeTable Trees;
 
         public void Execute(int i)
         {
             int3 coord = Coords[i];
             NativeArray<VoxelCell> cells = Cells[Entities[i]].AsNativeArray();
             var water = new NativeArray<WaterCell>(cells.Length, Allocator.Temp);
-            bool anyWater = TerrainGenerator.Fill(cells, water, coord, Config, Context);
+            bool anyWater = TerrainGenerator.Fill(cells, water, coord, Config, Context, Trees);
 
             if (DeltaIndex.TryGetFirstValue(coord, out int local, out var it))
             {

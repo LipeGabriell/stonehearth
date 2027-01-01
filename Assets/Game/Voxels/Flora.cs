@@ -137,14 +137,21 @@ namespace Hearth.Voxels
             return reach;
         }
 
+        /// <summary>Cells already rolled, each with the tree it grows on its own ground (none: default).</summary>
+        internal interface ITriedCells
+        {
+            Roll Roll(int2 cell);
+            TreeSite Alone(int2 cell);
+        }
+
         /// <summary>How many grid cells away a tree may still be beaten by another.</summary>
         internal static int CellsAround(int mine, int widest) => (mine + widest) / (2 * Grid) + 2;
 
         /// <summary>TryTree's question (does a neighbour ranking higher keep this one from growing?), the cells
         /// round it already rolled and their trees already tried on their own ground.</summary>
-        internal static bool Beaten(int2 cell, in TreeSite tree, in NativeArray<Roll> rolls, in NativeArray<TreeSite> alone, int2 min, int width, int4 reaches)
+        internal static bool Beaten<T>(int2 cell, in TreeSite tree, in T near, int4 reaches) where T : struct, ITriedCells
         {
-            Roll me = rolls[cell.x - min.x + (cell.y - min.y) * width];
+            Roll me = near.Roll(cell);
             int reach = reaches[(int)me.Size];
             int cells = CellsAround(reach, reaches[3]);
             for (int dz = -cells; dz <= cells; dz++)
@@ -152,13 +159,12 @@ namespace Hearth.Voxels
             {
                 if (dx == 0 && dz == 0) continue;
                 int2 other = cell + new int2(dx, dz);
-                int at = other.x - min.x + (other.y - min.y) * width;
-                Roll o = rolls[at];
+                Roll o = near.Roll(other);
                 if (!o.Grows) continue;
                 if (o.Rank < me.Rank || (o.Rank == me.Rank && (other.y < cell.y || (other.y == cell.y && other.x < cell.x)))) continue;
                 int2 gap = math.abs(2 * (o.P - me.P));
                 if (math.cmax(gap) > reach + reaches[(int)o.Size] + 2 * Grid) continue;
-                TreeSite n = alone[at];
+                TreeSite n = near.Alone(other);
                 if (n.Exists && (WoodMeets(tree, n) || Crowded(tree, n))) return true;
             }
             return false;
@@ -530,14 +536,14 @@ namespace Hearth.Voxels
         }
 
         /// <summary>Trees and bushes that can touch a box of columns, for filling a subchunk.</summary>
-        public static void Collect(int2 min, int2 max, in TerrainContext ctx, NativeList<TreeSite> trees, NativeList<int3> bushes)
+        public static void Collect(int2 min, int2 max, in TerrainContext ctx, NativeList<TreeSite> trees, NativeList<int3> bushes, in TreeTable table = default)
         {
             int2 c0 = (int2)math.floor((float2)(min - CrownRadius) / Grid);
             int2 c1 = (int2)math.floor((float2)(max + CrownRadius) / Grid);
             for (int cz = c0.y; cz <= c1.y; cz++)
             for (int cx = c0.x; cx <= c1.x; cx++)
             {
-                if (TryTree(new int2(cx, cz), ctx, out TreeSite tree)) trees.Add(tree);
+                if (table.TryGet(new int2(cx, cz), out TreeSite tree) ? tree.Exists : TryTree(new int2(cx, cz), ctx, out tree)) trees.Add(tree);
                 if (TryBush(new int2(cx, cz), ctx, out int3 bush)
                     && bush.x >= min.x && bush.x <= max.x && bush.z >= min.y && bush.z <= max.y)
                     bushes.Add(bush);
@@ -606,7 +612,7 @@ namespace Hearth.Voxels
         }
 
         [Unity.Burst.BurstCompile]
-        struct StandsJob : Unity.Jobs.IJobFor
+        struct StandsJob : Unity.Jobs.IJobFor, Flora.ITriedCells
         {
             public int2 Min, First;
             public int Width, Columns;
@@ -616,11 +622,15 @@ namespace Hearth.Voxels
             [ReadOnly] public NativeArray<TreeSite> Alone;
             [WriteOnly] public NativeArray<TreeSite> Trees;
 
+            int At(int2 cell) => cell.x - Min.x + (cell.y - Min.y) * Width;
+            public Flora.Roll Roll(int2 cell) => Rolls[At(cell)];
+            TreeSite Flora.ITriedCells.Alone(int2 cell) => Alone[At(cell)];
+
             public void Execute(int i)
             {
                 int2 cell = First + new int2(i % Columns, i / Columns);
-                TreeSite tree = Alone[cell.x - Min.x + (cell.y - Min.y) * Width];
-                Trees[i] = tree.Exists && (AloneOnly || !Flora.Beaten(cell, tree, Rolls, Alone, Min, Width, Reaches)) ? tree : default;
+                TreeSite tree = Alone[At(cell)];
+                Trees[i] = tree.Exists && (AloneOnly || !Flora.Beaten(cell, tree, this, Reaches)) ? tree : default;
             }
         }
 
@@ -679,6 +689,106 @@ namespace Hearth.Voxels
         /// <summary>Generated trees in the grid cells from minCell to maxCell, now.</summary>
         public static System.Collections.Generic.List<TreeSite> Scan(in TerrainContext ctx, int2 minCell, int2 maxCell, bool alone = false) =>
             Begin(ctx, minCell, maxCell, alone).Take();
+    }
+
+    /// <summary>
+    /// The trees that may reach into some columns of subchunks, worked out once for all of them (see TreeScan): filling
+    /// each subchunk by itself would ask again for every tree of its column and of the ones beside it. Empty (default):
+    /// it knows nothing, and who asks looks for itself.
+    /// </summary>
+    public struct TreeTable : System.IDisposable
+    {
+        [ReadOnly] NativeHashMap<int2, int> _at;
+        [ReadOnly] NativeArray<TreeSite> _trees;
+
+        /// <summary>Is this cell in the table? Then tree is the one standing in it, or none (not Exists).</summary>
+        public bool TryGet(int2 cell, out TreeSite tree)
+        {
+            tree = default;
+            if (!_at.IsCreated || !_at.TryGetValue(cell, out int i) || i >= _trees.Length) return false;
+            tree = _trees[i];
+            return true;
+        }
+
+        [Unity.Burst.BurstCompile]
+        struct AloneJob : Unity.Jobs.IJobParallelFor
+        {
+            /// <summary>How many of the cells, the first ones, are the table's own; the others only stand round them.</summary>
+            public int Own;
+            [ReadOnly] public TerrainContext Context;
+            [ReadOnly] public NativeArray<int2> Cells;
+            [WriteOnly] public NativeArray<Flora.Roll> Rolls;
+            [WriteOnly] public NativeArray<TreeSite> Alone;
+
+            public void Execute(int i)
+            {
+                Flora.Roll roll = Flora.RollCell(Cells[i], Context);
+                Rolls[i] = roll;
+                Alone[i] = (i < Own || roll.Grows) && Flora.TryTreeAlone(Cells[i], Context, out TreeSite tree) ? tree : default;
+            }
+        }
+
+        [Unity.Burst.BurstCompile]
+        struct StandsJob : Unity.Jobs.IJobParallelFor, Flora.ITriedCells
+        {
+            public int4 Reaches;
+            [ReadOnly] public NativeArray<int2> Cells;
+            [ReadOnly] public NativeHashMap<int2, int> At;
+            [ReadOnly] public NativeArray<Flora.Roll> Rolls;
+            [ReadOnly] public NativeArray<TreeSite> Alone;
+            [WriteOnly] public NativeArray<TreeSite> Trees;
+
+            public Flora.Roll Roll(int2 cell) => Rolls[At[cell]];
+            TreeSite Flora.ITriedCells.Alone(int2 cell) => Alone[At[cell]];
+
+            public void Execute(int i)
+            {
+                TreeSite tree = Alone[i];
+                Trees[i] = tree.Exists && !Flora.Beaten(Cells[i], tree, this, Reaches) ? tree : default;
+            }
+        }
+
+        /// <summary>For the columns of these subchunks. Both the context (with its table of sites) and what is given
+        /// here must outlive ready.</summary>
+        public static TreeTable For(NativeArray<int3> subchunks, int3 size, in TerrainContext ctx, out Unity.Jobs.JobHandle ready)
+        {
+            int4 reaches = Flora.Reaches();
+            int margin = Flora.CellsAround(reaches[3], reaches[3]);
+            var columns = new NativeHashSet<int2>(subchunks.Length, Allocator.Temp);
+            for (int i = 0; i < subchunks.Length; i++) columns.Add(subchunks[i].xz);
+            var at = new NativeHashMap<int2, int>(columns.Count * 256, Allocator.TempJob);
+            var cells = new NativeList<int2>(columns.Count * 256, Allocator.TempJob);
+            int own = 0;
+            for (int ring = 0; ring <= margin; ring += margin)
+            {
+                foreach (int2 column in columns)
+                {
+                    int2 min = column * size.xz;
+                    int2 c0 = (int2)math.floor((float2)(min - Flora.CrownRadius) / Flora.Grid) - ring;
+                    int2 c1 = (int2)math.floor((float2)(min + size.xz - 1 + Flora.CrownRadius) / Flora.Grid) + ring;
+                    for (int z = c0.y; z <= c1.y; z++)
+                    for (int x = c0.x; x <= c1.x; x++)
+                        if (at.TryAdd(new int2(x, z), cells.Length)) cells.Add(new int2(x, z));
+                }
+                if (ring == 0) own = cells.Length;
+            }
+            columns.Dispose();
+            var rolls = new NativeArray<Flora.Roll>(cells.Length, Allocator.TempJob, NativeArrayOptions.UninitializedMemory);
+            var alone = new NativeArray<TreeSite>(cells.Length, Allocator.TempJob, NativeArrayOptions.UninitializedMemory);
+            var table = new TreeTable { _at = at, _trees = new NativeArray<TreeSite>(own, Allocator.TempJob, NativeArrayOptions.UninitializedMemory) };
+            Unity.Jobs.JobHandle tried = new AloneJob { Own = own, Context = ctx, Cells = cells.AsArray(), Rolls = rolls, Alone = alone }.Schedule(cells.Length, 8);
+            ready = new StandsJob { Reaches = reaches, Cells = cells.AsArray(), At = at, Rolls = rolls, Alone = alone, Trees = table._trees }.Schedule(own, 8, tried);
+            cells.Dispose(ready);
+            rolls.Dispose(ready);
+            alone.Dispose(ready);
+            return table;
+        }
+
+        public void Dispose()
+        {
+            _at.Dispose();
+            _trees.Dispose();
+        }
     }
 
     /// <summary>Which grid cells of a rectangle hold a berry bush, in parallel under Burst
