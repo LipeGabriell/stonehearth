@@ -174,9 +174,10 @@ namespace Hearth.Voxels
             }
             var map = SystemAPI.GetSingleton<WorldMapData>().Map;
             // (Wider than the subchunks: their trees ask about the ground round them and their neighbours.)
-            TerrainContext ctx = TerrainContext.For(config.Seed, map).WithSites(minVoxel - Flora.LookAround, maxVoxel + Flora.LookAround, Allocator.TempJob);
+            TerrainContext ctx = TerrainContext.For(config.Seed, map).WithSites(minVoxel - Flora.LookAround, maxVoxel + Flora.LookAround, Allocator.TempJob, out JobHandle sites);
 
-            TreeTable trees = TreeTable.For(coords, config.SubchunkSize, ctx, out JobHandle treesReady);
+            TreeTable trees = TreeTable.For(coords, config.SubchunkSize, ctx, out JobHandle treesReady, sites);
+            ColumnTable ground = ColumnTable.For(coords, config.SubchunkSize, ctx, out JobHandle groundReady, sites);
 
             _cells.Update(ref state);
             _water.Update(ref state);
@@ -193,10 +194,11 @@ namespace Hearth.Voxels
                 Config = config,
                 Context = ctx,
                 Trees = trees,
+                Ground = ground,
             };
             // Completed here for now: callers can read a subchunk right after the update that
             // loaded it. Spreading generation across frames is a later, measured change.
-            state.Dependency = job.Schedule(entities.Length, 1, JobHandle.CombineDependencies(state.Dependency, treesReady));
+            state.Dependency = job.Schedule(entities.Length, 1, JobHandle.CombineDependencies(state.Dependency, treesReady, groundReady));
             state.Dependency.Complete();
             // Kept water is in them now: from here their water is the loaded one (recorded again
             // when they unload or the game is saved).
@@ -207,6 +209,7 @@ namespace Hearth.Voxels
             }
 
             trees.Dispose();
+            ground.Dispose();
             ctx.Sites.Dispose();
             entities.Dispose();
             coords.Dispose();

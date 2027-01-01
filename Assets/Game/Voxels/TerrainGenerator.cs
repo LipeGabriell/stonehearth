@@ -1600,18 +1600,19 @@ namespace Hearth.Voxels
 
         /// <summary>Fill one subchunk's cells and water (both the subchunk volume long). Returns
         /// whether it holds any water.</summary>
-        public static bool Fill(NativeArray<VoxelCell> cells, NativeArray<WaterCell> water, int3 subchunk, in VoxelWorldConfig config, in TerrainContext ctx, in TreeTable table = default)
+        public static bool Fill(NativeArray<VoxelCell> cells, NativeArray<WaterCell> water, int3 subchunk, in VoxelWorldConfig config, in TerrainContext ctx, in TreeTable table = default, in ColumnTable ground = default)
         {
             int3 size = config.SubchunkSize;
             int3 origin = VoxelMath.SubchunkOrigin(subchunk, size);
             bool anyWater = false;
-            var columns = new NativeArray<TerrainColumn>(size.x * size.z, Allocator.Temp);
+            bool known = ground.TryGet(subchunk.xz, size, out NativeArray<TerrainColumn> columns, out NativeArray<int> northRow);
+            if (!known) columns = new NativeArray<TerrainColumn>(size.x * size.z, Allocator.Temp);
             int lowest = int.MaxValue, highest = int.MinValue;
             for (int z = 0; z < size.z; z++)
             for (int x = 0; x < size.x; x++)
             {
-                TerrainColumn c = Column(origin.x + x, origin.z + z, ctx);
-                columns[x + z * size.x] = c;
+                TerrainColumn c = known ? columns[x + z * size.x] : Column(origin.x + x, origin.z + z, ctx);
+                if (!known) columns[x + z * size.x] = c;
                 lowest = math.min(lowest, c.Surface);
                 highest = math.max(highest, c.Surface);
             }
@@ -1652,10 +1653,12 @@ namespace Hearth.Voxels
             // H4-3: os paredões de gelo nas encostas frias voltadas ao norte (+z), da neve eterna
             // para cima: a altura do chão da coluna seguinte ao norte de cada uma.
             bool iceWalls = highest >= MassifRules.IceWallFrom && origin.y + size.y > MassifRules.IceWallFrom && origin.y <= highest;
-            var northRow = new NativeArray<int>(iceWalls ? size.x : 0, Allocator.Temp);
-            if (iceWalls)
+            if (iceWalls && !known)
+            {
+                northRow = new NativeArray<int>(size.x, Allocator.Temp);
                 for (int x = 0; x < size.x; x++)
                     northRow[x] = Column(origin.x + x, origin.z + size.z, ctx).Surface;
+            }
 
             for (int z = 0; z < size.z; z++)
             for (int x = 0; x < size.x; x++)
@@ -1731,9 +1734,8 @@ namespace Hearth.Voxels
             bushes.Dispose();
             ancient.Dispose();
             willows.Dispose();
-            columns.Dispose();
             ore.Dispose();
-            northRow.Dispose();
+            if (!known) columns.Dispose();
             return anyWater;
         }
     }
@@ -1758,13 +1760,15 @@ namespace Hearth.Voxels
         [ReadOnly] public TerrainContext Context;
         /// <summary>The trees near these subchunks, already worked out.</summary>
         [ReadOnly] public TreeTable Trees;
+        /// <summary>And the columns of ground under them.</summary>
+        [ReadOnly] public ColumnTable Ground;
 
         public void Execute(int i)
         {
             int3 coord = Coords[i];
             NativeArray<VoxelCell> cells = Cells[Entities[i]].AsNativeArray();
             var water = new NativeArray<WaterCell>(cells.Length, Allocator.Temp);
-            bool anyWater = TerrainGenerator.Fill(cells, water, coord, Config, Context, Trees);
+            bool anyWater = TerrainGenerator.Fill(cells, water, coord, Config, Context, Trees, Ground);
 
             if (DeltaIndex.TryGetFirstValue(coord, out int local, out var it))
             {

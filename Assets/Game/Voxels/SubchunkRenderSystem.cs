@@ -210,8 +210,25 @@ namespace Hearth.Voxels
             if (_waterDirtyQuery.IsEmpty)
                 return 0;
 
-            using var allEntities = _waterDirtyQuery.ToEntityArray(Allocator.Temp);
+            // Dry ones (nearly all) have nothing to build: at most, an old mesh to empty.
+            using var dirty = _waterDirtyQuery.ToEntityArray(Allocator.Temp);
+            using var allEntities = new NativeList<Entity>(dirty.Length, Allocator.Temp);
+            _water.Update(ref CheckedStateRef);
+            CompleteDependency();
+            foreach (Entity e in dirty)
+            {
+                if (_water[e].Length > 0) { allEntities.Add(e); continue; }
+                int3 coord = EntityManager.GetComponentData<SubchunkCoord>(e).Value;
+                _paint?.Seen(coord.xz);
+                if (_waterMeshes.TryGet(coord, out Mesh old) && old.vertexCount > 0)
+                {
+                    old.Clear();
+                    _waterMeshes.Changed(coord, config);
+                }
+                EntityManager.SetComponentEnabled<WaterMeshDirty>(e, false);
+            }
             int count = math.min(allEntities.Length, MaxMeshesPerUpdate);
+            if (count == 0) return 0;
             var entities = new NativeArray<Entity>(count, Allocator.TempJob);
             var coords = new NativeArray<int3>(count, Allocator.TempJob);
             for (int i = 0; i < count; i++)

@@ -465,13 +465,20 @@ namespace Hearth.Voxels
             return true;
         }
 
+        /// <summary>The column where a cell's bush would stand, if it has one.</summary>
+        static int2 BushPlace(int2 cell, in TerrainContext ctx)
+        {
+            uint h = Hash(cell, ctx, 2);
+            return cell * Grid + new int2((int)((h >> 8) % Grid), (int)((h >> 16) % Grid));
+        }
+
         /// <summary>A berry bush in this grid cell (offset grid, sparser than trees).</summary>
         public static bool TryBush(int2 cell, in TerrainContext ctx, out int3 voxel)
         {
             voxel = default;
             uint h = Hash(cell, ctx, 2);
             if (Unit(h) >= 0.15f) return false;
-            int2 p = cell * Grid + new int2((int)((h >> 8) % Grid), (int)((h >> 16) % Grid));
+            int2 p = BushPlace(cell, ctx);
             TerrainColumn column = TerrainGenerator.Column(p.x, p.y, ctx);
             if (column.HasWater || column.Rocky || column.Volcano != 0 || column.Biome != Biome.Temperate || column.Boulder || column.Beach) return false;
             if (column.Mossy && (AncientGrove.Clearing(ctx.Map, p, ctx.SeedOffset) || AncientGrove.Crowds(ctx.Map, p, 2f))) return false; // H4-5
@@ -544,8 +551,8 @@ namespace Hearth.Voxels
             for (int cx = c0.x; cx <= c1.x; cx++)
             {
                 if (table.TryGet(new int2(cx, cz), out TreeSite tree) ? tree.Exists : TryTree(new int2(cx, cz), ctx, out tree)) trees.Add(tree);
-                if (TryBush(new int2(cx, cz), ctx, out int3 bush)
-                    && bush.x >= min.x && bush.x <= max.x && bush.z >= min.y && bush.z <= max.y)
+                int2 place = BushPlace(new int2(cx, cz), ctx);
+                if (math.all(place >= min & place <= max) && TryBush(new int2(cx, cz), ctx, out int3 bush))
                     bushes.Add(bush);
             }
         }
@@ -750,7 +757,7 @@ namespace Hearth.Voxels
 
         /// <summary>For the columns of these subchunks. Both the context (with its table of sites) and what is given
         /// here must outlive ready.</summary>
-        public static TreeTable For(NativeArray<int3> subchunks, int3 size, in TerrainContext ctx, out Unity.Jobs.JobHandle ready)
+        public static TreeTable For(NativeArray<int3> subchunks, int3 size, in TerrainContext ctx, out Unity.Jobs.JobHandle ready, Unity.Jobs.JobHandle after = default)
         {
             int4 reaches = Flora.Reaches();
             int margin = Flora.CellsAround(reaches[3], reaches[3]);
@@ -776,7 +783,7 @@ namespace Hearth.Voxels
             var rolls = new NativeArray<Flora.Roll>(cells.Length, Allocator.TempJob, NativeArrayOptions.UninitializedMemory);
             var alone = new NativeArray<TreeSite>(cells.Length, Allocator.TempJob, NativeArrayOptions.UninitializedMemory);
             var table = new TreeTable { _at = at, _trees = new NativeArray<TreeSite>(own, Allocator.TempJob, NativeArrayOptions.UninitializedMemory) };
-            Unity.Jobs.JobHandle tried = new AloneJob { Own = own, Context = ctx, Cells = cells.AsArray(), Rolls = rolls, Alone = alone }.Schedule(cells.Length, 8);
+            Unity.Jobs.JobHandle tried = new AloneJob { Own = own, Context = ctx, Cells = cells.AsArray(), Rolls = rolls, Alone = alone }.Schedule(cells.Length, 8, after);
             ready = new StandsJob { Reaches = reaches, Cells = cells.AsArray(), At = at, Rolls = rolls, Alone = alone, Trees = table._trees }.Schedule(own, 8, tried);
             cells.Dispose(ready);
             rolls.Dispose(ready);
