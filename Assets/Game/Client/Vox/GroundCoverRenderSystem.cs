@@ -136,17 +136,9 @@ namespace Hearth.Client
         /// <summary>A step of a whole turn: the same bob, and never 0 (which is not floating).</summary>
         const float FullTurn = 2f * math.PI;
 
-        /// <summary>
-        /// Nine in twenty-five of the plants found are shown, the ones off their block's middle toward +x and +z or not
-        /// at all. That is the density the game has always had: the others used to be drawn far outside the world,
-        /// by mistake (their offset, below zero, wrapped round).
-        /// </summary>
-        static bool Shows(uint h) => (h >> 4) % 5 >= 2 && (h >> 8) % 5 >= 2;
-
         static Plants Sort(List<GroundPlant> found, int3 size)
         {
             var plants = new Plants { All = found };
-            plants.All.RemoveAll(p => !Shows(math.hash(p.Cell)));
             var near = new HashSet<int3>();
             foreach (GroundPlant p in plants.All)
             {
