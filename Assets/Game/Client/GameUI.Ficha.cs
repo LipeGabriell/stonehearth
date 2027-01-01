@@ -943,9 +943,12 @@ namespace Hearth.Client
             var inside = new List<Entity>();
             using var hq = em.CreateEntityQuery(typeof(BuildingSpec));
             using var houses = hq.ToEntityArray(Allocator.Temp);
+            int3 at = em.GetComponentData<MechanicalPart>(bed).Anchor;
             foreach (Entity h in houses)
             {
-                BedsIn(em, em.GetComponentData<BuildingSpec>(h).Room, inside);
+                RoomSpec room = em.GetComponentData<BuildingSpec>(h).Room;
+                if (!InRoom(room, at)) continue; // as camas só se contam na casa certa
+                BedsIn(em, room, inside);
                 if (inside.Contains(bed)) return HouseName(em, h, inside);
             }
             return null;

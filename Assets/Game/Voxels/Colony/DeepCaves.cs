@@ -373,8 +373,7 @@ namespace Hearth.Village
             {
                 _nextForget = now + 10.0;
                 _cells.Clear();
-                _columns.Clear();
-                _lit.Clear();
+                _lit.Clear(); // _columns fica: é o relevo de nascença, que não muda
             }
 
             List<Source> list = _next;

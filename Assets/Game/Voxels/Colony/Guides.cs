@@ -159,7 +159,8 @@ namespace Hearth.Village
 
         protected override void OnUpdate()
         {
-            if (_frames++ % 90 != 0) return;
+            // A primeira vez já no começo; depois, cada sistema no seu quadro, para não caírem todos juntos.
+            if (_frames++ != 0 && (_frames + 30) % 90 != 0) return;
             Guides.Update(EntityManager);
         }
     }

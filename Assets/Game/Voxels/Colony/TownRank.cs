@@ -538,7 +538,8 @@ namespace Hearth.Village
 
         protected override void OnUpdate()
         {
-            if (_frames++ % 60 != 0) return;
+            // A primeira vez já no começo; depois, cada sistema no seu quadro, para não caírem todos juntos.
+            if (_frames++ != 0 && (_frames + 15) % 60 != 0) return;
             TownRanks.Update(EntityManager);
         }
     }

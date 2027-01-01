@@ -90,7 +90,7 @@ namespace Hearth.Voxels.Construction
                 && em.GetComponentData<Hearth.Village.ColonyRules>(colony).VillagersDoTheWork;
             ForgetRemovedSites();
             _world = VoxelReader.Create(em);
-            CollectAvoid();
+            _avoidKnown = false;
             _overlay.Clear();
             _stocks.Begin(em); // each site takes from its settlement's stock (BASE-3)
             var credits = new System.Collections.Generic.Dictionary<Entity, BuildCredit>(); // one per settlement (BASE-3)
@@ -509,7 +509,7 @@ namespace Hearth.Voxels.Construction
                 for (int y = from; y <= top + CharacterScale.BodyCells && clear; y++)
                 {
                     var cell = new int3(column.x, y, column.y);
-                    clear = !IsSolid(cell) && !PlanKeepsOut(cell) && !_avoid.Contains(cell);
+                    clear = !IsSolid(cell) && !PlanKeepsOut(cell) && !Avoids(cell);
                 }
                 if (!clear) continue;
 
@@ -543,7 +543,7 @@ namespace Hearth.Voxels.Construction
             foreach (var blocked in _rejectedBases)
                 if (blocked.Value <= _workTime) _expiredBases.Add(blocked.Key);
             foreach (var cell in _expiredBases) _rejectedBases.Remove(cell);
-            CollectAvoid();
+            _avoidKnown = false;
             _world = VoxelReader.Create(EntityManager);
             _overlay.Clear();
         }
@@ -753,7 +753,7 @@ namespace Hearth.Voxels.Construction
                         for (int y = from; y <= top + CharacterScale.BodyCells && clear; y++)
                         {
                             var cell = new int3(column.x, y, column.y);
-                            clear = !IsSolid(cell) && !PlanKeepsOut(cell) && !_avoid.Contains(cell);
+                            clear = !IsSolid(cell) && !PlanKeepsOut(cell) && !Avoids(cell);
                         }
                         if (!clear) continue;
                         bestCost = cost;
@@ -860,6 +860,15 @@ namespace Hearth.Voxels.Construction
             if (_rejectedBases.ContainsKey(voxel + new int3(0, 1, 0))) return false;
             if (_plan.IsCreated && _plan.TryGetValue(voxel, out BuildStage stage) && stage != BuildStage.Foundation) return false;
             return true;
+        }
+
+        bool _avoidKnown;
+
+        /// <summary>O andaime não pode pisar aqui? A lista só é montada quando alguém planeja um andaime.</summary>
+        bool Avoids(int3 cell)
+        {
+            if (!_avoidKnown) { CollectAvoid(); _avoidKnown = true; }
+            return _avoid.Contains(cell);
         }
 
         void CollectAvoid()

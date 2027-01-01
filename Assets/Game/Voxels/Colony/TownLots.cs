@@ -16,12 +16,20 @@ namespace Hearth.Village
         public static int Houses(in Town t) => Goal(t);
         public static bool HasVacancy(in Town t) => math.countbits((uint)t.VillageLots) < Goal(t);
 
+        static bool AnyLoaded(in VoxelWorldState state, in VoxelWorldConfig cfg, int2 at)
+        {
+            for (int y = cfg.MinY; y < cfg.MaxY; y += cfg.SubchunkSize.y)
+                if (state.LoadedSubchunks.ContainsKey(VoxelMath.WorldToSubchunk(new int3(at.x, y, at.y), cfg.SubchunkSize))) return true;
+            return false;
+        }
+
         public static void Settle(EntityManager em, Entity stateEntity, in VoxelWorldConfig cfg, ref Town town)
         {
             var state = em.GetComponentData<VoxelWorldState>(stateEntity);
             if (state.LoadedSubchunks.IsEmpty || !HasVacancy(town)) return;
-            var ctx = VoxelWorldBootstrap.TerrainContextOf(em);
             int2 anchor = town.Location;
+            if (!AnyLoaded(state, cfg, anchor)) return; // longe de todos: nem se pergunta a altura do chão
+            var ctx = VoxelWorldBootstrap.TerrainContextOf(em);
             var reader = VoxelReader.Create(em);
             int3 focus = new int3(anchor.x, TerrainGenerator.SurfaceHeight(anchor.x, anchor.y, ctx), anchor.y);
             if (!reader.IsLoaded(focus)) return;

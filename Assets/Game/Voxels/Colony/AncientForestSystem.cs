@@ -572,6 +572,19 @@ namespace Hearth.Village
         readonly Dictionary<int, (double Until, List<int3> Steps)> _routes = new Dictionary<int, (double, List<int3>)>();
         readonly List<int3> _goals = new List<int3>(1);
 
+        readonly Dictionary<int2, int> _ground = new Dictionary<int2, int>();
+        (float2, byte, int2) _groundOf; // semente, relevo e tamanho: o mundo
+
+        /// <summary>A altura de nascença do lugar de um guardião: perguntada ao gerador uma vez só.</summary>
+        int GroundOf(EntityManager em, int2 at)
+        {
+            TerrainContext ctx = VoxelWorldBootstrap.TerrainContextOf(em);
+            var of = (ctx.SeedOffset, ctx.Map.Style, ctx.Map.Size);
+            if (!of.Equals(_groundOf)) { _ground.Clear(); _groundOf = of; }
+            if (!_ground.TryGetValue(at, out int y)) _ground[at] = y = TerrainGenerator.Column(at.x, at.y, ctx).Surface;
+            return y;
+        }
+
         void Guardians(EntityManager em, in WorldMap map, ref VoxelReader w, float dt, double now)
         {
             Entity colony = Colony.Ensure(em);
@@ -600,7 +613,7 @@ namespace Hearth.Village
                 float3 home = pactHere ? g.AwayAt : g.Home;
                 // Só onde o terreno está carregado (BASE-1).
                 int3 probe = new int3((int)math.floor(home.x), (int)math.floor(home.y), (int)math.floor(home.z));
-                if (home.y == 0f) probe.y = TerrainGenerator.Column(probe.x, probe.z, VoxelWorldBootstrap.TerrainContextOf(em)).Surface + 1;
+                if (home.y == 0f) probe.y = GroundOf(em, probe.xz) + 1;
                 if (body == Entity.Null)
                 {
                     if (!w.IsLoaded(probe) || !Nav.TryStandNear(ref w, probe.xz, probe.y, 8, out int3 feet)) continue;

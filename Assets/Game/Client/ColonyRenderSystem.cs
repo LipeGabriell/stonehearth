@@ -221,6 +221,8 @@ namespace Hearth.Client
         /// dashes as in Stonehearth: only the outer edges of the marked blocks taken together (an
         /// edge where the blocks round it are not all marked, nor all unmarked across a flat face).
         /// </summary>
+        static (int, uint, uint, int) s_dashesOf;
+
         static void DrawMarks(EntityManager em)
         {
             s_marked.Clear();
@@ -237,6 +239,13 @@ namespace Hearth.Client
                 foreach (HarvestOrder o in em.GetBuffer<HarvestOrder>(colony))
                     if (o.Kind == HarvestKind.Bush && s_marked.Count < MostMarked) s_marked.Add(o.Voxel);
             if (s_marked.Count == 0) return;
+
+            // O contorno só muda quando um bloco sai ou entra, ou com o corte de camada.
+            uint mix = 0, sum = 0;
+            foreach (int3 v in s_marked) { uint h = math.hash(v); mix ^= h; sum += h * 2654435761u; }
+            var now = (s_marked.Count, mix, sum, ViewSlice.Level);
+            if (now.Equals(s_dashesOf)) { Cubes.DrawFlatMany(s_dashes, MarkColor); return; }
+            s_dashesOf = now;
 
             s_dashes.Clear();
             const float thick = 0.07f, dash = 0.3f;

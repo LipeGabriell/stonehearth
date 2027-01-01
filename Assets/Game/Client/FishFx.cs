@@ -157,8 +157,24 @@ namespace Hearth.Client
         /// <summary>The fish of the rivers and lakes around a place: along each river segment near
         /// it, one to three (more in bigger rivers) where the ground holds water and no rock; in a
         /// lake a few in its deeper water.</summary>
+        int2 _lookedFrom = new int2(int.MinValue);
+        (ulong, byte, int2) _lookedOf; // semente, relevo e tamanho: o mundo
+
         void Look(Unity.Entities.EntityManager em, Vector3 focus)
         {
+            // O rio é sempre o mesmo: só se olha de novo quando a câmera anda.
+            var here = (int2)math.floor(new float2(focus.x, focus.z) / 8f);
+            using (var config = em.CreateEntityQuery(typeof(VoxelWorldConfig), typeof(WorldMapData)))
+            {
+                if (!config.IsEmpty)
+                {
+                    VoxelWorldConfig c = config.GetSingleton<VoxelWorldConfig>();
+                    var of = (c.Seed, c.TerrainStyle, c.WorldSizeInColumns);
+                    if (here.Equals(_lookedFrom) && of.Equals(_lookedOf)) return;
+                    (_lookedFrom, _lookedOf) = (here, of);
+                }
+                else _lookedFrom = new int2(int.MinValue);
+            }
             _fish.Clear();
             _stretches.Clear();
             using var query = em.CreateEntityQuery(typeof(VoxelWorldConfig), typeof(WorldMapData));

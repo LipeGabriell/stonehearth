@@ -2465,6 +2465,23 @@ namespace Hearth.Village
             return beauty >= 3f ? 3 : beauty >= 2f ? 2 : beauty >= 1f ? 1 : 0;
         }
 
+        readonly HashSet<int> _ids = new HashSet<int>();
+        int _idsOf = -1;
+
+        /// <summary>Existe um morador com este número? O conjunto é montado uma vez por quadro (ou quando alguém chega ou parte).</summary>
+        bool IsVillager(int id)
+        {
+            int count = _villagers.CalculateEntityCount();
+            if (_idsOf != count)
+            {
+                _ids.Clear();
+                using NativeArray<Villager> all = _villagers.ToComponentDataArray<Villager>(Allocator.Temp);
+                foreach (Villager o in all) _ids.Add(o.Id);
+                _idsOf = count;
+            }
+            return _ids.Contains(id);
+        }
+
         /// <summary>The owner of a bed, if that villager still lives in the village; 0 for none.</summary>
         int OwnerOf(Entity bed)
         {
@@ -2473,10 +2490,7 @@ namespace Hearth.Village
             int id = em.GetComponentData<BedOwner>(bed).OwnerId;
             if (id == 0) return 0;
             if (id == Travellers.BedForTravellers) return id; // set aside, not a villager who left
-            using NativeArray<Entity> all = _villagers.ToEntityArray(Allocator.Temp);
-            foreach (Entity o in all)
-                if (em.GetComponentData<Villager>(o).Id == id) return id;
-            return 0; // they left: the bed is free to take
+            return IsVillager(id) ? id : 0; // they left: the bed is free to take
         }
 
         /// <summary>
@@ -3165,6 +3179,8 @@ namespace Hearth.Village
         /// priority that takes them. Never between piles of the same priority, so nothing shuttles
         /// back and forth.
         /// </summary>
+        readonly HashSet<Item> _settled = new HashSet<Item>();
+
         bool TryRestock(Entity v)
         {
             if (!HasStockpiles) return false;
@@ -3176,14 +3192,15 @@ namespace Hearth.Village
                 Stockpile sp = em.GetComponentData<Stockpile>(p);
                 if (!Ours(v, sp.Min)) continue;
                 DynamicBuffer<StockpileSlot> slots = em.GetBuffer<StockpileSlot>(p, true);
+                _settled.Clear(); // o que esta pilha guarda e nenhuma outra quer: a resposta é a mesma para todas as vagas do item
                 for (int i = 0; i < slots.Length; i++)
                 {
                     StockpileSlot s = slots[i];
-                    if (s.Count <= 0) continue;
+                    if (s.Count <= 0 || _settled.Contains(s.Item)) continue;
                     int3 cell = sp.SlotCell(i);
                     if (IsReserved(cell, v) || Unreachable(cell)) continue;
                     int above = sp.Accepts(s.Item) ? sp.Rank : 0;
-                    if (!FindSlotFor(v, s.Item, out _, out _, above, except: p)) continue;
+                    if (!FindSlotFor(v, s.Item, out _, out _, above, except: p)) { _settled.Add(s.Item); continue; }
                     if (!Reserve(cell, v)) continue;
                     Begin(v, new VillagerTask { Kind = TaskKind.Restock, Entity = p, Index = i, Target = cell, Item = s.Item },
                         "levando " + ItemCatalog.Name(s.Item).ToLowerInvariant() + " para outro estoque");
@@ -3342,8 +3359,7 @@ namespace Hearth.Village
                 if (em.GetBuffer<ScaffoldTower>(site).Length == 0 || !OurSite(v, site)) continue;
                 DynamicBuffer<BuildTask> tasks = em.GetBuffer<BuildTask>(site);
                 if (tasks.Length == 0) continue;
-                int3 lo = tasks[0].Voxel, hi = lo;
-                for (int i = 1; i < tasks.Length; i++) { lo = math.min(lo, tasks[i].Voxel); hi = math.max(hi, tasks[i].Voxel); }
+                (int3 lo, int3 hi) = BoxOf(site, tasks);
                 bool up = feet.y > lo.y + 3 && feet.x >= lo.x - 2 && feet.x <= hi.x + 2 && feet.z >= lo.z - 2 && feet.z <= hi.z + 2;
                 if (!up) continue;
                 // Down beside the building, on the ground.
@@ -3619,12 +3635,23 @@ namespace Hearth.Village
             }
         }
 
+        readonly Dictionary<Entity, (int Count, int3 Lo, int3 Hi)> _siteBoxes = new Dictionary<Entity, (int, int3, int3)>();
+
+        /// <summary>A caixa de uma obra: somada uma vez por quadro, e não a cada pessoa que pergunta.</summary>
+        (int3 Lo, int3 Hi) BoxOf(Entity site, DynamicBuffer<BuildTask> tasks)
+        {
+            if (_siteBoxes.TryGetValue(site, out var known) && known.Count == tasks.Length) return (known.Lo, known.Hi);
+            int3 lo = tasks[0].Voxel, hi = lo;
+            for (int i = 1; i < tasks.Length; i++) { lo = math.min(lo, tasks[i].Voxel); hi = math.max(hi, tasks[i].Voxel); }
+            _siteBoxes[site] = (tasks.Length, lo, hi);
+            return (lo, hi);
+        }
+
         bool SomeoneUpOn(Entity site)
         {
             DynamicBuffer<BuildTask> tasks = EntityManager.GetBuffer<BuildTask>(site);
             if (tasks.Length == 0) return false;
-            int3 lo = tasks[0].Voxel, hi = lo;
-            for (int i = 1; i < tasks.Length; i++) { lo = math.min(lo, tasks[i].Voxel); hi = math.max(hi, tasks[i].Voxel); }
+            (int3 lo, int3 hi) = BoxOf(site, tasks);
             foreach (int3 f in _feet)
                 if (f.y > lo.y + 3 && f.x >= lo.x - 2 && f.x <= hi.x + 2 && f.z >= lo.z - 2 && f.z <= hi.z + 2)
                     return true;
@@ -4121,7 +4148,13 @@ namespace Hearth.Village
                 ushort block = _w.Block(o.Voxel);
                 bool present = kind == HarvestKind.Bush ? block == BlockIds.BerryBush || block == BlockIds.Mushroom || block == BlockIds.GlowMushroom || block == BlockIds.Snowflower
                     : block == BlockIds.Log || (kind == HarvestKind.Tree && block == BlockIds.AncientWood); // H4-5: a árvore ancestral
-                if (present && kind == HarvestKind.Fruit) present = HasRipeFruit(o.Voxel);
+                float d = math.distancesq(at, o.Voxel) - (o.Urgent ? 1e7f : 0f);
+                if (present && kind == HarvestKind.Fruit)
+                {
+                    // Contar as frutas é caro: só da árvore que ainda pode ser a escolhida.
+                    if (d >= bestDistance || IsReserved(o.Voxel, v)) continue;
+                    present = HasRipeFruit(o.Voxel);
+                }
                 if (!present && _w.IsLoaded(o.Voxel))
                 {
                     orders.RemoveAt(i);
@@ -4129,7 +4162,6 @@ namespace Hearth.Village
                     continue;
                 }
                 if (IsReserved(o.Voxel, v) || Unreachable(o.Voxel) || !Ours(v, o.Voxel)) continue;
-                float d = math.distancesq(at, o.Voxel) - (o.Urgent ? 1e7f : 0f);
                 if (d < bestDistance) { bestDistance = d; best = i; }
             }
             if (best < 0) return false;

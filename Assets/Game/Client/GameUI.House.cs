@@ -33,19 +33,19 @@ namespace Hearth.Client
         static void BedsIn(EntityManager em, in RoomSpec room, List<Entity> beds)
         {
             beds.Clear();
-            int top = room.Corner.y + room.WallHeight * 2 + 2; // a second storey too
             using var q = em.CreateEntityQuery(typeof(MechanicalPart));
             using var all = q.ToEntityArray(Allocator.Temp);
             foreach (Entity p in all)
             {
                 MechanicalPart part = em.GetComponentData<MechanicalPart>(p);
                 if (part.Kind != PartKind.Bed) continue;
-                int3 a = part.Anchor;
-                if (a.x > room.Corner.x && a.x < room.Corner.x + room.Size.x - 1 && a.z > room.Corner.z && a.z < room.Corner.z + room.Size.y - 1
-                    && a.y > room.Corner.y && a.y <= top)
-                    beds.Add(p);
+                if (InRoom(room, part.Anchor)) beds.Add(p);
             }
         }
+
+        static bool InRoom(in RoomSpec room, int3 a) =>
+            a.x > room.Corner.x && a.x < room.Corner.x + room.Size.x - 1 && a.z > room.Corner.z && a.z < room.Corner.z + room.Size.y - 1
+            && a.y > room.Corner.y && a.y <= room.Corner.y + room.WallHeight * 2 + 2; // a second storey too
 
         /// <summary>The name a house goes by: its own, else after the one who sleeps in all its beds.</summary>
         public static string HouseName(EntityManager em, Entity house, List<Entity> beds)
