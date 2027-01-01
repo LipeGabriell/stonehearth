@@ -188,7 +188,7 @@ namespace Hearth.Village
             Potion.SapBalm => $"a vida volta inteira em {ForestRules.BalmHours:0} hora; cura a podridão",
             Potion.Antidote => "Miasma a zero; cura a podridão e o veneno de aranha",
             Potion.Incense => $"numa lamparina, poste ou fogueira: criaturas do pântano e lobos a {SwampRules.IncenseReach:0} blocos; sem febre do brejo · {SwampRules.IncenseDays:0} dia",
-            Potion.BladePoison => $"na arma: a criatura viva do pântano perde {SwampRules.BladePoisonPerSecond:0} de vida por segundo, por {SwampRules.BladePoisonSeconds:0} s depois do golpe · {AlchemyRules.BladePoisonDays:0} dia",
+            Potion.BladePoison => $"{SwampRules.BladePoisonPerSecond:0} de vida/s por {SwampRules.BladePoisonSeconds:0} s em criatura viva do pântano · {AlchemyRules.BladePoisonDays:0} dia",
             Potion.BloodTonic => $"+{AlchemyRules.BloodTonicPerMinute * 100f:0}% de vida por minuto · {AlchemyRules.BloodTonicDays:0} dia",
             _ => $"próxima colheita +{(AlchemyRules.FertilizerGrowth - 1f) * 100f:0}% · {AlchemyRules.FertilizerCells} blocos",
         };

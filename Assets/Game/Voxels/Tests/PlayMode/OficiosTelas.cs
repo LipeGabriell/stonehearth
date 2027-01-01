@@ -198,7 +198,7 @@ namespace Hearth.Voxels.Tests
             // Uma receita de cada ofício que fabrica, e as de nome comprido e três ingredientes.
             Trade(_novice, Profession.Alchemist, 0);
             foreach ((Profession trade, Item item) in new[] { (Profession.Carpenter, Item.Saw), (Profession.Mason, Item.MasonBench), (Profession.Cook, Item.Flour), (Profession.Cook, Item.Bread),
-                         (Profession.Tanner, Item.SalamanderSuit), (Profession.Engineer, Item.Cart), (Profession.Alchemist, Item.HealingPotion), (Profession.Alchemist, Item.Antidote) })
+                         (Profession.Tanner, Item.SalamanderSuit), (Profession.Engineer, Item.Cart), (Profession.Alchemist, Item.HealingPotion), (Profession.Alchemist, Item.Antidote), (Profession.Alchemist, Item.BladePoison) })
             {
                 OpenTrade(trade, item);
                 Set("_orderAmount", 12);

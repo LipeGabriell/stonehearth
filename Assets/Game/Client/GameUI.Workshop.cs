@@ -521,15 +521,16 @@ namespace Hearth.Client
             guide.style.marginLeft = 8;
             facts.Add(guide);
             about.Add(facts);
-            if (potionRecipe)
-            {
-                Label effect = Cozy.Txt(Capital(Alchemy.Effect(potion)), 14f, Cozy.Ganho, wrap: true);
-                effect.name = "potion-effect";
-                effect.style.marginTop = 2;
-                about.Add(effect);
-            }
             head.Add(about);
             top.Add(head);
+            if (potionRecipe)
+            {
+                // Na largura toda, embaixo do retrato: cabe numa linha, e sobra altura para "Por grupo".
+                Label effect = Cozy.Txt(Capital(Alchemy.Effect(potion)), 14f, Cozy.Ganho, wrap: true);
+                effect.name = "potion-effect";
+                effect.style.marginBottom = 4;
+                top.Add(effect);
+            }
 
             var ingredients = Cozy.Column();
             ingredients.name = "recipe-ingredients";
@@ -674,12 +675,12 @@ namespace Hearth.Client
         {
             var box = Cozy.Row(0);
             box.name = "potion-use";
-            box.style.marginBottom = 8;
+            box.style.marginBottom = 2;
             box.style.flexWrap = Wrap.Wrap; // uma regra comprida desce a reserva para a linha de baixo
             Label use = Cozy.Txt("Uso", 15f, Cozy.CremeSuave);
             use.style.marginRight = 7;
             box.Add(use);
-            Button rule = Cozy.BotaoGuia(Alchemy.RuleName(Alchemy.Rule(em, potion)), () => { Alchemy.NextRule(Em, potion); RenderWindow(); }, altura: 32f, tamanho: 14f);
+            Button rule = Cozy.BotaoGuia(Alchemy.RuleName(Alchemy.Rule(em, potion)), () => { Alchemy.NextRule(Em, potion); RenderWindow(); }, altura: 28f, tamanho: 14f);
             rule.name = "potion-rule";
             box.Add(rule);
             box.Add(Cozy.Grow());
@@ -687,12 +688,12 @@ namespace Hearth.Client
             Label save = Cozy.Txt("Guardar", 15f, Cozy.CremeSuave);
             save.style.marginRight = 7;
             box.Add(save);
-            box.Add(Cozy.BotaoGuia("−", () => { Alchemy.SetReserve(Em, potion, reserve - 1); RenderWindow(); }, altura: 32f, ligado: reserve > 0));
+            box.Add(Cozy.BotaoGuia("−", () => { Alchemy.SetReserve(Em, potion, reserve - 1); RenderWindow(); }, altura: 28f, ligado: reserve > 0));
             Label n = Cozy.Txt(reserve.ToString(), 16f);
             n.style.minWidth = 30;
             n.style.unityTextAlign = TextAnchor.MiddleCenter;
             box.Add(n);
-            box.Add(Cozy.BotaoGuia("+", () => { Alchemy.SetReserve(Em, potion, reserve + 1); RenderWindow(); }, altura: 32f));
+            box.Add(Cozy.BotaoGuia("+", () => { Alchemy.SetReserve(Em, potion, reserve + 1); RenderWindow(); }, altura: 28f));
             if (!GroupPotions.Useful(potion)) return box;
             // Quantas doses cada grupo que sai leva (ataque, ajuda, socorro, reforço, escolta e expedição).
             int perGroup = Alchemy.PerGroup(em, potion);
@@ -703,12 +704,12 @@ namespace Hearth.Client
             take.style.marginLeft = 14;
             take.style.marginRight = 7;
             road.Add(take);
-            road.Add(Cozy.BotaoGuia("−", () => { Alchemy.SetPerGroup(Em, potion, perGroup - 1); RenderWindow(); }, altura: 32f, ligado: perGroup > 0));
+            road.Add(Cozy.BotaoGuia("−", () => { Alchemy.SetPerGroup(Em, potion, perGroup - 1); RenderWindow(); }, altura: 28f, ligado: perGroup > 0));
             Label each = Cozy.Txt(perGroup.ToString(), 16f);
             each.style.minWidth = 30;
             each.style.unityTextAlign = TextAnchor.MiddleCenter;
             road.Add(each);
-            road.Add(Cozy.BotaoGuia("+", () => { Alchemy.SetPerGroup(Em, potion, perGroup + 1); RenderWindow(); }, altura: 32f));
+            road.Add(Cozy.BotaoGuia("+", () => { Alchemy.SetPerGroup(Em, potion, perGroup + 1); RenderWindow(); }, altura: 28f));
             box.Add(road);
             return box;
         }
