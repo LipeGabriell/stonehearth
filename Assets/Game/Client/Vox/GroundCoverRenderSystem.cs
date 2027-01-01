@@ -58,6 +58,9 @@ namespace Hearth.Client
             });
         }
 
+        /// <summary>Nothing is being looked for when the world goes: the map it reads goes with it.</summary>
+        protected override void OnStopRunning() => _regions.Dispose();
+
         protected override void OnDestroy()
         {
             _plants.Dispose();

@@ -60,6 +60,9 @@ namespace Hearth.Client
             _groves = World.GetOrCreateSystemManaged<Hearth.Village.TreeEntitySystem>().Groves;
         }
 
+        /// <summary>Nothing is being looked for when the world goes: the map it reads goes with it.</summary>
+        protected override void OnStopRunning() => _groves.Dispose();
+
         protected override void OnDestroy() => _plants.Dispose();
 
         static readonly string[] SizeNames = { "small", "medium", "large", "ancient" };
