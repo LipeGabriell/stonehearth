@@ -271,7 +271,11 @@ namespace Hearth.Voxels.Tests
                 Assert.AreEqual(3.8f, math.distance(_em.GetComponentData<WildAnimal>(wolf).CalmAt, (float3)home), 0.01f, "chega perto de quem o acalmou");
             }, t =>
             {
-                // A fauna está parada com a vila: aqui ele anda no passo dela até onde a regra mandou.
+                // A fauna está parada com a vila: aqui ele anda no passo dela até onde a regra mandou, com o relógio correndo.
+                Entity clockNow = Colony.Ensure(_em);
+                WorldTime world = _em.GetComponentData<WorldTime>(clockNow);
+                world.Seconds += Hearth.Fighting.CombatClock.Rate(_em) / 60.0;
+                _em.SetComponentData(clockNow, world);
                 WildAnimal a = _em.GetComponentData<WildAnimal>(wolf);
                 float3 left = a.CalmAt - a.Position;
                 a.Moving = t > 1.93f && math.length(left) > 0.05f;

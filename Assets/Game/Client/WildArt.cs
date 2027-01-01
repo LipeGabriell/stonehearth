@@ -158,6 +158,7 @@ namespace Hearth.Client
             public double Seen = -1e9;
             public float Cycle, Move, Run, Feed, Tilt, Sit, Cower, Shy, Shuffle;
             public double NextBite, Struck = -1e9;
+            public bool Met;
             public Gait[] Young;
         }
 
@@ -252,7 +253,8 @@ namespace Hearth.Client
             }
             // EXTRA-13: acalmado pelo Druida, ele espera sentado ou se encolhe, dá meia-volta e vai embora.
             bool sits = WildFaunaRenderSystem.Sits(a);
-            g.Sit += ((sits ? 1f : 0f) - g.Sit) * math.saturate(dt * 5f);
+            g.Sit = g.Met ? g.Sit + ((sits ? 1f : 0f) - g.Sit) * math.saturate(dt * 5f) : sits ? 1f : 0f;
+            g.Met = true;
             float since = WildFaunaRenderSystem.CalmedFor(a);
             g.Cower = g.Shy = g.Shuffle = 0f;
             if (since >= 0f)
@@ -291,12 +293,12 @@ namespace Hearth.Client
         static readonly float3 s_wolfEye = new float3(3f, 15f, 18.5f);
 
         /// <summary>EXTRA-13: o lobo do Chamado da alcateia, o cinza com outra tinta, a galope ou mordendo. `n`: qual deles
-        /// no quadro. Devolve onde estão os olhos.</summary>
-        public static (Vector3 left, Vector3 right) DrawSpirit(in SpiritWolf w, float grow, Texture2D palette, int n)
+        /// no quadro; `room`: a distância até a borda de quem ele ataca, onde o focinho para. Devolve onde estão os olhos.</summary>
+        public static (Vector3 left, Vector3 right) DrawSpirit(in SpiritWolf w, float grow, Texture2D palette, int n, float room)
         {
             const float Size = 1.12f, StridePerBlock = 2.6f; // WildSpells soma 2,6 por bloco andado
             Look look = Quad("wolf", false, BeastPose.Wolf, BeastFrame.Wolf, Size);
-            look = Nose(look, WolfNose, 1.45f);
+            look = Nose(look, WolfNose, math.clamp(room, 0.2f, 1.45f));
             look.Back *= grow;
             look.Scale = Size * grow;
             bool bites = w.Prey != Entity.Null && !w.Moving;

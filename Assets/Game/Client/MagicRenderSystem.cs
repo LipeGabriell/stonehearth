@@ -526,7 +526,8 @@ namespace Hearth.Client
                 float grow = Mathf.SmoothStep(0f, 1f, age / 0.7f) * Mathf.SmoothStep(0f, 1f, left / 0.7f);
                 o.Run.Arrive(age);
                 if (grow < 0.03f || ViewSlice.HidesThingAt(w.Position.y)) continue;
-                (Vector3 eyeLeft, Vector3 eyeRight) = WildArt.DrawSpirit(w, grow, s_spiritPalette, n++);
+                (Vector3 eyeLeft, Vector3 eyeRight) = WildArt.DrawSpirit(w, grow, s_spiritPalette, n++,
+                    SpellTargets.Is(em, w.Prey, out SpellTarget foe) ? Vector3.Distance(w.Position, foe.At) - Mathf.Max(0.5f, foe.Radius) : 9f);
                 if (grow > 0.54f) o.Run.Eyes(o.Run.ToLocal(eyeLeft), o.Run.ToLocal(eyeRight));
             }
         }
