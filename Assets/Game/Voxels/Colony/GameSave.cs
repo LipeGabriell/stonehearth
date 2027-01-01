@@ -72,6 +72,7 @@ namespace Hearth.Village
             public float candle = -1f; public bool candleLit; public int candleWanted;
             /// <summary>H4-2: o efeito que dura (-1: nenhum) e quando acaba; a ressaca; a dose levada (-1: nenhuma); a ordem direta (-1).</summary>
             public int potion = -1; public double potionUntil; public double hangoverFrom, hangoverUntil;
+            public int[] potionBag;
             public int carriedPotion = -1, carriedPotionCount; public int potionOrder = -1;
             /// <summary>H4-5: o Druida (Vigor -1: não é), a forma, calado, as regras, a coruja; o rito; perdido na
             /// floresta; sem a ferramenta; quando viu o cervo-branco; o arco longo.</summary>
@@ -638,6 +639,7 @@ namespace Hearth.Village
                 if (em.HasComponent<PotionEffect>(e)) { vd.potion = (int)em.GetComponentData<PotionEffect>(e).Kind; vd.potionUntil = em.GetComponentData<PotionEffect>(e).Until; }
                 if (em.HasComponent<Hangover>(e)) { vd.hangoverFrom = em.GetComponentData<Hangover>(e).From; vd.hangoverUntil = em.GetComponentData<Hangover>(e).Until; }
                 if (em.HasComponent<CarriedPotion>(e)) { vd.carriedPotion = (int)em.GetComponentData<CarriedPotion>(e).Kind; vd.carriedPotionCount = em.GetComponentData<CarriedPotion>(e).Count; }
+                vd.potionBag = GroupPotions.Capture(em, e);
                 if (em.HasComponent<PotionOrder>(e)) vd.potionOrder = (int)em.GetComponentData<PotionOrder>(e).Kind;
                 if (em.HasComponent<Druid>(e))
                 {
@@ -1232,6 +1234,7 @@ namespace Hearth.Village
                 if (v.potion >= 0) em.AddComponentData(e, new PotionEffect { Kind = (Potion)v.potion, Until = v.potionUntil });
                 if (v.hangoverUntil > 0) em.AddComponentData(e, new Hangover { From = v.hangoverFrom, Until = v.hangoverUntil });
                 if (v.carriedPotion >= 0 && v.carriedPotionCount > 0) em.AddComponentData(e, new CarriedPotion { Kind = (Potion)v.carriedPotion, Count = v.carriedPotionCount });
+                GroupPotions.Restore(em, e, v.potionBag);
                 if (v.potionOrder >= 0) em.AddComponentData(e, new PotionOrder { Kind = (Potion)v.potionOrder });
                 if (v.druidVigor >= 0f)
                     em.AddComponentData(e, new Druid

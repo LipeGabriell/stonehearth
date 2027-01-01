@@ -106,6 +106,7 @@ $Cases = switch ($Grupo) {
         'LavaTests'
         'LavaColonyTests'
         'DragonTests'
+        'VolcanoRoadTests'
         'DragonTerritoryTests'
         'LavaPerformanceTests'
         # H4-6 Fúria Vulcânica (a segunda fase do dragão) e o custo dela por quadro.
@@ -275,6 +276,7 @@ $Cases = switch ($Grupo) {
         'LavaTests'
         'LavaColonyTests'
         'DragonTests'
+        'VolcanoRoadTests'
         'DragonTerritoryTests'
         # H4-6 Fúria Vulcânica: limiar, Ira, queda, ninho, fuga, avisos, magma, rastro, asas, rugido, sopro, save.
         'DragonFuryTests'

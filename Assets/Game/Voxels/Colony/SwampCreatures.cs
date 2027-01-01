@@ -60,6 +60,8 @@ namespace Hearth.Village
         public bool Moving;
         public float Health;
         public double NextHit, Born;
+        /// <summary>Segundos que o veneno de lâmina ainda age (H4-4).</summary>
+        public float PoisonLeft;
         public bool Seen;
         /// <summary>Nasceu na mancha (é corrompida: deixa essência; vale +3 na floresta).</summary>
         public bool Corrupt;

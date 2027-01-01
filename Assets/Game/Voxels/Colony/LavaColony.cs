@@ -100,6 +100,7 @@ namespace Hearth.Village
                 if (hit) hits.Add(entities[i]);
             }
             Burn(em, hits.AsArray(), now);
+            CartFires.Ignite(em, centres, radius, now);
             hits.Dispose();
             cells.Dispose();
         }
@@ -254,6 +255,7 @@ namespace Hearth.Village
                     BurnPart(em, e, p);
                 }
             }
+            CartFires.Step(em, lava, now);
             if (lava.Cells.Count == 0) return;
             // As peças de madeira a até 1 bloco de lava pegam fogo.
             using (var parts = _parts.ToEntityArray(Allocator.Temp))

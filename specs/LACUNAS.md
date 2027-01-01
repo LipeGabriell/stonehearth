@@ -6,21 +6,21 @@ Fontes: `specs/README.md` (o índice), `specs/PENDENCIAS-TELA-E-ARTE.md`, `MECAN
 
 ## Resumo
 
-**Contagem por categoria** (216 abertas em 30/12, contadas linha a linha; eram 251 no levantamento. As fechadas estão na seção "Fechadas", no fim):
+**Contagem por categoria** (204 abertas em 01/01, contadas linha a linha; eram 251 no levantamento. As fechadas estão na seção "Fechadas", no fim):
 
 | Categoria | Linhas |
 |---|---|
-| 1. Mecânica que falta | 47 |
-| 2. Divergências e leituras assumidas | 30 |
-| 3. Sem teste ou não verificado | 25 |
-| 4. Defeitos conhecidos | 5 |
+| 1. Mecânica que falta | 36 |
+| 2. Divergências e leituras assumidas | 28 |
+| 3. Sem teste ou não verificado | 24 |
+| 4. Defeitos conhecidos | 8 |
 | 5. Telas | 32 |
-| 6. Arte e animações | 38 |
+| 6. Arte e animações | 37 |
 | 7. Som | 3 |
 | 8. Decisões abertas | 25 |
 | 9. Desempenho | 11 |
 
-Por quem resolve: 67 das abertas são "código, sem decisão".
+Por quem resolve: 55 das abertas são "código, sem decisão".
 
 **As 10 que mais pesam para quem joga agora (começo e meio do jogo):**
 1. **T-001**: a defesa e o combate inteiros nunca foram vistos no jogo (MECANICAS §6). Dos roteiros manuais das specs, nenhum tem registro de ter sido feito (T-032).
@@ -64,19 +64,7 @@ Por quem resolve: 67 das abertas são "código, sem decisão".
 | M-037 | H4-1 | O morcego (figurante) não existe. | P | código, sem decisão | README H4-1 |
 | M-038 | H4-1 | O cartógrafo não cultiva o cogumelo luminoso. | P | código, sem decisão | README H4-1 |
 | M-039 | H4-1, H3-5 | Falta a camada de recursos do mapa. Os dados estão em `DeepHallState`. | M | lote de interface 3 | README H4-1; PENDENCIAS, "H4-1 e H3-5" |
-| M-040 | H4-2 | O grupo em viagem não leva poções além da cura dos lutadores. Hoje a expedição leva 1 dose de cura por pessoa e a milícia passa o óleo. | M | código, sem decisão | README H4-2 |
-| M-041 | H4-3 | A carroça não para pela nevasca dentro de área carregada: lá o grupo anda a pé, a 60%. Só na estrada ele para. | P | código, sem decisão | README H4-3 |
-| M-042 | H4-4 | O caçador não sai para caçar lagarto e sapo: ele e os lutadores só os ferem quando estão perto. | M | código, sem decisão | README H4-4 |
-| M-043 | H4-4 | O passadiço dentro de um assentamento cobra só a tora, sem a resina. | P | código, sem decisão | README H4-4 |
-| M-044 | H4-4 | A teia não se corta em 3 s: escava-se como bloco. | P | código, sem decisão | README H4-4 |
-| M-045 | H4-6 | As flechas de obsidiana não entram no combate do arqueiro: só existe a receita. | P | código, sem decisão | README H4-6 |
-| M-046 | H4-6 | As ferramentas e a espada de aço negro não são usadas: só existem as receitas. | M | código, sem decisão | README H4-6 |
-| M-047 | H4-6 | A cinza não serve de adubo. | P | código, sem decisão | README H4-6 |
-| M-048 | H4-6 | O dragão em voo não ataca caravanas. | M | código, sem decisão | README H4-6 |
-| M-049 | H4-6 | O pote incendiário só queima: não fere. | P | código, sem decisão | README H4-6 |
 | M-050 | H4-6, H4-5 | A coruja do Druida não está ligada à H4-6. | P | código, sem decisão | README H4-6: "a coruja do Druida (H4-5)" |
-| M-051 | H4-6 | A carroça não queima como madeira: `Fire.Wooden` não a inclui. | P | código, sem decisão | README H4-6 |
-| M-052 | EXTRA-1, H4-6 | O dragão não leva o boi (na emboscada da H2-3, já leva). | P | código, sem decisão | README EXTRA-1 |
 | M-053 | EXTRA-1, H4-3 | A cabra de criação está declarada e desligada (`"ligada": false` em `Fichas/animais/criacao.json`). Falta o que ela dá. | M | código, sem decisão | README EXTRA-1 |
 | M-054 | EXTRA-1, EXTRA-7 | ~~Não se compram animais do mascate.~~ **Feito em 27/12** (EXTRA-7): encomenda ao mascate, busca com a carroça, e o cercado nasce vazio. Falta a arte: corda, gaiola de galinha e ícone Animais. | P | arte | MECANICAS, Comprar animais |
 | M-055 | EXTRA-1, BASE-2 | O lobo de guarda não acompanha o tratador em viagem. O campo `Follows` (`WildFauna.cs:76`) existe e ninguém o lê (conferido). | M | código, sem decisão | README EXTRA-1 |
@@ -96,7 +84,6 @@ Aqui ficam só as leituras que mudam o jogo ou que o Felipe pode querer diferent
 | # | Spec | Lacuna | Tamanho | Quem resolve | Fonte |
 |---|---|---|---|---|---|
 | D-001 | H4-3 | Quem leva a oferenda ao troll não é atacado no caminho (`Massif.cs:402`, `TaskKind.Offering`, conferido). A spec só dá passagem por 5 dias depois de o troll comer a oferenda; a regra foi acrescentada (segundo o coordenador, para um teste passar). **Fechada em 22/12 (F-020): a regra saiu.** | P | decisão do Felipe | README H4-3, última leitura; spec H4-3, linha 139; coordenador |
-| D-002 | H4-4 | A spec pede o veneno de lâmina como dano por 10 s depois do golpe e só nas criaturas do pântano. Hoje é +1 por segundo enquanto o alvo apanha, em qualquer alvo. | P | código, sem decisão | README H4-4; MECANICAS, Pântano, Poções; coordenador |
 | D-003 | H4-4 | O junco colhido vale trigo, porque o sapê do jogo é feito de trigo. | P | decisão do Felipe | README H4-4; coordenador |
 | D-004 | H4-4 | A turfa só vale carvão nas receitas próprias "(turfa)" da lanterna e do aço negro, 2 turfas por carvão, porque as fornalhas queimam tora. | P | decisão do Felipe | README H4-4; coordenador |
 | D-005 | H4-4 | O "bioma" pântano é uma marca na coluna, não um `Biome` novo. | P | decisão do Felipe | README H4-4 |
@@ -124,7 +111,6 @@ Aqui ficam só as leituras que mudam o jogo ou que o Felipe pode querer diferent
 | D-031 | Ofícios | Os limiares de 200 e 600 mudaram de nome: o que pedia "experiente" pede Praticante, e o que pedia "especialista" pede Experiente. Especialista e Mestre não trazem nada novo para os militares nem para quem não fabrica. **(ramo ainda não integrado)** | P | decisão do Felipe | ramo ofícios: MECANICAS, Ofícios |
 | D-032 | Ofícios | Leituras do ramo: assina só a peça Épica de um Mestre; quando parte de um estoque sai, as peças comuns saem primeiro e quem usa leva a melhor; o artesão vizinho que se muda chega com 0, 200, 600 ou 1 500 de experiência. **(ramo ainda não integrado)** | P | decisão do Felipe | ramo ofícios: MECANICAS, "Pendente para o Felipe" |
 | D-036 | Terreno | **Contradição:** o MECANICAS (Geração) e o código (`TerrainStyles.Name`: "Natural (teste)") ainda oferecem o relevo Patamares e chamam o Natural de "teste". A decisão de 13/12, guardada na memória do projeto, é só o relevo Natural. **Respondida em 22/12 (F-021): os Platôs amplos ficam e são o padrão; Natural continua, sem o "(teste)".** | P | decisão do Felipe | MECANICAS §1, Geração; `TerrainGenerator.cs:233`; memória "Terrain style decision" |
-| D-037 | H4-5 | A porta e o portão ancestrais queimam na lava, mas o bloco de madeira ancestral e o tronco não. `Fire.Wooden` conta `Door` e `Gate` de qualquer estilo, e `Lava.Burns` não tem a madeira ancestral (conferido). A H4-5 diz que a madeira ancestral não queima. | P | código, sem decisão | coordenador; `LavaColony.cs:22`; `Lava.cs:247`; MECANICAS, Floresta, Itens |
 
 ## 3. Sem teste ou não verificado
 
@@ -152,7 +138,6 @@ Nas 27 specs desta ponta, os critérios de aceite foram lidos um a um contra os 
 | T-024 | H3-4 | Aceite 12: a árvore da família na tela (o avô morto com rosto e causa) não é testada; só os dados do livro. | P | lote de interface 2 | `LivesTests.TheBook_KeepsADeadGrandparent_…` |
 | T-026 | H3-5 | Aceite 7: a tela de transporte, com "Ninguém carrega" e "Faltam braços", não tem código nem teste. Ver I-023. | M | lote de interface 12 | spec H3-5, Aceite |
 | T-027 | H4-2 | Aceites 2, 5, 6 e 9, cobertos só em parte. Insumos e frasco: só a poção de cura é testada. Elixir de visão: o ataque do rastejante não é testado. Óleo: só o bônus, sem luta contra orc, rastejante ou sentinela. Adubo: a colheita seguinte, no tempo normal, não é medida. | M | código, sem decisão | `AlchemyTests` |
-| T-028 | H4-3 | Aceite 5: a carroça parada pela nevasca no frio não tem teste. Ver M-041. | P | código, sem decisão | `FrostTests.InTheBlizzard_…` |
 | T-029 | H4-5 | Aceite 14 ("curar a terra limpa a mancha num raio de 6 por 5 dias") não tem teste. O teste só confere a recusa num mundo sem pântano, mas o efeito existe em `Swamps.cs:311`. | P | código, sem decisão | `AncientForestTests.Grow_…HealLandWaitsForTheSwamp…` |
 | T-030 | H4-6 | Aceite 3: o rio da cratera é testado numa vala de teste, sem cratera e sem a marca de cerca de 80 blocos. | P | código, sem decisão | `LavaTests.ThinStillLava_…` |
 | T-031 | H4-6 | Aceite 10: a patrulha fora do território é conferida em 3 saídas, não em 20 dias de jogo. | P | código, sem decisão | `DragonTests.NoPatrolPointFallsInTheTerritory_…` |
@@ -162,7 +147,6 @@ Nas 27 specs desta ponta, os critérios de aceite foram lidos um a um contra os 
 
 | # | Spec | Lacuna | Tamanho | Quem resolve | Fonte |
 |---|---|---|---|---|---|
-| X-005 | H4-5 | A porta e o portão ancestrais queimam na lava. Ver D-037. | P | código, sem decisão | coordenador |
 | X-007 | H3-1 | A mesa do prefeito usa o modelo da mesa comum (2 × 2) numa peça 2 × 1 e passa um bloco da ocupação. | P | lote de arte C | PENDENCIAS, Arte provisória, H3-1 |
 | X-008 | Interface | `ToggleSubmenu` (os botões antigos `AddSubButton` e `AddGroup`) é código morto e inalcançável. | P | lote de interface 1 | INTERFACE-controle, inventário |
 | X-009 | H2-6 | A lança tem 4,1 blocos: na estocada, a ponta vai a 4 blocos do corpo. | P | decisão do Felipe | ARTE-controle §5, decisões abertas |
@@ -243,7 +227,6 @@ Pacote aprovado (`ARTE-controle.md`): dos 188 VOX, **34 estão integrados** (lot
 | A-022 | H3-2 | Enviado com roupa própria, retrato do chefe e a ruína da vila arrasada (hoje as casas ficam de pé). | M | lote de arte, aguardando pacote | PENDENCIAS, H3-2 |
 | A-023 | H3-3 | Poses de proclamação, de assembleia e de treino junto ao suporte. A spec não lista arte. | P | lote de arte X (sem prévia ainda) | PENDENCIAS, H3-3 |
 | A-024 | H4-3 | Gelo translúcido, cristal glacial, neve funda (não existe) e flor-da-neve; tenda armada e enrolada, caixa de gelo, câmara fria, tapete de pele e mesa do troll; casaco no aldeão (hoje o torso do colete); troll e elemental de gelo em blocos; itens recoloridos. | G | lote de arte X (sem prévia ainda) | PENDENCIAS, H4-3 |
-| A-025 | H4-3 | A nevasca não cai do céu, porque `DayNight.cs` é da frente do céu. A linha pronta é `snowing = kind == WeatherKind.Snow \|\| kind == WeatherKind.Blizzard`. A vista não diminui, e a respiração visível é um cubinho. | P | código, sem decisão | README H4-3; PENDENCIAS, H4-3 efeitos |
 | A-026 | H4-4 | Blocos do pântano (lama, lama corrompida, relva morta, turfa, teia); plantas (salgueiro, junco, flor-do-brejo, fungo, erva); estruturas (coração, raiz, palafita, marco, passadiço); criaturas em cubos, sem a língua do sapo nem a teia sendo tecida; bruxa sem retrato; máscara e colete no aldeão; Miasma e esporos. | G | lote de arte X (sem prévia ainda) | PENDENCIAS, H4-4 |
 | A-027 | H4-4 | Faltam a água parada do pântano, a água contaminada com cor própria e a neblina baixa: são da frente da água e do céu. No ramo H4-7, `Surge.DarkFog` está pronto para essa frente. | M | código, sem decisão | README H4-4; PENDENCIAS, H4-4 água; ramo H4-7 |
 | A-028 | H4-5 | Blocos ancestrais lisos; árvore ancestral em blocos, sem modelo; flor-da-lua igual de dia e de noite; muda em blocos; pedra de pé no pedestal; guardião, espírito, fadas e coruja em cubos; cervo-branco e javali com os modelos de hoje; Druida só com a cor da roupa e sem a passagem de forma. | G | lote de arte X (sem prévia ainda) | PENDENCIAS, H4-5 |
@@ -335,7 +318,7 @@ Só entra o que é "código, sem decisão", em lotes pequenos e independentes, d
 9. **Cidade e vizinhos** (meio e fim): M-024, M-025, M-026, M-027, M-029, M-030.
 10. **Documentos em dia** (rápido, sem código de jogo): D-033, D-034, D-035, e a linha da H2-4 no README sobre a H2-3 (parte de M-015). **Fechado em 27/12** (ver "Fechadas").
 11. **Geração conferida**: T-018, T-019, T-020, T-012.
-12. **H4, o que só tem receita ou está pela metade** (fim): M-045, M-046, M-047, M-049, M-051, D-037 e X-005, M-043, M-044, D-002, M-042, M-041 e T-028, M-040, M-048, M-052, A-025.
+12. **H4, o que só tem receita ou está pela metade** (fim): M-045, M-046, M-047, M-049, M-051, D-037 e X-005, M-043, M-044, D-002, M-042, M-041 e T-028, M-040, M-048, M-052, A-025. **Fechado em 27/12** (ver "Fechadas"). A M-050 fica com a frente das magias.
 13. **H4, testes que faltam**: T-007, T-027, T-029, T-030, T-031; e T-008 por captura.
 14. **Depois de integrar a H4-7 e os ofícios** (fim): M-061, M-063.
 
@@ -399,3 +382,20 @@ Linhas tiradas das seções acima quando fechadas, com o commit e o que passou a
 | T-026 (parte) | H3-5 | As marcas Encalhado e Parou de entrar e a medida com 3 cidades. | assentamentos e postos (lote 6), 27/12 | As marcas saem na linha do item na aba Estoque (`StockFlowTests.TheMarks_…`). A capital de 24 e três cidades de 12: `CityLoadTests.TheHourlyPanel_…`. |
 | M-066 | H1-3, EXTRA-11 | A faixa de Defesa não diz antes do envio que falta caminho até o acampamento. A rota é planejada depois da ordem, em segundo plano: o grupo não parte e o motivo só aparece no diário ("O grupo para o acampamento orc não partiu"). Vale para todos os objetivos do ataque, soltar os cativos inclusive. O resgate pago em moedas não usa caminho. Falta pedir a rota ao abrir a faixa e apagar os botões com o motivo (sem caminho, ou toras que faltam para a escada). | 27/12 | A faixa de Defesa procura o caminho antes da ordem e mostra os blocos e as toras de escada que ele pede, com o que há no estoque. Sem caminho, sem toras ou sem mãos para levá-las, os botões de ataque ficam apagados com o motivo (`OrcCampWay.cs`). Teste: `OrcCampWayTests`. |
 | M-067 | F-001, EXTRA-11 | O caminho que os orcs abrem num ataque só fica em parte. O bloco que eles tiram continua tirado e já conta nas rotas de todos. A escada e o piso que eles põem somem quando o ataque acaba (`RaidSystem.CleanUpRaidEdits`), e a rota que dependia deles se fecha de novo. | 27/12 | A escada e o piso de uma passagem que ficou pronta continuam lá depois do ataque, e a rota de todos passa por ela; o jogador desmonta se quiser. O que ficou pela metade sai (`RaidEdit.Kept`). Teste: `WhenTheRaidIsOver_AFinishedPassageStaysAWay_UntilThePlayerTakesItDown`. |
+| A-025 | H4-3 | A nevasca não cai do céu, porque `DayNight.cs` é da frente do céu. A linha pronta é `snowing = kind == WeatherKind.Snow \|\| kind == WeatherKind.Blizzard`. A vista não diminui, e a respiração visível é um cubinho. | H4 pela metade (lote 12), 27/12 | Já estava resolvida: a nevasca cai, o céu fecha e a vista vai a 105 blocos (`DayNight.cs`, `FogRules`). A respiração em cubinho segue a regra das partículas quadradas. |
+| D-002 | H4-4 | A spec pede o veneno de lâmina como dano por 10 s depois do golpe e só nas criaturas do pântano. Hoje é +1 por segundo enquanto o alvo apanha, em qualquer alvo. | H4 pela metade (lote 12), 27/12 | O veneno fica 10 s depois do último golpe, só em criatura viva do pântano. Teste: `SwampTests.TheBladePoison_…`. |
+| D-037 | H4-5 | A porta e o portão ancestrais queimam na lava, mas o bloco de madeira ancestral e o tronco não. `Fire.Wooden` conta `Door` e `Gate` de qualquer estilo, e `Lava.Burns` não tem a madeira ancestral (conferido). A H4-5 diz que a madeira ancestral não queima. | H4 pela metade (lote 12), 27/12 | Já estava resolvida no código: `Fire.Wooden` pergunta pelo estilo da peça, e `Lava.Burns` nunca teve a madeira ancestral. Testes: `VolcanoRoadTests.ACartBesideLava_…` e `LavaTests.AncientWoodBesideLava_…`. |
+| M-040 | H4-2 | O grupo em viagem não leva poções além da cura dos lutadores. Hoje a expedição leva 1 dose de cura por pessoa e a milícia passa o óleo. | H4 pela metade (lote 12), 27/12 | "Por grupo N" no cartão da receita; cada um busca a sua parte antes da estrada e a usa longe de casa pelas mesmas regras; a ficha do grupo mostra. Teste: `TravelTests.AGroup_TakesThePotionsChosen_…`. |
+| M-041 | H4-3 | A carroça não para pela nevasca dentro de área carregada: lá o grupo anda a pé, a 60%. Só na estrada ele para. | H4 pela metade (lote 12), 27/12 | A carroça nunca desce da estrada ao passar por área carregada, então já parava lá também. Teste: `VolcanoRoadTests.InABlizzard_TheCartStopsOnColdGround_…`. |
+| M-042 | H4-4 | O caçador não sai para caçar lagarto e sapo: ele e os lutadores só os ferem quando estão perto. | H4 pela metade (lote 12), 27/12 | Com a zona de caça no pântano o caçador vai até lá, espreita e abate lagarto e sapo. Teste: `SwampTests.TheHunter_GoesToTheHuntingZoneInTheSwamp_…`. |
+| M-043 | H4-4 | O passadiço dentro de um assentamento cobra só a tora, sem a resina. | H4 pela metade (lote 12), 27/12 | O construtor traz a tora e a resina; sem uma delas não começa, e a conta da obra mostra as duas. Teste: `VolcanoRoadTests.ABoardwalkInTheVillage_…`. |
+| M-044 | H4-4 | A teia não se corta em 3 s: escava-se como bloco. | H4 pela metade (lote 12), 27/12 | Teste: `VolcanoRoadTests.AWeb_IsCutInThreeSeconds`. |
+| M-045 | H4-6 | As flechas de obsidiana não entram no combate do arqueiro: só existe a receita. | H4 pela metade (lote 12), 27/12 | Já estava resolvida desde o lote Acesso (22/12): `VillagerTests.Access_AnObsidianArrow_…`. |
+| M-046 | H4-6 | As ferramentas e a espada de aço negro não são usadas: só existem as receitas. | H4 pela metade (lote 12), 27/12 | Já estava resolvida desde o lote Acesso (22/12): `VillagerTests.Access_ABlackSteelTool_…` e `Access_ABlackSteelSword_…`. |
+| M-047 | H4-6 | A cinza não serve de adubo. | H4 pela metade (lote 12), 27/12 | Já estava resolvida desde o lote Acesso (22/12): `VillagerTests.Access_Ash_…`. |
+| M-048 | H4-6 | O dragão em voo não ataca caravanas. | H4 pela metade (lote 12), 27/12 | 20% por carroça e por voo: a madeira e a comida queimam e o condutor foge. Teste: `VolcanoRoadTests.TheDragonInFlight_…`. |
+| M-049 | H4-6 | O pote incendiário só queima: não fere. | H4 pela metade (lote 12), 27/12 | 20% da vida por segundo, por 3 s, a orc e a aldeão. Teste: `VolcanoRoadTests.TheFirePot_…`. |
+| M-051 | H4-6 | A carroça não queima como madeira: `Fire.Wooden` não a inclui. | H4 pela metade (lote 12), 27/12 | A carroça parada arde 10 s e some com a carga (`CartFires`). Teste: `VolcanoRoadTests.ACartBesideLava_…`. |
+| M-052 | EXTRA-1, H4-6 | O dragão não leva o boi (na emboscada da H2-3, já leva). | H4 pela metade (lote 12), 27/12 | Sem presa nem animal de cercado, leva o boi de uma carroça parada no território, se não há teto de pedra. Teste: `VolcanoRoadTests.WithNoPrey_…`. |
+| T-028 | H4-3 | Aceite 5: a carroça parada pela nevasca no frio não tem teste. Ver M-041. | H4 pela metade (lote 12), 27/12 | Ver M-041. |
+| X-005 | H4-5 | A porta e o portão ancestrais queimam na lava. Ver D-037. | H4 pela metade (lote 12), 27/12 | O mesmo que a D-037. |

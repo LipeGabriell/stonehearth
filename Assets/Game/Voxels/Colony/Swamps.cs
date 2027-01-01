@@ -26,8 +26,8 @@ namespace Hearth.Voxels
         /// <summary>Por hora de jogo: dentro da mancha +6; com a máscara +3; o colete tira 25% do ganho; fora −4.</summary>
         public const float MiasmaInside = 6f, MiasmaMasked = 3f, VestKeeps = 0.75f, MiasmaOutside = -4f;
         public const float DrownedHit = 10f;
-        /// <summary>O veneno de lâmina: o alvo vivo atingido perde tanto de vida por segundo.</summary>
-        public const float BladePoisonPerSecond = 1f;
+        /// <summary>O veneno de lâmina: a criatura viva do pântano perde tanto de vida por segundo, por tanto tempo depois do último golpe.</summary>
+        public const float BladePoisonPerSecond = 1f, BladePoisonSeconds = 10f;
         /// <summary>"Enjoado" de 50 a 99: humor −5, trabalho 20% mais lento; a 100, podridão.</summary>
         public const float NauseousFrom = 50f, NauseousWork = 0.8f;
         public static int NauseousMood => Hearth.Village.Thoughts.Value(Hearth.Village.ThoughtKind.Nauseous);

@@ -369,6 +369,9 @@ namespace Hearth.Voxels.Construction
             return true;
         }
 
+        /// <summary>Uma unidade entregue que ainda não foi para bloco nenhum (o outro material dele falta).</summary>
+        public void Deliver(Item item, int blocks) => Set(item, Get(item) + blocks);
+
         /// <summary>A whole unit went into a block: the rest of it is credit.</summary>
         public void Paid(Item item, int blocks = BlocksPerResource) => Set(item, Get(item) + blocks - 1);
 
@@ -675,6 +678,29 @@ namespace Hearth.Voxels.Construction
                     item = default;
                     return false;
             }
+        }
+
+        /// <summary>O segundo material de um bloco: o passadiço (H4-4) leva também resina, na mesma conta da tora.</summary>
+        public static bool AlsoCosts(ushort block, out Item item)
+        {
+            item = block == BlockIds.Boardwalk ? Item.Resin : default;
+            return block == BlockIds.Boardwalk;
+        }
+
+        /// <summary>Quantas unidades de cada material tantos blocos de cada tipo levam.</summary>
+        public static void Materials(System.Collections.Generic.Dictionary<ushort, int> blocks, System.Collections.Generic.Dictionary<Item, int> into)
+        {
+            // Os que assentam o mesmo tanto por unidade dividem a unidade (uma tora faz tábua e telhado).
+            var parts = new System.Collections.Generic.Dictionary<(Item, int), int>();
+            foreach (var pair in blocks)
+            {
+                if (!CostOf(pair.Key, out Item item)) continue;
+                int per = BlocksPerUnit(pair.Key);
+                parts[(item, per)] = (parts.TryGetValue((item, per), out int n) ? n : 0) + pair.Value;
+                if (AlsoCosts(pair.Key, out Item also)) parts[(also, per)] = (parts.TryGetValue((also, per), out int m) ? m : 0) + pair.Value;
+            }
+            foreach (var pair in parts)
+                into[pair.Key.Item1] = (into.TryGetValue(pair.Key.Item1, out int n) ? n : 0) + (pair.Value + pair.Key.Item2 - 1) / pair.Key.Item2;
         }
 
         /// <summary>Blocos que uma unidade do material assenta: 24 em geral (BuildCredit); a ponte

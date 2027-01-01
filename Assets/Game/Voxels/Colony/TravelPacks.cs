@@ -21,6 +21,8 @@ namespace Hearth.Village
         Dose,
         /// <summary>As toras e a barra do conserto na estrada (EXTRA-8): vão com o Engenheiro (FieldMend).</summary>
         Repair,
+        /// <summary>As poções que o grupo leva (H4-2, GroupPotions).</summary>
+        Potion,
     }
 
     /// <summary>Por que uma busca está parada (0: não está).</summary>
@@ -204,6 +206,10 @@ namespace Hearth.Village
                     Empty(em, member, p.Item, count);
                     break;
                 }
+                case PackInto.Potion:
+                    if (Alchemy.Of(p.Item, out Potion kind)) GroupPotions.Put(em, member, kind, count);
+                    Empty(em, member, p.Item, count);
+                    break;
                 case PackInto.Tent:
                     if (!em.HasComponent<TravelTent>(group)) em.AddComponentData(group, new TravelTent());
                     Empty(em, member, p.Item, count);
@@ -301,7 +307,7 @@ namespace Hearth.Village
             {
                 PackInto.Hands => why + " para a escada",
                 PackInto.Lunch => why + " para as provisões",
-                PackInto.Dose => why + " para levar",
+                PackInto.Dose or PackInto.Potion => why + " para levar",
                 PackInto.Repair => why + " para o conserto",
                 _ => why + " para a tenda",
             };

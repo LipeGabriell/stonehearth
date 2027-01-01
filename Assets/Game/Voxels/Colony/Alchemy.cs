@@ -117,6 +117,8 @@ namespace Hearth.Village
     {
         public byte Rule;
         public int Reserve;
+        /// <summary>Doses que um grupo que sai leva (GroupPotions).</summary>
+        public int PerGroup;
     }
 
     public static class Alchemy
@@ -186,7 +188,7 @@ namespace Hearth.Village
             Potion.SapBalm => $"a vida volta inteira em {ForestRules.BalmHours:0} hora; cura a podridão",
             Potion.Antidote => "Miasma a zero; cura a podridão e o veneno de aranha",
             Potion.Incense => $"numa lamparina, poste ou fogueira: criaturas do pântano e lobos a {SwampRules.IncenseReach:0} blocos; sem febre do brejo · {SwampRules.IncenseDays:0} dia",
-            Potion.BladePoison => $"na arma: o alvo vivo perde {SwampRules.BladePoisonPerSecond:0} de vida por segundo · {AlchemyRules.BladePoisonDays:0} dia",
+            Potion.BladePoison => $"na arma: a criatura viva do pântano perde {SwampRules.BladePoisonPerSecond:0} de vida por segundo, por {SwampRules.BladePoisonSeconds:0} s depois do golpe · {AlchemyRules.BladePoisonDays:0} dia",
             Potion.BloodTonic => $"+{AlchemyRules.BloodTonicPerMinute * 100f:0}% de vida por minuto · {AlchemyRules.BloodTonicDays:0} dia",
             _ => $"próxima colheita +{(AlchemyRules.FertilizerGrowth - 1f) * 100f:0}% · {AlchemyRules.FertilizerCells} blocos",
         };
@@ -272,6 +274,16 @@ namespace Hearth.Village
         {
             PotionSetting s = Setting(em, p);
             s.Reserve = math.max(0, n);
+            Set(em, p, s);
+        }
+
+        /// <summary>"No grupo N": quantas doses um grupo que sai leva.</summary>
+        public static int PerGroup(EntityManager em, Potion p) => Setting(em, p).PerGroup;
+
+        public static void SetPerGroup(EntityManager em, Potion p, int n)
+        {
+            PotionSetting s = Setting(em, p);
+            s.PerGroup = GroupPotions.Useful(p) ? math.max(0, n) : 0;
             Set(em, p, s);
         }
 
@@ -440,6 +452,7 @@ namespace Hearth.Village
         /// <summary>Caiu: a dose que levava fica no chão.</summary>
         public static void DropCarried(EntityManager em, Entity v, int3 at)
         {
+            GroupPotions.Drop(em, v, at);
             if (!em.HasComponent<CarriedPotion>(v)) return;
             CarriedPotion c = em.GetComponentData<CarriedPotion>(v);
             if (c.Count > 0) StockpileOps.Drop(em, ItemOf(c.Kind), c.Count, at);
@@ -449,6 +462,7 @@ namespace Hearth.Village
         /// <summary>Levado pelos orcs: a dose vai com ele e se perde.</summary>
         public static void Lose(EntityManager em, Entity v)
         {
+            GroupPotions.Lose(em, v);
             if (em.HasComponent<CarriedPotion>(v)) em.RemoveComponent<CarriedPotion>(v);
         }
 
@@ -559,7 +573,7 @@ namespace Hearth.Village
     public class AlchemySave
     {
         public bool set;
-        public List<int> rules = new List<int>(), reserves = new List<int>();
+        public List<int> rules = new List<int>(), reserves = new List<int>(), perGroup = new List<int>();
 
         public static AlchemySave Capture(EntityManager em)
         {
@@ -567,7 +581,7 @@ namespace Hearth.Village
             Entity colony = Colony.Ensure(em);
             if (!em.HasBuffer<PotionSetting>(colony)) return save;
             save.set = true;
-            foreach (PotionSetting s in em.GetBuffer<PotionSetting>(colony, true)) { save.rules.Add(s.Rule); save.reserves.Add(s.Reserve); }
+            foreach (PotionSetting s in em.GetBuffer<PotionSetting>(colony, true)) { save.rules.Add(s.Rule); save.reserves.Add(s.Reserve); save.perGroup.Add(s.PerGroup); }
             return save;
         }
 
@@ -581,6 +595,7 @@ namespace Hearth.Village
                 if ((int)p < save.rules.Count) Alchemy.SetRule(em, p, (PotionRule)save.rules[(int)p]);
                 else Alchemy.SetRule(em, p, Alchemy.Options(p)[0]);
                 if ((int)p < save.reserves.Count) Alchemy.SetReserve(em, p, save.reserves[(int)p]);
+                if ((int)p < save.perGroup.Count) Alchemy.SetPerGroup(em, p, save.perGroup[(int)p]);
             }
         }
     }

@@ -108,14 +108,11 @@ namespace Hearth.Village
                 return true;
             }
             // O antídoto que leva: bebe com o Miasma a 80 (ou com o veneno).
-            if (em.HasComponent<CarriedPotion>(v))
+            if ((em.HasComponent<CarriedPotion>(v) || em.HasBuffer<PotionBag>(v)) && GroupPotions.Carried(em, v, Potion.Antidote) > 0
+                && (Swamps.MiasmaOf(em, v) >= AlchemyRules.AntidoteAtMiasma || em.HasComponent<SpiderPoison>(v)))
             {
-                CarriedPotion c = em.GetComponentData<CarriedPotion>(v);
-                if (c.Kind == Potion.Antidote && c.Count > 0 && (Swamps.MiasmaOf(em, v) >= AlchemyRules.AntidoteAtMiasma || em.HasComponent<SpiderPoison>(v)))
-                {
-                    BeginDrink(v, Potion.Antidote, 1, "bebendo o antídoto");
-                    return true;
-                }
+                BeginDrink(v, Potion.Antidote, 1, "bebendo o antídoto");
+                return true;
             }
             if (villager.Profession == Profession.Healer && HealerUsesPotion(v, Potion.Antidote) && TryGiveAntidote(v)) return true;
             return false;

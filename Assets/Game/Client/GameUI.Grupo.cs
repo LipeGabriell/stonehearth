@@ -217,6 +217,17 @@ namespace Hearth.Client
                 linha.RegisterCallback<ClickEvent>(_ => OpenSheet(v));
                 corpo.Add(linha);
             }
+            // H4-2: as poções que o grupo leva, uma por linha.
+            foreach ((Potion pocao, int doses) in GroupPotions.Of(em, alvo))
+            {
+                VisualElement linha = Cozy.ListRow(false, 34f);
+                linha.name = "grupo-pocao";
+                linha.style.paddingLeft = linha.style.paddingRight = 0;
+                linha.Add(Cozy.Txt(Alchemy.Name(pocao), 15f, Cozy.Creme));
+                linha.Add(Cozy.Grow());
+                linha.Add(Cozy.Txt(doses.ToString(), 15f, Cozy.CremeSuave));
+                corpo.Add(linha);
+            }
             if (em.HasComponent<TravelCart>(alvo)) CargaDaCarroca(corpo, em.GetComponentData<TravelCart>(alvo).Cart);
         }
 

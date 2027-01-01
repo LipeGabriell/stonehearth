@@ -458,10 +458,11 @@ namespace Hearth.Village
                 if (driver != Entity.Null) members.Insert(0, driver);
             }
             // H2-3: a escolta vai junto (os que lutam, livres e perto da carroça) e volta com ela.
+            var escort = new List<Entity>();
             foreach (Entity x in Ambushes.Escort(em, cart))
                 if (!members.Contains(x) && CanDrive(em, x)
                     && math.distance(em.GetComponentData<VillagerBody>(x).Position, VillagerBody.Centre(c.Cell)) <= CartRules.DriverReach)
-                    members.Add(x);
+                { members.Add(x); escort.Add(x); }
             TravelSystem travel = em.World.GetExistingSystemManaged<TravelSystem>();
             if (travel == null) { why = "sem caminho"; return false; }
             c = em.GetComponentData<Cart>(cart);
@@ -480,6 +481,7 @@ namespace Hearth.Village
             c.Hold = CartHold.None;
             em.SetComponentData(cart, c);
             Yoke(em, cart, members[0]);
+            GroupPotions.Pack(em, group, escort); // H4-2: a escolta leva as poções do grupo
             return true;
         }
 

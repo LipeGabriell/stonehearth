@@ -693,6 +693,23 @@ namespace Hearth.Client
             n.style.unityTextAlign = TextAnchor.MiddleCenter;
             box.Add(n);
             box.Add(Cozy.BotaoGuia("+", () => { Alchemy.SetReserve(Em, potion, reserve + 1); RenderWindow(); }, altura: 32f));
+            if (!GroupPotions.Useful(potion)) return box;
+            // Quantas doses cada grupo que sai leva (ataque, ajuda, socorro, reforço, escolta e expedição).
+            int perGroup = Alchemy.PerGroup(em, potion);
+            var road = Cozy.Row(0);
+            road.name = "potion-group";
+            road.tooltip = "Doses que cada grupo leva: ataque, ajuda, socorro, reforço, escolta e expedição";
+            Label take = Cozy.Txt("Por grupo", 15f, Cozy.CremeSuave);
+            take.style.marginLeft = 14;
+            take.style.marginRight = 7;
+            road.Add(take);
+            road.Add(Cozy.BotaoGuia("−", () => { Alchemy.SetPerGroup(Em, potion, perGroup - 1); RenderWindow(); }, altura: 32f, ligado: perGroup > 0));
+            Label each = Cozy.Txt(perGroup.ToString(), 16f);
+            each.style.minWidth = 30;
+            each.style.unityTextAlign = TextAnchor.MiddleCenter;
+            road.Add(each);
+            road.Add(Cozy.BotaoGuia("+", () => { Alchemy.SetPerGroup(Em, potion, perGroup + 1); RenderWindow(); }, altura: 32f));
+            box.Add(road);
             return box;
         }
 

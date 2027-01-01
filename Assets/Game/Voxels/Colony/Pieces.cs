@@ -330,6 +330,8 @@ namespace Hearth.Village
                         CarriedPotion dose = em.GetComponentData<CarriedPotion>(v);
                         if (dose.Count > 0 && Alchemy.ItemOf(dose.Kind) == item) n += dose.Count;
                     }
+                    if (em.HasBuffer<PotionBag>(v))
+                        foreach (PotionBag b in em.GetBuffer<PotionBag>(v, true)) if (Alchemy.ItemOf(b.Kind) == item) n += b.Count;
                 }
             return n;
         }

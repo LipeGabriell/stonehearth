@@ -62,6 +62,7 @@ namespace Hearth.Village
         {
             BlockIds.RuinDoor => DoorSeconds / 2f,
             BlockIds.Nest => NestSeconds / 4f,
+            BlockIds.Web => SwampCreatureRules.WebSeconds, // H4-4: cortar a teia
             _ => 0f,
         };
 

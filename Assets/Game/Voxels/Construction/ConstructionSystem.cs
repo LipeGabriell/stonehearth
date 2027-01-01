@@ -228,7 +228,8 @@ namespace Hearth.Voxels.Construction
                         Note(ref reason, ref reasonVoxel, BlockReason.WaitingForSupport, task.Voxel);
                         continue;
                     }
-                    if (Colony.CostOf(task.Block, out Item item) && credit.Get(item) < 1 && stock.Get(item) < 1)
+                    if (Colony.CostOf(task.Block, out Item item) && credit.Get(item) < 1 && stock.Get(item) < 1
+                        || Colony.AlsoCosts(task.Block, out Item second) && credit.Get(second) < 1 && stock.Get(second) < 1)
                     {
                         Note(ref reason, ref reasonVoxel, BlockReason.NoMaterial, task.Voxel);
                         continue;
@@ -244,6 +245,11 @@ namespace Hearth.Voxels.Construction
                 {
                     stock.Add(cost, -1);
                     credit.Paid(cost, Colony.BlocksPerUnit(task.Block));
+                }
+                if (Colony.AlsoCosts(task.Block, out Item also) && !credit.TryUse(also))
+                {
+                    stock.Add(also, -1);
+                    credit.Paid(also, Colony.BlocksPerUnit(task.Block));
                 }
                 if (task.Block == BlockIds.Air && site.Refund && Colony.CostOf(BlockAt(task.Voxel), out Item back) && credit.GiveBack(back))
                     stock.Add(back, 1); // return recovered material

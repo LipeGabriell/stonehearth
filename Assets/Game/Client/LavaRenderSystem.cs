@@ -23,7 +23,7 @@ namespace Hearth.Client
         readonly Dictionary<int3, List<(Matrix4x4 Box, Color Color, Vector3 Top)>> _bySub = new Dictionary<int3, List<(Matrix4x4, Color, Vector3)>>();
         /// <summary>De quatro em quatro blocos, onde a lava de cada subchunk ilumina (e se é numa caverna, sempre escura).</summary>
         readonly Dictionary<int3, List<(Vector3 At, float Share, bool Cave)>> _glow = new Dictionary<int3, List<(Vector3, float, bool)>>();
-        EntityQuery _burningParts;
+        EntityQuery _burningParts, _burningCarts, _potFires;
 
         /// <summary>Quatro tons (poucos lotes de desenho): do vermelho da lava rasa ao amarelo da mais quente.</summary>
         static readonly Color[] Tones =
@@ -34,6 +34,8 @@ namespace Hearth.Client
         protected override void OnCreate()
         {
             _burningParts = GetEntityQuery(ComponentType.ReadOnly<BurningPart>(), ComponentType.ReadOnly<MechanicalPart>());
+            _burningCarts = GetEntityQuery(ComponentType.ReadOnly<BurningCart>(), ComponentType.ReadOnly<Cart>());
+            _potFires = GetEntityQuery(ComponentType.ReadOnly<PotFire>());
             RequireForUpdate<LavaState>();
         }
 
@@ -110,6 +112,27 @@ namespace Hearth.Client
                 {
                     CubeFx.Fire(new Vector3(part.Anchor.x + 0.5f, part.Anchor.y, part.Anchor.z + 0.5f), 1f, t, part.Anchor.x * 13 + part.Anchor.z);
                     FireLights.Patch(1, new Vector3(part.Anchor.x + 0.5f, part.Anchor.y + 1.2f, part.Anchor.z + 0.5f), FireLights.Blaze, 1f, 5.5f);
+                }
+            }
+            if (!_burningCarts.IsEmpty)
+            {
+                using var carts = _burningCarts.ToComponentDataArray<Cart>(Allocator.Temp);
+                foreach (Cart c in carts)
+                {
+                    CubeFx.Fire(new Vector3(c.Cell.x + 0.5f, c.Cell.y + 0.5f, c.Cell.z + 0.5f), 1.2f, t, c.Cell.x * 13 + c.Cell.z);
+                    FireLights.Patch(1, new Vector3(c.Cell.x + 0.5f, c.Cell.y + 1.6f, c.Cell.z + 0.5f), FireLights.Blaze, 1.2f, 6.5f);
+                }
+            }
+            if (_potFires.IsEmpty) return;
+            // O fogo do pote no chão: um no meio e quatro em volta, até apagar.
+            using var pots = _potFires.ToComponentDataArray<PotFire>(Allocator.Temp);
+            foreach (PotFire f in pots)
+            {
+                FireLights.Patch(1, new Vector3(f.Cell.x + 0.5f, f.Cell.y + 1.2f, f.Cell.z + 0.5f), FireLights.Blaze, 1.1f, 6f);
+                for (int k = 0; k < 5; k++)
+                {
+                    float x = k == 1 ? 1.5f : k == 2 ? -1.5f : 0f, z = k == 3 ? 1.5f : k == 4 ? -1.5f : 0f;
+                    CubeFx.Fire(new Vector3(f.Cell.x + 0.5f + x, f.Cell.y, f.Cell.z + 0.5f + z), 0.8f, t, f.Cell.x * 13 + f.Cell.z + k * 7);
                 }
             }
         }

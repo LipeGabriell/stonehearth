@@ -519,14 +519,8 @@ namespace Hearth.Village
             ExpeditionMember m = members[index];
             Entity v = ColonyLog.Find(em, m.Id);
             if (v == Entity.Null) return false;
-            if (em.HasComponent<CarriedPotion>(v) && em.GetComponentData<CarriedPotion>(v).Kind == Potion.Healing && em.GetComponentData<CarriedPotion>(v).Count > 0)
-            {
-                // A dose de cura levada anula o "volta ferido" (e salva quem morreria).
-                CarriedPotion c = em.GetComponentData<CarriedPotion>(v);
-                if (--c.Count <= 0) em.RemoveComponent<CarriedPotion>(v);
-                else em.SetComponentData(v, c);
-                return false;
-            }
+            // A dose de cura levada anula o "volta ferido" (e salva quem morreria).
+            if (GroupPotions.Use(em, v, Potion.Healing)) return false;
             bool dies = mayDie && (JourneyRules.ForceDeath ?? random.NextFloat() < JourneyRules.DeathChance);
             if (dies)
             {
