@@ -8,6 +8,7 @@ using Hearth.Voxels.Construction;
 using NUnit.Framework;
 using Unity.Entities;
 using Unity.Mathematics;
+using Unity.Profiling;
 using UnityEngine;
 using UnityEngine.TestTools;
 using UnityEngine.UIElements;
@@ -45,7 +46,18 @@ namespace Hearth.Voxels.Tests
 
             var text = new StringBuilder();
             text.AppendLine($"[Janelas] {people} pessoas a mais");
-            yield return Baseline(text);
+            yield return Baseline(text, "sem janela");
+            // Uma mata inteira marcada para cortar: as marcas de tarefa no máximo.
+            Entity colony = Colony.Ensure(_em);
+            var orders = _em.GetBuffer<HarvestOrder>(colony);
+            for (int i = 0; i < 200; i++) orders.Add(new HarvestOrder { Kind = HarvestKind.Bush, Voxel = banner + new int3(i % 20 * 2 - 20, 40, i / 20 * 3 - 12) });
+            yield return Frames(30);
+            yield return Baseline(text, $"com {GameUI.Instance.TaskMarksShown} marcas");
+            GameUI.Instance.RenderTo(_ui);
+            yield return Save("janelas-marcas.png");
+            _em.GetBuffer<HarvestOrder>(colony).Clear();
+            yield return Frames(10);
+            yield return Baseline(text, "sem janela");
             foreach ((string kind, string tab) in new[]
             {
                 ("moradores", "Lista"), ("moradores", "Trabalhos"), ("vila", ""), ("cidade", "Geral"), ("cidade", "Travando"), ("cidade", "Estoque"), ("cidade", "Metas"),
@@ -73,13 +85,35 @@ namespace Hearth.Voxels.Tests
 
         double _quiet;
 
-        IEnumerator Baseline(StringBuilder text)
+        IEnumerator Baseline(StringBuilder text, string what)
         {
             var frames = new List<double>();
-            for (int i = 0; i < 200; i++) { yield return null; frames.Add(Time.unscaledDeltaTime * 1000.0); }
+            using var marks = ProfilerRecorder.StartNew(new ProfilerCategory("Scripts"), "GameUI.TaskMarks", 1);
+            using var garbage = ProfilerRecorder.StartNew(ProfilerCategory.Memory, "GC Allocated In Frame", 1);
+            double spent = 0, junk = 0;
+            for (int i = 0; i < 200; i++)
+            {
+                yield return null;
+                frames.Add(Time.unscaledDeltaTime * 1000.0);
+                spent += marks.LastValue / 1e6;
+                junk += garbage.LastValue / 1024.0;
+            }
             frames.Sort();
             _quiet = frames[100];
-            text.AppendLine($"[Janelas] sem janela: quadro {_quiet:0.0} ms");
+            text.AppendLine($"[Janelas] {what}: quadro {_quiet:0.0} ms (95% {frames[190]:0.0}); marcas {spent / 200:0.000} ms; lixo {junk / 200:0.0} KB");
+        }
+
+        IEnumerator Save(string name)
+        {
+            yield return new WaitForEndOfFrame();
+            RenderTexture previous = RenderTexture.active;
+            RenderTexture.active = _ui;
+            var t = new Texture2D(_ui.width, _ui.height, TextureFormat.RGBA32, false);
+            t.ReadPixels(new Rect(0, 0, _ui.width, _ui.height), 0, 0);
+            t.Apply();
+            RenderTexture.active = previous;
+            File.WriteAllBytes(Path.Combine(Dir(), name), t.EncodeToPNG());
+            Object.Destroy(t);
         }
 
         /// <summary>Oito vezes refeita, uma a cada 1,2 s de jogo, como o jogo faz.</summary>
