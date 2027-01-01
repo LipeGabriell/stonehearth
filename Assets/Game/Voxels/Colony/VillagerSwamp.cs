@@ -30,7 +30,7 @@ namespace Hearth.Village
 
         /// <summary>Uma vez por hora de jogo: dentro da mancha +6 (+3 de máscara; o colete tira 25%); fora −4.
         /// A máscara se gasta em 3 dias de uso dentro. A 100, a podridão. Por quadro: o veneno de aranha.</summary>
-        void UpdateMiasma(Entity v)
+        void UpdateMiasma(Entity v, float dt)
         {
             EntityManager em = EntityManager;
             if (!em.Exists(v) || IsVisitor(v)) return;
@@ -41,7 +41,7 @@ namespace Hearth.Village
                 else
                 {
                     VillagerNeeds n = em.GetComponentData<VillagerNeeds>(v);
-                    n.Health = math.max(0.05f, n.Health - SwampCreatureRules.PoisonPerSecond * _dt);
+                    n.Health = math.max(0.05f, n.Health - SwampCreatureRules.PoisonPerSecond * dt);
                     em.SetComponentData(v, n);
                 }
             }

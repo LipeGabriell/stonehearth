@@ -21,7 +21,7 @@ namespace Hearth.Village
                 FlushWalks();
                 DropTask(v);
                 float health = em.GetComponentData<VillagerNeeds>(v).Health;
-                UpdateNeeds(v);
+                Live(v, 0, 0);
                 if (!em.Exists(v)) return true;
                 VillagerNeeds needs = em.GetComponentData<VillagerNeeds>(v);
                 if (needs.Health > health)
@@ -38,7 +38,7 @@ namespace Hearth.Village
                 FlushWalks();
                 DropTask(v);
                 em.SetComponentData(v, new PathState());
-                UpdateNeeds(v);
+                Live(v, 0, 0);
                 if (em.Exists(v)) SetStatus(v, Travel.Status(em, v));
                 return true;
             }
@@ -46,7 +46,7 @@ namespace Hearth.Village
             if (Professions.Fights(em.GetComponentData<Villager>(v).Profession) && _localEnemies.Count > 0) return false;
             FlushWalks();
             DropTask(v);
-            UpdateNeeds(v);
+            Live(v, 0, 0);
             if (em.Exists(v)) SetStatus(v, Travel.Status(em, v));
             return true;
         }
