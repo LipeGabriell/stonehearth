@@ -51,7 +51,11 @@ namespace Hearth.Village
         static readonly Queue<int2> s_dirty = new Queue<int2>();
         static readonly HashSet<int2> s_queued = new HashSet<int2>();
         static readonly List<int2> s_columns = new List<int2>();
-        static int s_scan, s_columnsAge;
+        static int s_scan, s_columnsAge, s_touchAge;
+        static readonly HashSet<(ulong World, int2 Column)> s_touched = new HashSet<(ulong, int2)>();
+
+        /// <summary>O chão desta coluna de pedaços mudou (quem edita avisa): ela é olhada de novo logo, sem procurar.</summary>
+        public static void Touch(EntityManager em, int2 column) => s_touched.Add((em.WorldUnmanaged.SequenceNumber, column));
         static bool s_relabel;
 
         // scratch for the flood
@@ -136,12 +140,23 @@ namespace Hearth.Village
                     foreach (int3 sub in keys) seen.Add(sub.xz);
                 s_columns.Clear();
                 s_columns.AddRange(seen);
+                foreach (int2 fresh in s_columns)
+                    if (!s_signature.ContainsKey(fresh) && s_queued.Add(fresh)) s_dirty.Enqueue(fresh);
                 foreach (int2 known in new List<int2>(s_signature.Keys))
                     if (!seen.Contains(known)) Drop(known);
             }
 
-            // A slice of them checked for changes each frame.
-            int slice = math.min(s_columns.Count, 96);
+            // O que foi editado chega pelo aviso de quem editou (Touch), de quatro em quatro quadros.
+            if (s_touched.Count > 0 && (++s_touchAge >= 4 || s_dirty.Count > 0))
+            {
+                s_touchAge = 0;
+                foreach ((ulong world, int2 column) in s_touched)
+                    if (world == s_world && s_signature.ContainsKey(column) && s_queued.Add(column)) s_dirty.Enqueue(column);
+                s_touched.Clear();
+            }
+
+            // E uma volta devagar por todas, para o terreno que entra ou sai da memória.
+            int slice = math.min(s_columns.Count, 24);
             for (int i = 0; i < slice; i++)
             {
                 s_scan = (s_scan + 1) % math.max(1, s_columns.Count);

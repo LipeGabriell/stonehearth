@@ -190,20 +190,13 @@ namespace Hearth.Village
         public static void Flood(ref VoxelReader w, List<int3> starts, int max, List<int3> region)
         {
             region.Clear();
-            var seen = new HashSet<int3>();
-            var queue = new Queue<int3>();
-            foreach (int3 s in starts)
-                if (seen.Add(s)) queue.Enqueue(s);
-            Scratch.Ensure();
-            s_goals.Clear();
-            while (queue.Count > 0 && region.Count < max)
-            {
-                int3 p = queue.Dequeue();
-                region.Add(p);
-                NavCore.Neighbours(ref w, p, ref s_steps, s_goals.AsArray());
-                for (int i = 0; i < s_steps.Length; i++)
-                    if (seen.Add(s_steps[i].Cell)) queue.Enqueue(s_steps[i].Cell);
-            }
+            var from = new NativeList<int3>(math.max(1, starts.Count), Allocator.Temp);
+            var found = new NativeList<int3>(max, Allocator.Temp);
+            foreach (int3 s in starts) from.Add(s);
+            Hearth.Voxels.Construction.BuildScan.Flood(ref w, ref from, max, ref found);
+            for (int i = 0; i < found.Length; i++) region.Add(found[i]);
+            from.Dispose();
+            found.Dispose();
         }
 
         /// <summary>Feet voxels next to a target voxel from which a villager can work on it:

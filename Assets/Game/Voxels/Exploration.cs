@@ -137,31 +137,8 @@ namespace Hearth.Voxels
             VoxelWorldState state = stateQuery.GetSingleton<VoxelWorldState>();
             if (!state.Explored.IsCreated) return 0;
 
-            var seen = new NativeHashMap<int3, int>(256, Allocator.Temp);
-            var queue = new NativeQueue<int3>(Allocator.Temp);
-            var regions = new NativeHashSet<int3>(32, Allocator.Temp);
-            seen.Add(from, 0);
-            queue.Enqueue(from);
-            while (queue.TryDequeue(out int3 cell))
-            {
-                regions.Add(RegionOf(cell));
-                int steps = seen[cell];
-                if (steps >= sight) continue;
-                for (int k = 0; k < 6; k++)
-                {
-                    int3 n = cell + Neighbour(k);
-                    if (seen.ContainsKey(n)) continue;
-                    seen.Add(n, steps + 1);
-                    if (!reader.IsLoaded(n)) continue;
-                    ushort block = reader.Block(n);
-                    if (reader.IsSolidBlock(block))
-                    {
-                        regions.Add(RegionOf(n)); // the wall itself is seen
-                        continue;
-                    }
-                    queue.Enqueue(n);
-                }
-            }
+            var regions = new NativeHashSet<int3>(64, Allocator.Temp);
+            Hearth.Voxels.Construction.BuildScan.SeenRegions(ref reader, from, sight, ref regions);
 
             int added = 0;
             int3 size = reader.Config.SubchunkSize;
@@ -179,8 +156,6 @@ namespace Hearth.Voxels
                     if (state.LoadedSubchunks.TryGetValue(new int3(x, y, z), out Entity sub))
                         SubchunkDirty.MarkMesh(em, sub);
             }
-            seen.Dispose();
-            queue.Dispose();
             regions.Dispose();
             return added;
         }
@@ -220,7 +195,7 @@ namespace Hearth.Voxels
             }
         }
 
-        static int3 Neighbour(int k) => k switch
+        internal static int3 Neighbour(int k) => k switch
         {
             0 => new int3(1, 0, 0),
             1 => new int3(-1, 0, 0),

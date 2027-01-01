@@ -37,8 +37,10 @@ namespace Hearth.Voxels.Construction
         readonly List<Entity> _stale = new List<Entity>();
         readonly Dictionary<Entity, float> _cooldown = new Dictionary<Entity, float>();
         NativeHashMap<int3, ushort> _overlay;
+        NativeList<int3> _spotScan;
         /// <summary>Voxels scaffolding must keep clear: stockpiles, placed objects and the banner.</summary>
         readonly HashSet<int3> _avoid = new HashSet<int3>();
+        readonly HashSet<int3> _topsSeen = new HashSet<int3>();
         readonly Dictionary<int3, double> _rejectedBases = new Dictionary<int3, double>();
         readonly List<int3> _expiredBases = new List<int3>();
         double _workTime;
@@ -57,6 +59,7 @@ namespace Hearth.Voxels.Construction
             _sites = GetEntityQuery(typeof(ConstructionSite), typeof(BuildTask), typeof(ScaffoldTower));
             RequireForUpdate(_sites);
             _overlay = new NativeHashMap<int3, ushort>(64, Allocator.Persistent);
+            _spotScan = new NativeList<int3>(128, Allocator.Persistent);
             Colony.Ensure(EntityManager);
         }
 
@@ -66,6 +69,7 @@ namespace Hearth.Voxels.Construction
                 map.Dispose();
             _planCells.Clear();
             if (_overlay.IsCreated) _overlay.Dispose();
+            if (_spotScan.IsCreated) _spotScan.Dispose();
         }
 
         /// <summary>A site was finished this frame: the building view takes in its roof and walls.</summary>
@@ -669,6 +673,13 @@ namespace Hearth.Voxels.Construction
         /// <summary>Feet voxels from which a voxel is within reach (see CanReach).</summary>
         public void StandSpots(int3 target, List<int3> spots)
         {
+            if (_overlay.IsEmpty)
+            {
+                // Quem trabalha é aldeão: nada por vir além do que já está no mundo, e a conta vai compilada.
+                BuildScan.StandSpots(ref _world, ref _plan, target, ref _spotScan);
+                for (int i = 0; i < _spotScan.Length; i++) spots.Add(_spotScan[i]);
+                return;
+            }
             if (HangsFromALadder(target)) spots.Add(target + new int3(0, 1, 0));
             int r = CharacterScale.ReachRadius;
             for (int dz = -r; dz <= r; dz++)
@@ -715,6 +726,7 @@ namespace Hearth.Voxels.Construction
             Select(site);
             DynamicBuffer<ScaffoldTower> towers = EntityManager.GetBuffer<ScaffoldTower>(site);
             float bestCost = float.MaxValue;
+            _topsSeen.Clear();
             foreach (int3 spot in spots)
             {
                 for (int dz = -1; dz <= 1; dz++)
@@ -724,6 +736,8 @@ namespace Hearth.Voxels.Construction
                     var column = new int2(spot.x + dx, spot.z + dz);
                     for (int top = spot.y - 1; top >= spot.y - 1 - CharacterScale.MaxClimb; top--)
                     {
+                        // Lugares vizinhos dão nas mesmas colunas: a segunda vez custaria o mesmo e nunca venceria a primeira.
+                        if (!_topsSeen.Add(new int3(column.x, top, column.y))) continue;
                         int existing = -1;
                         for (int t = 0; t < towers.Length; t++)
                             if (towers[t].Base.xz.Equals(column)) existing = t;
