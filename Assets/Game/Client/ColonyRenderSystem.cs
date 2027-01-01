@@ -139,6 +139,14 @@ namespace Hearth.Client
             _fields = GetEntityQuery(typeof(Field), typeof(FieldCell));
             RequireForUpdate<VoxelWorldConfig>();
             RequireForUpdate<VoxelWorldState>();
+            _crops = new SwaySet(plants: false);
+            _furrows = new SwaySet(plants: true);
+        }
+
+        protected override void OnDestroy()
+        {
+            _crops.Dispose();
+            _furrows.Dispose();
         }
 
         protected override void OnUpdate()
@@ -169,26 +177,8 @@ namespace Hearth.Client
                         Highlight.Capturing = false;
                     }
             ClipProbe.Owner = "other";
-            using (NativeArray<Entity> itemEntities = _items.ToEntityArray(Allocator.Temp))
-                foreach (Entity ie in itemEntities)
-                {
-                    GroundItem g = em.GetComponentData<GroundItem>(ie);
-                    var feet = new Vector3(g.Cell.x + 0.5f, g.Cell.y, g.Cell.z + 0.5f);
-                    Highlight.Capturing = ie == ToolController.HoverItem;
-                    DrawCrates(feet, g.Item, g.Count);
-                    Highlight.Capturing = false;
-                    // Something rare lying about shines: gold and orange squares rising round it.
-                    if (CubeFx.IsRare(g.Item)) CubeFx.Aura(feet, time, g.Cell.x * 73 + g.Cell.z * 19 + g.Cell.y);
-                }
-            using (NativeArray<Entity> piles = _piles.ToEntityArray(Allocator.Temp))
-                foreach (Entity p in piles) DrawStockpile(em, p, entrance);
-            for (int w = 0; w < s_furrows.Length; w++) s_furrows[w].Clear();
-            using (NativeArray<Entity> fields = _fields.ToEntityArray(Allocator.Temp))
-                foreach (Entity f in fields) DrawField(em, f, time);
-            // O monte da lavoura (terra A do lote 7) em três tons: seco (pede água), normal e regado.
-            for (int w = 0; w < s_furrows.Length; w++)
-                if (VoxArt.Ready && s_furrows[w].Count > 0)
-                    VoxArt.DrawInstanced(VoxArt.Mesh(FurrowModels[w]) ?? VoxArt.Mesh("props/furrow"), s_furrows[w]);
+            DrawGoods(em, time, entrance);
+            DrawFields(em);
             DrawPens(em, time);
             DrawLookouts(em, time);
             DrawRaiders(em);
@@ -296,14 +286,9 @@ namespace Hearth.Client
             }
         }
 
+        /// <summary>A heap of something with no model of its own: crates in its colour.</summary>
         static void DrawCrates(Vector3 feet, Item item, int count)
         {
-            int seed = (int)(feet.x * 7 + feet.z * 13);
-            if (ItemArt.Has(item))
-            {
-                ItemArt.DrawHeap(feet + new Vector3(0, 0.005f, 0), item, count, seed);
-                return;
-            }
             Color color = ItemCatalog.Color(item);
             Color lid = Color.Lerp(color, Color.black, 0.18f);
             int crates = Mathf.Clamp((count + 4) / 5, 1, 4);
@@ -317,7 +302,66 @@ namespace Hearth.Client
             }
         }
 
-        static void DrawStockpile(EntityManager em, Entity p, FoundationArrival entrance)
+        /// <summary>What lies on the ground and in the stockpiles: each heap is made again only when it changes.</summary>
+        readonly Stills _goods = new Stills();
+        ulong _goodsStamp;
+        /// <summary>Heaps of things with no model of their own (cubes), rare things lying about, and how full each pile is.</summary>
+        readonly System.Collections.Generic.List<(Vector3 Feet, Item Item, int Count)> _crates = new System.Collections.Generic.List<(Vector3, Item, int)>();
+        readonly System.Collections.Generic.List<(Vector3 Feet, int Seed)> _rare = new System.Collections.Generic.List<(Vector3, int)>();
+        readonly System.Collections.Generic.List<(Matrix4x4 Matrix, Color Color)> _strips = new System.Collections.Generic.List<(Matrix4x4, Color)>();
+
+        void DrawGoods(EntityManager em, float time, FoundationArrival entrance)
+        {
+            using NativeArray<Entity> items = _items.ToEntityArray(Allocator.Temp);
+            using NativeArray<GroundItem> heaps = _items.ToComponentDataArray<GroundItem>(Allocator.Temp);
+            using NativeArray<Entity> piles = _piles.ToEntityArray(Allocator.Temp);
+            ulong stamp = DrawStamps.Mix(11UL, ViewSlice.Level);
+            // The village arriving: what the cart still carries is not in the pile yet.
+            if (entrance != null) stamp = DrawStamps.Mix(stamp, UnityEngine.Time.frameCount);
+            DrawStamps.Goods(items, heaps, ref stamp);
+            foreach (Entity p in piles)
+            {
+                Stockpile pile = em.GetComponentData<Stockpile>(p);
+                stamp = DrawStamps.Mix(DrawStamps.Mix(DrawStamps.Mix(stamp, p), pile.Min), pile.Container);
+                stamp = DrawStamps.Mix(DrawStamps.Mix(stamp, pile.Size.x), pile.Size.y);
+                NativeArray<StockpileSlot> slots = em.GetBuffer<StockpileSlot>(p, true).AsNativeArray();
+                DrawStamps.Slots(slots, ref stamp);
+            }
+            if (stamp != _goodsStamp)
+            {
+                _goodsStamp = stamp;
+                _goods.Begin();
+                _crates.Clear();
+                _rare.Clear();
+                _strips.Clear();
+                for (int i = 0; i < items.Length; i++)
+                {
+                    GroundItem g = heaps[i];
+                    var feet = new Vector3(g.Cell.x + 0.5f, g.Cell.y, g.Cell.z + 0.5f);
+                    AddHeap(DrawStamps.Key(items[i]), feet, g.Item, g.Count);
+                    if (CubeFx.IsRare(g.Item)) _rare.Add((feet, g.Cell.x * 73 + g.Cell.z * 19 + g.Cell.y));
+                }
+                foreach (Entity p in piles) AddStockpile(em, p, entrance);
+                _goods.End();
+            }
+            _goods.Show();
+            if (ToolController.HoverItem != Entity.Null) _goods.Highlight(DrawStamps.Key(ToolController.HoverItem));
+            foreach ((Vector3 feet, Item item, int count) in _crates) DrawCrates(feet, item, count);
+            // Something rare lying about shines: gold and orange squares rising round it.
+            foreach ((Vector3 feet, int seed) in _rare) CubeFx.Aura(feet, time, seed);
+            foreach ((Matrix4x4 matrix, Color color) in _strips) Cubes.Draw(matrix, color, false);
+        }
+
+        void AddHeap(long key, Vector3 feet, Item item, int count)
+        {
+            if (!ItemArt.Has(item)) { _crates.Add((feet, item, count)); return; }
+            ulong stamp = DrawStamps.Mix(DrawStamps.Mix(DrawStamps.Mix(3UL, (int)item), count), ViewSlice.Level);
+            if (_goods.Same(key, DrawStamps.Mix(stamp, new int3((int)feet.x, (int)feet.y, (int)feet.z)))) return;
+            ItemArt.DrawHeap(feet + new Vector3(0, 0.005f, 0), item, count, (int)(feet.x * 7 + feet.z * 13));
+            _goods.Done();
+        }
+
+        void AddStockpile(EntityManager em, Entity p, FoundationArrival entrance)
         {
             Stockpile pile = em.GetComponentData<Stockpile>(p);
             if (pile.Container != Entity.Null) return; // a chest or crate: its own model shows it
@@ -333,7 +377,7 @@ namespace Hearth.Client
                 if (slots[i].Count <= 0 || entrance?.SuppressStack(p, i) == true) continue;
                 used += slots[i].Count;
                 int3 c = pile.SlotCell(i);
-                DrawCrates(new Vector3(c.x + 0.5f, c.y, c.z + 0.5f), slots[i].Item, slots[i].Count);
+                AddHeap(SlotKey(p, i), new Vector3(c.x + 0.5f, c.y, c.z + 0.5f), slots[i].Item, slots[i].Count);
             }
             // How full it is: a thin strip along the front edge, green to honey to terracotta.
             float fill = slots.Length > 0 ? used / (float)(slots.Length * pile.PerSlot) : 0f;
@@ -341,9 +385,12 @@ namespace Hearth.Client
             {
                 Color strip = fill < 0.7f ? Cozy.Sage : fill < 0.95f ? Cozy.Honey : Cozy.Terracotta;
                 float length = size.x * fill;
-                Cubes.Draw(Matrix4x4.TRS(min + new Vector3(length * 0.5f, 0.02f, -0.12f), Quaternion.identity, new Vector3(length, 0.04f, 0.12f)), strip, false);
+                _strips.Add((Matrix4x4.TRS(min + new Vector3(length * 0.5f, 0.02f, -0.12f), Quaternion.identity, new Vector3(length, 0.04f, 0.12f)), strip));
             }
         }
+
+        /// <summary>A slot of a pile among the heaps: below zero, where no lying thing's key is.</summary>
+        static long SlotKey(Entity pile, int slot) => -1L - ((long)pile.Index << 24 | (uint)slot);
 
         /// <summary>Where each catapult is set to drop its stones: a ring of flat tiles on the ground.</summary>
         static void DrawEngineMarks(EntityManager em)
@@ -520,78 +567,52 @@ namespace Hearth.Client
         static readonly Vector3 CellMiddle = new Vector3(-0.05f, 0f, -0.05f);
         /// <summary>O monte de uma célula lavrada, seco, normal e regado (lote 7, terra A).</summary>
         static readonly string[] FurrowModels = { "props/furrow_dry", "props/furrow", "props/furrow_wet" };
-        /// <summary>Every tilled cell's mound this frame, by how wet its earth is (0 dry, 1, 2 watered):
-        /// one mesh each, drawn instanced after the fields.</summary>
-        static readonly System.Collections.Generic.List<Matrix4x4>[] s_furrows =
-            { new System.Collections.Generic.List<Matrix4x4>(), new System.Collections.Generic.List<Matrix4x4>(), new System.Collections.Generic.List<Matrix4x4>() };
+        /// <summary>The crops, waving with the wind, and the mound each tilled cell is heaped into.</summary>
+        SwaySet _crops, _furrows;
 
-        static void DrawField(EntityManager em, Entity f, float time)
+        void DrawFields(EntityManager em)
+        {
+            _crops.Begin();
+            _furrows.Begin();
+            using (NativeArray<Entity> fields = _fields.ToEntityArray(Allocator.Temp))
+                foreach (Entity f in fields) DrawField(em, f);
+            _crops.Show();
+            _furrows.Show();
+        }
+
+        void DrawField(EntityManager em, Entity f)
         {
             Field field = em.GetComponentData<Field>(f);
-            DynamicBuffer<FieldCell> cells = em.GetBuffer<FieldCell>(f, true);
+            NativeArray<FieldCell> cells = em.GetBuffer<FieldCell>(f, true).AsNativeArray();
+            var looks = new NativeArray<byte>(cells.Length, Allocator.Temp, NativeArrayOptions.UninitializedMemory);
+            ulong stamp = DrawStamps.Mix(DrawStamps.Mix(DrawStamps.Mix(DrawStamps.Mix(5UL, field.Min), field.Size.x), (int)field.Crop), ViewSlice.Level);
+            // EXTRA-13: na magia de fazer crescer, a planta sobe da terra quando o fio de folhas chega.
+            bool growing = MagicRenderSystem.AnyCrop;
+            if (growing) stamp = DrawStamps.Mix(stamp, UnityEngine.Time.frameCount);
+            DrawStamps.Crops(cells, ref looks, ref stamp);
+            bool changed = _crops.Changed(DrawStamps.Key(f), stamp, out SwaySet.Patch crops);
+            if (!(_furrows.Changed(DrawStamps.Key(f), stamp, out SwaySet.Patch furrows) | changed)) return;
+            string[] models = CropLooks[(int)field.Crop];
             for (int i = 0; i < cells.Length; i++)
             {
+                if (looks[i] == 255) continue;
                 int3 g = field.Ground(i);
-                Vector3 top = new Vector3(g.x + 0.5f, g.y + 1f, g.z + 0.5f);
-                FieldCell c = cells[i];
-                if (c.Stage == CropStage.Outside) continue;
-                float sway = Mathf.Sin(time * 1.7f + g.x * 0.7f + g.z * 0.3f) * 3f;
-                if (VoxArt.Ready)
-                {
-                    // The field's crop in four looks as it grows, swaying in the breeze.
-                    string[] looks = CropLooks[(int)field.Crop];
-                    // Tilled: the earth heaped into a mound along the row (the furrow between
-                    // this row and the next), the crop standing on it; not sown yet, the mound alone.
-                    // Seca quando pede água, escura por um dia depois de regada (como a aba da lavoura conta).
-                    if (c.Stage != CropStage.Untilled)
-                        s_furrows[c.NeedsWater ? 0 : c.WaterDays > 0f ? 2 : 1].Add(Matrix4x4.Translate(top + new Vector3(0, 0.05f, 0)));
-                    if (c.Stage == CropStage.Tilled) continue;
-                    string model = c.Stage switch
-                    {
-                        CropStage.Untilled => "props/seed_stake",
-                        CropStage.Ripe => looks[3],
-                        _ => c.Growth < 0.3f ? looks[0] : c.Growth < 0.65f ? looks[1] : looks[2],
-                    };
-                    // Waving with the gusts like the grass round it: a ripe crop, heavy, a little
-                    // more than a green one; even the tallest leans no further than its fence.
-                    float bend = c.Stage == CropStage.Untilled ? 0f : c.Stage == CropStage.Ripe ? 0.8f : 0.6f;
-                    Quaternion lean = Quaternion.SlerpUnclamped(Quaternion.identity, Wind.Lean(top), bend);
-                    // The plant stands on the mound (its height is in the model: lote 7), turned half a
-                    // turn of its own about the cell's middle (the models' middle is half a voxel off
-                    // their origin) or not: the mound runs along x, so the plants stay on its crest.
-                    // EXTRA-13: na magia de fazer crescer, a planta sobe da terra quando o fio de folhas chega.
-                    Vector3 grown = Vector3.one;
-                    if (MagicRenderSystem.AnyCrop) grown.y = 0.18f + 0.82f * MagicRenderSystem.Crop(g + new int3(0, 1, 0));
-                    VoxArt.Draw(model, Matrix4x4.TRS(top + new Vector3(0, 0.05f, 0), lean, grown) * Matrix4x4.Translate(CellMiddle)
-                        * Matrix4x4.Rotate(Quaternion.Euler(0f, (g.x * 37 + g.z * 11) % 2 * 180f, 0f)) * Matrix4x4.Translate(-CellMiddle));
-                    continue;
-                }
-                switch (c.Stage)
-                {
-                    case CropStage.Untilled:
-                        Cubes.Draw(Matrix4x4.TRS(top + new Vector3(0, 0.02f, 0), Quaternion.identity, new Vector3(0.3f, 0.04f, 0.3f)), Cozy.Wood, false);
-                        break;
-                    case CropStage.Growing:
-                    {
-                        float h = 0.15f + c.Growth * 0.85f;
-                        Color green = Color.Lerp(Cozy.Hex(0x9CC77E), Cozy.Hex(0x7FAE63), c.Growth);
-                        for (int s = 0; s < 3; s++)
-                        {
-                            Vector3 o = new Vector3((s - 1) * 0.25f, h * 0.5f, ((s * 7) % 3 - 1) * 0.18f);
-                            Cubes.Draw(Matrix4x4.TRS(top + o, Quaternion.Euler(sway, s * 30f, 0), new Vector3(0.1f, h, 0.1f)), green, false);
-                        }
-                        break;
-                    }
-                    case CropStage.Ripe:
-                        for (int s = 0; s < 4; s++)
-                        {
-                            Vector3 o = new Vector3((s & 1) * 0.4f - 0.2f, 0.55f, (s >> 1) * 0.4f - 0.2f);
-                            Quaternion r = Quaternion.Euler(sway, 0, 0);
-                            Cubes.Draw(Matrix4x4.TRS(top + o, r, new Vector3(0.09f, 1.1f, 0.09f)), Cozy.Hex(0xC9B060), false);
-                            Cubes.Draw(Matrix4x4.TRS(top + o + r * new Vector3(0, 0.6f, 0), r, new Vector3(0.16f, 0.3f, 0.16f)), Cozy.Honey, false);
-                        }
-                        break;
-                }
+                var foot = new float3(g.x + 0.5f, g.y + 1.05f, g.z + 0.5f);
+                int plant = looks[i] & 7, earth = looks[i] >> 3;
+                // Tilled: the earth heaped into a mound along the row (the furrow between this row and the
+                // next), the crop standing on it; not sown yet, the mound alone. Seca quando pede água,
+                // escura por um dia depois de regada (como a aba da lavoura conta): terra A do lote 7.
+                if (earth > 0) furrows.Add(VoxArt.Mesh(FurrowModels[earth - 1]) ?? VoxArt.Mesh("props/furrow"), new Swaying { Base = float4x4.identity, Foot = foot, Place = foot });
+                if (plant == 1 || ViewSlice.HidesThingAt(foot.y)) continue;
+                // The plant stands on the mound (its height is in the model: lote 7), turned half a
+                // turn of its own about the cell's middle (the models' middle is half a voxel off
+                // their origin) or not: the mound runs along x, so the plants stay on its crest.
+                Matrix4x4 turned = Matrix4x4.Translate(CellMiddle) * Matrix4x4.Rotate(Quaternion.Euler(0f, (g.x * 37 + g.z * 11) % 2 * 180f, 0f)) * Matrix4x4.Translate(-CellMiddle);
+                if (growing) turned = Matrix4x4.Scale(new Vector3(1f, 0.18f + 0.82f * MagicRenderSystem.Crop(g + new int3(0, 1, 0)), 1f)) * turned;
+                // Waving with the gusts like the grass round it: a ripe crop, heavy, a little
+                // more than a green one; even the tallest leans no further than its fence.
+                crops.Add(VoxArt.Mesh(plant == 0 ? "props/seed_stake" : models[plant - 2]),
+                    new Swaying { Base = turned, Foot = foot, Place = foot, Bend = plant == 0 ? 0f : plant == 5 ? 0.8f : 0.6f });
             }
         }
 

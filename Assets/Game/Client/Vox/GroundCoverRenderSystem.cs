@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using Hearth.Voxels;
+using Unity.Collections;
 using Unity.Entities;
 using Unity.Mathematics;
 using UnityEngine;
@@ -20,11 +21,28 @@ namespace Hearth.Client
         const float Scale = 2f;
 
         static readonly string[] Flowers = { "yellow", "white", "pink", "blue", "purple" };
-        readonly Dictionary<int2, List<GroundPlant>> _regions = new Dictionary<int2, List<GroundPlant>>();
-        readonly Dictionary<string, List<Matrix4x4>> _batches = new Dictionary<string, List<Matrix4x4>>();
+        /// <summary>The plants of a region, the subchunks their ground is in, and the ones that float.</summary>
+        sealed class Plants
+        {
+            public List<GroundPlant> All;
+            public int3[] Subchunks;
+            public readonly List<GroundPlant> Floating = new List<GroundPlant>();
+        }
+
+        readonly Dictionary<int2, Plants> _regions = new Dictionary<int2, Plants>();
+        SwaySet _plants;
+        ComponentLookup<SubchunkVersion> _versions;
         float2 _seed = new float2(float.NaN, float.NaN);
 
-        protected override void OnCreate() => RequireForUpdate<VoxelWorldConfig>();
+        protected override void OnCreate()
+        {
+            RequireForUpdate<VoxelWorldConfig>();
+            RequireForUpdate<VoxelWorldState>();
+            _versions = GetComponentLookup<SubchunkVersion>(true);
+            _plants = new SwaySet(plants: true);
+        }
+
+        protected override void OnDestroy() => _plants.Dispose();
 
         static string ModelOf(in GroundPlant p)
         {
@@ -51,7 +69,11 @@ namespace Hearth.Client
             TerrainContext ctx = VoxelWorldBootstrap.TerrainContextOf(em);
             if (!ctx.SeedOffset.Equals(_seed)) { _regions.Clear(); _seed = ctx.SeedOffset; } // a new world
             VoxelReader reader = VoxelReader.Create(em);
-            foreach (List<Matrix4x4> list in _batches.Values) list.Clear();
+            NativeHashMap<int3, Entity> loaded = SystemAPI.GetSingleton<VoxelWorldState>().LoadedSubchunks;
+            int3 size = reader.Config.SubchunkSize;
+            ulong world = DrawStamps.Mix(DrawStamps.Mix(DrawStamps.Mix(17UL, ViewSlice.Level), _seed.x), _seed.y);
+            _versions.Update(this);
+            _plants.Begin();
 
             int2 r0 = (int2)math.floor(new float2(focus.x - Reach, focus.z - Reach) / Region);
             int2 r1 = (int2)math.floor(new float2(focus.x + Reach, focus.z + Reach) / Region);
@@ -59,32 +81,56 @@ namespace Hearth.Client
             for (int rx = r0.x; rx <= r1.x; rx++)
             {
                 var region = new int2(rx, rz);
-                if (!_regions.TryGetValue(region, out List<GroundPlant> plants))
-                    _regions[region] = plants = GroundCoverScanJob.Scan(ctx, region * Region, region * Region + Region - 1);
-                foreach (GroundPlant p in plants)
+                if (!_regions.TryGetValue(region, out Plants plants)) _regions[region] = plants = Scan(ctx, region, size);
+                // A plant is there while its ground is still grass with nothing on it: looked at again
+                // only when a block near it changes (or the water, under those that float).
+                ulong stamp = DrawStamps.Blocks(world, plants.Subchunks, loaded, ref _versions);
+                foreach (GroundPlant p in plants.Floating) stamp = DrawStamps.Mix(stamp, GroundCover.Standing(ref reader, p) ? 1 : 2);
+                if (!_plants.Changed(DrawStamps.Key(region), stamp, out SwaySet.Patch patch)) continue;
+                foreach (GroundPlant p in plants.All)
                 {
-                    var at = new Vector3(p.Cell.x + 0.5f, p.Cell.y, p.Cell.z + 0.5f);
-                    if ((at - focus).sqrMagnitude > Reach * Reach) continue;
-                    if (ViewSlice.HidesThingAt(p.Cell.y)) continue;
-                    if (!GroundCover.Standing(ref reader, p)) continue;
+                    if (ViewSlice.HidesThingAt(p.Cell.y) || !GroundCover.Standing(ref reader, p)) continue;
                     uint h = math.hash(p.Cell);
+                    bool floats = p.Kind == GroundCover.LilyPad;
                     // Off the block's middle a little, so they do not line up with the grid.
-                    at += new Vector3(((h >> 4) % 5 - 2) * 0.1f, 0.1f, ((h >> 8) % 5 - 2) * 0.1f);
+                    float3 at = new float3(p.Cell.x + 0.5f, p.Cell.y, p.Cell.z + 0.5f) + new float3(((h >> 4) % 5 - 2f) * 0.1f, floats ? 0.02f : 0.1f, ((h >> 8) % 5 - 2f) * 0.1f);
                     // Leaning with the wind (from its foot), turned a quarter turn of its own.
                     // Lily pads float (a slow bob on the water); everything else leans with the wind.
-                    Quaternion lean = p.Kind == GroundCover.LilyPad ? Quaternion.identity : Wind.Lean(at);
-                    if (p.Kind == GroundCover.LilyPad) at.y += Mathf.Sin(Wind.Time * 1.1f + h % 7) * 0.03f - 0.08f;
-                    Add(ModelOf(p), Matrix4x4.TRS(at, lean * Quaternion.Euler(0f, h % 4 * 90f, 0f), Vector3.one * Scale));
+                    patch.Add(VoxArt.Mesh(ModelOf(p)), new Swaying
+                    {
+                        Base = float4x4.TRS(0f, quaternion.RotateY(math.radians(h % 4 * 90f)), Scale),
+                        Foot = at, Place = at, Near = 1,
+                        Bend = floats ? 0f : 1f, Float = floats ? h % 7 + FullTurn : 0f,
+                    });
                 }
             }
-            foreach (var pair in _batches)
-                if (pair.Value.Count > 0) VoxArt.DrawInstanced(VoxArt.Mesh(pair.Key), pair.Value);
+            _plants.Show(focus, Reach);
         }
 
-        void Add(string model, Matrix4x4 m)
+        /// <summary>A step of a whole turn: the same bob, and never 0 (which is not floating).</summary>
+        const float FullTurn = 2f * math.PI;
+
+        /// <summary>
+        /// Nine in twenty-five of the plants found are shown, the ones off their block's middle toward +x and +z or not
+        /// at all. That is the density the game has always had: the others used to be drawn far outside the world,
+        /// by mistake (their offset, below zero, wrapped round).
+        /// </summary>
+        static bool Shows(uint h) => (h >> 4) % 5 >= 2 && (h >> 8) % 5 >= 2;
+
+        static Plants Scan(in TerrainContext ctx, int2 region, int3 size)
         {
-            if (!_batches.TryGetValue(model, out List<Matrix4x4> list)) _batches[model] = list = new List<Matrix4x4>();
-            list.Add(m);
+            var plants = new Plants { All = GroundCoverScanJob.Scan(ctx, region * Region, region * Region + Region - 1) };
+            plants.All.RemoveAll(p => !Shows(math.hash(p.Cell)));
+            var near = new HashSet<int3>();
+            foreach (GroundPlant p in plants.All)
+            {
+                near.Add(VoxelMath.WorldToSubchunk(p.Cell, size));
+                near.Add(VoxelMath.WorldToSubchunk(p.Cell - new int3(0, 1, 0), size));
+                if (p.Kind == GroundCover.LilyPad) plants.Floating.Add(p);
+            }
+            plants.Subchunks = new int3[near.Count];
+            near.CopyTo(plants.Subchunks);
+            return plants;
         }
     }
 }

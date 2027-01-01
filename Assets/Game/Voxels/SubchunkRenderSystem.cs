@@ -14,8 +14,8 @@ namespace Hearth.Voxels
     /// Burst greedy meshing, then draws all subchunk meshes. Meshes are derived data: never saved,
     /// rebuilt after loading.
     ///
-    /// Drawing uses Graphics.RenderMesh with the block-lit material (URP Simple Lit, light per block): no GameObject per
-    /// subchunk. Switching to Entities Graphics later only changes this system.
+    /// Each mesh stands in the scene as a hidden renderer with the block-lit material (URP Simple Lit, light per
+    /// block), so a frame in which nothing changed costs nothing here: the engine culls and draws them on its own.
     /// </summary>
     [UpdateInGroup(typeof(PresentationSystemGroup))]
     public partial class SubchunkRenderSystem : SystemBase
@@ -30,10 +30,9 @@ namespace Hearth.Voxels
         /// <summary>For tests and profiling: subchunks meshed in the last update.</summary>
         public int MeshesBuiltLastUpdate { get; private set; }
 
-        readonly Dictionary<int3, Mesh> _meshes = new Dictionary<int3, Mesh>();
-        readonly Dictionary<int3, Mesh> _waterMeshes = new Dictionary<int3, Mesh>();
+        readonly SubchunkMeshes _meshes = new SubchunkMeshes("Terrain", ShadowCastingMode.On);
+        readonly SubchunkMeshes _waterMeshes = new SubchunkMeshes("Water", ShadowCastingMode.Off);
         readonly List<Mesh> _batchMeshes = new List<Mesh>();
-        readonly List<int3> _unloaded = new List<int3>();
 
         EntityQuery _dirtyQuery;
         EntityQuery _waterDirtyQuery;
@@ -51,9 +50,9 @@ namespace Hearth.Voxels
         /// <summary>For tests and profiling: subchunk water meshes built in the last update.</summary>
         public int WaterMeshesBuiltLastUpdate { get; private set; }
 
-        public bool TryGetWaterMesh(int3 subchunk, out Mesh mesh) => _waterMeshes.TryGetValue(subchunk, out mesh);
+        public bool TryGetWaterMesh(int3 subchunk, out Mesh mesh) => _waterMeshes.TryGet(subchunk, out mesh);
 
-        public bool TryGetMesh(int3 subchunk, out Mesh mesh) => _meshes.TryGetValue(subchunk, out mesh);
+        public bool TryGetMesh(int3 subchunk, out Mesh mesh) => _meshes.TryGet(subchunk, out mesh);
 
         /// <summary>Triangles in all the terrain meshes (for the benchmarks).</summary>
         public long TerrainTriangles
@@ -61,7 +60,7 @@ namespace Hearth.Voxels
             get
             {
                 long n = 0;
-                foreach (Mesh m in _meshes.Values) if (m != null) n += (long)m.GetIndexCount(0) / 3;
+                foreach (Mesh m in _meshes.All) if (m != null) n += (long)m.GetIndexCount(0) / 3;
                 return n;
             }
         }
@@ -87,18 +86,20 @@ namespace Hearth.Voxels
         protected override void OnDestroy()
         {
             BuildingView.Dispose();
-            foreach (Mesh mesh in _meshes.Values)
-                DestroyObject(mesh);
-            _meshes.Clear();
-            foreach (Mesh mesh in _waterMeshes.Values)
-                DestroyObject(mesh);
-            _waterMeshes.Clear();
+            _meshes.Dispose();
+            _waterMeshes.Dispose();
             DestroyObject(_material);
             DestroyObject(_waterMaterial);
             DestroyObject(_palette);
             DestroyObject(_nightPalette);
             if (_layout.IsCreated)
                 _layout.Dispose();
+        }
+
+        protected override void OnStopRunning()
+        {
+            _meshes.Hide();
+            _waterMeshes.Hide();
         }
 
         protected override void OnUpdate()
@@ -112,7 +113,11 @@ namespace Hearth.Voxels
             if (_tintedSeason != SeasonTint || Mathf.Abs(_tintedDrought - DroughtTint) > 0.03f || (_tintedDrought != DroughtTint && DroughtTint is 0f or 1f)) TintGrass(registry);
             MeshesBuiltLastUpdate = RebuildDirty(config, world, registry);
             WaterMeshesBuiltLastUpdate = RebuildWater(config, world, registry);
-            Draw(config, world);
+            _dataOnly.Update(ref CheckedStateRef);
+            _meshes.Show(_material, config, world, _dataOnly, Dependency);
+            _waterMeshes.Show(_waterMaterial, config, world, _dataOnly, Dependency);
+            DrawCounts.Terrain += _meshes.Shown;
+            DrawCounts.Water += _waterMeshes.Shown;
         }
 
         /// <summary>The season the grass is coloured for (0 spring .. 3 winter); the client sets it.</summary>
@@ -243,13 +248,7 @@ namespace Hearth.Voxels
             _batchMeshes.Clear();
             for (int i = 0; i < count; i++)
             {
-                if (!_waterMeshes.TryGetValue(coords[i], out Mesh mesh))
-                {
-                    mesh = new Mesh { name = $"Water {coords[i]}", hideFlags = HideFlags.DontSave };
-                    mesh.MarkDynamic();
-                    _waterMeshes.Add(coords[i], mesh);
-                }
-                _batchMeshes.Add(mesh);
+                _batchMeshes.Add(_waterMeshes.For(coords[i]));
             }
             Mesh.ApplyAndDisposeWritableMeshData(meshData, _batchMeshes,
                 MeshUpdateFlags.DontRecalculateBounds | MeshUpdateFlags.DontValidateIndices);
@@ -258,6 +257,7 @@ namespace Hearth.Voxels
             for (int i = 0; i < count; i++)
             {
                 _batchMeshes[i].bounds = new Bounds(extent * 0.5f, extent);
+                _waterMeshes.Changed(coords[i], config);
                 EntityManager.SetComponentEnabled<WaterMeshDirty>(entities[i], false);
             }
 
@@ -307,13 +307,7 @@ namespace Hearth.Voxels
             _batchMeshes.Clear();
             for (int i = 0; i < count; i++)
             {
-                if (!_meshes.TryGetValue(coords[i], out Mesh mesh))
-                {
-                    mesh = new Mesh { name = $"Subchunk {coords[i]}", hideFlags = HideFlags.DontSave };
-                    mesh.MarkDynamic();
-                    _meshes.Add(coords[i], mesh);
-                }
-                _batchMeshes.Add(mesh);
+                _batchMeshes.Add(_meshes.For(coords[i]));
             }
             Mesh.ApplyAndDisposeWritableMeshData(meshData, _batchMeshes,
                 MeshUpdateFlags.DontRecalculateBounds | MeshUpdateFlags.DontValidateIndices);
@@ -322,6 +316,7 @@ namespace Hearth.Voxels
             for (int i = 0; i < count; i++)
             {
                 _batchMeshes[i].bounds = new Bounds(extent * 0.5f, extent);
+                _meshes.Changed(coords[i], config);
                 EntityManager.SetComponentEnabled<MeshDirty>(entities[i], false);
             }
 
@@ -330,74 +325,7 @@ namespace Hearth.Voxels
             return count;
         }
 
-        void Draw(VoxelWorldConfig config, VoxelWorldState world)
-        {
-            var renderParams = new RenderParams(_material)
-            {
-                shadowCastingMode = ShadowCastingMode.On,
-                receiveShadows = true,
-            };
-
-            // A mesh goes when its subchunk unloads, or stays loaded only as data (the camera left).
-            _dataOnly.Update(this);
-            _unloaded.Clear();
-            foreach (KeyValuePair<int3, Mesh> pair in _meshes)
-            {
-                if (!Drawn(world, pair.Key))
-                {
-                    _unloaded.Add(pair.Key);
-                    continue;
-                }
-                if (pair.Value.vertexCount == 0 || AboveSlice(pair.Key, config))
-                    continue;
-
-                Vector3 origin = (float3)VoxelMath.SubchunkOrigin(pair.Key, config.SubchunkSize);
-                Graphics.RenderMesh(renderParams, pair.Value, 0, Matrix4x4.Translate(origin));
-                DrawCounts.Terrain++;
-            }
-
-            foreach (int3 coord in _unloaded)
-            {
-                DestroyObject(_meshes[coord]);
-                _meshes.Remove(coord);
-            }
-
-            var waterParams = new RenderParams(_waterMaterial)
-            {
-                shadowCastingMode = ShadowCastingMode.Off,
-                receiveShadows = true,
-            };
-            _unloaded.Clear();
-            foreach (KeyValuePair<int3, Mesh> pair in _waterMeshes)
-            {
-                if (!Drawn(world, pair.Key))
-                {
-                    _unloaded.Add(pair.Key);
-                    continue;
-                }
-                if (pair.Value.vertexCount == 0 || AboveSlice(pair.Key, config))
-                    continue;
-                Vector3 origin = (float3)VoxelMath.SubchunkOrigin(pair.Key, config.SubchunkSize);
-                Graphics.RenderMesh(waterParams, pair.Value, 0, Matrix4x4.Translate(origin));
-                DrawCounts.Water++;
-            }
-            foreach (int3 coord in _unloaded)
-            {
-                DestroyObject(_waterMeshes[coord]);
-                _waterMeshes.Remove(coord);
-            }
-        }
-
-        /// <summary>Loaded and not only data: it may keep a mesh.</summary>
-        bool Drawn(VoxelWorldState world, int3 coord) =>
-            world.LoadedSubchunks.TryGetValue(coord, out Entity entity)
-            && !(_dataOnly.HasComponent(entity) && _dataOnly.IsComponentEnabled(entity));
-
-        /// <summary>Whole subchunk above the cut level: nothing of it is drawn.</summary>
-        static bool AboveSlice(int3 coord, VoxelWorldConfig config) =>
-            ViewSlice.Active && (long)coord.y * config.SubchunkSize.y > ViewSlice.Level;
-
-        static void DestroyObject(Object obj)
+        internal static void DestroyObject(Object obj)
         {
             if (obj == null)
                 return;

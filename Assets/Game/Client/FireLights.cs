@@ -299,51 +299,65 @@ namespace Hearth.Client
         /// <summary>As cópias de um modelo: a caixa das que estão ao alcance de uma luz com sombra. Peça miúda não conta.</summary>
         internal static void Boxes(Bounds box, List<Matrix4x4> all)
         {
-            Vector3 size = box.size;
-            float big = Mathf.Max(size.x, Mathf.Max(size.y, size.z));
-            if (big < 0.55f) return;
+            if (!CastsInFire(box, out float big, out float slack)) return;
             using var _ = s_marker.Auto();
+            for (int i = 0; i < all.Count; i++) AddBox(box, big, slack, all[i]);
+        }
+
+        internal static void Boxes(Bounds box, Unity.Collections.NativeArray<Unity.Mathematics.float4x4> all)
+        {
+            if (!CastsInFire(box, out float big, out float slack)) return;
+            using var _ = s_marker.Auto();
+            for (int i = 0; i < all.Length; i++) AddBox(box, big, slack, all[i]);
+        }
+
+        /// <summary>Peça miúda não faz sombra no fogo.</summary>
+        static bool CastsInFire(Bounds box, out float big, out float slack)
+        {
+            Vector3 size = box.size;
+            big = Mathf.Max(size.x, Mathf.Max(size.y, size.z));
+            slack = (big + box.center.magnitude) * 1.6f; // o Rubro é desenhado a 1,55
+            return big >= 0.55f;
+        }
+
+        static void AddBox(Bounds box, float big, float slack, in Matrix4x4 m)
+        {
             // Uma conta barata antes: longe de todas as luzes com sombra (o caso de quase todas), nem começa.
-            float slack = (big + box.center.magnitude) * 1.6f; // o Rubro é desenhado a 1,55
-            for (int i = 0; i < all.Count; i++)
+            bool near = false;
+            for (int p = 0; p < Shadowed && !near; p++)
             {
-                Matrix4x4 m = all[i];
-                bool near = false;
-                for (int p = 0; p < Shadowed && !near; p++)
+                if (s_places[p] < 0) continue;
+                ref Held l = ref s_held[s_places[p]];
+                float x = m.m03 - l.At.x, y = m.m13 - l.At.y, z = m.m23 - l.At.z, reach = l.Radius + slack;
+                near = x * x + y * y + z * z < reach * reach;
+            }
+            if (!near) return;
+            Vector3 centre = m.MultiplyPoint3x4(box.center), size = box.size;
+            for (int p = 0; p < Shadowed; p++)
+            {
+                if (s_places[p] < 0) continue;
+                ref Held l = ref s_held[s_places[p]];
+                float far = (centre - l.At).sqrMagnitude;
+                if (far > (l.Radius + big) * (l.Radius + big)) continue;
+                int first = p * BoxesPerLight, count = s_boxCount[p];
+                if (count == BoxesPerLight && s_boxFar[first + count - 1] <= far) continue;
+                // Do mundo para a caixa unitária.
+                Matrix4x4 inv = (m * Matrix4x4.TRS(box.center, Quaternion.identity, Vector3.Max(size, new Vector3(0.02f, 0.02f, 0.02f)))).inverse;
+                // A chama dentro do modelo, ou logo em cima dele (o lampião, a forja, as pedras da fogueira): é o
+                // dono dela e não lhe faz sombra; o ponto da luz fica um bloco acima da lenha.
+                Vector3 inside = inv.MultiplyPoint3x4(l.At);
+                float over = l.At.y - centre.y - size.y * 0.5f;
+                if (Mathf.Abs(inside.x) < 0.62f && Mathf.Abs(inside.z) < 0.62f && inside.y > -0.62f && over < 1.6f) continue;
+                int at = first + Mathf.Min(count, BoxesPerLight - 1);
+                while (at > first && s_boxFar[at - 1] > far)
                 {
-                    if (s_places[p] < 0) continue;
-                    ref Held l = ref s_held[s_places[p]];
-                    float x = m.m03 - l.At.x, y = m.m13 - l.At.y, z = m.m23 - l.At.z, reach = l.Radius + slack;
-                    near = x * x + y * y + z * z < reach * reach;
+                    s_boxFar[at] = s_boxFar[at - 1];
+                    for (int r = 0; r < 3; r++) s_boxes[at * 3 + r] = s_boxes[(at - 1) * 3 + r];
+                    at--;
                 }
-                if (!near) continue;
-                Vector3 centre = m.MultiplyPoint3x4(box.center);
-                for (int p = 0; p < Shadowed; p++)
-                {
-                    if (s_places[p] < 0) continue;
-                    ref Held l = ref s_held[s_places[p]];
-                    float far = (centre - l.At).sqrMagnitude;
-                    if (far > (l.Radius + big) * (l.Radius + big)) continue;
-                    int first = p * BoxesPerLight, count = s_boxCount[p];
-                    if (count == BoxesPerLight && s_boxFar[first + count - 1] <= far) continue;
-                    // Do mundo para a caixa unitária.
-                    Matrix4x4 inv = (m * Matrix4x4.TRS(box.center, Quaternion.identity, Vector3.Max(size, new Vector3(0.02f, 0.02f, 0.02f)))).inverse;
-                    // A chama dentro do modelo, ou logo em cima dele (o lampião, a forja, as pedras da fogueira): é o
-                    // dono dela e não lhe faz sombra; o ponto da luz fica um bloco acima da lenha.
-                    Vector3 inside = inv.MultiplyPoint3x4(l.At);
-                    float over = l.At.y - centre.y - size.y * 0.5f;
-                    if (Mathf.Abs(inside.x) < 0.62f && Mathf.Abs(inside.z) < 0.62f && inside.y > -0.62f && over < 1.6f) continue;
-                    int at = first + Mathf.Min(count, BoxesPerLight - 1);
-                    while (at > first && s_boxFar[at - 1] > far)
-                    {
-                        s_boxFar[at] = s_boxFar[at - 1];
-                        for (int r = 0; r < 3; r++) s_boxes[at * 3 + r] = s_boxes[(at - 1) * 3 + r];
-                        at--;
-                    }
-                    s_boxFar[at] = far;
-                    for (int r = 0; r < 3; r++) s_boxes[at * 3 + r] = inv.GetRow(r);
-                    s_boxCount[p] = Mathf.Min(count + 1, BoxesPerLight);
-                }
+                s_boxFar[at] = far;
+                for (int r = 0; r < 3; r++) s_boxes[at * 3 + r] = inv.GetRow(r);
+                s_boxCount[p] = Mathf.Min(count + 1, BoxesPerLight);
             }
         }
 

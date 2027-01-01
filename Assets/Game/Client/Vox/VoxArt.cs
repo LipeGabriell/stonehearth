@@ -182,7 +182,7 @@ namespace Hearth.Client
         static bool s_atlasDirty;
         static readonly Dictionary<Texture2D, int> s_slots = new Dictionary<Texture2D, int>();
         static readonly int PaletteRow = Shader.PropertyToID("_PaletteRow");
-        static readonly float[] s_rows = new float[1023];
+        static readonly float[] s_rows = new float[MostCopies];
 
         struct BatchKey : System.IEquatable<BatchKey>
         {
@@ -242,9 +242,11 @@ namespace Hearth.Client
             if (mesh == null || s_material == null) return;
             if (Collect != null) { Collect.Add((mesh, matrix, palette)); return; }
             if (Hearth.Voxels.ViewSlice.HidesThingAt(matrix.m13)) return;
+            bool own = palette != null && palette != s_baseTexture;
+            if (Into != null && !own) { Into.Add(mesh, matrix, shadows); return; }
             if (Highlight.Capturing) Highlight.Add(mesh, matrix);
-            if (ClipProbe.Recording && s_paths.TryGetValue(mesh, out string path)) ClipProbe.Note(path, matrix);
-            int slot = palette != null && palette != s_baseTexture ? SlotOf(palette) : -2;
+            if (ClipProbe.Recording) Note(mesh, matrix);
+            int slot = own ? SlotOf(palette) : -2;
             if (slot == -1)
             {
                 // The atlas is full (a great many villagers): this one goes on its own.
@@ -253,13 +255,7 @@ namespace Hearth.Client
                 Hearth.Voxels.DrawCounts.Parts++;
                 return;
             }
-            // A frame whose lists were never drawn (nothing rendered it): they start again.
-            int frame = Time.frameCount;
-            if (s_collecting != frame)
-            {
-                if (s_collecting != s_flushed) ClearBatches();
-                s_collecting = frame;
-            }
+            Collecting();
             var key = new BatchKey { Mesh = mesh, Shadows = shadows, Atlas = slot >= 0 };
             if (!s_batches.TryGetValue(key, out Batch batch)) s_batches[key] = batch = new Batch { Box = mesh.bounds };
             batch.Matrices.Add(matrix);
@@ -269,9 +265,52 @@ namespace Hearth.Client
 
         static readonly Unity.Profiling.ProfilerMarker s_marker = new Unity.Profiling.ProfilerMarker("Hearth.VoxArt.Render");
 
+        /// <summary>A frame whose lists were never drawn (nothing rendered it): they start again.</summary>
+        static void Collecting()
+        {
+            int frame = Time.frameCount;
+            if (s_collecting == frame) return;
+            if (s_collecting != s_flushed) ClearBatches();
+            s_collecting = frame;
+        }
+
         static void ClearBatches()
         {
             foreach (Batch b in s_batches.Values) { b.Matrices.Clear(); b.Slots.Clear(); }
+            s_stills.Clear();
+            s_swaying.Clear();
+        }
+
+        /// <summary>Enquanto não é null, o que Draw desenharia fica guardado aqui (Stills.Same).</summary>
+        internal static Stills Into;
+
+        static readonly List<Stills> s_stills = new List<Stills>();
+        static readonly List<SwaySet> s_swaying = new List<SwaySet>();
+
+        /// <summary>As coisas paradas entram neste quadro, das listas que já têm prontas.</summary>
+        internal static void Show(Stills stills)
+        {
+            if (s_material == null) return;
+            Collecting();
+            if (!s_stills.Contains(stills)) s_stills.Add(stills);
+        }
+
+        /// <summary>O que balança entra neste quadro; as matrizes ficam prontas até Flush.</summary>
+        internal static void Show(SwaySet set)
+        {
+            if (s_material == null) return;
+            Collecting();
+            if (!s_swaying.Contains(set)) s_swaying.Add(set);
+            if (!ClipProbe.Recording) return;
+            foreach (SwaySet.Kind kind in set.Kinds)
+                for (int i = 0; i < kind.Matrices.Length; i++) Note(kind.Mesh, kind.Matrices[i]);
+        }
+
+        internal static void Forget(SwaySet set) => s_swaying.Remove(set);
+
+        internal static void Note(Mesh mesh, Matrix4x4 matrix)
+        {
+            if (s_paths.TryGetValue(mesh, out string path)) ClipProbe.Note(path, matrix);
         }
 
         /// <summary>Everything drawn this frame, each model in instanced draws (called just before
@@ -285,6 +324,12 @@ namespace Hearth.Client
             {
                 foreach (KeyValuePair<BatchKey, Batch> pair in s_batches)
                     if (pair.Key.Shadows && pair.Value.Matrices.Count > 0) FireLights.Boxes(pair.Value.Box, pair.Value.Matrices);
+                foreach (Stills stills in s_stills)
+                    foreach (Stills.Pile pile in stills.Piles)
+                        if (pile.Shadows && pile.Matrices.Count > 0) FireLights.Boxes(pile.Box, pile.Matrices);
+                foreach (SwaySet set in s_swaying)
+                    if (!set.Plants)
+                        foreach (SwaySet.Kind kind in set.Kinds) FireLights.Boxes(kind.Box, kind.Matrices.AsArray());
                 FireLights.SendBoxes();
             }
             foreach (KeyValuePair<BatchKey, Batch> pair in s_batches)
@@ -297,9 +342,9 @@ namespace Hearth.Client
                     shadowCastingMode = pair.Key.Shadows ? ShadowCastingMode.On : ShadowCastingMode.Off,
                     receiveShadows = true,
                 };
-                for (int start = 0; start < count; start += 1023)
+                for (int start = 0; start < count; start += MostCopies)
                 {
-                    int n = Mathf.Min(1023, count - start);
+                    int n = Mathf.Min(MostCopies, count - start);
                     if (pair.Key.Atlas)
                     {
                         for (int i = 0; i < n; i++) s_rows[i] = b.Slots[start + i];
@@ -312,7 +357,43 @@ namespace Hearth.Client
                 b.Matrices.Clear();
                 b.Slots.Clear();
             }
+            foreach (Stills stills in s_stills)
+                foreach (Stills.Pile pile in stills.Piles)
+                {
+                    var rp = new RenderParams(s_material) { shadowCastingMode = pile.Shadows ? ShadowCastingMode.On : ShadowCastingMode.Off, receiveShadows = true };
+                    for (int start = 0, count = pile.Matrices.Count; start < count; start += MostCopies)
+                    {
+                        Graphics.RenderMeshInstanced(rp, pile.Mesh, 0, pile.Matrices, Mathf.Min(MostCopies, count - start), start);
+                        Hearth.Voxels.DrawCounts.Batches++;
+                    }
+                }
+            s_stills.Clear();
+            foreach (SwaySet set in s_swaying)
+            {
+                var rp = new RenderParams(s_material) { matProps = set.Plants ? PlantColours() : null, shadowCastingMode = ShadowCastingMode.On, receiveShadows = true };
+                foreach (SwaySet.Kind kind in set.Kinds)
+                {
+                    var matrices = kind.Matrices.AsArray().Reinterpret<Matrix4x4>();
+                    for (int start = 0; start < matrices.Length; start += MostCopies)
+                    {
+                        Graphics.RenderMeshInstanced(rp, kind.Mesh, 0, matrices, Mathf.Min(MostCopies, matrices.Length - start), start);
+                        Hearth.Voxels.DrawCounts.Batches++;
+                    }
+                }
+            }
+            s_swaying.Clear();
             s_flushed = s_collecting;
+        }
+
+        /// <summary>Most copies of a model in one instanced draw.</summary>
+        const int MostCopies = 1023;
+
+        /// <summary>A paleta da vegetação agora: seca ou não, e as cores dela à noite.</summary>
+        static MaterialPropertyBlock PlantColours()
+        {
+            s_plants.SetTexture(BaseMap, s_dryness > 0f && s_dryTexture != null ? s_dryTexture : s_baseTexture);
+            if (s_nightPlants != null) s_plants.SetTexture(Hearth.Voxels.NightPalette.MapId, s_nightPlants);
+            return s_plants;
         }
 
         public static void Draw(string path, Matrix4x4 matrix, Texture2D palette = null, bool shadows = true) =>
@@ -337,7 +418,7 @@ namespace Hearth.Client
         static Texture2D s_dryTexture, s_nightPlants;
         static MaterialPropertyBlock s_plants;
 
-        /// <summary>As cores da vegetação à noite (NightPalette): só o que DrawInstanced desenha as usa.</summary>
+        /// <summary>As cores da vegetação à noite (NightPalette): só os SwaySet de plantas as usam.</summary>
         static Texture2D NightTexture(Color32[] day)
         {
             var colors = (Color32[])day.Clone();
@@ -348,7 +429,7 @@ namespace Hearth.Client
         static float s_dryness;
 
         /// <summary>
-        /// A vegetação (o que é desenhado por DrawInstanced: árvores, moitas, tufos) acompanha a secura:
+        /// A vegetação (os SwaySet de plantas: árvores, moitas, tufos) acompanha a secura:
         /// os verdes da paleta dela vão para a palha, os do pinheiro bem menos; flor, fruta e casca ficam.
         /// A paleta de todos os outros modelos não muda.
         /// </summary>
@@ -387,18 +468,15 @@ namespace Hearth.Client
             Object.Destroy(made);
         }
 
-        /// <summary>Many copies of one model with the shared palette, in batches (trees, bushes).</summary>
+        /// <summary>Many copies of one model with the plants' palette, where they are this frame (the fish).</summary>
         public static void DrawInstanced(Mesh mesh, List<Matrix4x4> matrices)
         {
             if (mesh == null || s_material == null || matrices.Count == 0) return;
-            if (ClipProbe.Recording && s_paths.TryGetValue(mesh, out string path))
-                foreach (Matrix4x4 m in matrices) ClipProbe.Note(path, m);
-            s_plants.SetTexture(BaseMap, s_dryness > 0f && s_dryTexture != null ? s_dryTexture : s_baseTexture);
-            if (s_nightPlants != null) s_plants.SetTexture(Hearth.Voxels.NightPalette.MapId, s_nightPlants);
-            var rp = new RenderParams(s_material) { matProps = s_plants, shadowCastingMode = ShadowCastingMode.On, receiveShadows = true };
-            for (int start = 0; start < matrices.Count; start += 1023)
+            if (ClipProbe.Recording) foreach (Matrix4x4 m in matrices) Note(mesh, m);
+            var rp = new RenderParams(s_material) { matProps = PlantColours(), shadowCastingMode = ShadowCastingMode.On, receiveShadows = true };
+            for (int start = 0; start < matrices.Count; start += MostCopies)
             {
-                Graphics.RenderMeshInstanced(rp, mesh, 0, matrices, Mathf.Min(1023, matrices.Count - start), start);
+                Graphics.RenderMeshInstanced(rp, mesh, 0, matrices, Mathf.Min(MostCopies, matrices.Count - start), start);
                 Hearth.Voxels.DrawCounts.Batches++;
             }
         }

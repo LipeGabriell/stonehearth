@@ -22,41 +22,65 @@ namespace Hearth.Client
         /// <summary>Plants sway (the player's setting: off, everything green stands still).</summary>
         public static bool Sway = true;
 
-        /// <summary>The gust at a place now: 0..about 1.2, waves running along the wind.</summary>
-        public static float Gust(Vector3 at)
-        {
-            float along = at.x * Direction.x + at.z * Direction.y;
-            float wave = 0.6f + 0.4f * Mathf.Sin(along * 0.18f - Time * 1.7f);
-            return Strength * wave;
-        }
-
-        /// <summary>How far a tree crown at this place slides (blocks, world space): with the wind,
-        /// plus a slight sway across it. reach: the crown's size (bigger crowns move more).</summary>
-        public static Vector3 CrownOffset(Vector3 at, float reach)
-        {
-            if (!Sway) return Vector3.zero;
-            float g = Gust(at);
-            float phase = at.x * 0.37f + at.z * 0.53f;
-            float sway = Mathf.Sin(Time * 1.3f + phase) * 0.35f + Mathf.Sin(Time * 2.9f + phase * 1.7f) * 0.15f;
-            float amount = Mathf.Lerp(0.04f, 0.14f, Mathf.Clamp01(reach / 10f));
-            var across = new Vector2(-Direction.y, Direction.x);
-            Vector2 d = Direction * (g * amount) + across * (sway * amount * 0.4f) + Direction * (sway * g * amount * 0.5f);
-            return new Vector3(d.x, 0f, d.y);
-        }
-
         /// <summary>The most a tuft, flower or crop leans (degrees), in the strongest gust.</summary>
         public const float MaxLean = 28f;
 
-        /// <summary>How a tuft or flower leans: a turn about the axis across the wind, bowing with
-        /// the gusts and trembling all the while (a sine each, cheap enough for every plant).</summary>
+        /// <summary>The wind of this moment, for a job to take along.</summary>
+        public static Breeze Now => new Breeze { Direction = Direction, Strength = Strength, Time = Time, Sways = Sway ? 1 : 0 };
+
+        /// <summary>The gust at a place now: 0..about 1.2, waves running along the wind.</summary>
+        public static float Gust(Vector3 at) => Now.Gust(at);
+
+        /// <summary>How far a tree crown at this place slides (blocks, world space).</summary>
+        public static Vector3 CrownOffset(Vector3 at, float reach) => Now.CrownOffset(at, reach);
+
+        /// <summary>How a tuft or flower leans: a turn about the axis across the wind.</summary>
         public static Quaternion Lean(Vector3 at)
         {
-            if (!Sway) return Quaternion.identity;
+            Breeze now = Now;
+            return Quaternion.AngleAxis(-now.LeanDegrees(at), now.Across);
+        }
+    }
+
+    /// <summary>The wind at one moment: how what grows moves with it. Plain numbers, so Burst jobs can use it.</summary>
+    public struct Breeze
+    {
+        public float2 Direction;
+        public float Strength, Time;
+        /// <summary>1: plants sway (the player's setting); 0: they stand still.</summary>
+        public int Sways;
+
+        /// <summary>Across the wind: turning about it, tops go downwind.</summary>
+        public float3 Across => math.normalizesafe(new float3(-Direction.y, 0f, Direction.x), new float3(0f, 0f, 1f));
+
+        public float Gust(float3 at)
+        {
+            float along = at.x * Direction.x + at.z * Direction.y;
+            float wave = 0.6f + 0.4f * math.sin(along * 0.18f - Time * 1.7f);
+            return Strength * wave;
+        }
+
+        /// <summary>A crown goes with the wind, plus a slight sway across it. reach: the crown's size
+        /// (bigger crowns move more).</summary>
+        public float3 CrownOffset(float3 at, float reach)
+        {
+            if (Sways == 0) return 0f;
             float g = Gust(at);
-            float flutter = Mathf.Sin(Time * 5.1f + at.x * 1.3f + at.z * 0.9f) * 4f;
-            float degrees = Mathf.Min(g * 24f + flutter * (0.6f + g), MaxLean);
-            var axis = new Vector3(-Direction.y, 0f, Direction.x); // across the wind: tops go downwind
-            return Quaternion.AngleAxis(-degrees, axis);
+            float phase = at.x * 0.37f + at.z * 0.53f;
+            float sway = math.sin(Time * 1.3f + phase) * 0.35f + math.sin(Time * 2.9f + phase * 1.7f) * 0.15f;
+            float amount = math.lerp(0.04f, 0.14f, math.saturate(reach / 10f));
+            var across = new float2(-Direction.y, Direction.x);
+            float2 d = Direction * (g * amount) + across * (sway * amount * 0.4f) + Direction * (sway * g * amount * 0.5f);
+            return new float3(d.x, 0f, d.y);
+        }
+
+        /// <summary>How far a tuft bows (degrees), with the gusts and trembling all the while.</summary>
+        public float LeanDegrees(float3 at)
+        {
+            if (Sways == 0) return 0f;
+            float g = Gust(at);
+            float flutter = math.sin(Time * 5.1f + at.x * 1.3f + at.z * 0.9f) * 4f;
+            return math.min(g * 24f + flutter * (0.6f + g), Wind.MaxLean);
         }
     }
 

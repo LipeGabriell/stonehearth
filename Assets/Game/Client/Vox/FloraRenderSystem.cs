@@ -29,15 +29,34 @@ namespace Hearth.Client
             public bool IsMushroom;
         }
 
-        readonly Dictionary<int2, List<Site>> _regions = new Dictionary<int2, List<Site>>();
-        readonly Dictionary<string, List<Matrix4x4>> _batches = new Dictionary<string, List<Matrix4x4>>();
+        /// <summary>What grows in a region, the subchunks it stands in, and its cave mushrooms and bare trees.</summary>
+        sealed class Grove
+        {
+            public readonly List<Site> Sites = new List<Site>();
+            public int3[] Subchunks;
+            public readonly List<int3> Mushrooms = new List<int3>();
+            /// <summary>H4-4: na mancha a árvore perde as folhas: o meio dela, a altura e a grossura do tronco.</summary>
+            public readonly List<(Vector3 Middle, float Height, float Trunk)> Bare = new List<(Vector3, float, float)>();
+        }
+
+        readonly Dictionary<int2, Grove> _regions = new Dictionary<int2, Grove>();
+        SwaySet _plants;
+        ComponentLookup<SubchunkVersion> _versions;
         float2 _seed = new float2(float.NaN, float.NaN);
 
         /// <summary>Trees to show beside the world's own (capture tests comparing tree art): drawn
         /// as the world's are, with all their fruit, whatever the blocks round them.</summary>
         public static readonly List<TreeSite> Showcase = new List<TreeSite>();
 
-        protected override void OnCreate() => RequireForUpdate<VoxelWorldConfig>();
+        protected override void OnCreate()
+        {
+            RequireForUpdate<VoxelWorldConfig>();
+            RequireForUpdate<VoxelWorldState>();
+            _versions = GetComponentLookup<SubchunkVersion>(true);
+            _plants = new SwaySet(plants: true);
+        }
+
+        protected override void OnDestroy() => _plants.Dispose();
 
         static readonly string[] SizeNames = { "small", "medium", "large", "ancient" };
 
@@ -52,7 +71,7 @@ namespace Hearth.Client
         static readonly Color BareWood = new Color(0.36f, 0.31f, 0.29f);
 
         /// <summary>The fruit still hanging on a fruit tree (picked ones are gone from the world).</summary>
-        void AddFruit(in TreeSite t, ref VoxelReader reader, Vector3 sway, bool all = false)
+        void AddFruit(SwaySet.Patch patch, in TreeSite t, ref VoxelReader reader, float3 middle, float crown, bool all)
         {
             string model = t.Kind == TreeKind.Orange ? "flora/orange_fruit" : "flora/apple_fruit";
             Flora.FruitCells(t, _fruit);
@@ -67,7 +86,11 @@ namespace Hearth.Client
                 if (stage == null) continue;
                 uint h = math.hash(c);
                 // Big enough to see from afar; swaying with the crown it hangs from.
-                Add(stage, Matrix4x4.TRS(new Vector3(c.x + 0.5f, c.y + 0.3f, c.z + 0.5f) + sway, Quaternion.Euler(0f, h % 360, 0f), Vector3.one * StageScale(block, h)));
+                patch.Add(VoxArt.Mesh(stage), new Swaying
+                {
+                    Base = float4x4.TRS(0f, quaternion.RotateY(math.radians(h % 360)), StageScale(block, h)),
+                    Foot = new float3(c.x + 0.5f, c.y + 0.3f, c.z + 0.5f), Place = middle, Crown = crown, Near = 1,
+                });
             }
         }
 
@@ -78,48 +101,95 @@ namespace Hearth.Client
             : block == BlockIds.FruitFlower ? 1.3f
             : 1.5f;
 
+        static Vector3 MiddleOf(in TreeSite t) => new Vector3(t.Base.x + t.Trunk * 0.5f, t.Base.y, t.Base.z + t.Trunk * 0.5f);
+        static float CrownOf(in TreeSite t) => 3f + (int)t.Size * 2.5f;
+
         /// <summary>A tree's two halves: the wood still, the crown (and its fruit) slid by the wind.</summary>
-        void AddTree(in TreeSite t, ref VoxelReader reader, bool allFruit)
+        void AddTree(SwaySet.Patch patch, in TreeSite t, ref VoxelReader reader, bool allFruit)
         {
             string model = ModelOf(t);
-            Matrix4x4 m = TreeMatrix(t);
-            Vector3 middle = new Vector3(t.Base.x + t.Trunk * 0.5f, t.Base.y, t.Base.z + t.Trunk * 0.5f);
-            Vector3 sway = Wind.CrownOffset(middle, 3f + (int)t.Size * 2.5f);
-            Add(model + "_wood", m);
-            Add(model + "_crown", Matrix4x4.Translate(sway) * m);
-            if (Highlight.Tree.HasValue && Highlight.Tree.Value.Equals(t.Base))
-            {
-                Highlight.Add(VoxArt.Mesh(model + "_wood"), m);
-                Highlight.Add(VoxArt.Mesh(model + "_crown"), Matrix4x4.Translate(sway) * m);
-            }
-            if (t.BearsFruit) AddFruit(t, ref reader, sway, allFruit);
+            float3 middle = MiddleOf(t);
+            var wood = new Swaying { Base = TreeMatrix(t), Place = middle, Near = 1 };
+            Swaying crown = wood;
+            crown.Crown = CrownOf(t);
+            patch.Add(VoxArt.Mesh(model + "_wood"), wood);
+            patch.Add(VoxArt.Mesh(model + "_crown"), crown);
+            if (t.BearsFruit) AddFruit(patch, t, ref reader, middle, crown.Crown, allFruit);
         }
 
-        List<Site> RegionSites(int2 region, in TerrainContext ctx)
+        /// <summary>A bush, stiffer than the grass, leans half as far with the wind; a clump of mushrooms stands still.</summary>
+        static Swaying LowPlant(int3 cell, bool mushroom)
         {
-            if (_regions.TryGetValue(region, out List<Site> sites)) return sites;
-            sites = new List<Site>();
+            float3 at = new float3(cell.x + 0.5f, cell.y + (mushroom ? 0f : 0.1f), cell.z + 0.5f);
+            return new Swaying
+            {
+                Base = float4x4.TRS(0f, quaternion.RotateY(math.radians((math.hash(cell) >> 4) % 4 * 90f)), BushScale),
+                Foot = at, Place = at, Bend = mushroom ? 0f : 0.5f,
+            };
+        }
+
+        static Mesh LowModel(int3 cell, bool mushroom)
+        {
+            bool second = math.hash(cell) % 2 == 1;
+            return VoxArt.Mesh(mushroom ? second ? "flora/mushroom_1" : "flora/mushroom_0" : second ? "flora/bush_1" : "flora/bush_0");
+        }
+
+        Grove GroveOf(int2 region, in TerrainContext ctx, int3 size)
+        {
+            if (_regions.TryGetValue(region, out Grove grove)) return grove;
+            grove = new Grove();
             int2 min = region * Region, max = min + Region - 1;
             int2 c0 = (int2)math.floor((float2)min / Flora.Grid), c1 = (int2)math.floor((float2)max / Flora.Grid);
             // A tree's trunk sits within a cell of its grid cell's corner; take the region's own.
             foreach (TreeSite t in TreeScanJob.Scan(ctx, c0 - 1, c1 + 1))
                 if (t.Base.x >= min.x && t.Base.x <= max.x && t.Base.z >= min.y && t.Base.z <= max.y)
-                    sites.Add(new Site { Tree = t });
+                    grove.Sites.Add(new Site { Tree = t });
             foreach (int3 b in BushScanJob.Scan(ctx, c0 - 1, c1 + 1))
                 if (b.x >= min.x && b.x <= max.x && b.z >= min.y && b.z <= max.y)
-                    sites.Add(new Site { IsBush = true, Bush = b });
+                    grove.Sites.Add(new Site { IsBush = true, Bush = b });
             // Cave mushrooms: only the few columns that may have them are looked at.
             for (int z = min.y; z <= max.y; z++)
             for (int x = min.x; x <= max.x; x++)
             {
                 if (!TerrainGenerator.MushroomColumn(x, z, ctx.SeedOffset)) continue;
                 TerrainColumn column = TerrainGenerator.Column(x, z, ctx);
-                if (TerrainGenerator.TryMushroom(x, z, column, ctx.SeedOffset, out int3 at))
-                    sites.Add(new Site { IsBush = true, IsMushroom = true, Bush = at });
+                if (!TerrainGenerator.TryMushroom(x, z, column, ctx.SeedOffset, out int3 at)) continue;
+                grove.Sites.Add(new Site { IsBush = true, IsMushroom = true, Bush = at });
+                grove.Mushrooms.Add(at);
             }
-            _regions[region] = sites;
-            return sites;
+            var near = new HashSet<int3>();
+            foreach (Site s in grove.Sites)
+                if (s.IsBush) near.Add(VoxelMath.WorldToSubchunk(s.Bush, size));
+                else NearTree(s.Tree, size, near);
+            grove.Subchunks = new int3[near.Count];
+            near.CopyTo(grove.Subchunks);
+            _regions[region] = grove;
+            return grove;
         }
+
+        /// <summary>The subchunks a tree's looks depend on: where its foot log and its fruit are.</summary>
+        void NearTree(in TreeSite t, int3 size, HashSet<int3> near)
+        {
+            near.Add(VoxelMath.WorldToSubchunk(t.Base, size));
+            if (!t.BearsFruit) return;
+            Flora.FruitCells(t, _fruit);
+            foreach (int3 c in _fruit) near.Add(VoxelMath.WorldToSubchunk(c, size));
+        }
+
+        /// <summary>O que da mancha do pântano muda as árvores (Swamp.Blighted).</summary>
+        static ulong BlightStamp(ulong h, in SwampSite s)
+        {
+            if (!s.Exists) return h;
+            h = DrawStamps.Mix(DrawStamps.Mix(DrawStamps.Mix(DrawStamps.Mix(h, s.Blight), s.SeedBlight), s.SeedAt.x), s.SeedAt.y);
+            h = DrawStamps.Mix(DrawStamps.Mix(h, s.Heart.x), s.Heart.y);
+            for (int i = 0; i < s.Heals.Length; i++) h = DrawStamps.Mix(h, (int)math.hash(s.Heals[i]));
+            for (int i = 0; i < s.Holds.Length; i++) h = DrawStamps.Mix(h, (int)math.hash(s.Holds[i]));
+            return h;
+        }
+
+        /// <summary>The planted trees' patch: no region has this place.</summary>
+        static readonly long Planted = DrawStamps.Key(new int2(int.MaxValue, 0)), Shown = DrawStamps.Key(new int2(int.MaxValue, 1));
+        readonly HashSet<int3> _near = new HashSet<int3>();
 
         protected override void OnUpdate()
         {
@@ -133,83 +203,134 @@ namespace Hearth.Client
             TerrainContext ctx = VoxelWorldBootstrap.TerrainContextOf(em);
             if (!ctx.SeedOffset.Equals(_seed)) { _regions.Clear(); _seed = ctx.SeedOffset; } // a new world
             VoxelReader reader = VoxelReader.Create(em);
-            NativeParallelHashSet<int3> explored = SystemAPI.HasSingleton<VoxelWorldState>() ? SystemAPI.GetSingleton<VoxelWorldState>().Explored : default;
-            foreach (List<Matrix4x4> list in _batches.Values) list.Clear();
+            VoxelWorldState state = SystemAPI.GetSingleton<VoxelWorldState>();
+            int3 size = reader.Config.SubchunkSize;
+            _versions.Update(this);
+            ulong world = DrawStamps.Mix(DrawStamps.Mix(DrawStamps.Mix(23UL, ViewSlice.Level), _seed.x), _seed.y);
+            world = BlightStamp(world, ctx.Map.Swamp);
+            // As the village arrives, the trees in the procession's way are left out, by where the camera is.
+            if (arrival) world = DrawStamps.Mix(world, UnityEngine.Time.frameCount);
+            _plants.Begin();
 
             int2 r0 = (int2)math.floor(new float2(focus.x - Reach, focus.z - Reach) / Region);
             int2 r1 = (int2)math.floor(new float2(focus.x + Reach, focus.z + Reach) / Region);
             for (int rz = r0.y; rz <= r1.y; rz++)
             for (int rx = r0.x; rx <= r1.x; rx++)
-                foreach (Site s in RegionSites(new int2(rx, rz), ctx))
+            {
+                var region = new int2(rx, rz);
+                Grove grove = GroveOf(region, ctx, size);
+                ulong stamp = DrawStamps.Blocks(world, grove.Subchunks, state.LoadedSubchunks, ref _versions);
+                foreach (int3 m in grove.Mushrooms) stamp = DrawStamps.Mix(stamp, Seen(state, m) ? 1 : 2);
+                if (_plants.Changed(DrawStamps.Key(region), stamp, out SwaySet.Patch patch))
                 {
-                    if (s.IsMushroom)
+                    grove.Bare.Clear();
+                    foreach (Site s in grove.Sites)
                     {
-                        // Like the ore: nothing gives a cave away before someone has been there.
-                        if (!reader.IsLoaded(s.Bush) || reader.Block(s.Bush) != BlockIds.Mushroom) continue;
-                        if (ViewSlice.HidesThingAt(s.Bush.y) || !explored.IsCreated || !explored.Contains(Exploration.RegionOf(s.Bush))) continue;
-                        uint hm = math.hash(s.Bush);
-                        Matrix4x4 clump = Matrix4x4.TRS(new Vector3(s.Bush.x + 0.5f, s.Bush.y, s.Bush.z + 0.5f),
-                            Quaternion.Euler(0f, (hm >> 4) % 4 * 90f, 0f), Vector3.one * BushScale);
-                        Add($"flora/mushroom_{hm % 2}", clump);
-                        if (Highlight.Bush.HasValue && Highlight.Bush.Value.Equals(s.Bush)) Highlight.Add(VoxArt.Mesh($"flora/mushroom_{hm % 2}"), clump);
-                        continue;
+                        if (!Stands(s, ref reader, state)) continue;
+                        if (s.IsBush) { patch.Add(LowModel(s.Bush, s.IsMushroom), LowPlant(s.Bush, s.IsMushroom)); continue; }
+                        TreeSite t = s.Tree;
+                        Vector3 middle = MiddleOf(t);
+                        if (arrival && InTheWay(middle, game.Banner, cam)) continue;
+                        if (ctx.Map.Swamp.Exists && Swamp.Blighted(ctx.Map.Swamp, new float2(middle.x, middle.z)))
+                            grove.Bare.Add((middle, math.max(3f, (t.Top - t.Base.y) * 0.6f), t.Trunk * 0.8f));
+                        else AddTree(patch, t, ref reader, false);
                     }
-                    if (s.IsBush)
-                    {
-                        if (!reader.IsLoaded(s.Bush) || reader.Block(s.Bush) != BlockIds.BerryBush) continue;
-                        if (ViewSlice.HidesThingAt(s.Bush.y)) continue;
-                        uint hb = math.hash(s.Bush);
-                        var bushAt = new Vector3(s.Bush.x + 0.5f, s.Bush.y + 0.1f, s.Bush.z + 0.5f);
-                        // A bush, stiffer than the grass, leans half as far with the wind.
-                        Quaternion bushLean = Quaternion.SlerpUnclamped(Quaternion.identity, Wind.Lean(bushAt), 0.5f);
-                        Matrix4x4 bushMatrix = Matrix4x4.TRS(bushAt, bushLean * Quaternion.Euler(0f, (hb >> 4) % 4 * 90f, 0f), Vector3.one * BushScale);
-                        Add($"flora/bush_{hb % 2}", bushMatrix);
-                        if (Highlight.Bush.HasValue && Highlight.Bush.Value.Equals(s.Bush)) Highlight.Add(VoxArt.Mesh($"flora/bush_{hb % 2}"), bushMatrix);
-                        continue;
-                    }
-                    TreeSite t = s.Tree;
-                    // Felled (its foot log gone) or not loaded: nothing to draw.
-                    if (!reader.IsLoaded(t.Base) || reader.Block(t.Base) != BlockIds.Log) continue;
-                    if (ViewSlice.HidesThingAt(t.Base.y)) continue;
-                    float half = t.Trunk * 0.5f;
-                    var middle = new Vector3(t.Base.x + half, t.Base.y, t.Base.z + half);
-                    if ((middle - focus).sqrMagnitude > Reach * Reach) continue;
-                    // Abrir a vista do cortejo sem alterar as árvores da simulação.
-                    if (arrival)
-                    {
-                        var delta = middle - new Vector3(game.Banner.x, game.Banner.y, game.Banner.z);
-                        float depth = Vector3.Dot(delta, -cam.transform.forward);
-                        if (depth > -4f && depth < 25f && Mathf.Abs(Vector3.Dot(delta, cam.transform.right)) < 12f &&
-                            Mathf.Abs(delta.y) < 16f) continue;
-                    }
-                    // H4-4: na mancha a árvore perde as folhas: provisório, o tronco nu em cubos (sem o modelo).
-                    if (ctx.Map.Swamp.Exists && Swamp.Blighted(ctx.Map.Swamp, new float2(middle.x, middle.z)))
-                    {
-                        float height = math.max(3f, (t.Top - t.Base.y) * 0.6f);
-                        CubeFx.Add(Matrix4x4.TRS(middle + new Vector3(0f, height * 0.5f, 0f), Quaternion.identity, new Vector3(t.Trunk * 0.8f, height, t.Trunk * 0.8f)), BareWood, false);
-                        CubeFx.Add(Matrix4x4.TRS(middle + new Vector3(0.6f, height * 0.75f, 0f), Quaternion.Euler(0f, 0f, -35f), new Vector3(0.3f, height * 0.4f, 0.3f)), BareWood, false);
-                        continue;
-                    }
-                    AddTree(t, ref reader, false);
                 }
+                foreach ((Vector3 middle, float height, float trunk) in grove.Bare)
+                {
+                    // Provisório: o tronco nu em cubos (sem o modelo).
+                    if ((middle - focus).sqrMagnitude > Reach * Reach) continue;
+                    CubeFx.Add(Matrix4x4.TRS(middle + new Vector3(0f, height * 0.5f, 0f), Quaternion.identity, new Vector3(trunk, height, trunk)), BareWood, false);
+                    CubeFx.Add(Matrix4x4.TRS(middle + new Vector3(0.6f, height * 0.75f, 0f), Quaternion.Euler(0f, 0f, -35f), new Vector3(0.3f, height * 0.4f, 0.3f)), BareWood, false);
+                }
+            }
 
-            foreach (TreeSite show in Showcase)
-                AddTree(show, ref reader, true);
+            if (Showcase.Count > 0 && _plants.Changed(Shown, DrawStamps.Mix(world, UnityEngine.Time.frameCount), out SwaySet.Patch shown))
+                foreach (TreeSite show in Showcase) AddTree(shown, show, ref reader, true);
 
             // The trees the village planted: saplings as a little model, grown ones as the world's own.
             using (var colonyQuery = Lookup.Of<Hearth.Village.PlantedTree>(em))
                 if (!colonyQuery.IsEmpty)
-                    foreach (Hearth.Village.PlantedTree p in em.GetBuffer<Hearth.Village.PlantedTree>(colonyQuery.GetSingletonEntity(), true))
-                    {
-                        if (ViewSlice.HidesThingAt(p.Tree.Base.y)) continue;
-                        var at = new Vector3(p.Tree.Base.x + 0.5f, p.Tree.Base.y, p.Tree.Base.z + 0.5f);
-                        if ((at - focus).sqrMagnitude > Reach * Reach) continue;
-                        if (p.Stage < 0) Add("flora/sapling", Matrix4x4.TRS(at, Quaternion.identity, Vector3.one * BushScale));
-                        else if (reader.IsLoaded(p.Tree.Base) && reader.Block(p.Tree.Base) == BlockIds.Log) AddTree(p.Tree, ref reader, false);
-                    }
+                    AddPlanted(em.GetBuffer<Hearth.Village.PlantedTree>(colonyQuery.GetSingletonEntity(), true), world, state, size, ref reader);
 
-            foreach (var pair in _batches)
-                if (pair.Value.Count > 0) VoxArt.DrawInstanced(VoxArt.Mesh(pair.Key), pair.Value);
+            _plants.Show(focus, Reach);
+            if (Highlight.Tree.HasValue) HighlightTree(em, Highlight.Tree.Value);
+            if (Highlight.Bush.HasValue) HighlightBush(Highlight.Bush.Value, ref reader, state);
+        }
+
+        void AddPlanted(DynamicBuffer<Hearth.Village.PlantedTree> planted, ulong stamp, in VoxelWorldState state, int3 size, ref VoxelReader reader)
+        {
+            if (planted.Length == 0) return;
+            foreach (Hearth.Village.PlantedTree p in planted)
+            {
+                stamp = DrawStamps.Mix(DrawStamps.Mix(stamp, p.Tree.Base), (int)p.Tree.Kind | (int)p.Tree.Size << 8 | p.Tree.Variant << 16 | p.Tree.Turn << 24);
+                stamp = DrawStamps.Mix(stamp, p.Stage);
+                if (p.Stage < 0) continue;
+                _near.Clear();
+                NearTree(p.Tree, size, _near);
+                foreach (int3 sub in _near)
+                    stamp = state.LoadedSubchunks.TryGetValue(sub, out Entity e) && _versions.TryGetComponent(e, out SubchunkVersion v)
+                        ? DrawStamps.Mix(DrawStamps.Mix(stamp, e), (ulong)v.EditVersion) : DrawStamps.Mix(stamp, 7);
+            }
+            if (!_plants.Changed(Planted, stamp, out SwaySet.Patch patch)) return;
+            foreach (Hearth.Village.PlantedTree p in planted)
+            {
+                if (ViewSlice.HidesThingAt(p.Tree.Base.y)) continue;
+                var at = new float3(p.Tree.Base.x + 0.5f, p.Tree.Base.y, p.Tree.Base.z + 0.5f);
+                if (p.Stage < 0) patch.Add(VoxArt.Mesh("flora/sapling"), new Swaying { Base = float4x4.Scale(BushScale), Foot = at, Place = at, Near = 1 });
+                else if (reader.IsLoaded(p.Tree.Base) && reader.Block(p.Tree.Base) == BlockIds.Log) AddTree(patch, p.Tree, ref reader, false);
+            }
+        }
+
+        /// <summary>Like the ore: nothing gives a cave away before someone has been there.</summary>
+        static bool Seen(in VoxelWorldState state, int3 mushroom) => state.Explored.IsCreated && state.Explored.Contains(Exploration.RegionOf(mushroom));
+
+        /// <summary>Still there (its block not felled, foraged or unloaded) and not above the cut.</summary>
+        static bool Stands(in Site s, ref VoxelReader reader, in VoxelWorldState state)
+        {
+            int3 cell = s.IsBush ? s.Bush : s.Tree.Base;
+            ushort block = s.IsMushroom ? BlockIds.Mushroom : s.IsBush ? BlockIds.BerryBush : BlockIds.Log;
+            if (ViewSlice.HidesThingAt(cell.y) || !reader.IsLoaded(cell) || reader.Block(cell) != block) return false;
+            return !s.IsMushroom || Seen(state, cell);
+        }
+
+        /// <summary>Abrir a vista do cortejo sem alterar as árvores da simulação.</summary>
+        static bool InTheWay(Vector3 middle, int3 banner, Camera cam)
+        {
+            var delta = middle - new Vector3(banner.x, banner.y, banner.z);
+            float depth = Vector3.Dot(delta, -cam.transform.forward);
+            return depth > -4f && depth < 25f && Mathf.Abs(Vector3.Dot(delta, cam.transform.right)) < 12f && Mathf.Abs(delta.y) < 16f;
+        }
+
+        /// <summary>The outline round the hovered tree, sliding with its crown.</summary>
+        void HighlightTree(EntityManager em, int3 at)
+        {
+            if (ViewSlice.HidesThingAt(at.y)) return;
+            TreeSite found = default;
+            if (_regions.TryGetValue((int2)math.floor((float2)at.xz / Region), out Grove grove))
+                foreach (Site s in grove.Sites)
+                    if (!s.IsBush && s.Tree.Base.Equals(at)) found = s.Tree;
+            using (var colonyQuery = Lookup.Of<Hearth.Village.PlantedTree>(em))
+                if (!colonyQuery.IsEmpty)
+                    foreach (Hearth.Village.PlantedTree p in em.GetBuffer<Hearth.Village.PlantedTree>(colonyQuery.GetSingletonEntity(), true))
+                        if (p.Stage >= 0 && p.Tree.Base.Equals(at)) found = p.Tree;
+            if (!found.Exists) return;
+            string model = ModelOf(found);
+            Matrix4x4 m = TreeMatrix(found);
+            Highlight.Add(VoxArt.Mesh(model + "_wood"), m);
+            Highlight.Add(VoxArt.Mesh(model + "_crown"), Matrix4x4.Translate(Wind.CrownOffset(MiddleOf(found), CrownOf(found))) * m);
+        }
+
+        void HighlightBush(int3 at, ref VoxelReader reader, in VoxelWorldState state)
+        {
+            if (!_regions.TryGetValue((int2)math.floor((float2)at.xz / Region), out Grove grove)) return;
+            foreach (Site s in grove.Sites)
+            {
+                if (!s.IsBush || !s.Bush.Equals(at) || !Stands(s, ref reader, state)) continue;
+                Swaying plant = LowPlant(at, s.IsMushroom);
+                Quaternion lean = s.IsMushroom ? Quaternion.identity : Quaternion.SlerpUnclamped(Quaternion.identity, Wind.Lean(plant.Place), plant.Bend);
+                Highlight.Add(LowModel(at, s.IsMushroom), Matrix4x4.TRS(plant.Foot, lean, Vector3.one) * (Matrix4x4)plant.Base);
+            }
         }
 
         /// <summary>Where a tree's models go: one model voxel per block, their pivot the block under
@@ -225,12 +346,6 @@ namespace Hearth.Client
             float c = (t.Trunk * 2 - 1) * 0.25f;
             return Matrix4x4.TRS(middle, Quaternion.Euler(0f, t.Turn * 90f, 0f), Vector3.one)
                 * Matrix4x4.TRS(new Vector3(-c, 0f, -c), Quaternion.identity, Vector3.one * TreeScale);
-        }
-
-        void Add(string model, Matrix4x4 m)
-        {
-            if (!_batches.TryGetValue(model, out List<Matrix4x4> list)) _batches[model] = list = new List<Matrix4x4>();
-            list.Add(m);
         }
     }
 }

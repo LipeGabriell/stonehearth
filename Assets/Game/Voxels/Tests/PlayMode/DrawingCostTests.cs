@@ -57,6 +57,9 @@ namespace Hearth.Voxels.Tests
             LogAssert.ignoreFailingMessages = true;
             GameBootstrap.AutoStartStyle = TerrainStyles.Highlands;
             GameBootstrap.AutoStartSeed = 12345;
+            // O mesmo passo em todo quadro: o vento, as nuvens e os bichos ficam iguais de uma rodada para a outra.
+            Time.captureDeltaTime = 1f / 30f;
+            UnityEngine.Random.InitState(1);
             SceneManager.LoadScene("Game");
             for (int i = 0; i < 4000 && !GameBootstrap.Playing; i++) yield return null;
             Assert.IsTrue(GameBootstrap.Playing, "o jogo começou");
@@ -119,6 +122,17 @@ namespace Hearth.Voxels.Tests
             rig.SetView(150f, 42f, 60f);
             for (int i = 0; i < 240; i++) yield return null;
             Save("desenho-vila.png");
+            DevControls.SetHour(23f);
+            for (int i = 0; i < 60; i++) yield return null;
+            Save("desenho-noite.png");
+            DevControls.SetHour(11f);
+            ViewSlice.Set(em, banner.y + 1);
+            for (int i = 0; i < 90; i++) yield return null;
+            Save("desenho-corte.png");
+            ViewSlice.Set(em, ViewSlice.Off);
+            for (int i = 0; i < 90; i++) yield return null;
+            Time.captureDeltaTime = 0f;
+            for (int i = 0; i < 10; i++) yield return null;
 
             var handles = new List<ProfilerRecorderHandle>();
             ProfilerRecorderHandle.GetAvailable(handles);
@@ -126,7 +140,7 @@ namespace Hearth.Voxels.Tests
             foreach (ProfilerRecorderHandle h in handles)
             {
                 string name = ProfilerRecorderHandle.GetDescription(h).Name;
-                if (name.Contains("Hearth.") && (name.Contains("Render") || name.Contains("Wind") || name.Contains("WaterFalls"))
+                if (name.Contains("Hearth.")
                     || name is "PresentationSystemGroup" or "SimulationSystemGroup" || name.EndsWith(".LateUpdate()") || name.EndsWith(".Update()") && !name.Contains("UnityEngine"))
                     systems.Add((name, new ProfilerRecorder(h, 1, ProfilerRecorderOptions.StartImmediately | ProfilerRecorderOptions.SumAllSamplesInFrame)));
             }

@@ -126,11 +126,22 @@ namespace Hearth.Client
         protected override void OnCreate()
         {
             _parts = GetEntityQuery(typeof(MechanicalPart));
+            EntityManager em = EntityManager;
+            _still = new Stills(key => NameOf(em, new Entity { Index = (int)(key >> 32), Version = (int)key }));
+            _stampNow = new NativeReference<ulong>(Allocator.Persistent);
+            _entityType = GetEntityTypeHandle();
+            _partType = GetComponentTypeHandle<MechanicalPart>(true);
+            _buildType = GetComponentTypeHandle<Hearth.Village.ObjectBuild>(true);
+            _brokenType = GetComponentTypeHandle<Hearth.Village.Broken>(true);
             RequireForUpdate(_parts);
             MechanicsRenderSystem.UseBoxes = false; // machines are voxel art here
         }
 
-        protected override void OnDestroy() => MechanicsRenderSystem.UseBoxes = true;
+        protected override void OnDestroy()
+        {
+            MechanicsRenderSystem.UseBoxes = true;
+            _stampNow.Dispose();
+        }
 
         struct Turn
         {
@@ -155,27 +166,31 @@ namespace Hearth.Client
         /// wrapping round each lap does not show).</summary>
         static bool MachineOf(PartKind kind, out Machine machine)
         {
-            machine = kind switch
-            {
-                PartKind.Shaft => new Machine { Turning = new[] { new Turn("machines/shaft", Vector3.right) } },
-                PartKind.VerticalShaft => new Machine { Turning = new[] { new Turn("machines/vshaft", Vector3.up) } },
-                PartKind.Gearbox => new Machine { Fixed = "machines/gearbox", Turning = new Turn[0] },
-                PartKind.ChainSprocket => new Machine { Turning = new[] { new Turn("machines/shaft", Vector3.right), new Turn("machines/chain_sprocket", Vector3.right) } },
-                PartKind.HandCrank => new Machine { Fixed = "machines/crank_base", Turning = new[] { new Turn("machines/crank_arm", Vector3.right) } },
-                PartKind.WaterWheel => new Machine { Turning = new[] { new Turn("machines/waterwheel", Vector3.right) } },
-                PartKind.Windmill or PartKind.Windmill2 or PartKind.Windmill3 or PartKind.Windmill4 => new Machine
-                {
-                    Turning = VoxArt.Has(WindmillModel(kind)) ? new[] { new Turn(WindmillModel(kind), Vector3.right) } : new Turn[0],
-                },
-                PartKind.Millstone => new Machine
-                {
-                    Fixed = "machines/millstone",
-                    Turning = new[] { new Turn("machines/mill_crown", Vector3.right), new Turn("machines/millstone_runner", Vector3.up, default, 0.375f) },
-                },
-                _ => default,
-            };
+            if (!s_machines.TryGetValue(kind, out machine)) s_machines[kind] = machine = MakeMachine(kind);
             return machine.Turning != null;
         }
+
+        static readonly System.Collections.Generic.Dictionary<PartKind, Machine> s_machines = new System.Collections.Generic.Dictionary<PartKind, Machine>();
+
+        static Machine MakeMachine(PartKind kind) => kind switch
+        {
+            PartKind.Shaft => new Machine { Turning = new[] { new Turn("machines/shaft", Vector3.right) } },
+            PartKind.VerticalShaft => new Machine { Turning = new[] { new Turn("machines/vshaft", Vector3.up) } },
+            PartKind.Gearbox => new Machine { Fixed = "machines/gearbox", Turning = new Turn[0] },
+            PartKind.ChainSprocket => new Machine { Turning = new[] { new Turn("machines/shaft", Vector3.right), new Turn("machines/chain_sprocket", Vector3.right) } },
+            PartKind.HandCrank => new Machine { Fixed = "machines/crank_base", Turning = new[] { new Turn("machines/crank_arm", Vector3.right) } },
+            PartKind.WaterWheel => new Machine { Turning = new[] { new Turn("machines/waterwheel", Vector3.right) } },
+            PartKind.Windmill or PartKind.Windmill2 or PartKind.Windmill3 or PartKind.Windmill4 => new Machine
+            {
+                Turning = VoxArt.Has(WindmillModel(kind)) ? new[] { new Turn(WindmillModel(kind), Vector3.right) } : new Turn[0],
+            },
+            PartKind.Millstone => new Machine
+            {
+                Fixed = "machines/millstone",
+                Turning = new[] { new Turn("machines/mill_crown", Vector3.right), new Turn("machines/millstone_runner", Vector3.up, default, 0.375f) },
+            },
+            _ => default,
+        };
 
         /// <summary>Os modelos de uma peça inteira (o corpo e o que gira ou abre), para a miniatura dela nos menus.</summary>
         public static string[] ModelsOf(PartKind kind, byte style)
@@ -498,7 +513,7 @@ namespace Hearth.Client
             VoxArt.Draw("furniture/window_shutter_right", placed * Matrix4x4.Translate(new Vector3(1.4f, 0f, 0.5f)) * Matrix4x4.Rotate(Quaternion.AngleAxis(swing, Vector3.up)));
         }
 
-        /// <summary>Which placed object fills each voxel (rebuilt every frame; there are few).</summary>
+        /// <summary>Which placed object fills each voxel (made again when a piece comes, goes or turns).</summary>
         readonly System.Collections.Generic.Dictionary<int3, Entity> _occupied = new System.Collections.Generic.Dictionary<int3, Entity>();
 
         void IndexFootprints(EntityManager em, NativeArray<Entity> parts)
@@ -685,165 +700,233 @@ namespace Hearth.Client
                     if ((task.Kind == Hearth.Village.TaskKind.Sleep || task.Kind == Hearth.Village.TaskKind.Visit) && task.Entity != Entity.Null && em.GetComponentData<Hearth.Village.VillagerBody>(v).Sleeping)
                         _sleepers.Add(task.Entity);
                 }
-            using NativeArray<Entity> parts = _parts.ToEntityArray(Allocator.Temp);
-            IndexFootprints(em, parts);
-            foreach (Entity e in parts)
+            SortParts(em);
+            _still.Show();
+            Entity hover = ToolController.HoverPart;
+            if (hover != Entity.Null) _still.Highlight(DrawStamps.Key(hover));
+            foreach (Entity e in _live)
             {
-                MechanicalPart part = em.GetComponentData<MechanicalPart>(e);
-                Highlight.Capturing = e == ToolController.HoverPart;
-                if (part.Anchor.y > ViewSlice.Level) continue;
-                // Doors and windows go with the walls the building view takes down.
-                if (BuildingView.Active && (part.Kind == PartKind.Door || part.Kind == PartKind.Window)
-                    && (BuildingView.Hides(part.Anchor) || BuildingView.Hides(part.Anchor + new int3(0, 1, 0)) || BuildingView.Hides(part.Anchor + new int3(0, 2, 0)))) continue;
-                ClipProbe.Owner = $"{part.Kind}#{e.Index}";
-                if (MachineOf(part.Kind, out Machine machine))
-                {
-                    DrawMachine(em, e, part, machine, MechanicsSystem.IsBuilt(em, e), _worked.Contains(e) || ShowWork, time, dt);
-                    continue;
-                }
-                if (part.Kind == PartKind.Window)
-                {
-                    DrawWindow(em, e, part, dt);
-                    continue;
-                }
-                if (part.Kind == PartKind.Door)
-                {
-                    DrawDoor(em, e, part, MechanicsSystem.IsBuilt(em, e), dt);
-                    continue;
-                }
-                string model = ModelOf(part.Kind, part.OpeningStyle);
-                if (model == null) continue;
-                bool rug = part.Kind == PartKind.Rug;
-                if (rug) model = RugModel(em, part.Anchor);
-                bool joined = false;
-                if (part.Kind == PartKind.Fence) model = FenceModel(em, part.Anchor, model, out joined);
-                Matrix4x4 at = Matrix4x4.TRS(
-                    new Vector3(part.Anchor.x + 0.5f, part.Anchor.y + VoxMesher.VoxelSize * 0.5f, part.Anchor.z + 0.5f),
-                    rug || joined ? Quaternion.identity : (Quaternion)Directions.Rotation(part.Orientation), Vector3.one)
-                    * Matrix4x4.Translate(ModelShift(part.Kind));
-                Mesh mesh = VoxArt.Mesh(model);
-                string lidModel = LidOf(part.Kind);
-                if (!MechanicsSystem.IsBuilt(em, e))
-                {
-                    // What raiders wrecked lies there in pieces until someone mends it.
-                    string wreck = em.HasComponent<Hearth.Village.Broken>(e) ? WreckOf(part.Kind) : null;
-                    if (wreck != null && VoxArt.Has(wreck))
-                    {
-                        VoxArt.Draw(wreck, at);
-                        continue;
-                    }
-                    VoxArt.DrawGhost(mesh, at);
-                    if (lidModel != null) VoxArt.DrawGhost(VoxArt.Mesh(lidModel), at);
-                    continue;
-                }
-                if (part.Kind == PartKind.ClothBanner && VoxArt.Has(BannerPole) && VoxArt.Has(BannerCloth))
-                {
-                    // The pole stays; out in the open the cloth swings out from it with the wind,
-                    // about the crossbar it hangs from (never back into the pole). Under a roof it hangs still.
-                    VoxArt.Draw(BannerPole, at);
-                    float swing = Outdoors(em, e, part.Anchor + new int3(0, 2, 0), time) ? ClothSwing(at, part.Anchor) : 0f;
-                    VoxArt.Draw(BannerCloth, swing <= 0f ? at
-                        : at * Matrix4x4.Translate(CrossBar) * Matrix4x4.Rotate(Quaternion.Euler(-swing, 0f, 0f)) * Matrix4x4.Translate(-CrossBar));
-                    continue;
-                }
-                VoxArt.Draw(mesh, at);
-                if (lidModel != null)
-                {
-                    // The lid swings open about its back edge while someone puts things in or
-                    // takes them out (ContainerUse), and shuts again after, never snapping.
-                    float open = _lids.TryGetValue(e, out float was) ? was : 0f;
-                    open = Mathf.MoveTowards(open, Hearth.Village.ContainerUse.InUse(e) ? 1f : 0f, dt * 3f);
-                    _lids[e] = open;
-                    float angle = Mathf.SmoothStep(0f, 1f, open) * 80f;
-                    VoxArt.Draw(lidModel, open <= 0f ? at
-                        : at * Matrix4x4.Translate(LidHinge) * Matrix4x4.Rotate(Quaternion.Euler(-angle, 0f, 0f)) * Matrix4x4.Translate(-LidHinge));
-                }
-                if (part.Kind == PartKind.MarketStall)
-                    // A shelf on each side the player closed, turned about the stall's middle to that side.
-                    foreach (byte side in Hearth.Village.Stalls.Sides)
-                        if (Hearth.Village.Stalls.HasShelf(part, side))
-                            VoxArt.Draw("furniture/stall_shelf", at * Matrix4x4.Translate(StallMiddle)
-                                * Matrix4x4.Rotate((Quaternion)Directions.Rotation(side)) * Matrix4x4.Translate(-StallMiddle));
-                if (part.Kind == PartKind.Bed)
-                {
-                    VoxArt.Draw(_sleepers.Contains(e) ? "furniture/bed_blanket" : "furniture/bed_pillow", at); // tucked in, or made
-                    if (Hearth.Village.Colds.IsInfirmary(em, e)) VoxArt.Draw("furniture/bed_cross", at); // the infirmary's green cross
-                }
-                if (part.Kind == PartKind.Strongbox)
-                {
-                    // Coin piles on its flat lid as the treasury grows (none, then one, two, three).
-                    int coins = 0;
-                    using (var tq = Lookup.Of<Hearth.Village.Treasury>(em))
-                        if (!tq.IsEmpty) coins = tq.GetSingleton<Hearth.Village.Treasury>().Coins;
-                    int piles = Hearth.Village.StackLayout.CoinPiles(coins);
-                    for (int i = 0; i < piles; i++)
-                        VoxArt.Draw("furniture/coins", at * Matrix4x4.Translate(new Vector3(-0.1f + (i - (piles - 1) * 0.5f) * 0.22f, 0.9f, -0.1f)));
-                }
-                if (part.Kind == PartKind.WeaponRack)
-                {
-                    // Até 4 armas no total, uma por encaixe (na ordem do estudo, lote 1: os de fora
-                    // primeiro). F-004: as fundas penduradas nos encaixes de fora primeiro; as lanças
-                    // em pé nos que sobram.
-                    Hearth.Village.WeaponRack held = Hearth.Village.Militia.RackOf(em, e);
-                    int slings = Mathf.Min(held.Slings, RackSpears.Length);
-                    int spears = Mathf.Min(held.Spears, RackSpears.Length - slings);
-                    if (VoxArt.Has(RackSling))
-                        for (int i = 0; i < slings; i++) VoxArt.Draw(RackSling, at * SlingAt(i));
-                    if (VoxArt.Has(RackSpear))
-                        for (int i = 0; i < spears; i++)
-                            VoxArt.Draw(RackSpear, at * Matrix4x4.Translate(RackSpears[slings + i] * VoxMesher.VoxelSize));
-                }
-                int seed = part.Anchor.x * 31 + part.Anchor.z * 17 + part.Anchor.y;
-                float top = mesh != null ? mesh.bounds.max.y : 1f;
-                if (part.Kind == PartKind.Oven)
-                {
-                    // A fire of glowing cubes in its mouth (low on its +x side), smoke from the flue in its top.
-                    CubeFx.Fire(at.MultiplyPoint3x4(new Vector3(1.0f, 0.88f, 0.75f)), 0.3f, time, seed, 10, 5);
-                    FireLights.Add(seed, at.MultiplyPoint3x4(new Vector3(1.45f, 1.05f, 0.75f)), FireLights.Ember, 1f * FireLights.Flicker(seed, time), 4.6f);
-                    CubeFx.Smoke(at.MultiplyPoint3x4(new Vector3(0.45f, top, 0.45f)), time, seed, 0.5f, 5);
-                }
-                else if (part.Kind == PartKind.Fountain)
-                    FountainSpray(at, time, seed);
-                else if (part.Kind == PartKind.Forge)
-                {
-                    // Lit only while the smith works at it (heating or quenching the metal for the
-                    // anvil, Smithing): a fire of glowing cubes in the pit (the middle of its three
-                    // by three), sparks off it and smoke from both chimneys.
-                    if (_worked.Contains(e) || ShowWork || Hearth.Village.Smithing.IsLit(e))
-                    {
-                        CubeFx.Fire(at.MultiplyPoint3x4(new Vector3(1f, 0.86f, 1f)), 0.9f, time, seed, 20, 12);
-                        FireLights.Add(seed, at.MultiplyPoint3x4(new Vector3(1f, 1.6f, 1f)), FireLights.Ember, 1.6f * FireLights.Flicker(seed, time), 7f);
-                        CubeFx.Sparks(at.MultiplyPoint3x4(new Vector3(1f, 1.1f, 1f)), time, seed, 6);
-                        CubeFx.Smoke(at.MultiplyPoint3x4(new Vector3(0.6f, 4f, 0.9f)), time, seed, 0.5f, 5);
-                        CubeFx.Smoke(at.MultiplyPoint3x4(new Vector3(1.4f, 4f, 0.9f)), time, seed + 1, 0.5f, 5);
-                    }
-                }
-                else if (part.Kind == PartKind.Kiln)
-                {
-                    // Always kept lit: smoke from its chimney (the middle of its two by two); a fire
-                    // in its mouth, low on the front, while the potter fires it.
-                    CubeFx.Smoke(at.MultiplyPoint3x4(new Vector3(0.45f, top, 0.45f)), time, seed, 0.7f, 6);
-                    if (_worked.Contains(e) || ShowWork)
-                    {
-                        CubeFx.Fire(at.MultiplyPoint3x4(new Vector3(0.45f, 0.25f, 1.05f)), 0.35f, time, seed, 10, 5);
-                        FireLights.Add(seed, at.MultiplyPoint3x4(new Vector3(0.45f, 0.5f, 1.5f)), FireLights.Ember, 1f * FireLights.Flicker(seed, time), 4.6f);
-                    }
-                }
-                else if (part.Kind == PartKind.Smelter)
-                {
-                    // Smelting: a fire in its mouth (low on the front) and thick smoke from the top.
-                    if (_worked.Contains(e) || ShowWork)
-                    {
-                        CubeFx.Fire(at.MultiplyPoint3x4(new Vector3(0.45f, 0.3f, 1.05f)), 0.45f, time, seed, 14, 8);
-                        FireLights.Add(seed, at.MultiplyPoint3x4(new Vector3(0.45f, 0.6f, 1.5f)), FireLights.Ember, 1.3f * FireLights.Flicker(seed, time), 5.5f);
-                        CubeFx.Smoke(at.MultiplyPoint3x4(new Vector3(0.45f, top, 0.45f)), time, seed, 0.9f, 7);
-                    }
-                    else CubeFx.Smoke(at.MultiplyPoint3x4(new Vector3(0.45f, top, 0.45f)), time, seed, 0.25f, 4);
-                }
+                Highlight.Capturing = e == hover;
+                DrawPart(em, e, em.GetComponentData<MechanicalPart>(e), time, dt);
             }
             Highlight.Capturing = false;
             ClipProbe.Owner = "other";
             CubeFx.Flush();
+        }
+
+        /// <summary>The pieces nothing moves in (a fence, a table): drawn once, and again when one of them changes.</summary>
+        Stills _still;
+        /// <summary>The others, drawn every frame: what turns, opens, burns or waits to be built.</summary>
+        readonly System.Collections.Generic.List<Entity> _live = new System.Collections.Generic.List<Entity>();
+        ulong _stamp;
+        NativeReference<ulong> _stampNow;
+        EntityTypeHandle _entityType;
+        ComponentTypeHandle<MechanicalPart> _partType;
+        ComponentTypeHandle<Hearth.Village.ObjectBuild> _buildType;
+        ComponentTypeHandle<Hearth.Village.Broken> _brokenType;
+
+        static string NameOf(EntityManager em, Entity e) => $"{em.GetComponentData<MechanicalPart>(e).Kind}#{e.Index}";
+
+        /// <summary>Does something of this kind move, glow or show what is in it?</summary>
+        static bool Lives(PartKind kind) => kind is PartKind.Window or PartKind.Door or PartKind.ClothBanner or PartKind.Bed or PartKind.WeaponRack
+            or PartKind.Oven or PartKind.Fountain or PartKind.Forge or PartKind.Kiln or PartKind.Smelter || LidOf(kind) != null || MachineOf(kind, out _);
+
+        /// <summary>When a piece came, went, turned, was finished or broken (or the view was cut elsewhere), sorts them
+        /// into the still ones, drawn here for good, and the live ones.</summary>
+        void SortParts(EntityManager em)
+        {
+            _entityType.Update(this);
+            _partType.Update(this);
+            _buildType.Update(this);
+            _brokenType.Update(this);
+            _stampNow.Value = DrawStamps.Mix(29UL, ViewSlice.Level);
+            CompleteDependency();
+            new PartStampJob { Entities = _entityType, Parts = _partType, Builds = _buildType, Wrecks = _brokenType, Stamp = _stampNow }.Run(_parts);
+            if (_stampNow.Value == _stamp) return;
+            _stamp = _stampNow.Value;
+            using NativeArray<Entity> parts = _parts.ToEntityArray(Allocator.Temp);
+            IndexFootprints(em, parts);
+            _live.Clear();
+            _still.Begin();
+            foreach (Entity e in parts)
+            {
+                MechanicalPart part = em.GetComponentData<MechanicalPart>(e);
+                if (part.Anchor.y > ViewSlice.Level) continue;
+                if (Lives(part.Kind) || !MechanicsSystem.IsBuilt(em, e)) { _live.Add(e); continue; }
+                string model = ModelHere(em, part, out bool turned);
+                if (model == null) continue;
+                ulong stamp = DrawStamps.Mix(DrawStamps.Mix(DrawStamps.Mix(31UL, part.Anchor), VoxArt.Mesh(model)?.GetHashCode() ?? 0), ViewSlice.Level);
+                if (_still.Same(DrawStamps.Key(e), DrawStamps.Mix(stamp, part.Orientation | (turned ? 256 : 0) | part.Closed << 9))) continue;
+                DrawPart(em, e, part, 0f, 0f);
+                _still.Done();
+            }
+            _still.End();
+        }
+
+        /// <summary>A piece's model where it is: a rug and a fence by what is next to them (and then they are not turned).</summary>
+        static string ModelHere(EntityManager em, in MechanicalPart part, out bool turned)
+        {
+            string model = ModelOf(part.Kind, part.OpeningStyle);
+            turned = true;
+            if (part.Kind == PartKind.Rug)
+            {
+                turned = false;
+                return RugModel(em, part.Anchor);
+            }
+            if (part.Kind == PartKind.Fence)
+            {
+                model = FenceModel(em, part.Anchor, model, out bool joined);
+                turned = !joined;
+            }
+            return model;
+        }
+
+        void DrawPart(EntityManager em, Entity e, MechanicalPart part, float time, float dt)
+        {
+            // Doors and windows go with the walls the building view takes down.
+            if (BuildingView.Active && (part.Kind == PartKind.Door || part.Kind == PartKind.Window)
+                && (BuildingView.Hides(part.Anchor) || BuildingView.Hides(part.Anchor + new int3(0, 1, 0)) || BuildingView.Hides(part.Anchor + new int3(0, 2, 0)))) return;
+            if (ClipProbe.Recording) ClipProbe.Owner = NameOf(em, e);
+            if (MachineOf(part.Kind, out Machine machine))
+            {
+                DrawMachine(em, e, part, machine, MechanicsSystem.IsBuilt(em, e), _worked.Contains(e) || ShowWork, time, dt);
+                return;
+            }
+            if (part.Kind == PartKind.Window)
+            {
+                DrawWindow(em, e, part, dt);
+                return;
+            }
+            if (part.Kind == PartKind.Door)
+            {
+                DrawDoor(em, e, part, MechanicsSystem.IsBuilt(em, e), dt);
+                return;
+            }
+            string model = ModelHere(em, part, out bool turned);
+            if (model == null) return;
+            Matrix4x4 at = Matrix4x4.TRS(
+                new Vector3(part.Anchor.x + 0.5f, part.Anchor.y + VoxMesher.VoxelSize * 0.5f, part.Anchor.z + 0.5f),
+                turned ? (Quaternion)Directions.Rotation(part.Orientation) : Quaternion.identity, Vector3.one)
+                * Matrix4x4.Translate(ModelShift(part.Kind));
+            Mesh mesh = VoxArt.Mesh(model);
+            string lidModel = LidOf(part.Kind);
+            if (!MechanicsSystem.IsBuilt(em, e))
+            {
+                // What raiders wrecked lies there in pieces until someone mends it.
+                string wreck = em.HasComponent<Hearth.Village.Broken>(e) ? WreckOf(part.Kind) : null;
+                if (wreck != null && VoxArt.Has(wreck))
+                {
+                    VoxArt.Draw(wreck, at);
+                    return;
+                }
+                VoxArt.DrawGhost(mesh, at);
+                if (lidModel != null) VoxArt.DrawGhost(VoxArt.Mesh(lidModel), at);
+                return;
+            }
+            if (part.Kind == PartKind.ClothBanner && VoxArt.Has(BannerPole) && VoxArt.Has(BannerCloth))
+            {
+                // The pole stays; out in the open the cloth swings out from it with the wind,
+                // about the crossbar it hangs from (never back into the pole). Under a roof it hangs still.
+                VoxArt.Draw(BannerPole, at);
+                float swing = Outdoors(em, e, part.Anchor + new int3(0, 2, 0), time) ? ClothSwing(at, part.Anchor) : 0f;
+                VoxArt.Draw(BannerCloth, swing <= 0f ? at
+                    : at * Matrix4x4.Translate(CrossBar) * Matrix4x4.Rotate(Quaternion.Euler(-swing, 0f, 0f)) * Matrix4x4.Translate(-CrossBar));
+                return;
+            }
+            VoxArt.Draw(mesh, at);
+            if (lidModel != null)
+            {
+                // The lid swings open about its back edge while someone puts things in or
+                // takes them out (ContainerUse), and shuts again after, never snapping.
+                float open = _lids.TryGetValue(e, out float was) ? was : 0f;
+                open = Mathf.MoveTowards(open, Hearth.Village.ContainerUse.InUse(e) ? 1f : 0f, dt * 3f);
+                _lids[e] = open;
+                float angle = Mathf.SmoothStep(0f, 1f, open) * 80f;
+                VoxArt.Draw(lidModel, open <= 0f ? at
+                    : at * Matrix4x4.Translate(LidHinge) * Matrix4x4.Rotate(Quaternion.Euler(-angle, 0f, 0f)) * Matrix4x4.Translate(-LidHinge));
+            }
+            if (part.Kind == PartKind.MarketStall)
+                // A shelf on each side the player closed, turned about the stall's middle to that side.
+                foreach (byte side in Hearth.Village.Stalls.Sides)
+                    if (Hearth.Village.Stalls.HasShelf(part, side))
+                        VoxArt.Draw("furniture/stall_shelf", at * Matrix4x4.Translate(StallMiddle)
+                            * Matrix4x4.Rotate((Quaternion)Directions.Rotation(side)) * Matrix4x4.Translate(-StallMiddle));
+            if (part.Kind == PartKind.Bed)
+            {
+                VoxArt.Draw(_sleepers.Contains(e) ? "furniture/bed_blanket" : "furniture/bed_pillow", at); // tucked in, or made
+                if (Hearth.Village.Colds.IsInfirmary(em, e)) VoxArt.Draw("furniture/bed_cross", at); // the infirmary's green cross
+            }
+            if (part.Kind == PartKind.Strongbox)
+            {
+                // Coin piles on its flat lid as the treasury grows (none, then one, two, three).
+                int coins = 0;
+                using (var tq = Lookup.Of<Hearth.Village.Treasury>(em))
+                    if (!tq.IsEmpty) coins = tq.GetSingleton<Hearth.Village.Treasury>().Coins;
+                int piles = Hearth.Village.StackLayout.CoinPiles(coins);
+                for (int i = 0; i < piles; i++)
+                    VoxArt.Draw("furniture/coins", at * Matrix4x4.Translate(new Vector3(-0.1f + (i - (piles - 1) * 0.5f) * 0.22f, 0.9f, -0.1f)));
+            }
+            if (part.Kind == PartKind.WeaponRack)
+            {
+                // Até 4 armas no total, uma por encaixe (na ordem do estudo, lote 1: os de fora
+                // primeiro). F-004: as fundas penduradas nos encaixes de fora primeiro; as lanças
+                // em pé nos que sobram.
+                Hearth.Village.WeaponRack held = Hearth.Village.Militia.RackOf(em, e);
+                int slings = Mathf.Min(held.Slings, RackSpears.Length);
+                int spears = Mathf.Min(held.Spears, RackSpears.Length - slings);
+                if (VoxArt.Has(RackSling))
+                    for (int i = 0; i < slings; i++) VoxArt.Draw(RackSling, at * SlingAt(i));
+                if (VoxArt.Has(RackSpear))
+                    for (int i = 0; i < spears; i++)
+                        VoxArt.Draw(RackSpear, at * Matrix4x4.Translate(RackSpears[slings + i] * VoxMesher.VoxelSize));
+            }
+            int seed = part.Anchor.x * 31 + part.Anchor.z * 17 + part.Anchor.y;
+            float top = mesh != null ? mesh.bounds.max.y : 1f;
+            if (part.Kind == PartKind.Oven)
+            {
+                // A fire of glowing cubes in its mouth (low on its +x side), smoke from the flue in its top.
+                CubeFx.Fire(at.MultiplyPoint3x4(new Vector3(1.0f, 0.88f, 0.75f)), 0.3f, time, seed, 10, 5);
+                FireLights.Add(seed, at.MultiplyPoint3x4(new Vector3(1.45f, 1.05f, 0.75f)), FireLights.Ember, 1f * FireLights.Flicker(seed, time), 4.6f);
+                CubeFx.Smoke(at.MultiplyPoint3x4(new Vector3(0.45f, top, 0.45f)), time, seed, 0.5f, 5);
+            }
+            else if (part.Kind == PartKind.Fountain)
+                FountainSpray(at, time, seed);
+            else if (part.Kind == PartKind.Forge)
+            {
+                // Lit only while the smith works at it (heating or quenching the metal for the
+                // anvil, Smithing): a fire of glowing cubes in the pit (the middle of its three
+                // by three), sparks off it and smoke from both chimneys.
+                if (_worked.Contains(e) || ShowWork || Hearth.Village.Smithing.IsLit(e))
+                {
+                    CubeFx.Fire(at.MultiplyPoint3x4(new Vector3(1f, 0.86f, 1f)), 0.9f, time, seed, 20, 12);
+                    FireLights.Add(seed, at.MultiplyPoint3x4(new Vector3(1f, 1.6f, 1f)), FireLights.Ember, 1.6f * FireLights.Flicker(seed, time), 7f);
+                    CubeFx.Sparks(at.MultiplyPoint3x4(new Vector3(1f, 1.1f, 1f)), time, seed, 6);
+                    CubeFx.Smoke(at.MultiplyPoint3x4(new Vector3(0.6f, 4f, 0.9f)), time, seed, 0.5f, 5);
+                    CubeFx.Smoke(at.MultiplyPoint3x4(new Vector3(1.4f, 4f, 0.9f)), time, seed + 1, 0.5f, 5);
+                }
+            }
+            else if (part.Kind == PartKind.Kiln)
+            {
+                // Always kept lit: smoke from its chimney (the middle of its two by two); a fire
+                // in its mouth, low on the front, while the potter fires it.
+                CubeFx.Smoke(at.MultiplyPoint3x4(new Vector3(0.45f, top, 0.45f)), time, seed, 0.7f, 6);
+                if (_worked.Contains(e) || ShowWork)
+                {
+                    CubeFx.Fire(at.MultiplyPoint3x4(new Vector3(0.45f, 0.25f, 1.05f)), 0.35f, time, seed, 10, 5);
+                    FireLights.Add(seed, at.MultiplyPoint3x4(new Vector3(0.45f, 0.5f, 1.5f)), FireLights.Ember, 1f * FireLights.Flicker(seed, time), 4.6f);
+                }
+            }
+            else if (part.Kind == PartKind.Smelter)
+            {
+                // Smelting: a fire in its mouth (low on the front) and thick smoke from the top.
+                if (_worked.Contains(e) || ShowWork)
+                {
+                    CubeFx.Fire(at.MultiplyPoint3x4(new Vector3(0.45f, 0.3f, 1.05f)), 0.45f, time, seed, 14, 8);
+                    FireLights.Add(seed, at.MultiplyPoint3x4(new Vector3(0.45f, 0.6f, 1.5f)), FireLights.Ember, 1.3f * FireLights.Flicker(seed, time), 5.5f);
+                    CubeFx.Smoke(at.MultiplyPoint3x4(new Vector3(0.45f, top, 0.45f)), time, seed, 0.9f, 7);
+                }
+                else CubeFx.Smoke(at.MultiplyPoint3x4(new Vector3(0.45f, top, 0.45f)), time, seed, 0.25f, 4);
+            }
         }
 
         static readonly Color WaterBlue = new Color32(0x5D, 0xA9, 0xD6, 255), WaterLight = new Color32(0x9B, 0xD3, 0xEE, 255);
