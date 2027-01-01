@@ -128,6 +128,42 @@ namespace Hearth.Voxels
             return true;
         }
 
+        /// <summary>How far each size of tree reaches from its trunk (wood or crown, the widest model):
+        /// worked out once for a whole scan.</summary>
+        internal static int4 Reaches()
+        {
+            int4 reach = 0;
+            for (int s = 0; s < 4; s++) reach[s] = math.max(WoodReach((TreeSize)s), CrownReach((TreeSize)s));
+            return reach;
+        }
+
+        /// <summary>How many grid cells away a tree may still be beaten by another.</summary>
+        internal static int CellsAround(int mine, int widest) => (mine + widest) / (2 * Grid) + 2;
+
+        /// <summary>TryTree's question (does a neighbour ranking higher keep this one from growing?), the cells
+        /// round it already rolled and their trees already tried on their own ground.</summary>
+        internal static bool Beaten(int2 cell, in TreeSite tree, in NativeArray<Roll> rolls, in NativeArray<TreeSite> alone, int2 min, int width, int4 reaches)
+        {
+            Roll me = rolls[cell.x - min.x + (cell.y - min.y) * width];
+            int reach = reaches[(int)me.Size];
+            int cells = CellsAround(reach, reaches[3]);
+            for (int dz = -cells; dz <= cells; dz++)
+            for (int dx = -cells; dx <= cells; dx++)
+            {
+                if (dx == 0 && dz == 0) continue;
+                int2 other = cell + new int2(dx, dz);
+                int at = other.x - min.x + (other.y - min.y) * width;
+                Roll o = rolls[at];
+                if (!o.Grows) continue;
+                if (o.Rank < me.Rank || (o.Rank == me.Rank && (other.y < cell.y || (other.y == cell.y && other.x < cell.x)))) continue;
+                int2 gap = math.abs(2 * (o.P - me.P));
+                if (math.cmax(gap) > reach + reaches[(int)o.Size] + 2 * Grid) continue;
+                TreeSite n = alone[at];
+                if (n.Exists && (WoodMeets(tree, n) || Crowded(tree, n))) return true;
+            }
+            return false;
+        }
+
         /// <summary>How wooded a point is (the woods' noise, -1..1: above 0.3 the woods' heart,
         /// 0..0.3 their edge, below 0 the open).</summary>
         public static float ForestAt(float2 p, in TerrainContext ctx) => ctx.Map.Blocks.Made
@@ -160,7 +196,7 @@ namespace Hearth.Voxels
 
         const float StandSize = 48f;
 
-        struct Roll
+        internal struct Roll
         {
             public int2 P;
             public float Forest;
@@ -174,7 +210,7 @@ namespace Hearth.Voxels
         /// at): whether one may grow, where in the cell (anywhere: not a grid), its size before the
         /// ground trims it (about 35% small, 35% medium, 25% large and, in the woods, 5% ancient),
         /// and its rank. Small clearings open in the woods.</summary>
-        static Roll RollCell(int2 cell, in TerrainContext ctx)
+        internal static Roll RollCell(int2 cell, in TerrainContext ctx)
         {
             var r = new Roll { H = Hash(cell, ctx, 1) };
             r.P = cell * Grid + new int2((int)(r.H % Grid), (int)((r.H >> 8) % Grid));
@@ -541,48 +577,108 @@ namespace Hearth.Voxels
 
 namespace Hearth.Voxels
 {
-    /// <summary>The trees of a rectangle of grid cells, in parallel under Burst (each tree looks
-    /// at its neighbours, too slow to ask for a whole region on the main thread).</summary>
-    [Unity.Burst.BurstCompile]
-    public struct TreeScanJob : Unity.Jobs.IJobParallelFor
+    /// <summary>
+    /// The trees of a rectangle of grid cells, under Burst. First every cell, with a margin round the rectangle, is
+    /// rolled and its tree tried on its own ground; then each tree of the rectangle is held against its neighbours,
+    /// read from there. (Asked one by one, each tree tried all its neighbours anew: the same ground, looked at dozens
+    /// of times.) Begin leaves it running and Take waits for it; Scan does both.
+    /// </summary>
+    public struct TreeScan : System.IDisposable
     {
-        public int Width;
-        public int2 MinCell;
-        /// <summary>Each tree on its own ground, neighbours aside (much quicker; some of these never
-        /// grow, beaten by a neighbour: check the world's blocks before trusting one).</summary>
-        public bool Alone;
-        [ReadOnly] public TerrainContext Context;
-        [WriteOnly] public NativeArray<TreeSite> Trees;
-        [WriteOnly] public NativeArray<bool> Found;
-
-        public void Execute(int i)
+        [Unity.Burst.BurstCompile]
+        struct AloneJob : Unity.Jobs.IJobFor
         {
-            int2 cell = MinCell + new int2(i % Width, i / Width);
-            TreeSite tree;
-            Found[i] = Alone ? Flora.TryTreeAlone(cell, Context, out tree) : Flora.TryTree(cell, Context, out tree);
-            Trees[i] = tree;
+            public int2 Min;
+            public int Width, Margin, Height;
+            [ReadOnly] public TerrainContext Context;
+            [WriteOnly] public NativeArray<Flora.Roll> Rolls;
+            [WriteOnly] public NativeArray<TreeSite> Alone;
+
+            public void Execute(int i)
+            {
+                var at = new int2(i % Width, i / Width);
+                Flora.Roll roll = Flora.RollCell(Min + at, Context);
+                Rolls[i] = roll;
+                // (Round the rectangle only what may beat a tree of it matters: a cactus beats none.)
+                bool mine = at.x >= Margin && at.x < Width - Margin && at.y >= Margin && at.y < Height - Margin;
+                Alone[i] = (mine || roll.Grows) && Flora.TryTreeAlone(Min + at, Context, out TreeSite tree) ? tree : default;
+            }
         }
 
-        /// <summary>Generated trees in the grid cells from minCell to maxCell.</summary>
-        public static System.Collections.Generic.List<TreeSite> Scan(in TerrainContext ctx, int2 minCell, int2 maxCell, bool alone = false)
+        [Unity.Burst.BurstCompile]
+        struct StandsJob : Unity.Jobs.IJobFor
         {
-            int2 size = maxCell - minCell + 1;
-            int count = size.x * size.y;
-            var trees = new NativeArray<TreeSite>(count, Allocator.TempJob);
-            var found = new NativeArray<bool>(count, Allocator.TempJob);
-            // Margin: each tree looks at its neighbours' ground a few cells and a crown away.
-            int margin = Flora.LookAround;
-            TerrainContext withSites = ctx.WithSites(minCell * Flora.Grid - margin, (maxCell + 1) * Flora.Grid + margin, Allocator.TempJob);
-            new TreeScanJob { Width = size.x, MinCell = minCell, Alone = alone, Context = withSites, Trees = trees, Found = found }
-                .Schedule(count, 4).Complete();
-            withSites.Sites.Dispose();
+            public int2 Min, First;
+            public int Width, Columns;
+            public bool AloneOnly;
+            public int4 Reaches;
+            [ReadOnly] public NativeArray<Flora.Roll> Rolls;
+            [ReadOnly] public NativeArray<TreeSite> Alone;
+            [WriteOnly] public NativeArray<TreeSite> Trees;
+
+            public void Execute(int i)
+            {
+                int2 cell = First + new int2(i % Columns, i / Columns);
+                TreeSite tree = Alone[cell.x - Min.x + (cell.y - Min.y) * Width];
+                Trees[i] = tree.Exists && (AloneOnly || !Flora.Beaten(cell, tree, Rolls, Alone, Min, Width, Reaches)) ? tree : default;
+            }
+        }
+
+        public Unity.Jobs.JobHandle Handle;
+        NativeArray<Flora.Roll> _rolls;
+        NativeArray<TreeSite> _alone, _trees;
+        FeatureSiteGrid _sites;
+
+        /// <summary>Start looking for the generated trees in the grid cells from minCell to maxCell. alone: each on its
+        /// own ground, neighbours aside (some of these never grow: check the world's blocks before trusting one).
+        /// background: on one worker thread, out of the way of the frame's own work; otherwise on all of them.</summary>
+        public static TreeScan Begin(in TerrainContext ctx, int2 minCell, int2 maxCell, bool alone = false, bool background = false)
+        {
+            int4 reaches = Flora.Reaches();
+            int margin = alone ? 0 : Flora.CellsAround(reaches[3], reaches[3]);
+            int2 min = minCell - margin, size = maxCell - minCell + 1, whole = size + 2 * margin;
+            int ground = Flora.LookAround;
+            TerrainContext withSites = ctx.WithSites(min * Flora.Grid - ground, (maxCell + margin + 1) * Flora.Grid + ground, Allocator.Persistent, out Unity.Jobs.JobHandle sites);
+            var scan = new TreeScan
+            {
+                _rolls = new NativeArray<Flora.Roll>(whole.x * whole.y, Allocator.Persistent, NativeArrayOptions.UninitializedMemory),
+                _alone = new NativeArray<TreeSite>(whole.x * whole.y, Allocator.Persistent, NativeArrayOptions.UninitializedMemory),
+                _trees = new NativeArray<TreeSite>(size.x * size.y, Allocator.Persistent, NativeArrayOptions.UninitializedMemory),
+                _sites = withSites.Sites,
+            };
+            var first = new AloneJob { Min = min, Width = whole.x, Height = whole.y, Margin = margin, Context = withSites, Rolls = scan._rolls, Alone = scan._alone };
+            var then = new StandsJob { Min = min, First = minCell, Width = whole.x, Columns = size.x, AloneOnly = alone, Reaches = reaches, Rolls = scan._rolls, Alone = scan._alone, Trees = scan._trees };
+            scan.Handle = background
+                ? then.Schedule(scan._trees.Length, first.Schedule(scan._alone.Length, sites))
+                : then.ScheduleParallel(scan._trees.Length, 16, first.ScheduleParallel(scan._alone.Length, 4, sites));
+            return scan;
+        }
+
+        /// <summary>The trees found (waiting for them if need be); the scan is spent.</summary>
+        public System.Collections.Generic.List<TreeSite> Take()
+        {
+            Handle.Complete();
             var list = new System.Collections.Generic.List<TreeSite>();
-            for (int i = 0; i < count; i++)
-                if (found[i]) list.Add(trees[i]);
-            trees.Dispose();
-            found.Dispose();
+            for (int i = 0; i < _trees.Length; i++)
+                if (_trees[i].Exists) list.Add(_trees[i]);
+            Dispose();
             return list;
         }
+
+        public void Dispose()
+        {
+            Handle.Complete();
+            if (!_trees.IsCreated) return;
+            _rolls.Dispose();
+            _alone.Dispose();
+            _trees.Dispose();
+            _sites.Dispose();
+            _trees = default;
+        }
+
+        /// <summary>Generated trees in the grid cells from minCell to maxCell, now.</summary>
+        public static System.Collections.Generic.List<TreeSite> Scan(in TerrainContext ctx, int2 minCell, int2 maxCell, bool alone = false) =>
+            Begin(ctx, minCell, maxCell, alone).Take();
     }
 
     /// <summary>Which grid cells of a rectangle hold a berry bush, in parallel under Burst
@@ -602,24 +698,88 @@ namespace Hearth.Voxels
             Bushes[i] = bush;
         }
 
-        /// <summary>Generated bush voxels in the grid cells from minCell to maxCell.</summary>
-        public static System.Collections.Generic.List<int3> Scan(in TerrainContext ctx, int2 minCell, int2 maxCell)
+        /// <summary>Generated bush voxels in the grid cells from minCell to maxCell, now.</summary>
+        public static System.Collections.Generic.List<int3> Scan(in TerrainContext ctx, int2 minCell, int2 maxCell) => Begin(ctx, minCell, maxCell).Take();
+
+        /// <summary>The same, left running (background: on one worker thread).</summary>
+        public static SpotScan Begin(in TerrainContext ctx, int2 minCell, int2 maxCell, bool background = false)
         {
             int2 size = maxCell - minCell + 1;
             int count = size.x * size.y;
-            var bushes = new NativeArray<int3>(count, Allocator.TempJob);
-            var found = new NativeArray<bool>(count, Allocator.TempJob);
             // Margin: a bush may sit anywhere in its cell, and sites shape the ground under it.
-            TerrainContext withSites = ctx.WithSites(minCell * Flora.Grid - Flora.Grid, (maxCell + 2) * Flora.Grid, Allocator.TempJob);
-            new BushScanJob { Width = size.x, MinCell = minCell, Context = withSites, Bushes = bushes, Found = found }
-                .Schedule(count, 16).Complete();
-            withSites.Sites.Dispose();
+            TerrainContext withSites = ctx.WithSites(minCell * Flora.Grid - Flora.Grid, (maxCell + 2) * Flora.Grid, Allocator.Persistent, out Unity.Jobs.JobHandle sites);
+            var scan = new SpotScan(count, withSites.Sites);
+            var job = new BushScanJob { Width = size.x, MinCell = minCell, Context = withSites, Bushes = scan.Spots, Found = scan.Found };
+            scan.Handle = background ? job.Schedule(count, count, sites) : job.Schedule(count, 16, sites);
+            return scan;
+        }
+    }
+
+    /// <summary>The cave mushrooms of a rectangle of columns (only the few that may have one are looked at).</summary>
+    [Unity.Burst.BurstCompile]
+    public struct MushroomScanJob : Unity.Jobs.IJobParallelFor
+    {
+        public int Width;
+        public int2 Min;
+        [ReadOnly] public TerrainContext Context;
+        [WriteOnly] public NativeArray<int3> Mushrooms;
+        [WriteOnly] public NativeArray<bool> Found;
+
+        public void Execute(int i)
+        {
+            int2 at = Min + new int2(i % Width, i / Width);
+            int3 spot = default;
+            Found[i] = TerrainGenerator.MushroomColumn(at.x, at.y, Context.SeedOffset)
+                && TerrainGenerator.TryMushroom(at.x, at.y, TerrainGenerator.Column(at.x, at.y, Context), Context.SeedOffset, out spot);
+            Mushrooms[i] = spot;
+        }
+
+        public static SpotScan Begin(in TerrainContext ctx, int2 min, int2 max, bool background = false)
+        {
+            int2 size = max - min + 1;
+            int count = size.x * size.y;
+            TerrainContext withSites = ctx.WithSites(min, max, Allocator.Persistent, out Unity.Jobs.JobHandle sites);
+            var scan = new SpotScan(count, withSites.Sites);
+            var job = new MushroomScanJob { Width = size.x, Min = min, Context = withSites, Mushrooms = scan.Spots, Found = scan.Found };
+            scan.Handle = background ? job.Schedule(count, count, sites) : job.Schedule(count, 64, sites);
+            return scan;
+        }
+    }
+
+    /// <summary>Single voxels being looked for (bushes, mushrooms): Take waits for them.</summary>
+    public struct SpotScan : System.IDisposable
+    {
+        public Unity.Jobs.JobHandle Handle;
+        internal NativeArray<int3> Spots;
+        internal NativeArray<bool> Found;
+        FeatureSiteGrid _sites;
+
+        internal SpotScan(int count, FeatureSiteGrid sites)
+        {
+            Handle = default;
+            Spots = new NativeArray<int3>(count, Allocator.Persistent, NativeArrayOptions.UninitializedMemory);
+            Found = new NativeArray<bool>(count, Allocator.Persistent, NativeArrayOptions.UninitializedMemory);
+            _sites = sites;
+        }
+
+        public System.Collections.Generic.List<int3> Take()
+        {
+            Handle.Complete();
             var list = new System.Collections.Generic.List<int3>();
-            for (int i = 0; i < count; i++)
-                if (found[i]) list.Add(bushes[i]);
-            bushes.Dispose();
-            found.Dispose();
+            for (int i = 0; i < Spots.Length; i++)
+                if (Found[i]) list.Add(Spots[i]);
+            Dispose();
             return list;
+        }
+
+        public void Dispose()
+        {
+            Handle.Complete();
+            if (!Spots.IsCreated) return;
+            Spots.Dispose();
+            Found.Dispose();
+            _sites.Dispose();
+            Spots = default;
         }
     }
 }
@@ -653,7 +813,7 @@ namespace Hearth.Voxels
         {
             var trees = new NativeArray<TreeSite>(1, Allocator.TempJob);
             var found = new NativeArray<bool>(1, Allocator.TempJob);
-            // The feature-site table for the ground the lookup reads (as TreeScanJob does).
+            // The feature-site table for the ground the lookup reads (as TreeScan does).
             int margin = Flora.LookAround + Flora.CrownRadius + Flora.Grid;
             TerrainContext withSites = ctx.WithSites(voxel.xz - margin, voxel.xz + margin, Allocator.TempJob);
             new TreeLookupJob { Context = withSites, Voxel = voxel, Containing = containing, Of = of, Tree = trees, Found = found }.Run();

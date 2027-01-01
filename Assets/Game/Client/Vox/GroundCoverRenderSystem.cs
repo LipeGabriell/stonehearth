@@ -29,7 +29,19 @@ namespace Hearth.Client
             public readonly List<GroundPlant> Floating = new List<GroundPlant>();
         }
 
-        readonly Dictionary<int2, Plants> _regions = new Dictionary<int2, Plants>();
+        sealed class Scan : RegionScans<Plants>.IScan
+        {
+            public PlantScan Plants;
+            public int3 Size;
+            public bool Done => Plants.Handle.IsCompleted;
+            public Plants Take() => Sort(Plants.Take(), Size);
+            public void Drop() => Plants.Dispose();
+        }
+
+        /// <summary>Regions this near what the camera looks at are waited for; the others come in from the background.</summary>
+        const float AtOnce = 32f;
+        RegionScans<Plants> _regions;
+        int3 _size;
         SwaySet _plants;
         ComponentLookup<SubchunkVersion> _versions;
         float2 _seed = new float2(float.NaN, float.NaN);
@@ -40,9 +52,17 @@ namespace Hearth.Client
             RequireForUpdate<VoxelWorldState>();
             _versions = GetComponentLookup<SubchunkVersion>(true);
             _plants = new SwaySet(plants: true);
+            _regions = new RegionScans<Plants>((ctx, region, background) => new Scan
+            {
+                Plants = GroundCoverScanJob.Begin(ctx, region * Region, region * Region + Region - 1, background), Size = _size,
+            });
         }
 
-        protected override void OnDestroy() => _plants.Dispose();
+        protected override void OnDestroy()
+        {
+            _plants.Dispose();
+            _regions.Dispose();
+        }
 
         static string ModelOf(in GroundPlant p)
         {
@@ -67,21 +87,27 @@ namespace Hearth.Client
             Vector3 focus = cam.TryGetComponent(out CameraRig rig) ? rig.Focus : cam.transform.position;
             EntityManager em = EntityManager;
             TerrainContext ctx = VoxelWorldBootstrap.TerrainContextOf(em);
-            if (!ctx.SeedOffset.Equals(_seed)) { _regions.Clear(); _seed = ctx.SeedOffset; } // a new world
+            _seed = ctx.SeedOffset;
             VoxelReader reader = VoxelReader.Create(em);
             NativeHashMap<int3, Entity> loaded = SystemAPI.GetSingleton<VoxelWorldState>().LoadedSubchunks;
-            int3 size = reader.Config.SubchunkSize;
+            _size = reader.Config.SubchunkSize;
             ulong world = DrawStamps.Mix(DrawStamps.Mix(DrawStamps.Mix(17UL, ViewSlice.Level), _seed.x), _seed.y);
             _versions.Update(this);
             _plants.Begin();
 
             int2 r0 = (int2)math.floor(new float2(focus.x - Reach, focus.z - Reach) / Region);
             int2 r1 = (int2)math.floor(new float2(focus.x + Reach, focus.z + Reach) / Region);
-            for (int rz = r0.y; rz <= r1.y; rz++)
-            for (int rx = r0.x; rx <= r1.x; rx++)
+            _regions.Advance(ctx);
+            // A ring more than is drawn is asked for, to be there by the time the camera is.
+            for (int rz = r0.y - 1; rz <= r1.y + 1; rz++)
+            for (int rx = r0.x - 1; rx <= r1.x + 1; rx++)
             {
                 var region = new int2(rx, rz);
-                if (!_regions.TryGetValue(region, out Plants plants)) _regions[region] = plants = Scan(ctx, region, size);
+                bool now = FloraRenderSystem.Near(region, Region, focus, AtOnce);
+                Plants plants = null;
+                if (now) plants = _regions.Now(ctx, region);
+                else if (!_regions.TryGet(ctx, region, out plants)) continue;
+                if (rz < r0.y || rz > r1.y || rx < r0.x || rx > r1.x) continue;
                 // A plant is there while its ground is still grass with nothing on it: looked at again
                 // only when a block near it changes (or the water, under those that float).
                 ulong stamp = DrawStamps.Blocks(world, plants.Subchunks, loaded, ref _versions);
@@ -117,9 +143,9 @@ namespace Hearth.Client
         /// </summary>
         static bool Shows(uint h) => (h >> 4) % 5 >= 2 && (h >> 8) % 5 >= 2;
 
-        static Plants Scan(in TerrainContext ctx, int2 region, int3 size)
+        static Plants Sort(List<GroundPlant> found, int3 size)
         {
-            var plants = new Plants { All = GroundCoverScanJob.Scan(ctx, region * Region, region * Region + Region - 1) };
+            var plants = new Plants { All = found };
             plants.All.RemoveAll(p => !Shows(math.hash(p.Cell)));
             var near = new HashSet<int3>();
             foreach (GroundPlant p in plants.All)

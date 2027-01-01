@@ -68,13 +68,58 @@ namespace Hearth.Voxels.Tests
             Assert.Greater(checkedVoxels, 500);
         }
 
+        /// <summary>Each cell asked by itself, with its neighbours tried anew: the plain answer a scan must give.</summary>
+        [Unity.Burst.BurstCompile]
+        struct OneByOneJob : Unity.Jobs.IJobParallelFor
+        {
+            public int2 First;
+            public int Width;
+            [Unity.Collections.ReadOnly] public TerrainContext Context;
+            [Unity.Collections.WriteOnly] public Unity.Collections.NativeArray<TreeSite> Trees;
+            public void Execute(int i) => Trees[i] = Flora.TryTree(First + new int2(i % Width, i / Width), Context, out TreeSite tree) ? tree : default;
+        }
+
+        [Test]
+        public void AScan_FindsTheSameTrees_AsAskingCellByCell([Values(TerrainStyles.Natural, TerrainStyles.Highlands)] byte style)
+        {
+            const int Side = 512, Cells = 60;
+            using var map = WorldMap.Create(4321, new int2(Side), Unity.Collections.Allocator.TempJob, TerrainGenerator.CurrentVersion, style);
+            TerrainContext ctx = TerrainContext.For(4321, map);
+            var first = new int2(20, 20);
+            TerrainContext withSites = ctx.WithSites(first * Flora.Grid - Flora.LookAround, (first + Cells) * Flora.Grid + Flora.LookAround, Unity.Collections.Allocator.TempJob);
+            var plain = new Unity.Collections.NativeArray<TreeSite>(Cells * Cells, Unity.Collections.Allocator.TempJob);
+            var watch = System.Diagnostics.Stopwatch.StartNew();
+            Unity.Jobs.IJobParallelForExtensions.Schedule(new OneByOneJob { First = first, Width = Cells, Context = withSites, Trees = plain }, plain.Length, 4).Complete();
+            double before = watch.Elapsed.TotalMilliseconds;
+            watch.Restart();
+            System.Collections.Generic.List<TreeSite> scan = TreeScan.Scan(ctx, first, first + Cells - 1);
+            double after = watch.Elapsed.TotalMilliseconds;
+            withSites.Sites.Dispose();
+            int at = 0, wrong = 0;
+            foreach (TreeSite t in plain)
+            {
+                if (!t.Exists) continue;
+                if (at >= scan.Count || !scan[at].Base.Equals(t.Base) || scan[at].Kind != t.Kind || scan[at].Size != t.Size || scan[at].Variant != t.Variant || scan[at].Turn != t.Turn) wrong++;
+                at++;
+            }
+            plain.Dispose();
+            // Uma região de verdade, sozinha num fio, como o jogo pede.
+            watch.Restart();
+            TreeScan one = TreeScan.Begin(ctx, first, first + 7, background: true);
+            one.Take();
+            Debug.Log($"[Medida] árvores de {Cells} x {Cells} células, relevo {style}: uma a uma {before:0.0} ms, de uma vez {after:0.0} ms; uma região num fio só {watch.Elapsed.TotalMilliseconds:0.0} ms; {scan.Count} árvores");
+            Assert.AreEqual(at, scan.Count);
+            Assert.AreEqual(0, wrong);
+            Assert.Greater(scan.Count, 50);
+        }
+
         /// <summary>In a stretch of generated world, no two trees' trunks, roots or branches share
         /// a block (their leaves may), and no wood goes into the ground.</summary>
         [Test]
         public void World_TreesNeverCrossTrunksOrBranches_NorGrowIntoTheGround()
         {
             using var terrain = new TestTerrain(12345, 512);
-            var trees = TreeScanJob.Scan(terrain.Context, new int2(10, 10), new int2(90, 90));
+            var trees = TreeScan.Scan(terrain.Context, new int2(10, 10), new int2(90, 90));
             int big = 0, crossed = 0, buried = 0;
             var counts = new int[4];
             for (int a = 0; a < trees.Count; a++)

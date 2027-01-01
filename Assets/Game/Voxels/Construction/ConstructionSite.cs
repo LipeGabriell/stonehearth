@@ -827,7 +827,7 @@ namespace Hearth.Voxels.Construction
             int2 c1 = (int2)math.floor((float2)(hi.xz + Flora.CrownRadius) / Flora.Grid);
             DynamicBuffer<Hearth.Village.HarvestOrder> orders = em.GetBuffer<Hearth.Village.HarvestOrder>(Colony.Ensure(em));
             int marked = 0;
-            foreach (TreeSite t in TreeScanJob.Scan(ctx, c0, c1))
+            foreach (TreeSite t in TreeScan.Scan(ctx, c0, c1))
             {
                 if (!reader.IsLoaded(t.Base) || reader.Block(t.Base) != BlockIds.Log || !Flora.Touches(t, lo, hi)) continue;
                 bool known = false;

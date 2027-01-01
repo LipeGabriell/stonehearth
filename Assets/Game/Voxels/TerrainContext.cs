@@ -26,5 +26,13 @@ namespace Hearth.Voxels
             copy.Sites = FeatureSiteGrid.Create(minVoxel, maxVoxel, this, allocator);
             return copy;
         }
+
+        /// <summary>The same, the table still being filled: a job that reads it must come after filled.</summary>
+        public TerrainContext WithSites(int2 minVoxel, int2 maxVoxel, Allocator allocator, out Unity.Jobs.JobHandle filled)
+        {
+            TerrainContext copy = this;
+            copy.Sites = FeatureSiteGrid.Begin(minVoxel, maxVoxel, this, allocator, out filled);
+            return copy;
+        }
     }
 }

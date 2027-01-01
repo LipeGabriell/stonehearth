@@ -250,7 +250,7 @@ namespace Hearth.Voxels.Tests
             // The fruit tree nearest the middle of the map, and the village a few steps from it.
             var middle = new int2(256, 224);
             TreeSite tree = default;
-            foreach (TreeSite t in TreeScanJob.Scan(ctx, (middle - 120) / Flora.Grid, (middle + 120) / Flora.Grid))
+            foreach (TreeSite t in TreeScan.Scan(ctx, (middle - 120) / Flora.Grid, (middle + 120) / Flora.Grid))
                 if (t.BearsFruit && (!tree.Exists || math.lengthsq(t.Base.xz - middle) < math.lengthsq(tree.Base.xz - middle)))
                     tree = t;
             Assert.IsTrue(tree.Exists, "fruit trees grow in the world");

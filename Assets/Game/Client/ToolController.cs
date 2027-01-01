@@ -1628,7 +1628,7 @@ namespace Hearth.Client
                         // The selection covers the entire vertical column in X/Z.
                         int3 low = new int3(min.x, int.MinValue, min.z);
                         int3 high = new int3(max.x, int.MaxValue, max.z);
-                        foreach (TreeSite tree in TreeScanJob.Scan(ctx, c0, c1))
+                        foreach (TreeSite tree in TreeScan.Scan(ctx, c0, c1))
                         {
                             if (!Flora.Touches(tree, low, high) || !reader.IsLoaded(tree.Base) || reader.Block(tree.Base) != BlockIds.Log) continue;
                             if (!alreadyMarked.Add(tree.Base)) continue;
