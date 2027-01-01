@@ -153,7 +153,7 @@ namespace Hearth.Village
             }
 
             // E uma volta devagar por todas, para o terreno que entra ou sai da memória.
-            int slice = math.min(s_columns.Count, 24);
+            int slice = math.min(s_columns.Count, 4);
             for (int i = 0; i < slice; i++)
             {
                 s_scan = (s_scan + 1) % math.max(1, s_columns.Count);

@@ -5166,6 +5166,8 @@ namespace Hearth.Village
         /// shown, when nobody has the profession, its station is missing, or inputs are short; a
         /// missing input that can be made gets an automatic order of its own.
         /// </summary>
+        readonly Dictionary<Profession, List<(Entity Who, Villager Data)>> _byTrade = new Dictionary<Profession, List<(Entity, Villager)>>();
+
         void ScheduleOrders()
         {
             EntityManager em = EntityManager;
@@ -5182,7 +5184,16 @@ namespace Hearth.Village
                     if (MechanicsSystem.IsBuilt(em, station)) _availableStations.Add((part.Kind, part.OwnerId));
                 }
             List<Entity> orders = ProductionApi.InOrder(em);
-            using NativeArray<Entity> villagers = _villagers.ToEntityArray(Allocator.Temp);
+            // Quem trabalha em quê, separado uma vez: cada pedido só olha os do ofício dele.
+            foreach (List<(Entity, Villager)> few in _byTrade.Values) few.Clear();
+            using (NativeArray<Entity> villagers = _villagers.ToEntityArray(Allocator.Temp))
+                foreach (Entity v in villagers)
+                {
+                    Villager who = em.GetComponentData<Villager>(v);
+                    if (who.IsTrader || who.Retired) continue;
+                    if (!_byTrade.TryGetValue(who.Profession, out var list)) _byTrade[who.Profession] = list = new List<(Entity, Villager)>();
+                    list.Add((v, who));
+                }
             foreach (Entity e in orders)
             {
                 ProductionOrder o = em.GetComponentData<ProductionOrder>(e);
@@ -5228,11 +5239,10 @@ namespace Hearth.Village
                 Entity worker = Entity.Null;
                 int shortest = int.MaxValue;
                 bool anyQualified = false;
-                foreach (Entity v in villagers)
+                if (_byTrade.TryGetValue(r.Profession, out var able))
+                foreach ((Entity v, Villager villager) in able)
                 {
-                    Villager villager = em.GetComponentData<Villager>(v);
                     if (o.ArtisanId != 0 && villager.Id != o.ArtisanId) continue; // reservado: só ele
-                    if (villager.IsTrader || villager.Retired || villager.Profession != r.Profession) continue;
                     if (!_places.Single && HomeOf(v) != place) continue;
                     if (Professions.Level(villager.Experience) < r.MinLevel) continue; // not skilled enough yet
                     anyQualified = true;

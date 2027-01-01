@@ -118,6 +118,7 @@ namespace Hearth.Voxels
                 if (_owned.WaterChanged.Remove(coord))
                     WaterKeep.Record(em, coord, entity, _owned, config, TerrainContext.For(config.Seed, SystemAPI.GetSingleton<WorldMapData>().Map));
                 loaded.Remove(coord);
+                _owned.GroundChanged.Add(coord.xz);
                 em.DestroyEntity(entity);
                 SubchunkDirty.MarkFaceNeighbours(em, loaded, coord);
                 SubchunkDirty.MarkWaterFaceNeighbours(em, loaded, coord);
@@ -197,7 +198,10 @@ namespace Hearth.Voxels
             // Kept water is in them now: from here their water is the loaded one (recorded again
             // when they unload or the game is saved).
             for (int i = 0; i < coords.Length; i++)
+            {
+                _owned.GroundChanged.Add(coords[i].xz);
                 if (WaterKeep.Forget(_owned, coords[i])) _owned.WaterChanged.Add(coords[i]);
+            }
 
             ctx.Sites.Dispose();
             entities.Dispose();
