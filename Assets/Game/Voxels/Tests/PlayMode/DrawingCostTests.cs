@@ -120,6 +120,7 @@ namespace Hearth.Voxels.Tests
             var rig = cam.GetComponent<CameraRig>();
             rig.JumpTo(new Vector3(banner.x, banner.y, banner.z));
             rig.SetView(150f, 42f, 60f);
+            Wind.Time = 100f;
             for (int i = 0; i < 240; i++) yield return null;
             Save("desenho-vila.png");
             DevControls.SetHour(23f);
