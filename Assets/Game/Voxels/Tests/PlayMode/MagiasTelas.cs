@@ -28,8 +28,13 @@ namespace Hearth.Voxels.Tests
             // A janela se refaz e repõe a rolagem nos primeiros quadros: rola depois disso, e confere que ficou.
             yield return Frames(20);
             UnityEngine.UIElements.ScrollView List() => _root.Q("ficha-magias-lista").Q<UnityEngine.UIElements.ScrollView>();
-            List().scrollOffset = new UnityEngine.Vector2(0f, 9999f);
-            yield return Frames(6);
+            // A ficha se refaz também sozinha (a recarga anda): se isso cai bem entre o rolar e o repor, rola-se outra vez, como quem joga.
+            for (int k = 0; k < 3; k++)
+            {
+                List().scrollOffset = new UnityEngine.Vector2(0f, 9999f);
+                yield return Frames(6);
+                if (List().scrollOffset.y >= List().verticalScroller.highValue - 1f) break;
+            }
             UnityEngine.UIElements.ScrollView view = List();
             Assert.LessOrEqual(_root.Q(last).worldBound.yMax, view.contentViewport.worldBound.yMax + 2f, $"{last} aparece no fim da lista (conteúdo {view.contentContainer.layout.height:0}, tabela {view.contentContainer[0].layout.height:0}, janela {view.contentViewport.layout.height:0}, rolou {view.scrollOffset.y:0} de {view.verticalScroller.highValue:0})");
             Assert.LessOrEqual(_root.Q("magias-energia").worldBound.yMax, view.worldBound.yMin + 1f, "a energia fica fora da rolagem");
