@@ -96,8 +96,9 @@ namespace Hearth.Village
         /// o que alguém dali acabou de não alcançar não é procurado de novo até o chão mudar. Antes, cada pessoa livre
         /// procurava outra vez o mesmo bloco, e era isso que mais travava o quadro.
         /// </summary>
-        bool WayToWork(Entity v, List<int3> spots)
+        bool WayToWork(Entity v, List<int3> spots, out bool searched)
         {
+            searched = false;
             int3 feet = EntityManager.GetComponentData<VillagerBody>(v).Feet;
             ForgetWaysWhenSomethingIsFinished();
             if (NavIslands.Ask(EntityManager, feet, spots) == Reach.No) return false;
@@ -105,6 +106,7 @@ namespace Hearth.Village
             if (_noWay.TryGetValue(key, out NoWay no) && _now < no.Until
                 && (_now < no.Failed + RetryAfterAChange || EditsNear(spots, feet) == no.Edits))
                 return false;
+            searched = true;
             if (Nav.FindPath(ref _w, feet, spots, _path)) { _noWay.Remove(key); return true; }
             RememberNoWay(spots, feet, key, MostNoAccessWait);
             return false;

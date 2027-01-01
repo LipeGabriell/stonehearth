@@ -3711,9 +3711,10 @@ namespace Hearth.Village
                         if (!anyStuck) { anyStuck = true; firstStuck = t.Voxel; }
                         continue;
                     }
-                    if (tried++ >= 3) break;
-                    if (!WayToWork(v, spots))
+                    if (tried >= 3) break;
+                    if (!WayToWork(v, spots, out bool searched))
                     {
+                        if (searched) tried++; // o que já se sabia não gasta a vez dos outros blocos
                         if (!anyStuck) { anyStuck = true; firstStuck = t.Voxel; }
                         continue;
                     }
@@ -3737,6 +3738,12 @@ namespace Hearth.Village
                 if (canScaffold)
                 {
                     if (BeginScaffold(v, site, scaffold, firstStuck)) return true;
+                    continue;
+                }
+                if (anyStuck && !noMaterial && !ScaffoldWorthATry(v, site, firstStuck))
+                {
+                    // Nada novo foi procurado agora: o motivo aparece, mas a obra não se fecha outra vez por isso.
+                    _construction.ReportBlocked(site, BlockReason.Unreachable, firstStuck);
                     continue;
                 }
                 if (anyStuck) RememberNoScaffold(v, site, firstStuck);
