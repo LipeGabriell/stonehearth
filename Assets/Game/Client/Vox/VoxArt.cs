@@ -267,6 +267,8 @@ namespace Hearth.Client
             Hearth.Voxels.DrawCounts.Parts++;
         }
 
+        static readonly Unity.Profiling.ProfilerMarker s_marker = new Unity.Profiling.ProfilerMarker("Hearth.VoxArt.Render");
+
         static void ClearBatches()
         {
             foreach (Batch b in s_batches.Values) { b.Matrices.Clear(); b.Slots.Clear(); }
@@ -277,6 +279,7 @@ namespace Hearth.Client
         public static void Flush()
         {
             if (s_material == null) return;
+            using var _ = s_marker.Auto();
             if (s_atlasDirty && s_atlas != null) { s_atlas.Apply(false, false); s_atlasDirty = false; }
             if (FireLights.WantsBoxes)
             {
