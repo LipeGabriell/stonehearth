@@ -57,6 +57,9 @@ capturar ceu-noite.png ui=nao
 mago quem=1
 camera olhar=vila de=norte dist=18 distancia=22 giro=20 inclinacao=38
 aldeoes n=3 em=vila de=norte dist=16
+# O muro pede um Mago experiente.
+mago quem=perto
+xp quem=perto n=1500
 mago quem=perto poder=muro em=vila de=norte dist=20
 esperar 2s
 capturar mago-muro.png ui=nao
