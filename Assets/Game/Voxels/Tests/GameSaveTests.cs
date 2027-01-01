@@ -214,6 +214,18 @@ namespace Hearth.Voxels.Tests
             Assert.GreaterOrEqual(stone, 2, "and the second");
         }
 
+        /// <summary>Um passo em pausa: o estoque é recontado e ninguém trabalha. Andando, a conta é feita antes de os
+        /// aldeões agirem, e quem pega uma carga naquele mesmo quadro a deixa atrasada.</summary>
+        static void CountStill(Game game)
+        {
+            Entity colony = Colony.Ensure(game.Em);
+            ColonyClock running = game.Em.GetComponentData<ColonyClock>(colony), still = running;
+            still.TimeScale = 0f;
+            game.Em.SetComponentData(colony, still);
+            game.Tick();
+            game.Em.SetComponentData(colony, running);
+        }
+
         [Test]
         public void AGame_SavesAndLoads_WithItsVillageIntact()
         {
@@ -278,6 +290,7 @@ namespace Hearth.Voxels.Tests
                 MechanicsApi.TryPlace(em, PartKind.Bed, banner + new int3(-16, 12, -16), 0, out Entity ownedBed, built: true, check: false);
                 em.AddComponentData(ownedBed, new BedOwner { OwnerId = whoId });
 
+                CountStill(game);
                 stockBefore = Colony.Stock(em);
                 coins = em.GetComponentData<Treasury>(Colony.Ensure(em)).Coins;
                 time = em.GetComponentData<WorldTime>(Colony.Ensure(em)).Seconds;
@@ -333,7 +346,7 @@ namespace Hearth.Voxels.Tests
                     Assert.IsTrue(found);
                 }
                 Assert.AreEqual(1, Count(em, typeof(HaulFirst)));
-                game.Tick();
+                CountStill(game);
 
                 Assert.AreEqual(4, Count(em, typeof(Hearth.Village.Villager)), "the four villagers are back");
                 Assert.AreEqual(stockBefore.Total, Colony.Stock(em).Total, "the stockpile holds what it held");
