@@ -44,7 +44,7 @@ namespace Hearth.Client
 
         int2 TamanhoDoMundo()
         {
-            using var q = Em.CreateEntityQuery(ComponentType.ReadOnly<VoxelWorldConfig>());
+            using var q = Lookup.Of<VoxelWorldConfig>(Em);
             if (q.IsEmpty) return 0;
             VoxelWorldConfig config = q.GetSingleton<VoxelWorldConfig>();
             return config.WorldSizeInColumns * config.SubchunkSize.xz;
@@ -434,7 +434,7 @@ namespace Hearth.Client
                 }
             if ((camadas & MapLayers.Territory) != 0)
             {
-                using var q = em.CreateEntityQuery(ComponentType.ReadOnly<Settlement>());
+                using var q = Lookup.Of<Settlement>(em);
                 using var todos = q.ToComponentDataArray<Settlement>(Allocator.Temp);
                 Entity colony = Colony.Ensure(em);
                 foreach (Settlement s in todos)
@@ -449,7 +449,7 @@ namespace Hearth.Client
             {
                 float lado = 2f * CartRules.KnownReach / _mapaBlocos;
                 foreach (MapPin m in _marcas) if (m.Kind == PinKind.Known) Quadrado(p, MapaPonto(m.At.xz), lado, new Color(Cozy.Alarme.r, Cozy.Alarme.g, Cozy.Alarme.b, 0.45f));
-                using var q = em.CreateEntityQuery(ComponentType.ReadOnly<Track>());
+                using var q = Lookup.Of<Track>(em);
                 if (!q.IsEmpty)
                     foreach (Track t in em.GetBuffer<Track>(q.GetSingletonEntity(), true))
                         if (t.Seen) Quadrado(p, MapaPonto(((float3)t.Cell).xz + 0.5f), 3f, Cozy.Telha);

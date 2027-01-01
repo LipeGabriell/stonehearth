@@ -62,7 +62,7 @@ namespace Hearth.Village
         /// <summary>The pen whose ground holds this cell, if any.</summary>
         public static Entity PenAt(EntityManager em, int3 cell)
         {
-            using var q = em.CreateEntityQuery(typeof(Pen));
+            using var q = Lookup.Of<Pen>(em);
             using var pens = q.ToEntityArray(Unity.Collections.Allocator.Temp);
             foreach (Entity p in pens)
             {

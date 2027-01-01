@@ -78,7 +78,7 @@ namespace Hearth.Client
                 body.Add(Cozy.Txt($"Próximo voo em {(d.NextFlight - now) / WorldTime.DayLength:0.0} dias", 12f));
             body.Add(Cozy.Txt($"Território: {d.Territory:0} blocos em volta do vulcão · tesouro: {Dragon.Treasure(em).Pieces} peças", 12f));
             // A oferenda: um animal do cercado amarrado no poste (o tratador leva).
-            using var q = em.CreateEntityQuery(typeof(MechanicalPart));
+            using var q = Lookup.Of<MechanicalPart>(em);
             using var parts = q.ToEntityArray(Allocator.Temp);
             foreach (Entity post in parts)
             {
@@ -97,7 +97,7 @@ namespace Hearth.Client
 
         static Entity NearestIdle(EntityManager em, int3 at)
         {
-            using var q = em.CreateEntityQuery(typeof(Villager), typeof(VillagerBody));
+            using var q = Lookup.Of<Villager, VillagerBody>(em);
             using var all = q.ToEntityArray(Allocator.Temp);
             Entity best = Entity.Null;
             float bestD = float.MaxValue;

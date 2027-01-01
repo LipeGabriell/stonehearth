@@ -73,7 +73,7 @@ namespace Hearth.Village
         public static void Keepers(EntityManager em, double now, List<(float3 At, float Reach)> keepers)
         {
             keepers.Clear();
-            using var q = em.CreateEntityQuery(typeof(MechanicalPart));
+            using var q = Lookup.Of<MechanicalPart>(em);
             using var parts = q.ToEntityArray(Allocator.Temp);
             foreach (Entity e in parts)
             {
@@ -108,7 +108,7 @@ namespace Hearth.Village
         /// <summary>O bioma Frio onde fica uma pilha (lá o gelo não derrete).</summary>
         public static bool ColdPlace(EntityManager em, int3 cell)
         {
-            using var q = em.CreateEntityQuery(typeof(VoxelWorldConfig), typeof(WorldMapData));
+            using var q = Lookup.Of<VoxelWorldConfig, WorldMapData>(em);
             return !q.IsEmpty && TerrainGenerator.Column(cell.x, cell.z, VoxelWorldBootstrap.TerrainContextOf(em)).Biome == Biome.Cold;
         }
     }
@@ -123,7 +123,7 @@ namespace Hearth.Village
         public static ColdStoreSave Capture(EntityManager em)
         {
             var save = new ColdStoreSave();
-            using var q = em.CreateEntityQuery(typeof(MechanicalPart), typeof(IceBox));
+            using var q = Lookup.Of<MechanicalPart, IceBox>(em);
             using var all = q.ToEntityArray(Allocator.Temp);
             foreach (Entity e in all)
             {
@@ -137,7 +137,7 @@ namespace Hearth.Village
         public static void Restore(EntityManager em, ColdStoreSave save)
         {
             if (save == null) return;
-            using var q = em.CreateEntityQuery(typeof(MechanicalPart));
+            using var q = Lookup.Of<MechanicalPart>(em);
             using var all = q.ToEntityArray(Allocator.Temp);
             foreach (BoxDto b in save.boxes)
                 foreach (Entity e in all)

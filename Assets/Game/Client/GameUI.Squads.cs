@@ -24,7 +24,7 @@ namespace Hearth.Client
             EntityManager em = Em;
             var free = new List<(Entity v, Villager who)>();
             var members = new Dictionary<int, List<(Entity v, Villager who)>>();
-            using (var q = em.CreateEntityQuery(ComponentType.ReadOnly<Villager>()))
+            using (var q = Lookup.Of<Villager>(em))
             using (var all = q.ToEntityArray(Allocator.Temp))
                 foreach (Entity v in all)
                 {

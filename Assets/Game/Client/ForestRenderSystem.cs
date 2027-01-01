@@ -36,7 +36,7 @@ namespace Hearth.Client
         {
             WorldTime clock = SystemAPI.GetSingleton<WorldTime>();
             float time = (float)clock.Seconds;
-            using (var q = EntityManager.CreateEntityQuery(typeof(ForestCreature)))
+            using (var q = Lookup.Of<ForestCreature>(EntityManager))
             using (var bodies = q.ToComponentDataArray<ForestCreature>(Allocator.Temp))
                 foreach (ForestCreature c in bodies)
                 {

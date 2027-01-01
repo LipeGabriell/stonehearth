@@ -44,7 +44,7 @@ namespace Hearth.Village
                 for (int x = lo.x; x < hi.x; x++)
                     if (inside(x - zoneMin.x + (z - zoneMin.z) * zoneSize.x)) free[x - min.x + (z - min.z) * size.x] = false;
             }
-            using (var q = em.CreateEntityQuery(typeof(Stockpile), typeof(StockpileSlot)))
+            using (var q = Lookup.Of<Stockpile, StockpileSlot>(em))
             using (var all = q.ToEntityArray(Allocator.Temp))
                 foreach (Entity e in all)
                 {
@@ -53,7 +53,7 @@ namespace Hearth.Village
                     DynamicBuffer<StockpileSlot> slots = em.GetBuffer<StockpileSlot>(e, true);
                     Take(p.Min, p.Size, i => !slots[i].Outside);
                 }
-            using (var q = em.CreateEntityQuery(typeof(Field), typeof(FieldCell)))
+            using (var q = Lookup.Of<Field, FieldCell>(em))
             using (var all = q.ToEntityArray(Allocator.Temp))
                 foreach (Entity e in all)
                 {
@@ -61,7 +61,7 @@ namespace Hearth.Village
                     DynamicBuffer<FieldCell> cells = em.GetBuffer<FieldCell>(e, true);
                     Take(f.Min + new int3(0, 1, 0), f.Size, i => cells[i].Stage != CropStage.Outside);
                 }
-            using (var q = em.CreateEntityQuery(typeof(Pen)))
+            using (var q = Lookup.Of<Pen>(em))
             using (var all = q.ToComponentDataArray<Pen>(Allocator.Temp))
                 foreach (Pen p in all) Take(p.Min, p.Size, _ => true);
             return free;
@@ -148,7 +148,7 @@ namespace Hearth.Village
         /// <summary>The open stockpile on this cell (feet level), or Null.</summary>
         public static Entity StockpileAt(EntityManager em, int3 cell)
         {
-            using var q = em.CreateEntityQuery(typeof(Stockpile), typeof(StockpileSlot));
+            using var q = Lookup.Of<Stockpile, StockpileSlot>(em);
             using var all = q.ToEntityArray(Allocator.Temp);
             foreach (Entity e in all)
             {
@@ -161,7 +161,7 @@ namespace Hearth.Village
         /// <summary>The field on this cell (feet level), or Null.</summary>
         public static Entity FieldAt(EntityManager em, int3 cell)
         {
-            using var q = em.CreateEntityQuery(typeof(Field), typeof(FieldCell));
+            using var q = Lookup.Of<Field, FieldCell>(em);
             using var all = q.ToEntityArray(Allocator.Temp);
             foreach (Entity e in all)
             {
@@ -280,7 +280,7 @@ namespace Hearth.Village
             var map = new SettlementMap();
             map.Refresh(em);
             Entity owner = map.Of(p.Min);
-            using var left = em.CreateEntityQuery(typeof(Stockpile));
+            using var left = Lookup.Of<Stockpile>(em);
             using (var rest = left.ToComponentDataArray<Stockpile>(Allocator.Temp))
                 foreach (Stockpile other in rest)
                     if (map.Of(other.Min) == owner) return;

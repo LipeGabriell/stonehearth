@@ -276,7 +276,7 @@ namespace Hearth.Client
             int3 cell = (int3)math.floor((float3)position + new float3(0f, 0.01f, 0f));
             if (s_lies.TryGetValue(who, out Lie known) && known.Cell.Equals(cell) && Mathf.Abs(known.Heading - heading) < 0.02f
                 && UnityEngine.Time.unscaledTime - known.At < 0.5f && UnityEngine.Time.unscaledTime >= known.At) return known.Root;
-            using (var c = world.EntityManager.CreateEntityQuery(typeof(VoxelWorldConfig)))
+            using (var c = Lookup.Of<VoxelWorldConfig>(world.EntityManager))
                 if (c.IsEmpty) return flat;
             VoxelReader reader = VoxelReader.Create(world.EntityManager);
             if (!reader.IsLoaded(cell)) return flat;

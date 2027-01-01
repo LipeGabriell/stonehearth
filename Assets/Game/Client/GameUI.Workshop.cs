@@ -257,7 +257,7 @@ namespace Hearth.Client
             MechanicalPart part = em.GetComponentData<MechanicalPart>(station);
             if (!MechanicsSystem.IsBuilt(em, station)) return;
             var who = new List<(int Id, string Name)> { (0, "Livre") };
-            using (var q = em.CreateEntityQuery(typeof(Villager)))
+            using (var q = Lookup.Of<Villager>(em))
             using (var residents = q.ToComponentDataArray<Villager>(Allocator.Temp))
                 foreach (Villager person in residents)
                     if (!person.IsTrader && !person.Retired && System.Array.Exists(Recipes.All, r => r.Station == part.Kind && r.Profession == person.Profession))

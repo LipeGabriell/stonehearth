@@ -74,7 +74,7 @@ namespace Hearth.Village
         static List<Entity> All(EntityManager em)
         {
             var list = new List<Entity>();
-            using var q = em.CreateEntityQuery(typeof(Animal), typeof(AnimalDelivery));
+            using var q = Lookup.Of<Animal, AnimalDelivery>(em);
             using var all = q.ToEntityArray(Allocator.Temp);
             foreach (Entity e in all) list.Add(e);
             return list;
@@ -252,7 +252,7 @@ namespace Hearth.Village
                 AnimalDelivery d = em.GetComponentData<AnimalDelivery>(e);
                 if (d.Stage == DeliveryStage.Led && d.With != mine && em.GetComponentData<Animal>(e).Kind == a.Kind) led++;
             }
-            using var q = em.CreateEntityQuery(typeof(Pen));
+            using var q = Lookup.Of<Pen>(em);
             using var pens = q.ToEntityArray(Allocator.Temp);
             foreach (Entity pen in pens)
             {
@@ -352,7 +352,7 @@ namespace Hearth.Village
                 ColonyLog.Post(em, $"Os orcs levaram {s.NounOf(a).A} da carroça.", MessageKind.Danger, cell);
                 return true;
             }
-            using var q = em.CreateEntityQuery(typeof(NeighbourCaravan), typeof(TravelGroup), typeof(TravelStep));
+            using var q = Lookup.Of<NeighbourCaravan, TravelGroup, TravelStep>(em);
             using var groups = q.ToEntityArray(Allocator.Temp);
             foreach (Entity g in groups)
             {
@@ -412,7 +412,7 @@ namespace Hearth.Village
             var dto = new Save();
             Entity colony = Colony.Ensure(em);
             if (em.HasComponent<AnimalTradeLog>(colony)) dto.bought = em.GetComponentData<AnimalTradeLog>(colony).Bought;
-            using (var q = em.CreateEntityQuery(typeof(Town)))
+            using (var q = Lookup.Of<Town>(em))
             using (var towns = q.ToEntityArray(Allocator.Temp))
                 foreach (Entity t in towns)
                 {
@@ -469,7 +469,7 @@ namespace Hearth.Village
         /// <summary>De volta, depois das vilas, dos postos, das carroças, dos grupos em viagem e dos orcs.</summary>
         public static void Restore(EntityManager em, Save dto, List<Entity> raiders)
         {
-            using (var q = em.CreateEntityQuery(typeof(AnimalDelivery))) em.DestroyEntity(q);
+            using (var q = Lookup.Of<AnimalDelivery>(em)) em.DestroyEntity(q);
             if (dto == null) return;
             Entity colony = Colony.Ensure(em);
             if (em.HasComponent<AnimalTradeLog>(colony)) em.SetComponentData(colony, new AnimalTradeLog { Bought = dto.bought });
@@ -528,10 +528,10 @@ namespace Hearth.Village
             double now = SystemAPI.GetSingleton<WorldTime>().Seconds;
             if (now < _next && now >= _next - 2.0) return;
             _next = now + 1.0;
-            using (var q = em.CreateEntityQuery(typeof(CartFetch)))
+            using (var q = Lookup.Of<CartFetch>(em))
             using (var carts = q.ToEntityArray(Allocator.Temp))
                 foreach (Entity cart in carts) AnimalRoad.Feed(em, cart, (int)math.floor(now / WorldTime.DayLength));
-            using (var q = em.CreateEntityQuery(typeof(Town), typeof(AnimalOrder)))
+            using (var q = Lookup.Of<Town, AnimalOrder>(em))
             using (var towns = q.ToEntityArray(Allocator.Temp))
                 foreach (Entity t in towns)
                 {
@@ -549,7 +549,7 @@ namespace Hearth.Village
         {
             EntityManager em = EntityManager;
             if (CoolingDown(v, TaskKind.LeadAnimal)) return false;
-            using var q = em.CreateEntityQuery(typeof(Animal), typeof(AnimalDelivery));
+            using var q = Lookup.Of<Animal, AnimalDelivery>(em);
             if (q.IsEmpty) return false;
             using var all = q.ToEntityArray(Allocator.Temp);
             foreach (Entity e in all)

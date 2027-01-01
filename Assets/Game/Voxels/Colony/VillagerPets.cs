@@ -21,7 +21,7 @@ namespace Hearth.Village
             EntityManager em = EntityManager;
             int me = em.GetComponentData<Villager>(v).Id;
             Carrying held = Carried(v);
-            using var q = em.CreateEntityQuery(typeof(WildAnimal));
+            using var q = Lookup.Of<WildAnimal>(em);
             using var all = q.ToEntityArray(Allocator.Temp);
             foreach (Entity e in all)
             {
@@ -124,7 +124,7 @@ namespace Hearth.Village
             EntityManager em = EntityManager;
             int me = em.GetComponentData<Villager>(v).Id;
             int partner = em.HasComponent<Family>(v) ? em.GetComponentData<Family>(v).PartnerId : 0;
-            using var q = em.CreateEntityQuery(typeof(WildAnimal));
+            using var q = Lookup.Of<WildAnimal>(em);
             using var all = q.ToEntityArray(Allocator.Temp);
             foreach (Entity e in all)
             {
@@ -159,7 +159,7 @@ namespace Hearth.Village
             int me = em.GetComponentData<Villager>(v).Id;
             VillagerLife life = em.HasComponent<VillagerLife>(v) ? em.GetComponentData<VillagerLife>(v) : default;
             float3 at = em.GetComponentData<VillagerBody>(v).Position;
-            using var q = em.CreateEntityQuery(typeof(WildAnimal));
+            using var q = Lookup.Of<WildAnimal>(em);
             using var all = q.ToEntityArray(Allocator.Temp);
             foreach (Entity e in all)
             {

@@ -189,7 +189,7 @@ namespace Hearth.Village
         public static List<Entity> All(EntityManager em)
         {
             var list = new List<Entity>();
-            using var q = em.CreateEntityQuery(ComponentType.ReadOnly<Cart>());
+            using var q = Lookup.Of<Cart>(em);
             using var all = q.ToEntityArray(Allocator.Temp);
             foreach (Entity e in all) list.Add(e);
             list.Sort((a, b) => em.GetComponentData<Cart>(a).Id.CompareTo(em.GetComponentData<Cart>(b).Id));
@@ -382,7 +382,7 @@ namespace Hearth.Village
             Entity best = Entity.Null;
             float d = float.MaxValue;
             bool busyOnly = false;
-            using (var q = em.CreateEntityQuery(ComponentType.ReadOnly<Villager>(), ComponentType.ReadOnly<VillagerBody>()))
+            using (var q = Lookup.Of<Villager, VillagerBody>(em))
             using (var all = q.ToEntityArray(Allocator.Temp))
                 foreach (Entity v in all)
                 {
@@ -503,7 +503,7 @@ namespace Hearth.Village
             if (c.Ox == Entity.Null || !em.Exists(c.Ox))
             {
                 c.Ox = Entity.Null;
-                using var q = em.CreateEntityQuery(typeof(Animal));
+                using var q = Lookup.Of<Animal>(em);
                 using var all = q.ToEntityArray(Allocator.Temp);
                 foreach (Entity a in all)
                 {
@@ -583,7 +583,7 @@ namespace Hearth.Village
         {
             Entity best = Entity.Null;
             float d = float.MaxValue;
-            using var q = em.CreateEntityQuery(typeof(Animal));
+            using var q = Lookup.Of<Animal>(em);
             using var all = q.ToEntityArray(Allocator.Temp);
             foreach (Entity a in all)
             {
@@ -658,7 +658,7 @@ namespace Hearth.Village
         /// <summary>As carroças de volta (antes dos grupos, dos postos e das obras, que as acham pelo número).</summary>
         public static void Restore(EntityManager em, List<CartSave> saved)
         {
-            using (var q = em.CreateEntityQuery(typeof(Cart))) em.DestroyEntity(q);
+            using (var q = Lookup.Of<Cart>(em)) em.DestroyEntity(q);
             if (saved == null) return;
             foreach (CartSave dto in saved)
             {

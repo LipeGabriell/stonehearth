@@ -30,7 +30,7 @@ namespace Hearth.Client
             _windowTabs.Add(NamedTab("Mapa", false, "vizinhos-mapa", () => SelectTab("Mapa"), last: true));
 
             var known = new List<Entity>();
-            using (var q = em.CreateEntityQuery(typeof(Town)))
+            using (var q = Lookup.Of<Town>(em))
             using (var towns = q.ToEntityArray(Allocator.Temp))
                 foreach (Entity e in towns) if (em.GetComponentData<Town>(e).Known) known.Add(e);
             if (known.Count == 0)

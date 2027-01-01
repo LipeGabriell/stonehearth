@@ -69,7 +69,7 @@ namespace Hearth.Village
             if (Wants(camp, now)) { camp.Awake = true; camp.AwakeAt = now; }
             em.SetComponentData(home, camp);
             // A gente dele volta a ser número (o cativo na jaula e as estruturas ficam).
-            using var q = em.CreateEntityQuery(ComponentType.ReadOnly<Raider>(), ComponentType.ReadOnly<AtCamp>());
+            using var q = Lookup.Of<Raider, AtCamp>(em);
             using var all = q.ToEntityArray(Allocator.Temp);
             foreach (Entity e in all) if (em.GetComponentData<Raider>(e).CampId == camp.CampId) em.DestroyEntity(e);
             return false;

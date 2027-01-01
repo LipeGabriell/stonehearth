@@ -34,7 +34,7 @@ namespace Hearth.Client
         protected override void OnUpdate()
         {
             float time = (float)SystemAPI.GetSingleton<WorldTime>().Seconds;
-            using (var q = EntityManager.CreateEntityQuery(typeof(DeepCreature)))
+            using (var q = Lookup.Of<DeepCreature>(EntityManager))
             using (var bodies = q.ToComponentDataArray<DeepCreature>(Allocator.Temp))
                 foreach (DeepCreature c in bodies)
                 {

@@ -102,7 +102,7 @@ namespace Hearth.Village
 
         internal static void TakeFood(EntityManager em, int amount)
         {
-            using var q = em.CreateEntityQuery(typeof(Stockpile), typeof(StockpileSlot));
+            using var q = Lookup.Of<Stockpile, StockpileSlot>(em);
             using var piles = q.ToEntityArray(Allocator.Temp);
             foreach (Entity p in piles)
             {

@@ -82,7 +82,7 @@ namespace Hearth.Village
             _outposts.Clear();
             _columns.Clear();
             _radii.Clear();
-            using var q = em.CreateEntityQuery(ComponentType.ReadOnly<Settlement>());
+            using var q = Lookup.Of<Settlement>(em);
             if (q.CalculateEntityCount() <= 1) return; // the village alone
             _columnSize = Settlements.ColumnSize(em);
             using var entities = q.ToEntityArray(Allocator.Temp);
@@ -152,7 +152,7 @@ namespace Hearth.Village
 
         public static int2 ColumnSize(EntityManager em)
         {
-            using var q = em.CreateEntityQuery(ComponentType.ReadOnly<VoxelWorldConfig>());
+            using var q = Lookup.Of<VoxelWorldConfig>(em);
             return q.IsEmpty ? new int2(SettlementRules.FallbackColumnSize) : q.GetSingleton<VoxelWorldConfig>().SubchunkSize.xz;
         }
 
@@ -309,7 +309,7 @@ namespace Hearth.Village
             var map = new SettlementMap();
             map.Refresh(em);
             if (map.Single) return map.Village;
-            using var q = em.CreateEntityQuery(ComponentType.ReadOnly<StreamCamera>());
+            using var q = Lookup.Of<StreamCamera>(em);
             if (q.IsEmpty) return map.Village;
             StreamCamera camera = q.GetSingleton<StreamCamera>();
             return camera.Active ? map.OfColumn(camera.Column) : map.Village;
@@ -365,7 +365,7 @@ namespace Hearth.Village
         {
             Entity village = Village(em);
             var order = new List<Entity> { village };
-            using var q = em.CreateEntityQuery(ComponentType.ReadOnly<Settlement>());
+            using var q = Lookup.Of<Settlement>(em);
             using var all = q.ToEntityArray(Allocator.Temp);
             var posts = new List<Entity>();
             foreach (Entity e in all) if (e != village) posts.Add(e);
@@ -379,7 +379,7 @@ namespace Hearth.Village
         public static List<Entity> Restore(EntityManager em, List<SettlementSave> saved)
         {
             Entity village = Village(em);
-            using (var q = em.CreateEntityQuery(ComponentType.ReadOnly<Settlement>()))
+            using (var q = Lookup.Of<Settlement>(em))
             using (var old = q.ToEntityArray(Allocator.Temp))
                 foreach (Entity e in old) if (e != village) Remove(em, e);
             var order = new List<Entity>();

@@ -33,7 +33,7 @@ namespace Hearth.Client
         static void BedsIn(EntityManager em, in RoomSpec room, List<Entity> beds)
         {
             beds.Clear();
-            using var q = em.CreateEntityQuery(typeof(MechanicalPart));
+            using var q = Lookup.Of<MechanicalPart>(em);
             using var all = q.ToEntityArray(Allocator.Temp);
             foreach (Entity p in all)
             {

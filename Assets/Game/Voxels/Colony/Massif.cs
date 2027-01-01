@@ -124,7 +124,7 @@ namespace Hearth.Village
             SetVariant(em, colony, bear, FaunaVariant.Giant);
             // A matilha no outro lado do maciço (a toca do urso é dele).
             float2 away = s.Shape.Toward(math.normalizesafe(s.Centre - (float2)s.Den.xz, new float2(1f, 0f)), 0.4f);
-            using var q = em.CreateEntityQuery(typeof(VoxelWorldConfig), typeof(WorldMapData));
+            using var q = Lookup.Of<VoxelWorldConfig, WorldMapData>(em);
             if (q.IsEmpty) return;
             TerrainContext ctx = VoxelWorldBootstrap.TerrainContextOf(em);
             int2 at = (int2)math.floor(away);
@@ -148,7 +148,7 @@ namespace Hearth.Village
             Entity colony = Colony.Ensure(em);
             MassifState s = em.HasComponent<MassifState>(colony) ? em.GetComponentData<MassifState>(colony) : default;
             if (s.Set || s.Looked) return s;
-            using var q = em.CreateEntityQuery(typeof(WorldMapData));
+            using var q = Lookup.Of<WorldMapData>(em);
             if (q.IsEmpty) return s;
             MassifSite site = q.GetSingleton<WorldMapData>().Map.Massif;
             if (!site.Has)
@@ -196,7 +196,7 @@ namespace Hearth.Village
             MassifState s = State(em);
             s.OfferingUntil = now + MassifCreatureRules.OfferingDays * WorldTime.DayLength;
             Save(em, s);
-            using var q = em.CreateEntityQuery(typeof(MassifCreature));
+            using var q = Lookup.Of<MassifCreature>(em);
             using var all = q.ToEntityArray(Allocator.Temp);
             foreach (Entity e in all)
             {
@@ -307,7 +307,7 @@ namespace Hearth.Village
         {
             _people.Clear();
             _anyoneNear = false;
-            using var q = em.CreateEntityQuery(typeof(Villager), typeof(VillagerBody));
+            using var q = Lookup.Of<Villager, VillagerBody>(em);
             using var all = q.ToEntityArray(Allocator.Temp);
             foreach (Entity v in all)
             {
@@ -454,7 +454,7 @@ namespace Hearth.Village
         {
             Weather weather = WeatherSystem.Of(em);
             bool blizzard = weather.Kind == WeatherKind.Blizzard;
-            using (var q = em.CreateEntityQuery(typeof(MassifCreature)))
+            using (var q = Lookup.Of<MassifCreature>(em))
             using (var all = q.ToEntityArray(Allocator.Temp))
                 if (!blizzard)
                 {
@@ -474,7 +474,7 @@ namespace Hearth.Village
                 s.Elementals = MassifCreatureRules.ElementalsMin + (int)(math.hash(new uint2(weather.Seed, 0xE1E3u)) % (uint)(MassifCreatureRules.ElementalsMax - MassifCreatureRules.ElementalsMin + 1));
             }
             int bodies = 0;
-            using (var q = em.CreateEntityQuery(typeof(MassifCreature)))
+            using (var q = Lookup.Of<MassifCreature>(em))
             using (var all = q.ToComponentDataArray<MassifCreature>(Allocator.Temp))
                 foreach (MassifCreature c in all) if (c.Kind == MassifCreatureKind.IceElemental) bodies++;
             if (bodies >= s.Elementals) return;
@@ -564,7 +564,7 @@ namespace Hearth.Village
 
         static Entity Body(EntityManager em, MassifCreatureKind kind)
         {
-            using var q = em.CreateEntityQuery(typeof(MassifCreature));
+            using var q = Lookup.Of<MassifCreature>(em);
             using var all = q.ToEntityArray(Allocator.Temp);
             foreach (Entity e in all) if (em.GetComponentData<MassifCreature>(e).Kind == kind) return e;
             return Entity.Null;
@@ -672,7 +672,7 @@ namespace Hearth.Village
             if (em.HasBuffer<TrollVisitor>(colony))
                 foreach (TrollVisitor t in em.GetBuffer<TrollVisitor>(colony))
                     save.visitors.Add(new VisitorDto { id = t.Id, since = t.Since, inside = t.Inside, warned = t.Warned });
-            using var q = em.CreateEntityQuery(typeof(MassifCreature));
+            using var q = Lookup.Of<MassifCreature>(em);
             using var all = q.ToComponentDataArray<MassifCreature>(Allocator.Temp);
             foreach (MassifCreature c in all)
                 save.creatures.Add(new CreatureDto
@@ -686,7 +686,7 @@ namespace Hearth.Village
         /// <summary>O contorno vem do mapa (feito da semente); o disco guardado só serve a um mundo sem mapa.</summary>
         static PlaceShape Outline(EntityManager em, MassifSave save)
         {
-            using var q = em.CreateEntityQuery(typeof(WorldMapData));
+            using var q = Lookup.Of<WorldMapData>(em);
             if (!q.IsEmpty)
             {
                 MassifSite site = q.GetSingleton<WorldMapData>().Map.Massif;

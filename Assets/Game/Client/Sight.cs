@@ -40,7 +40,7 @@ namespace Hearth.Client
             s_frame = Time.frameCount;
             s_world = em.World.SequenceNumber;
             s_eyes.Clear();
-            using var q = em.CreateEntityQuery(typeof(Villager), typeof(VillagerBody));
+            using var q = Lookup.Of<Villager, VillagerBody>(em);
             if (q.IsEmpty) return;
             using var all = q.ToEntityArray(Allocator.Temp);
             VoxelReader world = default;

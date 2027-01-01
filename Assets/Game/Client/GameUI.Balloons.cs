@@ -83,7 +83,7 @@ namespace Hearth.Client
                 if (m.Current != null && now < m.Current.Until) _balloonsShown++;
 
             // What the game says happened (a sale, a level, a gift, an arrival).
-            using (var cq = em.CreateEntityQuery(typeof(BalloonCue)))
+            using (var cq = Lookup.Of<BalloonCue>(em))
                 if (!cq.IsEmpty)
                 {
                     Entity colony = cq.GetSingletonEntity();
@@ -97,7 +97,7 @@ namespace Hearth.Client
                     }
                 }
 
-            using var q = em.CreateEntityQuery(typeof(Hearth.Village.Villager), typeof(VillagerBody));
+            using var q = Lookup.Of<Hearth.Village.Villager, VillagerBody>(em);
             using var all = q.ToEntityArray(Allocator.Temp);
             var seen = new HashSet<Entity>();
             foreach (Entity v in all)
@@ -323,7 +323,7 @@ namespace Hearth.Client
                 default:
                 {
                     // Someone else of the village: gossip, with their face.
-                    using var q = em.CreateEntityQuery(typeof(Hearth.Village.Villager));
+                    using var q = Lookup.Of<Hearth.Village.Villager>(em);
                     using var people = q.ToEntityArray(Allocator.Temp);
                     if (people.Length == 0) { content.Add(PixelScript.Element(PixelScript.Heart, Cozy.Berry, Px)); break; }
                     Entity about = people[(int)(Hash(seed + 3u) % (uint)people.Length)];

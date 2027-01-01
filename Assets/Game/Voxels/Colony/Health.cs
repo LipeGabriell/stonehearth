@@ -192,7 +192,7 @@ namespace Hearth.Village
         public static void Warn(EntityManager em, string text, int3? at = null, Entity who = default)
         {
             ColonyLog.Post(em, text, MessageKind.Danger, at, who);
-            using var q = em.CreateEntityQuery(typeof(ColonyMessage));
+            using var q = Lookup.Of<ColonyMessage>(em);
             if (q.IsEmpty) return;
             DynamicBuffer<ColonyMessage> log = em.GetBuffer<ColonyMessage>(q.GetSingletonEntity());
             if (log.Length == 0) return;

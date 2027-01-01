@@ -26,7 +26,7 @@ namespace Hearth.Village
         {
             if (anvil == Entity.Null || !em.Exists(anvil) || !em.HasComponent<MechanicalPart>(anvil)) return Entity.Null;
             int3 at = em.GetComponentData<MechanicalPart>(anvil).Anchor;
-            using var q = em.CreateEntityQuery(typeof(MechanicalPart));
+            using var q = Lookup.Of<MechanicalPart>(em);
             using var parts = q.ToEntityArray(Allocator.Temp);
             Entity best = Entity.Null;
             float bestD = ForgeReach * ForgeReach + 0.01f;

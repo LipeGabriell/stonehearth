@@ -165,7 +165,7 @@ namespace Hearth.Village
 
         static bool OrderPending(EntityManager em, Entity place, int recipe)
         {
-            using var q = em.CreateEntityQuery(ComponentType.ReadOnly<ProductionOrder>());
+            using var q = Lookup.Of<ProductionOrder>(em);
             using var orders = q.ToComponentDataArray<ProductionOrder>(Allocator.Temp);
             foreach (ProductionOrder o in orders)
                 if (o.Recipe == recipe && o.Settlement == place && !o.Finished && (o.Mode != OrderMode.Once || o.Made < o.Amount)) return true;

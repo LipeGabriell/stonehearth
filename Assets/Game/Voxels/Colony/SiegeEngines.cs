@@ -66,7 +66,7 @@ namespace Hearth.Village
             if (crew.Loader == villagerId) { crew.Loader = 0; SetCrew(em, part, crew); return; }
             Entity hand = ColonyLog.Find(em, villagerId);
             if (hand != Entity.Null && DirectOrders.Refusal(em, hand, em.GetComponentData<MechanicalPart>(part).Anchor) != null) return; // M-007
-            using (var q = em.CreateEntityQuery(typeof(EngineCrew)))
+            using (var q = Lookup.Of<EngineCrew>(em))
             using (var all = q.ToEntityArray(Allocator.Temp))
                 foreach (Entity other in all)
                 {
@@ -89,7 +89,7 @@ namespace Hearth.Village
         {
             seat = 0;
             if (villagerId == 0) return Entity.Null;
-            using var q = em.CreateEntityQuery(typeof(EngineCrew), typeof(MechanicalPart));
+            using var q = Lookup.Of<EngineCrew, MechanicalPart>(em);
             using var all = q.ToEntityArray(Allocator.Temp);
             foreach (Entity part in all)
             {
@@ -174,7 +174,7 @@ namespace Hearth.Village
         /// <summary>Is an engineer near enough to teach this engine's crew?</summary>
         public static bool Taught(EntityManager em, in MechanicalPart part)
         {
-            using var q = em.CreateEntityQuery(typeof(Villager), typeof(VillagerBody));
+            using var q = Lookup.Of<Villager, VillagerBody>(em);
             using var all = q.ToEntityArray(Allocator.Temp);
             float3 at = Muzzle(part);
             foreach (Entity v in all)

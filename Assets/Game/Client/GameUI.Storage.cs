@@ -43,7 +43,7 @@ namespace Hearth.Client
             EntityManager em = Em;
             if (entity == Entity.Null || !em.Exists(entity)) return Entity.Null;
             if (em.HasComponent<Stockpile>(entity)) return entity;
-            using var q = em.CreateEntityQuery(typeof(Stockpile));
+            using var q = Lookup.Of<Stockpile>(em);
             using var piles = q.ToEntityArray(Unity.Collections.Allocator.Temp);
             foreach (Entity p in piles)
                 if (em.GetComponentData<Stockpile>(p).Container == entity) return p;

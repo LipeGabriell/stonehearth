@@ -113,12 +113,12 @@ namespace Hearth.Voxels
 
         public static VoxelReader Create(EntityManager em)
         {
-            using var configQuery = em.CreateEntityQuery(typeof(VoxelWorldConfig));
-            using var stateQuery = em.CreateEntityQuery(typeof(VoxelWorldState));
-            using var registryQuery = em.CreateEntityQuery(typeof(BlockRegistry));
-            using var objectsQuery = em.CreateEntityQuery(typeof(Mechanics.MechanicsState));
-            using var lavaQuery = em.CreateEntityQuery(typeof(LavaState));
-            using var wallQuery = em.CreateEntityQuery(typeof(Hearth.Village.FireWallState));
+            using var configQuery = Lookup.Of<VoxelWorldConfig>(em);
+            using var stateQuery = Lookup.Of<VoxelWorldState>(em);
+            using var registryQuery = Lookup.Of<BlockRegistry>(em);
+            using var objectsQuery = Lookup.Of<Mechanics.MechanicsState>(em);
+            using var lavaQuery = Lookup.Of<LavaState>(em);
+            using var wallQuery = Lookup.Of<Hearth.Village.FireWallState>(em);
             return new VoxelReader
             {
                 _em = em,

@@ -161,7 +161,7 @@ namespace Hearth.Client
         void FairResale(EntityManager em, VisualElement into)
         {
             var present = new List<Entity>();
-            using (var q = em.CreateEntityQuery(typeof(Town)))
+            using (var q = Lookup.Of<Town>(em))
             using (var towns = q.ToEntityArray(Allocator.Temp))
                 foreach (Entity e in towns) if (Trade.TraderPresent(em, e)) present.Add(e);
             if (present.Count < 2) { into.Add(Line("Revenda", "dois mascates na feira", Cozy.CremeSuave)); return; }
@@ -294,7 +294,7 @@ namespace Hearth.Client
             }
             if (TownGovernments.Of(em) != TownGovernment.Federation) return;
             Entity carrier = Carrier();
-            using var q = em.CreateEntityQuery(typeof(Town));
+            using var q = Lookup.Of<Town>(em);
             using var towns = q.ToEntityArray(Allocator.Temp);
             foreach (Entity e in towns)
             {

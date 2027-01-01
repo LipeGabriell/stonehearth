@@ -74,7 +74,7 @@ namespace Hearth.Village
         void Deliveries(double now)
         {
             EntityManager em = EntityManager;
-            using var q = em.CreateEntityQuery(typeof(Town));
+            using var q = Lookup.Of<Town>(em);
             using var towns = q.ToEntityArray(Allocator.Temp);
             List<Entity> carts = null;
             foreach (Entity e in towns)
@@ -158,7 +158,7 @@ namespace Hearth.Village
         bool Watched(float3 at)
         {
             EntityManager em = EntityManager;
-            using var q = em.CreateEntityQuery(ComponentType.ReadOnly<Villager>(), ComponentType.ReadOnly<VillagerBody>());
+            using var q = Lookup.Of<Villager, VillagerBody>(em);
             using var all = q.ToEntityArray(Allocator.Temp);
             foreach (Entity v in all)
                 if (!em.GetComponentData<Villager>(v).IsTrader && !em.HasComponent<Captive>(v) && math.distance(Travel.PositionOf(em, v), at) <= MapRules.SightReach) return true;
@@ -168,7 +168,7 @@ namespace Hearth.Village
         void Pillage(Entity cart, float3 at)
         {
             EntityManager em = EntityManager;
-            using var q = em.CreateEntityQuery(ComponentType.ReadOnly<TravelGroup>(), ComponentType.ReadOnly<TravelMember>(), ComponentType.ReadOnly<TravelStep>());
+            using var q = Lookup.Of<TravelGroup, TravelMember, TravelStep>(em);
             using var groups = q.ToEntityArray(Allocator.Temp);
             foreach (Entity g in groups)
             {
@@ -223,7 +223,7 @@ namespace Hearth.Village
                 if (_fetchWait.TryGetValue(cart, out var wait) && now < wait.Until && (now - wait.Failed < FetchAgain || !Changed(c.Cell, c.Cell))) continue;
                 Entity best = Entity.Null;
                 float d = float.MaxValue;
-                using (var q = em.CreateEntityQuery(ComponentType.ReadOnly<Villager>(), ComponentType.ReadOnly<VillagerBody>()))
+                using (var q = Lookup.Of<Villager, VillagerBody>(em))
                 using (var all = q.ToEntityArray(Allocator.Temp))
                     foreach (Entity v in all)
                     {
@@ -385,7 +385,7 @@ namespace Hearth.Village
             Entity cart = Carts.Free(em, banner);
             if (cart == Entity.Null) return "sem carroça livre";
             var crew = new List<Entity>();
-            using (var q = em.CreateEntityQuery(ComponentType.ReadOnly<Villager>(), ComponentType.ReadOnly<VillagerBody>()))
+            using (var q = Lookup.Of<Villager, VillagerBody>(em))
             using (var all = q.ToEntityArray(Allocator.Temp))
             {
                 var free = new List<(Entity v, float d)>();

@@ -66,7 +66,7 @@ namespace Hearth.Village
         public static List<Entity> Members(EntityManager em)
         {
             var list = new List<Entity>();
-            using var q = em.CreateEntityQuery(ComponentType.ReadOnly<Assaulting>(), ComponentType.ReadOnly<Villager>());
+            using var q = Lookup.Of<Assaulting, Villager>(em);
             using var all = q.ToEntityArray(Allocator.Temp);
             foreach (Entity e in all) list.Add(e);
             return list;
@@ -141,7 +141,7 @@ namespace Hearth.Village
             campId = Camp(em, campId);
             e = Entity.Null;
             s = default;
-            using var q = em.CreateEntityQuery(typeof(CampStructure));
+            using var q = Lookup.Of<CampStructure>(em);
             using var all = q.ToEntityArray(Allocator.Temp);
             foreach (Entity c in all)
             {
@@ -173,7 +173,7 @@ namespace Hearth.Village
         public static List<(Entity v, string why)> Fighters(EntityManager em)
         {
             var list = new List<(Entity, string)>();
-            using var q = em.CreateEntityQuery(ComponentType.ReadOnly<Villager>(), ComponentType.ReadOnly<VillagerBody>(), ComponentType.ReadOnly<VillagerNeeds>());
+            using var q = Lookup.Of<Villager, VillagerBody, VillagerNeeds>(em);
             using var all = q.ToEntityArray(Allocator.Temp);
             foreach (Entity v in all)
             {
@@ -228,7 +228,7 @@ namespace Hearth.Village
         {
             if (!OrcCamps.Of(em, Camp(em, campId), out _, out OrcCamp camp) || !camp.Built) return false;
             float3 totem = VillagerBody.Centre(camp.Center);
-            using var q = em.CreateEntityQuery(ComponentType.ReadOnly<Raider>(), ComponentType.Exclude<Travelling>());
+            using var q = Lookup.Without<Travelling>.With<Raider>(em);
             using var all = q.ToComponentDataArray<Raider>(Allocator.Temp);
             foreach (Raider r in all)
                 if (r.Kind == RaiderKind.Chief && r.Health > 0f && OrcCamps.Same(em, r.CampId, camp.CampId) && math.distance(r.Position.xz, totem.xz) <= camp.Radius + CampRules.ChaseBlocks)
@@ -423,7 +423,7 @@ namespace Hearth.Village
             int3 banner = Defense.RallyPoint(em);
             // The ruins.
             int3 depotCell = camp.Center;
-            using (var q = em.CreateEntityQuery(typeof(CampStructure)))
+            using (var q = Lookup.Of<CampStructure>(em))
             using (var all = q.ToEntityArray(Allocator.Temp))
                 foreach (Entity e in all)
                 {
@@ -446,7 +446,7 @@ namespace Hearth.Village
             em.GetBuffer<CampNotice>(home).Clear();
             // The captives come out: with the group if there is one, else home.
             var held = new List<Entity>();
-            using (var q = em.CreateEntityQuery(typeof(Captive)))
+            using (var q = Lookup.Of<Captive>(em))
             using (var all = q.ToEntityArray(Allocator.Temp))
                 foreach (Entity v in all) if (OrcCamps.Same(em, em.GetComponentData<Captive>(v).CampId, campId)) held.Add(v);
             foreach (Entity v in held)
@@ -580,7 +580,7 @@ namespace Hearth.Village
                 p.State = PatrolState.Retreating;
                 em.SetComponentData(pe, p);
             }
-            using var q = em.CreateEntityQuery(typeof(OrcScout));
+            using var q = Lookup.Of<OrcScout>(em);
             using var scouts = q.ToEntityArray(Allocator.Temp);
             foreach (Entity s in scouts)
             {
@@ -623,7 +623,7 @@ namespace Hearth.Village
             }
             float3 spot = VillagerBody.Centre(cell);
             bool orcNear = false;
-            using (var q = em.CreateEntityQuery(ComponentType.ReadOnly<Raider>(), ComponentType.Exclude<Travelling>()))
+            using (var q = Lookup.Without<Travelling>.With<Raider>(em))
             using (var orcs = q.ToComponentDataArray<Raider>(Allocator.Temp))
                 foreach (Raider r in orcs)
                     if (r.Health > 0f && math.distance(r.Position, spot) <= CampRules.ObjectiveClear) { orcNear = true; break; }

@@ -145,7 +145,7 @@ namespace Hearth.Village
 
         static Biome BiomeAt(EntityManager em, float3 at)
         {
-            using var world = em.CreateEntityQuery(typeof(VoxelWorldConfig), typeof(WorldMapData));
+            using var world = Lookup.Of<VoxelWorldConfig, WorldMapData>(em);
             if (world.IsEmpty) return Biome.Temperate;
             return TerrainGenerator.Column((int)math.floor(at.x), (int)math.floor(at.z), VoxelWorldBootstrap.TerrainContextOf(em)).Biome;
         }
@@ -213,7 +213,7 @@ namespace Hearth.Village
         public static bool Available(EntityManager em)
         {
             var rules = WorkRules.Rules(em);
-            using var q = em.CreateEntityQuery(typeof(Villager), typeof(VillagerBody));
+            using var q = Lookup.Of<Villager, VillagerBody>(em);
             using var people = q.ToEntityArray(Allocator.Temp);
             foreach (var v in people)
             {
@@ -274,7 +274,7 @@ namespace Hearth.Village
         public static string Blocked(EntityManager em)
         {
             var rules = WorkRules.Rules(em);
-            using var q = em.CreateEntityQuery(typeof(Villager), typeof(VillagerBody));
+            using var q = Lookup.Of<Villager, VillagerBody>(em);
             using var people = q.ToEntityArray(Allocator.Temp);
             bool trained = false;
             foreach (Entity v in people)
@@ -731,9 +731,9 @@ namespace Hearth.Village
 
         void EnsureLocalFauna(EntityManager em, Entity colony, int3 banner)
         {
-            using var q = em.CreateEntityQuery(typeof(WildAnimal));
+            using var q = Lookup.Of<WildAnimal>(em);
             using var all = q.ToEntityArray(Allocator.Temp);
-            using var people = em.CreateEntityQuery(typeof(Villager), typeof(VillagerBody));
+            using var people = Lookup.Of<Villager, VillagerBody>(em);
             using var villagers = people.ToEntityArray(Allocator.Temp);
             var nearby = new System.Collections.Generic.List<float3>();
             foreach (Entity v in villagers)
@@ -796,7 +796,7 @@ namespace Hearth.Village
             VoxelReader world = VoxelReader.Create(em);
 
             _bodies.Clear();
-            using (var q = em.CreateEntityQuery(typeof(WildAnimal)))
+            using (var q = Lookup.Of<WildAnimal>(em))
             using (var all = q.ToEntityArray(Allocator.Temp))
                 foreach (Entity e in all)
                 {
@@ -899,7 +899,7 @@ namespace Hearth.Village
         /// <summary>A pack that shrank by hunger: its extra bodies go.</summary>
         static void Thin(EntityManager em, int lair, int extra)
         {
-            using var q = em.CreateEntityQuery(typeof(WildAnimal));
+            using var q = Lookup.Of<WildAnimal>(em);
             using var all = q.ToEntityArray(Allocator.Temp);
             foreach (Entity e in all)
             {
@@ -920,7 +920,7 @@ namespace Hearth.Village
             bool found = false;
             float3 den = lair.Centre;
             var pens = new System.Collections.Generic.Dictionary<Entity, bool>();
-            using (var q = em.CreateEntityQuery(typeof(Animal)))
+            using (var q = Lookup.Of<Animal>(em))
             using (var stock = q.ToComponentDataArray<Animal>(Allocator.Temp))
                 foreach (Animal s in stock)
                 {
@@ -1072,12 +1072,12 @@ namespace Hearth.Village
 
         void UpdateAnimals(EntityManager em, float dt, double now)
         {
-            using var q = em.CreateEntityQuery(typeof(WildAnimal));
+            using var q = Lookup.Of<WildAnimal>(em);
             if (q.IsEmpty) return;
             using var entities = q.ToEntityArray(Allocator.TempJob);
 
-            using var people = em.CreateEntityQuery(typeof(Villager));
-            using var stock = em.CreateEntityQuery(typeof(Animal));
+            using var people = Lookup.Of<Villager>(em);
+            using var stock = Lookup.Of<Animal>(em);
             using var flock = new NativeParallelMultiHashMap<int2, FaunaContact>(math.max(1, stock.CalculateEntityCount()), Allocator.TempJob);
             using var snapshot = q.ToComponentDataArray<WildAnimal>(Allocator.TempJob);
             var animals = snapshot;

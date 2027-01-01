@@ -347,11 +347,11 @@ namespace Hearth.Village
         public static bool Drawn(EntityManager em, Entity e, float3 position)
         {
             if (!em.HasComponent<Travelling>(e)) return true;
-            using var cameras = em.CreateEntityQuery(typeof(StreamCamera));
+            using var cameras = Lookup.Of<StreamCamera>(em);
             if (cameras.IsEmpty) return true;
             StreamCamera camera = cameras.GetSingleton<StreamCamera>();
             if (!camera.Active) return true;
-            using var configs = em.CreateEntityQuery(typeof(VoxelWorldConfig));
+            using var configs = Lookup.Of<VoxelWorldConfig>(em);
             if (configs.IsEmpty) return true;
             int2 column = StreamAnchors.ColumnOf(position, configs.GetSingleton<VoxelWorldConfig>());
             return math.cmax(math.abs(column - camera.Column)) <= camera.Radius + StreamRules.CameraUnloadMargin;
@@ -394,7 +394,7 @@ namespace Hearth.Village
                 }
             }
             // EXTRA-4: quem largou a luta é perseguido até FleeChase do lugar dela.
-            using var fled = em.CreateEntityQuery(ComponentType.ReadOnly<Escaping>(), ComponentType.ReadOnly<FledFrom>(), ComponentType.ReadOnly<TravelMember>());
+            using var fled = Lookup.Of<Escaping, FledFrom, TravelMember>(em);
             if (fled.IsEmpty) return true;
             float3 spot = VillagerBody.Centre(em.GetComponentData<TravelMeeting>(t.Meeting).Cell);
             using var runners = fled.ToEntityArray(Allocator.Temp);
@@ -539,7 +539,7 @@ namespace Hearth.Village
         public static List<GroupSave> Capture(EntityManager em, List<Entity> raiders)
         {
             var list = new List<GroupSave>();
-            using var q = em.CreateEntityQuery(typeof(TravelGroup));
+            using var q = Lookup.Of<TravelGroup>(em);
             using var all = q.ToEntityArray(Allocator.Temp);
             // A caravana vizinha (H2-3) é salva à parte, com seus personagens (Ambushes).
             var groups = new List<Entity>();
@@ -766,7 +766,7 @@ namespace Hearth.Village
                     t.Meeting = meeting;
                     em.SetComponentData(side, t);
                 }
-                using var configs = em.CreateEntityQuery(typeof(VoxelWorldConfig));
+                using var configs = Lookup.Of<VoxelWorldConfig>(em);
                 if (!configs.IsEmpty)
                     StreamAnchors.Put(em, meeting, AnchorKind.Encounter, StreamAnchors.ColumnOf(dto.meetingCell.I, configs.GetSingleton<VoxelWorldConfig>()));
             }
@@ -775,7 +775,7 @@ namespace Hearth.Village
         /// <summary>The list of edited voxels the travel system reads (VoxelEditSystem fills it when it exists).</summary>
         internal static void EnsureEdits(EntityManager em)
         {
-            using var q = em.CreateEntityQuery(typeof(VoxelWorldState));
+            using var q = Lookup.Of<VoxelWorldState>(em);
             if (q.IsEmpty) return;
             Entity state = q.GetSingletonEntity();
             if (!em.HasBuffer<TravelRoadEdit>(state)) em.AddBuffer<TravelRoadEdit>(state);
@@ -1376,7 +1376,7 @@ namespace Hearth.Village
         bool UseLog(Entity g, int3 at)
         {
             EntityManager em = EntityManager;
-            using (var q = em.CreateEntityQuery(typeof(GroundItem)))
+            using (var q = Lookup.Of<GroundItem>(em))
             using (var items = q.ToEntityArray(Allocator.Temp))
                 foreach (Entity e in items)
                 {
@@ -1387,7 +1387,7 @@ namespace Hearth.Village
                     else em.SetComponentData(e, item);
                     return true;
                 }
-            using (var q = em.CreateEntityQuery(typeof(Stockpile), typeof(StockpileSlot)))
+            using (var q = Lookup.Of<Stockpile, StockpileSlot>(em))
             using (var piles = q.ToEntityArray(Allocator.Temp))
                 foreach (Entity p in piles)
                 {
@@ -1511,7 +1511,7 @@ namespace Hearth.Village
                 edits.Clear();
             }
             // H2-3: os de fora mortos na estrada somem agora.
-            using (var dead = em.CreateEntityQuery(ComponentType.ReadOnly<NeighbourDead>())) if (!dead.IsEmpty) em.DestroyEntity(dead);
+            using (var dead = Lookup.Of<NeighbourDead>(em)) if (!dead.IsEmpty) em.DestroyEntity(dead);
             for (int i = _orphans.Count - 1; i >= 0; i--)
                 if (_orphans[i].Handle.IsCompleted) { _orphans[i].Dispose(); _orphans.RemoveAt(i); }
             double clockNow = em.HasComponent<WorldTime>(Colony.Ensure(em)) ? em.GetComponentData<WorldTime>(Colony.Ensure(em)).Seconds : 0;

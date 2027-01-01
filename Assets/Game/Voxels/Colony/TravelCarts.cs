@@ -167,7 +167,7 @@ namespace Hearth.Village
             if (nearest.Equals(default)) nearest = t.From;
             // O mesmo impedimento de antes (a carroça do posto tenta de hora em hora) é a mesma marca: o aviso é um só.
             _barrierFresh = true;
-            using (var q = em.CreateEntityQuery(typeof(CartBarrier)))
+            using (var q = Lookup.Of<CartBarrier>(em))
             using (var old = q.ToEntityArray(Allocator.Temp))
                 foreach (Entity b in old)
                 {
@@ -213,7 +213,7 @@ namespace Hearth.Village
         void ClearBarrier(Entity cart)
         {
             EntityManager em = EntityManager;
-            using var q = em.CreateEntityQuery(typeof(CartBarrier));
+            using var q = Lookup.Of<CartBarrier>(em);
             if (q.IsEmpty) return;
             using var all = q.ToEntityArray(Allocator.Temp);
             foreach (Entity b in all) if (em.GetComponentData<CartBarrier>(b).Cart == cart) em.DestroyEntity(b);
@@ -226,7 +226,7 @@ namespace Hearth.Village
         void WatchBarriers(double now, NativeHashSet<int2> changed)
         {
             EntityManager em = EntityManager;
-            using var q = em.CreateEntityQuery(typeof(CartBarrier));
+            using var q = Lookup.Of<CartBarrier>(em);
             if (q.IsEmpty) return;
             using var all = q.ToEntityArray(Allocator.Temp);
             foreach (Entity e in all)
@@ -272,7 +272,7 @@ namespace Hearth.Village
         {
             EntityManager em = EntityManager;
             Entity cart = em.GetComponentData<TravelCart>(g).Cart;
-            using var q = em.CreateEntityQuery(typeof(CartBarrier));
+            using var q = Lookup.Of<CartBarrier>(em);
             using var all = q.ToComponentDataArray<CartBarrier>(Allocator.Temp);
             foreach (CartBarrier b in all) if (b.Cart == cart) return b.Cell;
             return fallback;
@@ -558,13 +558,13 @@ namespace Hearth.Village
         {
             if (kind == 1)
             {
-                using var q = em.CreateEntityQuery(typeof(Town));
+                using var q = Lookup.Of<Town>(em);
                 using var all = q.ToEntityArray(Allocator.Temp);
                 foreach (Entity e in all) if (em.GetComponentData<Town>(e).Name.ToString() == name) return e;
             }
             if (kind == 2)
             {
-                using var q = em.CreateEntityQuery(typeof(Outpost));
+                using var q = Lookup.Of<Outpost>(em);
                 using var all = q.ToEntityArray(Allocator.Temp);
                 foreach (Entity e in all) if (em.GetComponentData<Outpost>(e).Name.ToString() == name) return e;
             }

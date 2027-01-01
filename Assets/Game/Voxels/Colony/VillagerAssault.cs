@@ -84,10 +84,10 @@ namespace Hearth.Village
             target = Entity.Null;
             position = default;
             float bestScore = float.MaxValue;
-            using var q = em.CreateEntityQuery(ComponentType.ReadOnly<Raider>(), ComponentType.Exclude<Travelling>());
+            using var q = Lookup.Without<Travelling>.With<Raider>(em);
             using var orcs = q.ToEntityArray(Allocator.Temp);
             if (orcs.Length == 0) return false;
-            using var tq = em.CreateEntityQuery(typeof(VillagerTask), typeof(Assaulting));
+            using var tq = Lookup.Of<VillagerTask, Assaulting>(em);
             using var tasks = tq.ToComponentDataArray<VillagerTask>(Allocator.Temp);
             foreach (Entity o in orcs)
             {

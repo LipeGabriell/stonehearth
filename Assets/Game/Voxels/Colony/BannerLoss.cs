@@ -78,7 +78,7 @@ namespace Hearth.Village
         /// <summary>Its place (where it is raised again).</summary>
         public static int3 HomeCell(EntityManager em)
         {
-            using var q = em.CreateEntityQuery(typeof(ColonyBanner));
+            using var q = Lookup.Of<ColonyBanner>(em);
             return q.IsEmpty ? int3.zero : q.GetSingleton<ColonyBanner>().Cell;
         }
 
@@ -123,7 +123,7 @@ namespace Hearth.Village
         /// <summary>H3-2: quem leva o estandarte tomado: o soldado vizinho que o arrancou, ou o chefe orc.</summary>
         public static Entity Taker(EntityManager em)
         {
-            using (var q = em.CreateEntityQuery(ComponentType.ReadOnly<Raider>(), ComponentType.ReadOnly<BannerTaker>()))
+            using (var q = Lookup.Of<Raider, BannerTaker>(em))
                 if (!q.IsEmpty) return q.ToEntityArray(Allocator.Temp)[0];
             return Chief(em, Of(em).CampId);
         }
@@ -131,7 +131,7 @@ namespace Hearth.Village
         /// <summary>H3-2: o soldado vizinho que arrancou o estandarte, ou Null.</summary>
         public static Entity SoldierTaker(EntityManager em)
         {
-            using var q = em.CreateEntityQuery(ComponentType.ReadOnly<Raider>(), ComponentType.ReadOnly<BannerTaker>());
+            using var q = Lookup.Of<Raider, BannerTaker>(em);
             if (q.IsEmpty) return Entity.Null;
             using var all = q.ToEntityArray(Allocator.Temp);
             return all[0];
@@ -140,7 +140,7 @@ namespace Hearth.Village
         /// <summary>The chief of a camp (0: any camp's, whoever is out of it first), or Null.</summary>
         public static Entity Chief(EntityManager em, int campId = 0)
         {
-            using var q = em.CreateEntityQuery(ComponentType.ReadOnly<Raider>());
+            using var q = Lookup.Of<Raider>(em);
             using var all = q.ToEntityArray(Allocator.Temp);
             Entity home = Entity.Null;
             foreach (Entity e in all)
@@ -316,7 +316,7 @@ namespace Hearth.Village
         static Entity TownNamed(EntityManager em, string name)
         {
             if (string.IsNullOrEmpty(name)) return Entity.Null;
-            using var q = em.CreateEntityQuery(typeof(Town));
+            using var q = Lookup.Of<Town>(em);
             using var all = q.ToEntityArray(Allocator.Temp);
             foreach (Entity e in all) if (em.GetComponentData<Town>(e).Name.ToString() == name) return e;
             return Entity.Null;
@@ -486,7 +486,7 @@ namespace Hearth.Village
             // H3-2: o bando de guerra vizinho toma pelas mesmas regras, com 4 soldados ou mais a até 4 blocos.
             Entity soldier = Entity.Null;
             float sd = float.MaxValue;
-            using (var q = em.CreateEntityQuery(ComponentType.ReadOnly<Raider>(), ComponentType.ReadOnly<NeighbourSoldier>(), ComponentType.Exclude<Travelling>()))
+            using (var q = Lookup.Without<Travelling>.With<Raider, NeighbourSoldier>(em))
             using (var all = q.ToEntityArray(Allocator.Temp))
                 foreach (Entity e in all)
                 {

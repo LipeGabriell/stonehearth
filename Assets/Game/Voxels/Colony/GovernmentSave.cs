@@ -40,7 +40,7 @@ namespace Hearth.Village
         static Entity TownNamed(EntityManager em, string name)
         {
             if (string.IsNullOrEmpty(name)) return Entity.Null;
-            using var q = em.CreateEntityQuery(ComponentType.ReadOnly<Town>());
+            using var q = Lookup.Of<Town>(em);
             using var all = q.ToEntityArray(Allocator.Temp);
             foreach (Entity e in all) if (em.GetComponentData<Town>(e).Name.ToString() == name) return e;
             return Entity.Null;
@@ -69,10 +69,10 @@ namespace Hearth.Village
                     s.contracts.Add(new ContractDto { town = NameOf(em, c.Town), item = (int)c.Item, count = c.Count, price = c.Price, done = c.Done, signed = c.Signed, due = c.Due, onRoad = c.OnRoad });
             if (em.HasBuffer<ContractBan>(colony))
                 foreach (ContractBan b in em.GetBuffer<ContractBan>(colony, true)) s.bans.Add(new BanDto { town = NameOf(em, b.Town), until = b.Until });
-            using (var q = em.CreateEntityQuery(ComponentType.ReadOnly<DecreeCalled>(), ComponentType.ReadOnly<Villager>()))
+            using (var q = Lookup.Of<DecreeCalled, Villager>(em))
             using (var all = q.ToComponentDataArray<Villager>(Allocator.Temp))
                 foreach (Villager v in all) s.called.Add(v.Id);
-            using (var q = em.CreateEntityQuery(ComponentType.ReadOnly<DecreeFatigue>(), ComponentType.ReadOnly<Villager>()))
+            using (var q = Lookup.Of<DecreeFatigue, Villager>(em))
             using (var people = q.ToEntityArray(Allocator.Temp))
                 foreach (Entity v in people) s.tired.Add(new TiredDto { id = em.GetComponentData<Villager>(v).Id, until = em.GetComponentData<DecreeFatigue>(v).Until });
             return s;
@@ -86,8 +86,8 @@ namespace Hearth.Village
             if (em.HasBuffer<FairGuest>(colony)) em.RemoveComponent<FairGuest>(colony);
             if (em.HasBuffer<TradeContract>(colony)) em.RemoveComponent<TradeContract>(colony);
             if (em.HasBuffer<ContractBan>(colony)) em.RemoveComponent<ContractBan>(colony);
-            using (var q = em.CreateEntityQuery(ComponentType.ReadOnly<DecreeCalled>())) em.RemoveComponent<DecreeCalled>(q);
-            using (var q = em.CreateEntityQuery(ComponentType.ReadOnly<DecreeFatigue>())) em.RemoveComponent<DecreeFatigue>(q);
+            using (var q = Lookup.Of<DecreeCalled>(em)) em.RemoveComponent<DecreeCalled>(q);
+            using (var q = Lookup.Of<DecreeFatigue>(em)) em.RemoveComponent<DecreeFatigue>(q);
             if (s == null) return;
             if (s.has)
                 em.AddComponentData(colony, new ColonyGovernment
@@ -125,7 +125,7 @@ namespace Hearth.Village
                 }
             }
             var byId = new Dictionary<int, Entity>();
-            using (var q = em.CreateEntityQuery(ComponentType.ReadOnly<Villager>()))
+            using (var q = Lookup.Of<Villager>(em))
             using (var people = q.ToEntityArray(Allocator.Temp))
                 foreach (Entity v in people) byId[em.GetComponentData<Villager>(v).Id] = v;
             foreach (int id in s.called) if (byId.TryGetValue(id, out Entity v)) em.AddComponent<DecreeCalled>(v);

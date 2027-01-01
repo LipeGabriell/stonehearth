@@ -38,7 +38,7 @@ namespace Hearth.Village
         /// count their days and may welcome a child. Returns the child born, if any.</summary>
         public static Entity Day(EntityManager em, uint seed)
         {
-            using var q = em.CreateEntityQuery(typeof(Villager));
+            using var q = Lookup.Of<Villager>(em);
             using var all = q.ToEntityArray(Allocator.Temp);
             Entity born = Entity.Null;
             // Children grow.

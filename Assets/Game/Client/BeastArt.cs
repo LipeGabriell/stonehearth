@@ -185,7 +185,7 @@ namespace Hearth.Client
         /// <summary>O inimigo mais perto está atrás dele? A regra de luta não diz; é só para escolher o golpe que se vê.</summary>
         static bool EnemyBehind(EntityManager em, in VillagerBody body)
         {
-            using var q = em.CreateEntityQuery(ComponentType.ReadOnly<Raider>());
+            using var q = Lookup.Of<Raider>(em);
             using var all = q.ToComponentDataArray<Raider>(Unity.Collections.Allocator.Temp);
             float best = 16f;
             bool behind = false;

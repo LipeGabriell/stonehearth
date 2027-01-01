@@ -60,7 +60,7 @@ namespace Hearth.Client
             if (tools != null && tools.Current == Tool.HuntingArea && Hunting.Area(em, Colony.Ensure(em)) is HuntingArea area)
             {
                 Rect(area.Min, area.Max, Pasture);
-                using var query = em.CreateEntityQuery(typeof(WildAnimal));
+                using var query = Lookup.Of<WildAnimal>(em);
                 using var animals = query.ToComponentDataArray<WildAnimal>(Allocator.Temp);
                 foreach (WildAnimal animal in animals)
                     if (Hunting.IsTarget(animal, area))
@@ -70,7 +70,7 @@ namespace Hearth.Client
                     }
             }
             DropShapesOfGoneZones(em);
-            using (var q = em.CreateEntityQuery(typeof(Hearth.Village.Stockpile), typeof(StockpileSlot)))
+            using (var q = Lookup.Of<Hearth.Village.Stockpile, StockpileSlot>(em))
             using (var piles = q.ToEntityArray(Allocator.Temp))
                 foreach (Entity e in piles)
                 {
@@ -80,7 +80,7 @@ namespace Hearth.Client
                     foreach (StockpileSlot s in em.GetBuffer<StockpileSlot>(e, true)) s_cells.Add(!s.Outside);
                     Cells((e, 0), p.Min, p.Size, Stockpile, zoning || e == Hovered);
                 }
-            using (var q = em.CreateEntityQuery(typeof(Hearth.Village.Field), typeof(FieldCell)))
+            using (var q = Lookup.Of<Hearth.Village.Field, FieldCell>(em))
             using (var fields = q.ToEntityArray(Allocator.Temp))
                 foreach (Entity e in fields)
                 {
@@ -89,7 +89,7 @@ namespace Hearth.Client
                     foreach (FieldCell c in em.GetBuffer<FieldCell>(e, true)) s_cells.Add(c.Stage != CropStage.Outside);
                     Cells((e, 0), f.Min + new Unity.Mathematics.int3(0, 1, 0), f.Size, Field, zoning || e == Hovered);
                 }
-            using (var q = em.CreateEntityQuery(typeof(Pen)))
+            using (var q = Lookup.Of<Pen>(em))
             using (var pens = q.ToEntityArray(Allocator.Temp))
                 foreach (Entity e in pens)
                 {

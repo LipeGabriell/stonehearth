@@ -101,7 +101,7 @@ namespace Hearth.Village
                 OrcCamp c = em.GetComponentData<OrcCamp>(e);
                 if (c.Band != BandPhase.None && !Small(em, c)) return true;
             }
-            using var q = em.CreateEntityQuery(ComponentType.ReadOnly<NeighbourSoldier>(), ComponentType.ReadOnly<Raider>());
+            using var q = Lookup.Of<NeighbourSoldier, Raider>(em);
             using var all = q.ToComponentDataArray<NeighbourSoldier>(Allocator.Temp);
             foreach (NeighbourSoldier s in all) if (!s.AtHome) return true;
             return false;
@@ -155,7 +155,7 @@ namespace Hearth.Village
             if (!Fame.On(em) || Fame.Phase(em) < ThreatRules.BudgetFrom)
             {
                 if (PostRaids.Band(em, out _)) return false;
-                using var road = em.CreateEntityQuery(ComponentType.ReadOnly<RoadBand>());
+                using var road = Lookup.Of<RoadBand>(em);
                 return road.IsEmpty;
             }
             int out_ = 0;
@@ -164,7 +164,7 @@ namespace Hearth.Village
                 out_++;
                 if (OrcCamps.Of(em, post.CampId, out _, out OrcCamp from) && from.Clan == camp.Clan) return false;
             }
-            using var q = em.CreateEntityQuery(ComponentType.ReadOnly<Raider>(), ComponentType.ReadOnly<RoadBand>());
+            using var q = Lookup.Of<Raider, RoadBand>(em);
             using var all = q.ToComponentDataArray<Raider>(Allocator.Temp);
             var camps = new HashSet<int>();
             foreach (Raider r in all)

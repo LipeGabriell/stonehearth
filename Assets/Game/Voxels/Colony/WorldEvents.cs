@@ -190,19 +190,19 @@ namespace Hearth.Village
 
         public static WorldMap Map(EntityManager em)
         {
-            using var q = em.CreateEntityQuery(typeof(VoxelWorldConfig), typeof(WorldMapData));
+            using var q = Lookup.Of<VoxelWorldConfig, WorldMapData>(em);
             return q.IsEmpty ? default : q.GetSingleton<WorldMapData>().Map;
         }
 
         public static ulong Seed(EntityManager em)
         {
-            using var q = em.CreateEntityQuery(typeof(VoxelWorldConfig));
+            using var q = Lookup.Of<VoxelWorldConfig>(em);
             return q.IsEmpty ? 1ul : q.GetSingleton<VoxelWorldConfig>().Seed;
         }
 
         public static int2 WorldSizeInVoxels(EntityManager em)
         {
-            using var q = em.CreateEntityQuery(typeof(VoxelWorldConfig));
+            using var q = Lookup.Of<VoxelWorldConfig>(em);
             if (q.IsEmpty) return new int2(512);
             VoxelWorldConfig c = q.GetSingleton<VoxelWorldConfig>();
             return c.WorldSizeInColumns * c.SubchunkSize.xz;
@@ -235,7 +235,7 @@ namespace Hearth.Village
         /// <summary>Há um astrolábio pronto (na capital: a vila ou um posto, não numa cidade).</summary>
         public static bool HasAstrolabe(EntityManager em)
         {
-            using var q = em.CreateEntityQuery(typeof(MechanicalPart));
+            using var q = Lookup.Of<MechanicalPart>(em);
             using var all = q.ToEntityArray(Allocator.Temp);
             foreach (Entity e in all)
             {

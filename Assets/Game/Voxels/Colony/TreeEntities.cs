@@ -77,7 +77,7 @@ namespace Hearth.Village
             if (!ctx.SeedOffset.Equals(_seed))
             {
                 // A new world: none of the old trees.
-                using (var old = em.CreateEntityQuery(typeof(StandingTree)))
+                using (var old = Lookup.Of<StandingTree>(em))
                     em.DestroyEntity(old);
                 s_byBase.Clear();
                 _done.Clear();
@@ -86,7 +86,7 @@ namespace Hearth.Village
             VoxelReader reader = VoxelReader.Create(em);
 
             // Felled trees: their foot log is gone.
-            using (var q = em.CreateEntityQuery(typeof(StandingTree)))
+            using (var q = Lookup.Of<StandingTree>(em))
             using (var trees = q.ToEntityArray(Allocator.Temp))
                 foreach (Entity e in trees)
                 {
@@ -96,12 +96,12 @@ namespace Hearth.Village
                     em.DestroyEntity(e);
                 }
 
-            using (var bq = em.CreateEntityQuery(typeof(ColonyBanner)))
+            using (var bq = Lookup.Of<ColonyBanner>(em))
                 if (!bq.IsEmpty) ScanAround(em, ctx, ref reader, bq.GetSingleton<ColonyBanner>().Cell, ref _bannerTurn);
             if (Focus.HasValue) ScanAround(em, ctx, ref reader, Focus.Value, ref _focusTurn);
 
             // The trees the village grew, once grown.
-            using (var pq = em.CreateEntityQuery(typeof(PlantedTree)))
+            using (var pq = Lookup.Of<PlantedTree>(em))
                 if (!pq.IsEmpty)
                     foreach (PlantedTree p in em.GetBuffer<PlantedTree>(pq.GetSingletonEntity(), true))
                         if (p.Stage >= 0 && reader.IsLoaded(p.Tree.Base) && reader.Block(p.Tree.Base) == BlockIds.Log)

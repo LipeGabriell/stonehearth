@@ -116,7 +116,7 @@ namespace Hearth.Village
         /// <summary>Remove every tie with someone (they died, or left for good).</summary>
         public static void Forget(EntityManager em, int id)
         {
-            using var q = em.CreateEntityQuery(typeof(Bond));
+            using var q = Lookup.Of<Bond>(em);
             using var all = q.ToEntityArray(Allocator.Temp);
             foreach (Entity e in all)
             {
@@ -129,7 +129,7 @@ namespace Hearth.Village
         /// <summary>A day passed: ties that got nothing fade by one (and go at 0).</summary>
         public static void Fade(EntityManager em)
         {
-            using var q = em.CreateEntityQuery(typeof(Bond));
+            using var q = Lookup.Of<Bond>(em);
             using var all = q.ToEntityArray(Allocator.Temp);
             foreach (Entity e in all)
             {
@@ -218,7 +218,7 @@ namespace Hearth.Village
             s_people.Clear();
             foreach (var list in s_grid.Values) { list.Clear(); s_spare.Push(list); }
             s_grid.Clear();
-            using (var q = em.CreateEntityQuery(typeof(Villager), typeof(VillagerBody), typeof(Bond)))
+            using (var q = Lookup.Of<Villager, VillagerBody, Bond>(em))
             using (var all = q.ToEntityArray(Allocator.Temp))
                 foreach (Entity e in all)
                 {

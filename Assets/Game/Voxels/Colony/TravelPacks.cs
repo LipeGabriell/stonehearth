@@ -79,7 +79,7 @@ namespace Hearth.Village
             float3 at = Travel.PositionOf(em, member);
             Entity place = Settlements.Of(em, at), village = Settlements.Village(em);
             if (place != village) return SettlementRules.Lived(em.GetComponentData<Settlement>(place).Kind) ? place : Entity.Null;
-            using var q = em.CreateEntityQuery(ComponentType.ReadOnly<StreamAnchor>());
+            using var q = Lookup.Of<StreamAnchor>(em);
             if (q.IsEmpty) return village;
             int2 column = Settlements.ColumnOf(at, Settlements.ColumnSize(em));
             bool banner = false;
@@ -99,7 +99,7 @@ namespace Hearth.Village
         public static int Pending(EntityManager em, Item item, Entity place)
         {
             int n = 0;
-            using var q = em.CreateEntityQuery(ComponentType.ReadOnly<TravelPack>());
+            using var q = Lookup.Of<TravelPack>(em);
             using var all = q.ToEntityArray(Unity.Collections.Allocator.Temp);
             foreach (Entity g in all)
                 foreach (TravelPack p in em.GetBuffer<TravelPack>(g, true))
@@ -335,7 +335,7 @@ namespace Hearth.Village
         /// <summary>O posto ou a cidade com este centro (Null: não há mais).</summary>
         static Entity PostAt(EntityManager em, int3 centre)
         {
-            using var q = em.CreateEntityQuery(ComponentType.ReadOnly<Settlement>());
+            using var q = Lookup.Of<Settlement>(em);
             using var all = q.ToEntityArray(Unity.Collections.Allocator.Temp);
             foreach (Entity e in all)
             {

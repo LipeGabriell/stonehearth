@@ -82,7 +82,7 @@ namespace Hearth.Client
         void StallPrices(EntityManager em)
         {
             Entity pile = Entity.Null;
-            using (var q = em.CreateEntityQuery(typeof(Stockpile), typeof(StockpileSlot)))
+            using (var q = Lookup.Of<Stockpile, StockpileSlot>(em))
             using (var all = q.ToEntityArray(Unity.Collections.Allocator.Temp))
                 foreach (Entity p in all)
                     if (em.GetComponentData<Stockpile>(p).Container == _stall) { pile = p; break; }

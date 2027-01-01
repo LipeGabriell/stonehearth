@@ -197,7 +197,7 @@ namespace Hearth.Client
                 AddTree(show, ref reader, true);
 
             // The trees the village planted: saplings as a little model, grown ones as the world's own.
-            using (var colonyQuery = em.CreateEntityQuery(typeof(Hearth.Village.PlantedTree)))
+            using (var colonyQuery = Lookup.Of<Hearth.Village.PlantedTree>(em))
                 if (!colonyQuery.IsEmpty)
                     foreach (Hearth.Village.PlantedTree p in em.GetBuffer<Hearth.Village.PlantedTree>(colonyQuery.GetSingletonEntity(), true))
                     {

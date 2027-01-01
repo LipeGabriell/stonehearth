@@ -60,7 +60,7 @@ namespace Hearth.Voxels.Construction
         List<Snapshot> Read(EntityManager em)
         {
             var result = new List<Snapshot>();
-            using var q = em.CreateEntityQuery(typeof(ConstructionSite), typeof(BuildTask));
+            using var q = Lookup.Of<ConstructionSite, BuildTask>(em);
             using var all = q.ToEntityArray(Allocator.Temp);
             foreach (Entity e in all)
             {

@@ -56,7 +56,7 @@ namespace Hearth.Client
             }
             // Uma ordem de adotar em andamento: cancelar.
             Entity adopting = Entity.Null;
-            using (var q = em.CreateEntityQuery(typeof(WildAnimal)))
+            using (var q = Lookup.Of<WildAnimal>(em))
             using (var all = q.ToEntityArray(Unity.Collections.Allocator.Temp))
                 foreach (Entity e in all)
                 {
@@ -95,7 +95,7 @@ namespace Hearth.Client
         static bool InSight(EntityManager em, Entity self, PetSpecies s)
         {
             float3 at = em.GetComponentData<VillagerBody>(self).Position;
-            using var q = em.CreateEntityQuery(typeof(WildAnimal));
+            using var q = Lookup.Of<WildAnimal>(em);
             using var all = q.ToComponentDataArray<WildAnimal>(Unity.Collections.Allocator.Temp);
             foreach (WildAnimal a in all)
                 if (!a.Tamed && a.Health > 0f && PetRules.For(a) == s && math.distance(a.Position, at) <= PetRules.AdoptSight) return true;

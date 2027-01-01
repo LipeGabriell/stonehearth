@@ -160,7 +160,7 @@ namespace Hearth.Village
         void Gather(EntityManager em, in VolcanoSite site)
         {
             _people.Clear();
-            using var q = em.CreateEntityQuery(typeof(Villager), typeof(VillagerBody));
+            using var q = Lookup.Of<Villager, VillagerBody>(em);
             using var all = q.ToEntityArray(Allocator.Temp);
             foreach (Entity v in all)
             {
@@ -401,7 +401,7 @@ namespace Hearth.Village
         /// <summary>A queimadura da salamandra: 5% por segundo, por 4 s.</summary>
         static void Burns(EntityManager em, float dt, double now)
         {
-            using var q = em.CreateEntityQuery(typeof(SalamanderBurn), typeof(VillagerNeeds));
+            using var q = Lookup.Of<SalamanderBurn, VillagerNeeds>(em);
             if (q.IsEmpty) return;
             using var all = q.ToEntityArray(Allocator.Temp);
             foreach (Entity v in all)

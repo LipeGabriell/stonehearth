@@ -30,8 +30,8 @@ namespace Hearth.Voxels
             Level = level;
             // With the view cut, the caves get enough light to be seen inside.
             UnityEngine.Shader.SetGlobalFloat("_CaveLightFloor", level == Off ? 0f : 0.45f);
-            using var configQuery = em.CreateEntityQuery(typeof(VoxelWorldConfig));
-            using var stateQuery = em.CreateEntityQuery(typeof(VoxelWorldState));
+            using var configQuery = Lookup.Of<VoxelWorldConfig>(em);
+            using var stateQuery = Lookup.Of<VoxelWorldState>(em);
             if (configQuery.IsEmpty || stateQuery.IsEmpty) return;
             VoxelWorldConfig config = configQuery.GetSingleton<VoxelWorldConfig>();
             VoxelWorldState state = stateQuery.GetSingleton<VoxelWorldState>();
@@ -132,7 +132,7 @@ namespace Hearth.Voxels
         /// </summary>
         public static int Reveal(EntityManager em, ref VoxelReader reader, int3 from, int sight = SightSteps)
         {
-            using var stateQuery = em.CreateEntityQuery(typeof(VoxelWorldState));
+            using var stateQuery = Lookup.Of<VoxelWorldState>(em);
             if (stateQuery.IsEmpty) return 0;
             VoxelWorldState state = stateQuery.GetSingleton<VoxelWorldState>();
             if (!state.Explored.IsCreated) return 0;
@@ -170,8 +170,8 @@ namespace Hearth.Voxels
         /// </summary>
         public static void SeeCaveMouths(EntityManager em)
         {
-            using var stateQuery = em.CreateEntityQuery(typeof(VoxelWorldState));
-            using var configQuery = em.CreateEntityQuery(typeof(VoxelWorldConfig));
+            using var stateQuery = Lookup.Of<VoxelWorldState>(em);
+            using var configQuery = Lookup.Of<VoxelWorldConfig>(em);
             if (stateQuery.IsEmpty || configQuery.IsEmpty) return;
             VoxelWorldState state = stateQuery.GetSingleton<VoxelWorldState>();
             if (!state.Explored.IsCreated) return;

@@ -115,7 +115,7 @@ namespace Hearth.Village
             Entity colony = Colony.Ensure(em);
             bool warned = em.HasComponent<RaidWarning>(colony);
             int3 banner = em.GetComponentData<ColonyBanner>(colony).Cell;
-            using (var q = em.CreateEntityQuery(typeof(AllyCall)))
+            using (var q = Lookup.Of<AllyCall>(em))
             using (var calls = q.ToEntityArray(Allocator.Temp))
             {
                 if (warned && calls.Length == 0)
@@ -149,12 +149,12 @@ namespace Hearth.Village
                     if (warned || Defense.RaidersAround(em)) continue;
                     // Acabou o ataque: os guardas aliados voltam para casa.
                     var back = new List<Entity>();
-                    using (var gq = em.CreateEntityQuery(typeof(AllyGuard)))
+                    using (var gq = Lookup.Of<AllyGuard>(em))
                     using (var guards = gq.ToEntityArray(Allocator.Temp))
                         foreach (Entity g in guards)
                             if (em.GetComponentData<AllyGuard>(g).Town == c.Town && !em.HasComponent<OnJourney>(g)) back.Add(g);
                     bool onRoad = false;
-                    using (var gq = em.CreateEntityQuery(typeof(AllyGuard), typeof(OnJourney)))
+                    using (var gq = Lookup.Of<AllyGuard, OnJourney>(em))
                     using (var guards = gq.ToEntityArray(Allocator.Temp))
                         foreach (Entity g in guards)
                             if (em.GetComponentData<AllyGuard>(g).Town == c.Town && em.GetComponentData<TravelGroup>(em.GetComponentData<OnJourney>(g).Group).Errand == TravelErrand.Ally) onRoad = true;

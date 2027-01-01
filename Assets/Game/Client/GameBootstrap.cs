@@ -259,7 +259,7 @@ namespace Hearth.Client
             do seed = GameUI.SeedOf(GameUI.RandomSeedText()); while (seed == _seed);
             GameUI.ForgetSeedText(seed);
             byte style;
-            using (var q = World.DefaultGameObjectInjectionWorld.EntityManager.CreateEntityQuery(typeof(VoxelWorldConfig)))
+            using (var q = Lookup.Of<VoxelWorldConfig>(World.DefaultGameObjectInjectionWorld.EntityManager))
                 style = q.IsEmpty ? _ui.ChosenStyle : q.GetSingleton<VoxelWorldConfig>().TerrainStyle;
             s_reroll = (seed, _settlers, _slot, _ui.ChosenWorldSize, style);
             if (AutoStartSeed.HasValue) AutoStartSeed = null;
@@ -357,8 +357,8 @@ namespace Hearth.Client
         public static bool CanPlant(EntityManager em, int3 feet, out string why)
         {
             why = "";
-            using (var configs = em.CreateEntityQuery(typeof(VoxelWorldConfig)))
-            using (var states = em.CreateEntityQuery(typeof(VoxelWorldState)))
+            using (var configs = Lookup.Of<VoxelWorldConfig>(em))
+            using (var states = Lookup.Of<VoxelWorldState>(em))
                 if (configs.IsEmpty || states.IsEmpty) { why = "O mundo ainda não está pronto."; return false; }
             VoxelReader reader = VoxelReader.Create(em);
             VoxelWorldConfig config = reader.Config;
@@ -368,7 +368,7 @@ namespace Hearth.Client
                 why = "Muito perto da borda do mundo.";
                 return false;
             }
-            using (var maps = em.CreateEntityQuery(typeof(WorldMapData)))
+            using (var maps = Lookup.Of<WorldMapData>(em))
                 if (!maps.IsEmpty && !WorldPlan.InCradle(feet.xz, maps.GetSingleton<WorldMapData>().Map.Plan))
                 {
                     why = "Fora das terras da vila.";
@@ -458,7 +458,7 @@ namespace Hearth.Client
         {
             EntityManager em = World.DefaultGameObjectInjectionWorld.EntityManager;
             VoxelWorldConfig config;
-            using (var q = em.CreateEntityQuery(typeof(VoxelWorldConfig)))
+            using (var q = Lookup.Of<VoxelWorldConfig>(em))
                 config = q.GetSingleton<VoxelWorldConfig>();
             TerrainContext ctx = VoxelWorldBootstrap.TerrainContextOf(em);
             Banner = banner;
@@ -525,7 +525,7 @@ namespace Hearth.Client
         {
             EntityManager em = World.DefaultGameObjectInjectionWorld.EntityManager;
             VoxelWorldConfig config;
-            using (var q = em.CreateEntityQuery(typeof(VoxelWorldConfig)))
+            using (var q = Lookup.Of<VoxelWorldConfig>(em))
             {
                 if (q.IsEmpty) return;
                 config = q.GetSingleton<VoxelWorldConfig>();
@@ -815,7 +815,7 @@ namespace Hearth.Client
                 yield break;
             }
             VoxelWorldConfig config;
-            using (var q = em.CreateEntityQuery(typeof(VoxelWorldConfig)))
+            using (var q = Lookup.Of<VoxelWorldConfig>(em))
                 config = q.GetSingleton<VoxelWorldConfig>();
             TerrainContext ctx = VoxelWorldBootstrap.TerrainContextOf(em);
             KeepCameraInWorld(config);

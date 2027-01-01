@@ -365,7 +365,7 @@ namespace Hearth.Client
             int day = em.GetComponentData<WorldTime>(Colony.Ensure(em)).Day;
             HerdCount herd = HerdCount.Of(em, pen);
             var animals = new System.Collections.Generic.List<(Entity e, Animal a)>();
-            using (var q = em.CreateEntityQuery(typeof(Animal)))
+            using (var q = Lookup.Of<Animal>(em))
             using (var all = q.ToEntityArray(Unity.Collections.Allocator.Temp))
                 foreach (Entity e in all)
                 {
@@ -544,7 +544,7 @@ namespace Hearth.Client
                 })));
             int heads = 0;
             Entity home = Settlements.Of(em, p.Centre);
-            using (var pq = em.CreateEntityQuery(typeof(Pen)))
+            using (var pq = Lookup.Of<Pen>(em))
             using (var all = pq.ToEntityArray(Unity.Collections.Allocator.Temp))
                 foreach (Entity other in all)
                     if (Settlements.Of(em, em.GetComponentData<Pen>(other).Centre) == home) heads += Pens.Count(em, other);

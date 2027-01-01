@@ -43,17 +43,17 @@ namespace Hearth.Client
         static void DrawCamp(EntityManager em, float time)
         {
             if (!VoxArt.Ready) return;
-            using var q = em.CreateEntityQuery(typeof(CampStructure));
+            using var q = Lookup.Of<CampStructure>(em);
             if (q.IsEmpty) return;
             using var all = q.ToComponentDataArray<CampStructure>(Allocator.Temp);
             ClanArt.Refresh(em);
             var totems = new System.Collections.Generic.Dictionary<int, int3>();
             foreach (CampStructure s in all) if (s.Kind == CampStructureKind.Totem) totems[s.CampId] = s.Cell;
             float2 village = float2.zero;
-            using (var banners = em.CreateEntityQuery(typeof(ColonyBanner)))
+            using (var banners = Lookup.Of<ColonyBanner>(em))
                 if (!banners.IsEmpty) village = banners.GetSingleton<ColonyBanner>().Cell.xz;
             bool night = false;
-            using (var clocks = em.CreateEntityQuery(typeof(WorldTime)))
+            using (var clocks = Lookup.Of<WorldTime>(em))
                 if (!clocks.IsEmpty) night = clocks.GetSingleton<WorldTime>().IsNight;
             foreach (CampStructure s in all)
             {
@@ -94,7 +94,7 @@ namespace Hearth.Client
         static void DrawRuins(EntityManager em, float time)
         {
             if (!VoxArt.Ready) return;
-            using var q = em.CreateEntityQuery(typeof(CampRuin));
+            using var q = Lookup.Of<CampRuin>(em);
             if (q.IsEmpty) return;
             using var all = q.ToComponentDataArray<CampRuin>(Allocator.Temp);
             foreach (CampRuin r in all)
@@ -155,7 +155,7 @@ namespace Hearth.Client
 
         static void DrawTracks(EntityManager em)
         {
-            using var q = em.CreateEntityQuery(typeof(TrackLog), typeof(Track));
+            using var q = Lookup.Of<TrackLog, Track>(em);
             if (q.IsEmpty) return;
             DynamicBuffer<Track> tracks = em.GetBuffer<Track>(q.GetSingletonEntity(), true);
             foreach (Track t in tracks)

@@ -311,7 +311,7 @@ namespace Hearth.Village
         public static HashSet<Entity> CityPlaces(EntityManager em)
         {
             var set = new HashSet<Entity>();
-            using var q = em.CreateEntityQuery(ComponentType.ReadOnly<Settlement>());
+            using var q = Lookup.Of<Settlement>(em);
             using var all = q.ToEntityArray(Allocator.Temp);
             foreach (Entity e in all) if (em.GetComponentData<Settlement>(e).Kind == SettlementKind.City) set.Add(e);
             return set;
@@ -489,7 +489,7 @@ namespace Hearth.Village
             if (place == Entity.Null) return;
             VoxelReader reader = VoxelReader.Create(em);
             var rooms = new HashSet<int3>();
-            using var q = em.CreateEntityQuery(ComponentType.ReadOnly<MechanicalPart>());
+            using var q = Lookup.Of<MechanicalPart>(em);
             using var parts = q.ToEntityArray(Allocator.Temp);
             foreach (Entity e in parts)
             {
@@ -505,10 +505,10 @@ namespace Hearth.Village
         /// <summary>Lavoura plantada ou cercado com bicho na área.</summary>
         static bool Grows(EntityManager em, Entity place, SettlementMap map)
         {
-            using (var q = em.CreateEntityQuery(ComponentType.ReadOnly<Field>()))
+            using (var q = Lookup.Of<Field>(em))
             using (var fields = q.ToComponentDataArray<Field>(Allocator.Temp))
                 foreach (Field f in fields) if (f.Crop != Crop.Fallow && map.Of(f.Min) == place) return true;
-            using (var q = em.CreateEntityQuery(ComponentType.ReadOnly<Pen>()))
+            using (var q = Lookup.Of<Pen>(em))
             using (var pens = q.ToEntityArray(Allocator.Temp))
                 foreach (Entity pen in pens)
                     if (map.Of(em.GetComponentData<Pen>(pen).Min) == place && Pens.Count(em, pen) > 0) return true;
@@ -536,7 +536,7 @@ namespace Hearth.Village
         public static List<PartKind> Stations(EntityManager em, Entity place, SettlementMap map)
         {
             var kinds = new List<PartKind>();
-            using var q = em.CreateEntityQuery(ComponentType.ReadOnly<MechanicalPart>());
+            using var q = Lookup.Of<MechanicalPart>(em);
             using var parts = q.ToEntityArray(Allocator.Temp);
             foreach (Entity e in parts)
             {
@@ -566,7 +566,7 @@ namespace Hearth.Village
         {
             if (place == Entity.Null) return Entity.Null;
             if (map == null) { map = new SettlementMap(); map.Refresh(em); }
-            using var q = em.CreateEntityQuery(ComponentType.ReadOnly<MechanicalPart>());
+            using var q = Lookup.Of<MechanicalPart>(em);
             using var parts = q.ToEntityArray(Allocator.Temp);
             Entity found = Entity.Null;
             foreach (Entity e in parts)
@@ -641,7 +641,7 @@ namespace Hearth.Village
             {
                 var ids = new HashSet<int>();
                 foreach (PostFounderId f in em.GetBuffer<PostFounderId>(post, true)) ids.Add(f.Id);
-                using var q = em.CreateEntityQuery(ComponentType.ReadOnly<Villager>());
+                using var q = Lookup.Of<Villager>(em);
                 using var all = q.ToEntityArray(Allocator.Temp);
                 foreach (Entity v in all) if (ids.Contains(em.GetComponentData<Villager>(v).Id)) founders.Add(v);
             }
@@ -715,7 +715,7 @@ namespace Hearth.Village
         /// <summary>Põe a marca de prefeito em quem é, e tira de quem deixou de ser.</summary>
         public static void SyncTags(EntityManager em)
         {
-            using (var q = em.CreateEntityQuery(ComponentType.ReadOnly<MayorOf>(), ComponentType.ReadOnly<Villager>()))
+            using (var q = Lookup.Of<MayorOf, Villager>(em))
             using (var tagged = q.ToEntityArray(Allocator.Temp))
                 foreach (Entity v in tagged)
                 {
@@ -859,7 +859,7 @@ namespace Hearth.Village
         {
             double now = Now(em);
             int n = 0;
-            using var q = em.CreateEntityQuery(ComponentType.ReadOnly<City>());
+            using var q = Lookup.Of<City>(em);
             if (q.IsEmpty) return 0;
             foreach (Entity post in All(em)) if (Linked(em, post, now, out _)) n++;
             return n;
@@ -926,10 +926,10 @@ namespace Hearth.Village
             Footprint(rooms, out int3 min, out int3 max);
             if (map.Of(min) != place || map.Of(max) != place || map.Of(new int3(min.x, at.y, max.z)) != place || map.Of(new int3(max.x, at.y, min.z)) != place)
             { why = "passa da área da cidade"; return false; }
-            using (var q = em.CreateEntityQuery(ComponentType.ReadOnly<CityLot>()))
+            using (var q = Lookup.Of<CityLot>(em))
             using (var lots = q.ToComponentDataArray<CityLot>(Allocator.Temp))
                 foreach (CityLot l in lots) if (Overlap(min, max, l.Min, l.Max)) { why = "em cima de outro lote"; return false; }
-            using (var q = em.CreateEntityQuery(ComponentType.ReadOnly<BuildingSpec>()))
+            using (var q = Lookup.Of<BuildingSpec>(em))
             using (var specs = q.ToComponentDataArray<BuildingSpec>(Allocator.Temp))
                 foreach (BuildingSpec s in specs)
                 {
@@ -977,7 +977,7 @@ namespace Hearth.Village
             var list = new List<Entity>();
             var map = new SettlementMap();
             map.Refresh(em);
-            using var q = em.CreateEntityQuery(ComponentType.ReadOnly<CityLot>());
+            using var q = Lookup.Of<CityLot>(em);
             using var all = q.ToEntityArray(Allocator.Temp);
             foreach (Entity e in all) if (map.Of(em.GetComponentData<CityLot>(e).At) == place) list.Add(e);
             list.Sort((a, b) => a.Index.CompareTo(b.Index));
@@ -1097,7 +1097,7 @@ namespace Hearth.Village
         public static int Beds(EntityManager em, Entity place, SettlementMap map)
         {
             int beds = 0;
-            using (var q = em.CreateEntityQuery(ComponentType.ReadOnly<MechanicalPart>()))
+            using (var q = Lookup.Of<MechanicalPart>(em))
             using (var parts = q.ToComponentDataArray<MechanicalPart>(Allocator.Temp))
                 foreach (MechanicalPart part in parts) if (part.Kind == PartKind.Bed && map.Of(part.Anchor) == place) beds++;
             foreach (Entity lot in Lots(em, place))
@@ -1117,7 +1117,7 @@ namespace Hearth.Village
         public static void CleanLots(EntityManager em, double now)
         {
             var gone = new List<Entity>();
-            using (var q = em.CreateEntityQuery(ComponentType.ReadOnly<CityLot>()))
+            using (var q = Lookup.Of<CityLot>(em))
             using (var all = q.ToEntityArray(Allocator.Temp))
                 foreach (Entity lot in all)
                 {
@@ -1210,7 +1210,7 @@ namespace Hearth.Village
                 }
                 dto.posts.Add(s);
             }
-            using (var q = em.CreateEntityQuery(ComponentType.ReadOnly<CityLot>()))
+            using (var q = Lookup.Of<CityLot>(em))
             using (var all = q.ToEntityArray(Allocator.Temp))
                 foreach (Entity e in all)
                 {
@@ -1229,8 +1229,8 @@ namespace Hearth.Village
         /// <summary>Depois dos postos e das obras: a cidade volta a cada posto pelo marco, e cada lote às suas obras pelo canto do cômodo.</summary>
         public static void Restore(EntityManager em, CitiesSave dto)
         {
-            using (var q = em.CreateEntityQuery(ComponentType.ReadOnly<CityLot>())) em.DestroyEntity(q);
-            using (var q = em.CreateEntityQuery(ComponentType.ReadOnly<MayorOf>())) em.RemoveComponent<MayorOf>(q);
+            using (var q = Lookup.Of<CityLot>(em)) em.DestroyEntity(q);
+            using (var q = Lookup.Of<MayorOf>(em)) em.RemoveComponent<MayorOf>(q);
             if (dto == null) return;
             List<Entity> posts = Outposts.All(em);
             foreach (CitySave s in dto.posts)
@@ -1272,7 +1272,7 @@ namespace Hearth.Village
                     Settlements.SetCity(em, place, true);
             }
             var byCorner = new Dictionary<int3, Entity>();
-            using (var q = em.CreateEntityQuery(ComponentType.ReadOnly<BuildingSpec>(), ComponentType.ReadOnly<ConstructionSite>()))
+            using (var q = Lookup.Of<BuildingSpec, ConstructionSite>(em))
             using (var sites = q.ToEntityArray(Allocator.Temp))
                 foreach (Entity site in sites) byCorner[em.GetComponentData<BuildingSpec>(site).Room.Corner] = site;
             foreach (LotSave s in dto.lots)

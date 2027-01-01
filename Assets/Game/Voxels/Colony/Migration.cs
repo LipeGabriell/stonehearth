@@ -434,7 +434,7 @@ namespace Hearth.Village
         {
             Entity best = Entity.Null;
             float bestD = float.MaxValue;
-            using var q = em.CreateEntityQuery(typeof(Town));
+            using var q = Lookup.Of<Town>(em);
             using var all = q.ToEntityArray(Allocator.Temp);
             foreach (Entity e in all)
             {
@@ -497,7 +497,7 @@ namespace Hearth.Village
         public static List<Entity> ClanOrcs(EntityManager em, int clan)
         {
             var list = new List<Entity>();
-            using var q = em.CreateEntityQuery(typeof(EventOrc), typeof(Raider));
+            using var q = Lookup.Of<EventOrc, Raider>(em);
             using var all = q.ToEntityArray(Allocator.Temp);
             foreach (Entity e in all)
             {
@@ -612,7 +612,7 @@ namespace Hearth.Village
 
         static void KeepLoaded(EntityManager em, Entity group, int3 at)
         {
-            using var q = em.CreateEntityQuery(typeof(VoxelWorldConfig));
+            using var q = Lookup.Of<VoxelWorldConfig>(em);
             if (!q.IsEmpty) StreamAnchors.Put(em, group, AnchorKind.Encounter, StreamAnchors.ColumnOf(at, q.GetSingleton<VoxelWorldConfig>()));
         }
 
@@ -630,7 +630,7 @@ namespace Hearth.Village
         /// <summary>Alguém da vila de pé (no mundo, não em viagem) a até tanto de um ponto.</summary>
         static bool VillageNear(EntityManager em, float3 at, float reach)
         {
-            using var q = em.CreateEntityQuery(typeof(Villager), typeof(VillagerBody));
+            using var q = Lookup.Of<Villager, VillagerBody>(em);
             using var all = q.ToEntityArray(Allocator.Temp);
             foreach (Entity v in all)
             {
@@ -726,7 +726,7 @@ namespace Hearth.Village
         {
             DynamicBuffer<ClanPact> pacts = WorldEvents.Buffer<ClanPact>(em);
             pacts.Clear();
-            using var q = em.CreateEntityQuery(typeof(Town));
+            using var q = Lookup.Of<Town>(em);
             using var all = q.ToEntityArray(Allocator.Temp);
             foreach (Entity t in all)
             {
@@ -748,7 +748,7 @@ namespace Hearth.Village
         {
             var list = new List<Entity>();
             Entity colony = Colony.Ensure(em);
-            using var q = em.CreateEntityQuery(typeof(Villager), typeof(VillagerBody));
+            using var q = Lookup.Of<Villager, VillagerBody>(em);
             using var all = q.ToEntityArray(Allocator.Temp);
             foreach (Entity v in all)
             {

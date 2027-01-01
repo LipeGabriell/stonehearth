@@ -504,7 +504,7 @@ namespace Hearth.Village
             dto.threats = ThreatSave.Capture(em);
             dto.stockFlow = StockFlowSave.Capture(em); // H3-5
             dto.pieces = PiecesSave.Capture(em); // Ofícios
-            using (var stateQuery = em.CreateEntityQuery(typeof(VoxelWorldState)))
+            using (var stateQuery = Lookup.Of<VoxelWorldState>(em))
             {
                 if (!stateQuery.IsEmpty)
                 {
@@ -860,7 +860,7 @@ namespace Hearth.Village
                 if (em.HasComponent<Machine>(e)) pd.produced = em.GetComponentData<Machine>(e).Produced;
                 dto.parts.Add(pd);
             }
-            using (var cq = em.CreateEntityQuery(typeof(MechanicsState)))
+            using (var cq = Lookup.Of<MechanicsState>(em))
                 if (!cq.IsEmpty)
                     foreach (ChainLink l in Chains.Of(em))
                     {
@@ -1099,7 +1099,7 @@ namespace Hearth.Village
                 if (em.HasComponent<ColonyUnlocks>(colony)) em.SetComponentData(colony, unlocks);
                 else em.AddComponentData(colony, unlocks);
             }
-            using (var stateQuery = em.CreateEntityQuery(typeof(VoxelWorldState)))
+            using (var stateQuery = Lookup.Of<VoxelWorldState>(em))
             {
                 VoxelWorldState state = stateQuery.GetSingleton<VoxelWorldState>();
                 if (state.Explored.IsCreated && dto.explored != null && dto.explored.Count > 0)
@@ -1696,7 +1696,7 @@ namespace Hearth.Village
         static List<CampStructureDto> CampRuinsOf(EntityManager em)
         {
             var list = new List<CampStructureDto>();
-            using var q = em.CreateEntityQuery(typeof(CampRuin));
+            using var q = Lookup.Of<CampRuin>(em);
             using var all = q.ToComponentDataArray<CampRuin>(Allocator.Temp);
             foreach (CampRuin r in all)
                 list.Add(new CampStructureDto { kind = (int)r.Kind, slot = r.Slot, level = r.Level, cell = new V3(r.Cell), burnt = r.Burnt, facing = r.Facing });
@@ -1771,9 +1771,9 @@ namespace Hearth.Village
         static List<PenDto> PensOf(EntityManager em)
         {
             var list = new List<PenDto>();
-            using var pq = em.CreateEntityQuery(typeof(Pen));
+            using var pq = Lookup.Of<Pen>(em);
             using var pens = pq.ToEntityArray(Allocator.Temp);
-            using var aq = em.CreateEntityQuery(typeof(Animal));
+            using var aq = Lookup.Of<Animal>(em);
             using var animals = aq.ToComponentDataArray<Animal>(Allocator.Temp);
             foreach (Entity e in pens)
             {
@@ -1806,7 +1806,7 @@ namespace Hearth.Village
 
         static List<WildAnimal> WildlifeOf(EntityManager em)
         {
-            using var q = em.CreateEntityQuery(typeof(WildAnimal));
+            using var q = Lookup.Of<WildAnimal>(em);
             using var all = q.ToComponentDataArray<WildAnimal>(Allocator.Temp);
             return new List<WildAnimal>(all.ToArray());
         }

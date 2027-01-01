@@ -27,7 +27,7 @@ namespace Hearth.Village
         {
             if (keeperId == 0) return 0;
             int n = 0;
-            using var q = em.CreateEntityQuery(typeof(WildAnimal));
+            using var q = Lookup.Of<WildAnimal>(em);
             using var all = q.ToComponentDataArray<WildAnimal>(Allocator.Temp);
             foreach (WildAnimal a in all) if (IsGuard(a) && a.KeeperId == keeperId) n++;
             return n;
@@ -45,7 +45,7 @@ namespace Hearth.Village
         static Dictionary<int, float3> Keepers(EntityManager em)
         {
             var keepers = new Dictionary<int, float3>();
-            using var q = em.CreateEntityQuery(typeof(Villager), typeof(VillagerBody));
+            using var q = Lookup.Of<Villager, VillagerBody>(em);
             using var people = q.ToEntityArray(Allocator.Temp);
             foreach (Entity v in people)
             {
@@ -70,7 +70,7 @@ namespace Hearth.Village
                 if (orcs == null)
                 {
                     orcs = new List<float3>();
-                    using var rq = em.CreateEntityQuery(typeof(Raider));
+                    using var rq = Lookup.Of<Raider>(em);
                     using var raiders = rq.ToComponentDataArray<Raider>(Allocator.Temp);
                     foreach (Raider r in raiders) if (r.Health > 0f && r.State != RaiderState.Gone) orcs.Add(r.Position);
                 }
@@ -158,7 +158,7 @@ namespace Hearth.Village
                     }
                     if (!raiders.IsCreated)
                     {
-                        using var rq = em.CreateEntityQuery(typeof(Raider));
+                        using var rq = Lookup.Of<Raider>(em);
                         raiderIds = rq.ToEntityArray(Allocator.Temp);
                         raiders = rq.ToComponentDataArray<Raider>(Allocator.Temp);
                     }
@@ -203,7 +203,7 @@ namespace Hearth.Village
         public static void OxenFightBack(EntityManager em, NativeArray<WildAnimal> animals, float dt)
         {
             bool spatial = em.World.GetExistingSystemManaged<BodySpaceSystem>() != null;
-            using var q = em.CreateEntityQuery(typeof(Animal));
+            using var q = Lookup.Of<Animal>(em);
             if (q.IsEmpty) return;
             using var stock = q.ToEntityArray(Allocator.Temp);
             float reach = Combat.MeleeReach * Combat.MeleeReach;
@@ -329,7 +329,7 @@ namespace Hearth.Village
         /// a couple at one post.</summary>
         public static void Day(EntityManager em, int day)
         {
-            using var q = em.CreateEntityQuery(typeof(WildAnimal));
+            using var q = Lookup.Of<WildAnimal>(em);
             using var all = q.ToEntityArray(Allocator.Temp);
             var guards = new List<Entity>();
             foreach (Entity e in all)

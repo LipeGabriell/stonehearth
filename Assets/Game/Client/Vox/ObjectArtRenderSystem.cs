@@ -674,7 +674,7 @@ namespace Hearth.Client
             _worked.Clear();
             _sleepers.Clear();
             _walkers.Clear();
-            using (var vq = em.CreateEntityQuery(typeof(Hearth.Village.VillagerTask), typeof(Hearth.Village.VillagerBody)))
+            using (var vq = Lookup.Of<Hearth.Village.VillagerTask, Hearth.Village.VillagerBody>(em))
             using (var villagers = vq.ToEntityArray(Allocator.Temp))
                 foreach (Entity v in villagers)
                 {
@@ -773,7 +773,7 @@ namespace Hearth.Client
                 {
                     // Coin piles on its flat lid as the treasury grows (none, then one, two, three).
                     int coins = 0;
-                    using (var tq = em.CreateEntityQuery(typeof(Hearth.Village.Treasury)))
+                    using (var tq = Lookup.Of<Hearth.Village.Treasury>(em))
                         if (!tq.IsEmpty) coins = tq.GetSingleton<Hearth.Village.Treasury>().Coins;
                     int piles = Hearth.Village.StackLayout.CoinPiles(coins);
                     for (int i = 0; i < piles; i++)

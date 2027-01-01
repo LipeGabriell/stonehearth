@@ -248,7 +248,7 @@ namespace Hearth.Village
         {
             Entity best = Entity.Null;
             float bestD = reach;
-            using var q = em.CreateEntityQuery(typeof(Town));
+            using var q = Lookup.Of<Town>(em);
             using var all = q.ToEntityArray(Allocator.Temp);
             foreach (Entity e in all)
             {

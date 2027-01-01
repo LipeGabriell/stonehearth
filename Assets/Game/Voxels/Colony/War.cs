@@ -71,13 +71,13 @@ namespace Hearth.Village
             }
             if (!byUltimatum)
             {
-                using var q = em.CreateEntityQuery(typeof(Town));
+                using var q = Lookup.Of<Town>(em);
                 using var all = q.ToEntityArray(Allocator.Temp);
                 foreach (Entity other in all)
                     if (other != town && em.GetComponentData<Town>(other).Known) Diplomacy.Change(em, other, -DiplomacyRules.AttackedFirst);
             }
             // Quem se mudou de lá fica, com o pensamento "A terra natal virou inimiga".
-            using (var vq = em.CreateEntityQuery(typeof(MovedFrom)))
+            using (var vq = Lookup.Of<MovedFrom>(em))
             using (var movers = vq.ToEntityArray(Allocator.Temp))
                 foreach (Entity v in movers)
                     if (em.GetComponentData<MovedFrom>(v).Town == town && em.HasBuffer<Thought>(v)) Thoughts.Add(em, v, ThoughtKind.HomelandAtWar, now);

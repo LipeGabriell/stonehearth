@@ -160,9 +160,9 @@ namespace Hearth.Village
     {
         static bool HasWorld(EntityManager em)
         {
-            using var a = em.CreateEntityQuery(typeof(VoxelWorldConfig));
-            using var b = em.CreateEntityQuery(typeof(VoxelWorldState));
-            using var c = em.CreateEntityQuery(typeof(BlockRegistry));
+            using var a = Lookup.Of<VoxelWorldConfig>(em);
+            using var b = Lookup.Of<VoxelWorldState>(em);
+            using var c = Lookup.Of<BlockRegistry>(em);
             return !a.IsEmpty && !b.IsEmpty && !c.IsEmpty;
         }
 
@@ -254,7 +254,7 @@ namespace Hearth.Village
         public static HerdCount Of(EntityManager em, Entity pen)
         {
             var c = new HerdCount();
-            using var q = em.CreateEntityQuery(typeof(Animal));
+            using var q = Lookup.Of<Animal>(em);
             using var all = q.ToComponentDataArray<Animal>(Allocator.Temp);
             foreach (Animal a in all)
             {
@@ -281,7 +281,7 @@ namespace Hearth.Village
         public static Entity OxOf(EntityManager em, Entity villager)
         {
             if (villager == Entity.Null) return Entity.Null;
-            using var q = em.CreateEntityQuery(typeof(Animal));
+            using var q = Lookup.Of<Animal>(em);
             using var all = q.ToEntityArray(Allocator.Temp);
             foreach (Entity e in all)
                 if (em.GetComponentData<Animal>(e).Yoke == villager) return e;
@@ -295,7 +295,7 @@ namespace Hearth.Village
         /// <summary>An ox free for the plough in a settlement: grown, chosen for it, not at work.</summary>
         public static Entity FreeOx(EntityManager em, Entity settlement)
         {
-            using var q = em.CreateEntityQuery(typeof(Animal));
+            using var q = Lookup.Of<Animal>(em);
             using var all = q.ToEntityArray(Allocator.Temp);
             foreach (Entity e in all)
             {
@@ -329,7 +329,7 @@ namespace Hearth.Village
         /// <summary>At night, or when the farmer is gone or no longer a farmer, every ox goes home.</summary>
         public static void ReleaseIdle(EntityManager em, bool night)
         {
-            using var q = em.CreateEntityQuery(typeof(Animal));
+            using var q = Lookup.Of<Animal>(em);
             using var all = q.ToEntityArray(Allocator.Temp);
             foreach (Entity e in all)
             {
@@ -376,7 +376,7 @@ namespace Hearth.Village
             gate = default;
             blocked = NoPen;
             Pen p = em.GetComponentData<Pen>(pen);
-            using var q = em.CreateEntityQuery(typeof(Pen));
+            using var q = Lookup.Of<Pen>(em);
             using var pens = q.ToEntityArray(Allocator.Temp);
             foreach (Entity other in pens)
             {
@@ -400,7 +400,7 @@ namespace Hearth.Village
             gate = default;
             usable = false;
             int2 lo = math.max(a.Min.xz, b.Min.xz) - 1, hi = math.min(a.Min.xz + a.Size, b.Min.xz + b.Size);
-            using var q = em.CreateEntityQuery(typeof(MechanicalPart));
+            using var q = Lookup.Of<MechanicalPart>(em);
             using var parts = q.ToEntityArray(Allocator.Temp);
             foreach (Entity e in parts)
             {
@@ -420,7 +420,7 @@ namespace Hearth.Village
         public static bool Move(EntityManager em, Entity from, Entity to, int3 gate)
         {
             if (!em.Exists(from) || !em.Exists(to)) return false;
-            using var q = em.CreateEntityQuery(typeof(Animal));
+            using var q = Lookup.Of<Animal>(em);
             using var all = q.ToEntityArray(Allocator.Temp);
             bool any = false;
             foreach (Entity e in all)

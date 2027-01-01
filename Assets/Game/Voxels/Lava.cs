@@ -163,7 +163,7 @@ namespace Hearth.Voxels
     {
         public static bool TryState(EntityManager em, out LavaState state)
         {
-            using var q = em.CreateEntityQuery(typeof(LavaState));
+            using var q = Lookup.Of<LavaState>(em);
             if (q.IsEmpty) { state = default; return false; }
             state = q.GetSingleton<LavaState>();
             return state.Cells.IsCreated;

@@ -180,7 +180,7 @@ namespace Hearth.Village
 
         static int Today(EntityManager em)
         {
-            using var q = em.CreateEntityQuery(ComponentType.ReadOnly<WorldTime>());
+            using var q = Lookup.Of<WorldTime>(em);
             return q.CalculateEntityCount() == 1 ? q.GetSingleton<WorldTime>().Day : 1;
         }
 

@@ -49,13 +49,13 @@ namespace Hearth.Village
 
         static bool Any<T>(EntityManager em) where T : unmanaged, IComponentData
         {
-            using var q = em.CreateEntityQuery(typeof(T));
+            using var q = Lookup.Of<T>(em);
             return !q.IsEmpty;
         }
 
         static bool SomeVillager(EntityManager em, System.Func<Villager, bool> test)
         {
-            using var q = em.CreateEntityQuery(typeof(Villager));
+            using var q = Lookup.Of<Villager>(em);
             using var all = q.ToComponentDataArray<Villager>(Allocator.Temp);
             foreach (Villager v in all) if (!v.IsTrader && test(v)) return true;
             return false;
@@ -64,7 +64,7 @@ namespace Hearth.Village
         static int People(EntityManager em)
         {
             int n = 0;
-            using var q = em.CreateEntityQuery(typeof(Villager));
+            using var q = Lookup.Of<Villager>(em);
             using var all = q.ToComponentDataArray<Villager>(Allocator.Temp);
             foreach (Villager v in all) if (!v.IsTrader) n++;
             return n;

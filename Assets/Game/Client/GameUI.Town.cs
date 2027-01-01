@@ -315,7 +315,7 @@ namespace Hearth.Client
         {
             var sites = new List<(Entity Site, ConstructionSite State)>();
             int digs = 0;
-            using (var q = em.CreateEntityQuery(typeof(ConstructionSite)))
+            using (var q = Lookup.Of<ConstructionSite>(em))
             using (var all = q.ToEntityArray(Allocator.Temp))
                 foreach (Entity e in all)
                 {
@@ -350,7 +350,7 @@ namespace Hearth.Client
             if (sites.Count == 0) card.Add(Cozy.Txt("Nenhuma obra.", 16f, Cozy.CremeSuave));
             if (digs > 0) card.Add(Line("Escavações", digs.ToString(), icon: "icones/ore"));
             int open = 0;
-            using (var q = em.CreateEntityQuery(typeof(ProductionOrder)))
+            using (var q = Lookup.Of<ProductionOrder>(em))
             using (var orders = q.ToComponentDataArray<ProductionOrder>(Allocator.Temp))
                 foreach (ProductionOrder o in orders) if (!o.Finished) open++;
             VisualElement orderLine = Cozy.Entrada(Cozy.Icone("hammer", 32f), "Pedidos de produção", null, open > 0
@@ -596,7 +596,7 @@ namespace Hearth.Client
             foot.Add(Cozy.Txt("Clique em um item para fixá-lo ao lado do relógio.", 15f, Cozy.CremeSuave));
             foot.Add(Cozy.Grow());
             Entity pile = Entity.Null;
-            using (var q = em.CreateEntityQuery(typeof(Stockpile), typeof(StockpileSlot)))
+            using (var q = Lookup.Of<Stockpile, StockpileSlot>(em))
             using (var piles = q.ToEntityArray(Allocator.Temp)) if (piles.Length > 0) pile = piles[0];
             Button stores = Cozy.BotaoGuia("Ver armazém", () => { if (Em.Exists(pile)) OpenStorage(pile); }, altura: 36f, ligado: pile != Entity.Null);
             stores.name = "ver-armazem";
@@ -622,7 +622,7 @@ namespace Hearth.Client
             // As pilhas do lugar: quantas há, e se um item ainda cabe.
             var slots = new List<DynamicBuffer<StockpileSlot>>();
             int used = 0, all = 0;
-            using (var q = em.CreateEntityQuery(typeof(Stockpile), typeof(StockpileSlot)))
+            using (var q = Lookup.Of<Stockpile, StockpileSlot>(em))
             using (var piles = q.ToEntityArray(Allocator.Temp))
                 foreach (Entity p in Settlements.PilesOf(em, piles, place)) slots.Add(em.GetBuffer<StockpileSlot>(p, true));
             foreach (DynamicBuffer<StockpileSlot> s in slots)
@@ -650,7 +650,7 @@ namespace Hearth.Client
             var loose = new HashSet<Item>();
             var map = new SettlementMap();
             map.Refresh(em);
-            using (var q = em.CreateEntityQuery(typeof(GroundItem)))
+            using (var q = Lookup.Of<GroundItem>(em))
             using (var all2 = q.ToComponentDataArray<GroundItem>(Allocator.Temp))
                 foreach (GroundItem g in all2) if (!loose.Contains(g.Item) && map.Of(g.Cell) == place) loose.Add(g.Item);
             float hour = em.GetComponentData<WorldTime>(Colony.Ensure(em)).Hour;

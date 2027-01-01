@@ -27,7 +27,7 @@ namespace Hearth.Village
         /// <summary>Tests: o bando sai já (sem esperar a rota em segundo plano: TravelSystem.PlanAtOnce responde já).</summary>
         public static bool HasBandOut(EntityManager em, Entity town)
         {
-            using var q = em.CreateEntityQuery(typeof(NeighbourSoldier));
+            using var q = Lookup.Of<NeighbourSoldier>(em);
             using var all = q.ToEntityArray(Allocator.Temp);
             foreach (Entity e in all)
             {
@@ -73,7 +73,7 @@ namespace Hearth.Village
 
         static void UpdateBands(EntityManager em, TravelSystem travel, RaidSystem raids, double now, List<int3> scratch)
         {
-            using var q = em.CreateEntityQuery(typeof(Town), typeof(TownDiplomacy));
+            using var q = Lookup.Of<Town, TownDiplomacy>(em);
             using var towns = q.ToEntityArray(Allocator.Temp);
             foreach (Entity town in towns)
             {
@@ -126,7 +126,7 @@ namespace Hearth.Village
         public static int SoldiersNear(EntityManager em, float3 at, float reach)
         {
             int n = 0;
-            using var q = em.CreateEntityQuery(ComponentType.ReadOnly<NeighbourSoldier>(), ComponentType.ReadOnly<Raider>(), ComponentType.Exclude<Travelling>());
+            using var q = Lookup.Without<Travelling>.With<NeighbourSoldier, Raider>(em);
             using var all = q.ToEntityArray(Allocator.Temp);
             foreach (Entity e in all)
             {
@@ -141,7 +141,7 @@ namespace Hearth.Village
         public static int BandInWorld(EntityManager em, Entity town)
         {
             int n = 0;
-            using var q = em.CreateEntityQuery(ComponentType.ReadOnly<NeighbourSoldier>(), ComponentType.ReadOnly<Raider>(), ComponentType.Exclude<Travelling>());
+            using var q = Lookup.Without<Travelling>.With<NeighbourSoldier, Raider>(em);
             using var all = q.ToEntityArray(Allocator.Temp);
             foreach (Entity e in all)
             {
@@ -192,7 +192,7 @@ namespace Hearth.Village
             if (home > 0 || CountHome(em, town) > 0) { d.DoorWork = 0f; Diplomacy.Set(em, town, d); return; }
             int3 door = ChiefDoor(em, t);
             bool at = false;
-            using (var q = em.CreateEntityQuery(typeof(Villager), typeof(VillagerBody)))
+            using (var q = Lookup.Of<Villager, VillagerBody>(em))
             using (var all = q.ToEntityArray(Allocator.Temp))
                 foreach (Entity v in all)
                 {
@@ -211,7 +211,7 @@ namespace Hearth.Village
         static int CountHome(EntityManager em, Entity town)
         {
             int n = 0;
-            using var q = em.CreateEntityQuery(typeof(NeighbourSoldier), typeof(Raider));
+            using var q = Lookup.Of<NeighbourSoldier, Raider>(em);
             using var all = q.ToEntityArray(Allocator.Temp);
             foreach (Entity e in all)
             {
@@ -225,7 +225,7 @@ namespace Hearth.Village
         static void HomeGuards(EntityManager em, Entity town, int want)
         {
             var have = new List<Entity>();
-            using (var q = em.CreateEntityQuery(typeof(NeighbourSoldier), typeof(Raider)))
+            using (var q = Lookup.Of<NeighbourSoldier, Raider>(em))
             using (var all = q.ToEntityArray(Allocator.Temp))
                 foreach (Entity e in all)
                 {
@@ -265,7 +265,7 @@ namespace Hearth.Village
             int3 gate = Trade.TownGate(em, t);
             StockpileOps.Drop(em, t.Produces1, DiplomacyRules.RuinGoods, gate, FlowCause.Found);
             if (t.Produces2 != t.Produces1) StockpileOps.Drop(em, t.Produces2, DiplomacyRules.RuinGoods, gate, FlowCause.Found);
-            using (var q = em.CreateEntityQuery(typeof(Town)))
+            using (var q = Lookup.Of<Town>(em))
             using (var all = q.ToEntityArray(Allocator.Temp))
                 foreach (Entity other in all)
                     if (other != town && em.GetComponentData<Town>(other).Known) Diplomacy.Change(em, other, -DiplomacyRules.RazedForeverOthers);
@@ -283,7 +283,7 @@ namespace Hearth.Village
             why = null;
             if (!Diplomacy.Enemy(em, town) || Diplomacy.Of(em, town).Destroyed) { why = "não é inimiga"; return false; }
             if (!TownRaids.SendHelp(em, town, out why)) return false;
-            using var q = em.CreateEntityQuery(typeof(TownRescue));
+            using var q = Lookup.Of<TownRescue>(em);
             using var all = q.ToEntityArray(Allocator.Temp);
             foreach (Entity v in all)
             {
@@ -312,7 +312,7 @@ namespace Hearth.Village
                 if (!em.Exists(s.Town) || !em.HasComponent<Town>(s.Town)) { r.State = RaiderState.Gone; return true; }
                 int3 goal = Trade.TownGate(em, em.GetComponentData<Town>(s.Town));
                 float best = TravelRules.QuietReach;
-                using (var q = em.CreateEntityQuery(typeof(Villager), typeof(VillagerBody)))
+                using (var q = Lookup.Of<Villager, VillagerBody>(em))
                 using (var all = q.ToEntityArray(Allocator.Temp))
                     foreach (Entity v in all)
                     {

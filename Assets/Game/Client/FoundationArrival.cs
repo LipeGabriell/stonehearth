@@ -43,7 +43,7 @@ namespace Hearth.Client
         internal FoundationArrival(EntityManager em, int3 banner, Entity pile, float cameraYaw)
         {
             _pile = pile;
-            using var query = em.CreateEntityQuery(typeof(Villager), typeof(VillagerBody));
+            using var query = Lookup.Of<Villager, VillagerBody>(em);
             using var people = query.ToEntityArray(Allocator.Temp);
             var ordered = new List<Entity>(people.Length);
             foreach (Entity villager in people) ordered.Add(villager);

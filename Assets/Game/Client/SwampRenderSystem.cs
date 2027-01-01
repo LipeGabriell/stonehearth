@@ -44,7 +44,7 @@ namespace Hearth.Client
             if (!map.Swamp.Exists) return;
             WorldTime clock = SystemAPI.GetSingleton<WorldTime>();
             float time = (float)clock.Seconds;
-            using (var q = EntityManager.CreateEntityQuery(typeof(SwampCreature)))
+            using (var q = Lookup.Of<SwampCreature>(EntityManager))
             using (var bodies = q.ToComponentDataArray<SwampCreature>(Allocator.Temp))
                 foreach (SwampCreature c in bodies)
                 {

@@ -199,7 +199,7 @@ namespace Hearth.Client
 
         void AddResidentArrows(EntityManager em, Entity current, VisualElement band, VisualElement bust)
         {
-            using var query = em.CreateEntityQuery(typeof(Villager), typeof(VillagerNeeds));
+            using var query = Lookup.Of<Villager, VillagerNeeds>(em);
             using var all = query.ToEntityArray(Allocator.Temp);
             var residents = new List<(Entity Id, string Name)>();
             foreach (Entity id in all)
@@ -935,13 +935,13 @@ namespace Hearth.Client
         static string HouseOf(EntityManager em, int villagerId)
         {
             Entity bed = Entity.Null;
-            using (var bq = em.CreateEntityQuery(typeof(BedOwner), typeof(MechanicalPart)))
+            using (var bq = Lookup.Of<BedOwner, MechanicalPart>(em))
             using (var beds = bq.ToEntityArray(Allocator.Temp))
                 foreach (Entity b in beds)
                     if (em.GetComponentData<BedOwner>(b).OwnerId == villagerId) { bed = b; break; }
             if (bed == Entity.Null) return null;
             var inside = new List<Entity>();
-            using var hq = em.CreateEntityQuery(typeof(BuildingSpec));
+            using var hq = Lookup.Of<BuildingSpec>(em);
             using var houses = hq.ToEntityArray(Allocator.Temp);
             int3 at = em.GetComponentData<MechanicalPart>(bed).Anchor;
             foreach (Entity h in houses)
@@ -959,7 +959,7 @@ namespace Hearth.Client
             Entity self = v;
             bool child = em.HasComponent<Child>(v);
             Entity bed = Entity.Null;
-            using (var bq = em.CreateEntityQuery(typeof(BedOwner), typeof(MechanicalPart)))
+            using (var bq = Lookup.Of<BedOwner, MechanicalPart>(em))
             using (var beds = bq.ToEntityArray(Allocator.Temp))
                 foreach (Entity b in beds)
                     if (em.GetComponentData<BedOwner>(b).OwnerId == villager.Id) { bed = b; break; }

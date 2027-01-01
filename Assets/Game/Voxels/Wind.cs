@@ -106,7 +106,7 @@ namespace Hearth.Voxels
             EntityManager em = EntityManager;
             double seconds = 0;
             Weather weather = default;
-            using (var clock = em.CreateEntityQuery(typeof(WorldTime)))
+            using (var clock = Lookup.Of<WorldTime>(em))
                 if (!clock.IsEmpty)
                 {
                     Entity colony = clock.GetSingletonEntity();

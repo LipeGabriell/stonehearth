@@ -201,7 +201,7 @@ namespace Hearth.Village
                     }
                 }
                 float3 at = VillagerBody.Centre(em.GetComponentData<TravelMeeting>(t.Meeting).Cell);
-                using var q = em.CreateEntityQuery(ComponentType.ReadOnly<GroundItem>());
+                using var q = Lookup.Of<GroundItem>(em);
                 using var items = q.ToComponentDataArray<GroundItem>(Allocator.Temp);
                 foreach (GroundItem item in items)
                     if (item.Count > 0 && math.distance(VillagerBody.Centre(item.Cell), at) <= TravelRules.QuietReach) f.Piles += Outposts.Stacks(item.Count);

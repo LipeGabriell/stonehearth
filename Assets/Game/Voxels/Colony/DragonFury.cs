@@ -256,7 +256,7 @@ namespace Hearth.Village
             if (trail.Length == 0) return;
             var cells = new NativeHashSet<int3>(trail.Length, Allocator.Temp);
             for (int i = 0; i < trail.Length; i++) cells.Add(trail[i].Cell);
-            using (var q = em.CreateEntityQuery(typeof(Villager), typeof(VillagerBody), typeof(VillagerNeeds)))
+            using (var q = Lookup.Of<Villager, VillagerBody, VillagerNeeds>(em))
             using (var all = q.ToEntityArray(Allocator.Temp))
                 foreach (Entity v in all)
                 {
@@ -377,7 +377,7 @@ namespace Hearth.Village
         static void People(EntityManager em, List<Person> into)
         {
             into.Clear();
-            using var q = em.CreateEntityQuery(typeof(Villager), typeof(VillagerBody));
+            using var q = Lookup.Of<Villager, VillagerBody>(em);
             using var all = q.ToEntityArray(Allocator.Temp);
             foreach (Entity v in all)
             {
@@ -638,7 +638,7 @@ namespace Hearth.Village
                 trail.Add(new DragonFireTrail { Cell = cell, Until = now + DragonFuryRules.TrailSeconds });
             }
             // As peças de madeira no chão marcado.
-            using (var q = em.CreateEntityQuery(ComponentType.ReadOnly<MechanicalPart>(), ComponentType.Exclude<BurningPart>()))
+            using (var q = Lookup.Without<BurningPart>.With<MechanicalPart>(em))
             using (var entities = q.ToEntityArray(Allocator.Temp))
             using (var parts = q.ToComponentDataArray<MechanicalPart>(Allocator.Temp))
             {
@@ -741,7 +741,7 @@ namespace Hearth.Village
             }
             // As outras unidades no chão ao alcance (orcs, bichos selvagens, criaturas do vulcão): a
             // mesma regra de passos; o caminho delas é refeito.
-            using (var q = em.CreateEntityQuery(typeof(Raider)))
+            using (var q = Lookup.Of<Raider>(em))
             using (var all = q.ToEntityArray(Allocator.Temp))
                 foreach (Entity e in all)
                 {
@@ -754,7 +754,7 @@ namespace Hearth.Village
                     em.SetComponentData(e, r);
                     moved++;
                 }
-            using (var q = em.CreateEntityQuery(typeof(WildAnimal)))
+            using (var q = Lookup.Of<WildAnimal>(em))
             using (var all = q.ToEntityArray(Allocator.Temp))
                 foreach (Entity e in all)
                 {
@@ -765,7 +765,7 @@ namespace Hearth.Village
                     em.SetComponentData(e, a);
                     moved++;
                 }
-            using (var q = em.CreateEntityQuery(typeof(VolcanoCreature)))
+            using (var q = Lookup.Of<VolcanoCreature>(em))
             using (var all = q.ToEntityArray(Allocator.Temp))
                 foreach (Entity e in all)
                 {

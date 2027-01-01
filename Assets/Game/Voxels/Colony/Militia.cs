@@ -266,7 +266,7 @@ namespace Hearth.Village
             var list = new List<Entity>();
             var map = new SettlementMap();
             map.Refresh(em);
-            using var q = em.CreateEntityQuery(typeof(MechanicalPart));
+            using var q = Lookup.Of<MechanicalPart>(em);
             using var parts = q.ToEntityArray(Allocator.Temp);
             foreach (Entity e in parts)
             {
@@ -284,7 +284,7 @@ namespace Hearth.Village
             spears = slings = 0;
             var map = new SettlementMap();
             map.Refresh(em);
-            using var q = em.CreateEntityQuery(typeof(GroundItem));
+            using var q = Lookup.Of<GroundItem>(em);
             using var items = q.ToComponentDataArray<GroundItem>(Allocator.Temp);
             foreach (GroundItem g in items)
             {
@@ -339,7 +339,7 @@ namespace Hearth.Village
                 t.Spears += r.Spears;
                 t.Slings += r.Slings;
             }
-            using var q = em.CreateEntityQuery(typeof(Villager));
+            using var q = Lookup.Of<Villager>(em);
             using var all = q.ToEntityArray(Allocator.Temp);
             foreach (Entity v in all)
             {
@@ -360,7 +360,7 @@ namespace Hearth.Village
         {
             if (em.HasComponent<MilitiaCall>(settlement)) return "já convocada";
             int marked = 0;
-            using (var q = em.CreateEntityQuery(typeof(Villager)))
+            using (var q = Lookup.Of<Villager>(em))
             using (var all = q.ToEntityArray(Allocator.Temp))
                 foreach (Entity v in all) if (Answers(em, v, settlement)) marked++;
             if (marked == 0) return "ninguém marcado na milícia";
@@ -383,7 +383,7 @@ namespace Hearth.Village
             int weapons = OnGround(em, settlement, out _, out _);
             foreach (Entity rack in Racks(em, settlement)) weapons += RackOf(em, rack).Count;
             var answering = new List<(int id, Entity v)>();
-            using (var q = em.CreateEntityQuery(typeof(Villager)))
+            using (var q = Lookup.Of<Villager>(em))
             using (var all = q.ToEntityArray(Allocator.Temp))
                 foreach (Entity v in all)
                     if (Answers(em, v, settlement)) answering.Add((em.GetComponentData<Villager>(v).Id, v));
@@ -420,7 +420,7 @@ namespace Hearth.Village
             double now = em.GetComponentData<WorldTime>(Colony.Ensure(em)).Seconds;
             bool proud = call.Fought && !call.Lost;
             VillagerSystem sim = em.World.GetExistingSystemManaged<VillagerSystem>();
-            using var q = em.CreateEntityQuery(typeof(Villager));
+            using var q = Lookup.Of<Villager>(em);
             using var all = q.ToEntityArray(Allocator.Temp);
             foreach (Entity v in all)
             {
@@ -442,7 +442,7 @@ namespace Hearth.Village
         /// <summary>A "Vigília longa": depois de 4 horas convocada, renovada a cada hora em quem está nela.</summary>
         public static void Vigil(EntityManager em, double now)
         {
-            using var q = em.CreateEntityQuery(typeof(MilitiaCall));
+            using var q = Lookup.Of<MilitiaCall>(em);
             using var calls = q.ToEntityArray(Allocator.Temp);
             if (calls.Length == 0) return;
             double hour = WorldTime.DayLength / 24.0;
@@ -455,7 +455,7 @@ namespace Hearth.Village
                 if (now - call.Since < vigil * hour || (call.VigilAt > call.Since && now - call.VigilAt < hour)) continue;
                 call.VigilAt = now;
                 em.SetComponentData(s, call);
-                using var vq = em.CreateEntityQuery(typeof(Villager), typeof(Militiaman));
+                using var vq = Lookup.Of<Villager, Militiaman>(em);
                 using var all = vq.ToEntityArray(Allocator.Temp);
                 foreach (Entity v in all)
                     if (Mustered(em, v) && Settlements.HomeOf(em, v) == s) Thoughts.Add(em, v, ThoughtKind.LongVigil, now);
@@ -490,7 +490,7 @@ namespace Hearth.Village
         public static H26Save Capture(EntityManager em)
         {
             var save = new H26Save();
-            using (var q = em.CreateEntityQuery(typeof(Villager), typeof(Militiaman)))
+            using (var q = Lookup.Of<Villager, Militiaman>(em))
             using (var all = q.ToEntityArray(Allocator.Temp))
                 foreach (Entity v in all)
                 {
@@ -505,7 +505,7 @@ namespace Hearth.Village
                     MilitiaCall c = em.GetComponentData<MilitiaCall>(order[i]);
                     save.calls.Add(new CallDto { settlement = i, since = c.Since, vigilAt = c.VigilAt, fought = c.Fought, lost = c.Lost });
                 }
-            using (var q = em.CreateEntityQuery(typeof(MechanicalPart)))
+            using (var q = Lookup.Of<MechanicalPart>(em))
             using (var parts = q.ToEntityArray(Allocator.Temp))
                 foreach (Entity e in parts)
                 {

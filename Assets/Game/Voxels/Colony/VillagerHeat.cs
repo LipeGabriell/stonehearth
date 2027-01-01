@@ -21,7 +21,7 @@ namespace Hearth.Village
         void LavaFrame()
         {
             _lavaFrame = Lava.TryState(EntityManager, out _lava);
-            using var q = EntityManager.CreateEntityQuery(typeof(WorldMapData));
+            using var q = Lookup.Of<WorldMapData>(EntityManager);
             _volcanoSite = q.IsEmpty ? default : q.GetSingleton<WorldMapData>().Map.Volcano;
         }
 

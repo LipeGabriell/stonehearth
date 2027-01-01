@@ -215,7 +215,7 @@ namespace Hearth.Village
         void Helpers(double now)
         {
             EntityManager em = EntityManager;
-            using var q = em.CreateEntityQuery(ComponentType.ReadOnly<AmbushHelp>(), ComponentType.ReadOnly<VillagerBody>());
+            using var q = Lookup.Of<AmbushHelp, VillagerBody>(em);
             if (q.IsEmpty) return;
             using NativeArray<Entity> all = q.ToEntityArray(Allocator.Temp);
             var home = new Dictionary<int3, List<Entity>>();
@@ -247,7 +247,7 @@ namespace Hearth.Village
         bool OrcNear(float3 at)
         {
             EntityManager em = EntityManager;
-            using var q = em.CreateEntityQuery(ComponentType.ReadOnly<Raider>(), ComponentType.Exclude<Travelling>());
+            using var q = Lookup.Without<Travelling>.With<Raider>(em);
             using var orcs = q.ToComponentDataArray<Raider>(Allocator.Temp);
             foreach (Raider r in orcs) if (r.Health > 0f && math.distance(r.Position, at) <= TravelRules.QuietReach) return true;
             return false;
@@ -256,7 +256,7 @@ namespace Hearth.Village
         bool FallenNear(float3 at)
         {
             EntityManager em = EntityManager;
-            using var q = em.CreateEntityQuery(ComponentType.ReadOnly<KnockedOut>(), ComponentType.ReadOnly<VillagerBody>());
+            using var q = Lookup.Of<KnockedOut, VillagerBody>(em);
             using var bodies = q.ToComponentDataArray<VillagerBody>(Allocator.Temp);
             foreach (VillagerBody b in bodies) if (math.distance(b.Position, at) <= TravelRules.QuietReach) return true;
             return false;

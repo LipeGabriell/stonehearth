@@ -126,7 +126,7 @@ namespace Hearth.Village
         void OwlSees(Entity v, float3 at)
         {
             EntityManager em = EntityManager;
-            using var q = em.CreateEntityQuery(typeof(Raider));
+            using var q = Lookup.Of<Raider>(em);
             if (q.IsEmpty) return;
             using var all = q.ToEntityArray(Allocator.Temp);
             foreach (Entity r in all)

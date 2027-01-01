@@ -33,7 +33,7 @@ namespace Hearth.Village
             var reader = VoxelReader.Create(em);
             int3 focus = new int3(anchor.x, TerrainGenerator.SurfaceHeight(anchor.x, anchor.y, ctx), anchor.y);
             if (!reader.IsLoaded(focus)) return;
-            using var banners = em.CreateEntityQuery(ComponentType.ReadOnly<ColonyBanner>());
+            using var banners = Lookup.Of<ColonyBanner>(em);
             if (!banners.IsEmpty && math.distance((float2)banners.GetSingleton<ColonyBanner>().Cell.xz, anchor) < 42f) return;
             var edits = em.GetBuffer<VoxelEditRequest>(stateEntity);
             if (edits.Length > 0) return; // never race pending player or simulation edits

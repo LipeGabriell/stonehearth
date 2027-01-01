@@ -104,7 +104,7 @@ namespace Hearth.Client
         /// <summary>The camera back to the village's banner.</summary>
         void GoToBanner()
         {
-            using var q = Em.CreateEntityQuery(typeof(ColonyBanner));
+            using var q = Lookup.Of<ColonyBanner>(Em);
             if (q.IsEmpty || Camera.main == null || !Camera.main.TryGetComponent(out CameraRig rig)) return;
             int3 b = q.GetSingleton<ColonyBanner>().Cell;
             rig.JumpTo(new Vector3(b.x + 0.5f, b.y, b.z + 0.5f));
@@ -467,7 +467,7 @@ namespace Hearth.Client
                     }
                     AddSubButton("Ponto de reunião", "icons/flag", false, "", () => UseTool(Tool.Rally), "Clique no mapa para escolher onde os guardas se reúnem.");
                     AddSubButton("Posto de vigia", "icons/flag", false, "", () => UseTool(Tool.Lookout), "Marque o alto de uma torre para avisar a vila mais cedo; arqueiros também ganham alcance.");
-                    using (var wq = Em.CreateEntityQuery(typeof(RaidWarning)))
+                    using (var wq = Lookup.Of<RaidWarning>(Em))
                         if (!wq.IsEmpty)
                             AddSubButton($"Pagar pedágio ({Defense.Toll(Em)} moedas)", "icons/coins", false, "", () =>
                             {
@@ -899,7 +899,7 @@ namespace Hearth.Client
             var people = Cozy.Row(4);
             people.style.flexWrap = Wrap.Wrap;
             people.style.marginTop = 6;
-            using (var q = em.CreateEntityQuery(typeof(Hearth.Village.Villager)))
+            using (var q = Lookup.Of<Hearth.Village.Villager>(em))
             using (var all = q.ToEntityArray(Allocator.Temp))
                 foreach (Entity v in all)
                 {
@@ -1105,7 +1105,7 @@ namespace Hearth.Client
 
         static Entity FindAvailableCartographer(EntityManager em)
         {
-            using var q = em.CreateEntityQuery(typeof(Hearth.Village.Villager));
+            using var q = Lookup.Of<Hearth.Village.Villager>(em);
             using var villagers = q.ToEntityArray(Allocator.Temp);
             foreach (Entity e in villagers)
             {
@@ -1117,7 +1117,7 @@ namespace Hearth.Client
 
         static bool HasCartographer(EntityManager em)
         {
-            using var q = em.CreateEntityQuery(typeof(Hearth.Village.Villager));
+            using var q = Lookup.Of<Hearth.Village.Villager>(em);
             using var villagers = q.ToEntityArray(Allocator.Temp);
             foreach (Entity e in villagers)
             {
@@ -1292,7 +1292,7 @@ namespace Hearth.Client
             EntityManager em = Em;
             people = 0;
             mood = 0f;
-            using var q = em.CreateEntityQuery(typeof(Hearth.Village.Villager), typeof(VillagerNeeds));
+            using var q = Lookup.Of<Hearth.Village.Villager, VillagerNeeds>(em);
             using var all = q.ToEntityArray(Allocator.Temp);
             foreach (Entity v in all)
             {

@@ -104,7 +104,7 @@ namespace Hearth.Village
         public static bool Inside(EntityManager em, int3 feet, out Entity stall)
         {
             stall = Entity.Null;
-            using (var q = em.CreateEntityQuery(typeof(MechanicsState)))
+            using (var q = Lookup.Of<MechanicsState>(em))
                 if (q.IsEmpty) return false;
             NativeHashMap<int3, Entity> occupied = MechanicsApi.State(em).Occupancy;
             if (!occupied.TryGetValue(feet, out Entity e) || !em.Exists(e) || !em.HasComponent<MechanicalPart>(e)) return false;
@@ -116,7 +116,7 @@ namespace Hearth.Village
         /// <summary>Is there anything on this stall to sell?</summary>
         public static bool HasGoods(EntityManager em, Entity stall)
         {
-            using var q = em.CreateEntityQuery(typeof(Stockpile), typeof(StockpileSlot));
+            using var q = Lookup.Of<Stockpile, StockpileSlot>(em);
             using var piles = q.ToEntityArray(Allocator.Temp);
             foreach (Entity p in piles)
             {
@@ -130,7 +130,7 @@ namespace Hearth.Village
         /// <summary>Is a traveller in the village who has not bought anything yet?</summary>
         public static bool ShopperAround(EntityManager em)
         {
-            using var q = em.CreateEntityQuery(typeof(Traveller));
+            using var q = Lookup.Of<Traveller>(em);
             using var all = q.ToComponentDataArray<Traveller>(Allocator.Temp);
             foreach (Traveller t in all)
                 if (!t.Shopped && !t.Leaving) return true;

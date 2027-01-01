@@ -164,7 +164,7 @@ namespace Hearth.Client
         {
             // O rio é sempre o mesmo: só se olha de novo quando a câmera anda.
             var here = (int2)math.floor(new float2(focus.x, focus.z) / 8f);
-            using (var config = em.CreateEntityQuery(typeof(VoxelWorldConfig), typeof(WorldMapData)))
+            using (var config = Lookup.Of<VoxelWorldConfig, WorldMapData>(em))
             {
                 if (!config.IsEmpty)
                 {
@@ -177,7 +177,7 @@ namespace Hearth.Client
             }
             _fish.Clear();
             _stretches.Clear();
-            using var query = em.CreateEntityQuery(typeof(VoxelWorldConfig), typeof(WorldMapData));
+            using var query = Lookup.Of<VoxelWorldConfig, WorldMapData>(em);
             if (query.IsEmpty) return;
             TerrainContext ctx = VoxelWorldBootstrap.TerrainContextOf(em);
             WorldMap map = ctx.Map;

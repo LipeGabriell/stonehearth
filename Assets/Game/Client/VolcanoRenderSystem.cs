@@ -52,7 +52,7 @@ namespace Hearth.Client
                     Creature(c, t);
                 }
             }
-            using (var q = EntityManager.CreateEntityQuery(typeof(WorldMapData)))
+            using (var q = Lookup.Of<WorldMapData>(EntityManager))
             {
                 if (q.IsEmpty) return;
                 VolcanoSite site = q.GetSingleton<WorldMapData>().Map.Volcano;

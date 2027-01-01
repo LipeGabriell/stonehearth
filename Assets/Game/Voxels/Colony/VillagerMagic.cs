@@ -194,7 +194,7 @@ namespace Hearth.Village
         {
             EntityManager em = EntityManager;
             cell = default;
-            using var q = em.CreateEntityQuery(typeof(Raider));
+            using var q = Lookup.Of<Raider>(em);
             if (q.IsEmpty) return false;
             using var raiders = q.ToComponentDataArray<Raider>(Allocator.Temp);
             int coming = 0;
@@ -212,7 +212,7 @@ namespace Hearth.Village
             if (!Nav.TryStandNear(ref _w, (int2)math.floor(half.xz), (int)math.floor(half.y), 3, out cell)) return false;
             // Ninguém da vila na linha nem do lado de lá dela.
             float2 way = math.normalizesafe(first.xz - at.xz);
-            using var folk = em.CreateEntityQuery(typeof(Villager), typeof(VillagerBody));
+            using var folk = Lookup.Of<Villager, VillagerBody>(em);
             using var bodies = folk.ToComponentDataArray<VillagerBody>(Allocator.Temp);
             foreach (VillagerBody b in bodies)
                 if (math.distance(b.Position, first) < reach && math.dot(b.Position.xz - ((float3)cell).xz, way) > -1.5f) return false;

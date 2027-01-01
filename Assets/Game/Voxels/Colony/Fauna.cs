@@ -54,7 +54,7 @@ namespace Hearth.Village
 
         public static int RatingOf(EntityManager em, int2 region)
         {
-            using var q = em.CreateEntityQuery(typeof(VoxelWorldConfig));
+            using var q = Lookup.Of<VoxelWorldConfig>(em);
             if (q.IsEmpty) return 0;
             // A nota só depende do mundo (semente, gerador, relevo, tamanho), nunca muda nele e custa caro
             // (uma amostra do terreno da região inteira): a virada do dia a pede para toda região conhecida.
@@ -118,7 +118,7 @@ namespace Hearth.Village
         public static void Migrate(EntityManager em, Entity colony, int day)
         {
             int2 regions = new int2(int.MaxValue);
-            using (var q = em.CreateEntityQuery(typeof(VoxelWorldConfig)))
+            using (var q = Lookup.Of<VoxelWorldConfig>(em))
                 if (!q.IsEmpty)
                 {
                     VoxelWorldConfig c = q.GetSingleton<VoxelWorldConfig>();

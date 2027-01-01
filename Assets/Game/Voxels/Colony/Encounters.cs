@@ -82,7 +82,7 @@ namespace Hearth.Village
 
         static Entity FriendlyTown(EntityManager em, float from)
         {
-            using var q = em.CreateEntityQuery(typeof(Town));
+            using var q = Lookup.Of<Town>(em);
             using var towns = q.ToEntityArray(Allocator.Temp);
             foreach (Entity e in towns)
             {
@@ -94,7 +94,7 @@ namespace Hearth.Village
 
         static Entity AnyTown(EntityManager em)
         {
-            using var q = em.CreateEntityQuery(typeof(Town));
+            using var q = Lookup.Of<Town>(em);
             using var towns = q.ToEntityArray(Allocator.Temp);
             for (int i = towns.Length - 1; i >= 0; i--) if (em.GetComponentData<Town>(towns[i]).Known) return towns[i];
             return Entity.Null;
@@ -142,7 +142,7 @@ namespace Hearth.Village
                     ColonyLog.PostQuiet(em, $"{All[i].Title}: alguém espera uma resposta.", MessageKind.Decision); // o cartão da escolha já está na tela
                     break;
                 }
-            using var q = em.CreateEntityQuery(typeof(Lent));
+            using var q = Lookup.Of<Lent>(em);
             using var lent = q.ToEntityArray(Allocator.Temp);
             double now = Now(em);
             foreach (Entity v in lent)

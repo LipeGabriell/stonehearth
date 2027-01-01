@@ -196,7 +196,7 @@ namespace Hearth.Client
             DenArt.Draw(em);
             DrawEngineMarks(em);
 
-            using (var colonyQuery = em.CreateEntityQuery(typeof(ColonyBanner), typeof(HarvestOrder)))
+            using (var colonyQuery = Lookup.Of<ColonyBanner, HarvestOrder>(em))
             {
                 if (!colonyQuery.IsEmpty)
                 {
@@ -226,7 +226,7 @@ namespace Hearth.Client
         static void DrawMarks(EntityManager em)
         {
             s_marked.Clear();
-            using (var q = em.CreateEntityQuery(typeof(ConstructionSite), typeof(BuildTask)))
+            using (var q = Lookup.Of<ConstructionSite, BuildTask>(em))
             using (NativeArray<Entity> sites = q.ToEntityArray(Allocator.Temp))
                 foreach (Entity site in sites)
                 {
@@ -348,12 +348,12 @@ namespace Hearth.Client
         /// <summary>Where each catapult is set to drop its stones: a ring of flat tiles on the ground.</summary>
         static void DrawEngineMarks(EntityManager em)
         {
-            using var q = em.CreateEntityQuery(typeof(EngineCrew), typeof(Hearth.Voxels.Mechanics.MechanicalPart));
+            using var q = Lookup.Of<EngineCrew, Hearth.Voxels.Mechanics.MechanicalPart>(em);
             if (q.IsEmpty) return;
             using var crews = q.ToComponentDataArray<EngineCrew>(Allocator.Temp);
             using var engines = q.ToComponentDataArray<Hearth.Voxels.Mechanics.MechanicalPart>(Allocator.Temp);
             double now = 0;
-            using (var tq = em.CreateEntityQuery(typeof(WorldTime))) if (!tq.IsEmpty) now = tq.GetSingleton<WorldTime>().Seconds;
+            using (var tq = Lookup.Of<WorldTime>(em)) if (!tq.IsEmpty) now = tq.GetSingleton<WorldTime>().Seconds;
             int r = Mathf.CeilToInt(SiegeEngines.AimRadius);
             for (int k = 0; k < crews.Length; k++)
             {
@@ -395,11 +395,11 @@ namespace Hearth.Client
         static void DrawRaiders(EntityManager em)
         {
             if (!VoxArt.Ready) return;
-            using var q = em.CreateEntityQuery(typeof(Raider));
+            using var q = Lookup.Of<Raider>(em);
             if (q.IsEmpty) return;
             ClanArt.Refresh(em);
             double now = 0;
-            using (var tq = em.CreateEntityQuery(typeof(WorldTime))) if (!tq.IsEmpty) now = tq.GetSingleton<WorldTime>().Seconds;
+            using (var tq = Lookup.Of<WorldTime>(em)) if (!tq.IsEmpty) now = tq.GetSingleton<WorldTime>().Seconds;
             using var raiders = q.ToComponentDataArray<Raider>(Allocator.Temp);
             using var orcs = q.ToEntityArray(Allocator.Temp);
             for (int i = 0; i < raiders.Length; i++)
@@ -450,7 +450,7 @@ namespace Hearth.Client
         /// encomenda, sem corpo próprio).</summary>
         static void DrawCaravanHerds(EntityManager em, float time)
         {
-            using var q = em.CreateEntityQuery(typeof(NeighbourCaravan), typeof(TravelMember));
+            using var q = Lookup.Of<NeighbourCaravan, TravelMember>(em);
             if (q.IsEmpty) return;
             using var groups = q.ToEntityArray(Allocator.Temp);
             foreach (Entity g in groups)
@@ -479,7 +479,7 @@ namespace Hearth.Client
             if (!VoxArt.Ready) return;
             DrawCaravanHerds(em, time);
             // (The fence round a pen is the player's own: fence pieces, a gate.)
-            using var aq = em.CreateEntityQuery(typeof(Animal));
+            using var aq = Lookup.Of<Animal>(em);
             if (aq.IsEmpty) return;
             using var animalEntities = aq.ToEntityArray(Allocator.Temp);
             foreach (Entity ae in animalEntities)

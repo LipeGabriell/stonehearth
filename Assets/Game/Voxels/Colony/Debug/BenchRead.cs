@@ -123,7 +123,7 @@ namespace Hearth.Village
 
         static void List<T>(EntityManager em, StringBuilder sb, string label, float3 at, float reach, System.Func<T, float3> pos, System.Func<T, string> describe) where T : unmanaged, IComponentData
         {
-            using var q = em.CreateEntityQuery(ComponentType.ReadOnly<T>());
+            using var q = Lookup.Of<T>(em);
             using var all = q.ToComponentDataArray<T>(Allocator.Temp);
             int n = 0;
             var line = new StringBuilder();

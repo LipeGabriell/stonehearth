@@ -207,7 +207,7 @@ namespace Hearth.Village
         void MendDepot(in OrcCamp camp, double now)
         {
             if (!Fame.On(EntityManager) || camp.BurntAt <= 0 || now - camp.BurntAt < CampTiers.DepotDays * WorldTime.DayLength) return;
-            using var q = EntityManager.CreateEntityQuery(typeof(CampStructure));
+            using var q = Lookup.Of<CampStructure>(EntityManager);
             using var all = q.ToEntityArray(Allocator.Temp);
             foreach (Entity e in all)
             {

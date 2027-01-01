@@ -46,7 +46,7 @@ namespace Hearth.Client
         static Dictionary<Entity, InHand> OrdersInHand(EntityManager em)
         {
             var hands = new Dictionary<Entity, InHand>();
-            using var q = em.CreateEntityQuery(typeof(Villager), typeof(VillagerTask), typeof(CraftBag));
+            using var q = Lookup.Of<Villager, VillagerTask, CraftBag>(em);
             using var all = q.ToEntityArray(Allocator.Temp);
             foreach (Entity v in all)
             {
@@ -87,7 +87,7 @@ namespace Hearth.Client
         /// <summary>O primeiro aldeão com um lote deste pedido na fila dele (null: ninguém).</summary>
         static string QueuedWith(EntityManager em, Entity order)
         {
-            using var q = em.CreateEntityQuery(typeof(Villager), typeof(QueuedCraft));
+            using var q = Lookup.Of<Villager, QueuedCraft>(em);
             using var all = q.ToEntityArray(Allocator.Temp);
             foreach (Entity v in all)
                 foreach (QueuedCraft job in em.GetBuffer<QueuedCraft>(v, true))

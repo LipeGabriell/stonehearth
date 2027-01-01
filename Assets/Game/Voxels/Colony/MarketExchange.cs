@@ -131,7 +131,7 @@ namespace Hearth.Village
             Entity colony = Colony.Ensure(em);
             DynamicBuffer<MarketQuote> quotes = em.GetBuffer<MarketQuote>(colony);
             DynamicBuffer<MarketHistory> history = em.GetBuffer<MarketHistory>(colony);
-            using var townsQuery = em.CreateEntityQuery(typeof(Town));
+            using var townsQuery = Lookup.Of<Town>(em);
             using var towns = townsQuery.ToComponentDataArray<Town>(Unity.Collections.Allocator.Temp);
             for (int i = 0; i < quotes.Length; i++)
             {

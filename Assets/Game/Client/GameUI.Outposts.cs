@@ -281,7 +281,7 @@ namespace Hearth.Client
             if (!_outpostSending) return;
             var pick = Cozy.Inset();
             pick.style.marginTop = 6;
-            using var q = em.CreateEntityQuery(ComponentType.ReadOnly<Villager>(), ComponentType.ReadOnly<VillagerBody>());
+            using var q = Lookup.Of<Villager, VillagerBody>(em);
             using var all = q.ToEntityArray(Allocator.Temp);
             var candidates = new List<Entity>();
             foreach (Entity v in all) if (Outposts.SendBlocked(em, post, v) == null) candidates.Add(v);
@@ -741,7 +741,7 @@ namespace Hearth.Client
             who.style.flexBasis = 0;
             who.Add(Cozy.SectionHead("Quem vai", "icons/people", extra: $"{_foundGroup.Count} · de {OutpostRules.FewestFounders} a {OutpostRules.MostFounders}"));
             var people = Cozy.Inset();
-            using (var q = em.CreateEntityQuery(ComponentType.ReadOnly<Villager>(), ComponentType.ReadOnly<VillagerBody>()))
+            using (var q = Lookup.Of<Villager, VillagerBody>(em))
             using (var all = q.ToEntityArray(Allocator.Temp))
             {
                 var list = new List<Entity>();

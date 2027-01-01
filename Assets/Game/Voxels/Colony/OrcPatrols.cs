@@ -186,7 +186,7 @@ namespace Hearth.Village
     {
         public static Entity Ensure(EntityManager em)
         {
-            using (var q = em.CreateEntityQuery(typeof(TrackLog)))
+            using (var q = Lookup.Of<TrackLog>(em))
                 if (!q.IsEmpty) return q.GetSingletonEntity();
             Entity e = em.CreateEntity(typeof(TrackLog), typeof(Track));
             em.SetName(e, "Tracks");
@@ -228,7 +228,7 @@ namespace Hearth.Village
         {
             e = Entity.Null;
             p = default;
-            using var q = em.CreateEntityQuery(typeof(PatrolParty));
+            using var q = Lookup.Of<PatrolParty>(em);
             if (q.IsEmpty) return false;
             using var all = q.ToEntityArray(Allocator.Temp);
             foreach (Entity x in all)
@@ -254,7 +254,7 @@ namespace Hearth.Village
         public static List<Entity> Members(EntityManager em, int campId = 0)
         {
             var list = new List<Entity>();
-            using var q = em.CreateEntityQuery(ComponentType.ReadOnly<Raider>(), ComponentType.ReadOnly<OrcPatrol>());
+            using var q = Lookup.Of<Raider, OrcPatrol>(em);
             using var all = q.ToEntityArray(Allocator.Temp);
             foreach (Entity e in all) if (campId == 0 || OrcCamps.Same(em, em.GetComponentData<Raider>(e).CampId, campId)) list.Add(e);
             return list;
@@ -266,7 +266,7 @@ namespace Hearth.Village
 
         static bool Any<T>(EntityManager em, int campId) where T : unmanaged, IComponentData
         {
-            using var q = em.CreateEntityQuery(ComponentType.ReadOnly<Raider>(), ComponentType.ReadOnly<T>());
+            using var q = Lookup.Of<Raider, T>(em);
             if (q.IsEmpty) return false;
             if (campId == 0) return true;
             using var all = q.ToComponentDataArray<Raider>(Allocator.Temp);
@@ -293,7 +293,7 @@ namespace Hearth.Village
         {
             if (Party(em, out Entity party, out _, campId)) em.DestroyEntity(party);
             var orcs = new List<Entity>();
-            using (var q = em.CreateEntityQuery(ComponentType.ReadOnly<Raider>()))
+            using (var q = Lookup.Of<Raider>(em))
             using (var all = q.ToEntityArray(Allocator.Temp))
                 foreach (Entity e in all)
                     if (OrcCamps.Same(em, em.GetComponentData<Raider>(e).CampId, campId) && !em.HasComponent<NeighbourSoldier>(e)
@@ -328,7 +328,7 @@ namespace Hearth.Village
         /// <summary>The nearest spot by the edge of the map.</summary>
         static int3 Edge(EntityManager em, int3 from)
         {
-            using var q = em.CreateEntityQuery(typeof(VoxelWorldConfig));
+            using var q = Lookup.Of<VoxelWorldConfig>(em);
             if (q.IsEmpty) return from;
             VoxelWorldConfig cfg = q.GetSingleton<VoxelWorldConfig>();
             int2 size = cfg.WorldSizeInColumns * cfg.SubchunkSize.xz;
@@ -363,7 +363,7 @@ namespace Hearth.Village
         public static List<PartySave> CaptureAll(EntityManager em)
         {
             var list = new List<PartySave>();
-            using var q = em.CreateEntityQuery(typeof(PatrolParty));
+            using var q = Lookup.Of<PatrolParty>(em);
             using var all = q.ToEntityArray(Allocator.Temp);
             foreach (Entity e in all) list.Add(Capture(em, e));
             return list;
@@ -454,7 +454,7 @@ namespace Hearth.Village
         {
             EntityManager em = EntityManager;
             var list = new List<(Entity e, float d)>();
-            using (var q = em.CreateEntityQuery(ComponentType.ReadOnly<Raider>(), ComponentType.ReadOnly<AtCamp>(), ComponentType.Exclude<Warband>()))
+            using (var q = Lookup.Without<Warband>.With<Raider, AtCamp>(em))
             using (var all = q.ToEntityArray(Allocator.Temp))
                 foreach (Entity e in all)
                 {
@@ -485,7 +485,7 @@ namespace Hearth.Village
             PatrolParty p = em.GetComponentData<PatrolParty>(pe);
 
             _patrolOut.Clear();
-            using (var q = em.CreateEntityQuery(ComponentType.ReadOnly<Raider>(), ComponentType.ReadOnly<OrcPatrol>(), ComponentType.Exclude<Travelling>()))
+            using (var q = Lookup.Without<Travelling>.With<Raider, OrcPatrol>(em))
             using (var all = q.ToEntityArray(Allocator.Temp))
                 foreach (Entity e in all) if (OrcCamps.Same(em, em.GetComponentData<Raider>(e).CampId, camp.CampId)) _patrolOut.Add(e);
             Works(camp, p.State != PatrolState.Home);
@@ -513,7 +513,7 @@ namespace Hearth.Village
             {
                 if (CampRules.FarBeat(camp)) KeepBeat(em, pe, camp);
                 if (_patrolOut.Count == 0) { em.SetComponentData(pe, p); ScoutLife(pe, home, banner, camp, time); RoadBandLife( camp, time); return; } // os dois na estrada
-                using (var configs = em.CreateEntityQuery(typeof(VoxelWorldConfig)))
+                using (var configs = Lookup.Of<VoxelWorldConfig>(em))
                     if (!configs.IsEmpty)
                         StreamAnchors.Put(em, pe, AnchorKind.Encounter, StreamAnchors.ColumnOf(em.GetComponentData<Raider>(_patrolOut[0]).Position, configs.GetSingleton<VoxelWorldConfig>()));
                 if (p.State == PatrolState.Marching) StartBeat(pe, ref p, camp, banner, now);
@@ -529,7 +529,7 @@ namespace Hearth.Village
         /// <summary>O chão em volta do ponto de ronda fica carregado enquanto a patrulha está fora.</summary>
         static void KeepBeat(EntityManager em, Entity pe, in OrcCamp camp)
         {
-            using var configs = em.CreateEntityQuery(typeof(VoxelWorldConfig));
+            using var configs = Lookup.Of<VoxelWorldConfig>(em);
             if (!configs.IsEmpty) StreamAnchors.Put(em, pe, AnchorKind.Patrol, StreamAnchors.ColumnOf(camp.Beat, configs.GetSingleton<VoxelWorldConfig>()));
         }
 
@@ -666,7 +666,7 @@ namespace Hearth.Village
             if (!lookout) return; // ninguém fora para ver
             float reach = CampRules.WorkReach;
             float2 beat = CampRules.BeatOf(camp);
-            using (var q = em.CreateEntityQuery(typeof(ConstructionSite), typeof(BuildTask)))
+            using (var q = Lookup.Of<ConstructionSite, BuildTask>(em))
             using (var sites = q.ToEntityArray(Allocator.Temp))
                 foreach (Entity s in sites)
                 {
@@ -676,11 +676,11 @@ namespace Hearth.Village
                 }
             // H2-4: o marco de um posto que a patrulha possa ver de onde anda (o território e mais o que ela enxerga).
             float postReach = math.max(reach, PatrolRules.Territory + CampRules.PostSeenReach);
-            using (var q = em.CreateEntityQuery(typeof(Outpost)))
+            using (var q = Lookup.Of<Outpost>(em))
             using (var posts = q.ToComponentDataArray<Outpost>(Allocator.Temp))
                 foreach (Outpost post in posts)
                     if (math.distance((float2)post.Site.xz, beat) <= (post.Phase == OutpostPhase.Founded ? postReach : reach)) _works.Add(post.Site);
-            using (var q = em.CreateEntityQuery(typeof(RoadWork)))
+            using (var q = Lookup.Of<RoadWork>(em))
             using (var roads = q.ToComponentDataArray<RoadWork>(Allocator.Temp))
                 foreach (RoadWork road in roads)
                     if (math.distance((float2)road.Stand.xz, beat) <= reach) _works.Add(road.Stand);
@@ -947,7 +947,7 @@ namespace Hearth.Village
             float3 from = r.Position;
             prey = Entity.Null;
             float best = PatrolRules.SightReach;
-            using (var q = em.CreateEntityQuery(typeof(WildAnimal)))
+            using (var q = Lookup.Of<WildAnimal>(em))
             using (var all = q.ToEntityArray(Allocator.Temp))
                 foreach (Entity a in all)
                 {
@@ -958,7 +958,7 @@ namespace Hearth.Village
                     best = d;
                     prey = a;
                 }
-            using (var q = em.CreateEntityQuery(typeof(Animal)))
+            using (var q = Lookup.Of<Animal>(em))
             using (var all = q.ToEntityArray(Allocator.Temp))
                 foreach (Entity a in all)
                 {
@@ -1278,7 +1278,7 @@ namespace Hearth.Village
                     _trackFrom[e] = at;
                     Tracks.Leave(em, TrackKind.Orc, (int3)math.floor(at + new float3(0f, 0.01f, 0f)), now);
                 }
-            using (var q = em.CreateEntityQuery(typeof(TravelGroup), typeof(TravelStep)))
+            using (var q = Lookup.Of<TravelGroup, TravelStep>(em))
             using (var groups = q.ToEntityArray(Allocator.Temp))
                 foreach (Entity g in groups)
                 {

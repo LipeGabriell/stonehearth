@@ -14,7 +14,7 @@ namespace Hearth.Village
     {
         public static WorldMap Map(EntityManager em)
         {
-            using var q = em.CreateEntityQuery(typeof(VoxelWorldConfig), typeof(WorldMapData));
+            using var q = Lookup.Of<VoxelWorldConfig, WorldMapData>(em);
             return q.IsEmpty ? default : q.GetSingleton<WorldMapData>().Map;
         }
 
@@ -85,7 +85,7 @@ namespace Hearth.Village
         /// passam a ser conhecidos.</summary>
         public static void RevealAround(EntityManager em)
         {
-            using var bq = em.CreateEntityQuery(typeof(ColonyBanner));
+            using var bq = Lookup.Of<ColonyBanner>(em);
             if (bq.IsEmpty) return;
             int2 home = Regions.Of(bq.GetSingleton<ColonyBanner>().Cell.xz);
             WorldMap map = Map(em);
@@ -187,7 +187,7 @@ namespace Hearth.Village
         void Snapshot(EntityManager em, in WorldMap map, ref VoxelReader w)
         {
             _people.Clear();
-            using var q = em.CreateEntityQuery(typeof(Villager), typeof(VillagerBody));
+            using var q = Lookup.Of<Villager, VillagerBody>(em);
             using var all = q.ToEntityArray(Allocator.Temp);
             foreach (Entity v in all)
             {
@@ -243,7 +243,7 @@ namespace Hearth.Village
             // Corpos que existem, por salão.
             var crawlers = new Dictionary<int, int>();
             var sentinels = new Dictionary<int, Entity>();
-            using (var q = em.CreateEntityQuery(typeof(DeepCreature)))
+            using (var q = Lookup.Of<DeepCreature>(em))
             using (var bodies = q.ToEntityArray(Allocator.Temp))
                 foreach (Entity e in bodies)
                 {
@@ -403,7 +403,7 @@ namespace Hearth.Village
 
         static void Thin(EntityManager em, int hall, int extra)
         {
-            using var q = em.CreateEntityQuery(typeof(DeepCreature));
+            using var q = Lookup.Of<DeepCreature>(em);
             using var bodies = q.ToEntityArray(Allocator.Temp);
             foreach (Entity e in bodies)
             {
@@ -431,7 +431,7 @@ namespace Hearth.Village
         /// <summary>O salão saiu da área carregada: os corpos somem, a vida da sentinela fica guardada.</summary>
         void Unload(EntityManager em, int hall, ref DeepHallState s)
         {
-            using var q = em.CreateEntityQuery(typeof(DeepCreature));
+            using var q = Lookup.Of<DeepCreature>(em);
             using var bodies = q.ToEntityArray(Allocator.Temp);
             foreach (Entity e in bodies)
             {
@@ -448,7 +448,7 @@ namespace Hearth.Village
         void Tablets(EntityManager em)
         {
             int found = 0;
-            using (var q = em.CreateEntityQuery(typeof(Stockpile), typeof(StockpileSlot)))
+            using (var q = Lookup.Of<Stockpile, StockpileSlot>(em))
             using (var piles = q.ToEntityArray(Allocator.Temp))
                 foreach (Entity p in piles)
                     found += StockpileOps.Withdraw(em.GetBuffer<StockpileSlot>(p), Item.Tablet, 99);
@@ -465,7 +465,7 @@ namespace Hearth.Village
         /// <summary>"Viu uma relíquia": quem passa perto de uma exposta, uma vez por dia.</summary>
         void Relics(EntityManager em, double now)
         {
-            using var q = em.CreateEntityQuery(typeof(RelicShown), typeof(MechanicalPart));
+            using var q = Lookup.Of<RelicShown, MechanicalPart>(em);
             if (q.IsEmpty) return;
             using var parts = q.ToComponentDataArray<MechanicalPart>(Allocator.Temp);
             foreach (var p in _people)
@@ -483,7 +483,7 @@ namespace Hearth.Village
 
         public static int RelicsShown(EntityManager em)
         {
-            using var q = em.CreateEntityQuery(typeof(RelicShown), typeof(MechanicalPart));
+            using var q = Lookup.Of<RelicShown, MechanicalPart>(em);
             return q.CalculateEntityCount();
         }
 
@@ -491,7 +491,7 @@ namespace Hearth.Village
 
         void Creatures(EntityManager em, in WorldMap map, ref VoxelReader w, float dt, double now)
         {
-            using var q = em.CreateEntityQuery(typeof(DeepCreature));
+            using var q = Lookup.Of<DeepCreature>(em);
             if (q.IsEmpty) return;
             using var bodies = q.ToEntityArray(Allocator.Temp);
             DeepFinds finds = DeepKnowledge.Of(em);

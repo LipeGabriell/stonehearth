@@ -147,7 +147,7 @@ namespace Hearth.Village
         /// <summary>A pedra de pé construída com pelo menos 6 árvores vivas a até 10 blocos, uma delas a muda ancestral crescida.</summary>
         public static bool NearGrove(EntityManager em, float3 at)
         {
-            using var q = em.CreateEntityQuery(typeof(MechanicalPart));
+            using var q = Lookup.Of<MechanicalPart>(em);
             using var parts = q.ToEntityArray(Allocator.Temp);
             foreach (Entity e in parts)
             {
@@ -176,7 +176,7 @@ namespace Hearth.Village
             if (em.HasBuffer<PlantedTree>(colony))
                 foreach (PlantedTree p in em.GetBuffer<PlantedTree>(colony))
                     if (p.Stage >= 0 && math.distancesq(((float3)p.Tree.Base).xz, stone.xz) <= r2 && seen.Add(p.Tree.Base)) trees++;
-            using (var q = em.CreateEntityQuery(typeof(StandingTree)))
+            using (var q = Lookup.Of<StandingTree>(em))
             using (var standing = q.ToComponentDataArray<StandingTree>(Allocator.Temp))
                 foreach (StandingTree t in standing)
                     if (math.distancesq(((float3)t.Site.Base).xz, stone.xz) <= r2 && seen.Add(t.Site.Base)) trees++;
@@ -188,7 +188,7 @@ namespace Hearth.Village
         /// <summary>O Favor mudou: abaixo de 0 o Druida fica calado; com 40, volta.</summary>
         public static void FavorChanged(EntityManager em, int before, int after)
         {
-            using var q = em.CreateEntityQuery(typeof(Druid), typeof(Villager));
+            using var q = Lookup.Of<Druid, Villager>(em);
             using var all = q.ToEntityArray(Allocator.Temp);
             foreach (Entity v in all)
             {
@@ -503,7 +503,7 @@ namespace Hearth.Village
             Entity colony = Colony.Ensure(em);
             ForestState s = em.GetComponentData<ForestState>(colony);
             if (s.StaffFellAt <= 0 || now - s.StaffFellAt < ForestRules.StaffDays * WorldTime.DayLength) return;
-            using var q = em.CreateEntityQuery(typeof(GroundItem));
+            using var q = Lookup.Of<GroundItem>(em);
             using var all = q.ToEntityArray(Allocator.Temp);
             int back = 0;
             foreach (Entity e in all)
@@ -523,14 +523,14 @@ namespace Hearth.Village
         /// <summary>Quantos druidas vivos (na floresta, um só).</summary>
         public static int Count(EntityManager em)
         {
-            using var q = em.CreateEntityQuery(typeof(Druid), typeof(Villager));
+            using var q = Lookup.Of<Druid, Villager>(em);
             return q.CalculateEntityCount();
         }
 
         public static Entity Find(EntityManager em, int id)
         {
             if (id == 0) return Entity.Null;
-            using var q = em.CreateEntityQuery(typeof(Villager));
+            using var q = Lookup.Of<Villager>(em);
             using var all = q.ToEntityArray(Allocator.Temp);
             foreach (Entity v in all) if (em.GetComponentData<Villager>(v).Id == id) return v;
             return Entity.Null;
@@ -655,7 +655,7 @@ namespace Hearth.Village
             if (em.HasBuffer<AncientSapling>(colony))
                 foreach (AncientSapling a in em.GetBuffer<AncientSapling>(colony)) another |= a.Stage >= Grown;
             if (another) return;
-            using var q = em.CreateEntityQuery(typeof(Druid), typeof(Villager));
+            using var q = Lookup.Of<Druid, Villager>(em);
             using var all = q.ToEntityArray(Allocator.Temp);
             foreach (Entity v in all)
             {
@@ -677,7 +677,7 @@ namespace Hearth.Village
                 foreach (AncientSapling a in em.GetBuffer<AncientSapling>(colony)) grown |= a.Stage >= Grown;
             if (!grown) return;
             int favor = AncientForests.Has(em) ? AncientForests.Of(em).Favor : 0;
-            using var q = em.CreateEntityQuery(typeof(Druid), typeof(Villager));
+            using var q = Lookup.Of<Druid, Villager>(em);
             using var all = q.ToEntityArray(Allocator.Temp);
             foreach (Entity v in all)
             {

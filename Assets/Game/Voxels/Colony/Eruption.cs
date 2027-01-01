@@ -222,7 +222,7 @@ namespace Hearth.Village
         {
             if (!newHour) return;
             float2 v = Of(em).Volcano;
-            using var q = em.CreateEntityQuery(typeof(Villager), typeof(VillagerBody));
+            using var q = Lookup.Of<Villager, VillagerBody>(em);
             using var all = q.ToEntityArray(Allocator.Temp);
             foreach (Entity e in all)
             {
@@ -298,7 +298,7 @@ namespace Hearth.Village
             EruptionState s = Of(em);
             if (now >= s.AshUntil) return;
             VoxelReader w = VoxelReader.Create(em);
-            using var q = em.CreateEntityQuery(typeof(Villager), typeof(VillagerBody));
+            using var q = Lookup.Of<Villager, VillagerBody>(em);
             using var all = q.ToEntityArray(Allocator.Temp);
             foreach (Entity e in all)
             {
@@ -356,7 +356,7 @@ namespace Hearth.Village
 
         static void MarkAshen(EntityManager em, in EruptionState s)
         {
-            using var q = em.CreateEntityQuery(typeof(Field), typeof(FieldCell));
+            using var q = Lookup.Of<Field, FieldCell>(em);
             using var all = q.ToEntityArray(Allocator.Temp);
             foreach (Entity f in all)
             {
@@ -426,7 +426,7 @@ namespace Hearth.Village
 
         static void ReadParts(EntityManager em, List<(Entity e, MechanicalPart p)> parts)
         {
-            using var q = em.CreateEntityQuery(typeof(MechanicalPart));
+            using var q = Lookup.Of<MechanicalPart>(em);
             using var all = q.ToEntityArray(Allocator.Temp);
             foreach (Entity e in all)
             {

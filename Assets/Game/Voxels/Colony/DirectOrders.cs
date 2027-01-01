@@ -52,7 +52,7 @@ namespace Hearth.Village
                 Entity v = ColonyLog.Find(em, ownerId);
                 if (v != Entity.Null) why = Refusal(em, v, em.GetComponentData<MechanicalPart>(bed).Anchor);
                 if (why != null) return false;
-                using var q = em.CreateEntityQuery(typeof(BedOwner));
+                using var q = Lookup.Of<BedOwner>(em);
                 using var beds = q.ToEntityArray(Allocator.Temp);
                 foreach (Entity other in beds)
                     if (other != bed && em.GetComponentData<BedOwner>(other).OwnerId == ownerId) em.SetComponentData(other, new BedOwner());

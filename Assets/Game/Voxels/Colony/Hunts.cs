@@ -204,7 +204,7 @@ namespace Hearth.Village
                 if (_taken.TryGetValue(a.HomeRegion, out int gone) && gone >= HuntRules.PerRegionADay) continue;
                 if (!people.IsCreated)
                 {
-                    using var q = em.CreateEntityQuery(ComponentType.ReadOnly<Villager>(), ComponentType.ReadOnly<VillagerBody>(), ComponentType.Exclude<Travelling>());
+                    using var q = Lookup.Without<Travelling>.With<Villager, VillagerBody>(em);
                     people = q.ToComponentDataArray<VillagerBody>(Allocator.Temp);
                 }
                 bool near = false;
@@ -262,7 +262,7 @@ namespace Hearth.Village
             today.Day = day;
             today.Told = true;
             _packs[h.Lair] = today;
-            using var q = em.CreateEntityQuery(ComponentType.ReadOnly<ColonyBanner>());
+            using var q = Lookup.Of<ColonyBanner>(em);
             string where = q.IsEmpty ? "" : " " + Lairs.Direction(q.GetSingleton<ColonyBanner>().Cell, p.Position);
             ColonyLog.Post(em, $"Lobos perseguem {Named(p)}{where}.", MessageKind.Info, (int3)math.floor(p.Position));
         }
@@ -476,7 +476,7 @@ namespace Hearth.Village
                 {
                     if (!raiders.IsCreated)
                     {
-                        using var q = em.CreateEntityQuery(ComponentType.ReadOnly<Raider>(), ComponentType.Exclude<Travelling>());
+                        using var q = Lookup.Without<Travelling>.With<Raider>(em);
                         bands = q.ToEntityArray(Allocator.Temp);
                         raiders = q.ToComponentDataArray<Raider>(Allocator.Temp);
                     }
@@ -552,7 +552,7 @@ namespace Hearth.Village
                 {
                     if (!raiders.IsCreated)
                     {
-                        using var q = em.CreateEntityQuery(ComponentType.ReadOnly<Raider>(), ComponentType.Exclude<Travelling>());
+                        using var q = Lookup.Without<Travelling>.With<Raider>(em);
                         bands = q.ToEntityArray(Allocator.Temp);
                         raiders = q.ToComponentDataArray<Raider>(Allocator.Temp);
                     }

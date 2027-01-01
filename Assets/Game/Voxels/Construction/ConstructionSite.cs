@@ -137,7 +137,7 @@ namespace Hearth.Voxels.Construction
             cost?.Clear();
             var blocks = new System.Collections.Generic.Dictionary<ushort, int>();
             int n = 0;
-            using (var q = em.CreateEntityQuery(typeof(ConstructionSite), typeof(BuildTask)))
+            using (var q = Lookup.Of<ConstructionSite, BuildTask>(em))
             using (var all = q.ToEntityArray(Allocator.Temp))
                 foreach (Entity e in all)
                 {
@@ -159,7 +159,7 @@ namespace Hearth.Voxels.Construction
         static NativeHashSet<int3> PlannedVoxels(EntityManager em, Entity ignore = default)
         {
             var set = new NativeHashSet<int3>(256, Allocator.Temp);
-            using var q = em.CreateEntityQuery(typeof(ConstructionSite), typeof(BuildTask));
+            using var q = Lookup.Of<ConstructionSite, BuildTask>(em);
             using var all = q.ToEntityArray(Allocator.Temp);
             foreach (Entity e in all)
             {
@@ -255,7 +255,7 @@ namespace Hearth.Voxels.Construction
         /// <summary>The open site (not a dig) that is still to put something at this voxel.</summary>
         public static Entity SiteAt(EntityManager em, int3 voxel)
         {
-            using var q = em.CreateEntityQuery(typeof(ConstructionSite), typeof(BuildTask));
+            using var q = Lookup.Of<ConstructionSite, BuildTask>(em);
             using var all = q.ToEntityArray(Allocator.Temp);
             foreach (Entity e in all)
             {
@@ -314,7 +314,7 @@ namespace Hearth.Voxels.Construction
         /// <summary>Every blueprint ordered built: the builders start on them.</summary>
         public static void BuildDrafts(EntityManager em)
         {
-            using var q = em.CreateEntityQuery(typeof(ConstructionSite));
+            using var q = Lookup.Of<ConstructionSite>(em);
             using var all = q.ToEntityArray(Allocator.Temp);
             foreach (Entity e in all)
             {
@@ -327,7 +327,7 @@ namespace Hearth.Voxels.Construction
         /// <summary>Every blueprint thrown away (nothing was built or spent).</summary>
         public static void DiscardDrafts(EntityManager em)
         {
-            using var q = em.CreateEntityQuery(typeof(ConstructionSite));
+            using var q = Lookup.Of<ConstructionSite>(em);
             using var all = q.ToEntityArray(Allocator.Temp);
             foreach (Entity e in all)
                 if (em.GetComponentData<ConstructionSite>(e).Draft) em.DestroyEntity(e);
@@ -460,7 +460,7 @@ namespace Hearth.Voxels.Construction
             // Doors and windows in its walls go with it.
             int x0 = room.Corner.x, z0 = room.Corner.z, x1 = x0 + room.Size.x - 1, z1 = z0 + room.Size.y - 1;
             var gone = new NativeList<Entity>(8, Allocator.Temp);
-            using (var q = em.CreateEntityQuery(typeof(Hearth.Voxels.Mechanics.MechanicalPart)))
+            using (var q = Lookup.Of<Hearth.Voxels.Mechanics.MechanicalPart>(em))
             using (var parts = q.ToEntityArray(Allocator.Temp))
                 foreach (Entity p in parts)
                 {
@@ -481,7 +481,7 @@ namespace Hearth.Voxels.Construction
         {
             wall = default;
             site = Entity.Null;
-            using var manual = em.CreateEntityQuery(typeof(ManualWall));
+            using var manual = Lookup.Of<ManualWall>(em);
             using var all = manual.ToEntityArray(Allocator.Temp);
             foreach (Entity e in all)
                 foreach (ManualWall entry in em.GetBuffer<ManualWall>(e, true))
@@ -491,7 +491,7 @@ namespace Hearth.Voxels.Construction
                         && voxel.y >= part.A.y && voxel.y < part.A.y + part.Height)
                     { wall = part; site = e; return true; }
                 }
-            using var q = em.CreateEntityQuery(typeof(WallSegment));
+            using var q = Lookup.Of<WallSegment>(em);
             using var walls = q.ToComponentDataArray<WallSegment>(Allocator.Temp);
             using var sites = q.ToEntityArray(Allocator.Temp);
             for (int i = 0; i < walls.Length; i++)
@@ -541,7 +541,7 @@ namespace Hearth.Voxels.Construction
         static bool TryOpenInPlan(EntityManager em, in RoomSpec room, NativeList<int3> cells, in SiteOpening opening, out Entity site)
         {
             site = Entity.Null;
-            using var q = em.CreateEntityQuery(typeof(ConstructionSite), typeof(BuildingSpec), typeof(BuildTask));
+            using var q = Lookup.Of<ConstructionSite, BuildingSpec, BuildTask>(em);
             using var all = q.ToEntityArray(Allocator.Temp);
             foreach (Entity e in all)
             {
@@ -596,7 +596,7 @@ namespace Hearth.Voxels.Construction
         public static bool TryBuildingAt(EntityManager em, int3 voxel, out RoomSpec room)
         {
             room = default;
-            using var q = em.CreateEntityQuery(typeof(BuildingSpec));
+            using var q = Lookup.Of<BuildingSpec>(em);
             using var specs = q.ToComponentDataArray<BuildingSpec>(Allocator.Temp);
             foreach (BuildingSpec s in specs)
             {
@@ -723,7 +723,7 @@ namespace Hearth.Voxels.Construction
             if (check.Ok && through.Length > 0)
             {
                 // The neighbour still on paper or going up leaves the doorway open too.
-                using var q = em.CreateEntityQuery(typeof(ConstructionSite), typeof(BuildTask));
+                using var q = Lookup.Of<ConstructionSite, BuildTask>(em);
                 using var all = q.ToEntityArray(Allocator.Temp);
                 foreach (Entity e in all)
                 {
@@ -761,7 +761,7 @@ namespace Hearth.Voxels.Construction
         /// floor: a doorway (three wide, a door tall) in the middle of each shared stretch.</summary>
         static void SharedDoorways(EntityManager em, in RoomSpec room, NativeList<int3> cells)
         {
-            using var q = em.CreateEntityQuery(typeof(BuildingSpec));
+            using var q = Lookup.Of<BuildingSpec>(em);
             using var specs = q.ToComponentDataArray<BuildingSpec>(Allocator.Temp);
             int ax0 = room.Corner.x, az0 = room.Corner.z, ax1 = ax0 + room.Size.x - 1, az1 = az0 + room.Size.y - 1;
             foreach (BuildingSpec b in specs)
@@ -903,7 +903,7 @@ namespace Hearth.Voxels.Construction
         /// <summary>Is this block marked to be dug out (a miners' site has it still to do)?</summary>
         public static bool MarkedForDigging(EntityManager em, int3 voxel)
         {
-            using var q = em.CreateEntityQuery(typeof(ConstructionSite), typeof(BuildTask));
+            using var q = Lookup.Of<ConstructionSite, BuildTask>(em);
             using var sites = q.ToEntityArray(Allocator.Temp);
             foreach (Entity e in sites)
             {

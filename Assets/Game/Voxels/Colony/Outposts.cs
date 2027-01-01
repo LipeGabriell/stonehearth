@@ -255,7 +255,7 @@ namespace Hearth.Village
         public static List<Entity> All(EntityManager em)
         {
             var list = new List<Entity>();
-            using var q = em.CreateEntityQuery(ComponentType.ReadOnly<Outpost>(), ComponentType.ReadOnly<OutpostCargo>());
+            using var q = Lookup.Of<Outpost, OutpostCargo>(em);
             using var all = q.ToEntityArray(Allocator.Temp);
             foreach (Entity e in all) list.Add(e);
             list.Sort((a, b) => a.Index.CompareTo(b.Index));
@@ -321,7 +321,7 @@ namespace Hearth.Village
         public static void Pause(EntityManager em, string text, int3 at)
         {
             ColonyLog.Post(em, text, MessageKind.Danger, at);
-            using var q = em.CreateEntityQuery(typeof(ColonyMessage));
+            using var q = Lookup.Of<ColonyMessage>(em);
             if (q.IsEmpty) return;
             DynamicBuffer<ColonyMessage> log = em.GetBuffer<ColonyMessage>(q.GetSingletonEntity());
             if (log.Length == 0) return;
@@ -570,7 +570,7 @@ namespace Hearth.Village
             var list = new List<Entity>();
             Outpost p = em.GetComponentData<Outpost>(post);
             if (p.Phase != OutpostPhase.Founded || p.Place == Entity.Null) return list;
-            using var q = em.CreateEntityQuery(ComponentType.ReadOnly<Villager>(), ComponentType.ReadOnly<Home>());
+            using var q = Lookup.Of<Villager, Home>(em);
             using var all = q.ToEntityArray(Allocator.Temp);
             DynamicBuffer<OutpostTraveller> travellers = em.GetBuffer<OutpostTraveller>(post, true);
             foreach (Entity v in all)
@@ -744,7 +744,7 @@ namespace Hearth.Village
             if (p.Phase != OutpostPhase.Ruin || p.Place == Entity.Null || !em.Exists(p.Place)) return list;
             var map = new SettlementMap();
             map.Refresh(em);
-            using var q = em.CreateEntityQuery(ComponentType.ReadOnly<Stockpile>(), ComponentType.ReadOnly<StockpileSlot>());
+            using var q = Lookup.Of<Stockpile, StockpileSlot>(em);
             using var piles = q.ToEntityArray(Allocator.Temp);
             foreach (Entity pile in piles)
                 if (map.Of(em.GetComponentData<Stockpile>(pile).Min) == p.Place) list.Add(pile);
@@ -965,10 +965,10 @@ namespace Hearth.Village
         /// <summary>The outposts back (after the villagers and the settlements: they refer to both).</summary>
         public static void Restore(EntityManager em, List<OutpostSave> saved, List<Entity> settlements)
         {
-            using (var posts = em.CreateEntityQuery(typeof(Outpost))) em.DestroyEntity(posts);
+            using (var posts = Lookup.Of<Outpost>(em)) em.DestroyEntity(posts);
             if (saved == null || saved.Count == 0) return;
             var byId = new Dictionary<int, Entity>();
-            using (var q = em.CreateEntityQuery(ComponentType.ReadOnly<Villager>()))
+            using (var q = Lookup.Of<Villager>(em))
             using (var people = q.ToEntityArray(Allocator.Temp))
                 foreach (Entity v in people)
                 {

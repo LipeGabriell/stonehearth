@@ -1045,7 +1045,7 @@ namespace Hearth.Client
         void HoldLot(Mouse m, bool overUi)
         {
             // Os lotes que já existem, em mel.
-            using (var q = Em.CreateEntityQuery(typeof(CityLot)))
+            using (var q = Lookup.Of<CityLot>(Em))
             using (var lots = q.ToComponentDataArray<CityLot>(Allocator.Temp))
                 foreach (CityLot lot in lots)
                     ZoneMarks.Box(new int3(lot.Min.x, lot.At.y, lot.Min.z), new int3(lot.Max.x, lot.At.y, lot.Max.z), Cozy.Mel, false);
@@ -1072,7 +1072,7 @@ namespace Hearth.Client
         Entity VillagerAt(Vector2 screen)
         {
             EntityManager em = Em;
-            using var query = em.CreateEntityQuery(typeof(Hearth.Village.Villager), typeof(VillagerBody));
+            using var query = Lookup.Of<Hearth.Village.Villager, VillagerBody>(em);
             using var all = query.ToEntityArray(Allocator.Temp);
             Entity best = Entity.Null;
             float bestDistance = 42f;
@@ -1305,7 +1305,7 @@ namespace Hearth.Client
             if (ore)
             {
                 // Ore shows only where someone has been (Exploration): none to click before.
-                using var wq = em.CreateEntityQuery(typeof(VoxelWorldState));
+                using var wq = Lookup.Of<VoxelWorldState>(em);
                 if (wq.IsEmpty) return false;
                 var explored = wq.GetSingleton<VoxelWorldState>().Explored;
                 if (!explored.IsCreated || !explored.Contains(Exploration.RegionOf(_hover.Voxel))) return false;
@@ -1411,7 +1411,7 @@ namespace Hearth.Client
                 float d = Vector3.Cross(ray.direction, p).magnitude;
                 if (d < best) { best = d; found = e; }
             }
-            using (var q = em.CreateEntityQuery(typeof(Hearth.Village.Animal)))
+            using (var q = Lookup.Of<Hearth.Village.Animal>(em))
             using (var all = q.ToEntityArray(Unity.Collections.Allocator.Temp))
                 foreach (Entity a in all) Try(a, em.GetComponentData<Hearth.Village.Animal>(a).Position, 0.35f);
             return found;
@@ -1421,7 +1421,7 @@ namespace Hearth.Client
         Entity ItemAt(int3 cell)
         {
             EntityManager em = Em;
-            using var q = em.CreateEntityQuery(typeof(GroundItem));
+            using var q = Lookup.Of<GroundItem>(em);
             using var all = q.ToEntityArray(Unity.Collections.Allocator.Temp);
             foreach (Entity e in all)
                 if (em.GetComponentData<GroundItem>(e).Cell.Equals(cell)) return e;
@@ -1477,7 +1477,7 @@ namespace Hearth.Client
         Entity PartUnder(Ray ray, System.Func<PartKind, bool> wanted)
         {
             EntityManager em = Em;
-            using (var q = em.CreateEntityQuery(typeof(MechanicsState)))
+            using (var q = Lookup.Of<MechanicsState>(em))
                 if (q.IsEmpty) return Entity.Null;
             MechanicsState state = MechanicsApi.State(em);
             float reach = _hasHover ? _hover.Distance + 1f : 200f;
@@ -1842,7 +1842,7 @@ namespace Hearth.Client
             site = Entity.Null;
             EntityManager em = Em;
             float reach = _hasHover ? _hover.Distance + 1f : 300f, best = float.MaxValue;
-            using var q = em.CreateEntityQuery(typeof(ConstructionSite), typeof(BuildTask));
+            using var q = Lookup.Of<ConstructionSite, BuildTask>(em);
             using var all = q.ToEntityArray(Unity.Collections.Allocator.Temp);
             foreach (Entity e in all)
             {
@@ -1901,7 +1901,7 @@ namespace Hearth.Client
         {
             min = max = default;
             isFire = false;
-            using var q = Em.CreateEntityQuery(typeof(ColonyBanner));
+            using var q = Lookup.Of<ColonyBanner>(Em);
             if (q.IsEmpty) return false;
             int3 b = q.GetSingleton<ColonyBanner>().Cell;
             float3 fire = Hearth.Village.VillageSpots.Campfire(Em);
@@ -1993,7 +1993,7 @@ namespace Hearth.Client
         void DrawStuckSites()
         {
             if (World.DefaultGameObjectInjectionWorld == null) return;
-            using var q = Em.CreateEntityQuery(typeof(ConstructionSite));
+            using var q = Lookup.Of<ConstructionSite>(Em);
             using var all = q.ToComponentDataArray<ConstructionSite>(Unity.Collections.Allocator.Temp);
             float pulse = 0.35f + 0.25f * Mathf.Sin(Time.unscaledTime * 4f);
             foreach (ConstructionSite s in all)
@@ -2008,7 +2008,7 @@ namespace Hearth.Client
         /// <summary>The unfinished house whose ground floor this cell is on (inside its walls), if any.</summary>
         Entity RoomPlanAt(int3 cell)
         {
-            using var q = Em.CreateEntityQuery(typeof(ConstructionSite), typeof(BuildingSpec));
+            using var q = Lookup.Of<ConstructionSite, BuildingSpec>(Em);
             using var all = q.ToEntityArray(Unity.Collections.Allocator.Temp);
             foreach (Entity e in all)
             {
@@ -2032,7 +2032,7 @@ namespace Hearth.Client
             cell = default;
             if (Mathf.Abs(ray.direction.y) < 1e-4f) return false;
             float reach = _hasHover ? _hover.Distance + 0.05f : float.MaxValue, best = float.MaxValue;
-            using var q = Em.CreateEntityQuery(typeof(ConstructionSite), typeof(BuildingSpec));
+            using var q = Lookup.Of<ConstructionSite, BuildingSpec>(Em);
             using var all = q.ToEntityArray(Unity.Collections.Allocator.Temp);
             foreach (Entity e in all)
             {
@@ -2056,7 +2056,7 @@ namespace Hearth.Client
         /// <summary>Furniture waiting in house plans, drawn see-through where it will stand.</summary>
         void DrawPlannedFixtures()
         {
-            using var q = Em.CreateEntityQuery(typeof(SiteFixture));
+            using var q = Lookup.Of<SiteFixture>(Em);
             using var all = q.ToEntityArray(Unity.Collections.Allocator.Temp);
             foreach (Entity e in all)
                 foreach (SiteFixture f in Em.GetBuffer<SiteFixture>(e))

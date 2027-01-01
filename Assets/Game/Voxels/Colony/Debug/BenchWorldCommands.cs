@@ -99,7 +99,7 @@ namespace Hearth.Village
         static string Load(BenchCall c)
         {
             int3 p = c.Pos("em", "aqui");
-            using var q = c.Em.CreateEntityQuery(typeof(VoxelWorldConfig));
+            using var q = Lookup.Of<VoxelWorldConfig>(c.Em);
             VoxelWorldConfig config = q.GetSingleton<VoxelWorldConfig>();
             int r = math.clamp(c.Int("raio", 7), 1, 16);
             int2 centre = p.xz / config.SubchunkSize.xz;

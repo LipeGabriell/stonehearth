@@ -185,7 +185,7 @@ namespace Hearth.Client
             _atlasCover.Clear();
             _riverFrom.Clear();
             EntityManager em = Em;
-            using var query = em.CreateEntityQuery(typeof(VoxelWorldConfig));
+            using var query = Lookup.Of<VoxelWorldConfig>(em);
             ulong seed = query.GetSingleton<VoxelWorldConfig>().Seed;
             int2 selected = initial;
             AtlasGround data = SurveyGround(em, selected, seed);

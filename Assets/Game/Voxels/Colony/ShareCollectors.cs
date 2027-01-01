@@ -25,14 +25,14 @@ namespace Hearth.Village
         /// <summary>Quem busca a parte desta vila: na estrada (o grupo) ou na nossa vila (a pessoa), ou Null.</summary>
         public static Entity Of(EntityManager em, Entity town)
         {
-            using (var q = em.CreateEntityQuery(typeof(EnvoyTrip)))
+            using (var q = Lookup.Of<EnvoyTrip>(em))
             using (var all = q.ToEntityArray(Allocator.Temp))
                 foreach (Entity g in all)
                 {
                     EnvoyTrip trip = em.GetComponentData<EnvoyTrip>(g);
                     if (trip.Town == town && trip.Kind == EnvoyKind.Collect) return g;
                 }
-            using (var q = em.CreateEntityQuery(typeof(Envoy)))
+            using (var q = Lookup.Of<Envoy>(em))
             using (var all = q.ToEntityArray(Allocator.Temp))
                 foreach (Entity v in all)
                 {

@@ -32,7 +32,7 @@ namespace Hearth.Village
             double now = em.GetComponentData<WorldTime>(Colony.Ensure(em)).Seconds;
             var keepers = new List<(Unity.Mathematics.float3 At, float Reach)>();
             ColdStore.Keepers(em, now, keepers);
-            using (var q = em.CreateEntityQuery(typeof(Stockpile), typeof(StockpileSlot)))
+            using (var q = Lookup.Of<Stockpile, StockpileSlot>(em))
             using (var piles = q.ToEntityArray(Allocator.Temp))
             {
                 // The mice: the open pile with the most food.
@@ -83,7 +83,7 @@ namespace Hearth.Village
                     }
                 }
             }
-            using (var q = em.CreateEntityQuery(typeof(GroundItem)))
+            using (var q = Lookup.Of<GroundItem>(em))
             using (var ground = q.ToEntityArray(Allocator.Temp))
                 foreach (Entity e in ground)
                 {

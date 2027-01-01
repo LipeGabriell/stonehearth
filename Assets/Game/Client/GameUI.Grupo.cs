@@ -307,7 +307,7 @@ namespace Hearth.Client
             mapa.Refresh(em);
             Entity lugar = mapa.Of((float3)celula);
             if (lugar != mapa.Village || !MapPins.Outside(em, colony, mapa, celula)) return Settlements.Name(em, lugar);
-            using var q = em.CreateEntityQuery(ComponentType.ReadOnly<Town>());
+            using var q = Lookup.Of<Town>(em);
             using var vilas = q.ToComponentDataArray<Town>(Allocator.Temp);
             foreach (Town t in vilas) if (t.Known && math.distance((float2)t.Location, (float2)celula.xz) <= 48f) return t.Name.ToString();
             if (OrcCamps.Has(em, out _, out OrcCamp camp) && camp.SeenAt > 0 && math.distance((float2)camp.Location, (float2)celula.xz) <= 48f) return "Acampamento orc";

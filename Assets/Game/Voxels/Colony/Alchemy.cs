@@ -306,7 +306,7 @@ namespace Hearth.Village
         /// <summary>Alguma bancada de alquimia construída e sob teto.</summary>
         public static bool AnyBenchRoofed(EntityManager em)
         {
-            using var q = em.CreateEntityQuery(typeof(MechanicalPart));
+            using var q = Lookup.Of<MechanicalPart>(em);
             using var parts = q.ToEntityArray(Allocator.Temp);
             VoxelReader w = VoxelReader.Create(em);
             foreach (Entity e in parts)

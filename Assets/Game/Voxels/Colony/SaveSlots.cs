@@ -152,7 +152,7 @@ namespace Hearth.Village
             Entity colony = Colony.Ensure(em);
             int day = em.HasComponent<WorldTime>(colony) ? em.GetComponentData<WorldTime>(colony).Day : 0;
             int people = 0;
-            using (var q = em.CreateEntityQuery(typeof(Villager)))
+            using (var q = Lookup.Of<Villager>(em))
             using (var all = q.ToComponentDataArray<Villager>(Unity.Collections.Allocator.Temp))
                 foreach (Villager v in all) if (!v.IsTrader) people++;
             return new SaveInfo { Village = name, Name = name, Day = day, People = people, Saved = DateTime.UtcNow,

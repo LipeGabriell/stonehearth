@@ -39,7 +39,7 @@ namespace Hearth.Village
         /// <summary>Is this part a station some recipe is made at (workbench, oven, millstone…)?</summary>
         public static Entity StationFor(EntityManager em, PartKind kind, int owner)
         {
-            using var q = em.CreateEntityQuery(typeof(MechanicalPart));
+            using var q = Lookup.Of<MechanicalPart>(em);
             using var parts = q.ToEntityArray(Allocator.Temp);
             Entity shared = Entity.Null;
             foreach (var e in parts)
@@ -57,7 +57,7 @@ namespace Hearth.Village
             if (!em.HasComponent<MechanicalPart>(station)) return;
             var part = em.GetComponentData<MechanicalPart>(station);
             if (!IsStation(part.Kind)) return;
-            using var q = em.CreateEntityQuery(typeof(MechanicalPart));
+            using var q = Lookup.Of<MechanicalPart>(em);
             using var all = q.ToEntityArray(Allocator.Temp);
             if (id > 0)
                 foreach (var e in all)
@@ -115,7 +115,7 @@ namespace Hearth.Village
             RecipeDef r = All[recipe];
             foreach (RecipeLock key in r.Locks) if (!RecipeLocks.Open(em, key)) return RecipeLocks.Why(key);
             bool any = false, skilled = false;
-            using (var q = em.CreateEntityQuery(typeof(Villager)))
+            using (var q = Lookup.Of<Villager>(em))
             using (var all = q.ToComponentDataArray<Villager>(Allocator.Temp))
                 foreach (Villager v in all)
                 {
@@ -127,7 +127,7 @@ namespace Hearth.Village
             if (!any) return $"precisa de um {who}";
             if (!skilled) return $"precisa de um {who} {LevelWord(r.MinLevel)}";
             bool station = false;
-            using (var q = em.CreateEntityQuery(typeof(MechanicalPart)))
+            using (var q = Lookup.Of<MechanicalPart>(em))
             using (var parts = q.ToEntityArray(Allocator.Temp))
                 foreach (Entity p in parts)
                     station |= em.GetComponentData<MechanicalPart>(p).Kind == r.Station && MechanicsSystem.IsBuilt(em, p);
@@ -141,7 +141,7 @@ namespace Hearth.Village
         /// <summary>Is there a built anvil with a forge near enough to it (Smithing)?</summary>
         public static bool AnvilWithForge(EntityManager em)
         {
-            using var q = em.CreateEntityQuery(typeof(MechanicalPart));
+            using var q = Lookup.Of<MechanicalPart>(em);
             using var parts = q.ToEntityArray(Allocator.Temp);
             foreach (Entity p in parts)
                 if (em.GetComponentData<MechanicalPart>(p).Kind == PartKind.Anvil && MechanicsSystem.IsBuilt(em, p)
@@ -222,7 +222,7 @@ namespace Hearth.Village
         /// <summary>The orders in list order: urgent ones first, then by Sequence.</summary>
         public static System.Collections.Generic.List<Entity> InOrder(EntityManager em)
         {
-            using var q = em.CreateEntityQuery(typeof(ProductionOrder));
+            using var q = Lookup.Of<ProductionOrder>(em);
             using var all = q.ToEntityArray(Allocator.Temp);
             var list = new System.Collections.Generic.List<Entity>(all.Length);
             foreach (Entity e in all) list.Add(e);
@@ -328,7 +328,7 @@ namespace Hearth.Village
 
         public static bool ToolOnOrder(EntityManager em, int recipe)
         {
-            using var q = em.CreateEntityQuery(typeof(ProductionOrder));
+            using var q = Lookup.Of<ProductionOrder>(em);
             using var orders = q.ToComponentDataArray<ProductionOrder>(Allocator.Temp);
             foreach (var order in orders)
                 if (order.Recipe == recipe && !order.Paused &&
@@ -348,7 +348,7 @@ namespace Hearth.Village
         public static Entity AddOrder(EntityManager em, int recipe, OrderMode mode, int amount, bool automatic = false, Entity settlement = default)
         {
             int last = 0;
-            using (var q = em.CreateEntityQuery(typeof(ProductionOrder)))
+            using (var q = Lookup.Of<ProductionOrder>(em))
             using (var all = q.ToComponentDataArray<ProductionOrder>(Allocator.Temp))
                 foreach (ProductionOrder o in all) last = System.Math.Max(last, o.Sequence);
             Entity e = em.CreateEntity(typeof(ProductionOrder));

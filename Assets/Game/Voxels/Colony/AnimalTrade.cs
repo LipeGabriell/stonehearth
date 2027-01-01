@@ -123,7 +123,7 @@ namespace Hearth.Village
         static List<Entity> Towns(EntityManager em)
         {
             var list = new List<Entity>();
-            using var q = em.CreateEntityQuery(typeof(Town));
+            using var q = Lookup.Of<Town>(em);
             using var all = q.ToEntityArray(Allocator.Temp);
             foreach (Entity e in all) if (Standing(em, e)) list.Add(e);
             return list;
@@ -268,7 +268,7 @@ namespace Hearth.Village
 
         static ulong Seed(EntityManager em)
         {
-            using var q = em.CreateEntityQuery(typeof(VoxelWorldConfig));
+            using var q = Lookup.Of<VoxelWorldConfig>(em);
             return q.IsEmpty ? 0UL : q.GetSingleton<VoxelWorldConfig>().Seed;
         }
 
@@ -306,7 +306,7 @@ namespace Hearth.Village
         static List<(Entity, Pen)> PensOf(EntityManager em, Entity settlement)
         {
             var list = new List<(Entity, Pen)>();
-            using var q = em.CreateEntityQuery(typeof(Pen));
+            using var q = Lookup.Of<Pen>(em);
             using var all = q.ToEntityArray(Allocator.Temp);
             foreach (Entity e in all)
             {
@@ -321,18 +321,18 @@ namespace Hearth.Village
         {
             if (settlement == Settlements.Village(em))
             {
-                using var q = em.CreateEntityQuery(typeof(Town), typeof(AnimalOrder));
+                using var q = Lookup.Of<Town, AnimalOrder>(em);
                 using var towns = q.ToEntityArray(Allocator.Temp);
                 foreach (Entity t in towns)
                     foreach (AnimalOrder order in em.GetBuffer<AnimalOrder>(t, true))
                         if (kind == null || order.Kind == kind) { if (order.Female) o.ComingFemales++; else o.ComingMales++; }
             }
-            using (var q = em.CreateEntityQuery(typeof(CartFetch), typeof(CartWish)))
+            using (var q = Lookup.Of<CartFetch, CartWish>(em))
             using (var carts = q.ToEntityArray(Allocator.Temp))
                 foreach (Entity c in carts)
                     if (em.GetComponentData<CartFetch>(c).Home == settlement)
                         foreach (CartWish w in em.GetBuffer<CartWish>(c, true)) if (kind == null || w.Kind == kind) o.ComingUnknown += w.Count;
-            using (var q = em.CreateEntityQuery(typeof(Animal), typeof(AnimalDelivery)))
+            using (var q = Lookup.Of<Animal, AnimalDelivery>(em))
             using (var all = q.ToEntityArray(Allocator.Temp))
                 foreach (Entity e in all)
                 {

@@ -269,7 +269,7 @@ namespace Hearth.Client
         /// <summary>Quem pode levar, os de mais Compaixão primeiro.</summary>
         static List<Entity> Carriers(EntityManager em)
         {
-            using var q = em.CreateEntityQuery(typeof(Hearth.Village.Villager), typeof(VillagerBody));
+            using var q = Lookup.Of<Hearth.Village.Villager, VillagerBody>(em);
             using var all = q.ToEntityArray(Allocator.Temp);
             var free = new List<Entity>();
             foreach (Entity v in all) if (Envoys.CanCarry(em, v, out _)) free.Add(v);

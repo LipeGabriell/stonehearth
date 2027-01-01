@@ -80,11 +80,11 @@ namespace Hearth.Village
         public static List<float2> Keep(EntityManager em)
         {
             var list = new List<float2> { (float2)Banners.HomeCell(em).xz };
-            using (var q = em.CreateEntityQuery(typeof(Settlement)))
+            using (var q = Lookup.Of<Settlement>(em))
             using (var all = q.ToComponentDataArray<Settlement>(Allocator.Temp))
                 foreach (Settlement s in all)
                     if (s.Kind != SettlementKind.Ruin && !s.Centre.Equals(int3.zero)) list.Add((float2)s.Centre.xz);
-            using (var q = em.CreateEntityQuery(typeof(Town)))
+            using (var q = Lookup.Of<Town>(em))
             using (var all = q.ToComponentDataArray<Town>(Allocator.Temp))
                 foreach (Town t in all) list.Add((float2)t.Location);
             return list;
@@ -199,7 +199,7 @@ namespace Hearth.Village
         {
             Entity best = Entity.Null;
             float bestD = float.MaxValue;
-            using var q = em.CreateEntityQuery(typeof(Town));
+            using var q = Lookup.Of<Town>(em);
             using var all = q.ToEntityArray(Allocator.Temp);
             foreach (Entity e in all)
             {
@@ -438,7 +438,7 @@ namespace Hearth.Village
         public static bool PlayerAt(EntityManager em, in MeteorCrater c)
         {
             float2 at = (float2)c.Column + 0.5f;
-            using var q = em.CreateEntityQuery(typeof(Villager), typeof(VillagerBody));
+            using var q = Lookup.Of<Villager, VillagerBody>(em);
             using var all = q.ToEntityArray(Allocator.Temp);
             foreach (Entity v in all)
             {
@@ -496,7 +496,7 @@ namespace Hearth.Village
         public static void OrcsLeave(EntityManager em, int index)
         {
             OrcsTake(em, index);
-            using var q = em.CreateEntityQuery(typeof(EventOrc), typeof(Raider));
+            using var q = Lookup.Of<EventOrc, Raider>(em);
             using var all = q.ToEntityArray(Allocator.Temp);
             foreach (Entity e in all)
             {
@@ -544,7 +544,7 @@ namespace Hearth.Village
             if (!c.ShardLying) return;
             float2 at = (float2)c.Column + 0.5f;
             var gone = new List<Entity>();
-            using (var q = em.CreateEntityQuery(typeof(GroundItem)))
+            using (var q = Lookup.Of<GroundItem>(em))
             using (var all = q.ToEntityArray(Allocator.Temp))
                 foreach (Entity e in all)
                 {

@@ -183,7 +183,7 @@ namespace Hearth.Village
             EntityManager em = EntityManager;
             float3 at = em.GetComponentData<VillagerBody>(v).Position;
             float near = DressAwayFromEnemies * DressAwayFromEnemies;
-            using (var q = em.CreateEntityQuery(ComponentType.ReadOnly<Raider>()))
+            using (var q = Lookup.Of<Raider>(em))
             using (var raiders = q.ToComponentDataArray<Raider>(Unity.Collections.Allocator.Temp))
                 foreach (Raider r in raiders) if (math.distancesq(r.Position, at) < near) return false;
             foreach (Entity local in _localEnemies)

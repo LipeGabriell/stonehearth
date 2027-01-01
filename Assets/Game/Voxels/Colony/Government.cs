@@ -241,7 +241,7 @@ namespace Hearth.Village
         public static List<Entity> Folk(EntityManager em, bool adultsOnly)
         {
             var list = new List<Entity>();
-            using var q = em.CreateEntityQuery(ComponentType.ReadOnly<Villager>());
+            using var q = Lookup.Of<Villager>(em);
             using var all = q.ToEntityArray(Allocator.Temp);
             foreach (Entity v in all)
             {
@@ -459,7 +459,7 @@ namespace Hearth.Village
             }
             if (d == Decree.Recruitment)
             {
-                using var q = em.CreateEntityQuery(ComponentType.ReadOnly<DecreeCalled>());
+                using var q = Lookup.Of<DecreeCalled>(em);
                 using var called = q.ToEntityArray(Allocator.Temp);
                 foreach (Entity v in called)
                 {
@@ -507,7 +507,7 @@ namespace Hearth.Village
         static int WithoutBed(EntityManager em)
         {
             var bedded = new HashSet<int>();
-            using (var q = em.CreateEntityQuery(ComponentType.ReadOnly<BedOwner>(), ComponentType.ReadOnly<MechanicalPart>()))
+            using (var q = Lookup.Of<BedOwner, MechanicalPart>(em))
             using (var beds = q.ToComponentDataArray<BedOwner>(Allocator.Temp))
                 foreach (BedOwner b in beds) if (b.OwnerId != 0) bedded.Add(b.OwnerId);
             int n = 0;
@@ -540,7 +540,7 @@ namespace Hearth.Village
         public static int Monuments(EntityManager em)
         {
             int n = 0;
-            using var q = em.CreateEntityQuery(ComponentType.ReadOnly<MechanicalPart>());
+            using var q = Lookup.Of<MechanicalPart>(em);
             using var all = q.ToEntityArray(Allocator.Temp);
             foreach (Entity e in all)
             {
@@ -555,7 +555,7 @@ namespace Hearth.Village
         public static int WithoutCoat(EntityManager em)
         {
             bool terrain;
-            using (var q = em.CreateEntityQuery(typeof(VoxelWorldConfig), typeof(WorldMapData))) terrain = !q.IsEmpty;
+            using (var q = Lookup.Of<VoxelWorldConfig, WorldMapData>(em)) terrain = !q.IsEmpty;
             TerrainContext ctx = terrain ? VoxelWorldBootstrap.TerrainContextOf(em) : default;
             int n = 0;
             foreach (Entity v in Folk(em, adultsOnly: true))
@@ -741,7 +741,7 @@ namespace Hearth.Village
             if (g.Active != Decree.None && now >= g.DecreeUntil) { EndDecree(em, now, early: false); g = Of(em); }
             if (g.Active == Decree.Recruitment)
             {
-                using var q = em.CreateEntityQuery(ComponentType.ReadOnly<Militiaman>(), ComponentType.ReadOnly<Villager>(), ComponentType.Exclude<DecreeCalled>());
+                using var q = Lookup.Without<DecreeCalled>.With<Militiaman, Villager>(em);
                 using var all = q.ToEntityArray(Allocator.Temp);
                 foreach (Entity v in all) if (Militia.Mustered(em, v)) em.AddComponent<DecreeCalled>(v);
             }
@@ -783,14 +783,14 @@ namespace Hearth.Village
 
         static bool AnyPostDesk(EntityManager em)
         {
-            using var q = em.CreateEntityQuery(ComponentType.ReadOnly<PostDispatch>());
+            using var q = Lookup.Of<PostDispatch>(em);
             return !q.IsEmpty;
         }
 
         /// <summary>Alguém da vila na mão dos orcs (levado).</summary>
         static bool Taken(EntityManager em)
         {
-            using var q = em.CreateEntityQuery(ComponentType.ReadOnly<Captive>(), ComponentType.ReadOnly<Villager>());
+            using var q = Lookup.Of<Captive, Villager>(em);
             using var all = q.ToEntityArray(Allocator.Temp);
             foreach (Entity v in all) if (OfVillage(em, v)) return true;
             return false;

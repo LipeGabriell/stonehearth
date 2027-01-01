@@ -33,7 +33,7 @@ namespace Hearth.Voxels.Mechanics
 
         static Entity StateEntity(EntityManager em)
         {
-            using var q = em.CreateEntityQuery(typeof(MechanicsState));
+            using var q = Lookup.Of<MechanicsState>(em);
             return q.IsEmpty ? Entity.Null : q.GetSingletonEntity();
         }
 

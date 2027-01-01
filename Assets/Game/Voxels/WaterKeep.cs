@@ -67,8 +67,8 @@ namespace Hearth.Voxels
         /// now), as voxels, in a stable order; and the dams' springs.</summary>
         public static void Capture(EntityManager em, List<WaterEdit> water, List<WaterSpring> springs)
         {
-            using var configQuery = em.CreateEntityQuery(typeof(VoxelWorldConfig), typeof(WorldMapData));
-            using var stateQuery = em.CreateEntityQuery(typeof(VoxelWorldState));
+            using var configQuery = Lookup.Of<VoxelWorldConfig, WorldMapData>(em);
+            using var stateQuery = Lookup.Of<VoxelWorldState>(em);
             if (configQuery.IsEmpty || stateQuery.IsEmpty) return;
             VoxelWorldConfig config = configQuery.GetSingleton<VoxelWorldConfig>();
             VoxelWorldState state = stateQuery.GetSingleton<VoxelWorldState>();
@@ -92,7 +92,7 @@ namespace Hearth.Voxels
                 c = a.Voxel.z.CompareTo(b.Voxel.z);
                 return c != 0 ? c : a.Voxel.x.CompareTo(b.Voxel.x);
             });
-            using var waterQuery = em.CreateEntityQuery(typeof(WaterState));
+            using var waterQuery = Lookup.Of<WaterState>(em);
             if (waterQuery.IsEmpty) return;
             WaterState sim = waterQuery.GetSingleton<WaterState>();
             for (int i = sim.HeadSprings; i < sim.Springs.Length; i++) springs.Add(sim.Springs[i]);
@@ -102,8 +102,8 @@ namespace Hearth.Voxels
         /// springs wait for the water simulation.</summary>
         public static void Restore(EntityManager em, List<WaterEdit> water, List<WaterSpring> springs)
         {
-            using var configQuery = em.CreateEntityQuery(typeof(VoxelWorldConfig));
-            using var stateQuery = em.CreateEntityQuery(typeof(VoxelWorldState));
+            using var configQuery = Lookup.Of<VoxelWorldConfig>(em);
+            using var stateQuery = Lookup.Of<VoxelWorldState>(em);
             if (configQuery.IsEmpty || stateQuery.IsEmpty) return;
             VoxelWorldConfig config = configQuery.GetSingleton<VoxelWorldConfig>();
             VoxelWorldState state = stateQuery.GetSingleton<VoxelWorldState>();

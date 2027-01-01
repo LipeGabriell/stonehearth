@@ -397,7 +397,7 @@ namespace Hearth.Fighting
         /// <summary>Os aldeões de pé a até 12 blocos de uma área marcada (os únicos para quem a pergunta vale).</summary>
         public static void InDanger(EntityManager em, CombatSystem combat, List<Entity> into)
         {
-            using var q = em.CreateEntityQuery(ComponentType.ReadOnly<Villager>(), ComponentType.ReadOnly<VillagerBody>(), ComponentType.Exclude<KnockedOut>());
+            using var q = Lookup.Without<KnockedOut>.With<Villager, VillagerBody>(em);
             using var all = q.ToEntityArray(Allocator.Temp);
             foreach (Entity v in all)
             {

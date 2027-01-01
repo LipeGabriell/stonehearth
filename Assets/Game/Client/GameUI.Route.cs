@@ -377,8 +377,8 @@ namespace Hearth.Client
                 p.Fill();
             }
             // O chão carregado agora também se vê (e aceita ponto), mesmo fora das regiões conhecidas.
-            using (var q = Em.CreateEntityQuery(ComponentType.ReadOnly<VoxelWorldState>()))
-            using (var configs = Em.CreateEntityQuery(ComponentType.ReadOnly<VoxelWorldConfig>()))
+            using (var q = Lookup.Of<VoxelWorldState>(Em))
+            using (var configs = Lookup.Of<VoxelWorldConfig>(Em))
                 if (!q.IsEmpty && !configs.IsEmpty)
                 {
                     int2 size = configs.GetSingleton<VoxelWorldConfig>().SubchunkSize.xz;

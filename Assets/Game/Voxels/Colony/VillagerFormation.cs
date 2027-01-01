@@ -93,7 +93,7 @@ namespace Hearth.Village
 
         bool OnAStockpile(int3 at)
         {
-            using var q = EntityManager.CreateEntityQuery(ComponentType.ReadOnly<Stockpile>());
+            using var q = Lookup.Of<Stockpile>(EntityManager);
             using var piles = q.ToComponentDataArray<Stockpile>(Allocator.Temp);
             foreach (Stockpile p in piles)
                 if (at.x >= p.Min.x && at.z >= p.Min.z && at.x < p.Min.x + p.Size.x && at.z < p.Min.z + p.Size.y && math.abs(at.y - p.Min.y) <= 2) return true;

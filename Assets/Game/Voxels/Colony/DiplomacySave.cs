@@ -106,7 +106,7 @@ namespace Hearth.Village
         static Entity TownNamed(EntityManager em, string name)
         {
             if (string.IsNullOrEmpty(name)) return Entity.Null;
-            using var q = em.CreateEntityQuery(typeof(Town));
+            using var q = Lookup.Of<Town>(em);
             using var all = q.ToEntityArray(Allocator.Temp);
             foreach (Entity e in all) if (em.GetComponentData<Town>(e).Name.ToString() == name) return e;
             return Entity.Null;
@@ -149,7 +149,7 @@ namespace Hearth.Village
             var save = new DiplomacySave();
             Entity colony = Colony.Ensure(em);
             if (em.HasComponent<FeudClock>(colony)) save.nextFeud = em.GetComponentData<FeudClock>(colony).Next;
-            using (var q = em.CreateEntityQuery(typeof(Town), typeof(TownDiplomacy)))
+            using (var q = Lookup.Of<Town, TownDiplomacy>(em))
             using (var all = q.ToEntityArray(Allocator.Temp))
                 foreach (Entity e in all)
                 {
@@ -165,12 +165,12 @@ namespace Hearth.Village
                         envoyPending = (int)d.EnvoyPending, collectorPending = d.CollectorPending, giftItem = (int)d.GiftItem, giftCount = d.GiftCount,
                     });
                 }
-            using (var q = em.CreateEntityQuery(typeof(TownRaid)))
+            using (var q = Lookup.Of<TownRaid>(em))
             using (var all = q.ToComponentDataArray<TownRaid>(Allocator.Temp))
                 foreach (TownRaid r in all)
                     save.raids.Add(new RaidSave { camp = r.CampId, town = NameOf(em, r.Town), arriveAt = r.ArriveAt, quietSince = r.QuietSince, orcs = r.Orcs, real = r.Real, helpSent = r.HelpSent, helpArrived = r.HelpArrived });
             // Os grupos da facção Vizinho na estrada (o enviado; os guardas aliados indo ou voltando).
-            using (var q = em.CreateEntityQuery(typeof(TravelGroup)))
+            using (var q = Lookup.Of<TravelGroup>(em))
             using (var all = q.ToEntityArray(Allocator.Temp))
                 foreach (Entity g in all)
                 {
@@ -190,7 +190,7 @@ namespace Hearth.Village
                     if (dto.members.Count > 0 && dto.route.Count > 1) save.groups.Add(dto);
                 }
             // No mundo: o enviado e os guardas aliados (os figurantes não: voltam sozinhos).
-            using (var q = em.CreateEntityQuery(typeof(NeighbourFolk), typeof(Villager)))
+            using (var q = Lookup.Of<NeighbourFolk, Villager>(em))
             using (var all = q.ToEntityArray(Allocator.Temp))
                 foreach (Entity v in all)
                 {
@@ -210,16 +210,16 @@ namespace Hearth.Village
                 }
                 if (em.HasComponent<TownRaider>(r)) save.townRaiders.Add(new MarkSave { raider = i, town = NameOf(em, em.GetComponentData<TownRaider>(r).Town) });
             }
-            using (var q = em.CreateEntityQuery(typeof(TownRescue), typeof(Villager)))
+            using (var q = Lookup.Of<TownRescue, Villager>(em))
             using (var all = q.ToEntityArray(Allocator.Temp))
                 foreach (Entity v in all)
                     save.rescuers.Add(new MarkSave { villager = em.GetComponentData<Villager>(v).Id, town = NameOf(em, em.GetComponentData<TownRescue>(v).Town), assault = em.GetComponentData<TownRescue>(v).Assault });
-            using (var q = em.CreateEntityQuery(typeof(MovedFrom), typeof(Villager)))
+            using (var q = Lookup.Of<MovedFrom, Villager>(em))
             using (var all = q.ToEntityArray(Allocator.Temp))
                 foreach (Entity v in all)
                     save.movedFrom.Add(new MarkSave { villager = em.GetComponentData<Villager>(v).Id, town = NameOf(em, em.GetComponentData<MovedFrom>(v).Town) });
             // O emissário: a proposta vai no grupo dele (salvo pela viagem); aqui, quem leva e o quê.
-            using (var q = em.CreateEntityQuery(typeof(EmissaryTrip), typeof(TravelMember)))
+            using (var q = Lookup.Of<EmissaryTrip, TravelMember>(em))
             using (var all = q.ToEntityArray(Allocator.Temp))
                 foreach (Entity g in all)
                 {
@@ -231,7 +231,7 @@ namespace Hearth.Village
                             break;
                         }
                 }
-            using (var q = em.CreateEntityQuery(typeof(AllyCall)))
+            using (var q = Lookup.Of<AllyCall>(em))
             using (var all = q.ToComponentDataArray<AllyCall>(Allocator.Temp))
                 foreach (AllyCall c in all)
                     save.allyCalls.Add(new MarkSave { town = NameOf(em, c.Town), atHome = c.Sent, raider = c.Target.x, villager = c.Target.z, proposal = c.Target.y });

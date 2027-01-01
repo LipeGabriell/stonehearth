@@ -169,7 +169,7 @@ namespace Hearth.Village
         /// (fator <see cref="BellMusterFactor"/>).</summary>
         public static bool BellRings(EntityManager em)
         {
-            using var q = em.CreateEntityQuery(typeof(MechanicalPart));
+            using var q = Lookup.Of<MechanicalPart>(em);
             using var parts = q.ToEntityArray(Allocator.Temp);
             foreach (Entity e in parts)
                 if (em.GetComponentData<MechanicalPart>(e).Kind == PartKind.SilverBell && MechanicsSystem.IsBuilt(em, e)) return true;
@@ -227,7 +227,7 @@ namespace Hearth.Village
             if (!em.HasBuffer<DeepHallState>(colony)) return save;
             // A vida de uma sentinela com corpo está nela.
             var health = new Dictionary<int, float>();
-            using (var q = em.CreateEntityQuery(typeof(DeepCreature)))
+            using (var q = Lookup.Of<DeepCreature>(em))
             using (var bodies = q.ToComponentDataArray<DeepCreature>(Allocator.Temp))
                 foreach (DeepCreature c in bodies)
                     if (c.Kind == DeepCreatureKind.Sentinel) health[c.Hall] = c.Health;
@@ -249,7 +249,7 @@ namespace Hearth.Village
             DeepKnowledge.Set(em, new DeepFinds { TabletsOut = save.tabletsOut, TabletsIn = save.tabletsIn, CrawlerSeen = save.crawlerSeen });
             if (!save.placed) return;
             // Os corpos voltam pelos números (os de antes do carregamento saem).
-            using (var q = em.CreateEntityQuery(typeof(DeepCreature))) em.DestroyEntity(q);
+            using (var q = Lookup.Of<DeepCreature>(em)) em.DestroyEntity(q);
             Entity colony = Colony.Ensure(em);
             DynamicBuffer<DeepHallState> all = em.HasBuffer<DeepHallState>(colony) ? em.GetBuffer<DeepHallState>(colony) : em.AddBuffer<DeepHallState>(colony);
             all.Clear();
@@ -441,7 +441,7 @@ namespace Hearth.Village
         void ReadGlow(EntityManager em)
         {
             _glowRead = true;
-            using var q = em.CreateEntityQuery(typeof(VoxelWorldConfig), typeof(WorldMapData));
+            using var q = Lookup.Of<VoxelWorldConfig, WorldMapData>(em);
             if (q.IsEmpty) return;
             WorldMap map = q.GetSingleton<WorldMapData>().Map;
             if (!map.DeepProps.IsCreated) return;
@@ -507,7 +507,7 @@ namespace Hearth.Village
             if ((known & KnownCave) != 0) return (known & InCaveBit) != 0;
             if (!_hasCtx)
             {
-                using var q = em.CreateEntityQuery(typeof(VoxelWorldConfig), typeof(WorldMapData));
+                using var q = Lookup.Of<VoxelWorldConfig, WorldMapData>(em);
                 if (q.IsEmpty) return false;
                 _ctx = VoxelWorldBootstrap.TerrainContextOf(em);
                 _hasCtx = true;

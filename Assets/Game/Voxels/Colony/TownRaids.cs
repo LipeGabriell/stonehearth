@@ -52,7 +52,7 @@ namespace Hearth.Village
         public static bool Of(EntityManager em, Entity town, out TownRaid raid)
         {
             raid = default;
-            using var q = em.CreateEntityQuery(typeof(TownRaid));
+            using var q = Lookup.Of<TownRaid>(em);
             using var all = q.ToComponentDataArray<TownRaid>(Allocator.Temp);
             foreach (TownRaid r in all) if (r.Town == town) { raid = r; return true; }
             return false;
@@ -60,7 +60,7 @@ namespace Hearth.Village
 
         static Entity EntityOf(EntityManager em, Entity town)
         {
-            using var q = em.CreateEntityQuery(typeof(TownRaid));
+            using var q = Lookup.Of<TownRaid>(em);
             using var all = q.ToEntityArray(Allocator.Temp);
             foreach (Entity e in all) if (em.GetComponentData<TownRaid>(e).Town == town) return e;
             return Entity.Null;
@@ -70,10 +70,10 @@ namespace Hearth.Village
         public static int OrcsOut(EntityManager em, int campId)
         {
             int n = 0;
-            using (var q = em.CreateEntityQuery(typeof(TownRaid)))
+            using (var q = Lookup.Of<TownRaid>(em))
             using (var all = q.ToComponentDataArray<TownRaid>(Allocator.Temp))
                 foreach (TownRaid r in all) if (!r.Real && OrcCamps.Same(em, r.CampId, campId)) n += r.Orcs;
-            using (var q = em.CreateEntityQuery(typeof(TownRaider), typeof(Raider)))
+            using (var q = Lookup.Of<TownRaider, Raider>(em))
             using (var all = q.ToComponentDataArray<Raider>(Allocator.Temp))
                 foreach (Raider r in all) if (OrcCamps.Same(em, r.CampId, campId)) n++;
             return n;
@@ -223,7 +223,7 @@ namespace Hearth.Village
             why = null;
             var going = new List<Entity>();
             Entity village = Settlements.Village(em);
-            using (var q = em.CreateEntityQuery(typeof(Villager), typeof(VillagerBody)))
+            using (var q = Lookup.Of<Villager, VillagerBody>(em))
             using (var all = q.ToEntityArray(Allocator.Temp))
                 foreach (Entity v in all)
                 {
@@ -246,7 +246,7 @@ namespace Hearth.Village
         /// </summary>
         public static void Update(EntityManager em, RaidSystem raids, double now)
         {
-            using (var q = em.CreateEntityQuery(typeof(TownRaid)))
+            using (var q = Lookup.Of<TownRaid>(em))
             using (var all = q.ToEntityArray(Allocator.Temp))
                 foreach (Entity e in all)
                 {
@@ -275,7 +275,7 @@ namespace Hearth.Village
                     }
                     // A luta de verdade: acaba com os orcs mortos, ou sem defensor de pé por 10 s.
                     int left = 0;
-                    using (var oq = em.CreateEntityQuery(typeof(TownRaider), typeof(Raider)))
+                    using (var oq = Lookup.Of<TownRaider, Raider>(em))
                     using (var orcs = oq.ToEntityArray(Allocator.Temp))
                         foreach (Entity o in orcs) if (em.GetComponentData<TownRaider>(o).Town == r.Town) left++;
                     if (left == 0)
@@ -291,7 +291,7 @@ namespace Hearth.Village
                     {
                         // Ninguém defende mais: os orcs saqueiam e vão embora.
                         var gone = new List<Entity>();
-                        using (var oq = em.CreateEntityQuery(typeof(TownRaider), typeof(Raider)))
+                        using (var oq = Lookup.Of<TownRaider, Raider>(em))
                         using (var orcs = oq.ToEntityArray(Allocator.Temp))
                             foreach (Entity o in orcs) if (em.GetComponentData<TownRaider>(o).Town == r.Town) gone.Add(o);
                         foreach (Entity o in gone) em.DestroyEntity(o);
@@ -320,7 +320,7 @@ namespace Hearth.Village
         {
             int n = 0;
             float3 centre = new float3(t.Location.x, 0f, t.Location.y);
-            using var q = em.CreateEntityQuery(typeof(Villager), typeof(VillagerBody));
+            using var q = Lookup.Of<Villager, VillagerBody>(em);
             using var all = q.ToEntityArray(Allocator.Temp);
             foreach (Entity v in all)
             {
@@ -335,7 +335,7 @@ namespace Hearth.Village
 
         static bool RescuersThere(EntityManager em, Entity town, in Town t)
         {
-            using var q = em.CreateEntityQuery(typeof(TownRescue), typeof(VillagerBody));
+            using var q = Lookup.Of<TownRescue, VillagerBody>(em);
             using var all = q.ToEntityArray(Allocator.Temp);
             foreach (Entity v in all)
             {
@@ -389,7 +389,7 @@ namespace Hearth.Village
         /// <summary>Quem foi em socorro e está na vila vizinha sem ataque lá: volta para casa.</summary>
         static void SendRescuersHome(EntityManager em)
         {
-            using var q = em.CreateEntityQuery(typeof(TownRescue));
+            using var q = Lookup.Of<TownRescue>(em);
             if (q.IsEmpty) return;
             using var all = q.ToEntityArray(Allocator.Temp);
             var byTown = new Dictionary<Entity, List<Entity>>();
@@ -437,7 +437,7 @@ namespace Hearth.Village
             Town t = em.GetComponentData<Town>(town);
             int3 goal = Trade.TownGate(em, t);
             float best = TravelRules.QuietReach * 2f;
-            using (var q = em.CreateEntityQuery(typeof(Villager), typeof(VillagerBody)))
+            using (var q = Lookup.Of<Villager, VillagerBody>(em))
             using (var all = q.ToEntityArray(Allocator.Temp))
                 foreach (Entity v in all)
                 {

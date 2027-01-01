@@ -146,7 +146,7 @@ namespace Hearth.Client
         {
             EntityManager em = Em;
             var contagem = new Dictionary<Profession, int>();
-            using (var q = em.CreateEntityQuery(typeof(Villager)))
+            using (var q = Lookup.Of<Villager>(em))
             using (var all = q.ToComponentDataArray<Villager>(Allocator.Temp))
                 foreach (Villager v in all)
                     if (!v.IsTrader && !v.Retired) contagem[v.Profession] = (contagem.TryGetValue(v.Profession, out int n) ? n : 0) + 1;

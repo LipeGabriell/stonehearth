@@ -74,7 +74,7 @@ namespace Hearth.Village
         /// <summary>Every spring of the world (rivers' heads and dams') runs at the dryness' share.</summary>
         public static void ApplyToSprings(EntityManager em, float dryness)
         {
-            using var q = em.CreateEntityQuery(typeof(WaterSettings));
+            using var q = Lookup.Of<WaterSettings>(em);
             if (q.IsEmpty) return;
             WaterSettings s = q.GetSingleton<WaterSettings>();
             float slowdown = 1f - SpringFactor(dryness);
@@ -86,7 +86,7 @@ namespace Hearth.Village
         /// <summary>Tests and the developer controls: this dryness now (and the drought it means).</summary>
         public static void SetDryness(EntityManager em, float dryness)
         {
-            using var q = em.CreateEntityQuery(typeof(WorldTime));
+            using var q = Lookup.Of<WorldTime>(em);
             Entity colony = q.GetSingletonEntity();
             var w = em.HasComponent<Weather>(colony) ? em.GetComponentData<Weather>(colony) : new Weather { Seed = 7u };
             w.Dryness = math.clamp(dryness, 0f, MaxDryness);
@@ -299,13 +299,13 @@ namespace Hearth.Village
 
         public static WeatherKind KindNow(EntityManager em)
         {
-            using var q = em.CreateEntityQuery(typeof(Weather));
+            using var q = Lookup.Of<Weather>(em);
             return q.IsEmpty ? WeatherKind.Clear : q.GetSingleton<Weather>().Kind;
         }
 
         public static bool IsHeavy(EntityManager em)
         {
-            using var q = em.CreateEntityQuery(typeof(Weather));
+            using var q = Lookup.Of<Weather>(em);
             return !q.IsEmpty && q.GetSingleton<Weather>().Raining && q.GetSingleton<Weather>().Heavy;
         }
 
@@ -321,21 +321,21 @@ namespace Hearth.Village
 
         public static Weather Of(EntityManager em)
         {
-            using var q = em.CreateEntityQuery(typeof(Weather));
+            using var q = Lookup.Of<Weather>(em);
             return q.IsEmpty ? default : q.GetSingleton<Weather>();
         }
 
         /// <summary>Whether it is raining (false before the weather is set up).</summary>
         public static bool IsRaining(EntityManager em)
         {
-            using var q = em.CreateEntityQuery(typeof(Weather));
+            using var q = Lookup.Of<Weather>(em);
             return !q.IsEmpty && q.GetSingleton<Weather>().Raining;
         }
 
         /// <summary>The developer controls, tests and captures: this weather now, for a while.</summary>
         public static void Set(EntityManager em, WeatherKind kind, float hours)
         {
-            using var q = em.CreateEntityQuery(typeof(WorldTime));
+            using var q = Lookup.Of<WorldTime>(em);
             Entity colony = q.GetSingletonEntity();
             double now = em.GetComponentData<WorldTime>(colony).Seconds;
             var w = em.HasComponent<Weather>(colony) ? em.GetComponentData<Weather>(colony) : new Weather { Seed = 7u };
@@ -362,7 +362,7 @@ namespace Hearth.Village
 
         public static void Set(EntityManager em, bool raining, float hours, bool heavy)
         {
-            using var q = em.CreateEntityQuery(typeof(WorldTime));
+            using var q = Lookup.Of<WorldTime>(em);
             Entity colony = q.GetSingletonEntity();
             double now = em.GetComponentData<WorldTime>(colony).Seconds;
             var w = em.HasComponent<Weather>(colony) ? em.GetComponentData<Weather>(colony) : new Weather { Seed = 7u };

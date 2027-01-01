@@ -252,7 +252,7 @@ namespace Hearth.Client
         {
             if (ill.TreatedDay == today) return Cozy.Txt("A dose de hoje já foi dada", 15f, Cozy.Ganho);
             Entity carer = Entity.Null, healer = Entity.Null;
-            using (var q = em.CreateEntityQuery(typeof(Villager), typeof(VillagerTask)))
+            using (var q = Lookup.Of<Villager, VillagerTask>(em))
             using (var all = q.ToEntityArray(Allocator.Temp))
                 foreach (Entity o in all)
                 {
@@ -625,7 +625,7 @@ namespace Hearth.Client
                 if (r.ParentA == me || r.ParentB == me) kin.Add((r.Id, "filho ou filha"));
 
             // The diary: lines about them, and lines about their family that name them.
-            using (var q = em.CreateEntityQuery(typeof(ColonyMessage)))
+            using (var q = Lookup.Of<ColonyMessage>(em))
                 if (!q.IsEmpty)
                     foreach (ColonyMessage m in em.GetBuffer<ColonyMessage>(q.GetSingletonEntity()))
                     {

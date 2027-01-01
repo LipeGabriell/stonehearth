@@ -65,7 +65,7 @@ namespace Hearth.Village
             if (post == Entity.Null) return false;
             int size = camp.Warriors >= CampRules.PostBandBigWarriors ? CampRules.PostBandBigSize : CampRules.PostBandSize;
             var warriors = new List<(Entity e, float d)>();
-            using (var q = em.CreateEntityQuery(ComponentType.ReadOnly<Raider>(), ComponentType.ReadOnly<AtCamp>(), ComponentType.Exclude<Warband>()))
+            using (var q = Lookup.Without<Warband>.With<Raider, AtCamp>(em))
             using (var all = q.ToEntityArray(Allocator.Temp))
                 foreach (Entity e in all)
                 {
@@ -91,7 +91,7 @@ namespace Hearth.Village
             OrcCamp camp = em.GetComponentData<OrcCamp>(home);
             if (!PostRaids.Band(em, out PostBand band) || !OrcCamps.Same(em, band.CampId, camp.CampId)) return false;
             _members.Clear();
-            using (var q = em.CreateEntityQuery(ComponentType.ReadOnly<Raider>(), ComponentType.ReadOnly<Warband>(), ComponentType.ReadOnly<AtCamp>()))
+            using (var q = Lookup.Of<Raider, Warband, AtCamp>(em))
             using (var all = q.ToEntityArray(Allocator.Temp))
                 foreach (Entity e in all) if (OrcCamps.Same(em, em.GetComponentData<Raider>(e).CampId, camp.CampId)) _members.Add(e);
             float3 totem = VillagerBody.Centre(camp.Center);
@@ -270,7 +270,7 @@ namespace Hearth.Village
             float bestD = float.MaxValue;
             var map = new SettlementMap();
             map.Refresh(em);
-            using var q = em.CreateEntityQuery(typeof(Stockpile), typeof(StockpileSlot));
+            using var q = Lookup.Of<Stockpile, StockpileSlot>(em);
             using var piles = q.ToEntityArray(Allocator.Temp);
             foreach (Entity p in piles)
             {

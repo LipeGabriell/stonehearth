@@ -98,10 +98,10 @@ namespace Hearth.Village
         /// <summary>O enviado da vila em viagem (o grupo) ou na vila (o aldeão), ou Null.</summary>
         public static Entity OnTheWay(EntityManager em, Entity town)
         {
-            using (var q = em.CreateEntityQuery(typeof(EnvoyTrip)))
+            using (var q = Lookup.Of<EnvoyTrip>(em))
             using (var all = q.ToEntityArray(Allocator.Temp))
                 foreach (Entity g in all) if (em.GetComponentData<EnvoyTrip>(g).Town == town && em.GetComponentData<EnvoyTrip>(g).Kind != EnvoyKind.Collect) return g;
-            using (var q = em.CreateEntityQuery(typeof(Envoy)))
+            using (var q = Lookup.Of<Envoy>(em))
             using (var all = q.ToEntityArray(Allocator.Temp))
                 foreach (Entity v in all) if (em.GetComponentData<Envoy>(v).Town == town && em.GetComponentData<Envoy>(v).Kind != EnvoyKind.Collect) return v;
             return Entity.Null;
@@ -172,7 +172,7 @@ namespace Hearth.Village
         /// <summary>O enviado esperando resposta no estandarte agora (o primeiro), ou Null.</summary>
         public static Entity Waiting(EntityManager em)
         {
-            using var q = em.CreateEntityQuery(typeof(Envoy));
+            using var q = Lookup.Of<Envoy>(em);
             using var all = q.ToEntityArray(Allocator.Temp);
             foreach (Entity v in all)
             {

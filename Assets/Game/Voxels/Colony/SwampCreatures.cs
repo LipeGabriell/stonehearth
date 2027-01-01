@@ -251,7 +251,7 @@ namespace Hearth.Village
         /// <summary>O coração morreu: os afogados de pé caem na hora, e não voltam.</summary>
         public static void HeartDied(EntityManager em)
         {
-            using (var q = em.CreateEntityQuery(typeof(SwampCreature)))
+            using (var q = Lookup.Of<SwampCreature>(em))
             using (var all = q.ToEntityArray(Allocator.Temp))
                 foreach (Entity e in all)
                     if (em.GetComponentData<SwampCreature>(e).Kind == SwampCreatureKind.Drowned) em.DestroyEntity(e);
@@ -299,7 +299,7 @@ namespace Hearth.Village
         public static NativeArray<float3> Burning(EntityManager em, double now, Allocator allocator)
         {
             var list = new NativeList<float3>(4, Allocator.Temp);
-            using (var q = em.CreateEntityQuery(typeof(Hearth.Voxels.Mechanics.MechanicalPart), typeof(IncenseBurning)))
+            using (var q = Lookup.Of<Hearth.Voxels.Mechanics.MechanicalPart, IncenseBurning>(em))
             using (var all = q.ToEntityArray(Allocator.Temp))
                 foreach (Entity e in all)
                     if (em.GetComponentData<IncenseBurning>(e).Until > now)

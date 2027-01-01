@@ -33,7 +33,7 @@ namespace Hearth.Village
             if (travel == null) return;
 
             // De tocaia há um dia sem carroça: volta, e o trecho deixa de ser conhecido.
-            using (var q = em.CreateEntityQuery(typeof(RoadAmbush), typeof(TravelGroup)))
+            using (var q = Lookup.Of<RoadAmbush, TravelGroup>(em))
             using (var groups = q.ToEntityArray(Allocator.Temp))
                 foreach (Entity g in groups)
                 {
@@ -46,7 +46,7 @@ namespace Hearth.Village
                 }
 
             // Um bando por vez (contando o que ainda volta).
-            using (var q = em.CreateEntityQuery(ComponentType.ReadOnly<RoadBand>()))
+            using (var q = Lookup.Of<RoadBand>(em))
                 if (!q.IsEmpty) return;
             if (!em.HasComponent<RoadBandLog>(colony)) em.AddComponentData(colony, new RoadBandLog());
             RoadBandLog log = em.GetComponentData<RoadBandLog>(colony);
@@ -105,14 +105,14 @@ namespace Hearth.Village
         {
             EntityManager em = EntityManager;
             _movingCarts.Clear();
-            using (var q = em.CreateEntityQuery(typeof(TravelCart), typeof(TravelGroup), typeof(TravelStep)))
+            using (var q = Lookup.Of<TravelCart, TravelGroup, TravelStep>(em))
             using (var groups = q.ToEntityArray(Allocator.Temp))
                 foreach (Entity g in groups) Lead(g);
-            using (var q = em.CreateEntityQuery(typeof(NeighbourCaravan), typeof(TravelGroup), typeof(TravelStep)))
+            using (var q = Lookup.Of<NeighbourCaravan, TravelGroup, TravelStep>(em))
             using (var groups = q.ToEntityArray(Allocator.Temp))
                 foreach (Entity g in groups) Lead(g);
             // EXTRA-8: a quebrada que ficou sozinha na estrada também se vê.
-            using (var q = em.CreateEntityQuery(typeof(Cart)))
+            using (var q = Lookup.Of<Cart>(em))
             using (var carts = q.ToComponentDataArray<Cart>(Allocator.Temp))
                 foreach (Cart c in carts) if (c.Broken && (c.Group == Entity.Null || !em.Exists(c.Group))) _movingCarts.Add(c.Cell);
 
@@ -301,7 +301,7 @@ namespace Hearth.Village
                 cell = data.Cell;
                 cart = c;
             }
-            using (var q = em.CreateEntityQuery(typeof(NeighbourCaravan), typeof(TravelGroup), typeof(TravelStep)))
+            using (var q = Lookup.Of<NeighbourCaravan, TravelGroup, TravelStep>(em))
             using (var groups = q.ToEntityArray(Allocator.Temp))
                 foreach (Entity g in groups)
                 {

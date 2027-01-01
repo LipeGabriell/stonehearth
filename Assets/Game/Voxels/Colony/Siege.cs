@@ -719,7 +719,7 @@ namespace Hearth.Village
         {
             MechanicalPart p = em.GetComponentData<MechanicalPart>(part);
             if (p.Kind == PartKind.WeaponRack) Militia.Spill(em, part);
-            using (var q = em.CreateEntityQuery(typeof(Stockpile), typeof(StockpileSlot)))
+            using (var q = Lookup.Of<Stockpile, StockpileSlot>(em))
             using (var piles = q.ToEntityArray(Allocator.Temp))
                 foreach (Entity pile in piles)
                 {
@@ -797,7 +797,7 @@ namespace Hearth.Village
             s.Failed = false;
             s.MovedAt = now;
             int hands = 0, climbers = 0, diggers = 0;
-            using (var q = em.CreateEntityQuery(ComponentType.ReadOnly<Raider>(), ComponentType.Exclude<Travelling>()))
+            using (var q = Lookup.Without<Travelling>.With<Raider>(em))
             using (var all = q.ToComponentDataArray<Raider>(Allocator.Temp))
                 foreach (Raider o in all)
                 {
@@ -864,7 +864,7 @@ namespace Hearth.Village
         void SiegePieces(SiegePlan p, int2 low, int2 high)
         {
             EntityManager em = EntityManager;
-            using var q = em.CreateEntityQuery(typeof(MechanicsState));
+            using var q = Lookup.Of<MechanicsState>(em);
             if (q.IsEmpty) return;
             Wreckage.SyncBarriers(em);
             MechanicsState state = q.GetSingleton<MechanicsState>();
@@ -887,7 +887,7 @@ namespace Hearth.Village
 
         void CopyLiquids(SiegePlan p, in VoxelWorldState state, in VoxelWorldConfig config, int2 low, int2 high)
         {
-            using (var q = EntityManager.CreateEntityQuery(typeof(LavaState)))
+            using (var q = Lookup.Of<LavaState>(EntityManager))
                 if (!q.IsEmpty)
                     foreach (var pair in q.GetSingleton<LavaState>().Cells)
                         if (math.all(pair.Key.xz >= low) && math.all(pair.Key.xz <= high)) p.Lava.Add(pair.Key);

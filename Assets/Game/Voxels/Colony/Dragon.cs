@@ -111,7 +111,7 @@ namespace Hearth.Village
             Entity colony = Colony.Ensure(em);
             DragonData d = em.HasComponent<DragonData>(colony) ? em.GetComponentData<DragonData>(colony) : default;
             if (d.Set || d.Looked) return d;
-            using var q = em.CreateEntityQuery(typeof(WorldMapData), typeof(VoxelWorldConfig));
+            using var q = Lookup.Of<WorldMapData, VoxelWorldConfig>(em);
             if (q.IsEmpty) return d;
             VolcanoSite site = q.GetSingleton<WorldMapData>().Map.Volcano;
             if (!site.Has) { d.Looked = true; Save(em, d); return d; }
@@ -263,7 +263,7 @@ namespace Hearth.Village
                         if (Under(ref w, ref p) && (!known || math.abs(p.y - level) <= 2f)) return p;
                     }
             if (known) return new float3(at.x, level, at.z);
-            using var world = em.CreateEntityQuery(typeof(VoxelWorldConfig), typeof(WorldMapData));
+            using var world = Lookup.Of<VoxelWorldConfig, WorldMapData>(em);
             if (world.IsEmpty) return at;
             return new float3(at.x, TerrainGenerator.Column((int)math.floor(at.x), (int)math.floor(at.z), VoxelWorldBootstrap.TerrainContextOf(em)).Surface + 1, at.z);
         }
@@ -356,7 +356,7 @@ namespace Hearth.Village
             if (died)
             {
                 StockpileOps.Drop(em, Item.DragonSkull, 1, at);
-                using var q = em.CreateEntityQuery(typeof(Villager), typeof(VillagerBody));
+                using var q = Lookup.Of<Villager, VillagerBody>(em);
                 using var all = q.ToEntityArray(Allocator.Temp);
                 var fought = new HashSet<int>();
                 if (em.HasBuffer<DragonFighter>(colony))
@@ -401,7 +401,7 @@ namespace Hearth.Village
         /// <summary>Alguém já está levando um animal a este poste.</summary>
         public static bool BeingLed(EntityManager em, Entity post)
         {
-            using var q = em.CreateEntityQuery(typeof(TieOrder));
+            using var q = Lookup.Of<TieOrder>(em);
             using var all = q.ToComponentDataArray<TieOrder>(Allocator.Temp);
             foreach (TieOrder o in all) if (o.Post == post) return true;
             return false;
@@ -421,7 +421,7 @@ namespace Hearth.Village
         public static Entity NearestOffering(EntityManager em, Entity post)
         {
             int3 at = em.GetComponentData<MechanicalPart>(post).Anchor;
-            using var q = em.CreateEntityQuery(typeof(Animal));
+            using var q = Lookup.Of<Animal>(em);
             using var all = q.ToEntityArray(Allocator.Temp);
             Entity best = Entity.Null;
             float bestD = float.MaxValue;
@@ -538,7 +538,7 @@ namespace Hearth.Village
         /// <summary>Aldeões dentro da cratera ou do ninho (com o ninho só, os do ninho).</summary>
         static int PeopleIn(EntityManager em, in DragonData d, bool nestOnly)
         {
-            using var q = em.CreateEntityQuery(typeof(Villager), typeof(VillagerBody));
+            using var q = Lookup.Of<Villager, VillagerBody>(em);
             using var all = q.ToEntityArray(Allocator.Temp);
             VolcanoSite site = Heat.VolcanoOf(em);
             int n = 0;
@@ -556,7 +556,7 @@ namespace Hearth.Village
         static bool CrowdedSettlementInTerritory(EntityManager em, in DragonData d)
         {
             var count = new Dictionary<Entity, int>();
-            using var q = em.CreateEntityQuery(typeof(Villager), typeof(VillagerBody));
+            using var q = Lookup.Of<Villager, VillagerBody>(em);
             using var all = q.ToEntityArray(Allocator.Temp);
             foreach (Entity v in all)
             {
@@ -640,7 +640,7 @@ namespace Hearth.Village
         /// <summary>A oferenda amarrada num poste do território: ele a leva, e a Ira cai 20.</summary>
         static bool TakeOffering(EntityManager em, ref DragonData d)
         {
-            using var q = em.CreateEntityQuery(typeof(OfferingTie), typeof(MechanicalPart));
+            using var q = Lookup.Of<OfferingTie, MechanicalPart>(em);
             using var posts = q.ToEntityArray(Allocator.Temp);
             foreach (Entity post in posts)
             {
@@ -677,7 +677,7 @@ namespace Hearth.Village
                 }
             }
             // Um animal de cercado do território, se o cercado não tem teto de pedra.
-            using (var q = em.CreateEntityQuery(typeof(Animal)))
+            using (var q = Lookup.Of<Animal>(em))
             using (var animals = q.ToEntityArray(Allocator.Temp))
             {
                 VoxelReader w = VoxelReader.Create(em);
@@ -720,7 +720,7 @@ namespace Hearth.Village
             name = "";
             float best = d.Territory + DragonRules.AttackBeyond;
             bool found = false;
-            using var q = em.CreateEntityQuery(typeof(Settlement));
+            using var q = Lookup.Of<Settlement>(em);
             using var all = q.ToEntityArray(Allocator.Temp);
             foreach (Entity s in all)
             {
@@ -798,7 +798,7 @@ namespace Hearth.Village
                     ignited++;
                 }
             columns.Dispose();
-            using (var q = em.CreateEntityQuery(ComponentType.ReadOnly<MechanicalPart>(), ComponentType.Exclude<BurningPart>()))
+            using (var q = Lookup.Without<BurningPart>.With<MechanicalPart>(em))
             using (var entities = q.ToEntityArray(Allocator.Temp))
             using (var parts = q.ToComponentDataArray<MechanicalPart>(Allocator.Temp))
             {
@@ -816,7 +816,7 @@ namespace Hearth.Village
                 hits.Dispose();
             }
             BreathOnCarts(em, centre, along, now);
-            using (var q = em.CreateEntityQuery(typeof(Villager), typeof(VillagerBody)))
+            using (var q = Lookup.Of<Villager, VillagerBody>(em))
             using (var all = q.ToEntityArray(Allocator.Temp))
                 foreach (Entity v in all)
                 {
@@ -857,7 +857,7 @@ namespace Hearth.Village
 
         static void BurnNearestPost(EntityManager em, in DragonData d, double now)
         {
-            using var q = em.CreateEntityQuery(typeof(MechanicalPart));
+            using var q = Lookup.Of<MechanicalPart>(em);
             using var parts = q.ToEntityArray(Allocator.Temp);
             Entity best = Entity.Null;
             float bestD = float.MaxValue;
@@ -874,7 +874,7 @@ namespace Hearth.Village
         /// <summary>As balistas tripuladas ao alcance atiram nele no ar: com 120 num voo, cai.</summary>
         void Ballistas(EntityManager em, ref DragonData d, float dt)
         {
-            using var q = em.CreateEntityQuery(typeof(MechanicalPart), typeof(EngineCrew));
+            using var q = Lookup.Of<MechanicalPart, EngineCrew>(em);
             if (q.IsEmpty) return;
             using var parts = q.ToEntityArray(Allocator.Temp);
             float damage = 0f;
@@ -897,7 +897,7 @@ namespace Hearth.Village
         /// varre com a cauda quem está atrás e sopra em cone a cada 12 s.</summary>
         void GroundFight(EntityManager em, ref DragonData d, float dt, double now)
         {
-            using var q = em.CreateEntityQuery(typeof(Villager), typeof(VillagerBody));
+            using var q = Lookup.Of<Villager, VillagerBody>(em);
             using var all = q.ToEntityArray(Allocator.Temp);
             Entity nearest = Entity.Null;
             float nearestD = float.MaxValue;
@@ -950,7 +950,7 @@ namespace Hearth.Village
         /// <summary>O sopro no chão: um cone de 10 blocos à frente (tira 40%; a armadura de escamas, metade).</summary>
         public static void Cone(EntityManager em, float3 from, float2 facing, double now)
         {
-            using var q = em.CreateEntityQuery(typeof(Villager), typeof(VillagerBody));
+            using var q = Lookup.Of<Villager, VillagerBody>(em);
             using var all = q.ToEntityArray(Allocator.Temp);
             foreach (Entity v in all)
             {

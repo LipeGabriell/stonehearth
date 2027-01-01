@@ -249,7 +249,7 @@ namespace Hearth.Village
         public static int MarkSamples(EntityManager em, Entity colony, int2 chamber)
         {
             if (!TrySite(em, colony, chamber, out _, out RegionalSite site)) return 0;
-            using var query = em.CreateEntityQuery(typeof(VoxelWorldState));
+            using var query = Lookup.Of<VoxelWorldState>(em);
             VoxelWorldState state = query.GetSingleton<VoxelWorldState>();
             if (!state.Explored.IsCreated) return 0;
             VoxelReader world = VoxelReader.Create(em);
@@ -290,7 +290,7 @@ namespace Hearth.Village
             if (active >= MaxCultures)
             { why = "A vila pode cuidar de até quatro cultivos."; return false; }
 
-            using var query = em.CreateEntityQuery(typeof(VoxelWorldState));
+            using var query = Lookup.Of<VoxelWorldState>(em);
             VoxelWorldState state = query.GetSingleton<VoxelWorldState>();
             VoxelReader world = VoxelReader.Create(em);
             if (!TryBed(ref world, state.Explored, site.Entrance, highland, out int3 bed))
@@ -359,7 +359,7 @@ namespace Hearth.Village
             DynamicBuffer<RegionalSite> sites = em.GetBuffer<RegionalSite>(colony);
             if (sites.Length == 0) return;
             VoxelReader world = VoxelReader.Create(em);
-            using var query = em.CreateEntityQuery(typeof(VoxelWorldState));
+            using var query = Lookup.Of<VoxelWorldState>(em);
             Entity voxels = query.GetSingletonEntity();
             for (int i = 0; i < sites.Length; i++)
             {

@@ -600,7 +600,7 @@ namespace Hearth.Voxels.Construction
         public static Entity Ensure(EntityManager em)
         {
             // By the clock: every settlement has a stock (BASE-3), only the colony has a clock.
-            using var query = em.CreateEntityQuery(typeof(ColonyClock));
+            using var query = Lookup.Of<ColonyClock>(em);
             if (!query.IsEmpty)
                 return query.GetSingletonEntity();
             Entity entity = em.CreateEntity(typeof(ColonyStock), typeof(ColonyClock), typeof(Hearth.Village.WorldTime),

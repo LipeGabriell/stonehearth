@@ -195,7 +195,7 @@ namespace Hearth.Village
         /// <summary>Há um Engenheiro que mora neste lugar e pode trabalhar.</summary>
         public static bool EngineerAt(EntityManager em, Entity place)
         {
-            using var q = em.CreateEntityQuery(ComponentType.ReadOnly<Villager>());
+            using var q = Lookup.Of<Villager>(em);
             using var all = q.ToEntityArray(Allocator.Temp);
             foreach (Entity v in all)
             {
@@ -213,10 +213,10 @@ namespace Hearth.Village
         /// <summary>O grupo que já vai a esta carroça (consertar ou buscar a carga), ou Null.</summary>
         public static Entity HelpOnTheWay(EntityManager em, Entity cart)
         {
-            using (var q = em.CreateEntityQuery(ComponentType.ReadOnly<FieldMend>()))
+            using (var q = Lookup.Of<FieldMend>(em))
             using (var all = q.ToEntityArray(Allocator.Temp))
                 foreach (Entity g in all) if (em.GetComponentData<FieldMend>(g).Cart == cart && Going(em, g)) return g;
-            using (var q = em.CreateEntityQuery(ComponentType.ReadOnly<LoadFetch>()))
+            using (var q = Lookup.Of<LoadFetch>(em))
             using (var all = q.ToEntityArray(Allocator.Temp))
                 foreach (Entity g in all) if (em.GetComponentData<LoadFetch>(g).Broken == cart && Going(em, g)) return g;
             return Entity.Null;
@@ -232,7 +232,7 @@ namespace Hearth.Village
             int logs = FieldLogsFor(c);
             Entity best = Entity.Null;
             float d = float.MaxValue;
-            using var q = em.CreateEntityQuery(ComponentType.ReadOnly<Villager>(), ComponentType.ReadOnly<VillagerBody>());
+            using var q = Lookup.Of<Villager, VillagerBody>(em);
             using var all = q.ToEntityArray(Allocator.Temp);
             foreach (Entity v in all)
             {

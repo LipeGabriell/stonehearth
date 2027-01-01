@@ -53,7 +53,7 @@ namespace Hearth.Fighting
         {
             var save = new CombatSave();
             em.World.GetExistingSystemManaged<Hearth.Village.VillagerSystem>()?.SaveDodges(save.dodges);
-            using var world = em.CreateEntityQuery(ComponentType.ReadOnly<CombatWorld>());
+            using var world = Lookup.Of<CombatWorld>(em);
             if (world.IsEmpty || CombatSheets.Set == null) return save;
             Entity w = world.GetSingletonEntity();
             save.nextId = em.GetComponentData<CombatWorld>(w).NextId;
@@ -61,7 +61,7 @@ namespace Hearth.Fighting
             SheetSet set = CombatSheets.Set;
             BodySpaceSystem space = em.World.GetExistingSystemManaged<BodySpaceSystem>();
             foreach (PersonState p in em.GetBuffer<PersonState>(w)) save.persons.Add(new PersonDto { who = p.Id, state = set.IdOf(CombatSheets.State, p.State), until = p.Until, by = p.By });
-            using (var q = em.CreateEntityQuery(ComponentType.ReadOnly<Fighter>()))
+            using (var q = Lookup.Of<Fighter>(em))
             using (var all = q.ToEntityArray(Allocator.Temp))
                 foreach (Entity e in all)
                 {
@@ -87,7 +87,7 @@ namespace Hearth.Fighting
                     save.fighters.Add(d);
                 }
             save.fighters.Sort((a, b) => a.fighter.CompareTo(b.fighter));
-            using (var q = em.CreateEntityQuery(ComponentType.ReadOnly<GroundZone>()))
+            using (var q = Lookup.Of<GroundZone>(em))
             using (var all = q.ToEntityArray(Allocator.Temp))
                 foreach (Entity e in all)
                 {

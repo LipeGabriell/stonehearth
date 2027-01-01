@@ -99,7 +99,7 @@ namespace Hearth.Village
         {
             _people.Clear();
             float2 seedOffset = TerrainGenerator.SeedOffset(_seed);
-            using var q = em.CreateEntityQuery(typeof(Villager), typeof(VillagerBody));
+            using var q = Lookup.Of<Villager, VillagerBody>(em);
             using var all = q.ToEntityArray(Allocator.Temp);
             foreach (Entity v in all)
             {
@@ -116,7 +116,7 @@ namespace Hearth.Village
         /// <summary>Marco de contenção pronto: guarda o raio da mancha de agora (segura dali para a frente).</summary>
         static void Markers(EntityManager em)
         {
-            using var q = em.CreateEntityQuery(typeof(MechanicalPart));
+            using var q = Lookup.Of<MechanicalPart>(em);
             using var all = q.ToEntityArray(Allocator.Temp);
             float radius = Swamps.Of(em).Radius;
             foreach (Entity e in all)
@@ -203,7 +203,7 @@ namespace Hearth.Village
         static void CropsDie(EntityManager em)
         {
             SwampSite site = Swamps.Site(em);
-            using var q = em.CreateEntityQuery(typeof(Field), typeof(FieldCell));
+            using var q = Lookup.Of<Field, FieldCell>(em);
             using var all = q.ToEntityArray(Allocator.Temp);
             foreach (Entity f in all)
             {
@@ -546,7 +546,7 @@ namespace Hearth.Village
             using var incense = Incense.Burning(em, now, Allocator.Temp);
             // Corpos que existem: os que ficaram longe de todos somem (a população fica nos números).
             var bodies = new List<Entity>();
-            using (var q = em.CreateEntityQuery(typeof(SwampCreature)))
+            using (var q = Lookup.Of<SwampCreature>(em))
             using (var all = q.ToEntityArray(Allocator.Temp))
                 foreach (Entity e in all) bodies.Add(e);
             int lizards = 0, frogs = 0;
@@ -580,7 +580,7 @@ namespace Hearth.Village
                 if (RiseSpot(map, ref w, (float3)_cutAt, 12, incense, out float3 spot))
                     SwampCreatures.Spawn(em, SwampCreatureKind.Drowned, spot, 0, true, now);
             }
-            using (var q = em.CreateEntityQuery(typeof(SwampCreature)))
+            using (var q = Lookup.Of<SwampCreature>(em))
             using (var all = q.ToEntityArray(Allocator.Temp))
                 foreach (Entity e in all)
                 {

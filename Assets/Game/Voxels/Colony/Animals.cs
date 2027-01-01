@@ -182,7 +182,7 @@ namespace Hearth.Village
         /// <summary>Close a pen: its animals go off into the wild, and its bare ground is grass again.</summary>
         public static void Remove(EntityManager em, Entity pen)
         {
-            using (var q = em.CreateEntityQuery(typeof(Animal)))
+            using (var q = Lookup.Of<Animal>(em))
             using (var all = q.ToEntityArray(Allocator.Temp))
                 foreach (Entity a in all)
                 {
@@ -227,7 +227,7 @@ namespace Hearth.Village
         public static int Count(EntityManager em, Entity pen)
         {
             int n = 0;
-            using var q = em.CreateEntityQuery(typeof(Animal));
+            using var q = Lookup.Of<Animal>(em);
             using var all = q.ToComponentDataArray<Animal>(Allocator.Temp);
             foreach (Animal a in all) if (a.Pen == pen) n++;
             return n;
@@ -250,7 +250,7 @@ namespace Hearth.Village
         /// out of its pen walks back in.</summary>
         public static void Wander(EntityManager em, float dt, ref Random random)
         {
-            using var q = em.CreateEntityQuery(typeof(Animal));
+            using var q = Lookup.Of<Animal>(em);
             using var animals = q.ToEntityArray(Allocator.Temp);
             foreach (Entity e in animals)
             {
@@ -323,9 +323,9 @@ namespace Hearth.Village
         /// while there is room; the young grow.</summary>
         public static void Morning(EntityManager em, int day)
         {
-            using var pq = em.CreateEntityQuery(typeof(Pen));
+            using var pq = Lookup.Of<Pen>(em);
             using var pens = pq.ToEntityArray(Allocator.Temp);
-            using var aq = em.CreateEntityQuery(typeof(Animal));
+            using var aq = Lookup.Of<Animal>(em);
             var grass = new NativeList<int3>(64, Allocator.Temp);
             var herd = new List<Entity>();
             var sires = new List<byte>(); // as pelagens dos machos que cobrem hoje
@@ -481,7 +481,7 @@ namespace Hearth.Village
         /// <summary>One animal of the pen dies (a named one is mourned by its keeper).</summary>
         static bool LoseOne(EntityManager em, Entity pen)
         {
-            using var q = em.CreateEntityQuery(typeof(Animal));
+            using var q = Lookup.Of<Animal>(em);
             using var all = q.ToEntityArray(Allocator.Temp);
             foreach (Entity a in all)
             {
@@ -539,10 +539,10 @@ namespace Hearth.Village
         {
             int gone = 0;
             bool trader;
-            using (var tq = em.CreateEntityQuery(typeof(TraderVisit))) trader = !tq.IsEmpty;
-            using var pq = em.CreateEntityQuery(typeof(Pen));
+            using (var tq = Lookup.Of<TraderVisit>(em)) trader = !tq.IsEmpty;
+            using var pq = Lookup.Of<Pen>(em);
             using var pens = pq.ToEntityArray(Allocator.Temp);
-            using var aq = em.CreateEntityQuery(typeof(Animal));
+            using var aq = Lookup.Of<Animal>(em);
             // Heads in each settlement, for its cap.
             var heads = new Dictionary<Entity, int>();
             var homeOf = new Dictionary<Entity, Entity>();

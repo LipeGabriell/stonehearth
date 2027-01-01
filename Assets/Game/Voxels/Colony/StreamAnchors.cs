@@ -93,7 +93,7 @@ namespace Hearth.Village
         /// <summary>The world's single anchor entity (made on first use).</summary>
         public static Entity Ensure(EntityManager em)
         {
-            using (var q = em.CreateEntityQuery(typeof(StreamAnchor)))
+            using (var q = Lookup.Of<StreamAnchor>(em))
                 if (!q.IsEmpty) return q.GetSingletonEntity();
             Entity e = em.CreateEntity(typeof(StreamAnchor), typeof(StreamCamera));
             em.SetName(e, "StreamAnchors");
@@ -136,7 +136,7 @@ namespace Hearth.Village
         /// <summary>H3-3: os postos com âncora: 3, ou 4 com o caminho Expansão (sem criar a colônia).</summary>
         static int MostOutposts(EntityManager em)
         {
-            using var q = em.CreateEntityQuery(ComponentType.ReadOnly<ColonyPaths>());
+            using var q = Lookup.Of<ColonyPaths>(em);
             if (q.CalculateEntityCount() != 1) return StreamRules.MaxOutposts;
             return (q.GetSingleton<ColonyPaths>().Chosen & (1 << (int)TownPath.Expansion)) != 0 ? GovernmentRules.ExpansionPosts : StreamRules.MaxOutposts;
         }
@@ -239,7 +239,7 @@ namespace Hearth.Village
             EntityManager em = EntityManager;
             dataOnly = _dataOnly.Count;
             loaded = 0;
-            using (var q = em.CreateEntityQuery(typeof(VoxelWorldState)))
+            using (var q = Lookup.Of<VoxelWorldState>(em))
             {
                 if (!q.IsEmpty)
                 {

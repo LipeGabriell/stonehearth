@@ -284,7 +284,7 @@ namespace Hearth.Village
         public static int OrcsIn(EntityManager em, Entity place, SettlementMap map)
         {
             if (place == Entity.Null) return 0;
-            using var q = em.CreateEntityQuery(ComponentType.ReadOnly<Raider>(), ComponentType.Exclude<Travelling>());
+            using var q = Lookup.Without<Travelling>.With<Raider>(em);
             using var all = q.ToComponentDataArray<Raider>(Allocator.Temp);
             int n = 0;
             foreach (Raider r in all)
@@ -322,7 +322,7 @@ namespace Hearth.Village
             // Os moradores: de pé, para a vila; caídos, para a jaula.
             Entity village = Settlements.Village(em);
             var people = new List<Entity>();
-            using (var q = em.CreateEntityQuery(ComponentType.ReadOnly<Villager>(), ComponentType.ReadOnly<Home>()))
+            using (var q = Lookup.Of<Villager, Home>(em))
             using (var all = q.ToEntityArray(Allocator.Temp))
                 foreach (Entity v in all) if (em.GetComponentData<Home>(v).Settlement == p.Place) people.Add(v);
             foreach (Entity v in people)
@@ -446,7 +446,7 @@ namespace Hearth.Village
         public static List<Entity> Garrison(EntityManager em, int3 site)
         {
             var list = new List<Entity>();
-            using var q = em.CreateEntityQuery(ComponentType.ReadOnly<Raider>(), ComponentType.ReadOnly<OrcGarrison>());
+            using var q = Lookup.Of<Raider, OrcGarrison>(em);
             using var all = q.ToEntityArray(Allocator.Temp);
             foreach (Entity e in all) if (em.GetComponentData<OrcGarrison>(e).Site.Equals(site)) list.Add(e);
             list.Sort((a, b) => a.Index.CompareTo(b.Index));
@@ -459,7 +459,7 @@ namespace Hearth.Village
             var map = new SettlementMap();
             map.Refresh(em);
             var list = new List<Entity>();
-            using var q = em.CreateEntityQuery(typeof(Stockpile), typeof(StockpileSlot));
+            using var q = Lookup.Of<Stockpile, StockpileSlot>(em);
             using var all = q.ToEntityArray(Allocator.Temp);
             foreach (Entity e in all) if (map.Of(em.GetComponentData<Stockpile>(e).Min) == place) list.Add(e);
             list.Sort((a, b) => a.Index.CompareTo(b.Index));
@@ -533,7 +533,7 @@ namespace Hearth.Village
         {
             var map = new SettlementMap();
             map.Refresh(em);
-            using var q = em.CreateEntityQuery(typeof(MechanicalPart));
+            using var q = Lookup.Of<MechanicalPart>(em);
             using var all = q.ToEntityArray(Allocator.Temp);
             foreach (Entity part in all)
             {
@@ -611,7 +611,7 @@ namespace Hearth.Village
         public static List<Entity> Relief(EntityManager em, int3 site)
         {
             var list = new List<Entity>();
-            using var q = em.CreateEntityQuery(ComponentType.ReadOnly<Villager>(), ComponentType.ReadOnly<PostRelief>());
+            using var q = Lookup.Of<Villager, PostRelief>(em);
             using var all = q.ToEntityArray(Allocator.Temp);
             foreach (Entity v in all) if (em.GetComponentData<PostRelief>(v).Site.Equals(site)) list.Add(v);
             list.Sort((a, b) => em.GetComponentData<Villager>(a).Id.CompareTo(em.GetComponentData<Villager>(b).Id));
@@ -867,7 +867,7 @@ namespace Hearth.Village
                     else if (em.HasComponent<PostRaider>(e))
                         dto.orcs.Add(new PostRaidSave.Orc { index = i, site = new GameSave.V3(em.GetComponentData<PostRaider>(e).Site) });
                 }
-            using (var q = em.CreateEntityQuery(ComponentType.ReadOnly<Villager>(), ComponentType.ReadOnly<PostRelief>()))
+            using (var q = Lookup.Of<Villager, PostRelief>(em))
             using (var all = q.ToEntityArray(Allocator.Temp))
                 foreach (Entity v in all)
                 {

@@ -122,10 +122,10 @@ namespace Hearth.Client
                 s.Distance = math.distance(at, body.Position);
                 s.Tall |= at.y - body.Position.y > TallFoe - 2.8f;
             }
-            using (var q = em.CreateEntityQuery(ComponentType.ReadOnly<Raider>()))
+            using (var q = Lookup.Of<Raider>(em))
             using (var all = q.ToComponentDataArray<Raider>(Allocator.Temp))
                 foreach (Raider r in all) if (r.Health > 0f && math.distancesq(r.Position, body.Position) < 9f) s.Foes++;
-            using (var q = em.CreateEntityQuery(ComponentType.ReadOnly<Projectile>()))
+            using (var q = Lookup.Of<Projectile>(em))
                 if (!q.IsEmpty)
                 {
                     using var all = q.ToComponentDataArray<Projectile>(Allocator.Temp);

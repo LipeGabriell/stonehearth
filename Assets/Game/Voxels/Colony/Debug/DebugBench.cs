@@ -308,7 +308,7 @@ namespace Hearth.Village
 
         public static int Count<T>(EntityManager em) where T : unmanaged, IComponentData
         {
-            using var q = em.CreateEntityQuery(ComponentType.ReadOnly<T>());
+            using var q = Lookup.Of<T>(em);
             return q.CalculateEntityCount();
         }
 
@@ -317,7 +317,7 @@ namespace Hearth.Village
             Entity colony = Colony.Ensure(em);
             if (!em.HasComponent<ColonyBanner>(colony)) return false;
             float3 banner = em.GetComponentData<ColonyBanner>(colony).Cell;
-            using var q = em.CreateEntityQuery(ComponentType.ReadOnly<Raider>());
+            using var q = Lookup.Of<Raider>(em);
             using var all = q.ToComponentDataArray<Raider>(Unity.Collections.Allocator.Temp);
             foreach (Raider r in all) if (math.distance(r.Position.xz, banner.xz) <= reach) return true;
             return false;

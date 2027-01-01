@@ -20,7 +20,7 @@ namespace Hearth.Client
         {
             ClearHover();
             var em = World.DefaultGameObjectInjectionWorld.EntityManager;
-            using var q = em.CreateEntityQuery(ComponentType.ReadOnly<WildAnimal>());
+            using var q = Lookup.Of<WildAnimal>(em);
             using var entities = q.ToEntityArray(Allocator.Temp);
             float best = reach;
             foreach (Entity e in entities)

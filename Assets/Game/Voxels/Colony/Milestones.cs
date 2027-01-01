@@ -63,7 +63,7 @@ namespace Hearth.Village
                 case 0: return Colony.Stock(em).Get(Item.Log) > 0 && HasProfession(em, Profession.Farmer);
                 case 1:
                 {
-                    using var q = em.CreateEntityQuery(typeof(ConstructionSite));
+                    using var q = Lookup.Of<ConstructionSite>(em);
                     using var sites = q.ToEntityArray(Allocator.Temp);
                     foreach (Entity e in sites)
                     {
@@ -77,7 +77,7 @@ namespace Hearth.Village
                 }
                 case 2:
                 {
-                    using var q = em.CreateEntityQuery(typeof(Villager), typeof(VillagerDeed));
+                    using var q = Lookup.Of<Villager, VillagerDeed>(em);
                     using var people = q.ToEntityArray(Allocator.Temp);
                     foreach (Entity v in people)
                         if (Deeds.Count(em, v, DeedKind.Harvested) > 0) return true;
@@ -86,7 +86,7 @@ namespace Hearth.Village
                 case 3: return BuiltObject(em, PartKind.Bed);
                 case 4:
                 {
-                    using var q = em.CreateEntityQuery(typeof(ProductionOrder));
+                    using var q = Lookup.Of<ProductionOrder>(em);
                     using var orders = q.ToComponentDataArray<ProductionOrder>(Allocator.Temp);
                     foreach (ProductionOrder o in orders)
                         if (Recipes.All[o.Recipe].Out == Item.Bread && o.Made > 0) return true;
@@ -94,7 +94,7 @@ namespace Hearth.Village
                 }
                 case 5:
                 {
-                    using var q = em.CreateEntityQuery(typeof(Town));
+                    using var q = Lookup.Of<Town>(em);
                     using var towns = q.ToComponentDataArray<Town>(Allocator.Temp);
                     foreach (Town t in towns)
                         if (t.Known && t.Relation >= 0.25f) return true;
@@ -102,7 +102,7 @@ namespace Hearth.Village
                 }
                 case 6:
                 {
-                    using var q = em.CreateEntityQuery(typeof(Villager));
+                    using var q = Lookup.Of<Villager>(em);
                     using var all = q.ToComponentDataArray<Villager>(Allocator.Temp);
                     int people = 0;
                     foreach (Villager v in all) if (!v.IsTrader) people++;
@@ -110,7 +110,7 @@ namespace Hearth.Village
                 }
                 case 8:
                 {
-                    using var q = em.CreateEntityQuery(typeof(Villager), typeof(VillagerDeed));
+                    using var q = Lookup.Of<Villager, VillagerDeed>(em);
                     using var people = q.ToEntityArray(Allocator.Temp);
                     foreach (Entity v in people) if (Deeds.TitleOf(em, v) != null) return true;
                     return false;
@@ -123,7 +123,7 @@ namespace Hearth.Village
                 case 10: return BuiltObject(em, PartKind.Statue) && BuiltObject(em, PartKind.Fountain);
                 default:
                 {
-                    using var q = em.CreateEntityQuery(typeof(MechanicalPart), typeof(PowerSource));
+                    using var q = Lookup.Of<MechanicalPart, PowerSource>(em);
                     using var parts = q.ToComponentDataArray<MechanicalPart>(Allocator.Temp);
                     using var sources = q.ToComponentDataArray<PowerSource>(Allocator.Temp);
                     for (int i = 0; i < parts.Length; i++)
@@ -135,7 +135,7 @@ namespace Hearth.Village
 
         static bool HasProfession(EntityManager em, Profession p)
         {
-            using var q = em.CreateEntityQuery(typeof(Villager));
+            using var q = Lookup.Of<Villager>(em);
             using var all = q.ToComponentDataArray<Villager>(Allocator.Temp);
             foreach (Villager v in all) if (v.Profession == p && !v.IsTrader) return true;
             return false;
@@ -143,7 +143,7 @@ namespace Hearth.Village
 
         static bool BuiltObject(EntityManager em, PartKind kind)
         {
-            using var q = em.CreateEntityQuery(typeof(MechanicalPart));
+            using var q = Lookup.Of<MechanicalPart>(em);
             using var entities = q.ToEntityArray(Allocator.Temp);
             foreach (Entity e in entities)
                 if (em.GetComponentData<MechanicalPart>(e).Kind == kind && MechanicsSystem.IsBuilt(em, e)) return true;

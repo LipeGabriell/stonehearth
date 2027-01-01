@@ -28,7 +28,7 @@ namespace Hearth.Client
             var world = World.DefaultGameObjectInjectionWorld;
             if (world == null) return;
             EntityManager em = world.EntityManager;
-            using var bannerQuery = em.CreateEntityQuery(typeof(ColonyBanner));
+            using var bannerQuery = Lookup.Of<ColonyBanner>(em);
             if (bannerQuery.IsEmpty) return;
             int3 banner = bannerQuery.GetSingleton<ColonyBanner>().Cell;
             float hour = DayNight != null ? DayNight.Hour : 12f;
@@ -111,12 +111,12 @@ namespace Hearth.Client
         /// own; FireLights keeps the ones that matter to the view.</summary>
         static void LightLamps(EntityManager em, float t)
         {
-            using var q = em.CreateEntityQuery(typeof(Hearth.Voxels.Mechanics.MechanicalPart));
+            using var q = Lookup.Of<Hearth.Voxels.Mechanics.MechanicalPart>(em);
             using var parts = q.ToEntityArray(Allocator.Temp);
             using var kinds = q.ToComponentDataArray<Hearth.Voxels.Mechanics.MechanicalPart>(Allocator.Temp);
             // Lamp posts keep the village's hours: lit from nine at night to six.
             bool postsLit = false;
-            using (var tq = em.CreateEntityQuery(typeof(WorldTime)))
+            using (var tq = Lookup.Of<WorldTime>(em))
                 if (!tq.IsEmpty) postsLit = tq.GetSingleton<WorldTime>().IsNight;
             DeepLight caves = DeepLight.For(em);
             Hearth.Voxels.VoxelReader reader = Hearth.Voxels.VoxelReader.Create(em);
@@ -165,7 +165,7 @@ namespace Hearth.Client
             {
                 _nextChimneyScan = Time.unscaledTime + 4f;
                 _chimneys.Clear();
-                using var q = em.CreateEntityQuery(typeof(ConstructionSite), typeof(BuildTask));
+                using var q = Lookup.Of<ConstructionSite, BuildTask>(em);
                 using var sites = q.ToEntityArray(Allocator.Temp);
                 foreach (Entity site in sites)
                 {

@@ -149,7 +149,7 @@ namespace Hearth.Village
         {
             if (EnemyWithin(v, reach)) return true;
             float3 at = EntityManager.GetComponentData<VillagerBody>(v).Position;
-            using var q = EntityManager.CreateEntityQuery(ComponentType.ReadOnly<Raider>(), ComponentType.Exclude<Travelling>());
+            using var q = Lookup.Without<Travelling>.With<Raider>(EntityManager);
             using var all = q.ToComponentDataArray<Raider>(Allocator.Temp);
             foreach (Raider r in all) if (r.Health > 0f && math.distance(r.Position, at) <= reach) return true;
             return false;
@@ -177,7 +177,7 @@ namespace Hearth.Village
             float3 at = em.GetComponentData<VillagerBody>(v).Position;
             if (_raid)
             {
-                using var q = em.CreateEntityQuery(typeof(Raider));
+                using var q = Lookup.Of<Raider>(em);
                 using var raiders = q.ToEntityArray(Allocator.Temp);
                 foreach (Entity r in raiders)
                     if (!Defense.AwayFromTheVillage(em, r) && math.distance(em.GetComponentData<Raider>(r).Position, at) <= reach) return true;

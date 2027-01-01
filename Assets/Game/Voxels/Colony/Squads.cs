@@ -153,7 +153,7 @@ namespace Hearth.Village
         public static int Suggest(EntityManager em)
         {
             var free = new List<(int id, int kind, float worth)>();
-            using (var q = em.CreateEntityQuery(ComponentType.ReadOnly<Villager>()))
+            using (var q = Lookup.Of<Villager>(em))
             using (var all = q.ToEntityArray(Allocator.Temp))
                 foreach (Entity v in all)
                 {

@@ -320,7 +320,7 @@ namespace Hearth.Village
 
         static double Now(EntityManager em)
         {
-            using var q = em.CreateEntityQuery(typeof(WorldTime));
+            using var q = Lookup.Of<WorldTime>(em);
             return q.IsEmpty ? 0 : q.GetSingleton<WorldTime>().Seconds;
         }
 
@@ -589,7 +589,7 @@ namespace Hearth.Village
         public static bool RivalLand(EntityManager em, int2 xz, out string name)
         {
             name = null;
-            using var q = em.CreateEntityQuery(typeof(Town), typeof(TownDiplomacy));
+            using var q = Lookup.Of<Town, TownDiplomacy>(em);
             if (q.IsEmpty) return false;
             using var towns = q.ToComponentDataArray<Town>(Allocator.Temp);
             using var dips = q.ToComponentDataArray<TownDiplomacy>(Allocator.Temp);
@@ -607,7 +607,7 @@ namespace Hearth.Village
         public static bool Lodges(EntityManager em, int2 xz, out Entity town)
         {
             town = Entity.Null;
-            using var q = em.CreateEntityQuery(typeof(Town), typeof(TownDiplomacy));
+            using var q = Lookup.Of<Town, TownDiplomacy>(em);
             if (q.IsEmpty) return false;
             using var all = q.ToEntityArray(Allocator.Temp);
             foreach (Entity e in all)
@@ -625,7 +625,7 @@ namespace Hearth.Village
         /// <summary>Quantas vilas são aliadas agora.</summary>
         public static int Allies(EntityManager em)
         {
-            using var q = em.CreateEntityQuery(typeof(TownDiplomacy));
+            using var q = Lookup.Of<TownDiplomacy>(em);
             using var all = q.ToComponentDataArray<TownDiplomacy>(Allocator.Temp);
             int n = 0;
             foreach (TownDiplomacy d in all) if (d.Alliance && !d.Enemy) n++;
@@ -645,7 +645,7 @@ namespace Hearth.Village
 
         static double Now(EntityManager em)
         {
-            using var q = em.CreateEntityQuery(typeof(WorldTime));
+            using var q = Lookup.Of<WorldTime>(em);
             return q.IsEmpty ? 0 : q.GetSingleton<WorldTime>().Seconds;
         }
 
@@ -701,7 +701,7 @@ namespace Hearth.Village
             }
             if (!envoy) return;
             float3 at = Travel.PositionOf(em, v);
-            using var q = em.CreateEntityQuery(typeof(Settlement));
+            using var q = Lookup.Of<Settlement>(em);
             using var all = q.ToEntityArray(Allocator.Temp);
             bool ours = math.distance(at.xz, (float2)Banners.HomeCell(em).xz) <= DiplomacyRules.EnvoyKilledReach;
             foreach (Entity s in all)

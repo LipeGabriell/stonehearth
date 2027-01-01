@@ -69,7 +69,7 @@ namespace Hearth.Village
         public static List<Entity> All(EntityManager em)
         {
             var list = new List<Entity>();
-            using var q = em.CreateEntityQuery(ComponentType.ReadOnly<RoadWork>());
+            using var q = Lookup.Of<RoadWork>(em);
             using var all = q.ToEntityArray(Allocator.Temp);
             foreach (Entity e in all) list.Add(e);
             list.Sort((a, b) => em.GetComponentData<RoadWork>(a).Id.CompareTo(em.GetComponentData<RoadWork>(b).Id));
@@ -107,7 +107,7 @@ namespace Hearth.Village
         /// <summary>Todas as células dentro da área de algum assentamento (a obra é dos moradores dele)?</summary>
         public static bool Owned(EntityManager em, IReadOnlyList<PlannedVoxel> cells)
         {
-            using var q = em.CreateEntityQuery(ComponentType.ReadOnly<Settlement>());
+            using var q = Lookup.Of<Settlement>(em);
             using var all = q.ToComponentDataArray<Settlement>(Allocator.Temp);
             if (all.Length == 0) return true; // sem assentamento (testes sem vila): tudo é obra comum
             int2 size = Settlements.ColumnSize(em);
@@ -257,7 +257,7 @@ namespace Hearth.Village
         /// <summary>As obras de volta (antes dos grupos, que as acham pelo número).</summary>
         public static void Restore(EntityManager em, List<WorkSave> saved)
         {
-            using (var q = em.CreateEntityQuery(typeof(RoadWork))) em.DestroyEntity(q);
+            using (var q = Lookup.Of<RoadWork>(em)) em.DestroyEntity(q);
             if (saved == null) return;
             foreach (WorkSave dto in saved)
             {

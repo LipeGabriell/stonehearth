@@ -239,11 +239,11 @@ namespace Hearth.Voxels.Mechanics
         /// </summary>
         static float ReadWindmill(EntityManager em, in MechanicalPart part, ref Windmill mill, float dt)
         {
-            using var windQuery = em.CreateEntityQuery(typeof(WindState));
+            using var windQuery = Lookup.Of<WindState>(em);
             if (windQuery.IsEmpty) { mill.Smoothed = 0f; return 0f; }
             WindState wind = windQuery.GetSingleton<WindState>();
             double now = 0;
-            using (var clock = em.CreateEntityQuery(typeof(Hearth.Village.WorldTime)))
+            using (var clock = Lookup.Of<Hearth.Village.WorldTime>(em))
                 if (!clock.IsEmpty) now = clock.GetSingleton<Hearth.Village.WorldTime>().Seconds;
             float turned = math.abs(math.atan2(math.sin(wind.Angle - mill.LookedAngle), math.cos(wind.Angle - mill.LookedAngle)));
             if (now >= mill.NextLook || turned > 0.2f)
@@ -372,7 +372,7 @@ namespace Hearth.Voxels.Mechanics
     {
         static Entity StateEntity(EntityManager em)
         {
-            using var query = em.CreateEntityQuery(typeof(MechanicsState));
+            using var query = Lookup.Of<MechanicsState>(em);
             return query.GetSingletonEntity();
         }
 
@@ -479,7 +479,7 @@ namespace Hearth.Voxels.Mechanics
             foreach (int3 cell in oldPassable) { state.Passable.Remove(cell); state.Barriers.Remove(cell); }
             var newPassable = new NativeList<int3>(16, Allocator.Temp);
             PartCatalog.PassableCells(value.Kind, anchor, orientation, newPassable);
-            using (var waterQuery = em.CreateEntityQuery(typeof(WaterState)))
+            using (var waterQuery = Lookup.Of<WaterState>(em))
             {
                 if (value.Kind == PartKind.WaterWheel && !waterQuery.IsEmpty)
                 {
@@ -492,7 +492,7 @@ namespace Hearth.Voxels.Mechanics
             foreach (int3 cell in newPassable) { state.Passable.Add(cell); if (PartCatalog.Bars(value.Kind)) state.Barriers.Add(cell); }
             if (Hearth.Village.StockSystem.IsContainer(value.Kind))
             {
-                using var q = em.CreateEntityQuery(typeof(Hearth.Village.Stockpile));
+                using var q = Lookup.Of<Hearth.Village.Stockpile>(em);
                 using var piles = q.ToEntityArray(Allocator.Temp);
                 foreach (var e in piles)
                 {
@@ -531,7 +531,7 @@ namespace Hearth.Voxels.Mechanics
             }
             if (kind == PartKind.WaterWheel)
             {
-                using var waterQuery = em.CreateEntityQuery(typeof(WaterState));
+                using var waterQuery = Lookup.Of<WaterState>(em);
                 long step = waterQuery.IsEmpty ? 0 : waterQuery.GetSingleton<WaterState>().Step;
                 em.AddComponentData(part, new WaterWheel { LastWaterStep = step });
             }
@@ -548,7 +548,7 @@ namespace Hearth.Voxels.Mechanics
             MechanicsState state = em.GetComponentData<MechanicsState>(stateEntity);
             var cells = new NativeList<int3>(32, Allocator.Temp);
             PartCatalog.Footprint(kind, anchor, orientation, cells);
-            using (var waterQuery = em.CreateEntityQuery(typeof(WaterState)))
+            using (var waterQuery = Lookup.Of<WaterState>(em))
             {
                 bool probes = kind == PartKind.WaterWheel && !waterQuery.IsEmpty;
                 WaterState water = probes ? waterQuery.GetSingleton<WaterState>() : default;
@@ -586,7 +586,7 @@ namespace Hearth.Voxels.Mechanics
             MechanicsState state = em.GetComponentData<MechanicsState>(stateEntity);
             var cells = new NativeList<int3>(32, Allocator.Temp);
             PartCatalog.Footprint(p.Kind, p.Anchor, p.Orientation, cells);
-            using (var waterQuery = em.CreateEntityQuery(typeof(WaterState)))
+            using (var waterQuery = Lookup.Of<WaterState>(em))
             {
                 bool probes = p.Kind == PartKind.WaterWheel && !waterQuery.IsEmpty;
                 WaterState water = probes ? waterQuery.GetSingleton<WaterState>() : default;

@@ -209,7 +209,7 @@ namespace Hearth.Village
                     Add(em, w.v, w.kind, w.n);
                 }
             }
-            using (var q = em.CreateEntityQuery(typeof(Villager), typeof(VillagerDeed)))
+            using (var q = Lookup.Of<Villager, VillagerDeed>(em))
             using (var people = q.ToEntityArray(Allocator.Temp))
                 foreach (Entity v in people)
                 {

@@ -173,7 +173,7 @@ namespace Hearth.Village
                 Fauna.Set(em, colony, pop);
             }
             // Os vizinhos do caminho mandam recado.
-            using var q = em.CreateEntityQuery(typeof(Town));
+            using var q = Lookup.Of<Town>(em);
             using var all = q.ToEntityArray(Allocator.Temp);
             foreach (Entity e in all)
             {
@@ -308,7 +308,7 @@ namespace Hearth.Village
         public static int PatrolsLeave(EntityManager em)
         {
             int n = 0;
-            using var q = em.CreateEntityQuery(typeof(PatrolParty), typeof(OrcWaypoint));
+            using var q = Lookup.Of<PatrolParty, OrcWaypoint>(em);
             using var all = q.ToEntityArray(Allocator.Temp);
             foreach (Entity e in all)
             {
@@ -356,7 +356,7 @@ namespace Hearth.Village
                     return;
                 }
             }
-            using var q = em.CreateEntityQuery(typeof(Animal));
+            using var q = Lookup.Of<Animal>(em);
             using var animals = q.ToEntityArray(Allocator.Temp);
             VoxelReader w = VoxelReader.Create(em);
             foreach (Entity a in animals)
@@ -417,7 +417,7 @@ namespace Hearth.Village
             name = "";
             float best = float.MaxValue;
             bool found = false;
-            using var q = em.CreateEntityQuery(typeof(Settlement));
+            using var q = Lookup.Of<Settlement>(em);
             using var all = q.ToEntityArray(Allocator.Temp);
             foreach (Entity s in all)
             {
@@ -455,7 +455,7 @@ namespace Hearth.Village
         /// <summary>As balistas tripuladas ao alcance atiram nele no ar: com 120 num voo, cai por 60 s.</summary>
         static void Ballistas(EntityManager em, ref WandererData d, float dt, double now)
         {
-            using var q = em.CreateEntityQuery(typeof(MechanicalPart), typeof(EngineCrew));
+            using var q = Lookup.Of<MechanicalPart, EngineCrew>(em);
             if (q.IsEmpty) return;
             using var parts = q.ToEntityArray(Allocator.Temp);
             float damage = 0f;
@@ -493,7 +493,7 @@ namespace Hearth.Village
         /// <summary>No chão (dormindo no pouso de noite, ou caído): os lutadores ao alcance batem nele, ele morde quem está mais perto.</summary>
         static void Ground(EntityManager em, ref WandererData d, float dt, double now)
         {
-            using var q = em.CreateEntityQuery(typeof(Villager), typeof(VillagerBody));
+            using var q = Lookup.Of<Villager, VillagerBody>(em);
             using var all = q.ToEntityArray(Allocator.Temp);
             Entity nearest = Entity.Null;
             float nearestD = float.MaxValue;

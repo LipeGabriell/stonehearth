@@ -32,7 +32,7 @@ namespace Hearth.Client
             _shift = 1;
             foreach (var p in Patrols.Points(Em)) if (p.Group == group) _route.Add(p);
             _policy = _route.Count > 0 && _route[0].Policy > 0 ? _route[0].Policy : (byte)2;
-            using var q = Em.CreateEntityQuery(typeof(Villager));
+            using var q = Lookup.Of<Villager>(Em);
             using var people = q.ToEntityArray(Allocator.Temp);
             foreach (var e in people)
             {
@@ -54,7 +54,7 @@ namespace Hearth.Client
                     if (points[i].Group == _group) points.RemoveAt(i);
                 foreach (var p in _route)
                     points.Add(new PatrolPoint { Cell = p.Cell, Watch = p.Watch, Policy = _policy, Group = _group });
-                using var q = Em.CreateEntityQuery(typeof(Villager));
+                using var q = Lookup.Of<Villager>(Em);
                 using var people = q.ToEntityArray(Allocator.Temp);
                 foreach (var e in people)
                 {
@@ -151,7 +151,7 @@ namespace Hearth.Client
             roster.Add(crew);
             card.Add(roster);
             bool day = false, night = false;
-            using var q = Em.CreateEntityQuery(typeof(Villager));
+            using var q = Lookup.Of<Villager>(Em);
             using var people = q.ToEntityArray(Allocator.Temp);
             foreach (var e in people)
             {

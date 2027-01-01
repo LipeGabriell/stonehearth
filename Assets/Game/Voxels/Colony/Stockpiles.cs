@@ -15,13 +15,13 @@ namespace Hearth.Village
         public static string PartBusy(EntityManager em, Entity part, bool removing)
         {
             if (!em.HasComponent<MechanicalPart>(part)) return "Objeto removido.";
-            using var tasks = em.CreateEntityQuery(typeof(VillagerTask));
+            using var tasks = Lookup.Of<VillagerTask>(em);
             using var jobs = tasks.ToComponentDataArray<VillagerTask>(Allocator.Temp);
             foreach (var job in jobs)
                 if (job.Entity == part && job.Kind != TaskKind.None) return "Aguarde o morador terminar.";
             if (removing)
             {
-                using var q = em.CreateEntityQuery(typeof(Stockpile), typeof(StockpileSlot));
+                using var q = Lookup.Of<Stockpile, StockpileSlot>(em);
                 using var piles = q.ToEntityArray(Allocator.Temp);
                 foreach (var e in piles)
                     if (em.GetComponentData<Stockpile>(e).Container == part)
@@ -46,7 +46,7 @@ namespace Hearth.Village
             {
                 if (!MechanicsSystem.IsBuilt(em, part) || !Stores(bill.Cost1))
                     return "Esta peça não cabe no estoque.";
-                using var q = em.CreateEntityQuery(typeof(Stockpile), typeof(StockpileSlot));
+                using var q = Lookup.Of<Stockpile, StockpileSlot>(em);
                 using var piles = q.ToEntityArray(Allocator.Temp);
                 bool stored = false;
                 foreach (var e in piles)
@@ -236,7 +236,7 @@ namespace Hearth.Village
         public static Entity Drop(EntityManager em, Item item, int count, int3 cell, FlowCause from = FlowCause.None)
         {
             if (count <= 0) return Entity.Null;
-            using (var query = em.CreateEntityQuery(typeof(GroundItem)))
+            using (var query = Lookup.Of<GroundItem>(em))
             using (var all = query.ToEntityArray(Allocator.Temp))
             {
                 foreach (Entity e in all)
@@ -256,7 +256,7 @@ namespace Hearth.Village
 
         static double Clock(EntityManager em)
         {
-            using var q = em.CreateEntityQuery(ComponentType.ReadOnly<WorldTime>());
+            using var q = Lookup.Of<WorldTime>(em);
             return q.CalculateEntityCount() == 1 ? q.GetSingleton<WorldTime>().Seconds : 0;
         }
     }

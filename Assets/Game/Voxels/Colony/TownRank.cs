@@ -161,7 +161,7 @@ namespace Hearth.Village
             ColonyPaths paths = TownPaths.Of(em);
             float gain = (paths.Stance == TownStance.Stronghold ? 0.10f : 0f) + TownGovernments.VictoryBonus(paths.Government);
             if (gain <= 0f) return;
-            using var q = em.CreateEntityQuery(typeof(Town));
+            using var q = Lookup.Of<Town>(em);
             using var towns = q.ToEntityArray(Allocator.Temp);
             int told = 0;
             foreach (Entity e in towns)
@@ -264,7 +264,7 @@ namespace Hearth.Village
         static void InvitePartner(EntityManager em)
         {
             double now = em.GetComponentData<WorldTime>(Colony.Ensure(em)).Seconds;
-            using var q = em.CreateEntityQuery(typeof(Town));
+            using var q = Lookup.Of<Town>(em);
             using var towns = q.ToEntityArray(Allocator.Temp);
             Entity best = Entity.Null;
             float relation = -0.5f;
@@ -378,7 +378,7 @@ namespace Hearth.Village
             Entity village = Colony.Ensure(em);
             bool Counts(Entity owner) => !split ? place == Entity.Null : place == Entity.Null ? !cities.Contains(owner) : owner == place;
             float mood = 0f;
-            using (var q = em.CreateEntityQuery(typeof(Villager), typeof(VillagerNeeds)))
+            using (var q = Lookup.Of<Villager, VillagerNeeds>(em))
             using (var people = q.ToEntityArray(Allocator.Temp))
             using (var villagers = q.ToComponentDataArray<Villager>(Allocator.Temp))
             using (var needs = q.ToComponentDataArray<VillagerNeeds>(Allocator.Temp))
@@ -391,7 +391,7 @@ namespace Hearth.Village
                     mood += needs[i].Mood;
                 }
             score.Mood = score.People > 0 ? mood / score.People : 0f;
-            using (var q = em.CreateEntityQuery(typeof(ConstructionSite)))
+            using (var q = Lookup.Of<ConstructionSite>(em))
             using (var siteEntities = q.ToEntityArray(Allocator.Temp))
             using (var sites = q.ToComponentDataArray<ConstructionSite>(Allocator.Temp))
                 for (int i = 0; i < sites.Length; i++)
@@ -402,7 +402,7 @@ namespace Hearth.Village
                     if (!split && place != Entity.Null) continue;
                     score.Houses++;
                 }
-            using (var q = em.CreateEntityQuery(typeof(Hearth.Voxels.Mechanics.MechanicalPart)))
+            using (var q = Lookup.Of<Hearth.Voxels.Mechanics.MechanicalPart>(em))
             using (var parts = q.ToEntityArray(Allocator.Temp))
                 foreach (Entity e in parts)
                 {

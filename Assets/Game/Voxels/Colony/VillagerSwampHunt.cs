@@ -30,7 +30,7 @@ namespace Hearth.Village
             float3 at = em.GetComponentData<VillagerBody>(v).Position;
             Entity target = Entity.Null;
             float best = float.MaxValue;
-            using (var q = em.CreateEntityQuery(ComponentType.ReadOnly<SwampCreature>()))
+            using (var q = Lookup.Of<SwampCreature>(em))
             using (var all = q.ToEntityArray(Allocator.Temp))
                 foreach (Entity e in all)
                 {
@@ -77,7 +77,7 @@ namespace Hearth.Village
                     return;
                 }
                 SetStatus(v, "de espreita no pântano");
-                using (var q = em.CreateEntityQuery(ComponentType.ReadOnly<SwampCreature>()))
+                using (var q = Lookup.Of<SwampCreature>(em))
                 using (var all = q.ToComponentDataArray<SwampCreature>(Allocator.Temp))
                     foreach (SwampCreature c in all) if (IsSwampPrey(c, area)) { Finish(v); return; } // apareceu: a próxima escolha é ele
                 task.Timer -= _dt;

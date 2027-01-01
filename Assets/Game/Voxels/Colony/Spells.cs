@@ -458,7 +458,7 @@ namespace Hearth.Village
                 var cell = new int3(x, y, z);
                 if (VillageWood(w.Block(cell)) && Touches(cell)) return true;
             }
-            using var q = em.CreateEntityQuery(ComponentType.ReadOnly<MechanicalPart>());
+            using var q = Lookup.Of<MechanicalPart>(em);
             using var parts = q.ToComponentDataArray<MechanicalPart>(Allocator.Temp);
             var cells = new NativeList<int3>(32, Allocator.Temp);
             bool near = false;

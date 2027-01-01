@@ -81,7 +81,7 @@ namespace Hearth.Village
         static Entity TownNamed(EntityManager em, string name)
         {
             if (string.IsNullOrEmpty(name)) return Entity.Null;
-            using var q = em.CreateEntityQuery(typeof(Town));
+            using var q = Lookup.Of<Town>(em);
             using var all = q.ToEntityArray(Allocator.Temp);
             foreach (Entity e in all) if (em.GetComponentData<Town>(e).Name.ToString() == name) return e;
             return Entity.Null;
@@ -263,7 +263,7 @@ namespace Hearth.Village
             if (save.migration)
             {
                 // O clã em viagem volta com os grupos (Travel.Restore): é o grupo da migração.
-                using (var q = em.CreateEntityQuery(typeof(TravelGroup)))
+                using (var q = Lookup.Of<TravelGroup>(em))
                 using (var all = q.ToEntityArray(Allocator.Temp))
                     foreach (Entity g in all) if (em.GetComponentData<TravelGroup>(g).Errand == TravelErrand.Migration) group = g;
                 if (group != Entity.Null && save.mHeld && !em.HasComponent<GroupHeld>(group)) em.AddComponentData(group, new GroupHeld { Since = save.mHeldSince });

@@ -12,7 +12,7 @@ namespace Hearth.Voxels.Construction
     {
         static bool RealWorkers(EntityManager em)
         {
-            using var q = em.CreateEntityQuery(ComponentType.ReadOnly<ColonyRules>());
+            using var q = Lookup.Of<ColonyRules>(em);
             return !q.IsEmpty && q.GetSingleton<ColonyRules>().VillagersDoTheWork;
         }
 
@@ -21,7 +21,7 @@ namespace Hearth.Voxels.Construction
         {
             em.AddBuffer<ManualWall>(added);
             var fresh = em.GetComponentData<ConstructionSite>(added);
-            using var q = em.CreateEntityQuery(typeof(ManualWall), typeof(ConstructionSite), typeof(BuildTask));
+            using var q = Lookup.Of<ManualWall, ConstructionSite, BuildTask>(em);
             using var all = q.ToEntityArray(Allocator.Temp);
             if (all.Length < 2) return added;
             var tasks = em.GetBuffer<BuildTask>(added, true);
@@ -291,7 +291,7 @@ namespace Hearth.Voxels.Construction
             hit = default;
             if (direction.y >= -0.0001f) return false;
             direction = math.normalize(direction);
-            using var q = em.CreateEntityQuery(typeof(ConstructionSite), typeof(BuildTask));
+            using var q = Lookup.Of<ConstructionSite, BuildTask>(em);
             using var all = q.ToEntityArray(Allocator.Temp);
             bool found = false;
             foreach (Entity e in all)

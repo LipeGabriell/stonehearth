@@ -80,7 +80,7 @@ namespace Hearth.Village
         /// área) gasta as três. True: o tiro acabou ali.</summary>
         public static bool AegisStops(EntityManager em, float3 lands, bool stone)
         {
-            using var q = em.CreateEntityQuery(typeof(AshAegis), typeof(VillagerBody));
+            using var q = Lookup.Of<AshAegis, VillagerBody>(em);
             if (q.IsEmpty) return false;
             using var all = q.ToEntityArray(Allocator.Temp);
             foreach (Entity v in all)
@@ -169,7 +169,7 @@ namespace Hearth.Village
         public static void Heal(EntityManager em, EntityQuery heals, float dt, double now)
         {
             using var all = heals.ToEntityArray(Allocator.Temp);
-            using var q = em.CreateEntityQuery(typeof(Villager), typeof(VillagerBody), typeof(VillagerNeeds));
+            using var q = Lookup.Of<Villager, VillagerBody, VillagerNeeds>(em);
             using var folk = q.ToEntityArray(Allocator.Temp);
             foreach (Entity e in all)
             {
@@ -191,7 +191,7 @@ namespace Hearth.Village
         {
             cell = default;
             health = 0.9f;
-            using var q = em.CreateEntityQuery(typeof(Villager), typeof(VillagerBody), typeof(VillagerNeeds));
+            using var q = Lookup.Of<Villager, VillagerBody, VillagerNeeds>(em);
             using var folk = q.ToEntityArray(Allocator.Temp);
             bool any = false;
             foreach (Entity v in folk)
@@ -386,7 +386,7 @@ namespace Hearth.Village
             if (!w.IsLoaded(to) || !Nav.IsWalkable(ref w, to)) return "não há chão livre ali";
             if (w.Water(to) > 0 && w.Water(to + new int3(0, 1, 0)) > 0) return "a água é funda ali";
             if (Lava.Near(em, to, 1)) return "há lava ali";
-            using (var q = em.CreateEntityQuery(typeof(FireWallState)))
+            using (var q = Lookup.Of<FireWallState>(em))
                 if (!q.IsEmpty && q.GetSingleton<FireWallState>().Cells.Contains(to)) return "o muro de chamas está ali";
             if (Combat.Sees(ref w, from, VillagerBody.Centre(to))) return null;
             s_goal.Clear();

@@ -123,8 +123,8 @@ namespace Hearth.Village
 
         static bool HasSpot(EntityManager em)
         {
-            using var q = em.CreateEntityQuery(typeof(ColonyBanner));
-            using var s = em.CreateEntityQuery(typeof(MechanicsState));
+            using var q = Lookup.Of<ColonyBanner>(em);
+            using var s = Lookup.Of<MechanicsState>(em);
             return !q.IsEmpty && !s.IsEmpty;
         }
 
@@ -134,7 +134,7 @@ namespace Hearth.Village
         /// <summary>A peça que guarda o lugar da fogueira (existe desde o primeiro pedido de melhoria), ou Null.</summary>
         public static Entity Part(EntityManager em)
         {
-            using var q = em.CreateEntityQuery(typeof(MechanicalPart));
+            using var q = Lookup.Of<MechanicalPart>(em);
             using var parts = q.ToEntityArray(Allocator.Temp);
             foreach (Entity e in parts)
                 if (em.GetComponentData<MechanicalPart>(e).Kind == PartKind.VillageHearth) return e;
@@ -144,7 +144,7 @@ namespace Hearth.Village
         /// <summary>O que impede a fogueira de ocupar 3 × 3 com o meio aqui; null se cabe.</summary>
         public static string SpotProblem(EntityManager em, int3 centre)
         {
-            using (var q = em.CreateEntityQuery(typeof(MechanicsState)))
+            using (var q = Lookup.Of<MechanicsState>(em))
                 if (q.IsEmpty) return "o mundo ainda não está pronto";
             VoxelReader w = VoxelReader.Create(em);
             NativeHashMap<int3, Entity> occupied = MechanicsApi.State(em).Occupancy;

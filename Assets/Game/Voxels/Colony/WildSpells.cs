@@ -76,7 +76,7 @@ namespace Hearth.Village
         {
             wolf = default;
             touch = PackTouch + 0.5f;
-            using var q = em.CreateEntityQuery(ComponentType.ReadOnly<SpiritWolf>());
+            using var q = Lookup.Of<SpiritWolf>(em);
             if (q.IsEmpty) return false;
             float3 at = em.GetComponentData<Raider>(raider).Position;
             using var all = q.ToComponentDataArray<SpiritWolf>(Allocator.Temp);
@@ -161,7 +161,7 @@ namespace Hearth.Village
         public static void Storm(EntityManager em, Entity druid, float3 centre, double now)
         {
             // Uma nuvem só: a nova toma o lugar da antiga.
-            using (var q = em.CreateEntityQuery(typeof(StormCloud))) em.DestroyEntity(q);
+            using (var q = Lookup.Of<StormCloud>(em)) em.DestroyEntity(q);
             Entity e = em.CreateEntity(typeof(StormCloud));
             em.SetName(e, "Tempestade");
             em.SetComponentData(e, new StormCloud
@@ -217,7 +217,7 @@ namespace Hearth.Village
                 using var burning = lava.Burning.GetKeyArray(Allocator.Temp);
                 foreach (int3 c in burning) if (math.distance(((float3)c).xz + 0.5f, centre.xz) <= radius) lava.Burning.Remove(c);
             }
-            using var q = em.CreateEntityQuery(typeof(BurningPart), typeof(Hearth.Voxels.Mechanics.MechanicalPart));
+            using var q = Lookup.Of<BurningPart, Hearth.Voxels.Mechanics.MechanicalPart>(em);
             if (q.IsEmpty) return;
             using var parts = q.ToEntityArray(Allocator.Temp);
             foreach (Entity p in parts)

@@ -33,7 +33,7 @@ namespace Hearth.Village
 
         public static bool Far(EntityManager em)
         {
-            using var q = em.CreateEntityQuery(ComponentType.ReadOnly<VoxelWorldConfig>());
+            using var q = Lookup.Of<VoxelWorldConfig>(em);
             return !q.IsEmpty && Far(q.GetSingleton<VoxelWorldConfig>());
         }
 

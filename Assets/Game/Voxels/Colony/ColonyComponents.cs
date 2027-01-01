@@ -489,7 +489,7 @@ namespace Hearth.Village
 
         public static int CollectArea(EntityManager em, int2 min, int2 max)
         {
-            using var q = em.CreateEntityQuery(typeof(GroundItem));
+            using var q = Lookup.Of<GroundItem>(em);
             using var items = q.ToEntityArray(Allocator.Temp);
             int count = 0;
             foreach (Entity e in items)
@@ -645,7 +645,7 @@ namespace Hearth.Village
 
         public static ColonySetup.Origin Of(EntityManager em)
         {
-            using var q = em.CreateEntityQuery(typeof(ColonyOrigin));
+            using var q = Lookup.Of<ColonyOrigin>(em);
             return q.IsEmpty ? ColonySetup.Origin.Valley : q.GetSingleton<ColonyOrigin>().Origin;
         }
     }
@@ -663,7 +663,7 @@ namespace Hearth.Village
 
         public static int MayorId(EntityManager em)
         {
-            using var q = em.CreateEntityQuery(typeof(ColonyLeader));
+            using var q = Lookup.Of<ColonyLeader>(em);
             return q.IsEmpty ? 0 : q.GetSingleton<ColonyLeader>().MayorId;
         }
 
@@ -694,7 +694,7 @@ namespace Hearth.Village
         /// <summary>Who would suit it best: the most compassion and willpower together.</summary>
         public static Entity Suggest(EntityManager em)
         {
-            using var q = em.CreateEntityQuery(typeof(Villager));
+            using var q = Lookup.Of<Villager>(em);
             using var all = q.ToEntityArray(Allocator.Temp);
             Entity best = Entity.Null;
             int bestScore = int.MinValue;
@@ -718,9 +718,9 @@ namespace Hearth.Village
         /// <summary>The village's campfire: where the player moved it, else beside the banner.</summary>
         public static float3 Campfire(EntityManager em)
         {
-            using (var q = em.CreateEntityQuery(typeof(ColonyCampfire)))
+            using (var q = Lookup.Of<ColonyCampfire>(em))
                 if (!q.IsEmpty) return q.GetSingleton<ColonyCampfire>().At;
-            using (var q = em.CreateEntityQuery(typeof(ColonyBanner)))
+            using (var q = Lookup.Of<ColonyBanner>(em))
                 return q.IsEmpty ? float3.zero : Campfire(q.GetSingleton<ColonyBanner>().Cell);
         }
     }
@@ -833,7 +833,7 @@ namespace Hearth.Village
         public static void Attack(EntityManager em, string text, int3 at, Entity victim = default)
         {
             Post(em, text, MessageKind.Danger, at, victim);
-            using var q = em.CreateEntityQuery(typeof(ColonyMessage));
+            using var q = Lookup.Of<ColonyMessage>(em);
             if (q.IsEmpty) return;
             var log = em.GetBuffer<ColonyMessage>(q.GetSingletonEntity());
             var msg = log[log.Length - 1];
@@ -850,7 +850,7 @@ namespace Hearth.Village
             int before = Posted;
             Post(em, text, kind, at);
             if (Posted == before) return;
-            using var q = em.CreateEntityQuery(typeof(ColonyMessage));
+            using var q = Lookup.Of<ColonyMessage>(em);
             var log = em.GetBuffer<ColonyMessage>(q.GetSingletonEntity());
             var msg = log[log.Length - 1];
             msg.Quiet = true;
@@ -862,7 +862,7 @@ namespace Hearth.Village
         /// <summary>How many messages the log holds now.</summary>
         public static int Count(EntityManager em)
         {
-            using var query = em.CreateEntityQuery(typeof(ColonyMessage));
+            using var query = Lookup.Of<ColonyMessage>(em);
             return query.IsEmpty ? 0 : em.GetBuffer<ColonyMessage>(query.GetSingletonEntity()).Length;
         }
 
@@ -874,11 +874,11 @@ namespace Hearth.Village
 
         public static void Post(EntityManager em, string text, MessageKind kind, int3? at, int whoId, MessageCue cue = MessageCue.None)
         {
-            using var query = em.CreateEntityQuery(typeof(ColonyMessage));
+            using var query = Lookup.Of<ColonyMessage>(em);
             if (query.IsEmpty) return;
             DynamicBuffer<ColonyMessage> log = em.GetBuffer<ColonyMessage>(query.GetSingletonEntity());
             double time = 0;
-            using (var timeQuery = em.CreateEntityQuery(typeof(WorldTime)))
+            using (var timeQuery = Lookup.Of<WorldTime>(em))
                 if (!timeQuery.IsEmpty) time = timeQuery.GetSingleton<WorldTime>().Seconds;
             var fixedText = new FixedString512Bytes();
             fixedText.CopyFromTruncated(text);
@@ -895,7 +895,7 @@ namespace Hearth.Village
         public static Entity Find(EntityManager em, int id)
         {
             if (id == 0) return Entity.Null;
-            using var query = em.CreateEntityQuery(typeof(Villager));
+            using var query = Lookup.Of<Villager>(em);
             using var all = query.ToEntityArray(Unity.Collections.Allocator.Temp);
             foreach (Entity e in all)
                 if (em.GetComponentData<Villager>(e).Id == id) return e;

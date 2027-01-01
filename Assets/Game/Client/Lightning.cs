@@ -106,7 +106,7 @@ namespace Hearth.Client
             var world = World.DefaultGameObjectInjectionWorld;
             if (world == null) return false;
             EntityManager em = world.EntityManager;
-            using (var q = em.CreateEntityQuery(typeof(VoxelWorldConfig)))
+            using (var q = Lookup.Of<VoxelWorldConfig>(em))
                 if (q.IsEmpty) return false;
             Transform eye = Camera.transform;
             Vector3 ahead = eye.forward;

@@ -224,7 +224,7 @@ namespace Hearth.Client
         {
             _cradleEdgeMade = true;
             _cradleEdge.Clear();
-            using var q = em.CreateEntityQuery(typeof(WorldMapData));
+            using var q = Lookup.Of<WorldMapData>(em);
             if (q.IsEmpty) return;
             if (!WorldPlan.TryFind(q.GetSingleton<WorldMapData>().Map.Plan, PlaceKind.Cradle, out PlanPlace cradle)) return;
             TerrainContext ctx = VoxelWorldBootstrap.TerrainContextOf(em);
@@ -304,7 +304,7 @@ namespace Hearth.Client
             int2 key = WorldMap.CellOf(at);
             if (_riverFrom.TryGetValue(key, out int known)) return known;
             int best = -1;
-            using (var q = em.CreateEntityQuery(typeof(WorldMapData)))
+            using (var q = Lookup.Of<WorldMapData>(em))
             {
                 if (!q.IsEmpty)
                 {
@@ -363,7 +363,7 @@ namespace Hearth.Client
             }
             ToolController tools = ToolController.Instance;
             EntityManager em = Em;
-            using var query = em.CreateEntityQuery(typeof(VoxelWorldConfig), typeof(WorldMapData));
+            using var query = Lookup.Of<VoxelWorldConfig, WorldMapData>(em);
             if (query.IsEmpty) return;
             ulong seed = query.GetSingleton<VoxelWorldConfig>().Seed;
 

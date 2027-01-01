@@ -109,7 +109,7 @@ namespace Hearth.Village
         public static Dictionary<int, Entity> ById(EntityManager em)
         {
             var map = new Dictionary<int, Entity>();
-            using var q = em.CreateEntityQuery(typeof(Villager));
+            using var q = Lookup.Of<Villager>(em);
             using var all = q.ToEntityArray(Allocator.Temp);
             foreach (Entity e in all) map[em.GetComponentData<Villager>(e).Id] = e;
             return map;
@@ -138,7 +138,7 @@ namespace Hearth.Village
             VillagerLife life = Life(em, v);
             if (life.Surname != 0) return;
             var used = new HashSet<int>();
-            using (var q = em.CreateEntityQuery(typeof(VillagerLife)))
+            using (var q = Lookup.Of<VillagerLife>(em))
             using (var lives = q.ToComponentDataArray<VillagerLife>(Allocator.Temp))
                 foreach (VillagerLife l in lives) if (l.Surname != 0) used.Add(l.Surname);
             Villager villager = em.GetComponentData<Villager>(v);
@@ -232,7 +232,7 @@ namespace Hearth.Village
             float3 at = em.GetComponentData<VillagerBody>(v).Position;
             bool veteranNear = false, friendNear = false;
             List<int> friends = null;
-            using (var q = em.CreateEntityQuery(typeof(Villager), typeof(VillagerBody)))
+            using (var q = Lookup.Of<Villager, VillagerBody>(em))
             using (var all = q.ToEntityArray(Allocator.Temp))
                 foreach (Entity o in all)
                 {
@@ -259,7 +259,7 @@ namespace Hearth.Village
             float3 at = em.GetComponentData<VillagerBody>(v).Position;
             Entity best = Entity.Null;
             float bestD = BondRules.FallenFriendReach * BondRules.FallenFriendReach;
-            using var q = em.CreateEntityQuery(typeof(KnockedOut), typeof(VillagerBody), typeof(Villager));
+            using var q = Lookup.Of<KnockedOut, VillagerBody, Villager>(em);
             using var down = q.ToEntityArray(Allocator.Temp);
             foreach (Entity d in down)
             {
@@ -653,7 +653,7 @@ namespace Hearth.Village
                 if (now < _nextLook) return;
                 _nextLook = now + 0.5;
                 _fighting.Clear();
-                using var q = em.CreateEntityQuery(typeof(Villager), typeof(VillagerTask), typeof(VillagerBody));
+                using var q = Lookup.Of<Villager, VillagerTask, VillagerBody>(em);
                 using var all = q.ToEntityArray(Allocator.Temp);
                 foreach (Entity v in all)
                 {
@@ -682,7 +682,7 @@ namespace Hearth.Village
         /// <summary>The raid is over: those who fought count it (if won) and are through their first fight.</summary>
         public static void EndRaid(EntityManager em, bool won)
         {
-            using var q = em.CreateEntityQuery(typeof(VillagerLife), typeof(Villager));
+            using var q = Lookup.Of<VillagerLife, Villager>(em);
             using var all = q.ToEntityArray(Allocator.Temp);
             foreach (Entity v in all)
             {

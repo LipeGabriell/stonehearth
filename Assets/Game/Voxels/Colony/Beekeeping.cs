@@ -43,7 +43,7 @@ namespace Hearth.Village
         {
             TerrainContext ctx = VoxelWorldBootstrap.TerrainContextOf(em);
             VoxelReader world = VoxelReader.Create(em);
-            using var q = em.CreateEntityQuery(typeof(MechanicalPart));
+            using var q = Lookup.Of<MechanicalPart>(em);
             using var parts = q.ToEntityArray(Allocator.Temp);
             foreach (Entity e in parts)
             {

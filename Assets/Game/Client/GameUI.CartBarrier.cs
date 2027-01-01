@@ -21,7 +21,7 @@ namespace Hearth.Client
         void RefreshCartBarriers()
         {
             EntityManager em = Em;
-            using var q = em.CreateEntityQuery(ComponentType.ReadOnly<CartBarrier>());
+            using var q = Lookup.Of<CartBarrier>(em);
             if (q.IsEmpty && _barrierAlerts.Count == 0) return;
             using var all = q.ToEntityArray(Allocator.Temp);
             _barrierGone.Clear();
@@ -48,7 +48,7 @@ namespace Hearth.Client
 
         static bool BarrierOf(EntityManager em, Entity cart, out CartBarrier barrier)
         {
-            using var q = em.CreateEntityQuery(ComponentType.ReadOnly<CartBarrier>());
+            using var q = Lookup.Of<CartBarrier>(em);
             using var all = q.ToComponentDataArray<CartBarrier>(Allocator.Temp);
             foreach (CartBarrier b in all) if (b.Cart == cart) { barrier = b; return true; }
             barrier = default;

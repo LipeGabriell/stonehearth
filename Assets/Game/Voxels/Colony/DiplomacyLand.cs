@@ -32,7 +32,7 @@ namespace Hearth.Village
         {
             site = default;
             post = Entity.Null;
-            using (var q = em.CreateEntityQuery(typeof(Outpost)))
+            using (var q = Lookup.Of<Outpost>(em))
             using (var all = q.ToEntityArray(Allocator.Temp))
                 foreach (Entity e in all)
                 {
@@ -42,12 +42,12 @@ namespace Hearth.Village
                     post = e;
                     return true;
                 }
-            using (var q = em.CreateEntityQuery(typeof(HarvestOrder)))
+            using (var q = Lookup.Of<HarvestOrder>(em))
             using (var all = q.ToEntityArray(Allocator.Temp))
                 foreach (Entity e in all)
                     foreach (HarvestOrder o in em.GetBuffer<HarvestOrder>(e, true))
                         if (o.Kind == HarvestKind.Tree && InInterest(t, o.Voxel.xz)) { site = o.Voxel; return true; }
-            using (var q = em.CreateEntityQuery(typeof(ConstructionSite), typeof(BuildTask)))
+            using (var q = Lookup.Of<ConstructionSite, BuildTask>(em))
             using (var all = q.ToEntityArray(Allocator.Temp))
                 foreach (Entity e in all)
                 {
@@ -72,7 +72,7 @@ namespace Hearth.Village
             for (int guard = 0; guard < 8 && Occupied(em, t, out _, out Entity post); guard++)
             {
                 if (post != Entity.Null) { Outposts.Abandon(em, post); continue; }
-                using (var q = em.CreateEntityQuery(typeof(HarvestOrder)))
+                using (var q = Lookup.Of<HarvestOrder>(em))
                 using (var all = q.ToEntityArray(Allocator.Temp))
                     foreach (Entity e in all)
                     {
@@ -81,7 +81,7 @@ namespace Hearth.Village
                             if (orders[i].Kind == HarvestKind.Tree && InInterest(t, orders[i].Voxel.xz)) orders.RemoveAt(i);
                     }
                 var doomed = new List<Entity>();
-                using (var q = em.CreateEntityQuery(typeof(ConstructionSite), typeof(BuildTask)))
+                using (var q = Lookup.Of<ConstructionSite, BuildTask>(em))
                 using (var all = q.ToEntityArray(Allocator.Temp))
                     foreach (Entity e in all)
                     {
@@ -183,7 +183,7 @@ namespace Hearth.Village
             item = Item.Log;
             count = 0;
             if (!Occupied(em, t, out _, out _)) return false;
-            using (var q = em.CreateEntityQuery(typeof(ConstructionSite), typeof(BuildTask)))
+            using (var q = Lookup.Of<ConstructionSite, BuildTask>(em))
             using (var all = q.ToEntityArray(Allocator.Temp))
                 foreach (Entity e in all)
                     if (em.GetComponentData<ConstructionSite>(e).Mining && em.GetBuffer<BuildTask>(e, true).Length > 0 && InInterest(t, em.GetBuffer<BuildTask>(e, true)[0].Voxel.xz)) item = Item.Stone;

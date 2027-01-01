@@ -326,7 +326,7 @@ namespace Hearth.Client
 
         static bool AnyPenOf(AnimalKind kind)
         {
-            using var q = Em.CreateEntityQuery(typeof(Pen));
+            using var q = Lookup.Of<Pen>(Em);
             using var pens = q.ToComponentDataArray<Pen>(Unity.Collections.Allocator.Temp);
             foreach (Pen p in pens) if (p.Kind == kind) return true;
             return false;

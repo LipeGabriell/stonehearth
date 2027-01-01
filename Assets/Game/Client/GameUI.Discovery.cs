@@ -18,7 +18,7 @@ namespace Hearth.Client
         {
             EntityManager em = Em;
             Entity colony = Colony.Ensure(em);
-            using var config = em.CreateEntityQuery(typeof(VoxelWorldConfig));
+            using var config = Lookup.Of<VoxelWorldConfig>(em);
             ulong seed = config.GetSingleton<VoxelWorldConfig>().Seed;
             if (_discoverySeed != seed)
             {

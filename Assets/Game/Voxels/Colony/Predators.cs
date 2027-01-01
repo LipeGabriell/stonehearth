@@ -198,7 +198,7 @@ namespace Hearth.Village
         public static void Place(EntityManager em, Entity colony, int3 banner, double now)
         {
             DynamicBuffer<PredatorLair> created = Of(em, colony);
-            using var q = em.CreateEntityQuery(typeof(VoxelWorldConfig));
+            using var q = Lookup.Of<VoxelWorldConfig>(em);
             if (q.IsEmpty) return;
             VoxelWorldConfig config = q.GetSingleton<VoxelWorldConfig>();
             TerrainContext ctx = VoxelWorldBootstrap.TerrainContextOf(em);
@@ -264,7 +264,7 @@ namespace Hearth.Village
         /// <summary>Built over: the den moves to the nearest place that suits it.</summary>
         public static bool Move(EntityManager em, Entity colony, ref PredatorLair lair, int3 banner)
         {
-            using var q = em.CreateEntityQuery(typeof(VoxelWorldConfig));
+            using var q = Lookup.Of<VoxelWorldConfig>(em);
             if (q.IsEmpty) return false;
             VoxelWorldConfig config = q.GetSingleton<VoxelWorldConfig>();
             int2 extent = config.WorldSizeInColumns * config.SubchunkSize.xz;
@@ -394,7 +394,7 @@ namespace Hearth.Village
             regions.Clear();
             int2 lo = Regions.Of((int2)math.floor(centre.xz - radius)), hi = Regions.Of((int2)math.floor(centre.xz + radius));
             int2 count = new int2(int.MaxValue);
-            using (var q = em.CreateEntityQuery(typeof(VoxelWorldConfig)))
+            using (var q = Lookup.Of<VoxelWorldConfig>(em))
                 if (!q.IsEmpty)
                 {
                     VoxelWorldConfig c = q.GetSingleton<VoxelWorldConfig>();

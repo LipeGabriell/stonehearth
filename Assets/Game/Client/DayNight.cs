@@ -131,7 +131,7 @@ namespace Hearth.Client
             var world = World.DefaultGameObjectInjectionWorld;
             if (world != null)
             {
-                using var query = world.EntityManager.CreateEntityQuery(typeof(WorldTime));
+                using var query = Lookup.Of<WorldTime>(world.EntityManager);
                 if (!query.IsEmpty)
                 {
                     Hour = query.GetSingleton<WorldTime>().Hour;
@@ -252,7 +252,7 @@ namespace Hearth.Client
 
         void Dry(EntityManager em)
         {
-            using var q = em.CreateEntityQuery(typeof(Weather), typeof(WorldTime));
+            using var q = Lookup.Of<Weather, WorldTime>(em);
             if (q.IsEmpty) return;
             double now = q.GetSingleton<WorldTime>().Seconds;
             float target = DrynessLook(q.GetSingleton<Weather>());
@@ -269,7 +269,7 @@ namespace Hearth.Client
         {
             Vector3 at = Camera == null ? Vector3.zero : Camera.TryGetComponent(out CameraRig rig) ? rig.Focus : Camera.transform.position;
             if (at.y >= FrostRules.SnowLine) return true;
-            using var q = em.CreateEntityQuery(typeof(Hearth.Voxels.VoxelWorldConfig), typeof(Hearth.Voxels.WorldMapData));
+            using var q = Lookup.Of<Hearth.Voxels.VoxelWorldConfig, Hearth.Voxels.WorldMapData>(em);
             if (q.IsEmpty) return true;
             var ctx = Hearth.Voxels.VoxelWorldBootstrap.TerrainContextOf(em);
             return Hearth.Voxels.TerrainGenerator.Column(Mathf.FloorToInt(at.x), Mathf.FloorToInt(at.z), ctx).Biome == Hearth.Voxels.Biome.Cold;

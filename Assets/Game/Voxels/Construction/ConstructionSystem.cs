@@ -843,7 +843,7 @@ namespace Hearth.Voxels.Construction
         {
             if (reason == BlockReason.None) return;
             double now = 0;
-            using (var timeQuery = EntityManager.CreateEntityQuery(typeof(Hearth.Village.WorldTime)))
+            using (var timeQuery = Lookup.Of<Hearth.Village.WorldTime>(EntityManager))
                 if (!timeQuery.IsEmpty) now = timeQuery.GetSingleton<Hearth.Village.WorldTime>().Seconds;
             if (_announced.TryGetValue(site, out var last) && last.Reason == reason && now - last.At < Hearth.Village.WorldTime.DayLength)
                 return;
@@ -889,7 +889,7 @@ namespace Hearth.Voxels.Construction
         {
             _avoid.Clear();
             EntityManager em = EntityManager;
-            using (var piles = em.CreateEntityQuery(typeof(Hearth.Village.Stockpile), typeof(Hearth.Village.StockpileSlot)))
+            using (var piles = Lookup.Of<Hearth.Village.Stockpile, Hearth.Village.StockpileSlot>(em))
             using (var all = piles.ToEntityArray(Allocator.Temp))
             {
                 foreach (Entity e in all)
@@ -901,7 +901,7 @@ namespace Hearth.Voxels.Construction
                             if (!slots[i].Outside) _avoid.Add(p.SlotCell(i) + new int3(0, h, 0));
                 }
             }
-            using (var mech = em.CreateEntityQuery(typeof(Hearth.Voxels.Mechanics.MechanicsState)))
+            using (var mech = Lookup.Of<Hearth.Voxels.Mechanics.MechanicsState>(em))
             {
                 if (!mech.IsEmpty)
                 {
@@ -909,7 +909,7 @@ namespace Hearth.Voxels.Construction
                     foreach (int3 k in keys) _avoid.Add(k);
                 }
             }
-            using (var banner = em.CreateEntityQuery(typeof(Hearth.Village.ColonyBanner)))
+            using (var banner = Lookup.Of<Hearth.Village.ColonyBanner>(em))
             {
                 if (!banner.IsEmpty)
                 {

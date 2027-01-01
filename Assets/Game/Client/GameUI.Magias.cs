@@ -395,10 +395,10 @@ namespace Hearth.Client
             }
             if (spell is Spell.Fireball or Spell.FireLance)
             {
-                using (var q = em.CreateEntityQuery(typeof(Raider)))
+                using (var q = Lookup.Of<Raider>(em))
                 using (var all = q.ToEntityArray(Allocator.Temp))
                     foreach (Entity e in all) if (em.GetComponentData<Raider>(e).Health > 0f) Look(e, em.GetComponentData<Raider>(e).Position);
-                using (var q = em.CreateEntityQuery(typeof(VolcanoCreature)))
+                using (var q = Lookup.Of<VolcanoCreature>(em))
                 using (var all = q.ToEntityArray(Allocator.Temp))
                     foreach (Entity e in all) if (em.GetComponentData<VolcanoCreature>(e).Health > 0f) Look(e, em.GetComponentData<VolcanoCreature>(e).Position);
             }
@@ -409,19 +409,19 @@ namespace Hearth.Client
             }
             else if (spell is Spell.OakSkin or Spell.AshAegis)
             {
-                using var q = em.CreateEntityQuery(typeof(Villager), typeof(VillagerBody));
+                using var q = Lookup.Of<Villager, VillagerBody>(em);
                 using var all = q.ToEntityArray(Allocator.Temp);
                 foreach (Entity e in all) if (!em.GetComponentData<Villager>(e).IsTrader) Look(e, em.GetComponentData<VillagerBody>(e).Position);
             }
             else if (spell == Spell.Calm)
             {
-                using var q = em.CreateEntityQuery(typeof(WildAnimal));
+                using var q = Lookup.Of<WildAnimal>(em);
                 using var all = q.ToEntityArray(Allocator.Temp);
                 foreach (Entity e in all) if (Druids.CalmTarget(em, e) == null) Look(e, em.GetComponentData<WildAnimal>(e).Position);
             }
             else if (spell == Spell.Grow && hasCell)
             {
-                using var q = em.CreateEntityQuery(typeof(Field));
+                using var q = Lookup.Of<Field>(em);
                 using var all = q.ToEntityArray(Allocator.Temp);
                 foreach (Entity e in all)
                 {

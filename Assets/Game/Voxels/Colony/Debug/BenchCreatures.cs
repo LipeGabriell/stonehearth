@@ -446,7 +446,7 @@ namespace Hearth.Village
         static int Zero<T>(EntityManager em, System.Func<T, bool> near, Edit<T> kill) where T : unmanaged, IComponentData
         {
             int n = 0;
-            using var q = em.CreateEntityQuery(ComponentType.ReadWrite<T>());
+            using var q = Lookup.Of<T>(em);
             using var all = q.ToEntityArray(Allocator.Temp);
             foreach (Entity e in all)
             {

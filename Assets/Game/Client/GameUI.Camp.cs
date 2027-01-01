@@ -135,7 +135,7 @@ namespace Hearth.Client
             parts.style.marginTop = 4;
             int tents = 0;
             bool totem = false, depot = false, burnt = false, cage = false;
-            using (var q = em.CreateEntityQuery(typeof(CampStructure)))
+            using (var q = Lookup.Of<CampStructure>(em))
             using (var all = q.ToComponentDataArray<CampStructure>(Unity.Collections.Allocator.Temp))
                 foreach (CampStructure s in all)
                     if (s.CampId == camp.CampId) switch (s.Kind)

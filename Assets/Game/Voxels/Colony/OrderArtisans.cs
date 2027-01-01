@@ -49,7 +49,7 @@ namespace Hearth.Village
         {
             var list = new List<Candidate>();
             bool single = Settlements.Ordered(em).Count <= 1;
-            using var q = em.CreateEntityQuery(ComponentType.ReadOnly<Villager>());
+            using var q = Lookup.Of<Villager>(em);
             using var all = q.ToEntityArray(Allocator.Temp);
             foreach (Entity v in all)
             {
@@ -89,7 +89,7 @@ namespace Hearth.Village
             o.Blocked = default;
             if (artisanId != 0)
             {
-                using var q = em.CreateEntityQuery(ComponentType.ReadOnly<Villager>(), ComponentType.ReadWrite<QueuedCraft>());
+                using var q = Lookup.Of<Villager, QueuedCraft>(em);
                 using var all = q.ToEntityArray(Allocator.Temp);
                 foreach (Entity v in all)
                 {

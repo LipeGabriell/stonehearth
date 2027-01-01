@@ -76,7 +76,7 @@ namespace Hearth.Village
         /// <summary>Há algum Engenheiro na vila (nem de passagem, nem levado)?</summary>
         public static bool Any(EntityManager em)
         {
-            using var q = em.CreateEntityQuery(typeof(Villager));
+            using var q = Lookup.Of<Villager>(em);
             using var all = q.ToEntityArray(Allocator.Temp);
             foreach (Entity v in all)
             {

@@ -48,7 +48,7 @@ namespace Hearth.Village
             info = default;
             if (!reader.IsLoaded(start) || reader.IsSolid(start)) return false;
             NativeHashMap<int3, Entity> occupancy = default;
-            using (var q = em.CreateEntityQuery(typeof(MechanicsState)))
+            using (var q = Lookup.Of<MechanicsState>(em))
                 if (!q.IsEmpty) occupancy = q.GetSingleton<MechanicsState>().Occupancy;
 
             var seen = new NativeHashSet<int3>(256, Allocator.Temp);

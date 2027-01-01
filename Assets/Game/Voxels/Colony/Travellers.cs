@@ -53,7 +53,7 @@ namespace Hearth.Village
         public static float Beauty(EntityManager em)
         {
             float sum = 0f;
-            using var q = em.CreateEntityQuery(typeof(MechanicalPart));
+            using var q = Lookup.Of<MechanicalPart>(em);
             using var parts = q.ToEntityArray(Allocator.Temp);
             foreach (Entity e in parts)
                 if (MechanicsSystem.IsBuilt(em, e))
@@ -81,9 +81,9 @@ namespace Hearth.Village
         /// <summary>A free travellers' bed, if the village set one aside.</summary>
         public static Entity FreeBed(EntityManager em, Entity except = default)
         {
-            using var q = em.CreateEntityQuery(typeof(MechanicalPart), typeof(BedOwner));
+            using var q = Lookup.Of<MechanicalPart, BedOwner>(em);
             using var beds = q.ToEntityArray(Allocator.Temp);
-            using var tq = em.CreateEntityQuery(typeof(Traveller));
+            using var tq = Lookup.Of<Traveller>(em);
             using var travellers = tq.ToComponentDataArray<Traveller>(Allocator.Temp);
             foreach (Entity bed in beds)
             {
@@ -104,7 +104,7 @@ namespace Hearth.Village
         {
             at = default;
             front = default;
-            using var q = em.CreateEntityQuery(typeof(Stockpile), typeof(StockpileSlot));
+            using var q = Lookup.Of<Stockpile, StockpileSlot>(em);
             using var piles = q.ToEntityArray(Allocator.Temp);
             foreach (Entity p in piles)
             {
@@ -133,7 +133,7 @@ namespace Hearth.Village
             DynamicBuffer<StockpileSlot> slots = em.GetBuffer<StockpileSlot>(stall);
             int paid = 0, taken = 0;
             float spirit = 3f;
-            using (var q = em.CreateEntityQuery(typeof(Villager), typeof(VillagerTask)))
+            using (var q = Lookup.Of<Villager, VillagerTask>(em))
             using (var sellers = q.ToEntityArray(Allocator.Temp))
                 foreach (Entity seller in sellers)
                 {

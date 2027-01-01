@@ -22,7 +22,7 @@ namespace Hearth.Client
             {
                 var world = World.DefaultGameObjectInjectionWorld;
                 if (world == null) return false;
-                using var q = world.EntityManager.CreateEntityQuery(typeof(WorldTime));
+                using var q = Lookup.Of<WorldTime>(world.EntityManager);
                 return !q.IsEmpty;
             }
         }

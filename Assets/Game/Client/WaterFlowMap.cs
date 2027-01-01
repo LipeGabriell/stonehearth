@@ -24,7 +24,7 @@ namespace Hearth.Client
 
         public static void Ensure(EntityManager em)
         {
-            using var q = em.CreateEntityQuery(typeof(VoxelWorldConfig), typeof(WorldMapData));
+            using var q = Lookup.Of<VoxelWorldConfig, WorldMapData>(em);
             if (q.IsEmpty) { if (s_made) Shader.SetGlobalVector(FlowSize, Vector4.zero); s_made = false; return; }
             VoxelWorldConfig config = q.GetSingleton<VoxelWorldConfig>();
             WorldMap map = q.GetSingleton<WorldMapData>().Map;

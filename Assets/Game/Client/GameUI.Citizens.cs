@@ -53,7 +53,7 @@ namespace Hearth.Client
         /// <summary>The villagers (traders left out), in the list's order.</summary>
         List<CitizenRow> CitizenRows(EntityManager em)
         {
-            using var q = em.CreateEntityQuery(typeof(Villager), typeof(VillagerStatus));
+            using var q = Lookup.Of<Villager, VillagerStatus>(em);
             using var all = q.ToEntityArray(Allocator.Temp);
             var rows = new List<CitizenRow>();
             foreach (Entity v in all)
@@ -78,7 +78,7 @@ namespace Hearth.Client
         static HashSet<int> WithBed(EntityManager em)
         {
             var ids = new HashSet<int>();
-            using var q = em.CreateEntityQuery(typeof(BedOwner));
+            using var q = Lookup.Of<BedOwner>(em);
             using var beds = q.ToComponentDataArray<BedOwner>(Allocator.Temp);
             foreach (BedOwner b in beds) if (b.OwnerId != 0) ids.Add(b.OwnerId);
             return ids;
@@ -485,11 +485,11 @@ namespace Hearth.Client
         VisualElement InfirmaryBand(EntityManager em)
         {
             int beds = 0, used = 0;
-            using (var q = em.CreateEntityQuery(typeof(BedUse)))
+            using (var q = Lookup.Of<BedUse>(em))
             using (var all = q.ToEntityArray(Allocator.Temp))
                 foreach (Entity b in all) if (Colds.IsInfirmary(em, b)) beds++;
             Entity healer = Entity.Null;
-            using (var q = em.CreateEntityQuery(typeof(Villager), typeof(VillagerTask)))
+            using (var q = Lookup.Of<Villager, VillagerTask>(em))
             using (var all = q.ToEntityArray(Allocator.Temp))
                 foreach (Entity v in all)
                 {

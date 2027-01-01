@@ -34,7 +34,7 @@ namespace Hearth.Village
                 save.hasLava = true;
                 save.lava = Convert.ToBase64String(WriteLava(s));
             }
-            using (var q = em.CreateEntityQuery(typeof(BurningPart), typeof(MechanicalPart)))
+            using (var q = Lookup.Of<BurningPart, MechanicalPart>(em))
             using (var all = q.ToEntityArray(Allocator.Temp))
                 foreach (Entity e in all)
                 {
@@ -53,10 +53,10 @@ namespace Hearth.Village
             if (save.hasLava && Lava.TryState(em, out LavaState s) && !string.IsNullOrEmpty(save.lava))
             {
                 ReadLava(Convert.FromBase64String(save.lava), ref s);
-                using var q = em.CreateEntityQuery(typeof(LavaState));
+                using var q = Lookup.Of<LavaState>(em);
                 q.SetSingleton(s);
             }
-            using (var q = em.CreateEntityQuery(typeof(MechanicalPart)))
+            using (var q = Lookup.Of<MechanicalPart>(em))
             using (var all = q.ToEntityArray(Allocator.Temp))
                 foreach (BurningPartDto b in save.burningParts)
                     foreach (Entity e in all)
@@ -209,7 +209,7 @@ namespace Hearth.Village
                 foreach (DragonTreasure t in em.GetBuffer<DragonTreasure>(colony)) { save.treasure.Add((int)t.Item); save.treasure.Add(t.Count); }
             if (em.HasBuffer<DragonFighter>(colony))
                 foreach (DragonFighter f in em.GetBuffer<DragonFighter>(colony)) save.fighters.Add(f.Id);
-            using (var q = em.CreateEntityQuery(typeof(OfferingTie), typeof(MechanicalPart)))
+            using (var q = Lookup.Of<OfferingTie, MechanicalPart>(em))
             using (var all = q.ToEntityArray(Allocator.Temp))
                 foreach (Entity e in all)
                 {
@@ -217,7 +217,7 @@ namespace Hearth.Village
                     OfferingTie t = em.GetComponentData<OfferingTie>(e);
                     save.ties.Add(new TieDto { x = a.x, y = a.y, z = a.z, kind = (int)t.Kind, name = t.Name, keeper = t.KeeperId });
                 }
-            using (var q = em.CreateEntityQuery(typeof(TieOrder), typeof(Villager)))
+            using (var q = Lookup.Of<TieOrder, Villager>(em))
             using (var all = q.ToEntityArray(Allocator.Temp))
                 foreach (Entity v in all)
                 {
@@ -237,7 +237,7 @@ namespace Hearth.Village
                 VolcanoLifeState l = em.GetComponentData<VolcanoLifeState>(colony);
                 save.lifeSet = l.Set; save.salamanders = l.Salamanders; save.beetles = l.Beetles; save.elementals = l.Elementals; save.nextElemental = l.NextElementalAt;
             }
-            using (var q = em.CreateEntityQuery(typeof(VolcanoCreature)))
+            using (var q = Lookup.Of<VolcanoCreature>(em))
             using (var all = q.ToComponentDataArray<VolcanoCreature>(Allocator.Temp))
                 foreach (VolcanoCreature c in all)
                     save.creatures.Add(new CreatureDto
@@ -265,7 +265,7 @@ namespace Hearth.Village
                 var order = new TieOrder { Post = post };
                 if (lead.led)
                 {
-                    using var q = em.CreateEntityQuery(typeof(Animal));
+                    using var q = Lookup.Of<Animal>(em);
                     using var all = q.ToEntityArray(Allocator.Temp);
                     foreach (Entity e in all)
                     {
@@ -304,7 +304,7 @@ namespace Hearth.Village
             DynamicBuffer<DragonFighter> f = em.HasBuffer<DragonFighter>(colony) ? em.GetBuffer<DragonFighter>(colony) : em.AddBuffer<DragonFighter>(colony);
             f.Clear();
             foreach (int id in save.fighters) f.Add(new DragonFighter { Id = id });
-            using (var q = em.CreateEntityQuery(typeof(MechanicalPart)))
+            using (var q = Lookup.Of<MechanicalPart>(em))
             using (var all = q.ToEntityArray(Allocator.Temp))
                 foreach (TieDto tie in save.ties)
                     foreach (Entity e in all)
@@ -350,14 +350,14 @@ namespace Hearth.Village
         public static MageSave Capture(EntityManager em)
         {
             var save = new MageSave();
-            using (var q = em.CreateEntityQuery(typeof(FireMage), typeof(Villager)))
+            using (var q = Lookup.Of<FireMage, Villager>(em))
             using (var all = q.ToEntityArray(Allocator.Temp))
                 foreach (Entity v in all)
                 {
                     FireMage m = em.GetComponentData<FireMage>(v);
                     save.mages.Add(new MageDto { id = em.GetComponentData<Villager>(v).Id, brasa = m.Brasa });
                 }
-            using (var q = em.CreateEntityQuery(typeof(RiteState), typeof(Villager)))
+            using (var q = Lookup.Of<RiteState, Villager>(em))
             using (var all = q.ToEntityArray(Allocator.Temp))
                 foreach (Entity v in all)
                 {
@@ -367,7 +367,7 @@ namespace Hearth.Village
             Entity colony = Colony.Ensure(em);
             if (em.HasBuffer<FireWallCell>(colony))
                 foreach (FireWallCell c in em.GetBuffer<FireWallCell>(colony)) save.wall.Add(new WallDto { x = c.Cell.x, y = c.Cell.y, z = c.Cell.z, until = c.Until });
-            using (var q = em.CreateEntityQuery(typeof(AltarUsed), typeof(MechanicalPart)))
+            using (var q = Lookup.Of<AltarUsed, MechanicalPart>(em))
             using (var all = q.ToEntityArray(Allocator.Temp))
                 foreach (Entity a in all)
                 {

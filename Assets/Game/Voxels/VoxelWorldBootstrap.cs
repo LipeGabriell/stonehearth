@@ -80,7 +80,7 @@ namespace Hearth.Voxels
         public static Entity CreateWorld(EntityManager em, VoxelWorldConfig config, WorldMap map)
         {
             Validate(config);
-            using (var query = em.CreateEntityQuery(typeof(VoxelWorldConfig)))
+            using (var query = Lookup.Of<VoxelWorldConfig>(em))
             {
                 if (!query.IsEmpty)
                     throw new InvalidOperationException("This ECS world already has a VoxelWorldConfig.");
@@ -97,7 +97,7 @@ namespace Hearth.Voxels
         /// table): enough to query single columns from main-thread code.</summary>
         public static TerrainContext TerrainContextOf(EntityManager em)
         {
-            using var query = em.CreateEntityQuery(typeof(VoxelWorldConfig), typeof(WorldMapData));
+            using var query = Lookup.Of<VoxelWorldConfig, WorldMapData>(em);
             var config = query.GetSingleton<VoxelWorldConfig>();
             var map = query.GetSingleton<WorldMapData>().Map;
             return TerrainContext.For(config.Seed, map);
@@ -105,7 +105,7 @@ namespace Hearth.Voxels
 
         static Entity StateEntity(EntityManager em)
         {
-            using var query = em.CreateEntityQuery(typeof(VoxelWorldState));
+            using var query = Lookup.Of<VoxelWorldState>(em);
             return query.GetSingletonEntity();
         }
 
@@ -184,7 +184,7 @@ namespace Hearth.Voxels
         public static bool TryGetWater(EntityManager em, int3 voxel, out byte amount)
         {
             amount = 0;
-            using var configQuery = em.CreateEntityQuery(typeof(VoxelWorldConfig));
+            using var configQuery = Lookup.Of<VoxelWorldConfig>(em);
             var config = configQuery.GetSingleton<VoxelWorldConfig>();
             if (!VoxelMath.IsVoxelInWorld(voxel, config))
                 return false;
@@ -201,7 +201,7 @@ namespace Hearth.Voxels
         /// <summary>Total water units in all loaded subchunks.</summary>
         public static long TotalWater(EntityManager em)
         {
-            using var query = em.CreateEntityQuery(typeof(WaterCell));
+            using var query = Lookup.Of<WaterCell>(em);
             using var entities = query.ToEntityArray(Allocator.Temp);
             long total = 0;
             foreach (Entity entity in entities)
@@ -217,7 +217,7 @@ namespace Hearth.Voxels
         public static bool TryGetBlock(EntityManager em, int3 voxel, out ushort block)
         {
             block = BlockIds.Air;
-            using var configQuery = em.CreateEntityQuery(typeof(VoxelWorldConfig));
+            using var configQuery = Lookup.Of<VoxelWorldConfig>(em);
             var config = configQuery.GetSingleton<VoxelWorldConfig>();
             if (!VoxelMath.IsVoxelInWorld(voxel, config))
                 return false;

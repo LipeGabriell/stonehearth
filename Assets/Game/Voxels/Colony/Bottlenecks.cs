@@ -262,7 +262,7 @@ namespace Hearth.Village
             var people = new Dictionary<Entity, List<Entity>>();
             _people = people;
             foreach (Entity p in places) people[p] = new List<Entity>();
-            using (var q = em.CreateEntityQuery(ComponentType.ReadOnly<Villager>(), ComponentType.ReadOnly<VillagerBody>()))
+            using (var q = Lookup.Of<Villager, VillagerBody>(em))
             using (var all = q.ToEntityArray(Allocator.Temp))
                 foreach (Entity v in all)
                 {
@@ -294,7 +294,7 @@ namespace Hearth.Village
             yield return true;
             // 2. Grown-ups without a bed of their own.
             var bedded = new HashSet<int>();
-            using (var q = em.CreateEntityQuery(ComponentType.ReadOnly<BedOwner>(), ComponentType.ReadOnly<MechanicalPart>()))
+            using (var q = Lookup.Of<BedOwner, MechanicalPart>(em))
             using (var beds = q.ToComponentDataArray<BedOwner>(Allocator.Temp))
                 foreach (BedOwner b in beds) if (b.OwnerId != 0) bedded.Add(b.OwnerId);
             foreach (Entity place in places)
@@ -317,7 +317,7 @@ namespace Hearth.Village
 
             yield return true;
             // 3. Sites that have not got on for a day.
-            using (var q = em.CreateEntityQuery(ComponentType.ReadOnly<ConstructionSite>(), ComponentType.ReadOnly<BuildTask>()))
+            using (var q = Lookup.Of<ConstructionSite, BuildTask>(em))
             using (var sites = q.ToEntityArray(Allocator.Temp))
                 foreach (Entity site in sites)
                 {
@@ -353,7 +353,7 @@ namespace Hearth.Village
             yield return true;
             // 4. Orders stopped for six hours, by place, with the commonest reason.
             var orders = new Dictionary<Entity, Dictionary<string, int>>();
-            using (var q = em.CreateEntityQuery(ComponentType.ReadOnly<ProductionOrder>()))
+            using (var q = Lookup.Of<ProductionOrder>(em))
             using (var all = q.ToEntityArray(Allocator.Temp))
                 foreach (Entity e in all)
                 {
@@ -411,7 +411,7 @@ namespace Hearth.Village
             yield return true;
             // 6. Things on the ground with no pile that takes them, for six hours.
             var piles = new List<(Stockpile pile, Entity e, Entity place)>();
-            using (var q = em.CreateEntityQuery(ComponentType.ReadOnly<Stockpile>(), ComponentType.ReadOnly<StockpileSlot>()))
+            using (var q = Lookup.Of<Stockpile, StockpileSlot>(em))
             using (var all = q.ToEntityArray(Allocator.Temp))
                 foreach (Entity e in all)
                 {
@@ -420,7 +420,7 @@ namespace Hearth.Village
                 }
             var ground = new Dictionary<(Entity place, Item item), (int count, int3 at)>();
             var full = new HashSet<(Entity place, Item item)>();
-            using (var q = em.CreateEntityQuery(ComponentType.ReadOnly<GroundItem>()))
+            using (var q = Lookup.Of<GroundItem>(em))
             using (var all = q.ToComponentDataArray<GroundItem>(Allocator.Temp))
                 foreach (GroundItem g in all)
                 {
@@ -532,7 +532,7 @@ namespace Hearth.Village
             // H4-6: "Lava a N blocos de [construção]" (obras e casas, e as peças de madeira).
             if (Lava.TryState(em, out LavaState lava) && lava.Cells.Count > 0)
             {
-                using (var q = em.CreateEntityQuery(ComponentType.ReadOnly<ConstructionSite>(), ComponentType.ReadOnly<BuildTask>()))
+                using (var q = Lookup.Of<ConstructionSite, BuildTask>(em))
                 using (var sites = q.ToEntityArray(Allocator.Temp))
                     foreach (Entity site in sites)
                     {
@@ -554,7 +554,7 @@ namespace Hearth.Village
                             Spot = at, HasSpot = true, Key = "lava:" + SiteKey(s, tasks),
                         });
                     }
-                using (var q = em.CreateEntityQuery(ComponentType.ReadOnly<MechanicalPart>()))
+                using (var q = Lookup.Of<MechanicalPart>(em))
                 using (var parts = q.ToEntityArray(Allocator.Temp))
                     foreach (Entity e in parts)
                     {
@@ -575,7 +575,7 @@ namespace Hearth.Village
             // H4-4: "A mancha chega a [lugar] em N dias", com 10 dias ou menos para um assentamento ou uma lavoura.
             if (Swamps.Has(em) && Swamps.Exists(em) && !Swamps.Of(em).HeartDead)
             {
-                using (var q = em.CreateEntityQuery(ComponentType.ReadOnly<Settlement>()))
+                using (var q = Lookup.Of<Settlement>(em))
                 using (var swampPlaces = q.ToEntityArray(Allocator.Temp))
                     foreach (Entity place in swampPlaces)
                     {
@@ -589,7 +589,7 @@ namespace Hearth.Village
                             Title = $"A mancha chega a {name} em {days} {(days == 1 ? "dia" : "dias")}", Detail = name, Spot = c, HasSpot = true, Key = Key("mancha", place),
                         });
                     }
-                using (var q = em.CreateEntityQuery(ComponentType.ReadOnly<Field>()))
+                using (var q = Lookup.Of<Field>(em))
                 using (var fields = q.ToEntityArray(Allocator.Temp))
                     foreach (Entity f in fields)
                     {
@@ -611,7 +611,7 @@ namespace Hearth.Village
             // H4-7: a frente da lava da erupção chegando a um assentamento; a cinza sobre a lavoura.
             if (WorldEvents.In(em, WorldEventKind.Eruption, WorldEventPhase.Event))
             {
-                using var q = em.CreateEntityQuery(ComponentType.ReadOnly<Settlement>());
+                using var q = Lookup.Of<Settlement>(em);
                 using var lavaPlaces = q.ToEntityArray(Allocator.Temp);
                 foreach (Entity place in lavaPlaces)
                 {
@@ -631,7 +631,7 @@ namespace Hearth.Village
             {
                 double ends = Eruption.Of(em).AshSlowUntil;
                 int ashDays = WorldEvents.DaysTo(now, ends);
-                using var q = em.CreateEntityQuery(ComponentType.ReadOnly<Field>());
+                using var q = Lookup.Of<Field>(em);
                 using var ashFields = q.ToEntityArray(Allocator.Temp);
                 foreach (Entity f in ashFields)
                 {
@@ -649,7 +649,7 @@ namespace Hearth.Village
             }
 
             // EXTRA-7: o animal comprado que não tem para onde ir, um por espécie e lugar.
-            using (var q = em.CreateEntityQuery(ComponentType.ReadOnly<Animal>(), ComponentType.ReadOnly<AnimalDelivery>()))
+            using (var q = Lookup.Of<Animal, AnimalDelivery>(em))
             using (var all = q.ToEntityArray(Allocator.Temp))
             {
                 var told = new HashSet<(AnimalKind, Entity)>();
@@ -670,7 +670,7 @@ namespace Hearth.Village
 
             yield return true;
             // 8. Pens with no couple, and pasture running out (EXTRA-1).
-            using (var q = em.CreateEntityQuery(ComponentType.ReadOnly<Pen>()))
+            using (var q = Lookup.Of<Pen>(em))
             using (var all = q.ToEntityArray(Allocator.Temp))
                 foreach (Entity pen in all)
                 {
@@ -732,9 +732,9 @@ namespace Hearth.Village
             {
                 // O que ficou longe, em área descarregada, ninguém daqui busca: não é carga esperando.
                 bool world;
-                using (var w = em.CreateEntityQuery(typeof(VoxelWorldState))) world = !w.IsEmpty;
+                using (var w = Lookup.Of<VoxelWorldState>(em)) world = !w.IsEmpty;
                 VoxelReader reader = world ? VoxelReader.Create(em) : default;
-                using var q = em.CreateEntityQuery(ComponentType.ReadOnly<GroundItem>());
+                using var q = Lookup.Of<GroundItem>(em);
                 using var all = q.ToEntityArray(Allocator.Temp);
                 foreach (Entity e in all)
                 {
@@ -746,7 +746,7 @@ namespace Hearth.Village
                     Waits(place, g.Item, g.Count, g.WaitingSince, g.Cell);
                 }
             }
-            using (var q = em.CreateEntityQuery(ComponentType.ReadOnly<ObjectBuild>(), ComponentType.ReadOnly<MechanicalPart>()))
+            using (var q = Lookup.Of<ObjectBuild, MechanicalPart>(em))
             using (var all = q.ToEntityArray(Allocator.Temp))
                 foreach (Entity e in all)
                 {

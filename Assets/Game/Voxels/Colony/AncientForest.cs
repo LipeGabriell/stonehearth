@@ -279,7 +279,7 @@ namespace Hearth.Village
     {
         public static WorldMap Map(EntityManager em)
         {
-            using var q = em.CreateEntityQuery(typeof(VoxelWorldConfig), typeof(WorldMapData));
+            using var q = Lookup.Of<VoxelWorldConfig, WorldMapData>(em);
             return q.IsEmpty ? default : q.GetSingleton<WorldMapData>().Map;
         }
 
@@ -299,7 +299,7 @@ namespace Hearth.Village
         {
             ForestState s = Of(em);
             if (s.Placed) return s.Spirit;
-            using var q = em.CreateEntityQuery(typeof(VoxelWorldConfig));
+            using var q = Lookup.Of<VoxelWorldConfig>(em);
             WorldMap map = Map(em);
             return q.IsEmpty || !AncientGrove.Any(map) ? ForestSpiritKind.Deer : SpiritKindOf(q.GetSingleton<VoxelWorldConfig>().Seed, map.Forest.Centre, map.Forest.Radius);
         }
@@ -362,7 +362,7 @@ namespace Hearth.Village
             Entity colony = Colony.Ensure(em);
             uint h = math.hash(new float3(map.Forest.Centre, map.Forest.Radius));
             s.Placed = true;
-            using (var config = em.CreateEntityQuery(typeof(VoxelWorldConfig)))
+            using (var config = Lookup.Of<VoxelWorldConfig>(em))
                 s.Spirit = SpiritKindOf(config.GetSingleton<VoxelWorldConfig>().Seed, map.Forest.Centre, map.Forest.Radius);
             s.GuardiansOrigin = ForestRules.GuardiansMin + (int)(h % (uint)(ForestRules.GuardiansMax - ForestRules.GuardiansMin + 1));
             s.WhiteDeer = ForestRules.WhiteDeerMin + (int)((h >> 8) % (uint)(ForestRules.WhiteDeerMax - ForestRules.WhiteDeerMin + 1));
@@ -775,7 +775,7 @@ namespace Hearth.Village
             {
                 // A vida de um guardião com corpo está nele.
                 var health = new Dictionary<int, float>();
-                using (var q = em.CreateEntityQuery(typeof(ForestCreature)))
+                using (var q = Lookup.Of<ForestCreature>(em))
                 using (var bodies = q.ToComponentDataArray<ForestCreature>(Allocator.Temp))
                     foreach (ForestCreature c in bodies) if (c.Kind == ForestCreatureKind.Guardian) health[c.Id] = c.Health;
                 foreach (ForestGuardian g in em.GetBuffer<ForestGuardian>(colony))
@@ -800,7 +800,7 @@ namespace Hearth.Village
         public static void Restore(EntityManager em, ForestSave save)
         {
             Entity colony = Colony.Ensure(em);
-            using (var q = em.CreateEntityQuery(typeof(ForestCreature))) em.DestroyEntity(q);
+            using (var q = Lookup.Of<ForestCreature>(em)) em.DestroyEntity(q);
             if (em.HasComponent<ForestState>(colony)) em.RemoveComponent<ForestState>(colony);
             foreach (System.Type t in new[] { typeof(AncientTreeState), typeof(ForestGuardian), typeof(SapOrder), typeof(MoonflowerPicked), typeof(ForestStump), typeof(AncientSapling) })
                 if (em.HasComponent(colony, ComponentType.ReadWrite(t))) em.RemoveComponent(colony, ComponentType.ReadWrite(t));

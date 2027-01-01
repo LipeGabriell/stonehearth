@@ -55,7 +55,7 @@ namespace Hearth.Client
             Vector3 eye = _camera.transform.position;
             int shown = 0;
 
-            using (var q = em.CreateEntityQuery(typeof(ColonyBanner), typeof(HarvestOrder)))
+            using (var q = Lookup.Of<ColonyBanner, HarvestOrder>(em))
             {
                 if (!q.IsEmpty)
                 {
@@ -150,11 +150,11 @@ namespace Hearth.Client
         void LookAtDigs(EntityManager em)
         {
             _digMarks.Clear();
-            using var q = em.CreateEntityQuery(typeof(ConstructionSite), typeof(BuildTask));
+            using var q = Lookup.Of<ConstructionSite, BuildTask>(em);
             using var sites = q.ToEntityArray(Allocator.Temp);
             VoxelReader reader = VoxelReader.Create(em);
             NativeParallelHashSet<int3> explored = default;
-            using (var sq = em.CreateEntityQuery(typeof(VoxelWorldState)))
+            using (var sq = Lookup.Of<VoxelWorldState>(em))
                 if (!sq.IsEmpty) explored = sq.GetSingleton<VoxelWorldState>().Explored;
             foreach (Entity e in sites)
             {

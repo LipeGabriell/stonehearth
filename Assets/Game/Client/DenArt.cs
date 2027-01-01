@@ -18,7 +18,7 @@ namespace Hearth.Client
         public static void Draw(EntityManager em)
         {
             if (!VoxArt.Ready) return;
-            using var q = em.CreateEntityQuery(typeof(PredatorLair), typeof(ColonyBanner));
+            using var q = Lookup.Of<PredatorLair, ColonyBanner>(em);
             if (q.IsEmpty) return;
             Entity colony = q.GetSingletonEntity();
             float2 village = em.GetComponentData<ColonyBanner>(colony).Cell.xz;

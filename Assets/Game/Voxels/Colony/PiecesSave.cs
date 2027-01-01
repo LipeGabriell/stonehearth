@@ -56,7 +56,7 @@ namespace Hearth.Village
         {
             var save = new PiecesSave();
             List<Entity> settlements = Settlements.Ordered(em);
-            using (var q = em.CreateEntityQuery(ComponentType.ReadOnly<Piece>()))
+            using (var q = Lookup.Of<Piece>(em))
             using (var holders = q.ToEntityArray(Allocator.Temp))
                 foreach (Entity h in holders)
                 {
@@ -83,7 +83,7 @@ namespace Hearth.Village
         /// <summary>Depois dos assentamentos, carroças, postos, aldeões e pedidos.</summary>
         public static void Restore(EntityManager em, PiecesSave save)
         {
-            using (var q = em.CreateEntityQuery(ComponentType.ReadOnly<Piece>()))
+            using (var q = Lookup.Of<Piece>(em))
             using (var holders = q.ToEntityArray(Allocator.Temp))
                 foreach (Entity h in holders) em.GetBuffer<Piece>(h).Clear();
             if (save == null) return;
@@ -92,16 +92,16 @@ namespace Hearth.Village
             var people = new Dictionary<int, Entity>();
             var posts = new Dictionary<Unity.Mathematics.int3, Entity>();
             var towns = new Dictionary<string, Entity>();
-            using (var q = em.CreateEntityQuery(ComponentType.ReadOnly<Hearth.Village.Town>()))
+            using (var q = Lookup.Of<Hearth.Village.Town>(em))
             using (var all = q.ToEntityArray(Allocator.Temp))
                 foreach (Entity e in all) towns[em.GetComponentData<Hearth.Village.Town>(e).Name.ToString()] = e;
-            using (var q = em.CreateEntityQuery(ComponentType.ReadOnly<Cart>()))
+            using (var q = Lookup.Of<Cart>(em))
             using (var all = q.ToEntityArray(Allocator.Temp))
                 foreach (Entity e in all) carts[em.GetComponentData<Cart>(e).Id] = e;
-            using (var q = em.CreateEntityQuery(ComponentType.ReadOnly<Hearth.Village.Villager>()))
+            using (var q = Lookup.Of<Hearth.Village.Villager>(em))
             using (var all = q.ToEntityArray(Allocator.Temp))
                 foreach (Entity e in all) people[em.GetComponentData<Hearth.Village.Villager>(e).Id] = e;
-            using (var q = em.CreateEntityQuery(ComponentType.ReadOnly<Hearth.Village.Outpost>()))
+            using (var q = Lookup.Of<Hearth.Village.Outpost>(em))
             using (var all = q.ToEntityArray(Allocator.Temp))
                 foreach (Entity e in all) posts[em.GetComponentData<Hearth.Village.Outpost>(e).Site] = e;
             foreach (PieceDto d in save.pieces)

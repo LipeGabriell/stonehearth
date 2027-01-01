@@ -25,7 +25,7 @@ namespace Hearth.Village
         /// <summary>O tributo na estrada (um grupo de carroça com essa missão).</summary>
         public static bool TributeOnRoad(EntityManager em)
         {
-            using var q = em.CreateEntityQuery(ComponentType.ReadOnly<TravelGroup>());
+            using var q = Lookup.Of<TravelGroup>(em);
             using var all = q.ToComponentDataArray<TravelGroup>(Allocator.Temp);
             foreach (TravelGroup t in all) if (t.Errand == TravelErrand.Tribute && t.Faction == TravelFaction.Village && !t.Homeward) return true;
             return false;
@@ -189,7 +189,7 @@ namespace Hearth.Village
                 em.SetComponentData(colony, g);
                 em.GetBuffer<FairGuest>(colony).Clear();
                 int asked = 0;
-                using (var q = em.CreateEntityQuery(ComponentType.ReadOnly<Town>()))
+                using (var q = Lookup.Of<Town>(em))
                 using (var towns = q.ToEntityArray(Allocator.Temp))
                     foreach (Entity e in towns)
                     {

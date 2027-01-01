@@ -308,7 +308,7 @@ namespace Hearth.Village
         public static List<Entity> Meetings(EntityManager em)
         {
             var list = new List<Entity>();
-            using var q = em.CreateEntityQuery(typeof(TravelMeeting));
+            using var q = Lookup.Of<TravelMeeting>(em);
             using var all = q.ToEntityArray(Allocator.Temp);
             foreach (Entity m in all) list.Add(m);
             return list;
@@ -365,7 +365,7 @@ namespace Hearth.Village
             var list = new List<Entity>();
             var map = new SettlementMap();
             map.Refresh(em);
-            using var q = em.CreateEntityQuery(ComponentType.ReadOnly<Villager>(), ComponentType.ReadOnly<VillagerBody>());
+            using var q = Lookup.Of<Villager, VillagerBody>(em);
             using var all = q.ToEntityArray(Allocator.Temp);
             foreach (Entity v in all)
             {
@@ -486,7 +486,7 @@ namespace Hearth.Village
                     if (em.Exists(x.Villager) && em.HasComponent<Villager>(x.Villager)) e.villagers.Add(em.GetComponentData<Villager>(x.Villager).Id);
                 if (e.villagers.Count > 0) dto.escorts.Add(e);
             }
-            using (var q = em.CreateEntityQuery(typeof(AmbushHelp), typeof(Villager)))
+            using (var q = Lookup.Of<AmbushHelp, Villager>(em))
             using (var all = q.ToEntityArray(Allocator.Temp))
                 foreach (Entity v in all)
                 {

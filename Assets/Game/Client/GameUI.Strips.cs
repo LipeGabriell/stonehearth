@@ -139,7 +139,7 @@ namespace Hearth.Client
             Entity colony = Colony.Ensure(em);
             DefenseRules rules = Defense.Rules(em);
             int fighters = 0;
-            using (var q = em.CreateEntityQuery(typeof(Villager)))
+            using (var q = Lookup.Of<Villager>(em))
             using (var all = q.ToComponentDataArray<Villager>(Allocator.Temp))
                 foreach (Villager v in all)
                     if (Combat.Attack(v.Profession) > 0f && !v.Retired && !v.IsTrader) fighters++;

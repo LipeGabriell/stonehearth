@@ -728,7 +728,7 @@ namespace Hearth.Village
 
         public static NeedsPolicy Of(EntityManager em)
         {
-            using var q = em.CreateEntityQuery(typeof(NeedsPolicy));
+            using var q = Lookup.Of<NeedsPolicy>(em);
             return q.IsEmpty ? Default : q.GetSingleton<NeedsPolicy>();
         }
 
@@ -995,7 +995,7 @@ namespace Hearth.Village
 
         public static ColonyRules Rules(EntityManager em)
         {
-            using var q = em.CreateEntityQuery(typeof(ColonyRules));
+            using var q = Lookup.Of<ColonyRules>(em);
             return q.IsEmpty ? default : q.GetSingleton<ColonyRules>();
         }
 

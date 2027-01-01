@@ -44,7 +44,7 @@ namespace Hearth.Village
         /// <summary>O grupo da caravana de uma vila na estrada, ou Null.</summary>
         public static Entity GroupOf(EntityManager em, Entity town)
         {
-            using var q = em.CreateEntityQuery(typeof(NeighbourCaravan), typeof(TravelGroup));
+            using var q = Lookup.Of<NeighbourCaravan, TravelGroup>(em);
             using var all = q.ToEntityArray(Allocator.Temp);
             foreach (Entity g in all) if (em.GetComponentData<NeighbourCaravan>(g).Town == town) return g;
             return Entity.Null;
@@ -200,7 +200,7 @@ namespace Hearth.Village
         public static List<CaravanSave> Capture(EntityManager em)
         {
             var list = new List<CaravanSave>();
-            using var q = em.CreateEntityQuery(typeof(NeighbourCaravan), typeof(TravelGroup));
+            using var q = Lookup.Of<NeighbourCaravan, TravelGroup>(em);
             using var all = q.ToEntityArray(Allocator.Temp);
             foreach (Entity g in all)
             {
@@ -229,7 +229,7 @@ namespace Hearth.Village
         {
             if (saved == null || saved.Count == 0) return;
             TravelSystem travel = em.World.GetExistingSystemManaged<TravelSystem>();
-            using var q = em.CreateEntityQuery(typeof(Town));
+            using var q = Lookup.Of<Town>(em);
             using var towns = q.ToEntityArray(Allocator.Temp);
             foreach (CaravanSave dto in saved)
             {

@@ -118,7 +118,7 @@ namespace Hearth.Village
         {
             var c = new ImmigrationCheck();
             float mood = 0f;
-            using (var q = em.CreateEntityQuery(typeof(Villager), typeof(VillagerNeeds)))
+            using (var q = Lookup.Of<Villager, VillagerNeeds>(em))
             using (var entities = q.ToEntityArray(Allocator.Temp))
             using (var villagers = q.ToComponentDataArray<Villager>(Allocator.Temp))
             using (var needs = q.ToComponentDataArray<VillagerNeeds>(Allocator.Temp))
@@ -542,7 +542,7 @@ namespace Hearth.Village
         /// <summary>Quanto de um item há nas pilhas de um assentamento.</summary>
         internal static int Count(EntityManager em, Item item, Entity settlement)
         {
-            using var query = em.CreateEntityQuery(typeof(Stockpile), typeof(StockpileSlot));
+            using var query = Lookup.Of<Stockpile, StockpileSlot>(em);
             using var all = query.ToEntityArray(Allocator.Temp);
             int have = 0;
             foreach (Entity p in Settlements.PilesOf(em, all, settlement)) have += StockpileOps.Count(em.GetBuffer<StockpileSlot>(p), item);
@@ -553,7 +553,7 @@ namespace Hearth.Village
         /// What nobody carries (a toll, a cost paid on the spot) comes from the village (BASE-3).</summary>
         internal static int Take(EntityManager em, Item item, int count, FlowCause cause = FlowCause.Sold)
         {
-            using var query = em.CreateEntityQuery(typeof(Stockpile), typeof(StockpileSlot));
+            using var query = Lookup.Of<Stockpile, StockpileSlot>(em);
             using var all = query.ToEntityArray(Allocator.Temp);
             var piles = Settlements.PilesOf(em, all, Settlements.Village(em));
             int have = 0;
@@ -571,7 +571,7 @@ namespace Hearth.Village
         {
             start = default;
             path = new System.Collections.Generic.List<int3>();
-            using var world = em.CreateEntityQuery(typeof(VoxelWorldConfig));
+            using var world = Lookup.Of<VoxelWorldConfig>(em);
             if (world.IsEmpty) return false;
             var reader = VoxelReader.Create(em);
             var goals = new System.Collections.Generic.List<int3>();
@@ -627,7 +627,7 @@ namespace Hearth.Village
             Entity v = Entity.Null, origin = Entity.Null;
             if (p.FromTown.Length > 0)
             {
-                using var q = em.CreateEntityQuery(typeof(Town));
+                using var q = Lookup.Of<Town>(em);
                 using var towns = q.ToEntityArray(Allocator.Temp);
                 foreach (var e in towns)
                 {
@@ -678,7 +678,7 @@ namespace Hearth.Village
             if (p.Person >= 0 && p.FromTown.Length > 0)
             {
                 // A trader who moved here: their town finds someone else for the road.
-                using var q = em.CreateEntityQuery(typeof(Town));
+                using var q = Lookup.Of<Town>(em);
                 using var towns = q.ToEntityArray(Allocator.Temp);
                 foreach (Entity town in towns)
                 {
@@ -876,7 +876,7 @@ namespace Hearth.Village
             if (_nextTravellerDay == 0) _nextTravellerDay = now + WorldTime.DayLength * 0.5;
             if (now < _nextTravellerDay) return;
             _nextTravellerDay = now + WorldTime.DayLength;
-            using (var q = em.CreateEntityQuery(typeof(Traveller)))
+            using (var q = Lookup.Of<Traveller>(em))
                 if (!q.IsEmpty) return; // one at a time
             if (Banners.Lost(em)) return; // H1-4: no traveller comes while the banner is out
             float chance = Travellers.ChancePerDay(Travellers.Beauty(em)) + (TownPaths.Has(em, TownPath.Commerce) ? 0.15f : 0f)
@@ -916,7 +916,7 @@ namespace Hearth.Village
             var config = SystemAPI.GetSingleton<VoxelWorldConfig>();
             int2 size = config.WorldSizeInColumns * config.SubchunkSize.xz;
             int3 banner = SystemAPI.GetSingleton<ColonyBanner>().Cell;
-            using (var maps = em.CreateEntityQuery(typeof(WorldMapData)))
+            using (var maps = Lookup.Of<WorldMapData>(em))
             {
                 if (!maps.IsEmpty)
                 {

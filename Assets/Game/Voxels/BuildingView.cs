@@ -82,7 +82,7 @@ namespace Hearth.Voxels
             Mode = mode;
             if (mode != BuildingViewMode.Whole)
             {
-                using var q = em.CreateEntityQuery(typeof(ConstructionSite), typeof(BuildTask));
+                using var q = Lookup.Of<ConstructionSite, BuildTask>(em);
                 using var sites = q.ToEntityArray(Allocator.Temp);
                 foreach (Entity site in sites)
                 {
@@ -117,8 +117,8 @@ namespace Hearth.Voxels
         static void MarkDirty(EntityManager em, NativeList<int3> voxels)
         {
             if (voxels.Length == 0) return;
-            using var configQuery = em.CreateEntityQuery(typeof(VoxelWorldConfig));
-            using var stateQuery = em.CreateEntityQuery(typeof(VoxelWorldState));
+            using var configQuery = Lookup.Of<VoxelWorldConfig>(em);
+            using var stateQuery = Lookup.Of<VoxelWorldState>(em);
             if (configQuery.IsEmpty || stateQuery.IsEmpty) return;
             VoxelWorldConfig config = configQuery.GetSingleton<VoxelWorldConfig>();
             VoxelWorldState state = stateQuery.GetSingleton<VoxelWorldState>();

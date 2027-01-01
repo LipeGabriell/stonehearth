@@ -98,7 +98,7 @@ namespace Hearth.Client
             float scale = em.GetComponentData<Hearth.Voxels.Construction.ColonyClock>(Hearth.Voxels.Construction.Colony.Ensure(em)).TimeScale;
             if (scale <= 0f) return;
 
-            using (var q = em.CreateEntityQuery(typeof(VillagerBody), typeof(VillagerTask)))
+            using (var q = Lookup.Of<VillagerBody, VillagerTask>(em))
             using (var entities = q.ToEntityArray(Allocator.Temp))
             {
                 foreach (Entity v in entities)

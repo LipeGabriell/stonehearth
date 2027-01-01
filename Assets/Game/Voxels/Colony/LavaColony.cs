@@ -81,7 +81,7 @@ namespace Hearth.Village
                     if (Lava.Burns(w.Block(c))) Lava.Request(em, new LavaRequest { Voxel = c, Kind = LavaRequestKind.Ignite });
                 }
             // As peças em bloco (sem uma consulta por peça), a distância antes de tudo.
-            using var q = em.CreateEntityQuery(ComponentType.ReadOnly<MechanicalPart>(), ComponentType.Exclude<BurningPart>());
+            using var q = Lookup.Without<BurningPart>.With<MechanicalPart>(em);
             using var entities = q.ToEntityArray(Allocator.Temp);
             using var parts = q.ToComponentDataArray<MechanicalPart>(Allocator.Temp);
             var cells = new NativeList<int3>(32, Allocator.Temp);
@@ -138,7 +138,7 @@ namespace Hearth.Village
 
         public static VolcanoSite VolcanoOf(EntityManager em)
         {
-            using var q = em.CreateEntityQuery(typeof(WorldMapData));
+            using var q = Lookup.Of<WorldMapData>(em);
             return q.IsEmpty ? default : q.GetSingleton<WorldMapData>().Map.Volcano;
         }
 
@@ -183,7 +183,7 @@ namespace Hearth.Village
         public static RecipeDef AnyStation(EntityManager em, RecipeDef r)
         {
             if (r.N2 <= 0 || !IsFuel(r.In2) || !IsHeated(r.Station)) return r;
-            using var q = em.CreateEntityQuery(typeof(MechanicalPart));
+            using var q = Lookup.Of<MechanicalPart>(em);
             using var parts = q.ToEntityArray(Allocator.Temp);
             foreach (Entity e in parts)
                 if (em.GetComponentData<MechanicalPart>(e).Kind == r.Station && MechanicsSystem.IsBuilt(em, e) && StationHeated(em, e)) { r.N2 = 0; break; }
@@ -286,7 +286,7 @@ namespace Hearth.Village
         /// <summary>A peça some, sem destroço; um contêiner perde o que guardava.</summary>
         public static void BurnPart(EntityManager em, Entity part, in MechanicalPart p)
         {
-            using (var q = em.CreateEntityQuery(typeof(Stockpile)))
+            using (var q = Lookup.Of<Stockpile>(em))
             using (var piles = q.ToEntityArray(Allocator.Temp))
                 foreach (Entity pile in piles)
                     if (em.GetComponentData<Stockpile>(pile).Container == part) em.DestroyEntity(pile);

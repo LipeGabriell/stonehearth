@@ -85,7 +85,7 @@ namespace Hearth.Voxels
             // The world map lives on the config entity; this system outlives every reader of it. As rotas em
             // segundo plano também o leem: TravelSystem e RaidSystem as esperam em OnStopRunning, que roda em
             // todos antes do primeiro OnDestroy (aqui dentro o Entities não deixa perguntar por outro sistema).
-            using var maps = state.EntityManager.CreateEntityQuery(typeof(WorldMapData));
+            using var maps = Lookup.Of<WorldMapData>(state.EntityManager);
             using var mapData = maps.ToComponentDataArray<WorldMapData>(Allocator.Temp);
             foreach (WorldMapData data in mapData)
                 data.Map.Dispose();

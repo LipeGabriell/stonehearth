@@ -150,7 +150,7 @@ namespace Hearth.Village
 
         public static CatchPolicy Of(EntityManager em)
         {
-            using var q = em.CreateEntityQuery(typeof(TrapperRules));
+            using var q = Lookup.Of<TrapperRules>(em);
             return q.IsEmpty ? CatchPolicy.Release : q.GetSingleton<TrapperRules>().Policy;
         }
 
@@ -188,7 +188,7 @@ namespace Hearth.Village
         {
             pets.Clear();
             if (ownerId == 0) return;
-            using var q = em.CreateEntityQuery(typeof(WildAnimal));
+            using var q = Lookup.Of<WildAnimal>(em);
             using var all = q.ToEntityArray(Allocator.Temp);
             foreach (Entity e in all)
             {
@@ -201,7 +201,7 @@ namespace Hearth.Village
         {
             if (ownerId == 0) return 0;
             int n = 0;
-            using var q = em.CreateEntityQuery(typeof(WildAnimal));
+            using var q = Lookup.Of<WildAnimal>(em);
             using var all = q.ToComponentDataArray<WildAnimal>(Allocator.Temp);
             foreach (WildAnimal a in all)
                 if (IsPet(a) && a.KeeperId == ownerId && (species == PetSpeciesId.None || a.Pet == (byte)species)) n++;
@@ -278,7 +278,7 @@ namespace Hearth.Village
             int have = Count(em, who.Id, species);
             if (have >= s.PerOwner) return s.PerOwner == 1 ? $"{who.Name} já tem um mascote." : $"{who.Name} já tem {s.PerOwner} mascotes, o máximo.";
             if (Count(em, who.Id) > have) return $"{who.Name} já tem um mascote de outra espécie.";
-            using var q = em.CreateEntityQuery(typeof(WildAnimal));
+            using var q = Lookup.Of<WildAnimal>(em);
             using var all = q.ToEntityArray(Allocator.Temp);
             foreach (Entity e in all)
             {
@@ -327,7 +327,7 @@ namespace Hearth.Village
             if (s == null) return "Este bicho não vira mascote.";
             string first = null;
             float best = float.MaxValue;
-            using var q = em.CreateEntityQuery(typeof(Villager), typeof(VillagerBody));
+            using var q = Lookup.Of<Villager, VillagerBody>(em);
             using var people = q.ToEntityArray(Allocator.Temp);
             foreach (Entity v in people)
             {
@@ -403,7 +403,7 @@ namespace Hearth.Village
         static byte FreeName(EntityManager em, uint seed)
         {
             var used = new HashSet<int>();
-            using (var q = em.CreateEntityQuery(typeof(WildAnimal)))
+            using (var q = Lookup.Of<WildAnimal>(em))
             using (var all = q.ToComponentDataArray<WildAnimal>(Allocator.Temp))
                 foreach (WildAnimal a in all) if (IsPet(a)) used.Add(a.PetName);
             int n = PetRules.Names.Length;
@@ -454,7 +454,7 @@ namespace Hearth.Village
             int id = em.GetComponentData<Villager>(hunter).Id;
             float3 at = em.GetComponentData<VillagerBody>(hunter).Position;
             int meat = prey.Meat;
-            using var q = em.CreateEntityQuery(typeof(WildAnimal));
+            using var q = Lookup.Of<WildAnimal>(em);
             using var all = q.ToEntityArray(Allocator.Temp);
             foreach (Entity e in all)
             {
@@ -492,7 +492,7 @@ namespace Hearth.Village
                 Fauna.Set(em, colony, p);
             }
             float3 away = default;
-            using (var bq = em.CreateEntityQuery(typeof(ColonyBanner)))
+            using (var bq = Lookup.Of<ColonyBanner>(em))
                 if (!bq.IsEmpty) away = math.normalizesafe(a.Position - (float3)bq.GetSingleton<ColonyBanner>().Cell, new float3(1, 0, 0));
             a.Tamed = false;
             a.Pet = 0;
@@ -567,7 +567,7 @@ namespace Hearth.Village
             }
             Entity eldest = Entity.Null;
             int eldestId = int.MaxValue;
-            using var q = em.CreateEntityQuery(typeof(Villager), typeof(VillagerLife));
+            using var q = Lookup.Of<Villager, VillagerLife>(em);
             using var all = q.ToEntityArray(Allocator.Temp);
             foreach (Entity c in all)
             {
@@ -657,11 +657,11 @@ namespace Hearth.Village
         /// Só então o mascote vai junto; reforço, retomada, buscar carroça e o resto são missão.</summary>
         static bool Moving(EntityManager em, Entity owner)
         {
-            using (var q = em.CreateEntityQuery(typeof(OutpostTraveller)))
+            using (var q = Lookup.Of<OutpostTraveller>(em))
             using (var posts = q.ToEntityArray(Allocator.Temp))
                 foreach (Entity p in posts)
                     foreach (OutpostTraveller t in em.GetBuffer<OutpostTraveller>(p, true)) if (t.Villager == owner) return true;
-            using (var q = em.CreateEntityQuery(typeof(OutpostFounder)))
+            using (var q = Lookup.Of<OutpostFounder>(em))
             using (var posts = q.ToEntityArray(Allocator.Temp))
                 foreach (Entity p in posts)
                     foreach (OutpostFounder f in em.GetBuffer<OutpostFounder>(p, true)) if (f.Villager == owner) return true;
@@ -674,7 +674,7 @@ namespace Hearth.Village
         /// dono ou com ele preso pelos orcs: herdeiro ou mato), e a ferida que sara.</summary>
         public static void Day(EntityManager em, int day)
         {
-            using var q = em.CreateEntityQuery(typeof(WildAnimal));
+            using var q = Lookup.Of<WildAnimal>(em);
             using var all = q.ToEntityArray(Allocator.Temp);
             foreach (Entity e in all)
             {
@@ -759,11 +759,11 @@ namespace Hearth.Village
                 {
                     anyPet = true;
                     byId = new Dictionary<int, Entity>();
-                    using (var q = em.CreateEntityQuery(typeof(Villager)))
+                    using (var q = Lookup.Of<Villager>(em))
                     using (var people = q.ToEntityArray(Allocator.Temp))
                         foreach (Entity v in people) byId[em.GetComponentData<Villager>(v).Id] = v;
                     beds = new Dictionary<int, int3>();
-                    using (var q = em.CreateEntityQuery(typeof(BedOwner), typeof(MechanicalPart)))
+                    using (var q = Lookup.Of<BedOwner, MechanicalPart>(em))
                     using (var all = q.ToEntityArray(Allocator.Temp))
                         foreach (Entity b in all)
                         {
@@ -773,7 +773,7 @@ namespace Hearth.Village
                     bonds = new Dictionary<Entity, PetBond>();
                     lava = Lava.TryState(em, out lavaState) && lavaState.Cells.Count > 0;
                     s_foes.Clear();
-                    using (var rq = em.CreateEntityQuery(ComponentType.ReadOnly<Raider>(), ComponentType.Exclude<Travelling>()))
+                    using (var rq = Lookup.Without<Travelling>.With<Raider>(em))
                     using (var raiders = rq.ToComponentDataArray<Raider>(Allocator.Temp))
                         foreach (Raider r in raiders)
                             if (r.Health > 0f && r.State != RaiderState.Gone)
@@ -1081,7 +1081,7 @@ namespace Hearth.Village
 
         static void WriteBonds(EntityManager em, Dictionary<Entity, PetBond> bonds)
         {
-            using (var q = em.CreateEntityQuery(typeof(PetBond)))
+            using (var q = Lookup.Of<PetBond>(em))
             using (var all = q.ToEntityArray(Allocator.Temp))
                 foreach (Entity v in all) if (bonds == null || !bonds.ContainsKey(v)) em.SetComponentData(v, new PetBond());
             if (bonds == null) return;

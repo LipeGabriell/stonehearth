@@ -208,7 +208,7 @@ namespace Hearth.Village
 
         public static WorldMap Map(EntityManager em)
         {
-            using var q = em.CreateEntityQuery(typeof(VoxelWorldConfig), typeof(WorldMapData));
+            using var q = Lookup.Of<VoxelWorldConfig, WorldMapData>(em);
             return q.IsEmpty ? default : q.GetSingleton<WorldMapData>().Map;
         }
 
@@ -281,7 +281,7 @@ namespace Hearth.Village
         /// terra curada, a palafita de pé). True se algo mudou.</summary>
         public static bool Apply(EntityManager em)
         {
-            using var q = em.CreateEntityQuery(typeof(VoxelWorldConfig), typeof(WorldMapData));
+            using var q = Lookup.Of<VoxelWorldConfig, WorldMapData>(em);
             if (q.IsEmpty || !Has(em)) return false;
             Entity e = q.GetSingletonEntity();
             WorldMapData data = em.GetComponentData<WorldMapData>(e);
@@ -292,7 +292,7 @@ namespace Hearth.Village
             site.HeartDead = s.HeartDead;
             site.WitchAt = s.WitchAt;
             site.Holds.Clear();
-            using (var mq = em.CreateEntityQuery(typeof(Hearth.Voxels.Mechanics.MechanicalPart), typeof(ContainmentHold)))
+            using (var mq = Lookup.Of<Hearth.Voxels.Mechanics.MechanicalPart, ContainmentHold>(em))
             using (var parts = mq.ToEntityArray(Allocator.Temp))
                 foreach (Entity p in parts)
                 {
@@ -334,7 +334,7 @@ namespace Hearth.Village
 
         static ulong SeedOf(EntityManager em)
         {
-            using var q = em.CreateEntityQuery(typeof(VoxelWorldConfig));
+            using var q = Lookup.Of<VoxelWorldConfig>(em);
             return q.IsEmpty ? 0 : q.GetSingleton<VoxelWorldConfig>().Seed;
         }
 
@@ -501,7 +501,7 @@ namespace Hearth.Village
         /// a mais perto fungo tóxico e erva-de-bruxa; a segunda, essência (leitura assumida da divisão).</summary>
         static void NeighboursSell(EntityManager em, in SwampSite site)
         {
-            using var q = em.CreateEntityQuery(typeof(Town));
+            using var q = Lookup.Of<Town>(em);
             using var towns = q.ToEntityArray(Allocator.Temp);
             Entity first = Entity.Null, second = Entity.Null;
             float d1 = float.MaxValue, d2 = float.MaxValue;
@@ -927,14 +927,14 @@ namespace Hearth.Village
                 foreach (ResinOrder o in em.GetBuffer<ResinOrder>(colony)) save.resin.Add(new CellSave { x = o.Trunk.x, z = o.Trunk.y });
             if (em.HasBuffer<SwampHeal>(colony))
                 foreach (SwampHeal h in em.GetBuffer<SwampHeal>(colony)) save.heals.Add(new CellSave { x = (int)math.floor(h.At.x * 16f), z = (int)math.floor(h.At.y * 16f), at = h.Until });
-            using (var q = em.CreateEntityQuery(typeof(Hearth.Voxels.Mechanics.MechanicalPart), typeof(ContainmentHold)))
+            using (var q = Lookup.Of<Hearth.Voxels.Mechanics.MechanicalPart, ContainmentHold>(em))
             using (var all = q.ToEntityArray(Allocator.Temp))
                 foreach (Entity e in all)
                 {
                     int3 a = em.GetComponentData<Hearth.Voxels.Mechanics.MechanicalPart>(e).Anchor;
                     save.holds.Add(new HoldSave { x = a.x, y = a.y, z = a.z, radius = em.GetComponentData<ContainmentHold>(e).Radius });
                 }
-            using (var q = em.CreateEntityQuery(typeof(Hearth.Voxels.Mechanics.MechanicalPart), typeof(IncenseBurning)))
+            using (var q = Lookup.Of<Hearth.Voxels.Mechanics.MechanicalPart, IncenseBurning>(em))
             using (var all = q.ToEntityArray(Allocator.Temp))
                 foreach (Entity e in all)
                 {
@@ -949,7 +949,7 @@ namespace Hearth.Village
         public static void Restore(EntityManager em, SwampSave save)
         {
             Entity colony = Colony.Ensure(em);
-            using (var q = em.CreateEntityQuery(typeof(SwampCreature))) em.DestroyEntity(q);
+            using (var q = Lookup.Of<SwampCreature>(em)) em.DestroyEntity(q);
             if (em.HasComponent<SwampState>(colony)) em.RemoveComponent<SwampState>(colony);
             foreach (System.Type t in new[] { typeof(SwampRoot), typeof(SwampRegrow), typeof(WillowTap), typeof(ResinOrder), typeof(SwampHeal) })
                 if (em.HasComponent(colony, ComponentType.ReadWrite(t))) em.RemoveComponent(colony, ComponentType.ReadWrite(t));
@@ -976,7 +976,7 @@ namespace Hearth.Village
             foreach (CellSave c in save.resin) resin.Add(new ResinOrder { Trunk = new int2(c.x, c.z) });
             DynamicBuffer<SwampHeal> heals = em.AddBuffer<SwampHeal>(colony);
             foreach (CellSave c in save.heals) heals.Add(new SwampHeal { At = new float2(c.x, c.z) / 16f, Until = c.at });
-            using (var q = em.CreateEntityQuery(typeof(Hearth.Voxels.Mechanics.MechanicalPart)))
+            using (var q = Lookup.Of<Hearth.Voxels.Mechanics.MechanicalPart>(em))
             using (var all = q.ToEntityArray(Allocator.Temp))
                 foreach (Entity e in all)
                 {

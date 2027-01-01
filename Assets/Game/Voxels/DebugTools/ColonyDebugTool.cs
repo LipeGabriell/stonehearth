@@ -89,7 +89,7 @@ namespace Hearth.Voxels.DebugTools
             Place(PartKind.Shaft, new int3(5, 0, -2), 6);
             Place(PartKind.Millstone, new int3(5, 0, -4), 6);
 
-            using (var query = em.CreateEntityQuery(typeof(WaterState)))
+            using (var query = Lookup.Of<WaterState>(em))
             {
                 if (!query.IsEmpty)
                     query.GetSingleton<WaterState>().Springs.Add(new WaterSpring { Voxel = p + new int3(0, 5, 0), RatePerStep = 16 });
@@ -111,14 +111,14 @@ namespace Hearth.Voxels.DebugTools
             if (_message.Length > 0) _text.AppendLine(_message);
             _text.AppendLine("Estoque: " + Colony.Stock(em));
 
-            using (var sites = em.CreateEntityQuery(typeof(ConstructionSite)))
+            using (var sites = Lookup.Of<ConstructionSite>(em))
             using (var all = sites.ToComponentDataArray<ConstructionSite>(Allocator.Temp))
             {
                 for (int i = 0; i < all.Length; i++)
                     _text.AppendLine($"Obra {i + 1}: {all[i].Describe()}");
             }
 
-            using (var stateQuery = em.CreateEntityQuery(typeof(MechanicsState)))
+            using (var stateQuery = Lookup.Of<MechanicsState>(em))
             {
                 if (!stateQuery.IsEmpty)
                 {
@@ -131,7 +131,7 @@ namespace Hearth.Voxels.DebugTools
                     }
                 }
             }
-            using (var machines = em.CreateEntityQuery(typeof(Machine), typeof(MechanicalPart)))
+            using (var machines = Lookup.Of<Machine, MechanicalPart>(em))
             using (var states = machines.ToComponentDataArray<Machine>(Allocator.Temp))
             using (var parts = machines.ToComponentDataArray<MechanicalPart>(Allocator.Temp))
             {

@@ -300,13 +300,13 @@ namespace Hearth.Village
             var map = new SettlementMap();
             map.Refresh(em);
             int n = 0;
-            using (var q = em.CreateEntityQuery(ComponentType.ReadOnly<Stockpile>(), ComponentType.ReadOnly<StockpileSlot>()))
+            using (var q = Lookup.Of<Stockpile, StockpileSlot>(em))
             using (var piles = q.ToEntityArray(Allocator.Temp))
                 foreach (Entity p in piles)
                     if (map.Single || map.Of(em.GetComponentData<Stockpile>(p).Min) == holder)
                         n += StockpileOps.Count(em.GetBuffer<StockpileSlot>(p, true), item);
             if (item == Item.MilitiaSpear || item == Item.Sling)
-                using (var q = em.CreateEntityQuery(ComponentType.ReadOnly<WeaponRack>(), ComponentType.ReadOnly<Hearth.Voxels.Mechanics.MechanicalPart>()))
+                using (var q = Lookup.Of<WeaponRack, Hearth.Voxels.Mechanics.MechanicalPart>(em))
                 using (var racks = q.ToEntityArray(Allocator.Temp))
                     foreach (Entity r in racks)
                     {
@@ -314,11 +314,11 @@ namespace Hearth.Village
                         WeaponRack rack = em.GetComponentData<WeaponRack>(r);
                         n += item == Item.MilitiaSpear ? rack.Spears : rack.Slings;
                     }
-            using (var q = em.CreateEntityQuery(ComponentType.ReadOnly<GroundItem>()))
+            using (var q = Lookup.Of<GroundItem>(em))
             using (var ground = q.ToComponentDataArray<GroundItem>(Allocator.Temp))
                 foreach (GroundItem g in ground)
                     if (g.Item == item && (map.Single || map.Of(g.Cell) == holder)) n += g.Count;
-            using (var q = em.CreateEntityQuery(ComponentType.ReadOnly<Villager>(), ComponentType.ReadOnly<Carrying>()))
+            using (var q = Lookup.Of<Villager, Carrying>(em))
             using (var people = q.ToEntityArray(Allocator.Temp))
                 foreach (Entity v in people)
                 {
@@ -484,7 +484,7 @@ namespace Hearth.Village
         /// <summary>O guardião de tudo o que os orcs levam (nas mãos e no depósito do acampamento).</summary>
         public static Entity Orcs(EntityManager em)
         {
-            using (var q = em.CreateEntityQuery(ComponentType.ReadOnly<OrcLootPieces>()))
+            using (var q = Lookup.Of<OrcLootPieces>(em))
                 if (!q.IsEmpty) return q.GetSingletonEntity();
             Entity e = em.CreateEntity(typeof(OrcLootPieces), typeof(Piece));
             em.SetName(e, "Peças com os orcs");
@@ -495,7 +495,7 @@ namespace Hearth.Village
         public static int OrcLoot(EntityManager em, Item item)
         {
             int n = 0;
-            using (var q = em.CreateEntityQuery(ComponentType.ReadOnly<Raider>()))
+            using (var q = Lookup.Of<Raider>(em))
             using (var raiders = q.ToComponentDataArray<Raider>(Allocator.Temp))
                 foreach (Raider r in raiders) if (r.LootCount > 0 && r.Loot == item) n += r.LootCount;
             foreach (Entity camp in OrcCamps.All(em))
@@ -570,7 +570,7 @@ namespace Hearth.Village
         static int ReconcileAll(EntityManager em)
         {
             int removed = 0;
-            using var q = em.CreateEntityQuery(ComponentType.ReadOnly<Piece>());
+            using var q = Lookup.Of<Piece>(em);
             using var holders = q.ToEntityArray(Allocator.Temp);
             var items = new HashSet<Item>();
             foreach (Entity h in holders)

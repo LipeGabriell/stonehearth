@@ -147,9 +147,9 @@ namespace Hearth.Village
             Entity colony = Colony.Ensure(em);
             if (em.HasBuffer<SpellBind>(colony)) em.GetBuffer<SpellBind>(colony).Clear();
             Thorns(em).Clear();
-            using (var q = em.CreateEntityQuery(typeof(SpiritWolf))) em.DestroyEntity(q);
-            using (var q = em.CreateEntityQuery(typeof(StormCloud))) em.DestroyEntity(q);
-            using (var q = em.CreateEntityQuery(typeof(PhoenixHeal))) em.DestroyEntity(q);
+            using (var q = Lookup.Of<SpiritWolf>(em)) em.DestroyEntity(q);
+            using (var q = Lookup.Of<StormCloud>(em)) em.DestroyEntity(q);
+            using (var q = Lookup.Of<PhoenixHeal>(em)) em.DestroyEntity(q);
         }
 
         /// <summary>Cercado pela Revoada: não acerta ninguém.</summary>
@@ -211,7 +211,7 @@ namespace Hearth.Village
         {
             target = Entity.Null;
             float worst = OakBelow;
-            using var q = em.CreateEntityQuery(typeof(Villager), typeof(VillagerBody), typeof(VillagerNeeds));
+            using var q = Lookup.Of<Villager, VillagerBody, VillagerNeeds>(em);
             using var all = q.ToEntityArray(Allocator.Temp);
             foreach (Entity v in all)
             {
@@ -364,17 +364,17 @@ namespace Hearth.Village
         {
             var save = new SpellFieldSave();
             foreach (ThornCell c in DruidSpells.Thorns(em)) save.thorns.Add(new ThornDto { x = c.Cell.x, y = c.Cell.y, z = c.Cell.z, until = c.Until, health = c.Health });
-            using var q = em.CreateEntityQuery(typeof(OakSkin), typeof(Villager));
+            using var q = Lookup.Of<OakSkin, Villager>(em);
             using var all = q.ToEntityArray(Allocator.Temp);
             foreach (Entity v in all) save.skins.Add(new SkinDto { id = em.GetComponentData<Villager>(v).Id, until = em.GetComponentData<OakSkin>(v).Until });
-            using var q2 = em.CreateEntityQuery(typeof(AshAegis), typeof(Villager));
+            using var q2 = Lookup.Of<AshAegis, Villager>(em);
             using var shields = q2.ToEntityArray(Allocator.Temp);
             foreach (Entity v in shields)
             {
                 AshAegis a = em.GetComponentData<AshAegis>(v);
                 save.shields.Add(new ShieldDto { id = em.GetComponentData<Villager>(v).Id, charges = a.Charges, until = a.Until, heading = a.Heading });
             }
-            using var q3 = em.CreateEntityQuery(typeof(ForgeHeart), typeof(MechanicalPart));
+            using var q3 = Lookup.Of<ForgeHeart, MechanicalPart>(em);
             using var hearts = q3.ToEntityArray(Allocator.Temp);
             foreach (Entity f in hearts)
             {
@@ -383,13 +383,13 @@ namespace Hearth.Village
                 save.hearts.Add(new HeartDto { x = at.x, y = at.y, z = at.z, until = h.Until, paid = h.Paid });
             }
             int Id(Entity v) => em.Exists(v) && em.HasComponent<Villager>(v) ? em.GetComponentData<Villager>(v).Id : 0;
-            using var q4 = em.CreateEntityQuery(typeof(SpiritWolf));
+            using var q4 = Lookup.Of<SpiritWolf>(em);
             using var wolves = q4.ToComponentDataArray<SpiritWolf>(Allocator.Temp);
             foreach (SpiritWolf w in wolves) save.wolves.Add(new WolfDto { at = w.Position, heading = w.Heading, health = w.Health, born = w.Born, until = w.Until, by = Id(w.By), side = w.Side });
-            using var q5 = em.CreateEntityQuery(typeof(StormCloud));
+            using var q5 = Lookup.Of<StormCloud>(em);
             using var clouds = q5.ToComponentDataArray<StormCloud>(Allocator.Temp);
             foreach (StormCloud c in clouds) save.clouds.Add(new CloudDto { centre = c.Centre, mark = c.Mark, until = c.Until, next = c.Next, falls = c.Falls, seed = c.Seed, bolt = c.Bolt, by = Id(c.By) });
-            using var q6 = em.CreateEntityQuery(typeof(PhoenixHeal));
+            using var q6 = Lookup.Of<PhoenixHeal>(em);
             using var heals = q6.ToComponentDataArray<PhoenixHeal>(Allocator.Temp);
             foreach (PhoenixHeal h in heals) save.heals.Add(new HealDto { at = h.At, starts = h.Starts, until = h.Until });
             return save;

@@ -205,7 +205,7 @@ namespace Hearth.Village
         public static List<Entity> Companions(EntityManager em, Entity cartographer)
         {
             var list = new List<(int id, Entity v)>();
-            using var q = em.CreateEntityQuery(typeof(Villager), typeof(ExpeditionCompanion));
+            using var q = Lookup.Of<Villager, ExpeditionCompanion>(em);
             using var all = q.ToEntityArray(Allocator.Temp);
             foreach (Entity e in all)
             {
@@ -254,7 +254,7 @@ namespace Hearth.Village
             for (int k = 1; k <= 64 && Known(em, colony, here + toward * k); k++) last = here + toward * k;
             int2 target = last + toward * JourneyRules.RegionsBeyond;
             int2 cell = Regions.Centre(target);
-            using (var q = em.CreateEntityQuery(typeof(VoxelWorldConfig)))
+            using (var q = Lookup.Of<VoxelWorldConfig>(em))
                 if (!q.IsEmpty)
                 {
                     VoxelWorldConfig config = q.GetSingleton<VoxelWorldConfig>();
@@ -304,7 +304,7 @@ namespace Hearth.Village
 
         public static Entity PartyOf(EntityManager em, int villagerId)
         {
-            using var q = em.CreateEntityQuery(typeof(ExpeditionParty), typeof(ExpeditionMember));
+            using var q = Lookup.Of<ExpeditionParty, ExpeditionMember>(em);
             using var all = q.ToEntityArray(Allocator.Temp);
             foreach (Entity p in all)
                 foreach (ExpeditionMember m in em.GetBuffer<ExpeditionMember>(p))
@@ -334,7 +334,7 @@ namespace Hearth.Village
         public static bool Explore(EntityManager em, Entity group, double now)
         {
             Entity party = Entity.Null;
-            using (var q = em.CreateEntityQuery(typeof(ExpeditionParty)))
+            using (var q = Lookup.Of<ExpeditionParty>(em))
             using (var all = q.ToEntityArray(Allocator.Temp))
                 foreach (Entity p in all) if (GroupOf(em, p) == group) { party = p; break; }
             if (party == Entity.Null) return true;
@@ -375,7 +375,7 @@ namespace Hearth.Village
         internal static void CalledBack(EntityManager em, Entity group)
         {
             Entity party = Entity.Null;
-            using (var q = em.CreateEntityQuery(typeof(ExpeditionParty)))
+            using (var q = Lookup.Of<ExpeditionParty>(em))
             using (var all = q.ToEntityArray(Allocator.Temp))
                 foreach (Entity p in all) if (GroupOf(em, p) == group) { party = p; break; }
             if (party == Entity.Null) return;
@@ -403,7 +403,7 @@ namespace Hearth.Village
         /// <summary>Perigos por dia fora, a chegada em casa e o fim da expedição (VillagerSystem, a cada quadro).</summary>
         public static void Tick(EntityManager em, double now)
         {
-            using var q = em.CreateEntityQuery(typeof(ExpeditionParty));
+            using var q = Lookup.Of<ExpeditionParty>(em);
             if (q.IsEmpty) return;
             using var all = q.ToEntityArray(Allocator.Temp);
             foreach (Entity party in all)
@@ -622,7 +622,7 @@ namespace Hearth.Village
         /// its first trader is on the way, and the diary says so.</summary>
         public static int Meet(EntityManager em, Entity colony)
         {
-            using var q = em.CreateEntityQuery(typeof(Town));
+            using var q = Lookup.Of<Town>(em);
             using var towns = q.ToEntityArray(Allocator.Temp);
             double now = em.GetComponentData<WorldTime>(colony).Seconds;
             int met = 0;
@@ -649,7 +649,7 @@ namespace Hearth.Village
         /// <summary>Tests and old habits: every town met at once.</summary>
         public static void MeetAll(EntityManager em)
         {
-            using var q = em.CreateEntityQuery(typeof(Town));
+            using var q = Lookup.Of<Town>(em);
             using var towns = q.ToEntityArray(Allocator.Temp);
             foreach (Entity e in towns)
             {
@@ -687,7 +687,7 @@ namespace Hearth.Village
         public static List<PartySave> Capture(EntityManager em)
         {
             var list = new List<PartySave>();
-            using var q = em.CreateEntityQuery(typeof(ExpeditionParty));
+            using var q = Lookup.Of<ExpeditionParty>(em);
             using var all = q.ToEntityArray(Allocator.Temp);
             foreach (Entity p in all)
             {
@@ -708,7 +708,7 @@ namespace Hearth.Village
 
         public static void Restore(EntityManager em, List<PartySave> saved)
         {
-            using (var q = em.CreateEntityQuery(typeof(ExpeditionParty)))
+            using (var q = Lookup.Of<ExpeditionParty>(em))
                 em.DestroyEntity(q);
             if (saved == null) return;
             foreach (PartySave dto in saved)

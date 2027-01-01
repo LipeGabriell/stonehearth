@@ -34,7 +34,7 @@ namespace Hearth.Village
         public static void NoteCut(EntityManager em, ref VoxelReader w, int3 cell, ushort before)
         {
             if (before != BlockIds.Ice || !OverWater(ref w, cell)) return;
-            using (var q = em.CreateEntityQuery(typeof(VoxelWorldConfig), typeof(WorldMapData)))
+            using (var q = Lookup.Of<VoxelWorldConfig, WorldMapData>(em))
             {
                 if (q.IsEmpty) return;
                 if (TerrainGenerator.Column(cell.x, cell.z, VoxelWorldBootstrap.TerrainContextOf(em)).Biome != Biome.Cold) return;

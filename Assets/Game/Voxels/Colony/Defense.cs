@@ -249,11 +249,11 @@ namespace Hearth.Village
         /// <summary>Doors and gates that stand whole bar the raiders' way; broken or unfinished ones do not.</summary>
         public static void SyncBarriers(EntityManager em)
         {
-            using var q = em.CreateEntityQuery(typeof(MechanicsState));
+            using var q = Lookup.Of<MechanicsState>(em);
             if (q.IsEmpty) return;
             MechanicsState state = q.GetSingleton<MechanicsState>();
             state.Barriers.Clear();
-            using var parts = em.CreateEntityQuery(typeof(MechanicalPart));
+            using var parts = Lookup.Of<MechanicalPart>(em);
             using var all = parts.ToEntityArray(Allocator.Temp);
             var cells = new NativeList<int3>(16, Allocator.Temp);
             foreach (Entity e in all)
@@ -612,7 +612,7 @@ namespace Hearth.Village
         {
             DefenseRules r = Rules(em);
             if (r.HasRally) return r.Rally;
-            using var q = em.CreateEntityQuery(typeof(ColonyBanner));
+            using var q = Lookup.Of<ColonyBanner>(em);
             return q.IsEmpty ? int3.zero : q.GetSingleton<ColonyBanner>().Cell;
         }
 
@@ -674,7 +674,7 @@ namespace Hearth.Village
         static int InPiles(EntityManager em, Item item)
         {
             int n = 0;
-            using var q = em.CreateEntityQuery(typeof(Stockpile), typeof(StockpileSlot));
+            using var q = Lookup.Of<Stockpile, StockpileSlot>(em);
             using var piles = q.ToEntityArray(Allocator.Temp);
             foreach (Entity p in piles) n += StockpileOps.Count(em.GetBuffer<StockpileSlot>(p), item);
             return n;
@@ -730,7 +730,7 @@ namespace Hearth.Village
                 }
             }
             Belongings.Leave(em, v); // a ferramenta do ofício, as armas e a roupa: no chão, ou com o grupo em viagem
-            using (var q = em.CreateEntityQuery(typeof(BedOwner)))
+            using (var q = Lookup.Of<BedOwner>(em))
             using (var beds = q.ToEntityArray(Allocator.Temp))
                 foreach (Entity bed in beds)
                     if (em.GetComponentData<BedOwner>(bed).OwnerId == me.Id) em.SetComponentData(bed, new BedOwner());
@@ -744,7 +744,7 @@ namespace Hearth.Village
             Lives.OnDeath(em, v, how); // H3-4: the book, family mourning, friends
             if (Governance.OfVillage(em, v)) Governance.OnLoss(em); // H3-3: a promessa Vila segura
             Militia.OnLost(em, v); // H2-6: a milícia convocada perde o "Defendeu a vila"
-            using (var q = em.CreateEntityQuery(typeof(GroundItem)))
+            using (var q = Lookup.Of<GroundItem>(em))
             using (var items = q.ToEntityArray(Allocator.Temp))
                 foreach (Entity e in items)
                 {
@@ -754,7 +754,7 @@ namespace Hearth.Village
                     em.SetComponentData(e, g);
                 }
             em.DestroyEntity(v);
-            using (var q = em.CreateEntityQuery(typeof(Villager), typeof(Thought)))
+            using (var q = Lookup.Of<Villager, Thought>(em))
             using (var all = q.ToEntityArray(Allocator.Temp))
                 foreach (Entity other in all)
                     if (!em.GetComponentData<Villager>(other).IsTrader) Thoughts.Add(em, other, ThoughtKind.Mourning, now);
@@ -765,7 +765,7 @@ namespace Hearth.Village
         public static List<Entity> Captives(EntityManager em, int campId = 0)
         {
             var list = new List<Entity>();
-            using var q = em.CreateEntityQuery(typeof(Captive));
+            using var q = Lookup.Of<Captive>(em);
             using var all = q.ToEntityArray(Allocator.Temp);
             foreach (Entity v in all)
             {
@@ -989,8 +989,7 @@ namespace Hearth.Village
         {
             if (!camp.Built) return;
             EntityManager em = EntityManager;
-            using var q = em.CreateEntityQuery(ComponentType.ReadOnly<Villager>(), ComponentType.ReadOnly<VillagerBody>(),
-                ComponentType.Exclude<Captive>());
+            using var q = Lookup.Without<Captive>.With<Villager, VillagerBody>(em);
             using var bodies = q.ToComponentDataArray<VillagerBody>(Allocator.Temp);
             using var who = q.ToComponentDataArray<Villager>(Allocator.Temp);
             for (int i = 0; i < bodies.Length; i++)
@@ -1044,7 +1043,7 @@ namespace Hearth.Village
             int size = ThreatRules.BandSize(phase, camp.Raids, rules.Difficulty, camp.Warriors - CampRules.GuardsLeft, wants && camp.ChiefAlive);
             var warriors = new List<(Entity e, float d)>();
             Entity chief = Entity.Null;
-            using (var q = em.CreateEntityQuery(ComponentType.ReadOnly<Raider>(), ComponentType.ReadOnly<AtCamp>(), ComponentType.Exclude<Warband>()))
+            using (var q = Lookup.Without<Warband>.With<Raider, AtCamp>(em))
             using (var all = q.ToEntityArray(Allocator.Temp))
                 foreach (Entity e in all)
                 {
@@ -1148,7 +1147,7 @@ namespace Hearth.Village
             Entity colony = Colony.Ensure(em);
             OrcCamp camp = em.GetComponentData<OrcCamp>(home);
             _members.Clear();
-            using (var q = em.CreateEntityQuery(ComponentType.ReadOnly<Raider>(), ComponentType.ReadOnly<Warband>(), ComponentType.ReadOnly<AtCamp>()))
+            using (var q = Lookup.Of<Raider, Warband, AtCamp>(em))
             using (var all = q.ToEntityArray(Allocator.Temp))
                 foreach (Entity e in all) if (OrcCamps.Same(em, em.GetComponentData<Raider>(e).CampId, camp.CampId)) _members.Add(e);
             // The nearest the totem first: the road starts where it stands.
@@ -1283,7 +1282,7 @@ namespace Hearth.Village
         void CarryCaptives()
         {
             EntityManager em = EntityManager;
-            using var q = em.CreateEntityQuery(ComponentType.ReadOnly<Raider>(), ComponentType.ReadOnly<Travelling>());
+            using var q = Lookup.Of<Raider, Travelling>(em);
             if (q.IsEmpty) return;
             using var orcs = q.ToComponentDataArray<Raider>(Allocator.Temp);
             foreach (Raider r in orcs)
@@ -1301,7 +1300,7 @@ namespace Hearth.Village
             EntityManager em = EntityManager;
             float factor = 1f;
             VoxelReader world = VoxelReader.Create(em);
-            using var q = em.CreateEntityQuery(typeof(Villager), typeof(VillagerTask), typeof(VillagerBody));
+            using var q = Lookup.Of<Villager, VillagerTask, VillagerBody>(em);
             using var all = q.ToEntityArray(Allocator.Temp);
             foreach (Entity v in all)
                 if (Lookouts.OnWatch(em, v, out int3 post))
@@ -1453,7 +1452,7 @@ namespace Hearth.Village
             EntityManager em = EntityManager;
             int want = OrcCamps.Tents(camp.Warriors, camp.Tier);
             var standing = new Dictionary<int, Entity>();
-            using (var q = em.CreateEntityQuery(typeof(CampStructure)))
+            using (var q = Lookup.Of<CampStructure>(em))
             using (var all = q.ToEntityArray(Allocator.Temp))
                 foreach (Entity e in all)
                 {
@@ -1479,7 +1478,7 @@ namespace Hearth.Village
         void KeepDepot(in OrcCamp camp)
         {
             EntityManager em = EntityManager;
-            using var q = em.CreateEntityQuery(typeof(CampStructure));
+            using var q = Lookup.Of<CampStructure>(em);
             using var all = q.ToEntityArray(Allocator.Temp);
             int want = OrcCamps.Piles(camp.Supply);
             foreach (Entity e in all)
@@ -1499,7 +1498,7 @@ namespace Hearth.Village
             int home = 0, out_ = 0;
             bool chief = false;
             Entity spare = Entity.Null;
-            using (var q = em.CreateEntityQuery(ComponentType.ReadOnly<Raider>()))
+            using (var q = Lookup.Of<Raider>(em))
             using (var all = q.ToEntityArray(Allocator.Temp))
                 foreach (Entity e in all)
                 {
@@ -1593,7 +1592,7 @@ namespace Hearth.Village
 
         int3 RandomTent(int3 otherwise, int campId)
         {
-            using var q = EntityManager.CreateEntityQuery(typeof(CampStructure));
+            using var q = Lookup.Of<CampStructure>(EntityManager);
             using var all = q.ToComponentDataArray<CampStructure>(Allocator.Temp);
             int tents = 0;
             foreach (CampStructure s in all) if (s.Kind == CampStructureKind.Tent && s.CampId == campId) tents++;
@@ -1610,7 +1609,7 @@ namespace Hearth.Village
         {
             EntityManager em = EntityManager;
             // Orcs on the road (BASE-2) are not in the world: no fight, no walk of their own.
-            using var q = em.CreateEntityQuery(ComponentType.ReadWrite<Raider>(), ComponentType.Exclude<Travelling>());
+            using var q = Lookup.Without<Travelling>.With<Raider>(em);
             if (now >= _nextBarrierSync)
             {
                 _nextBarrierSync = now + 1.0;
@@ -1633,7 +1632,7 @@ namespace Hearth.Village
             var fighters = new List<(Entity v, float3 at, Profession p, Equipment gear)>();
             _standing.Clear();
             _fallen.Clear();
-            using (var vq = em.CreateEntityQuery(typeof(Villager), typeof(VillagerBody)))
+            using (var vq = Lookup.Of<Villager, VillagerBody>(em))
             using (var all = vq.ToEntityArray(Allocator.Temp))
                 foreach (Entity v in all)
                 {
@@ -1720,7 +1719,7 @@ namespace Hearth.Village
             }
             // The siege engines shoot when loaded, and only with their crew standing at them.
             for (int i = 0; i < raiders.Length; i++) _engineHit.Add(0f);
-            using (var eq = em.CreateEntityQuery(typeof(EngineCrew), typeof(MechanicalPart)))
+            using (var eq = Lookup.Of<EngineCrew, MechanicalPart>(em))
             using (var engines = eq.ToEntityArray(Allocator.Temp))
                 foreach (Entity engine in engines)
                 {
@@ -2164,7 +2163,7 @@ namespace Hearth.Village
         void UpdateCaptives(double now)
         {
             EntityManager em = EntityManager;
-            using var q = em.CreateEntityQuery(typeof(Captive));
+            using var q = Lookup.Of<Captive>(em);
             if (q.IsEmpty) return;
             using var held = q.ToEntityArray(Allocator.Temp);
             foreach (Entity v in held)
@@ -2431,7 +2430,7 @@ namespace Hearth.Village
         void ForceGate(ref Raider r, float dt, double now)
         {
             EntityManager em = EntityManager;
-            using var q = em.CreateEntityQuery(typeof(MechanicsState));
+            using var q = Lookup.Of<MechanicsState>(em);
             MechanicsState state = q.GetSingleton<MechanicsState>();
             if (!state.Barriers.Contains(r.Gate) || !state.Occupancy.TryGetValue(r.Gate, out Entity part) || !em.Exists(part))
             {
@@ -2456,7 +2455,7 @@ namespace Hearth.Village
         {
             if (now < r.SmashAt) return;
             EntityManager em = EntityManager;
-            using var q = em.CreateEntityQuery(typeof(MechanicsState));
+            using var q = Lookup.Of<MechanicsState>(em);
             if (q.IsEmpty) return;
             MechanicsState state = q.GetSingleton<MechanicsState>();
             int3 feet = r.Feet;
@@ -2505,7 +2504,7 @@ namespace Hearth.Village
             cell = default;
             Entity best = Entity.Null;
             float bestD = float.MaxValue;
-            using var q = em.CreateEntityQuery(typeof(Stockpile), typeof(StockpileSlot));
+            using var q = Lookup.Of<Stockpile, StockpileSlot>(em);
             using var piles = q.ToEntityArray(Allocator.Temp);
             foreach (Entity p in piles)
             {
@@ -2574,7 +2573,7 @@ namespace Hearth.Village
         void RecoverKnockedOut(double now)
         {
             EntityManager em = EntityManager;
-            using var q = em.CreateEntityQuery(typeof(KnockedOut));
+            using var q = Lookup.Of<KnockedOut>(em);
             if (q.IsEmpty) return;
             using var down = q.ToEntityArray(Allocator.Temp);
             foreach (Entity v in down)

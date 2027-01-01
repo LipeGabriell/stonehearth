@@ -126,7 +126,7 @@ namespace Hearth.Client
             left.Add(inputs);
 
             var skills = new Dictionary<Profession, int>();
-            using (var q = em.CreateEntityQuery(typeof(Villager)))
+            using (var q = Lookup.Of<Villager>(em))
             using (var people = q.ToComponentDataArray<Villager>(Allocator.Temp))
                 foreach (var person in people)
                 {
@@ -135,7 +135,7 @@ namespace Hearth.Client
                     skills[person.Profession] = Mathf.Max(previous, Professions.Level(person.Experience));
                 }
             var built = new HashSet<PartKind>();
-            using (var q = em.CreateEntityQuery(typeof(MechanicalPart)))
+            using (var q = Lookup.Of<MechanicalPart>(em))
             using (var parts = q.ToEntityArray(Allocator.Temp))
                 foreach (var part in parts)
                     if (MechanicsSystem.IsBuilt(em, part)) built.Add(em.GetComponentData<MechanicalPart>(part).Kind);
@@ -242,7 +242,7 @@ namespace Hearth.Client
                 // Open the trade tree for a possible candidate without changing their job.
                 Entity candidate = Entity.Null;
                 int best = -1;
-                using var villagers = em.CreateEntityQuery(typeof(Villager), typeof(VillagerNeeds), typeof(ProfessionRequest));
+                using var villagers = Lookup.Of<Villager, VillagerNeeds, ProfessionRequest>(em);
                 using var ids = villagers.ToEntityArray(Allocator.Temp);
                 foreach (Entity id in ids)
                 {

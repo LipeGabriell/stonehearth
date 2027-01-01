@@ -48,7 +48,7 @@ namespace Hearth.Client
             float3 at = VillagerBody.Centre(em.GetComponentData<Cart>(cart).Cell);
             Entity best = Entity.Null;
             float d = float.MaxValue;
-            using var q = em.CreateEntityQuery(ComponentType.ReadOnly<Villager>(), ComponentType.ReadOnly<VillagerBody>());
+            using var q = Lookup.Of<Villager, VillagerBody>(em);
             using var all = q.ToEntityArray(Allocator.Temp);
             foreach (Entity v in all)
             {

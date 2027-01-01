@@ -48,8 +48,8 @@ namespace Hearth.Voxels
         /// <summary>Snapshot the config and the delta store of a running world.</summary>
         public static VoxelWorldSaveData Capture(EntityManager em)
         {
-            using var configQuery = em.CreateEntityQuery(typeof(VoxelWorldConfig));
-            using var stateQuery = em.CreateEntityQuery(typeof(VoxelWorldState));
+            using var configQuery = Lookup.Of<VoxelWorldConfig>(em);
+            using var stateQuery = Lookup.Of<VoxelWorldState>(em);
             var config = configQuery.GetSingleton<VoxelWorldConfig>();
             var state = stateQuery.GetSingleton<VoxelWorldState>();
 

@@ -202,7 +202,7 @@ namespace Hearth.Client
         static int HighestBuilding(EntityManager em)
         {
             int top = int.MinValue;
-            using var q = em.CreateEntityQuery(typeof(ConstructionSite), typeof(BuildTask));
+            using var q = Lookup.Of<ConstructionSite, BuildTask>(em);
             using var sites = q.ToEntityArray(Unity.Collections.Allocator.Temp);
             foreach (Entity site in sites)
             {
@@ -238,7 +238,7 @@ namespace Hearth.Client
             height = 0f;
             var world = Unity.Entities.World.DefaultGameObjectInjectionWorld;
             if (world == null) return false;
-            using var query = world.EntityManager.CreateEntityQuery(typeof(VoxelWorldConfig), typeof(WorldMapData));
+            using var query = Lookup.Of<VoxelWorldConfig, WorldMapData>(world.EntityManager);
             if (query.IsEmpty) return false;
             height = GroundHeight(world.EntityManager, (int2)math.floor(new float2(at.x, at.z))) + 1f;
             return true;

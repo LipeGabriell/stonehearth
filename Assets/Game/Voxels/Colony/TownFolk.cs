@@ -51,7 +51,7 @@ namespace Hearth.Village
         public static void Of(EntityManager em, Entity town, List<Entity> into)
         {
             into.Clear();
-            using var q = em.CreateEntityQuery(typeof(TownFigurant));
+            using var q = Lookup.Of<TownFigurant>(em);
             using var all = q.ToEntityArray(Allocator.Temp);
             foreach (Entity e in all) if (em.GetComponentData<TownFigurant>(e).Town == town) into.Add(e);
         }
@@ -61,7 +61,7 @@ namespace Hearth.Village
         {
             Town t = em.GetComponentData<Town>(town);
             if (t.Trader != Entity.Null && em.Exists(t.Trader) && em.HasComponent<TraderVisit>(t.Trader) && em.GetComponentData<TraderVisit>(t.Trader).Person == index) return true;
-            using var q = em.CreateEntityQuery(typeof(NeighbourFolk));
+            using var q = Lookup.Of<NeighbourFolk>(em);
             using var all = q.ToEntityArray(Allocator.Temp);
             foreach (Entity e in all)
             {
@@ -223,7 +223,7 @@ namespace Hearth.Village
 
         bool PlayersNear(float3 at)
         {
-            using var q = EntityManager.CreateEntityQuery(ComponentType.ReadOnly<Villager>(), ComponentType.ReadOnly<VillagerBody>(), ComponentType.Exclude<Travelling>());
+            using var q = Lookup.Without<Travelling>.With<Villager, VillagerBody>(EntityManager);
             using var all = q.ToEntityArray(Allocator.Temp);
             foreach (Entity e in all)
             {

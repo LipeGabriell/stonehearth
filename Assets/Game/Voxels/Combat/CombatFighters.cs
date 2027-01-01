@@ -14,7 +14,7 @@ namespace Hearth.Fighting
         /// <summary>A entidade única da luta neste mundo (o contador de ids, os estados dos aldeões).</summary>
         public static Entity World(EntityManager em)
         {
-            using var q = em.CreateEntityQuery(ComponentType.ReadWrite<CombatWorld>());
+            using var q = Lookup.Of<CombatWorld>(em);
             if (!q.IsEmpty) return q.GetSingletonEntity();
             Entity e = em.CreateEntity(typeof(CombatWorld), typeof(PersonState));
             em.SetName(e, "Combate");
@@ -166,7 +166,7 @@ namespace Hearth.Fighting
 
         public static Entity Find(EntityManager em, int id)
         {
-            using var q = em.CreateEntityQuery(ComponentType.ReadOnly<Fighter>());
+            using var q = Lookup.Of<Fighter>(em);
             using var all = q.ToEntityArray(Allocator.Temp);
             foreach (Entity e in all) if (em.GetComponentData<Fighter>(e).Id == id) return e;
             return Entity.Null;
@@ -179,7 +179,7 @@ namespace Hearth.Fighting
         internal static void Remap(EntityManager em, SheetSet old)
         {
             ushort To(string kind, ushort i) => i == SheetIds.None ? i : CombatSheets.IndexOf(kind, old.IdOf(kind, i));
-            using (var q = em.CreateEntityQuery(ComponentType.ReadWrite<Fighter>()))
+            using (var q = Lookup.Of<Fighter>(em))
             using (var all = q.ToEntityArray(Allocator.Temp))
                 foreach (Entity e in all)
                 {
@@ -203,7 +203,7 @@ namespace Hearth.Fighting
                     for (int i = cool.Length - 1; i >= 0; i--) { Cooldown s = cool[i]; s.Strike = To(CombatSheets.Strike, s.Strike); if (s.Strike == SheetIds.None) cool.RemoveAt(i); else cool[i] = s; }
                     Refresh(em, e);
                 }
-            using (var q = em.CreateEntityQuery(ComponentType.ReadWrite<GroundZone>()))
+            using (var q = Lookup.Of<GroundZone>(em))
             using (var all = q.ToEntityArray(Allocator.Temp))
                 foreach (Entity e in all)
                 {
@@ -212,7 +212,7 @@ namespace Hearth.Fighting
                     z.Side = (byte)To(CombatSheets.Side, z.Side);
                     if (z.Zone == SheetIds.None) em.DestroyEntity(e); else em.SetComponentData(e, z);
                 }
-            using (var q = em.CreateEntityQuery(ComponentType.ReadWrite<Projectile>()))
+            using (var q = Lookup.Of<Projectile>(em))
                 em.DestroyEntity(q); // no ar, some: como no save
             DynamicBuffer<PersonState> persons = em.GetBuffer<PersonState>(World(em));
             for (int i = persons.Length - 1; i >= 0; i--) { PersonState s = persons[i]; s.State = To(CombatSheets.State, s.State); if (s.State == SheetIds.None) persons.RemoveAt(i); else persons[i] = s; }

@@ -999,7 +999,7 @@ namespace Hearth.Client
             if (_camera == null) return;
             EntityManager em = Em;
             var seen = new HashSet<Entity>();
-            using (var q = em.CreateEntityQuery(typeof(Raider)))
+            using (var q = Lookup.Of<Raider>(em))
             using (var raiders = q.ToEntityArray(Allocator.Temp))
                 foreach (Entity e in raiders)
                 {
@@ -1119,7 +1119,7 @@ namespace Hearth.Client
                 if (ToolController.Instance != null) ToolController.Instance.Message = BuildingView.Name(BuildingView.Mode) + $" ({KeyBindings.Label(GameAction.BuildingView)})";
             }
             bool showAll = _showAllNames || (keys != null && keys.altKey.isPressed);
-            using var q = em.CreateEntityQuery(typeof(Hearth.Village.Villager), typeof(VillagerBody));
+            using var q = Lookup.Of<Hearth.Village.Villager, VillagerBody>(em);
             using var all = q.ToEntityArray(Allocator.Temp);
             var seen = new HashSet<Entity>();
             foreach (Entity v in all)

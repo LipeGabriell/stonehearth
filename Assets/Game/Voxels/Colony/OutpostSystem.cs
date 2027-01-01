@@ -181,7 +181,7 @@ namespace Hearth.Village
             EntityManager em = EntityManager;
             Outpost p = Get(e);
             var kids = new List<Entity>();
-            using (var q = em.CreateEntityQuery(ComponentType.ReadOnly<Child>(), ComponentType.ReadOnly<Home>(), ComponentType.ReadOnly<VillagerBody>()))
+            using (var q = Lookup.Of<Child, Home, VillagerBody>(em))
             using (var all = q.ToEntityArray(Allocator.Temp))
                 foreach (Entity c in all) kids.Add(c);
             foreach (Entity c in kids)
@@ -537,7 +537,7 @@ namespace Hearth.Village
             if (_groups.IsEmpty) return;
             Outpost p = Get(e);
             bool watching = false;
-            using (var q = em.CreateEntityQuery(ComponentType.ReadOnly<Villager>(), ComponentType.ReadOnly<VillagerTask>(), ComponentType.ReadOnly<VillagerBody>()))
+            using (var q = Lookup.Of<Villager, VillagerTask, VillagerBody>(em))
             using (var all = q.ToEntityArray(Allocator.Temp))
                 foreach (Entity v in all)
                     if (Lookouts.OnWatch(em, v, out int3 post) && _places.Of(VillagerBody.Centre(post)) == p.Place) { watching = true; break; }

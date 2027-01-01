@@ -306,7 +306,7 @@ namespace Hearth.Village
         public static RouteSave Capture(EntityManager em)
         {
             var dto = new RouteSave();
-            using (var q = em.CreateEntityQuery(ComponentType.ReadOnly<RouteSaved>()))
+            using (var q = Lookup.Of<RouteSaved>(em))
             using (var all = q.ToEntityArray(Allocator.Temp))
                 foreach (Entity e in all)
                 {
@@ -318,7 +318,7 @@ namespace Hearth.Village
                     foreach (RouteSaved s in saved) line.points.Add(new GameSave.V3(s.Cell));
                     dto.lines.Add(line);
                 }
-            using (var q = em.CreateEntityQuery(ComponentType.ReadOnly<TravelReturn>(), ComponentType.ReadOnly<Villager>()))
+            using (var q = Lookup.Of<TravelReturn, Villager>(em))
             using (var all = q.ToEntityArray(Allocator.Temp))
                 foreach (Entity v in all)
                 {

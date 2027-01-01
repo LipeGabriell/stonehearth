@@ -330,7 +330,7 @@ namespace Hearth.Village
         {
             get
             {
-                using var q = Em.CreateEntityQuery(typeof(VoxelWorldConfig), typeof(WorldMapData));
+                using var q = Lookup.Of<VoxelWorldConfig, WorldMapData>(Em);
                 if (q.IsEmpty) throw new BenchError("Não há mundo gerado.");
                 return q.GetSingleton<WorldMapData>().Map;
             }
@@ -394,7 +394,7 @@ namespace Hearth.Village
 
         public static List<Entity> All<T>(EntityManager em) where T : unmanaged, IComponentData
         {
-            using var q = em.CreateEntityQuery(ComponentType.ReadOnly<T>());
+            using var q = Lookup.Of<T>(em);
             using var arr = q.ToEntityArray(Allocator.Temp);
             var list = new List<Entity>(arr.Length);
             foreach (Entity e in arr) list.Add(e);

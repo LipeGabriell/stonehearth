@@ -43,7 +43,7 @@ namespace Hearth.Client
             Add(Cozy.Txt("Reservar para", 13f, Cozy.CremeSuave));
             var list = Cozy.Row(4);
             list.style.flexWrap = Wrap.Wrap;
-            using var q = em.CreateEntityQuery(typeof(Hearth.Village.Villager));
+            using var q = Lookup.Of<Hearth.Village.Villager>(em);
             using var all = q.ToEntityArray(Unity.Collections.Allocator.Temp);
             foreach (Entity v in all)
             {
@@ -144,7 +144,7 @@ namespace Hearth.Client
             Add(Cozy.Txt(catapult ? "Equipe · 2" : "Equipe · 1", 13f, Cozy.CremeSuave));
             var list = Cozy.Row(4);
             list.style.flexWrap = Wrap.Wrap;
-            using var q = em.CreateEntityQuery(typeof(Hearth.Village.Villager));
+            using var q = Lookup.Of<Hearth.Village.Villager>(em);
             using var all = q.ToEntityArray(Unity.Collections.Allocator.Temp);
             foreach (Entity v in all)
             {

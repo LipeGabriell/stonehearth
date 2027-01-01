@@ -36,7 +36,7 @@ namespace Hearth.Village
             var save = new OrcCampSave();
             Entity colony = Colony.Ensure(em);
             save.next = em.HasComponent<CampCounter>(colony) ? em.GetComponentData<CampCounter>(colony).Next : 1;
-            using var sq = em.CreateEntityQuery(ComponentType.ReadOnly<CampStructure>());
+            using var sq = Lookup.Of<CampStructure>(em);
             using var structures = sq.ToComponentDataArray<CampStructure>(Allocator.Temp);
             foreach (Entity e in OrcCamps.All(em, cleared: true))
             {

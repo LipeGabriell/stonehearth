@@ -24,7 +24,7 @@ namespace Hearth.Village
         public static List<Entity> All(EntityManager em, bool cleared = false)
         {
             var list = new List<Entity>();
-            using var q = em.CreateEntityQuery(ComponentType.ReadOnly<OrcCamp>());
+            using var q = Lookup.Of<OrcCamp>(em);
             using var all = q.ToEntityArray(Allocator.Temp);
             foreach (Entity e in all) if (cleared || !em.GetComponentData<OrcCamp>(e).Cleared) list.Add(e);
             if (list.Count > 1) list.Sort((a, b) => em.GetComponentData<OrcCamp>(a).CampId.CompareTo(em.GetComponentData<OrcCamp>(b).CampId));
@@ -34,7 +34,7 @@ namespace Hearth.Village
         /// <summary>A entidade do acampamento de frente, destruído ou não (Null: nunca houve um).</summary>
         public static Entity FrontEntity(EntityManager em)
         {
-            using var q = em.CreateEntityQuery(ComponentType.ReadOnly<OrcCamp>());
+            using var q = Lookup.Of<OrcCamp>(em);
             if (q.IsEmpty) return Entity.Null;
             using var all = q.ToEntityArray(Allocator.Temp);
             foreach (Entity e in all) if (em.GetComponentData<OrcCamp>(e).Front) return e;
@@ -64,7 +64,7 @@ namespace Hearth.Village
             if (id == 0) return Has(em, out entity, out camp);
             entity = Entity.Null;
             camp = default;
-            using var q = em.CreateEntityQuery(ComponentType.ReadOnly<OrcCamp>());
+            using var q = Lookup.Of<OrcCamp>(em);
             using var all = q.ToEntityArray(Allocator.Temp);
             foreach (Entity e in all)
             {
@@ -179,7 +179,7 @@ namespace Hearth.Village
         /// <summary>O bando que se reunia se desfaz: cada um volta às tendas.</summary>
         public static void BreakUp(EntityManager em, int campId)
         {
-            using var q = em.CreateEntityQuery(ComponentType.ReadOnly<Raider>(), ComponentType.ReadOnly<Warband>(), ComponentType.ReadOnly<AtCamp>());
+            using var q = Lookup.Of<Raider, Warband, AtCamp>(em);
             using var all = q.ToEntityArray(Allocator.Temp);
             foreach (Entity e in all) if (Same(em, em.GetComponentData<Raider>(e).CampId, campId)) em.RemoveComponent<Warband>(e);
         }
@@ -200,7 +200,7 @@ namespace Hearth.Village
             }
             if (next == Entity.Null) return;
             OrcCamp to = em.GetComponentData<OrcCamp>(next);
-            using var q = em.CreateEntityQuery(ComponentType.ReadOnly<Raider>(), ComponentType.Exclude<AtCamp>());
+            using var q = Lookup.Without<AtCamp>.With<Raider>(em);
             using var all = q.ToEntityArray(Allocator.Temp);
             foreach (Entity e in all)
             {

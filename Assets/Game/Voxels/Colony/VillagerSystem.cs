@@ -237,10 +237,10 @@ namespace Hearth.Village
             _raining = WeatherSystem.IsRaining(EntityManager);
             FrostFrame(); // H4-3
             LavaFrame(); // H4-6
-            using (var koQuery = EntityManager.CreateEntityQuery(typeof(KnockedOut))) _anyKnockedOut = !koQuery.IsEmpty;
-            using (var captiveQuery = EntityManager.CreateEntityQuery(typeof(Captive))) _anyCaptive = !captiveQuery.IsEmpty;
-            using (var journeyQuery = EntityManager.CreateEntityQuery(typeof(OnJourney))) _anyJourney = !journeyQuery.IsEmpty;
-            using (var assaultQuery = EntityManager.CreateEntityQuery(typeof(Assaulting))) _anyAssault = !assaultQuery.IsEmpty;
+            using (var koQuery = Lookup.Of<KnockedOut>(EntityManager)) _anyKnockedOut = !koQuery.IsEmpty;
+            using (var captiveQuery = Lookup.Of<Captive>(EntityManager)) _anyCaptive = !captiveQuery.IsEmpty;
+            using (var journeyQuery = Lookup.Of<OnJourney>(EntityManager)) _anyJourney = !journeyQuery.IsEmpty;
+            using (var assaultQuery = Lookup.Of<Assaulting>(EntityManager)) _anyAssault = !assaultQuery.IsEmpty;
             _raid = Defense.RaidersAround(EntityManager);
             _defense = Defense.Rules(EntityManager);
             _bannerOut = Banners.Lost(EntityManager);
@@ -1202,7 +1202,7 @@ namespace Hearth.Village
             _squareTimer = 2f;
             EntityManager em = EntityManager;
             _monuments.Clear();
-            using (var q = em.CreateEntityQuery(typeof(MechanicalPart)))
+            using (var q = Lookup.Of<MechanicalPart>(em))
             using (var parts = q.ToEntityArray(Allocator.Temp))
                 foreach (Entity e in parts)
                 {

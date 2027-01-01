@@ -121,8 +121,8 @@ namespace Hearth.Village
         {
             Make();
             if (em.WorldUnmanaged.SequenceNumber != s_world) Reset(em.WorldUnmanaged.SequenceNumber);
-            using var stateQuery = em.CreateEntityQuery(typeof(VoxelWorldState));
-            using var configQuery = em.CreateEntityQuery(typeof(VoxelWorldConfig));
+            using var stateQuery = Lookup.Of<VoxelWorldState>(em);
+            using var configQuery = Lookup.Of<VoxelWorldConfig>(em);
             if (stateQuery.IsEmpty || configQuery.IsEmpty) return;
             VoxelWorldState state = stateQuery.GetSingleton<VoxelWorldState>();
             VoxelWorldConfig config = configQuery.GetSingleton<VoxelWorldConfig>();

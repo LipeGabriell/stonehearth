@@ -64,7 +64,7 @@ namespace Hearth.Village
         {
             if (AncientForests.Has(em) && AncientForests.Of(em).Found && AncientForests.Exists(em))
                 into.Add(new MapPin { Kind = PinKind.Forest, At = (float3)AncientForests.Map(em).Forest.Spirit, Name = "Floresta ancestral" });
-            using (var q = em.CreateEntityQuery(ComponentType.ReadOnly<Outpost>()))
+            using (var q = Lookup.Of<Outpost>(em))
             using (var posts = q.ToEntityArray(Allocator.Temp))
                 foreach (Entity e in posts)
                 {
@@ -87,7 +87,7 @@ namespace Hearth.Village
 
         static void Neighbours(EntityManager em, List<MapPin> into)
         {
-            using var q = em.CreateEntityQuery(ComponentType.ReadOnly<Town>());
+            using var q = Lookup.Of<Town>(em);
             using var towns = q.ToEntityArray(Allocator.Temp);
             foreach (Entity e in towns)
             {
@@ -230,7 +230,7 @@ namespace Hearth.Village
 
         static void Groups(EntityManager em, double now, List<MapPin> into)
         {
-            using var q = em.CreateEntityQuery(ComponentType.ReadOnly<TravelGroup>(), ComponentType.ReadOnly<TravelStep>(), ComponentType.ReadOnly<TravelMember>());
+            using var q = Lookup.Of<TravelGroup, TravelStep, TravelMember>(em);
             using var groups = q.ToEntityArray(Allocator.Temp);
             foreach (Entity g in groups)
             {
@@ -242,7 +242,7 @@ namespace Hearth.Village
         /// <summary>Os grupos dos outros, onde alguém os viu, até sumirem do mapa.</summary>
         static void Others(EntityManager em, Entity colony, MapLayers layers, double now, List<MapPin> into)
         {
-            using var q = em.CreateEntityQuery(ComponentType.ReadOnly<MapSeen>());
+            using var q = Lookup.Of<MapSeen>(em);
             if (q.IsEmpty) return;
             using var all = q.ToEntityArray(Allocator.Temp);
             foreach (Entity e in all)
@@ -267,7 +267,7 @@ namespace Hearth.Village
         /// <summary>A carroça parada fora de assentamento (a estacionada dentro de um é do lugar).</summary>
         static void ParkedCarts(EntityManager em, Entity colony, List<MapPin> into)
         {
-            using var q = em.CreateEntityQuery(ComponentType.ReadOnly<Cart>());
+            using var q = Lookup.Of<Cart>(em);
             if (q.IsEmpty) return;
             using var carts = q.ToEntityArray(Allocator.Temp);
             SettlementMap map = null;

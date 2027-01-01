@@ -80,7 +80,7 @@ namespace Hearth.Village
         void Snapshot(EntityManager em, in WorldMap map, ref VoxelReader w)
         {
             _people.Clear();
-            using var q = em.CreateEntityQuery(typeof(Villager), typeof(VillagerBody), typeof(VillagerTask));
+            using var q = Lookup.Of<Villager, VillagerBody, VillagerTask>(em);
             using var all = q.ToEntityArray(Allocator.Temp);
             foreach (Entity v in all)
             {
@@ -149,7 +149,7 @@ namespace Hearth.Village
         {
             // Os que ninguém buscou ficam; acima de um tanto não caem mais.
             int lying = 0;
-            using (var q = em.CreateEntityQuery(typeof(GroundItem)))
+            using (var q = Lookup.Of<GroundItem>(em))
             using (var items = q.ToComponentDataArray<GroundItem>(Allocator.Temp))
                 foreach (GroundItem g in items)
                     if (g.Item == Item.AncientLog && map.Forest.Contains(((float3)g.Cell).xz)) lying += g.Count;
@@ -243,7 +243,7 @@ namespace Hearth.Village
 
         void SeeWhiteDeer(EntityManager em, ref VoxelReader w, double now)
         {
-            using var q = em.CreateEntityQuery(typeof(WildAnimal));
+            using var q = Lookup.Of<WildAnimal>(em);
             if (q.IsEmpty) return;
             using var animals = q.ToComponentDataArray<WildAnimal>(Allocator.Temp);
             foreach (WildAnimal a in animals)
@@ -296,7 +296,7 @@ namespace Hearth.Village
         void Spirit(EntityManager em, in WorldMap map, double now)
         {
             ForestState s = AncientForests.Of(em);
-            using var q = em.CreateEntityQuery(typeof(ForestCreature));
+            using var q = Lookup.Of<ForestCreature>(em);
             using var all = q.ToEntityArray(Allocator.Temp);
             Entity body = Entity.Null;
             foreach (Entity e in all) if (em.GetComponentData<ForestCreature>(e).Kind == ForestCreatureKind.Spirit) body = e;
@@ -321,7 +321,7 @@ namespace Hearth.Village
             ForestState s = AncientForests.Of(em);
             Entity colony = Colony.Ensure(em);
             if (!em.HasBuffer<ForestGuardian>(colony)) return;
-            using var bq = em.CreateEntityQuery(typeof(ColonyBanner));
+            using var bq = Lookup.Of<ColonyBanner>(em);
             if (bq.IsEmpty) return;
             float3 banner = bq.GetSingleton<ColonyBanner>().Cell;
             // O assentamento sob aviso mais perto da floresta: a vila primeiro, depois os postos atacados.
@@ -393,7 +393,7 @@ namespace Hearth.Village
 
         static bool RaidersNear(EntityManager em, float3 at, float reach)
         {
-            using var q = em.CreateEntityQuery(typeof(Raider));
+            using var q = Lookup.Of<Raider>(em);
             using var all = q.ToEntityArray(Allocator.Temp);
             foreach (Entity r in all)
                 if (Foe(em, r) && em.GetComponentData<Raider>(r).Health > 0f
@@ -403,7 +403,7 @@ namespace Hearth.Village
 
         void RemoveBody(EntityManager em, int id, ref ForestGuardian g)
         {
-            using var q = em.CreateEntityQuery(typeof(ForestCreature));
+            using var q = Lookup.Of<ForestCreature>(em);
             using var all = q.ToEntityArray(Allocator.Temp);
             foreach (Entity e in all)
             {
@@ -504,7 +504,7 @@ namespace Hearth.Village
         void Druidic(EntityManager em, double now, bool night)
         {
             Entity colony = Colony.Ensure(em);
-            using (var q = em.CreateEntityQuery(typeof(Druid), typeof(Villager), typeof(VillagerBody)))
+            using (var q = Lookup.Of<Druid, Villager, VillagerBody>(em))
             using (var all = q.ToEntityArray(Allocator.Temp))
             {
                 float hours = (float)(double.IsNaN(_druidLast) ? 0 : (now - _druidLast) / (WorldTime.DayLength / 24.0));
@@ -535,7 +535,7 @@ namespace Hearth.Village
             ForestState s = AncientForests.Of(em);
             bool friendly = AncientForests.MoodOf(s.Favor) >= ForestMood.Friendly;
             int deer = 0, boars = 0;
-            using (var q = em.CreateEntityQuery(typeof(WildAnimal)))
+            using (var q = Lookup.Of<WildAnimal>(em))
             using (var all = q.ToEntityArray(Allocator.Temp))
                 foreach (Entity e in all)
                 {
@@ -592,7 +592,7 @@ namespace Hearth.Village
             ForestMood mood = AncientForests.Mood(em);
             // Corpos que existem.
             var bodies = new Dictionary<int, Entity>();
-            using (var q = em.CreateEntityQuery(typeof(ForestCreature)))
+            using (var q = Lookup.Of<ForestCreature>(em))
             using (var all = q.ToEntityArray(Allocator.Temp))
                 foreach (Entity e in all)
                 {
@@ -772,7 +772,7 @@ namespace Hearth.Village
         {
             c.Awake = true;
             c.Pact = true;
-            using var q = em.CreateEntityQuery(typeof(Raider));
+            using var q = Lookup.Of<Raider>(em);
             using var all = q.ToEntityArray(Allocator.Temp);
             Entity best = Entity.Null;
             float bestD = 40f;

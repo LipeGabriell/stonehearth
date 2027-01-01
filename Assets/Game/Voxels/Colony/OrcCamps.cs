@@ -206,7 +206,7 @@ namespace Hearth.Village
         {
             found = default;
             campId = IdOf(em, campId);
-            using var q = em.CreateEntityQuery(typeof(CampStructure));
+            using var q = Lookup.Of<CampStructure>(em);
             using var all = q.ToComponentDataArray<CampStructure>(Allocator.Temp);
             foreach (CampStructure s in all)
                 if (s.Kind == kind && s.CampId == campId) { found = s; return true; }
@@ -233,7 +233,7 @@ namespace Hearth.Village
         /// <summary>Is a cell inside a structure's model?</summary>
         public static bool OnAStructure(EntityManager em, int3 cell)
         {
-            using var q = em.CreateEntityQuery(typeof(CampStructure));
+            using var q = Lookup.Of<CampStructure>(em);
             using var all = q.ToComponentDataArray<CampStructure>(Allocator.Temp);
             foreach (CampStructure s in all)
             {
@@ -333,7 +333,7 @@ namespace Hearth.Village
         public static List<Entity> BandOut(EntityManager em, int campId = 0)
         {
             var list = new List<Entity>();
-            using var q = em.CreateEntityQuery(ComponentType.ReadOnly<Raider>(), ComponentType.ReadOnly<Warband>(), ComponentType.Exclude<AtCamp>());
+            using var q = Lookup.Without<AtCamp>.With<Raider, Warband>(em);
             using var all = q.ToEntityArray(Allocator.Temp);
             foreach (Entity e in all) if (campId == 0 || Same(em, em.GetComponentData<Raider>(e).CampId, campId)) list.Add(e);
             return list;

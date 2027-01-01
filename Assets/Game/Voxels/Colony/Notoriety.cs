@@ -103,7 +103,7 @@ namespace Hearth.Village
         public static NotorietyParts Count(EntityManager em)
         {
             int people = 0, fighters = 0;
-            using (var q = em.CreateEntityQuery(ComponentType.ReadOnly<Villager>(), ComponentType.Exclude<NeighbourFolk>()))
+            using (var q = Lookup.Without<NeighbourFolk>.With<Villager>(em))
             using (var all = q.ToComponentDataArray<Villager>(Allocator.Temp))
                 foreach (Villager v in all)
                 {
@@ -125,7 +125,7 @@ namespace Hearth.Village
                 militia += Armed(em, p.Place);
             }
             int engines = 0;
-            using (var q = em.CreateEntityQuery(ComponentType.ReadOnly<EngineCrew>(), ComponentType.ReadOnly<MechanicalPart>()))
+            using (var q = Lookup.Of<EngineCrew, MechanicalPart>(em))
             using (var all = q.ToEntityArray(Allocator.Temp))
                 foreach (Entity e in all)
                     if (SiegeEngines.Is(em.GetComponentData<MechanicalPart>(e).Kind) && MechanicsSystem.IsBuilt(em, e)) engines++;

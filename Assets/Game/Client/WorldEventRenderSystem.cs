@@ -44,7 +44,7 @@ namespace Hearth.Client
             }
             if (s.Kind == WorldEventKind.Eruption && (s.Phase == WorldEventPhase.Signs || s.Phase == WorldEventPhase.Event) && em.HasComponent<EruptionState>(colony))
             {
-                using var q = em.CreateEntityQuery(typeof(WorldMapData));
+                using var q = Lookup.Of<WorldMapData>(em);
                 if (!q.IsEmpty)
                 {
                     VolcanoSite site = q.GetSingleton<WorldMapData>().Map.Volcano;

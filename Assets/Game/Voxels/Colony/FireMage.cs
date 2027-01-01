@@ -81,7 +81,7 @@ namespace Hearth.Village
         /// <summary>Já há um altar no mundo (pronto ou por montar).</summary>
         public static bool Placed(EntityManager em)
         {
-            using var q = em.CreateEntityQuery(typeof(MechanicalPart));
+            using var q = Lookup.Of<MechanicalPart>(em);
             using var parts = q.ToComponentDataArray<MechanicalPart>(Allocator.Temp);
             foreach (MechanicalPart p in parts) if (p.Kind == PartKind.IgneousAltar) return true;
             return false;
@@ -100,7 +100,7 @@ namespace Hearth.Village
 
         public static Entity Find(EntityManager em)
         {
-            using var q = em.CreateEntityQuery(typeof(MechanicalPart));
+            using var q = Lookup.Of<MechanicalPart>(em);
             using var parts = q.ToEntityArray(Allocator.Temp);
             foreach (Entity e in parts)
                 if (em.GetComponentData<MechanicalPart>(e).Kind == PartKind.IgneousAltar && MechanicsSystem.IsBuilt(em, e)) return e;
@@ -109,7 +109,7 @@ namespace Hearth.Village
 
         public static bool AnyMage(EntityManager em)
         {
-            using var q = em.CreateEntityQuery(typeof(FireMage));
+            using var q = Lookup.Of<FireMage>(em);
             return !q.IsEmpty;
         }
 
@@ -195,7 +195,7 @@ namespace Hearth.Village
         public static void Warmers(EntityManager em, List<float3> into)
         {
             into.Clear();
-            using var q = em.CreateEntityQuery(typeof(FireMage), typeof(VillagerBody));
+            using var q = Lookup.Of<FireMage, VillagerBody>(em);
             if (q.IsEmpty) return;
             using var bodies = q.ToComponentDataArray<VillagerBody>(Allocator.Temp);
             foreach (VillagerBody b in bodies) into.Add(b.Position);
@@ -406,7 +406,7 @@ namespace Hearth.Village
             Entity colony = Colony.Ensure(em);
             DynamicBuffer<FireWallCell> wall = em.HasBuffer<FireWallCell>(colony) ? em.GetBuffer<FireWallCell>(colony) : em.AddBuffer<FireWallCell>(colony);
             WallCells(from, target, s_wall);
-            using (var q = em.CreateEntityQuery(typeof(FireWallState)))
+            using (var q = Lookup.Of<FireWallState>(em))
                 foreach (int3 cell in s_wall)
                 {
                     wall.Add(new FireWallCell { Cell = cell, Until = now + MageRules.WallSeconds });
@@ -432,7 +432,7 @@ namespace Hearth.Village
         public static bool OwnHouse(EntityManager em, Entity mage)
         {
             int id = em.GetComponentData<Villager>(mage).Id;
-            using var q = em.CreateEntityQuery(typeof(BedOwner), typeof(MechanicalPart));
+            using var q = Lookup.Of<BedOwner, MechanicalPart>(em);
             using var beds = q.ToEntityArray(Allocator.Temp);
             int3 mine = default;
             bool has = false;
@@ -530,7 +530,7 @@ namespace Hearth.Village
 
         void HurtCrossers(EntityManager em, double now, double wallUntil)
         {
-            using (var q = em.CreateEntityQuery(typeof(Villager), typeof(VillagerBody)))
+            using (var q = Lookup.Of<Villager, VillagerBody>(em))
             using (var all = q.ToEntityArray(Allocator.Temp))
                 foreach (Entity v in all)
                 {
@@ -541,7 +541,7 @@ namespace Hearth.Village
                     n.Health = math.max(0.05f, n.Health - MageRules.WallHurt);
                     em.SetComponentData(v, n);
                 }
-            using (var q = em.CreateEntityQuery(typeof(Raider)))
+            using (var q = Lookup.Of<Raider>(em))
             using (var all = q.ToEntityArray(Allocator.Temp))
                 foreach (Entity r in all)
                 {
@@ -560,7 +560,7 @@ namespace Hearth.Village
             if (!Spells.AutoReady(em, mage, Spell.Fireball, now) || em.HasComponent<SpellCasting>(mage) || em.HasComponent<MageOrder>(mage) || !VillagerSystem.CanDirect(em, mage)) return;
             if (em.HasComponent<VillagerTask>(mage) && em.GetComponentData<VillagerTask>(mage).Kind == TaskKind.MagePower) return; // cumpre uma ordem
             float3 at = em.GetComponentData<VillagerBody>(mage).Position;
-            using var q = em.CreateEntityQuery(typeof(Raider));
+            using var q = Lookup.Of<Raider>(em);
             using var raiders = q.ToEntityArray(Allocator.Temp);
             foreach (Entity r in raiders)
             {

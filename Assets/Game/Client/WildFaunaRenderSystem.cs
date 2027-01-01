@@ -102,7 +102,7 @@ namespace Hearth.Client
         {
             var world = World.DefaultGameObjectInjectionWorld;
             if (world == null) return 0;
-            using var q = world.EntityManager.CreateEntityQuery(typeof(WorldTime));
+            using var q = Lookup.Of<WorldTime>(world.EntityManager);
             return q.IsEmpty ? 0 : q.GetSingleton<WorldTime>().Seconds;
         }
 

@@ -19,8 +19,8 @@ namespace Hearth.Voxels
         public static bool Cast(EntityManager em, float3 origin, float3 direction, float maxDistance, out VoxelHit hit)
         {
             hit = default;
-            using var configQuery = em.CreateEntityQuery(typeof(VoxelWorldConfig));
-            using var stateQuery = em.CreateEntityQuery(typeof(VoxelWorldState));
+            using var configQuery = Lookup.Of<VoxelWorldConfig>(em);
+            using var stateQuery = Lookup.Of<VoxelWorldState>(em);
             if (configQuery.IsEmpty || stateQuery.IsEmpty || math.lengthsq(direction) < 1e-12f)
                 return false;
             var config = configQuery.GetSingleton<VoxelWorldConfig>();

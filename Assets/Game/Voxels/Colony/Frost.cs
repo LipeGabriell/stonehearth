@@ -128,7 +128,7 @@ namespace Hearth.Village
             f.Raining = weather.Raining;
             Frost.Fires(em, now, f.Raining, f.Fires, f.Tents);
             f.VillageFireReach = Frost.HearthLit(em, f.Raining, out f.VillageFireAt) ? FireRules.WarmReach(VillageFires.Level(em)) : 0f;
-            using (var q = em.CreateEntityQuery(typeof(VoxelWorldConfig), typeof(WorldMapData)))
+            using (var q = Lookup.Of<VoxelWorldConfig, WorldMapData>(em))
             {
                 f.HasTerrain = !q.IsEmpty;
                 if (f.HasTerrain) f.Terrain = VoxelWorldBootstrap.TerrainContextOf(em);
@@ -256,7 +256,7 @@ namespace Hearth.Village
             fires.Clear();
             tents.Clear();
             VoxelReader w = VoxelReader.Create(em);
-            using (var q = em.CreateEntityQuery(typeof(MechanicalPart)))
+            using (var q = Lookup.Of<MechanicalPart>(em))
             using (var parts = q.ToEntityArray(Allocator.Temp))
                 foreach (Entity e in parts)
                 {
@@ -281,7 +281,7 @@ namespace Hearth.Village
         public static bool HearthLit(EntityManager em, bool raining, out float3 at)
         {
             at = default;
-            using (var bq = em.CreateEntityQuery(typeof(ColonyBanner)))
+            using (var bq = Lookup.Of<ColonyBanner>(em))
                 if (bq.IsEmpty) return false;
             at = VillageSpots.Campfire(em);
             if (!raining) return true;
@@ -378,7 +378,7 @@ namespace Hearth.Village
                 bool cold = cell.y >= FrostRules.SnowLine;
                 if (!cold)
                 {
-                    using var q = em.CreateEntityQuery(typeof(VoxelWorldConfig), typeof(WorldMapData));
+                    using var q = Lookup.Of<VoxelWorldConfig, WorldMapData>(em);
                     cold = !q.IsEmpty && TerrainGenerator.Column(cell.x, cell.z, VoxelWorldBootstrap.TerrainContextOf(em)).Biome == Biome.Cold;
                 }
                 known = (routeIndex, cold);
@@ -455,7 +455,7 @@ namespace Hearth.Village
         public static FrostSave Capture(EntityManager em)
         {
             var save = new FrostSave();
-            using var q = em.CreateEntityQuery(typeof(MechanicalPart), typeof(TentFire));
+            using var q = Lookup.Of<MechanicalPart, TentFire>(em);
             using var all = q.ToEntityArray(Allocator.Temp);
             foreach (Entity e in all)
             {
@@ -478,7 +478,7 @@ namespace Hearth.Village
             cuts.Clear();
             if (save.cutIce != null)
                 foreach (CutIceDto c in save.cutIce) cuts.Add(new CutLakeIce { Cell = new int3(c.x, c.y, c.z), WinterHours = c.winterHours });
-            using var q = em.CreateEntityQuery(typeof(MechanicalPart));
+            using var q = Lookup.Of<MechanicalPart>(em);
             using var all = q.ToEntityArray(Allocator.Temp);
             foreach (TentDto t in save.tents)
                 foreach (Entity e in all)

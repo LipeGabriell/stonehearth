@@ -256,7 +256,7 @@ namespace Hearth.Village
         bool TryFeedAnimals(Entity v, AnimalKind kind)
         {
             EntityManager em = EntityManager;
-            using var q = em.CreateEntityQuery(typeof(Pen));
+            using var q = Lookup.Of<Pen>(em);
             if (q.IsEmpty || !Available(v, Item.Grain, 1)) return false;
             using var pens = q.ToEntityArray(Allocator.Temp);
             foreach (Entity pen in pens)
@@ -298,7 +298,7 @@ namespace Hearth.Village
             em.SetComponentData(task.Entity, pen);
             // Feeding them, the keeper makes friends with the pen's animals.
             int keeper = em.GetComponentData<Villager>(v).Id;
-            using (var aq = em.CreateEntityQuery(typeof(Animal)))
+            using (var aq = Lookup.Of<Animal>(em))
             using (var all = aq.ToEntityArray(Allocator.Temp))
                 foreach (Entity a in all)
                 {
@@ -318,7 +318,7 @@ namespace Hearth.Village
         bool TryShear(Entity v)
         {
             EntityManager em = EntityManager;
-            using var q = em.CreateEntityQuery(typeof(Animal));
+            using var q = Lookup.Of<Animal>(em);
             using var animals = q.ToEntityArray(Allocator.Temp);
             foreach (Entity a in animals)
             {
@@ -359,7 +359,7 @@ namespace Hearth.Village
             var em = EntityManager;
             // A keeper looks after two guard wolves at most (EXTRA-1 D).
             if (GuardWolves.Count(em, em.GetComponentData<Villager>(v).Id) >= FaunaRules.GuardsPerKeeper) return false;
-            using var q = em.CreateEntityQuery(typeof(WildAnimal));
+            using var q = Lookup.Of<WildAnimal>(em);
             using var all = q.ToEntityArray(Allocator.Temp);
             foreach (var e in all)
             {
@@ -408,7 +408,7 @@ namespace Hearth.Village
             a.AtPen = 0;
             a.State = WildAnimalState.Roam;
             a.Den = a.Position;
-            using var pens = em.CreateEntityQuery(typeof(Pen));
+            using var pens = Lookup.Of<Pen>(em);
             using var pastures = pens.ToComponentDataArray<Pen>(Allocator.Temp);
             float best = float.MaxValue;
             foreach (var pen in pastures)
@@ -431,7 +431,7 @@ namespace Hearth.Village
         bool TryMilk(Entity v)
         {
             EntityManager em = EntityManager;
-            using var q = em.CreateEntityQuery(typeof(Animal));
+            using var q = Lookup.Of<Animal>(em);
             using var animals = q.ToEntityArray(Allocator.Temp);
             foreach (Entity a in animals)
             {
@@ -472,7 +472,7 @@ namespace Hearth.Village
         bool TryMoveHerd(Entity v)
         {
             EntityManager em = EntityManager;
-            using var q = em.CreateEntityQuery(typeof(Pen));
+            using var q = Lookup.Of<Pen>(em);
             using var pens = q.ToEntityArray(Allocator.Temp);
             foreach (Entity pen in pens)
             {
@@ -517,7 +517,7 @@ namespace Hearth.Village
             EntityManager em = EntityManager;
             Villager who = em.GetComponentData<Villager>(v);
             if (!WolfTraining.Qualified(who)) return false;
-            using var q = em.CreateEntityQuery(typeof(WildAnimal));
+            using var q = Lookup.Of<WildAnimal>(em);
             using var all = q.ToEntityArray(Allocator.Temp);
             foreach (Entity e in all)
             {
@@ -597,7 +597,7 @@ namespace Hearth.Village
         {
             EntityManager em = EntityManager;
             if (_time.IsNight || Ploughing.OxOf(em, v) != Entity.Null || !Available(v, Item.Plough, 1) || !AnyUntilled(v)) return false;
-            using var q = em.CreateEntityQuery(typeof(Animal));
+            using var q = Lookup.Of<Animal>(em);
             using var all = q.ToEntityArray(Allocator.Temp);
             foreach (Entity e in all)
             {
@@ -649,7 +649,7 @@ namespace Hearth.Village
             EntityManager em = EntityManager;
             if (CoolingDown(v, TaskKind.Hunt)) return false;
             HuntingArea? area = Hunting.Area(em, _colony);
-            using var q = em.CreateEntityQuery(typeof(WildAnimal));
+            using var q = Lookup.Of<WildAnimal>(em);
             using var animals = q.ToEntityArray(Allocator.Temp);
             float3 at = em.GetComponentData<VillagerBody>(v).Position;
             Entity target = Entity.Null;
@@ -1025,7 +1025,7 @@ namespace Hearth.Village
         bool TryTreatPen(Entity v)
         {
             EntityManager em = EntityManager;
-            using var q = em.CreateEntityQuery(typeof(Pen));
+            using var q = Lookup.Of<Pen>(em);
             // H4-2: o tônico de febre cura o cercado de uma vez (o curandeiro, pela regra).
             Item remedy = IsHealerAble(v) && HealerUsesPotion(v, Potion.Fever) ? Item.FeverTonic : Item.HerbalTea;
             if (q.IsEmpty || !Available(v, remedy, 1)) return false;
@@ -1307,8 +1307,8 @@ namespace Hearth.Village
             foreach (Entity v in _alarmed) if (em.Exists(v) && Defense.FacesThreat(em, v)) Rouse(v);
             _alarmed.Clear();
             _localEnemies.Clear();
-            using var patrols = em.CreateEntityQuery(typeof(Raider), typeof(OrcPatrol));
-            using var beasts = em.CreateEntityQuery(typeof(WildAnimal));
+            using var patrols = Lookup.Of<Raider, OrcPatrol>(em);
+            using var beasts = Lookup.Of<WildAnimal>(em);
             using var orcs = patrols.ToEntityArray(Allocator.Temp);
             using var animals = beasts.ToEntityArray(Allocator.Temp);
             bool Near(float3 at, float range)
@@ -1335,17 +1335,17 @@ namespace Hearth.Village
                 foreach (var orc in raiding)
                     if (Near(em.GetComponentData<Raider>(orc).Position, OutpostRules.DefendReach)) _localEnemies.Add(orc);
             // The orcs at their camp (H1-1) likewise: fought by whoever is near them, nobody else.
-            using (var home = em.CreateEntityQuery(ComponentType.ReadOnly<Raider>(), ComponentType.ReadOnly<AtCamp>()))
+            using (var home = Lookup.Of<Raider, AtCamp>(em))
             using (var dwellers = home.ToEntityArray(Allocator.Temp))
                 foreach (var orc in dwellers)
                     if (Near(em.GetComponentData<Raider>(orc).Position, ProtectRadius)) _localEnemies.Add(orc);
             // The camp's scout (H1-2) likewise, wherever it is in the world.
-            using (var scouts = em.CreateEntityQuery(ComponentType.ReadOnly<Raider>(), ComponentType.ReadOnly<OrcScout>(), ComponentType.Exclude<Travelling>()))
+            using (var scouts = Lookup.Without<Travelling>.With<Raider, OrcScout>(em))
             using (var lookers = scouts.ToEntityArray(Allocator.Temp))
                 foreach (var orc in lookers)
                     if (Near(em.GetComponentData<Raider>(orc).Position, ProtectRadius)) _localEnemies.Add(orc);
             // Orcs of a group met on the road (BASE-2) are fought there, by those near, like a patrol.
-            using (var met = em.CreateEntityQuery(ComponentType.ReadOnly<Raider>(), ComponentType.ReadOnly<OnJourney>(), ComponentType.Exclude<Travelling>()))
+            using (var met = Lookup.Without<Travelling>.With<Raider, OnJourney>(em))
             using (var wayfarers = met.ToEntityArray(Allocator.Temp))
                 foreach (var orc in wayfarers)
                     if (Near(em.GetComponentData<Raider>(orc).Position, ProtectRadius)) _localEnemies.Add(orc);
@@ -1355,12 +1355,12 @@ namespace Hearth.Village
                 if (!a.Prey && !a.Tamed && !a.Taming && a.Health > 0 && Near(a.Position, 6)) _localEnemies.Add(animal);
             }
             // H4-3: o troll que ataca e os elementais de gelo, como os bichos: por quem está perto.
-            using (var massif = em.CreateEntityQuery(ComponentType.ReadOnly<MassifCreature>()))
+            using (var massif = Lookup.Of<MassifCreature>(em))
             using (var creatures = massif.ToEntityArray(Allocator.Temp))
                 foreach (var c in creatures)
                     if (EnemyPosition(c, out float3 where) && Near(where, ProtectRadius)) _localEnemies.Add(c);
             // BASE-5, fase 2: quem luta pelas fichas contra a vila, por quem está perto.
-            using (var fighters = em.CreateEntityQuery(ComponentType.ReadOnly<Hearth.Fighting.Fighter>()))
+            using (var fighters = Lookup.Of<Hearth.Fighting.Fighter>(em))
                 if (!fighters.IsEmpty)
                     using (var creatures = fighters.ToEntityArray(Allocator.Temp))
                         foreach (var c in creatures)
@@ -1470,11 +1470,11 @@ namespace Hearth.Village
             {
                 // The nearest orc, but one nobody else is on yet, and first one carrying someone
                 // off or running with what it stole.
-                using var q = em.CreateEntityQuery(typeof(Raider));
+                using var q = Lookup.Of<Raider>(em);
                 using var raiders = q.ToEntityArray(Allocator.Temp);
-                using var tq = em.CreateEntityQuery(typeof(VillagerTask), typeof(Villager));
+                using var tq = Lookup.Of<VillagerTask, Villager>(em);
                 using var tasks = tq.ToComponentDataArray<VillagerTask>(Allocator.Temp);
-                using var pq = em.CreateEntityQuery(ComponentType.ReadOnly<Villager>(), ComponentType.ReadOnly<VillagerBody>());
+                using var pq = Lookup.Of<Villager, VillagerBody>(em);
                 using var people = pq.ToComponentDataArray<VillagerBody>(Allocator.Temp);
                 foreach (Entity r in raiders)
                 {
@@ -1707,7 +1707,7 @@ namespace Hearth.Village
             if (_raid && villager.Profession != Profession.Healer) return false;
             if (!Defense.CanTreat(em, v)) return false; // the healer, or anyone with a bandage in stock
             float3 at = em.GetComponentData<VillagerBody>(v).Position;
-            using var q = em.CreateEntityQuery(typeof(KnockedOut), typeof(VillagerBody));
+            using var q = Lookup.Of<KnockedOut, VillagerBody>(em);
             using var down = q.ToEntityArray(Allocator.Temp);
             Entity best = Entity.Null;
             float bestD = float.MaxValue;
@@ -2023,7 +2023,7 @@ namespace Hearth.Village
         bool TryLeisure(Entity v)
         {
             EntityManager em = EntityManager;
-            using (var bq = em.CreateEntityQuery(typeof(ColonyBanner)))
+            using (var bq = Lookup.Of<ColonyBanner>(em))
             {
                 if (_time.IsNight && !bq.IsEmpty && HomeOf(v) == _colony)
                 {
@@ -2074,7 +2074,7 @@ namespace Hearth.Village
             if (CoolingDown(v, TaskKind.Leisure)) return false;
             EntityManager em = EntityManager;
             _needCooldown[(v, TaskKind.Leisure)] = _now + MusicPause;
-            using (var bq = em.CreateEntityQuery(typeof(ColonyBanner)))
+            using (var bq = Lookup.Of<ColonyBanner>(em))
             {
                 if (!bq.IsEmpty && HomeOf(v) == _colony)
                 {
@@ -2769,7 +2769,7 @@ namespace Hearth.Village
             EntityManager em = EntityManager;
             if (carried.Count > 0 && carried.Item != Item.Relic) return false;
             if (carried.Count == 0 && !Available(v, Item.Relic, 1)) return false;
-            using var q = em.CreateEntityQuery(typeof(MechanicalPart));
+            using var q = Lookup.Of<MechanicalPart>(em);
             using var parts = q.ToEntityArray(Allocator.Temp);
             foreach (Entity e in parts)
             {
@@ -3491,7 +3491,7 @@ namespace Hearth.Village
         bool TryTeach(Entity v)
         {
             EntityManager em = EntityManager;
-            using var q = em.CreateEntityQuery(typeof(EngineCrew), typeof(MechanicalPart));
+            using var q = Lookup.Of<EngineCrew, MechanicalPart>(em);
             using var engines = q.ToEntityArray(Allocator.Temp);
             int id = em.GetComponentData<Villager>(v).Id;
             foreach (Entity engine in engines)
@@ -4839,7 +4839,7 @@ namespace Hearth.Village
                 Quality q = FineStock.TakeBest(FineStock.Of(em), b.Cost1);
                 if (q != Quality.Common) em.AddComponentData(task.Entity, new PartQuality { Quality = q });
             }
-            using (var stateQuery = em.CreateEntityQuery(typeof(MechanicsState)))
+            using (var stateQuery = Lookup.Of<MechanicsState>(em))
             {
                 if (!stateQuery.IsEmpty)
                 {
@@ -5324,7 +5324,7 @@ namespace Hearth.Village
             foreach (var blocksOf in new List<(Entity, Item)>(need.Keys)) need[blocksOf] = BuildCredit.Resources(need[blocksOf]);
             // A confirmed house can commission its furniture while the shell is going up.
             // WindowFittingSystem converts these to ObjectBuild when the house is ready.
-            using (var q = em.CreateEntityQuery(typeof(SiteFixture), typeof(ConstructionSite)))
+            using (var q = Lookup.Of<SiteFixture, ConstructionSite>(em))
             using (var furnished = q.ToEntityArray(Allocator.Temp))
                 foreach (Entity site in furnished)
                 {
@@ -5387,9 +5387,9 @@ namespace Hearth.Village
             int have = _stock.Get(Item.HerbalTea);
             if (have >= IllnessRules.TeaReserve) return;
             bool ill = false;
-            using (var q = em.CreateEntityQuery(typeof(Illness))) ill = !q.IsEmpty;
+            using (var q = Lookup.Of<Illness>(em)) ill = !q.IsEmpty;
             if (!ill)
-                using (var q = em.CreateEntityQuery(typeof(Pen)))
+                using (var q = Lookup.Of<Pen>(em))
                 using (var pens = q.ToComponentDataArray<Pen>(Allocator.Temp))
                     foreach (Pen p in pens) ill |= p.Sick && _places.Of(p.Centre) == _colony;
             if (ill) RequestInput(Item.HerbalTea, IllnessRules.TeaReserve - have);

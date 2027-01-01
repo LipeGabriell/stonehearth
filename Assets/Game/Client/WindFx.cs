@@ -153,7 +153,7 @@ namespace Hearth.Client
             var world = World.DefaultGameObjectInjectionWorld;
             if (world != null)
             {
-                using var q = world.EntityManager.CreateEntityQuery(typeof(VoxelWorldConfig));
+                using var q = Lookup.Of<VoxelWorldConfig>(world.EntityManager);
                 if (!q.IsEmpty)
                 {
                     TerrainContext ctx = VoxelWorldBootstrap.TerrainContextOf(world.EntityManager);
