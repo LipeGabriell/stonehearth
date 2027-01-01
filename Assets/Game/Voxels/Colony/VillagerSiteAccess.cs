@@ -91,6 +91,44 @@ namespace Hearth.Village
             foreach (var key in old) _noAccess.Remove(key);
         }
 
+        /// <summary>
+        /// Há caminho até um destes lugares de trabalho? A mesma memória de <see cref="StartWalk(Entity, List{int3})"/>:
+        /// o que alguém dali acabou de não alcançar não é procurado de novo até o chão mudar. Antes, cada pessoa livre
+        /// procurava outra vez o mesmo bloco, e era isso que mais travava o quadro.
+        /// </summary>
+        bool WayToWork(Entity v, List<int3> spots)
+        {
+            int3 feet = EntityManager.GetComponentData<VillagerBody>(v).Feet;
+            ForgetWaysWhenSomethingIsFinished();
+            if (NavIslands.Ask(EntityManager, feet, spots) == Reach.No) return false;
+            ulong key = GoalsKey(spots, feet);
+            if (_noWay.TryGetValue(key, out NoWay no) && _now < no.Until
+                && (_now < no.Failed + RetryAfterAChange || EditsNear(spots, feet) == no.Edits))
+                return false;
+            if (Nav.FindPath(ref _w, feet, spots, _path)) { _noWay.Remove(key); return true; }
+            RememberNoWay(spots, feet, key, MostNoAccessWait);
+            return false;
+        }
+
+        readonly Dictionary<(Entity Site, int3 Voxel, int3 From), NoWay> _noScaffold = new Dictionary<(Entity, int3, int3), NoWay>();
+
+        /// <summary>Procurar lugar para andaime é caro: o que falhou há pouco, dali, espera o chão mudar.</summary>
+        bool ScaffoldWorthATry(Entity v, Entity site, int3 stuck)
+        {
+            if (_noScaffold.Count == 0) return true;
+            int3 from = EntityManager.GetComponentData<VillagerBody>(v).Feet >> 4;
+            return !_noScaffold.TryGetValue((site, stuck, from), out NoWay no) || _now >= no.Until
+                || (_now >= no.Failed + RetryAfterAChange && EditsAround(stuck) != no.Edits);
+        }
+
+        void RememberNoScaffold(Entity v, Entity site, int3 stuck)
+        {
+            if (!ScaffoldWorthATry(v, site, stuck)) return; // não se procurou agora: vale a falha de antes
+            if (_noScaffold.Count > 512) _noScaffold.Clear();
+            _noScaffold[(site, stuck, EntityManager.GetComponentData<VillagerBody>(v).Feet >> 4)] =
+                new NoWay { Until = _now + UnreachableSeconds, Failed = _now, Edits = EditsAround(stuck) };
+        }
+
         /// <summary>Dá para chegar ao pé de um andaime? Só diz não quando a conta das ilhas tem certeza.</summary>
         bool CanGetTo(Entity v, int3 cell)
         {

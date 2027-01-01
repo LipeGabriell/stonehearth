@@ -776,6 +776,15 @@ namespace Hearth.Village
             return ApplyRoute(v, goals, feet, key, found);
         }
 
+        void ForgetWaysWhenSomethingIsFinished()
+        {
+            if (_finishedSeen == Hearth.Voxels.Construction.ConstructionSystem.Finished) return;
+            _finishedSeen = Hearth.Voxels.Construction.ConstructionSystem.Finished;
+            _noWay.Clear();
+            _noScaffold.Clear();
+            _lookoutBlocked.Clear(); // a ladder up a tower may have just been built
+        }
+
         bool PrepareRoute(Entity v, List<int3> goals, out int3 feet, out ulong key)
         {
             key = 0;
@@ -798,12 +807,7 @@ namespace Hearth.Village
             // Somewhere that could not be reached a moment ago is not searched for again at once:
             // each failure waits twice as long (20 s, 40 s, ... up to MaxWayBack), a success forgets it.
             // Something new got built (a ladder, stairs, a wall gone): every way is worth a new look.
-            if (_finishedSeen != Hearth.Voxels.Construction.ConstructionSystem.Finished)
-            {
-                _finishedSeen = Hearth.Voxels.Construction.ConstructionSystem.Finished;
-                _noWay.Clear();
-                _lookoutBlocked.Clear(); // a ladder up a tower may have just been built
-            }
+            ForgetWaysWhenSomethingIsFinished();
             // Somewhere that could not be reached a moment ago is not searched for again until the
             // ground around it has changed (a scaffold, a ladder, a wall taken down: after a short
             // pause) or, if nothing changes there, until its wait runs out.
@@ -818,20 +822,25 @@ namespace Hearth.Village
             return true;
         }
 
+        void RememberNoWay(List<int3> goals, int3 feet, ulong key, double longest)
+        {
+            int strikes = _noWay.TryGetValue(key, out NoWay no) && _now - no.Until < MaxWayBack ? no.Strikes + 1 : 1;
+            _noWay[key] = new NoWay
+            {
+                Until = _now + math.min(UnreachableSeconds * (1 << math.min(strikes - 1, 5)), longest),
+                Failed = _now,
+                Strikes = strikes,
+                Edits = EditsNear(goals, feet),
+            };
+            if (_noWay.Count > 4096) ForgetOldNoWays();
+        }
+
         bool ApplyRoute(Entity v, List<int3> goals, int3 feet, ulong key, bool found)
         {
             EntityManager em = EntityManager;
             if (!found)
             {
-                int strikes = _noWay.TryGetValue(key, out NoWay no) && _now - no.Until < MaxWayBack ? no.Strikes + 1 : 1;
-                _noWay[key] = new NoWay
-                {
-                    Until = _now + math.min(UnreachableSeconds * (1 << math.min(strikes - 1, 5)), MaxWayBack),
-                    Failed = _now,
-                    Strikes = strikes,
-                    Edits = EditsNear(goals, feet),
-                };
-                if (_noWay.Count > 4096) ForgetOldNoWays();
+                RememberNoWay(goals, feet, key, MaxWayBack);
                 return false;
             }
             _noWay.Remove(key);

@@ -3712,7 +3712,7 @@ namespace Hearth.Village
                         continue;
                     }
                     if (tried++ >= 3) break;
-                    if (!Nav.FindPath(ref _w, em.GetComponentData<VillagerBody>(v).Feet, spots, _path))
+                    if (!WayToWork(v, spots))
                     {
                         if (!anyStuck) { anyStuck = true; firstStuck = t.Voxel; }
                         continue;
@@ -3733,12 +3733,13 @@ namespace Hearth.Village
                 }
 
                 ConstructionSystem.SiteWork scaffold = default;
-                bool canScaffold = anyStuck && PlanReachableScaffold(v, site, firstStuck, out scaffold);
+                bool canScaffold = anyStuck && ScaffoldWorthATry(v, site, firstStuck) && PlanReachableScaffold(v, site, firstStuck, out scaffold);
                 if (canScaffold)
                 {
                     if (BeginScaffold(v, site, scaffold, firstStuck)) return true;
                     continue;
                 }
+                if (anyStuck) RememberNoScaffold(v, site, firstStuck);
                 if (noMaterial) _construction.ReportBlocked(site, BlockReason.NoMaterial, tasks[_candidates[0].Index].Voxel);
                 else if (anyStuck)
                 {
