@@ -188,7 +188,7 @@ namespace Hearth.Voxels.Tests
                 string name = ProfilerRecorderHandle.GetDescription(h).Name;
                 if (name.Contains("Hearth.")
                     || Engine.Contains(name) || name is "PresentationSystemGroup" or "SimulationSystemGroup" || name.EndsWith(".LateUpdate()") || name.EndsWith(".Update()") && !name.Contains("UnityEngine"))
-                    systems.Add((name, new ProfilerRecorder(h, 1, ProfilerRecorderOptions.StartImmediately | ProfilerRecorderOptions.SumAllSamplesInFrame)));
+                    systems.Add((name, new ProfilerRecorder(h, 1, ProfilerRecorderOptions.StartImmediately | ProfilerRecorderOptions.SumAllSamplesInFrame | ProfilerRecorderOptions.WrapAroundWhenCapacityReached)));
             }
             using var garbage = ProfilerRecorder.StartNew(ProfilerCategory.Memory, "GC Allocated In Frame", 1);
             using var calls = ProfilerRecorder.StartNew(ProfilerCategory.Render, "Draw Calls Count", 1);
