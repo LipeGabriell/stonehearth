@@ -125,6 +125,8 @@ namespace Hearth.Client
 
         static readonly string[] HairNames = { "short", "long", "bun", "ponytail", "cropped" };
 
+        static readonly string[] Hairs = System.Array.ConvertAll(HairNames, n => "villager/hair_" + n), HairsUnderHat = System.Array.ConvertAll(HairNames, n => "villager/hair_" + n + "_hat");
+
         public static string HairName(int style) => HairNames[Mathf.Clamp(style, 0, HairNames.Length - 1)];
         public static string OutfitName(Profession p, bool trader) => Outfit(p, trader);
         public static string HatName(Profession p, bool trader) => HatOf(p, trader);
@@ -154,7 +156,7 @@ namespace Hearth.Client
         /// do ofício.</summary>
         public static string TorsoPath(Profession p, bool trader, uint look, bool seated = false, bool door = false)
         {
-            if (!Robed(p, trader)) return "villager/torso_" + Outfit(p, trader);
+            if (!Robed(p, trader)) return PlainTorso(p, trader);
             int style = HairStyleOf(look, p, trader);
             return "villager/torso_" + (p == Profession.Druid ? "druid" : "firemage")
                 + (VillagerLooks.Beard(look) ? "_beard" : "") + (style == 3 ? "_tail" : "") + (seated ? "_seat" : door ? "_door" : "");
@@ -167,6 +169,18 @@ namespace Hearth.Client
             int style = VillagerLooks.HairStyle(look);
             return Robed(p, trader) && style == 1 ? 3 : style;
         }
+
+        static string PlainTorso(Profession p, bool trader) => Outfit(p, trader) switch
+        {
+            "trader" => "villager/torso_trader", "farmer" => "villager/torso_farmer", "carpenter" => "villager/torso_carpenter", "cook" => "villager/torso_cook",
+            _ => "villager/torso_worker",
+        };
+
+        static string HatPath(string hat) => hat switch
+        {
+            "trader" => "villager/hat_trader", "farmer" => "villager/hat_farmer", "carpenter" => "villager/hat_carpenter", "cook" => "villager/hat_cook",
+            _ => "villager/hat_mayor",
+        };
 
         static string HatOf(Profession p, bool trader) => trader ? "trader" : p switch
         {
@@ -219,7 +233,7 @@ namespace Hearth.Client
 
         public static Gear GearOf(EntityManager em, Entity v, Profession job, bool trader)
         {
-            var gear = new Gear { MainHand = trader ? null : "villager/tool_" + ToolOf(job) };
+            var gear = new Gear { MainHand = trader ? null : ToolOf(job) };
             if (!trader && (job == Profession.Guard || job == Profession.Knight))
                 gear.OffHand = "villager/tool_shield";
             if (!trader && job == Profession.Archer)
@@ -247,20 +261,20 @@ namespace Hearth.Client
 
         static string ToolOf(Profession p) => p switch
         {
-            Profession.Farmer => "hoe",
-            Profession.Carpenter => "saw",
-            Profession.Cook => "ladle",
-            Profession.Fisher => "rod",
-            Profession.Shepherd => "crook",
-            Profession.Trapper => "snare",
-            Profession.Guard or Profession.Knight => "sword",
-            Profession.Archer => "bow",
-            Profession.Healer => "ladle",
-            Profession.Weaver => "spindle",
-            Profession.Bard => "lute",
-            Profession.Druid => "druidstaff",
-            Profession.FireMage => "firestaff",
-            _ => "mallet",
+            Profession.Farmer => "villager/tool_hoe",
+            Profession.Carpenter => "villager/tool_saw",
+            Profession.Cook => "villager/tool_ladle",
+            Profession.Fisher => "villager/tool_rod",
+            Profession.Shepherd => "villager/tool_crook",
+            Profession.Trapper => "villager/tool_snare",
+            Profession.Guard or Profession.Knight => "villager/tool_sword",
+            Profession.Archer => "villager/tool_bow",
+            Profession.Healer => "villager/tool_ladle",
+            Profession.Weaver => "villager/tool_spindle",
+            Profession.Bard => "villager/tool_lute",
+            Profession.Druid => "villager/tool_druidstaff",
+            Profession.FireMage => "villager/tool_firestaff",
+            _ => "villager/tool_mallet",
         };
 
         static readonly Color[] Accents = { Cozy.Terracotta, Cozy.Honey, Cozy.Sky, Cozy.Berry, Cozy.Sage };
@@ -279,7 +293,16 @@ namespace Hearth.Client
             _ => VillagerLooks.Trousers,
         };
 
+        static readonly Dictionary<(uint, Profession, bool, ColonySetup.Origin), Texture2D> s_palettes = new Dictionary<(uint, Profession, bool, ColonySetup.Origin), Texture2D>();
+
         public static Texture2D PaletteOf(uint look, Profession job, bool trader)
+        {
+            if (!s_palettes.TryGetValue((look, job, trader, Origin), out Texture2D palette) || palette == null)
+                s_palettes[(look, job, trader, Origin)] = palette = MakePalette(look, job, trader);
+            return palette;
+        }
+
+        static Texture2D MakePalette(uint look, Profession job, bool trader)
         {
             string key = $"{look}:{(int)job}:{trader}:{(int)Origin}";
             Color skin = VillagerLooks.Skin(look);
@@ -307,7 +330,7 @@ namespace Hearth.Client
 
         internal static void Draw(EntityManager em, Entity v, float time, bool selected, FoundationArrival.Pose? entrance)
         {
-            ClipProbe.Owner = $"villager#{v.Index}";
+            if (ClipProbe.Recording) ClipProbe.Owner = $"villager#{v.Index}";
             Hearth.Village.Villager villager = em.GetComponentData<Hearth.Village.Villager>(v);
             VillagerBody body = em.GetComponentData<VillagerBody>(v);
             bool pulling = !entrance.HasValue && OutpostRenderSystem.PlaceTraveller(em, v, ref body);
@@ -524,7 +547,7 @@ namespace Hearth.Client
             // Na porta o manto se recolhe (só a largura do torso de sempre) e as mãos vêm para junto do
             // corpo como as de todo aldeão: ninguém de manto atravessa os batentes mais que os outros.
             bool atDoor = !casting && ByADoor(em, body.Feet);
-            string torsoPath = gear.Body ?? (robe ? TorsoPath(job, trader, look, use == Use.Sit, atDoor) : "villager/torso_" + Outfit(job, trader));
+            string torsoPath = gear.Body ?? (robe ? TorsoPath(job, trader, look, use == Use.Sit, atDoor) : PlainTorso(job, trader));
             DrawPart(torsoPath, torso * Matrix4x4.Scale(new Vector3(slim, 1f + breathe, 1f)), palette);
             float wide = robe && !atDoor ? RobeHands : 0f;
 
@@ -736,10 +759,10 @@ namespace Hearth.Client
             string helmet = use == Use.Lie ? null : gear.Head; // a helmet hides the hair (off in bed)
             int style = robe ? HairStyleOf(look, job, trader) : VillagerLooks.HairStyle(look);
             if (helmet == null)
-                DrawPart("villager/hair_" + HairNames[style] + (hat != null ? "_hat" : ""), head, palette);
+                DrawPart((hat != null ? HairsUnderHat : Hairs)[style], head, palette);
             if (VillagerLooks.Beard(look)) DrawPart(style == 1 ? "villager/beard_long" : "villager/beard", head, palette); // long locks cover the sideburns
             if (helmet != null) DrawPart(helmet, head, palette);
-            else if (hat != null) DrawPart("villager/hat_" + hat, head, palette);
+            else if (hat != null) DrawPart(HatPath(hat), head, palette);
             else if (robe && job == Profession.Druid) DrawPart(atDoor ? "villager/crown_druid_door" : "villager/crown_druid", head, palette);
 
             if (body.Sleeping && GameSettings.Particles > 0)

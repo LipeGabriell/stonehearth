@@ -144,6 +144,39 @@ namespace Hearth.Voxels.Tests
             Time.captureDeltaTime = 0f;
             for (int i = 0; i < 10; i++) yield return null;
 
+            _report.Clear();
+            _report.AppendLine($"[Desenho] {fences} cercas, {pieces} peças, {crops} pés de lavoura, {goods} montes no chão");
+            yield return Measure("parada, sem gente");
+            // A mesma vila com sessenta pessoas em pé, e depois a vida correndo.
+            var reader = VoxelReader.Create(em);
+            int people = 0;
+            for (int i = 0; people < 60 && i < 400; i++)
+            {
+                int2 spot = banner.xz + new int2(i % 20 * 3 - 29, i / 20 * 3 - 27);
+                if (!Nav.TryStandNear(ref reader, spot, banner.y, 2, out int3 at)) continue;
+                ColonySetup.SpawnVillager(em, "Gente " + people, at, Trades[people % Trades.Length], (uint)(30 + people));
+                reader = VoxelReader.Create(em);
+                people++;
+            }
+            for (int i = 0; i < 60; i++) yield return null;
+            Save("desenho-gente.png");
+            yield return Measure($"parada, com mais {people} pessoas");
+            Colony.SetClock(em, new ColonyClock { TimeScale = 1f });
+            for (int i = 0; i < 300; i++) yield return null;
+            yield return Measure("a vida correndo");
+            File.WriteAllText(Path.Combine(CaptureDir(), "desenho.txt"), _report.ToString());
+            Assert.Greater(fences, 200);
+            Assert.Greater(pieces, 100);
+            Assert.Greater(crops, 500);
+        }
+
+        readonly StringBuilder _report = new StringBuilder();
+
+        static readonly Profession[] Trades = { Profession.Worker, Profession.Farmer, Profession.Carpenter, Profession.Cook, Profession.Guard, Profession.Archer, Profession.Druid, Profession.FireMage, Profession.Weaver, Profession.Smith };
+
+        /// <summary>300 quadros: a mediana, o lixo, as chamadas e quanto cada sistema leva.</summary>
+        IEnumerator Measure(string title)
+        {
             var handles = new List<ProfilerRecorderHandle>();
             ProfilerRecorderHandle.GetAvailable(handles);
             var systems = new List<(string Name, ProfilerRecorder Recorder)>();
@@ -160,7 +193,7 @@ namespace Hearth.Voxels.Tests
             var frames = new List<double>();
             double junk = 0, draws = 0;
             DrawCounts.Clear();
-            for (int i = 0; i < 400; i++)
+            for (int i = 0; i < 300; i++)
             {
                 yield return null;
                 frames.Add(Time.unscaledDeltaTime * 1000.0);
@@ -174,16 +207,13 @@ namespace Hearth.Voxels.Tests
             order.Sort((a, b) => sums[b].CompareTo(sums[a]));
             frames.Sort();
             var text = new StringBuilder();
-            text.AppendLine($"[Desenho] {fences} cercas, {pieces} peças, {crops} pés de lavoura, {goods} montes no chão");
+            text.AppendLine($"[Desenho] ---- {title}");
             text.AppendLine($"[Desenho] quadro: mediana {frames[n / 2]:0.00} ms, 95% {frames[n * 95 / 100]:0.00} ms; lixo {junk / n:0.0} KB por quadro; {draws / n:0} chamadas; "
                             + $"peças pedidas {DrawCounts.Parts / n}, lotes {DrawCounts.Batches / n}, cubos {DrawCounts.Cubes / n}, terreno {DrawCounts.Terrain / n}");
             foreach (int s in order) text.AppendLine($"[Desenho] {systems[s].Name}: {sums[s] / n:0.000} ms");
             foreach ((string _, ProfilerRecorder recorder) in systems) recorder.Dispose();
             foreach (string line in text.ToString().Split('\n')) if (line.Trim().Length > 0) Debug.Log(line.Trim());
-            File.WriteAllText(Path.Combine(CaptureDir(), "desenho.txt"), text.ToString());
-            Assert.Greater(fences, 200);
-            Assert.Greater(pieces, 100);
-            Assert.Greater(crops, 500);
+            _report.Append(text);
         }
 
         static string CaptureDir()
