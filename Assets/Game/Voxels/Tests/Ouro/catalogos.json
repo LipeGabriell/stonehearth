@@ -139,6 +139,16 @@
     "Amiga": "Friendly",
     "Guardiã": "Guardian"
   },
+  "AnimalSheets.Of": {
+    "(Kind Hen, On sim, Noun (Name Galinha, A uma galinha, One galinha, Many galinhas), Female (Name Galinha, A uma galinha, One galinha, Many galinhas), Male (Name Galo, A um galo, One galo, Many galos), Young (Name Pinto, A um pinto, One pinto, Many pintos), Title Galinheiro, Group Galinhas, Gives Ovos, Zone Coop, PenName Galinheiro, PenChoice Galinheiro, CellsPerHead 4, SmallestSide 2, Keeper Farmer, DaysPerYoung 4, DaysToGrow 3, NeedsBrood sim, GrazeCells 0, Grain 1, ColdGrass nao, Yield Lays, Product Egg, MaleWorks nao, Health 0, Coats 0, BuyPrice 15, SellPrice 6, Meat 1, Hides 0, Seller Farmers, TownStock 6, RoadRoom 0, PerCage 4, LedPace 1, StolenSupply 5, Model animals/chicken, Portrait chicken, Icon icons/galinha, Drawing galinheiro, Scale 0.5, BorrowedModel nao)": "Hen",
+    "(Kind Sheep, On sim, Noun (Name Ovelha, A uma ovelha, One ovelha, Many ovelhas), Female (Name Ovelha, A uma ovelha, One fêmea, Many fêmeas), Male (Name Carneiro, A um carneiro, One macho, Many machos), Young (Name Cordeiro, A um cordeiro, One cordeiro, Many cordeiros), Title Ovelhas, Group Ovelhas, Gives Lã, Zone Pasture, PenName Pasto, PenChoice Pasto de ovelhas, CellsPerHead 8, SmallestSide 2, Keeper Shepherd, DaysPerYoung 6, DaysToGrow 5, NeedsBrood nao, GrazeCells 1, Grain 1, ColdGrass nao, Yield Fleece, Product Wool, MaleWorks nao, Health 0, Coats 0, BuyPrice 40, SellPrice 18, Meat 3, Hides 0, Seller Herders, TownStock 4, RoadRoom 1, PerCage 0, LedPace 1, StolenSupply 10, Model animals/sheep, Portrait sheep, Icon icons/ovelha, Drawing pasto, Scale 1, BorrowedModel nao)": "Sheep",
+    "(Kind Cattle, On sim, Noun (Name Gado, A uma cabeça de gado, One bovino, Many bovinos), Female (Name Vaca, A uma vaca, One vaca, Many vacas), Male (Name Boi, A um boi, One boi, Many bois), Young (Name Bezerro, A um bezerro, One bezerro, Many bezerros), Title Vacas, bois e bezerros, Group Gado, Gives Leite, e o boi puxa o arado e a carroça, Zone Pasture, PenName Pasto de gado, PenChoice Pasto de gado, CellsPerHead 12, SmallestSide 4, Keeper Shepherd, DaysPerYoung 10, DaysToGrow 8, NeedsBrood nao, GrazeCells 2, Grain 2, ColdGrass nao, Yield Milk, Product Milk, MaleWorks sim, Health 40, Coats 3, BuyPrice 120, SellPrice 54, Meat 4, Hides 2, Seller Herders, TownStock 2, RoadRoom 2, PerCage 0, LedPace 0.9, StolenSupply 30, Model animals/sheep, Portrait sheep, Icon icons/ovelha, Drawing gado, Scale 1.6, BorrowedModel sim)": "Cattle",
+    "(Kind Goat, On nao, Noun (Name Cabra, A uma cabra, One cabra, Many cabras), Female (Name Cabra, A uma cabra, One fêmea, Many fêmeas), Male (Name Bode, A um bode, One macho, Many machos), Young (Name Cabrito, A um cabrito, One cabrito, Many cabritos), Title Cabras, Group Cabras, Gives Nada ainda, Zone Pasture, PenName Pasto de cabras, PenChoice Pasto de cabras, CellsPerHead 8, SmallestSide 2, Keeper Shepherd, DaysPerYoung 6, DaysToGrow 5, NeedsBrood nao, GrazeCells 1, Grain 1, ColdGrass sim, Yield None, Product Meat, MaleWorks nao, Health 0, Coats 0, BuyPrice 40, SellPrice 18, Meat 3, Hides 0, Seller Herders, TownStock 4, RoadRoom 1, PerCage 0, LedPace 1, StolenSupply 10, Model animals/sheep, Portrait sheep, Icon icons/ovelha, Drawing pasto, Scale 1, BorrowedModel sim)": "Goat"
+  },
+  "AnimalSheets.OfZone": {
+    "[(Kind Sheep, On sim, Noun (Name Ovelha, A uma ovelha, One ovelha, Many ovelhas), Female (Name Ovelha, A uma ovelha, One fêmea, Many fêmeas), Male (Name Carneiro, A um carneiro, One macho, Many machos), Young (Name Cordeiro, A um cordeiro, One cordeiro, Many cordeiros), Title Ovelhas, Group Ovelhas, Gives Lã, Zone Pasture, PenName Pasto, PenChoice Pasto de ovelhas, CellsPerHead 8, SmallestSide 2, Keeper Shepherd, DaysPerYoung 6, DaysToGrow 5, NeedsBrood nao, GrazeCells 1, Grain 1, ColdGrass nao, Yield Fleece, Product Wool, MaleWorks nao, Health 0, Coats 0, BuyPrice 40, SellPrice 18, Meat 3, Hides 0, Seller Herders, TownStock 4, RoadRoom 1, PerCage 0, LedPace 1, StolenSupply 10, Model animals/sheep, Portrait sheep, Icon icons/ovelha, Drawing pasto, Scale 1, BorrowedModel nao), (Kind Cattle, On sim, Noun (Name Gado, A uma cabeça de gado, One bovino, Many bovinos), Female (Name Vaca, A uma vaca, One vaca, Many vacas), Male (Name Boi, A um boi, One boi, Many bois), Young (Name Bezerro, A um bezerro, One bezerro, Many bezerros), Title Vacas, bois e bezerros, Group Gado, Gives Leite, e o boi puxa o arado e a carroça, Zone Pasture, PenName Pasto de gado, PenChoice Pasto de gado, CellsPerHead 12, SmallestSide 4, Keeper Shepherd, DaysPerYoung 10, DaysToGrow 8, NeedsBrood nao, GrazeCells 2, Grain 2, ColdGrass nao, Yield Milk, Product Milk, MaleWorks sim, Health 40, Coats 3, BuyPrice 120, SellPrice 54, Meat 4, Hides 2, Seller Herders, TownStock 2, RoadRoom 2, PerCage 0, LedPace 0.9, StolenSupply 30, Model animals/sheep, Portrait sheep, Icon icons/ovelha, Drawing gado, Scale 1.6, BorrowedModel sim)]": "Pasture",
+    "[(Kind Hen, On sim, Noun (Name Galinha, A uma galinha, One galinha, Many galinhas), Female (Name Galinha, A uma galinha, One galinha, Many galinhas), Male (Name Galo, A um galo, One galo, Many galos), Young (Name Pinto, A um pinto, One pinto, Many pintos), Title Galinheiro, Group Galinhas, Gives Ovos, Zone Coop, PenName Galinheiro, PenChoice Galinheiro, CellsPerHead 4, SmallestSide 2, Keeper Farmer, DaysPerYoung 4, DaysToGrow 3, NeedsBrood sim, GrazeCells 0, Grain 1, ColdGrass nao, Yield Lays, Product Egg, MaleWorks nao, Health 0, Coats 0, BuyPrice 15, SellPrice 6, Meat 1, Hides 0, Seller Farmers, TownStock 6, RoadRoom 0, PerCage 4, LedPace 1, StolenSupply 5, Model animals/chicken, Portrait chicken, Icon icons/galinha, Drawing galinheiro, Scale 0.5, BorrowedModel nao)]": "Coop"
+  },
   "BlockCatalog.UnknownIndex": {
     "508": "Top",
     "509": "Side",
@@ -191,10 +201,99 @@
     "retomar o estandarte": "Banner"
   },
   "CampAssaults.Seconds": {
-    "5": "FreeCaptives Banner",
-    "0": "Loot",
-    "10": "BurnDepot",
-    "30": "Totem"
+    "5": "FreeCaptives+* Banner+*",
+    "0": "Loot+*",
+    "10": "BurnDepot+*",
+    "30": "Totem+Small",
+    "45": "Totem+Settled",
+    "60": "Totem+Fortress",
+    "90": "Totem+Citadel"
+  },
+  "CampTiers.AnchorRadius": {
+    "2": "Small Settled",
+    "3": "Fortress Citadel"
+  },
+  "CampTiers.BuildDays": {
+    "2": "Small",
+    "3": "Settled",
+    "4": "Fortress",
+    "0": "Citadel"
+  },
+  "CampTiers.CageHolds": {
+    "2": "Small",
+    "4": "Settled",
+    "6": "Fortress",
+    "8": "Citadel"
+  },
+  "CampTiers.GrowEvery": {
+    "2": "Small",
+    "1.5": "Settled",
+    "1.25": "Fortress",
+    "1": "Citadel"
+  },
+  "CampTiers.GrowSupply": {
+    "50": "Small",
+    "60": "Settled",
+    "88": "Fortress",
+    "120": "Citadel"
+  },
+  "CampTiers.HuntPerDay": {
+    "6": "Small",
+    "7": "Settled",
+    "9": "Fortress",
+    "11": "Citadel"
+  },
+  "CampTiers.MostSupply": {
+    "100": "Small",
+    "150": "Settled",
+    "220": "Fortress",
+    "300": "Citadel"
+  },
+  "CampTiers.MostTents": {
+    "4": "Small",
+    "7": "Settled",
+    "9": "Fortress",
+    "12": "Citadel"
+  },
+  "CampTiers.MostWarriors": {
+    "8": "Small",
+    "14": "Settled",
+    "22": "Fortress",
+    "30": "Citadel"
+  },
+  "CampTiers.Name": {
+    "Pequeno": "Small",
+    "Estabelecido": "Settled",
+    "Fortaleza": "Fortress",
+    "Cidadela": "Citadel"
+  },
+  "CampTiers.Radius": {
+    "8": "Small",
+    "12": "Settled",
+    "18": "Fortress",
+    "24": "Citadel"
+  },
+  "CampTiers.RansomCoins": {
+    "90": "Small",
+    "110": "Settled",
+    "140": "Fortress",
+    "180": "Citadel"
+  },
+  "CampTiers.TotemSeconds": {
+    "30": "Small",
+    "45": "Settled",
+    "60": "Fortress",
+    "90": "Citadel"
+  },
+  "CartCare.BlockText": {
+    "nada": "None",
+    "ela não está quebrada": "NotBroken",
+    "já tem gente a caminho": "OnTheWay",
+    "sem Engenheiro livre": "NoEngineer",
+    "falta tora ou barra de ferro": "NoMaterial",
+    "sem outra carroça livre": "NoCart",
+    "não ficou carga nela": "NoLoad",
+    "ninguém está com ela": "NobodyThere"
   },
   "Chains.Describe": {
     "": "None",
@@ -362,7 +461,7 @@
     "1.5": "Legendary"
   },
   "CraftQualities.ToolFor": {
-    "nao": "Log+* Stone+* Grain+* Flour+* Bread+* Berries+* Axe+None Axe+Wander Axe+Eat Axe+Sleep Axe+Haul Axe+Build Axe+Scaffold Axe+TakeDown Axe+Mine Axe+Forage Axe+Till Axe+Plant Axe+Harvest Axe+Craft Axe+BuildObject Axe+TakeProfession Axe+Visit Axe+Shutter Axe+Restock Axe+TakeCart Axe+TakeLunch Axe+Leisure Axe+Train Axe+Shelter Axe+PlantTree Axe+Fish Axe+GatherHoney Axe+DrinkTea Axe+FeedAnimals Axe+Shear Axe+CheckSnares Axe+Defend Axe+HelpUp Axe+Equip Axe+TendStall Axe+Lookout Axe+Hunt Axe+MoveOrder Axe+Patrol Axe+Tame Axe+WaterField Axe+Operate Axe+TreatPatient Axe+TreatPen Axe+BringFood Axe+Milk Axe+MoveHerd Axe+TendWolf Axe+Yoke Axe+LoadCart Axe+UnloadCart Axe+RaiseMarker Axe+FetchBanner Axe+RaiseBanner Axe+DrinkPotion Axe+GivePotion Axe+Fertilize Axe+Militia Axe+Dispatch Axe+WarmUp Axe+FillIceBox Axe+Offering Axe+StealTreasure Axe+TieOffering Axe+Rite Axe+MagePower Axe+TalkToSpirit Axe+TapSap Axe+PickMoonflower Axe+DruidPower Axe+PlantAncient Axe+LeaveForest Axe+Govern Axe+VisitWitch Axe+CutCorruption Axe+TapWillow Axe+PickSwamp Axe+BurnIncense Axe+PackForJourney Axe+HarnessCart Axe+BuildFire Axe+GiveRing Pickaxe+None Pickaxe+Wander Pickaxe+Eat Pickaxe+Sleep Pickaxe+Haul Pickaxe+Build Pickaxe+Scaffold Pickaxe+TakeDown Pickaxe+Chop Pickaxe+Forage Pickaxe+Till Pickaxe+Plant Pickaxe+Harvest Pickaxe+Craft Pickaxe+BuildObject Pickaxe+TakeProfession Pickaxe+Visit Pickaxe+Shutter Pickaxe+Restock Pickaxe+TakeCart Pickaxe+TakeLunch Pickaxe+Leisure Pickaxe+Train Pickaxe+Shelter Pickaxe+PlantTree Pickaxe+Fish Pickaxe+GatherHoney Pickaxe+DrinkTea Pickaxe+FeedAnimals Pickaxe+Shear Pickaxe+CheckSnares Pickaxe+Defend Pickaxe+HelpUp Pickaxe+Equip Pickaxe+TendStall Pickaxe+Lookout Pickaxe+Hunt Pickaxe+MoveOrder Pickaxe+Patrol Pickaxe+Tame Pickaxe+WaterField Pickaxe+Operate Pickaxe+TreatPatient Pickaxe+TreatPen Pickaxe+BringFood Pickaxe+Milk Pickaxe+MoveHerd Pickaxe+TendWolf Pickaxe+Yoke Pickaxe+LoadCart Pickaxe+UnloadCart Pickaxe+RaiseMarker Pickaxe+FetchBanner Pickaxe+RaiseBanner Pickaxe+DrinkPotion Pickaxe+GivePotion Pickaxe+Fertilize Pickaxe+Militia Pickaxe+Dispatch Pickaxe+WarmUp Pickaxe+FillIceBox Pickaxe+Offering Pickaxe+StealTreasure Pickaxe+TieOffering Pickaxe+Rite Pickaxe+MagePower Pickaxe+TalkToSpirit Pickaxe+TapSap Pickaxe+PickMoonflower Pickaxe+DruidPower Pickaxe+PlantAncient Pickaxe+LeaveForest Pickaxe+Govern Pickaxe+VisitWitch Pickaxe+CutCorruption Pickaxe+TapWillow Pickaxe+PickSwamp Pickaxe+BurnIncense Pickaxe+PackForJourney Pickaxe+HarnessCart Pickaxe+BuildFire Pickaxe+GiveRing Hoe+None Hoe+Wander Hoe+Eat Hoe+Sleep Hoe+Haul Hoe+Build Hoe+Scaffold Hoe+TakeDown Hoe+Mine Hoe+Chop Hoe+Forage Hoe+Craft Hoe+BuildObject Hoe+TakeProfession Hoe+Visit Hoe+Shutter Hoe+Restock Hoe+TakeCart Hoe+TakeLunch Hoe+Leisure Hoe+Train Hoe+Shelter Hoe+PlantTree Hoe+Fish Hoe+GatherHoney Hoe+DrinkTea Hoe+FeedAnimals Hoe+Shear Hoe+CheckSnares Hoe+Defend Hoe+HelpUp Hoe+Equip Hoe+TendStall Hoe+Lookout Hoe+Hunt Hoe+MoveOrder Hoe+Patrol Hoe+Tame Hoe+WaterField Hoe+Operate Hoe+TreatPatient Hoe+TreatPen Hoe+BringFood Hoe+Milk Hoe+MoveHerd Hoe+TendWolf Hoe+Yoke Hoe+LoadCart Hoe+UnloadCart Hoe+RaiseMarker Hoe+FetchBanner Hoe+RaiseBanner Hoe+DrinkPotion Hoe+GivePotion Hoe+Fertilize Hoe+Militia Hoe+Dispatch Hoe+WarmUp Hoe+FillIceBox Hoe+Offering Hoe+StealTreasure Hoe+TieOffering Hoe+Rite Hoe+MagePower Hoe+TalkToSpirit Hoe+TapSap Hoe+PickMoonflower Hoe+DruidPower Hoe+PlantAncient Hoe+LeaveForest Hoe+Govern Hoe+VisitWitch Hoe+CutCorruption Hoe+TapWillow Hoe+PickSwamp Hoe+BurnIncense Hoe+PackForJourney Hoe+HarnessCart Hoe+BuildFire Hoe+GiveRing Saw+None Saw+Wander Saw+Eat Saw+Sleep Saw+Haul Saw+Build Saw+Scaffold Saw+TakeDown Saw+Mine Saw+Chop Saw+Forage Saw+Till Saw+Plant Saw+Harvest Saw+BuildObject Saw+TakeProfession Saw+Visit Saw+Shutter Saw+Restock Saw+TakeCart Saw+TakeLunch Saw+Leisure Saw+Train Saw+Shelter Saw+PlantTree Saw+Fish Saw+GatherHoney Saw+DrinkTea Saw+FeedAnimals Saw+Shear Saw+CheckSnares Saw+Defend Saw+HelpUp Saw+Equip Saw+TendStall Saw+Lookout Saw+Hunt Saw+MoveOrder Saw+Patrol Saw+Tame Saw+WaterField Saw+Operate Saw+TreatPatient Saw+TreatPen Saw+BringFood Saw+Milk Saw+MoveHerd Saw+TendWolf Saw+Yoke Saw+LoadCart Saw+UnloadCart Saw+RaiseMarker Saw+FetchBanner Saw+RaiseBanner Saw+DrinkPotion Saw+GivePotion Saw+Fertilize Saw+Militia Saw+Dispatch Saw+WarmUp Saw+FillIceBox Saw+Offering Saw+StealTreasure Saw+TieOffering Saw+Rite Saw+MagePower Saw+TalkToSpirit Saw+TapSap Saw+PickMoonflower Saw+DruidPower Saw+PlantAncient Saw+LeaveForest Saw+Govern Saw+VisitWitch Saw+CutCorruption Saw+TapWillow Saw+PickSwamp Saw+BurnIncense Saw+PackForJourney Saw+HarnessCart Saw+BuildFire Saw+GiveRing Ladle+* Bed+* Table+* Chair+* Apple+* Orange+* Coal+* CopperOre+* IronOre+* GoldOre+* Chest+* Crate+* Wheelbarrow+* Stew+* ApplePie+* IronBar+* CopperBar+* IronPickaxe+None IronPickaxe+Wander IronPickaxe+Eat IronPickaxe+Sleep IronPickaxe+Haul IronPickaxe+Build IronPickaxe+Scaffold IronPickaxe+TakeDown IronPickaxe+Chop IronPickaxe+Forage IronPickaxe+Till IronPickaxe+Plant IronPickaxe+Harvest IronPickaxe+Craft IronPickaxe+BuildObject IronPickaxe+TakeProfession IronPickaxe+Visit IronPickaxe+Shutter IronPickaxe+Restock IronPickaxe+TakeCart IronPickaxe+TakeLunch IronPickaxe+Leisure IronPickaxe+Train IronPickaxe+Shelter IronPickaxe+PlantTree IronPickaxe+Fish IronPickaxe+GatherHoney IronPickaxe+DrinkTea IronPickaxe+FeedAnimals IronPickaxe+Shear IronPickaxe+CheckSnares IronPickaxe+Defend IronPickaxe+HelpUp IronPickaxe+Equip IronPickaxe+TendStall IronPickaxe+Lookout IronPickaxe+Hunt IronPickaxe+MoveOrder IronPickaxe+Patrol IronPickaxe+Tame IronPickaxe+WaterField IronPickaxe+Operate IronPickaxe+TreatPatient IronPickaxe+TreatPen IronPickaxe+BringFood IronPickaxe+Milk IronPickaxe+MoveHerd IronPickaxe+TendWolf IronPickaxe+Yoke IronPickaxe+LoadCart IronPickaxe+UnloadCart IronPickaxe+RaiseMarker IronPickaxe+FetchBanner IronPickaxe+RaiseBanner IronPickaxe+DrinkPotion IronPickaxe+GivePotion IronPickaxe+Fertilize IronPickaxe+Militia IronPickaxe+Dispatch IronPickaxe+WarmUp IronPickaxe+FillIceBox IronPickaxe+Offering IronPickaxe+StealTreasure IronPickaxe+TieOffering IronPickaxe+Rite IronPickaxe+MagePower IronPickaxe+TalkToSpirit IronPickaxe+TapSap IronPickaxe+PickMoonflower IronPickaxe+DruidPower IronPickaxe+PlantAncient IronPickaxe+LeaveForest IronPickaxe+Govern IronPickaxe+VisitWitch IronPickaxe+CutCorruption IronPickaxe+TapWillow IronPickaxe+PickSwamp IronPickaxe+BurnIncense IronPickaxe+PackForJourney IronPickaxe+HarnessCart IronPickaxe+BuildFire IronPickaxe+GiveRing IronAxe+None IronAxe+Wander IronAxe+Eat IronAxe+Sleep IronAxe+Haul IronAxe+Build IronAxe+Scaffold IronAxe+TakeDown IronAxe+Mine IronAxe+Forage IronAxe+Till IronAxe+Plant IronAxe+Harvest IronAxe+Craft IronAxe+BuildObject IronAxe+TakeProfession IronAxe+Visit IronAxe+Shutter IronAxe+Restock IronAxe+TakeCart IronAxe+TakeLunch IronAxe+Leisure IronAxe+Train IronAxe+Shelter IronAxe+PlantTree IronAxe+Fish IronAxe+GatherHoney IronAxe+DrinkTea IronAxe+FeedAnimals IronAxe+Shear IronAxe+CheckSnares IronAxe+Defend IronAxe+HelpUp IronAxe+Equip IronAxe+TendStall IronAxe+Lookout IronAxe+Hunt IronAxe+MoveOrder IronAxe+Patrol IronAxe+Tame IronAxe+WaterField IronAxe+Operate IronAxe+TreatPatient IronAxe+TreatPen IronAxe+BringFood IronAxe+Milk IronAxe+MoveHerd IronAxe+TendWolf IronAxe+Yoke IronAxe+LoadCart IronAxe+UnloadCart IronAxe+RaiseMarker IronAxe+FetchBanner IronAxe+RaiseBanner IronAxe+DrinkPotion IronAxe+GivePotion IronAxe+Fertilize IronAxe+Militia IronAxe+Dispatch IronAxe+WarmUp IronAxe+FillIceBox IronAxe+Offering IronAxe+StealTreasure IronAxe+TieOffering IronAxe+Rite IronAxe+MagePower IronAxe+TalkToSpirit IronAxe+TapSap IronAxe+PickMoonflower IronAxe+DruidPower IronAxe+PlantAncient IronAxe+LeaveForest IronAxe+Govern IronAxe+VisitWitch IronAxe+CutCorruption IronAxe+TapWillow IronAxe+PickSwamp IronAxe+BurnIncense IronAxe+PackForJourney IronAxe+HarnessCart IronAxe+BuildFire IronAxe+GiveRing Sword+* StoneBrick+* Hammer+* Chisel+None Chisel+Wander Chisel+Eat Chisel+Sleep Chisel+Haul Chisel+Build Chisel+Scaffold Chisel+TakeDown Chisel+Mine Chisel+Chop Chisel+Forage Chisel+Till Chisel+Plant Chisel+Harvest Chisel+BuildObject Chisel+TakeProfession Chisel+Visit Chisel+Shutter Chisel+Restock Chisel+TakeCart Chisel+TakeLunch Chisel+Leisure Chisel+Train Chisel+Shelter Chisel+PlantTree Chisel+Fish Chisel+GatherHoney Chisel+DrinkTea Chisel+FeedAnimals Chisel+Shear Chisel+CheckSnares Chisel+Defend Chisel+HelpUp Chisel+Equip Chisel+TendStall Chisel+Lookout Chisel+Hunt Chisel+MoveOrder Chisel+Patrol Chisel+Tame Chisel+WaterField Chisel+Operate Chisel+TreatPatient Chisel+TreatPen Chisel+BringFood Chisel+Milk Chisel+MoveHerd Chisel+TendWolf Chisel+Yoke Chisel+LoadCart Chisel+UnloadCart Chisel+RaiseMarker Chisel+FetchBanner Chisel+RaiseBanner Chisel+DrinkPotion Chisel+GivePotion Chisel+Fertilize Chisel+Militia Chisel+Dispatch Chisel+WarmUp Chisel+FillIceBox Chisel+Offering Chisel+StealTreasure Chisel+TieOffering Chisel+Rite Chisel+MagePower Chisel+TalkToSpirit Chisel+TapSap Chisel+PickMoonflower Chisel+DruidPower Chisel+PlantAncient Chisel+LeaveForest Chisel+Govern Chisel+VisitWitch Chisel+CutCorruption Chisel+TapWillow Chisel+PickSwamp Chisel+BurnIncense Chisel+PackForJourney Chisel+HarnessCart Chisel+BuildFire Chisel+GiveRing TinOre+* SilverOre+* BronzeBar+* DarkStone+* Sandstone+* Mushroom+* Lantern+* Carrot+* Turnip+* Corn+* Pumpkin+* Flax+* Dye+* Sapling+* FishingRod+None FishingRod+Wander FishingRod+Eat FishingRod+Sleep FishingRod+Haul FishingRod+Build FishingRod+Scaffold FishingRod+TakeDown FishingRod+Mine FishingRod+Chop FishingRod+Forage FishingRod+Till FishingRod+Plant FishingRod+Harvest FishingRod+Craft FishingRod+BuildObject FishingRod+TakeProfession FishingRod+Visit FishingRod+Shutter FishingRod+Restock FishingRod+TakeCart FishingRod+TakeLunch FishingRod+Leisure FishingRod+Train FishingRod+Shelter FishingRod+PlantTree FishingRod+GatherHoney FishingRod+DrinkTea FishingRod+FeedAnimals FishingRod+Shear FishingRod+CheckSnares FishingRod+Defend FishingRod+HelpUp FishingRod+Equip FishingRod+TendStall FishingRod+Lookout FishingRod+Hunt FishingRod+MoveOrder FishingRod+Patrol FishingRod+Tame FishingRod+WaterField FishingRod+Operate FishingRod+TreatPatient FishingRod+TreatPen FishingRod+BringFood FishingRod+Milk FishingRod+MoveHerd FishingRod+TendWolf FishingRod+Yoke FishingRod+LoadCart FishingRod+UnloadCart FishingRod+RaiseMarker FishingRod+FetchBanner FishingRod+RaiseBanner FishingRod+DrinkPotion FishingRod+GivePotion FishingRod+Fertilize FishingRod+Militia FishingRod+Dispatch FishingRod+WarmUp FishingRod+FillIceBox FishingRod+Offering FishingRod+StealTreasure FishingRod+TieOffering FishingRod+Rite FishingRod+MagePower FishingRod+TalkToSpirit FishingRod+TapSap FishingRod+PickMoonflower FishingRod+DruidPower FishingRod+PlantAncient FishingRod+LeaveForest FishingRod+Govern FishingRod+VisitWitch FishingRod+CutCorruption FishingRod+TapWillow FishingRod+PickSwamp FishingRod+BurnIncense FishingRod+PackForJourney FishingRod+HarnessCart FishingRod+BuildFire FishingRod+GiveRing Fish+* RoastFish+* Honey+* Wax+* Candle+* Herbs+* HerbalTea+* Egg+* Wool+* Crook+* Meat+* Snare+* Bow+* Shield+* Bandage+* Helmet+* Vest+* Trophy+* Compass+* Clay+* ClayBrick+* Vase+* Pot+* Cloth+* Spindle+None Spindle+Wander Spindle+Eat Spindle+Sleep Spindle+Haul Spindle+Build Spindle+Scaffold Spindle+TakeDown Spindle+Mine Spindle+Chop Spindle+Forage Spindle+Till Spindle+Plant Spindle+Harvest Spindle+BuildObject Spindle+TakeProfession Spindle+Visit Spindle+Shutter Spindle+Restock Spindle+TakeCart Spindle+TakeLunch Spindle+Leisure Spindle+Train Spindle+Shelter Spindle+PlantTree Spindle+Fish Spindle+GatherHoney Spindle+DrinkTea Spindle+FeedAnimals Spindle+Shear Spindle+CheckSnares Spindle+Defend Spindle+HelpUp Spindle+Equip Spindle+TendStall Spindle+Lookout Spindle+Hunt Spindle+MoveOrder Spindle+Patrol Spindle+Tame Spindle+WaterField Spindle+Operate Spindle+TreatPatient Spindle+TreatPen Spindle+BringFood Spindle+Milk Spindle+MoveHerd Spindle+TendWolf Spindle+Yoke Spindle+LoadCart Spindle+UnloadCart Spindle+RaiseMarker Spindle+FetchBanner Spindle+RaiseBanner Spindle+DrinkPotion Spindle+GivePotion Spindle+Fertilize Spindle+Militia Spindle+Dispatch Spindle+WarmUp Spindle+FillIceBox Spindle+Offering Spindle+StealTreasure Spindle+TieOffering Spindle+Rite Spindle+MagePower Spindle+TalkToSpirit Spindle+TapSap Spindle+PickMoonflower Spindle+DruidPower Spindle+PlantAncient Spindle+LeaveForest Spindle+Govern Spindle+VisitWitch Spindle+CutCorruption Spindle+TapWillow Spindle+PickSwamp Spindle+BurnIncense Spindle+PackForJourney Spindle+HarnessCart Spindle+BuildFire Spindle+GiveRing Smoker+* Chain+* Workbench+* Lute+* Sling+* Hide+* Leather+* TanningKnife+None TanningKnife+Wander TanningKnife+Eat TanningKnife+Sleep TanningKnife+Haul TanningKnife+Build TanningKnife+Scaffold TanningKnife+TakeDown TanningKnife+Mine TanningKnife+Chop TanningKnife+Forage TanningKnife+Till TanningKnife+Plant TanningKnife+Harvest TanningKnife+BuildObject TanningKnife+TakeProfession TanningKnife+Visit TanningKnife+Shutter TanningKnife+Restock TanningKnife+TakeCart TanningKnife+TakeLunch TanningKnife+Leisure TanningKnife+Train TanningKnife+Shelter TanningKnife+PlantTree TanningKnife+Fish TanningKnife+GatherHoney TanningKnife+DrinkTea TanningKnife+FeedAnimals TanningKnife+Shear TanningKnife+CheckSnares TanningKnife+Defend TanningKnife+HelpUp TanningKnife+Equip TanningKnife+TendStall TanningKnife+Lookout TanningKnife+Hunt TanningKnife+MoveOrder TanningKnife+Patrol TanningKnife+Tame TanningKnife+WaterField TanningKnife+Operate TanningKnife+TreatPatient TanningKnife+TreatPen TanningKnife+BringFood TanningKnife+Milk TanningKnife+MoveHerd TanningKnife+TendWolf TanningKnife+Yoke TanningKnife+LoadCart TanningKnife+UnloadCart TanningKnife+RaiseMarker TanningKnife+FetchBanner TanningKnife+RaiseBanner TanningKnife+DrinkPotion TanningKnife+GivePotion TanningKnife+Fertilize TanningKnife+Militia TanningKnife+Dispatch TanningKnife+WarmUp TanningKnife+FillIceBox TanningKnife+Offering TanningKnife+StealTreasure TanningKnife+TieOffering TanningKnife+Rite TanningKnife+MagePower TanningKnife+TalkToSpirit TanningKnife+TapSap TanningKnife+PickMoonflower TanningKnife+DruidPower TanningKnife+PlantAncient TanningKnife+LeaveForest TanningKnife+Govern TanningKnife+VisitWitch TanningKnife+CutCorruption TanningKnife+TapWillow TanningKnife+PickSwamp TanningKnife+BurnIncense TanningKnife+PackForJourney TanningKnife+HarnessCart TanningKnife+BuildFire TanningKnife+GiveRing Crossbow+* EngineerSquare+* Strongbox+* MarketStall+* TrainingDummy+* ApprenticeBench+* LampPost+* Loom+* MasonBench+* Rug+* FlowerPot+* Lamp+* ClothBanner+* Oven+* Millstone+* Forge+* Anvil+* Kiln+* Smelter+* WoodenSword+* Milk+* Cheese+* Plough+* Crystal+* GlowMushroom+* CrawlerGland+* BlindFish+* StoneHeart+* Relic+* Tablet+* CrystalLamp+* Pedestal+* CrystalLens+* SilverBar+* GoldBar+* SilverBell+* Jewel+* Cart+* Harness+* Mortar+* Flask+* AlchemyBench+* HealingPotion+* FeverTonic+* SightElixir+* CrawlerOil+* VigorTonic+* StoneskinPotion+* Fertilizer+* MilitiaSpear+* WeaponRack+* MayorDesk+* ThickPelt+* FurCoat+* Tent+* Ice+* GlacialCrystal+* Snowflower+* GiantBearPelt+* IceBox+* ColdChamber+* WarmthElixir+* FurRug+* Obsidian+* Sulfur+* Ash+* BlackIronOre+* BlackSteelBar+* IgneousCrystal+* IgneousCore+* SalamanderHide+* DragonScale+* SalamanderSuit+* ScaleArmor+* ObsidianArrow+* FirePot+* Catalyst+* OfferingPost+* IgneousAltar+* DragonSkull+* BlackPickaxe+None BlackPickaxe+Wander BlackPickaxe+Eat BlackPickaxe+Sleep BlackPickaxe+Haul BlackPickaxe+Build BlackPickaxe+Scaffold BlackPickaxe+TakeDown BlackPickaxe+Chop BlackPickaxe+Forage BlackPickaxe+Till BlackPickaxe+Plant BlackPickaxe+Harvest BlackPickaxe+Craft BlackPickaxe+BuildObject BlackPickaxe+TakeProfession BlackPickaxe+Visit BlackPickaxe+Shutter BlackPickaxe+Restock BlackPickaxe+TakeCart BlackPickaxe+TakeLunch BlackPickaxe+Leisure BlackPickaxe+Train BlackPickaxe+Shelter BlackPickaxe+PlantTree BlackPickaxe+Fish BlackPickaxe+GatherHoney BlackPickaxe+DrinkTea BlackPickaxe+FeedAnimals BlackPickaxe+Shear BlackPickaxe+CheckSnares BlackPickaxe+Defend BlackPickaxe+HelpUp BlackPickaxe+Equip BlackPickaxe+TendStall BlackPickaxe+Lookout BlackPickaxe+Hunt BlackPickaxe+MoveOrder BlackPickaxe+Patrol BlackPickaxe+Tame BlackPickaxe+WaterField BlackPickaxe+Operate BlackPickaxe+TreatPatient BlackPickaxe+TreatPen BlackPickaxe+BringFood BlackPickaxe+Milk BlackPickaxe+MoveHerd BlackPickaxe+TendWolf BlackPickaxe+Yoke BlackPickaxe+LoadCart BlackPickaxe+UnloadCart BlackPickaxe+RaiseMarker BlackPickaxe+FetchBanner BlackPickaxe+RaiseBanner BlackPickaxe+DrinkPotion BlackPickaxe+GivePotion BlackPickaxe+Fertilize BlackPickaxe+Militia BlackPickaxe+Dispatch BlackPickaxe+WarmUp BlackPickaxe+FillIceBox BlackPickaxe+Offering BlackPickaxe+StealTreasure BlackPickaxe+TieOffering BlackPickaxe+Rite BlackPickaxe+MagePower BlackPickaxe+TalkToSpirit BlackPickaxe+TapSap BlackPickaxe+PickMoonflower BlackPickaxe+DruidPower BlackPickaxe+PlantAncient BlackPickaxe+LeaveForest BlackPickaxe+Govern BlackPickaxe+VisitWitch BlackPickaxe+CutCorruption BlackPickaxe+TapWillow BlackPickaxe+PickSwamp BlackPickaxe+BurnIncense BlackPickaxe+PackForJourney BlackPickaxe+HarnessCart BlackPickaxe+BuildFire BlackPickaxe+GiveRing BlackAxe+None BlackAxe+Wander BlackAxe+Eat BlackAxe+Sleep BlackAxe+Haul BlackAxe+Build BlackAxe+Scaffold BlackAxe+TakeDown BlackAxe+Mine BlackAxe+Forage BlackAxe+Till BlackAxe+Plant BlackAxe+Harvest BlackAxe+Craft BlackAxe+BuildObject BlackAxe+TakeProfession BlackAxe+Visit BlackAxe+Shutter BlackAxe+Restock BlackAxe+TakeCart BlackAxe+TakeLunch BlackAxe+Leisure BlackAxe+Train BlackAxe+Shelter BlackAxe+PlantTree BlackAxe+Fish BlackAxe+GatherHoney BlackAxe+DrinkTea BlackAxe+FeedAnimals BlackAxe+Shear BlackAxe+CheckSnares BlackAxe+Defend BlackAxe+HelpUp BlackAxe+Equip BlackAxe+TendStall BlackAxe+Lookout BlackAxe+Hunt BlackAxe+MoveOrder BlackAxe+Patrol BlackAxe+Tame BlackAxe+WaterField BlackAxe+Operate BlackAxe+TreatPatient BlackAxe+TreatPen BlackAxe+BringFood BlackAxe+Milk BlackAxe+MoveHerd BlackAxe+TendWolf BlackAxe+Yoke BlackAxe+LoadCart BlackAxe+UnloadCart BlackAxe+RaiseMarker BlackAxe+FetchBanner BlackAxe+RaiseBanner BlackAxe+DrinkPotion BlackAxe+GivePotion BlackAxe+Fertilize BlackAxe+Militia BlackAxe+Dispatch BlackAxe+WarmUp BlackAxe+FillIceBox BlackAxe+Offering BlackAxe+StealTreasure BlackAxe+TieOffering BlackAxe+Rite BlackAxe+MagePower BlackAxe+TalkToSpirit BlackAxe+TapSap BlackAxe+PickMoonflower BlackAxe+DruidPower BlackAxe+PlantAncient BlackAxe+LeaveForest BlackAxe+Govern BlackAxe+VisitWitch BlackAxe+CutCorruption BlackAxe+TapWillow BlackAxe+PickSwamp BlackAxe+BurnIncense BlackAxe+PackForJourney BlackAxe+HarnessCart BlackAxe+BuildFire BlackAxe+GiveRing BlackSword+* AncientLog+* Sap+* Moonflower+* AncientSapling+* WhiteAntler+* DruidStaff+* Longbow+* MoonTea+* SapBalm+* StandingStone+* Peat+* Resin+* SwampFlower+* ToxicFungus+* WitchWeed+* Essence+* ScaledHide+* Silk+* HerbMask+* ScaleVest+* ContainmentMarker+* Antidote+* RepellentIncense+* BladePoison+* BloodTonic+* SkyIronOre+* SkyIronBar+* StarShard+* StarBlade+* Astrolabe+*",
+    "nao": "Log+* Stone+* Grain+* Flour+* Bread+* Berries+* Axe+None Axe+Wander Axe+Eat Axe+Sleep Axe+Haul Axe+Build Axe+Scaffold Axe+TakeDown Axe+Mine Axe+Forage Axe+Till Axe+Plant Axe+Harvest Axe+Craft Axe+BuildObject Axe+TakeProfession Axe+Visit Axe+Shutter Axe+Restock Axe+TakeCart Axe+TakeLunch Axe+Leisure Axe+Train Axe+Shelter Axe+PlantTree Axe+Fish Axe+GatherHoney Axe+DrinkTea Axe+FeedAnimals Axe+Shear Axe+CheckSnares Axe+Defend Axe+HelpUp Axe+Equip Axe+TendStall Axe+Lookout Axe+Hunt Axe+MoveOrder Axe+Patrol Axe+Tame Axe+WaterField Axe+Operate Axe+TreatPatient Axe+TreatPen Axe+BringFood Axe+Milk Axe+MoveHerd Axe+TendWolf Axe+Yoke Axe+LoadCart Axe+UnloadCart Axe+RaiseMarker Axe+FetchBanner Axe+RaiseBanner Axe+DrinkPotion Axe+GivePotion Axe+Fertilize Axe+Militia Axe+Dispatch Axe+WarmUp Axe+FillIceBox Axe+Offering Axe+StealTreasure Axe+TieOffering Axe+Rite Axe+MagePower Axe+TalkToSpirit Axe+TapSap Axe+PickMoonflower Axe+DruidPower Axe+PlantAncient Axe+LeaveForest Axe+Govern Axe+VisitWitch Axe+CutCorruption Axe+TapWillow Axe+PickSwamp Axe+BurnIncense Axe+PackForJourney Axe+HarnessCart Axe+BuildFire Axe+GiveRing Axe+MendCart Axe+LeadAnimal Axe+Dodge Pickaxe+None Pickaxe+Wander Pickaxe+Eat Pickaxe+Sleep Pickaxe+Haul Pickaxe+Build Pickaxe+Scaffold Pickaxe+TakeDown Pickaxe+Chop Pickaxe+Forage Pickaxe+Till Pickaxe+Plant Pickaxe+Harvest Pickaxe+Craft Pickaxe+BuildObject Pickaxe+TakeProfession Pickaxe+Visit Pickaxe+Shutter Pickaxe+Restock Pickaxe+TakeCart Pickaxe+TakeLunch Pickaxe+Leisure Pickaxe+Train Pickaxe+Shelter Pickaxe+PlantTree Pickaxe+Fish Pickaxe+GatherHoney Pickaxe+DrinkTea Pickaxe+FeedAnimals Pickaxe+Shear Pickaxe+CheckSnares Pickaxe+Defend Pickaxe+HelpUp Pickaxe+Equip Pickaxe+TendStall Pickaxe+Lookout Pickaxe+Hunt Pickaxe+MoveOrder Pickaxe+Patrol Pickaxe+Tame Pickaxe+WaterField Pickaxe+Operate Pickaxe+TreatPatient Pickaxe+TreatPen Pickaxe+BringFood Pickaxe+Milk Pickaxe+MoveHerd Pickaxe+TendWolf Pickaxe+Yoke Pickaxe+LoadCart Pickaxe+UnloadCart Pickaxe+RaiseMarker Pickaxe+FetchBanner Pickaxe+RaiseBanner Pickaxe+DrinkPotion Pickaxe+GivePotion Pickaxe+Fertilize Pickaxe+Militia Pickaxe+Dispatch Pickaxe+WarmUp Pickaxe+FillIceBox Pickaxe+Offering Pickaxe+StealTreasure Pickaxe+TieOffering Pickaxe+Rite Pickaxe+MagePower Pickaxe+TalkToSpirit Pickaxe+TapSap Pickaxe+PickMoonflower Pickaxe+DruidPower Pickaxe+PlantAncient Pickaxe+LeaveForest Pickaxe+Govern Pickaxe+VisitWitch Pickaxe+CutCorruption Pickaxe+TapWillow Pickaxe+PickSwamp Pickaxe+BurnIncense Pickaxe+PackForJourney Pickaxe+HarnessCart Pickaxe+BuildFire Pickaxe+GiveRing Pickaxe+MendCart Pickaxe+LeadAnimal Pickaxe+Dodge Hoe+None Hoe+Wander Hoe+Eat Hoe+Sleep Hoe+Haul Hoe+Build Hoe+Scaffold Hoe+TakeDown Hoe+Mine Hoe+Chop Hoe+Forage Hoe+Craft Hoe+BuildObject Hoe+TakeProfession Hoe+Visit Hoe+Shutter Hoe+Restock Hoe+TakeCart Hoe+TakeLunch Hoe+Leisure Hoe+Train Hoe+Shelter Hoe+PlantTree Hoe+Fish Hoe+GatherHoney Hoe+DrinkTea Hoe+FeedAnimals Hoe+Shear Hoe+CheckSnares Hoe+Defend Hoe+HelpUp Hoe+Equip Hoe+TendStall Hoe+Lookout Hoe+Hunt Hoe+MoveOrder Hoe+Patrol Hoe+Tame Hoe+WaterField Hoe+Operate Hoe+TreatPatient Hoe+TreatPen Hoe+BringFood Hoe+Milk Hoe+MoveHerd Hoe+TendWolf Hoe+Yoke Hoe+LoadCart Hoe+UnloadCart Hoe+RaiseMarker Hoe+FetchBanner Hoe+RaiseBanner Hoe+DrinkPotion Hoe+GivePotion Hoe+Fertilize Hoe+Militia Hoe+Dispatch Hoe+WarmUp Hoe+FillIceBox Hoe+Offering Hoe+StealTreasure Hoe+TieOffering Hoe+Rite Hoe+MagePower Hoe+TalkToSpirit Hoe+TapSap Hoe+PickMoonflower Hoe+DruidPower Hoe+PlantAncient Hoe+LeaveForest Hoe+Govern Hoe+VisitWitch Hoe+CutCorruption Hoe+TapWillow Hoe+PickSwamp Hoe+BurnIncense Hoe+PackForJourney Hoe+HarnessCart Hoe+BuildFire Hoe+GiveRing Hoe+MendCart Hoe+LeadAnimal Hoe+Dodge Saw+None Saw+Wander Saw+Eat Saw+Sleep Saw+Haul Saw+Build Saw+Scaffold Saw+TakeDown Saw+Mine Saw+Chop Saw+Forage Saw+Till Saw+Plant Saw+Harvest Saw+BuildObject Saw+TakeProfession Saw+Visit Saw+Shutter Saw+Restock Saw+TakeCart Saw+TakeLunch Saw+Leisure Saw+Train Saw+Shelter Saw+PlantTree Saw+Fish Saw+GatherHoney Saw+DrinkTea Saw+FeedAnimals Saw+Shear Saw+CheckSnares Saw+Defend Saw+HelpUp Saw+Equip Saw+TendStall Saw+Lookout Saw+Hunt Saw+MoveOrder Saw+Patrol Saw+Tame Saw+WaterField Saw+Operate Saw+TreatPatient Saw+TreatPen Saw+BringFood Saw+Milk Saw+MoveHerd Saw+TendWolf Saw+Yoke Saw+LoadCart Saw+UnloadCart Saw+RaiseMarker Saw+FetchBanner Saw+RaiseBanner Saw+DrinkPotion Saw+GivePotion Saw+Fertilize Saw+Militia Saw+Dispatch Saw+WarmUp Saw+FillIceBox Saw+Offering Saw+StealTreasure Saw+TieOffering Saw+Rite Saw+MagePower Saw+TalkToSpirit Saw+TapSap Saw+PickMoonflower Saw+DruidPower Saw+PlantAncient Saw+LeaveForest Saw+Govern Saw+VisitWitch Saw+CutCorruption Saw+TapWillow Saw+PickSwamp Saw+BurnIncense Saw+PackForJourney Saw+HarnessCart Saw+BuildFire Saw+GiveRing Saw+MendCart Saw+LeadAnimal Saw+Dodge Ladle+* Bed+* Table+* Chair+* Apple+* Orange+* Coal+* CopperOre+* IronOre+* GoldOre+* Chest+* Crate+* Wheelbarrow+* Stew+* ApplePie+* IronBar+* CopperBar+* IronPickaxe+None IronPickaxe+Wander IronPickaxe+Eat IronPickaxe+Sleep IronPickaxe+Haul IronPickaxe+Build IronPickaxe+Scaffold IronPickaxe+TakeDown IronPickaxe+Chop IronPickaxe+Forage IronPickaxe+Till IronPickaxe+Plant IronPickaxe+Harvest IronPickaxe+Craft IronPickaxe+BuildObject IronPickaxe+TakeProfession IronPickaxe+Visit IronPickaxe+Shutter IronPickaxe+Restock IronPickaxe+TakeCart IronPickaxe+TakeLunch IronPickaxe+Leisure IronPickaxe+Train IronPickaxe+Shelter IronPickaxe+PlantTree IronPickaxe+Fish IronPickaxe+GatherHoney IronPickaxe+DrinkTea IronPickaxe+FeedAnimals IronPickaxe+Shear IronPickaxe+CheckSnares IronPickaxe+Defend IronPickaxe+HelpUp IronPickaxe+Equip IronPickaxe+TendStall IronPickaxe+Lookout IronPickaxe+Hunt IronPickaxe+MoveOrder IronPickaxe+Patrol IronPickaxe+Tame IronPickaxe+WaterField IronPickaxe+Operate IronPickaxe+TreatPatient IronPickaxe+TreatPen IronPickaxe+BringFood IronPickaxe+Milk IronPickaxe+MoveHerd IronPickaxe+TendWolf IronPickaxe+Yoke IronPickaxe+LoadCart IronPickaxe+UnloadCart IronPickaxe+RaiseMarker IronPickaxe+FetchBanner IronPickaxe+RaiseBanner IronPickaxe+DrinkPotion IronPickaxe+GivePotion IronPickaxe+Fertilize IronPickaxe+Militia IronPickaxe+Dispatch IronPickaxe+WarmUp IronPickaxe+FillIceBox IronPickaxe+Offering IronPickaxe+StealTreasure IronPickaxe+TieOffering IronPickaxe+Rite IronPickaxe+MagePower IronPickaxe+TalkToSpirit IronPickaxe+TapSap IronPickaxe+PickMoonflower IronPickaxe+DruidPower IronPickaxe+PlantAncient IronPickaxe+LeaveForest IronPickaxe+Govern IronPickaxe+VisitWitch IronPickaxe+CutCorruption IronPickaxe+TapWillow IronPickaxe+PickSwamp IronPickaxe+BurnIncense IronPickaxe+PackForJourney IronPickaxe+HarnessCart IronPickaxe+BuildFire IronPickaxe+GiveRing IronPickaxe+MendCart IronPickaxe+LeadAnimal IronPickaxe+Dodge IronAxe+None IronAxe+Wander IronAxe+Eat IronAxe+Sleep IronAxe+Haul IronAxe+Build IronAxe+Scaffold IronAxe+TakeDown IronAxe+Mine IronAxe+Forage IronAxe+Till IronAxe+Plant IronAxe+Harvest IronAxe+Craft IronAxe+BuildObject IronAxe+TakeProfession IronAxe+Visit IronAxe+Shutter IronAxe+Restock IronAxe+TakeCart IronAxe+TakeLunch IronAxe+Leisure IronAxe+Train IronAxe+Shelter IronAxe+PlantTree IronAxe+Fish IronAxe+GatherHoney IronAxe+DrinkTea IronAxe+FeedAnimals IronAxe+Shear IronAxe+CheckSnares IronAxe+Defend IronAxe+HelpUp IronAxe+Equip IronAxe+TendStall IronAxe+Lookout IronAxe+Hunt IronAxe+MoveOrder IronAxe+Patrol IronAxe+Tame IronAxe+WaterField IronAxe+Operate IronAxe+TreatPatient IronAxe+TreatPen IronAxe+BringFood IronAxe+Milk IronAxe+MoveHerd IronAxe+TendWolf IronAxe+Yoke IronAxe+LoadCart IronAxe+UnloadCart IronAxe+RaiseMarker IronAxe+FetchBanner IronAxe+RaiseBanner IronAxe+DrinkPotion IronAxe+GivePotion IronAxe+Fertilize IronAxe+Militia IronAxe+Dispatch IronAxe+WarmUp IronAxe+FillIceBox IronAxe+Offering IronAxe+StealTreasure IronAxe+TieOffering IronAxe+Rite IronAxe+MagePower IronAxe+TalkToSpirit IronAxe+TapSap IronAxe+PickMoonflower IronAxe+DruidPower IronAxe+PlantAncient IronAxe+LeaveForest IronAxe+Govern IronAxe+VisitWitch IronAxe+CutCorruption IronAxe+TapWillow IronAxe+PickSwamp IronAxe+BurnIncense IronAxe+PackForJourney IronAxe+HarnessCart IronAxe+BuildFire IronAxe+GiveRing IronAxe+MendCart IronAxe+LeadAnimal IronAxe+Dodge Sword+* StoneBrick+* Hammer+* Chisel+None Chisel+Wander Chisel+Eat Chisel+Sleep Chisel+Haul Chisel+Build Chisel+Scaffold Chisel+TakeDown Chisel+Mine Chisel+Chop Chisel+Forage Chisel+Till Chisel+Plant Chisel+Harvest Chisel+BuildObject Chisel+TakeProfession Chisel+Visit Chisel+Shutter Chisel+Restock Chisel+TakeCart Chisel+TakeLunch Chisel+Leisure Chisel+Train Chisel+Shelter Chisel+PlantTree Chisel+Fish Chisel+GatherHoney Chisel+DrinkTea Chisel+FeedAnimals Chisel+Shear Chisel+CheckSnares Chisel+Defend Chisel+HelpUp Chisel+Equip Chisel+TendStall Chisel+Lookout Chisel+Hunt Chisel+MoveOrder Chisel+Patrol Chisel+Tame Chisel+WaterField Chisel+Operate Chisel+TreatPatient Chisel+TreatPen Chisel+BringFood Chisel+Milk Chisel+MoveHerd Chisel+TendWolf Chisel+Yoke Chisel+LoadCart Chisel+UnloadCart Chisel+RaiseMarker Chisel+FetchBanner Chisel+RaiseBanner Chisel+DrinkPotion Chisel+GivePotion Chisel+Fertilize Chisel+Militia Chisel+Dispatch Chisel+WarmUp Chisel+FillIceBox Chisel+Offering Chisel+StealTreasure Chisel+TieOffering Chisel+Rite Chisel+MagePower Chisel+TalkToSpirit Chisel+TapSap Chisel+PickMoonflower Chisel+DruidPower Chisel+PlantAncient Chisel+LeaveForest Chisel+Govern Chisel+VisitWitch Chisel+CutCorruption Chisel+TapWillow Chisel+PickSwamp Chisel+BurnIncense Chisel+PackForJourney Chisel+HarnessCart Chisel+BuildFire Chisel+GiveRing Chisel+MendCart Chisel+LeadAnimal Chisel+Dodge TinOre+* SilverOre+* BronzeBar+* DarkStone+* Sandstone+* Mushroom+* Lantern+* Carrot+* Turnip+* Corn+* Pumpkin+* Flax+* Dye+* Sapling+* FishingRod+None FishingRod+Wander FishingRod+Eat FishingRod+Sleep FishingRod+Haul FishingRod+Build FishingRod+Scaffold FishingRod+TakeDown FishingRod+Mine FishingRod+Chop FishingRod+Forage FishingRod+Till FishingRod+Plant FishingRod+Harvest FishingRod+Craft FishingRod+BuildObject FishingRod+TakeProfession FishingRod+Visit FishingRod+Shutter FishingRod+Restock FishingRod+TakeCart FishingRod+TakeLunch FishingRod+Leisure FishingRod+Train FishingRod+Shelter FishingRod+PlantTree FishingRod+GatherHoney FishingRod+DrinkTea FishingRod+FeedAnimals FishingRod+Shear FishingRod+CheckSnares FishingRod+Defend FishingRod+HelpUp FishingRod+Equip FishingRod+TendStall FishingRod+Lookout FishingRod+Hunt FishingRod+MoveOrder FishingRod+Patrol FishingRod+Tame FishingRod+WaterField FishingRod+Operate FishingRod+TreatPatient FishingRod+TreatPen FishingRod+BringFood FishingRod+Milk FishingRod+MoveHerd FishingRod+TendWolf FishingRod+Yoke FishingRod+LoadCart FishingRod+UnloadCart FishingRod+RaiseMarker FishingRod+FetchBanner FishingRod+RaiseBanner FishingRod+DrinkPotion FishingRod+GivePotion FishingRod+Fertilize FishingRod+Militia FishingRod+Dispatch FishingRod+WarmUp FishingRod+FillIceBox FishingRod+Offering FishingRod+StealTreasure FishingRod+TieOffering FishingRod+Rite FishingRod+MagePower FishingRod+TalkToSpirit FishingRod+TapSap FishingRod+PickMoonflower FishingRod+DruidPower FishingRod+PlantAncient FishingRod+LeaveForest FishingRod+Govern FishingRod+VisitWitch FishingRod+CutCorruption FishingRod+TapWillow FishingRod+PickSwamp FishingRod+BurnIncense FishingRod+PackForJourney FishingRod+HarnessCart FishingRod+BuildFire FishingRod+GiveRing FishingRod+MendCart FishingRod+LeadAnimal FishingRod+Dodge Fish+* RoastFish+* Honey+* Wax+* Candle+* Herbs+* HerbalTea+* Egg+* Wool+* Crook+* Meat+* Snare+* Bow+* Shield+* Bandage+* Helmet+* Vest+* Trophy+* Compass+* Clay+* ClayBrick+* Vase+* Pot+* Cloth+* Spindle+None Spindle+Wander Spindle+Eat Spindle+Sleep Spindle+Haul Spindle+Build Spindle+Scaffold Spindle+TakeDown Spindle+Mine Spindle+Chop Spindle+Forage Spindle+Till Spindle+Plant Spindle+Harvest Spindle+BuildObject Spindle+TakeProfession Spindle+Visit Spindle+Shutter Spindle+Restock Spindle+TakeCart Spindle+TakeLunch Spindle+Leisure Spindle+Train Spindle+Shelter Spindle+PlantTree Spindle+Fish Spindle+GatherHoney Spindle+DrinkTea Spindle+FeedAnimals Spindle+Shear Spindle+CheckSnares Spindle+Defend Spindle+HelpUp Spindle+Equip Spindle+TendStall Spindle+Lookout Spindle+Hunt Spindle+MoveOrder Spindle+Patrol Spindle+Tame Spindle+WaterField Spindle+Operate Spindle+TreatPatient Spindle+TreatPen Spindle+BringFood Spindle+Milk Spindle+MoveHerd Spindle+TendWolf Spindle+Yoke Spindle+LoadCart Spindle+UnloadCart Spindle+RaiseMarker Spindle+FetchBanner Spindle+RaiseBanner Spindle+DrinkPotion Spindle+GivePotion Spindle+Fertilize Spindle+Militia Spindle+Dispatch Spindle+WarmUp Spindle+FillIceBox Spindle+Offering Spindle+StealTreasure Spindle+TieOffering Spindle+Rite Spindle+MagePower Spindle+TalkToSpirit Spindle+TapSap Spindle+PickMoonflower Spindle+DruidPower Spindle+PlantAncient Spindle+LeaveForest Spindle+Govern Spindle+VisitWitch Spindle+CutCorruption Spindle+TapWillow Spindle+PickSwamp Spindle+BurnIncense Spindle+PackForJourney Spindle+HarnessCart Spindle+BuildFire Spindle+GiveRing Spindle+MendCart Spindle+LeadAnimal Spindle+Dodge Smoker+* Chain+* Workbench+* Lute+* Sling+* Hide+* Leather+* TanningKnife+None TanningKnife+Wander TanningKnife+Eat TanningKnife+Sleep TanningKnife+Haul TanningKnife+Build TanningKnife+Scaffold TanningKnife+TakeDown TanningKnife+Mine TanningKnife+Chop TanningKnife+Forage TanningKnife+Till TanningKnife+Plant TanningKnife+Harvest TanningKnife+BuildObject TanningKnife+TakeProfession TanningKnife+Visit TanningKnife+Shutter TanningKnife+Restock TanningKnife+TakeCart TanningKnife+TakeLunch TanningKnife+Leisure TanningKnife+Train TanningKnife+Shelter TanningKnife+PlantTree TanningKnife+Fish TanningKnife+GatherHoney TanningKnife+DrinkTea TanningKnife+FeedAnimals TanningKnife+Shear TanningKnife+CheckSnares TanningKnife+Defend TanningKnife+HelpUp TanningKnife+Equip TanningKnife+TendStall TanningKnife+Lookout TanningKnife+Hunt TanningKnife+MoveOrder TanningKnife+Patrol TanningKnife+Tame TanningKnife+WaterField TanningKnife+Operate TanningKnife+TreatPatient TanningKnife+TreatPen TanningKnife+BringFood TanningKnife+Milk TanningKnife+MoveHerd TanningKnife+TendWolf TanningKnife+Yoke TanningKnife+LoadCart TanningKnife+UnloadCart TanningKnife+RaiseMarker TanningKnife+FetchBanner TanningKnife+RaiseBanner TanningKnife+DrinkPotion TanningKnife+GivePotion TanningKnife+Fertilize TanningKnife+Militia TanningKnife+Dispatch TanningKnife+WarmUp TanningKnife+FillIceBox TanningKnife+Offering TanningKnife+StealTreasure TanningKnife+TieOffering TanningKnife+Rite TanningKnife+MagePower TanningKnife+TalkToSpirit TanningKnife+TapSap TanningKnife+PickMoonflower TanningKnife+DruidPower TanningKnife+PlantAncient TanningKnife+LeaveForest TanningKnife+Govern TanningKnife+VisitWitch TanningKnife+CutCorruption TanningKnife+TapWillow TanningKnife+PickSwamp TanningKnife+BurnIncense TanningKnife+PackForJourney TanningKnife+HarnessCart TanningKnife+BuildFire TanningKnife+GiveRing TanningKnife+MendCart TanningKnife+LeadAnimal TanningKnife+Dodge Crossbow+* EngineerSquare+* Strongbox+* MarketStall+* TrainingDummy+* ApprenticeBench+* LampPost+* Loom+* MasonBench+* Rug+* FlowerPot+* Lamp+* ClothBanner+* Oven+* Millstone+* Forge+* Anvil+* Kiln+* Smelter+* WoodenSword+* Milk+* Cheese+* Plough+* Crystal+* GlowMushroom+* CrawlerGland+* BlindFish+* StoneHeart+* Relic+* Tablet+* CrystalLamp+* Pedestal+* CrystalLens+* SilverBar+* GoldBar+* SilverBell+* Jewel+* Cart+* Harness+* Mortar+* Flask+* AlchemyBench+* HealingPotion+* FeverTonic+* SightElixir+* CrawlerOil+* VigorTonic+* StoneskinPotion+* Fertilizer+* MilitiaSpear+* WeaponRack+* MayorDesk+* ThickPelt+* FurCoat+* Tent+* Ice+* GlacialCrystal+* Snowflower+* GiantBearPelt+* IceBox+* ColdChamber+* WarmthElixir+* FurRug+* Obsidian+* Sulfur+* Ash+* BlackIronOre+* BlackSteelBar+* IgneousCrystal+* IgneousCore+* SalamanderHide+* DragonScale+* SalamanderSuit+* ScaleArmor+* ObsidianArrow+* FirePot+* Catalyst+* OfferingPost+* IgneousAltar+* DragonSkull+* BlackPickaxe+None BlackPickaxe+Wander BlackPickaxe+Eat BlackPickaxe+Sleep BlackPickaxe+Haul BlackPickaxe+Build BlackPickaxe+Scaffold BlackPickaxe+TakeDown BlackPickaxe+Chop BlackPickaxe+Forage BlackPickaxe+Till BlackPickaxe+Plant BlackPickaxe+Harvest BlackPickaxe+Craft BlackPickaxe+BuildObject BlackPickaxe+TakeProfession BlackPickaxe+Visit BlackPickaxe+Shutter BlackPickaxe+Restock BlackPickaxe+TakeCart BlackPickaxe+TakeLunch BlackPickaxe+Leisure BlackPickaxe+Train BlackPickaxe+Shelter BlackPickaxe+PlantTree BlackPickaxe+Fish BlackPickaxe+GatherHoney BlackPickaxe+DrinkTea BlackPickaxe+FeedAnimals BlackPickaxe+Shear BlackPickaxe+CheckSnares BlackPickaxe+Defend BlackPickaxe+HelpUp BlackPickaxe+Equip BlackPickaxe+TendStall BlackPickaxe+Lookout BlackPickaxe+Hunt BlackPickaxe+MoveOrder BlackPickaxe+Patrol BlackPickaxe+Tame BlackPickaxe+WaterField BlackPickaxe+Operate BlackPickaxe+TreatPatient BlackPickaxe+TreatPen BlackPickaxe+BringFood BlackPickaxe+Milk BlackPickaxe+MoveHerd BlackPickaxe+TendWolf BlackPickaxe+Yoke BlackPickaxe+LoadCart BlackPickaxe+UnloadCart BlackPickaxe+RaiseMarker BlackPickaxe+FetchBanner BlackPickaxe+RaiseBanner BlackPickaxe+DrinkPotion BlackPickaxe+GivePotion BlackPickaxe+Fertilize BlackPickaxe+Militia BlackPickaxe+Dispatch BlackPickaxe+WarmUp BlackPickaxe+FillIceBox BlackPickaxe+Offering BlackPickaxe+StealTreasure BlackPickaxe+TieOffering BlackPickaxe+Rite BlackPickaxe+MagePower BlackPickaxe+TalkToSpirit BlackPickaxe+TapSap BlackPickaxe+PickMoonflower BlackPickaxe+DruidPower BlackPickaxe+PlantAncient BlackPickaxe+LeaveForest BlackPickaxe+Govern BlackPickaxe+VisitWitch BlackPickaxe+CutCorruption BlackPickaxe+TapWillow BlackPickaxe+PickSwamp BlackPickaxe+BurnIncense BlackPickaxe+PackForJourney BlackPickaxe+HarnessCart BlackPickaxe+BuildFire BlackPickaxe+GiveRing BlackPickaxe+MendCart BlackPickaxe+LeadAnimal BlackPickaxe+Dodge BlackAxe+None BlackAxe+Wander BlackAxe+Eat BlackAxe+Sleep BlackAxe+Haul BlackAxe+Build BlackAxe+Scaffold BlackAxe+TakeDown BlackAxe+Mine BlackAxe+Forage BlackAxe+Till BlackAxe+Plant BlackAxe+Harvest BlackAxe+Craft BlackAxe+BuildObject BlackAxe+TakeProfession BlackAxe+Visit BlackAxe+Shutter BlackAxe+Restock BlackAxe+TakeCart BlackAxe+TakeLunch BlackAxe+Leisure BlackAxe+Train BlackAxe+Shelter BlackAxe+PlantTree BlackAxe+Fish BlackAxe+GatherHoney BlackAxe+DrinkTea BlackAxe+FeedAnimals BlackAxe+Shear BlackAxe+CheckSnares BlackAxe+Defend BlackAxe+HelpUp BlackAxe+Equip BlackAxe+TendStall BlackAxe+Lookout BlackAxe+Hunt BlackAxe+MoveOrder BlackAxe+Patrol BlackAxe+Tame BlackAxe+WaterField BlackAxe+Operate BlackAxe+TreatPatient BlackAxe+TreatPen BlackAxe+BringFood BlackAxe+Milk BlackAxe+MoveHerd BlackAxe+TendWolf BlackAxe+Yoke BlackAxe+LoadCart BlackAxe+UnloadCart BlackAxe+RaiseMarker BlackAxe+FetchBanner BlackAxe+RaiseBanner BlackAxe+DrinkPotion BlackAxe+GivePotion BlackAxe+Fertilize BlackAxe+Militia BlackAxe+Dispatch BlackAxe+WarmUp BlackAxe+FillIceBox BlackAxe+Offering BlackAxe+StealTreasure BlackAxe+TieOffering BlackAxe+Rite BlackAxe+MagePower BlackAxe+TalkToSpirit BlackAxe+TapSap BlackAxe+PickMoonflower BlackAxe+DruidPower BlackAxe+PlantAncient BlackAxe+LeaveForest BlackAxe+Govern BlackAxe+VisitWitch BlackAxe+CutCorruption BlackAxe+TapWillow BlackAxe+PickSwamp BlackAxe+BurnIncense BlackAxe+PackForJourney BlackAxe+HarnessCart BlackAxe+BuildFire BlackAxe+GiveRing BlackAxe+MendCart BlackAxe+LeadAnimal BlackAxe+Dodge BlackSword+* AncientLog+* Sap+* Moonflower+* AncientSapling+* WhiteAntler+* DruidStaff+* Longbow+* MoonTea+* SapBalm+* StandingStone+* Peat+* Resin+* SwampFlower+* ToxicFungus+* WitchWeed+* Essence+* ScaledHide+* Silk+* HerbMask+* ScaleVest+* ContainmentMarker+* Antidote+* RepellentIncense+* BladePoison+* BloodTonic+* SkyIronOre+* SkyIronBar+* StarShard+* StarBlade+* Astrolabe+*",
     "sim": "Axe+Chop Pickaxe+Mine Hoe+Till Hoe+Plant Hoe+Harvest Saw+Craft IronPickaxe+Mine IronAxe+Chop Chisel+Craft FishingRod+Fish Spindle+Craft TanningKnife+Craft BlackPickaxe+Mine BlackAxe+Chop"
   },
   "Crops.DaysToGrow": {
@@ -508,13 +607,15 @@
   },
   "Druids.Cost": {
     "0": "Human",
-    "20": "Wolf Calm",
-    "25": "Bear",
+    "20": "Wolf Calm Roots",
+    "25": "Bear OakSkin Flock",
     "15": "Deer Owl Grow",
-    "30": "HealLand"
+    "30": "HealLand Thorns",
+    "40": "Pack",
+    "50": "Storm"
   },
   "Druids.Effect": {
-    "de graça": "Human",
+    "de graça": "Human Roots OakSkin Thorns Flock Pack Storm",
     "ataque 4, passo rápido, vida ×1,5 · 5 de Vigor por hora": "Wolf",
     "ataque 5, defesa 2, vida ×2,5, passo lento · 8 por hora": "Bear",
     "passo ×1,8, não luta · 3 por hora": "Deer",
@@ -530,8 +631,15 @@
     "cervo": "Deer",
     "coruja": "Owl"
   },
+  "Druids.FormOf": {
+    "Human": "Human Grow Calm HealLand Roots OakSkin Thorns Flock Pack Storm",
+    "Wolf": "Wolf",
+    "Bear": "Bear",
+    "Deer": "Deer",
+    "Owl": "Owl"
+  },
   "Druids.IsForm": {
-    "nao": "Human Grow Calm HealLand",
+    "nao": "Human Grow Calm HealLand Roots OakSkin Thorns Flock Pack Storm",
     "sim": "Wolf Bear Deer Owl"
   },
   "Druids.PerHour": {
@@ -549,7 +657,13 @@
     "Forma de coruja": "Owl",
     "Fazer crescer": "Grow",
     "Acalmar fera": "Calm",
-    "Curar a terra": "HealLand"
+    "Curar a terra": "HealLand",
+    "Raízes aprisionadoras": "Roots",
+    "Pele de carvalho": "OakSkin",
+    "Espinheiros": "Thorns",
+    "Revoada": "Flock",
+    "Chamado da alcateia": "Pack",
+    "Tempestade": "Storm"
   },
   "EngineerRules.BaseSeconds": {
     "40": "Shaft VerticalShaft Gearbox HandCrank WaterWheel Millstone Workbench Oven Bed Table Chair Window Door Chest Crate Strongbox Rug FlowerPot Lamp MarketStall Forge Anvil MasonBench TrainingDummy ApprenticeBench VillageHearth LampPost Beehive Fence Gate Trap TrophyStand Statue Fountain Loom Kiln Vase ClothBanner Smelter ChainSprocket Windmill Windmill2 Windmill3 Windmill4 Ballista SideTable Well CrystalLamp Pedestal SilverBell AlchemyBench WeaponRack MayorDesk Tent IceBox ColdChamber FurRug OfferingPost IgneousAltar DragonSkull StandingStone ContainmentMarker Astrolabe AntlerTrophy",
@@ -584,23 +698,6 @@
   "Fire.Wooden": {
     "sim": "Shaft VerticalShaft Gearbox HandCrank WaterWheel Workbench Bed Table Chair Window Door Chest Crate Strongbox MarketStall TrainingDummy ApprenticeBench LampPost Beehive Fence Gate Trap TrophyStand Loom ClothBanner ChainSprocket Windmill Windmill2 Windmill3 Windmill4 Ballista Catapult SideTable AlchemyBench WeaponRack MayorDesk Tent IceBox OfferingPost AntlerTrophy",
     "nao": "Millstone Oven Rug FlowerPot Lamp Forge Anvil MasonBench VillageHearth Statue Fountain Kiln Vase Smelter Well CrystalLamp Pedestal SilverBell ColdChamber FurRug IgneousAltar DragonSkull StandingStone ContainmentMarker Astrolabe"
-  },
-  "FireMages.Cost": {
-    "8": "Lance",
-    "30": "Wall",
-    "25": "Cool Call",
-    "50": "Calm"
-  },
-  "FireMages.PowerName": {
-    "Lança de fogo": "Lance",
-    "Muro de chamas": "Wall",
-    "Esfriar a lava": "Cool",
-    "Chamar a lava": "Call",
-    "Acalmar o dragão": "Calm"
-  },
-  "FireMages.Reach": {
-    "10": "Lance Wall Cool Call",
-    "30": "Calm"
   },
   "Flora.LeafBlock": {
     "20": "None Oak Birch Apple Orange Cactus",
@@ -681,6 +778,10 @@
     "4": "Hen",
     "8": "Sheep Goat",
     "12": "Cattle"
+  },
+  "HerdRules.Coats": {
+    "0": "Hen Sheep Goat",
+    "3": "Cattle"
   },
   "HerdRules.DaysPerYoung": {
     "4": "Hen",
@@ -2140,6 +2241,8 @@
     "nevasca": "Stopped+Blizzard",
     "sem condutor": "Stopped+NoDriver",
     "sem caminho": "Stopped+NoWay",
+    "quebrada": "Stopped+Broken",
+    "precisa de conserto": "Stopped+NeedsMending",
     "explorando": "Exploring+*",
     "na obra": "Working+*"
   },
@@ -2158,7 +2261,8 @@
     "bando orc": "Raid",
     "patrulha orc": "Patrol",
     "visita": "Visitor",
-    "clã orc": "Clan"
+    "clã orc": "Clan",
+    "conserto": "Mend"
   },
   "Marks.All": {
     "Veteran": "000",
@@ -2490,12 +2594,6 @@
   "PartStyles.HasTiers": {
     "nao": "Shaft VerticalShaft Gearbox HandCrank WaterWheel Millstone Workbench Oven Window Door Chest Crate Strongbox Rug FlowerPot Lamp MarketStall Forge Anvil MasonBench TrainingDummy ApprenticeBench VillageHearth LampPost Beehive Fence Gate Trap TrophyStand Statue Fountain Loom Kiln Vase ClothBanner Smelter ChainSprocket Windmill Windmill2 Windmill3 Windmill4 Ballista Catapult Well CrystalLamp Pedestal SilverBell AlchemyBench WeaponRack MayorDesk Tent IceBox ColdChamber FurRug OfferingPost IgneousAltar DragonSkull StandingStone ContainmentMarker Astrolabe AntlerTrophy",
     "sim": "Bed Table Chair SideTable"
-  },
-  "Pens.KindName": {
-    "Coop": "Hen",
-    "Pasture": "Sheep",
-    "Cattle pasture": "Cattle",
-    "Goat pasture": "Goat"
   },
   "PetRules.Of": {
     "nada": "None",
@@ -3040,6 +3138,65 @@
     "nao": "Shaft VerticalShaft Gearbox HandCrank WaterWheel Millstone Workbench Oven Bed Table Chair Window Door Chest Crate Strongbox Rug FlowerPot Lamp MarketStall Forge Anvil MasonBench TrainingDummy ApprenticeBench VillageHearth LampPost Beehive Fence Gate Trap TrophyStand Statue Fountain Loom Kiln Vase ClothBanner Smelter ChainSprocket Windmill Windmill2 Windmill3 Windmill4 SideTable Well CrystalLamp Pedestal SilverBell AlchemyBench WeaponRack MayorDesk Tent IceBox ColdChamber FurRug OfferingPost IgneousAltar DragonSkull StandingStone ContainmentMarker Astrolabe AntlerTrophy",
     "sim": "Ballista Catapult"
   },
+  "Spells.DruidPowerOf": {
+    "Human": "None Fireball FireWall CoolLava CallLava CalmDragon FireLance EmberStep AshAegis ForgeHeart Phoenix",
+    "Grow": "Grow",
+    "Calm": "Calm",
+    "Wolf": "WolfForm",
+    "Deer": "DeerForm",
+    "Owl": "OwlForm",
+    "HealLand": "HealLand",
+    "Bear": "BearForm",
+    "Roots": "Roots",
+    "OakSkin": "OakSkin",
+    "Thorns": "Thorns",
+    "Flock": "Flock",
+    "Pack": "SpiritPack",
+    "Storm": "Tempest"
+  },
+  "Spells.IsHeld": {
+    "nao": "None Grow Calm WolfForm DeerForm OwlForm HealLand BearForm Fireball FireWall CoolLava CallLava CalmDragon FireLance EmberStep Roots OakSkin Thorns Flock AshAegis ForgeHeart SpiritPack Tempest Phoenix"
+  },
+  "Spells.MagePowerOf": {
+    "Calm": "None Grow Calm WolfForm DeerForm OwlForm HealLand BearForm CalmDragon Roots OakSkin Thorns Flock SpiritPack Tempest",
+    "Ball": "Fireball",
+    "Wall": "FireWall",
+    "Cool": "CoolLava",
+    "Call": "CallLava",
+    "Lance": "FireLance",
+    "Step": "EmberStep",
+    "Aegis": "AshAegis",
+    "Heart": "ForgeHeart",
+    "Phoenix": "Phoenix"
+  },
+  "Spells.Of": {
+    "None": "Human",
+    "WolfForm": "Wolf",
+    "BearForm": "Bear",
+    "DeerForm": "Deer",
+    "OwlForm": "Owl",
+    "Grow": "Grow",
+    "Calm": "Calm",
+    "HealLand": "HealLand",
+    "Roots": "Roots",
+    "OakSkin": "OakSkin",
+    "Thorns": "Thorns",
+    "Flock": "Flock",
+    "SpiritPack": "Pack",
+    "Tempest": "Storm"
+  },
+  "Spells.Of de MagePower": {
+    "Fireball": "Ball",
+    "FireWall": "Wall",
+    "CoolLava": "Cool",
+    "CallLava": "Call",
+    "CalmDragon": "Calm",
+    "FireLance": "Lance",
+    "EmberStep": "Step",
+    "AshAegis": "Aegis",
+    "ForgeHeart": "Heart",
+    "Phoenix": "Phoenix"
+  },
   "Spending.Rare": {
     "GoldOre": "000",
     "Crystal": "001",
@@ -3104,6 +3261,13 @@
     "0.5": "Milk",
     "0.333333": "Ice"
   },
+  "Squads.RoleName": {
+    "Automático": "None",
+    "Linha de frente": "Front",
+    "Ataque": "Attack",
+    "À distância": "Ranged",
+    "Apoio": "Support"
+  },
   "StackLayout.ModelScale": {
     "1": "Heap Crisscross Mound",
     "0.68": "Pyramid"
@@ -3118,11 +3282,18 @@
     "Mound": "Grain Flour Berries Apple Orange Mushroom Carrot Turnip Corn Pumpkin Flax Dye"
   },
   "StockFlows.ForTask": {
-    "Works": "None Wander Sleep Haul Build Scaffold TakeDown Mine Chop Forage Till Plant Harvest BuildObject Visit Shutter Restock Leisure Train Shelter PlantTree Fish GatherHoney Shear CheckSnares Defend HelpUp TendStall Lookout Hunt MoveOrder Patrol WaterField Operate Milk MoveHerd Yoke UnloadCart RaiseMarker FetchBanner RaiseBanner Fertilize Dispatch WarmUp FillIceBox Offering StealTreasure TieOffering Rite MagePower TalkToSpirit TapSap PickMoonflower DruidPower PlantAncient LeaveForest Govern VisitWitch CutCorruption TapWillow PickSwamp BurnIncense BuildFire GiveRing",
+    "Works": "None Wander Sleep Haul Build Scaffold TakeDown Mine Chop Forage Till Plant Harvest BuildObject Visit Shutter Restock Leisure Train Shelter PlantTree Fish GatherHoney Shear CheckSnares Defend HelpUp TendStall Lookout Hunt MoveOrder Patrol WaterField Operate Milk MoveHerd Yoke UnloadCart RaiseMarker FetchBanner RaiseBanner Fertilize Dispatch WarmUp FillIceBox Offering StealTreasure TieOffering Rite MagePower TalkToSpirit TapSap PickMoonflower DruidPower PlantAncient LeaveForest Govern VisitWitch CutCorruption TapWillow PickSwamp BurnIncense BuildFire GiveRing MendCart LeadAnimal Dodge",
     "Eaten": "Eat TakeLunch DrinkTea FeedAnimals Tame TreatPatient TreatPen BringFood TendWolf DrinkPotion GivePotion",
     "Recipe": "Craft",
     "Moved": "TakeProfession TakeCart Equip Militia",
     "CartOut": "LoadCart PackForJourney HarnessCart"
+  },
+  "StockFlows.MarkName": {
+    "": "None",
+    "Acabando": "RunningOut",
+    "Sem lugar": "NoRoom",
+    "Encalhado": "Stuck",
+    "Parou de entrar": "StoppedComing"
   },
   "StockFlows.Origin": {
     "Gathered": "Log Stone Grain Berries Apple Orange Coal CopperOre IronOre GoldOre TinOre SilverOre DarkStone Sandstone Mushroom Carrot Turnip Corn Pumpkin Flax Dye Sapling Fish Honey Wax Herbs Egg Wool Meat Trophy Clay Workbench Hide Milk Crystal GlowMushroom CrawlerGland BlindFish StoneHeart Relic Tablet ThickPelt Ice GlacialCrystal Snowflower GiantBearPelt Obsidian Sulfur Ash BlackIronOre IgneousCrystal IgneousCore SalamanderHide DragonScale DragonSkull AncientLog Sap Moonflower AncientSapling WhiteAntler DruidStaff Peat Resin SwampFlower ToxicFungus WitchWeed Essence ScaledHide Silk SkyIronOre StarShard",
@@ -3488,6 +3659,16 @@
     "sim": "Miners Farmers Woodcutters Fishers Herders",
     "nao": "Frost Bog OldWood"
   },
+  "TownKinds.Folk": {
+    "mineiros": "Miners",
+    "lavradores": "Farmers",
+    "lenhadores": "Woodcutters",
+    "pescadores": "Fishers",
+    "pastores": "Herders",
+    "moradores do frio": "Frost",
+    "moradores do brejo": "Bog",
+    "moradores da mata": "OldWood"
+  },
   "TownKinds.GoodsOf": {
     "(P1 Stone, P2 Pickaxe, W1 Bread, W2 Log)": "Miners",
     "(P1 Grain, P2 Flour, W1 Log, W2 Table)": "Farmers",
@@ -3587,7 +3768,7 @@
     "sim": "Orcs"
   },
   "TravelRules.ToTheCamp": {
-    "nao": "None Raid Return Home Deliver Works Expedition Ambush Help Visit Envoy Embassy Ally Rescue WarBand Migration",
+    "nao": "None Raid Return Home Deliver Works Expedition Ambush Help Visit Envoy Embassy Ally Rescue WarBand Migration Mend Salvage",
     "sim": "Assault Tribute"
   },
   "TreeEntitySystem.KindName": {
