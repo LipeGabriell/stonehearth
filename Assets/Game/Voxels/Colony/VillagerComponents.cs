@@ -647,7 +647,7 @@ namespace Hearth.Village
 
         public const float Bonus = 1.1f;
 
-        public static BuffKind Of(Item dish) => dish == Item.Stew ? BuffKind.Work : dish == Item.ApplePie ? BuffKind.Walk : BuffKind.None;
+        public static BuffKind Of(Item dish) => ItemSheets.Of(dish).Dish;
 
         /// <summary>The speed factor this lift gives to work or to walking, now.</summary>
         public static float Factor(in MealBuff b, BuffKind kind, double now) => b.Kind == kind && now < b.Until ? Bonus : 1f;

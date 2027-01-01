@@ -303,7 +303,7 @@ namespace Hearth.Client
         /// <summary>Os grupos da grade: os do estoque, com as armas e proteções juntas, como na prancha.</summary>
         static string RecipeGroup(Item item)
         {
-            if (CraftQualities.IsWeapon(item) || CraftQualities.IsArmor(item) || item == Item.ObsidianArrow || item == Item.FirePot) return "Armas e proteção";
+            if (ItemSheets.Of(item).Gear is ItemGear.Weapon or ItemGear.Clothing or ItemGear.Ammo) return "Armas e proteção";
             ItemKind kind = ItemKinds.Of(item);
             return kind == ItemKind.Tool ? "Ferramentas" : ItemKinds.Name(kind);
         }

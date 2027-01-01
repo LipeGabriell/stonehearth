@@ -162,8 +162,7 @@ namespace Hearth.Voxels.Tests
                 int recipe = Recipes.Making(item);
                 Assert.GreaterOrEqual(recipe, 0, $"{item} tem receita");
                 RecipeDef r = Recipes.All[recipe];
-                Assert.AreEqual(Knowledge.None, r.Knowledge, $"{item} não pede tábua de ruína");
-                Assert.IsFalse(r.Sky || r.Spirit != 0 || r.Witch != 0 || r.Origin != 0, $"{item} não pede nada que um mundo possa não ter");
+                Assert.IsEmpty(r.Locks, $"{item} não pede nada que um mundo possa não ter");
                 Reach(r.In1, depth + 1);
                 if (r.N2 > 0) Reach(r.In2, depth + 1);
             }

@@ -35,16 +35,17 @@ namespace Hearth.Village
             _ => 1f,
         };
 
-        /// <summary>O fator da melhor arma (ou armadura) entre as peças que alguém usa; com a lâmina na mão
-        /// (held), só a dela conta, não a da espada guardada.</summary>
-        public static float Best(in DynamicBuffer<Piece> worn, bool weapon, Item held = default)
+        /// <summary>O fator da melhor entre as peças que alguém usa, das que estão no conjunto (as armas ou as
+        /// roupas: <see cref="ItemSheets.Weapons"/>); com a lâmina na mão (held), só a dela conta, não a da
+        /// espada guardada. O conjunto vem pronto porque a ficha não se lê de dentro do Burst.</summary>
+        public static float Best(in DynamicBuffer<Piece> worn, in ItemSet among, Item held = default)
         {
             CraftQuality best = CraftQuality.Common;
             for (int i = 0; i < worn.Length; i++)
             {
                 Piece p = worn[i];
-                if (weapon && held != default && p.Item != held) continue;
-                if ((weapon ? CraftQualities.IsWeapon(p.Item) : CraftQualities.IsArmor(p.Item)) && p.Quality > best) best = p.Quality;
+                if (held != default && p.Item != held) continue;
+                if (among.Has(p.Item) && p.Quality > best) best = p.Quality;
             }
             return Factor(best);
         }
@@ -107,17 +108,13 @@ namespace Hearth.Village
             (math.hash(new int4(makerId, day, piece, 0x0F1C105)) >> 8) / (float)(1 << 24);
 
         /// <summary>Equipamento e ferramenta (dura e muda de mão): guarda autoria mesmo comum.</summary>
-        public static bool IsGear(Item item) => IsWeapon(item) || IsArmor(item) || IsTool(item);
+        public static bool IsGear(Item item) => ItemSheets.Of(item).Gear is ItemGear.Weapon or ItemGear.Clothing or ItemGear.Tool;
 
-        public static bool IsWeapon(Item item) => item is Item.Sword or Item.BlackSword or Item.StarBlade or Item.WoodenSword or Item.Bow
-            or Item.Longbow or Item.Crossbow or Item.MilitiaSpear or Item.Sling or Item.Shield;
+        public static bool IsWeapon(Item item) => ItemSheets.Of(item).Gear == ItemGear.Weapon;
 
-        public static bool IsArmor(Item item) => item is Item.Helmet or Item.Vest or Item.ScaleArmor or Item.ScaleVest
-            or Item.FurCoat or Item.SalamanderSuit or Item.HerbMask;
+        public static bool IsArmor(Item item) => ItemSheets.Of(item).Gear == ItemGear.Clothing;
 
-        public static bool IsTool(Item item) => item is Item.IronPickaxe or Item.IronAxe or Item.BlackPickaxe or Item.BlackAxe
-            or Item.Pickaxe or Item.Axe or Item.Saw or Item.Chisel or Item.Compass or Item.Crook or Item.EngineerSquare
-            or Item.FishingRod or Item.Hoe or Item.Lute or Item.Spindle or Item.TanningKnife;
+        public static bool IsTool(Item item) => ItemSheets.Of(item).Gear == ItemGear.Tool;
 
         public static bool IsPotion(Item item) => Alchemy.Of(item, out _);
 
@@ -537,7 +534,7 @@ namespace Hearth.Village
         {
             if (!Has(em, v)) return 1f;
             Item held = weapon && em.HasComponent<Equipment>(v) ? Combat.BladeOf(em.GetComponentData<Villager>(v).Profession, em.GetComponentData<Equipment>(v)) : default;
-            return GearQuality.Best(em.GetBuffer<Piece>(v, true), weapon, held);
+            return GearQuality.Best(em.GetBuffer<Piece>(v, true), weapon ? ItemSheets.Weapons : ItemSheets.Clothing, weapon ? held : default);
         }
 
         /// <summary>

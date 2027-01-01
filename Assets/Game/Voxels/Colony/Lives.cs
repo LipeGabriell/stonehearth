@@ -56,9 +56,6 @@ namespace Hearth.Village
         public const int StatSpread = 1;
         /// <summary>A child taking a parent's trade starts with this much of the parent's experience.</summary>
         public const float LearnedAtHome = 0.25f;
-        public const int FamilyNearby = 5, FarFromFamily = -8;
-        public const int FamilyMourning = -15; public const float FamilyMourningDays = 5f;
-        public const int TookInAChild = 5; public const float TookInAChildDays = 5f;
         public const int WidowedDays = 10;
 
         public static readonly string[] Surnames =

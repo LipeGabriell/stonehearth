@@ -28,12 +28,6 @@ namespace Hearth.Village
         public const float OpenSeconds = 20f;
 
         // ------------------------------------------------------------ a carroça
-        /// <summary>A carroça: o Engenheiro (hoje o engenheiro de cerco) na bancada, 4 toras e 1 barra de ferro, 30 s.</summary>
-        public const int CartLogs = 4, CartIron = 1;
-        public const float CartCraftSeconds = 30f;
-        /// <summary>O arreio: o Curtidor, 2 couros.</summary>
-        public const int HarnessLeather = 2;
-        public const float HarnessCraftSeconds = 12f; // PROVISÓRIO: a spec não dá o tempo
         /// <summary>Lacuna M-012: o tempo de pôr o arreio na carroça, junto dela. PROVISÓRIO: a spec não dá o tempo.</summary>
         public const float HarnessSeconds = 5f;
         /// <summary>Pilhas: sem arreio, com arreio (o boi: HerdRules).</summary>

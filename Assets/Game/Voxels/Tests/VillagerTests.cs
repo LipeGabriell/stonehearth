@@ -1767,7 +1767,7 @@ namespace Hearth.Voxels.Tests
             Stock(Item.Grain, 2);
             Stock(Item.Apple, 1);
             Entity cook = Villager(new int3(30, Floor, 24), Profession.Cook);
-            int recipe = System.Array.FindIndex(Recipes.All, r => r.Out == Item.Stew && r.Origin == 0);
+            int recipe = System.Array.FindIndex(Recipes.All, r => r.Out == Item.Stew && r.Locks.Length == 0);
             Assert.GreaterOrEqual(recipe, 0);
             Assert.AreEqual("precisa de um forno", Recipes.Missing(_em, recipe));
             Assert.AreEqual(PlaceError.None, MechanicsApi.TryPlace(_em, PartKind.Oven, new int3(34, Floor, 22), 0, out _));

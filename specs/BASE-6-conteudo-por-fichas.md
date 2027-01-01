@@ -4,6 +4,14 @@ Pedido do Felipe (26/12), depois de aprovar o combate por fichas (BASE-5): "já 
 
 O problema procurado: acrescentar uma coisa nova obriga a mexer em muitos arquivos, copiar uma regra ou aumentar uma lista de casos. O combate ficou de fora, porque já tem a BASE-5. Aqui só aparecem as ligações com ele.
 
+**Andamento (27/12):** F1 veio com a BASE-5 (`Voxels/Sheets`); feitos F2, P1, I1, I2 e I3. Faltam C1 a C3, Q1 a Q3 e B1 a B3. Diferenças do desenho:
+
+- O carregador lê o JSON sem reflexão, então não há classe de ficha para o IL2CPP remover e o `link.xml` não foi preciso. O executável ainda não foi testado.
+- Um tipo cujo id é nome do código (`SheetKind.Ids`) cobra ficha para todo nome.
+- A receita tem `ordem`, para as listas e os pedidos automáticos ficarem como eram. Ela não precisa ser escrita numa receita nova.
+- Ficaram em código, para o lote do assunto: o que cada poção é (Poções), quanto cada roupa protege (Q2), a que tarefa cada ferramenta serve (B1), as listas de comida vegetal, presentes e raridades.
+- A falta de ícone e de modelo sai no `fichas conferir`, e não ao abrir o jogo: procurar 194 arquivos custa tempo.
+
 Lido sobre `feat/horizontes-h3` em `f8306a45`. Nada foi rodado no Unity. As contagens vêm de um script que lê o C# e de buscas no código, sem contar testes nem a bancada de depuração. Os erros da seção 6 foram achados lendo o código, então cada um precisa de um teste que o mostre antes do conserto.
 
 ---

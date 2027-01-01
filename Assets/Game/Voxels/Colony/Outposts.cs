@@ -179,9 +179,6 @@ namespace Hearth.Village
         public const int VillageFoodReserve = 4;
         /// <summary>Hungrier than this, with nothing to eat at the post: the resident walks home.</summary>
         public const float LeaveHunger = 0.15f;
-        /// <summary>"Passou fome no posto". PROVISIONAL value: the spec gives no number.</summary>
-        public const sbyte StarvedAtPostMood = -10;
-        public const float StarvedAtPostDays = 3f;
         /// <summary>A lookout on watch at the post sees orc bands on the road this near the marker (blocks).</summary>
         public const float LookoutReach = 60f;
         /// <summary>A planned marker with no founder on the way is given up after this.</summary>
@@ -208,7 +205,7 @@ namespace Hearth.Village
         };
 
         /// <summary>The tools the supply rule carries (and that stay at the post).</summary>
-        public static bool IsTool(Item item) => item is Item.Pickaxe or Item.IronPickaxe or Item.Axe or Item.IronAxe or Item.BlackPickaxe or Item.BlackAxe;
+        public static bool IsTool(Item item) => Professions.ToolSpeed(item) > 1f;
     }
 
     [Serializable]

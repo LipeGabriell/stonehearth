@@ -24,10 +24,10 @@ namespace Hearth.Fighting
 
         public static void Register()
         {
-            DebugBench.Register(F, "fichas", "[filtro=]", "Lista as fichas de combate carregadas.", List, changes: false);
-            DebugBench.Register(F, "fichas conferir", "", "Confere os arquivos das fichas sem trocar nada: erros e avisos com arquivo, linha e id.", c => { SheetReport r = SheetLibrary.Check(SheetLibrary.ReadFolder(SheetLibrary.Folder), out SheetSet _); return (r.Ok ? "Nenhum erro. " : "") + r.Text(40); }, changes: false);
+            DebugBench.Register(F, "fichas", "[filtro=]", "Lista as fichas carregadas.", List, changes: false);
+            DebugBench.Register(F, "fichas conferir", "", "Confere os arquivos das fichas sem trocar nada: erros e avisos com arquivo, linha e id, e a arte que falta.", Check, changes: false);
             DebugBench.Register(F, "fichas recarregar", "", "Confere e troca as fichas com o jogo aberto. Com erro, ficam as que estavam.", Reload, changes: false);
-            DebugBench.Register(F, "ficha", "id=javali-rei", "A ficha final de um lutador, golpe, estado, área, lado ou camada, com a herança resolvida e de onde veio cada valor.", Show, changes: false);
+            DebugBench.Register(F, "ficha", "id=javali-rei", "Uma ficha inteira (lutador, golpe, pensamento...), com a herança resolvida e de onde veio cada valor.", Show, changes: false);
             DebugBench.Register(F, "golpe", "id=javali-rei.investida [quem=perto] [em=]", "Um lutador de ficha usa aquele golpe agora, com o aviso. quem= o número dele, o id da ficha ou perto. Sem em=, vai no alvo dele.", Strike);
             DebugBench.Register(F, "golpes livres", "[sim|nao]", "Os lutadores de ficha escolhem golpe sem recarga nem distância.", c => { bool on = c.Positional(0, "sim") != "nao"; Entity w = CombatFighters.World(c.Em); CombatWorld s = c.Em.GetComponentData<CombatWorld>(w); s.FreeStrikes = on; c.Em.SetComponentData(w, s); return on ? "Golpes livres: sem recarga nem distância." : "Golpes com as regras da ficha."; });
             DebugBench.Register(F, "fase", "id=ferido [quem=perto]", "Põe um lutador de ficha numa fase: a vida dele desce até o gatilho.", Phase);
@@ -69,6 +69,15 @@ namespace Hearth.Fighting
                     if (ids.Count > 0) sb.Append(sb.Length > 0 ? "\n" : "").Append('[').Append(k.Name).Append("] ").Append(string.Join(", ", ids));
                 }
             return sb.Length > 0 ? sb.ToString() : $"Nenhuma ficha com \"{filter}\".";
+        }
+
+        static string Check(BenchCall c)
+        {
+            SheetReport r = SheetLibrary.Check(SheetLibrary.ReadFolder(SheetLibrary.Folder), out SheetSet set);
+            if (!r.Ok) return r.Text(40);
+            var sb = new StringBuilder("Nenhum erro. ").Append(r.Text(40));
+            foreach (SheetDomain d in SheetLibrary.Domains) if (d.Lacks != null) sb.Append('\n').Append(d.Lacks(set));
+            return sb.ToString();
         }
 
         static string Reload(BenchCall c)

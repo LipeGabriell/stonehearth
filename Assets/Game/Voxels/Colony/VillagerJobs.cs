@@ -2011,7 +2011,7 @@ namespace Hearth.Village
 
         // ------------------------------------------------------------------ free time
 
-        static bool IsFruit(Item item) => item == Item.Apple || item == Item.Orange || item == Item.Berries;
+        static bool IsFruit(Item item) => ItemSheets.Of(item).Fruit;
 
         /// <summary>Free time, where it would otherwise be wandering: by the campfire after dark,
         /// a chat with another idle villager nearby (handing over a fruit if they carry one), now

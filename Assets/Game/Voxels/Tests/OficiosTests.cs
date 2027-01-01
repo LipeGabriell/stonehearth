@@ -304,7 +304,7 @@ namespace Hearth.Voxels.Tests
         {
             EntityManager em = hall.Em;
             int before = hall.InStock(Item.MilitiaSpear);
-            hall.Stock(Item.Log, n * MilitiaRules.SpearLogs);
+            hall.Stock(Item.Log, n * Recipes.All[Recipes.Making(Item.MilitiaSpear)].N1);
             ProductionApi.AddOrder(em, RecipeOf(Item.MilitiaSpear), OrderMode.Once, n);
             for (int i = 0; i < 6000 && hall.InStock(Item.MilitiaSpear) < before + n; i++)
             {
@@ -620,7 +620,7 @@ namespace Hearth.Voxels.Tests
             var inputs = OrderArtisans.Inputs(em, rack);
             Assert.AreEqual(Item.Log, inputs[0].item);
             Assert.AreEqual(1, inputs[0].have);
-            Assert.AreEqual(MilitiaRules.RackLogs, inputs[0].need, "1/2: falta, em vermelho na tela");
+            Assert.AreEqual(2, inputs[0].need, "1/2: falta, em vermelho na tela");
         }
 
         [Test]

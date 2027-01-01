@@ -442,36 +442,36 @@ namespace Hearth.Client
             return row;
         }
 
-        static VisualElement ThoughtIcon(ThoughtKind kind) => kind switch
+        /// <summary>O desenho que a ficha do pensamento pede: um item, um ícone ou um glifo em pixels.</summary>
+        static VisualElement ThoughtIcon(ThoughtKind kind)
         {
-            ThoughtKind.WellFed or ThoughtKind.AteAtTable or ThoughtKind.SavoredAMeal or ThoughtKind.VariedMenu
-                or ThoughtKind.AteFavouriteFood or ThoughtKind.AteInANicePlace or ThoughtKind.AteInALovelyPlace => Thing(Item.Stew),
-            ThoughtKind.GotAFruit => Thing(Item.Apple),
-            ThoughtKind.Hungry or ThoughtKind.Starving => Thing(Item.Bread),
-            ThoughtKind.Tired or ThoughtKind.Exhausted => PixelScript.Element(PixelScript.Sleep, Cozy.InkSoft, Px),
-            ThoughtKind.Rested or ThoughtKind.SleptInBed or ThoughtKind.SleptInOwnBed or ThoughtKind.SleptInACozyRoom
-                or ThoughtKind.SleptInALovelyRoom or ThoughtKind.SleptInOwnRoom => Thing(Item.Bed),
-            ThoughtKind.SatInAFineChair => Thing(Item.Chair),
-            ThoughtKind.HasATrade or ThoughtKind.GoodAtTheirTrade => Thing(Item.Trophy),
-            ThoughtKind.HadAChat or ThoughtKind.HasAFamily => Cozy.Icon("icons/people", BalloonInk, IconSize),
-            ThoughtKind.SatByTheFire => Cozy.Icon("icons/campfire", Cozy.Honey, IconSize),
-            ThoughtKind.HasAMayor => Cozy.Icon("icons/crown", Cozy.Honey, IconSize),
-            ThoughtKind.TimeInNature => Thing(Item.Sapling),
-            ThoughtKind.EnjoyingSolitude => Cozy.Icon("icons/person", BalloonInk, IconSize),
-            ThoughtKind.ColdOutside or ThoughtKind.Freezing or ThoughtKind.HasACold => PixelScript.Element(PixelScript.Snow, new Color(0.45f, 0.62f, 0.85f), Px),
-            ThoughtKind.HasAFever => Cozy.Icon("uiicons/fever", Color.white, IconSize),
-            ThoughtKind.HasRot => Cozy.Icon("icons/heart", Cozy.Terracotta, IconSize),
-            ThoughtKind.LovelySquare or ThoughtKind.Festival or ThoughtKind.CozyVillage => Cozy.Icon("icons/flag", Cozy.Berry, IconSize),
-            ThoughtKind.Weak => Cozy.Icon("icons/person", Cozy.Terracotta, IconSize),
-            _ => PixelScript.Element(PixelScript.Heart, kind == ThoughtKind.Mourning ? Cozy.InkSoft : Cozy.Berry, Px),
-        };
+            ThoughtSheet t = ThoughtSheets.Of(kind);
+            if (t.IconItem.HasValue) return Thing(t.IconItem.Value);
+            Color tint = t.Tint switch
+            {
+                "tinta" => BalloonInk,
+                "tinta-suave" => Cozy.InkSoft,
+                "mel" => Cozy.Honey,
+                "terracota" => Cozy.Terracotta,
+                "azul-frio" => new Color(0.45f, 0.62f, 0.85f),
+                "original" => Color.white,
+                _ => Cozy.Berry,
+            };
+            return t.Icon switch
+            {
+                "pixel/heart" => PixelScript.Element(PixelScript.Heart, tint, Px),
+                "pixel/sleep" => PixelScript.Element(PixelScript.Sleep, tint, Px),
+                "pixel/snow" => PixelScript.Element(PixelScript.Snow, tint, Px),
+                _ => Cozy.Icon(t.Icon, tint, IconSize),
+            };
+        }
 
         /// <summary>An item drawn from its own voxel model (Sprites/itemicons), a little bigger than
         /// the flat icons: in a balloon a thing reads best as the thing itself.</summary>
         static VisualElement Thing(Item item) => Cozy.ItemIcon(item, IconSize + 6f);
 
         /// <summary>The fruit of a cue (an apple when it does not say).</summary>
-        static Item FruitOf(Item item) => item == Item.Orange || item == Item.Berries ? item : Item.Apple;
+        static Item FruitOf(Item item) => ItemSheets.Of(item).Fruit ? item : Item.Apple;
 
         /// <summary>Goods on a stall's balloon, a different one now and then.</summary>
         static readonly Item[] Goods = { Item.Bread, Item.ApplePie, Item.Cloth, Item.Pot, Item.Vase, Item.Honey, Item.Candle, Item.Chair };

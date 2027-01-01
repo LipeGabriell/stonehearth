@@ -75,6 +75,10 @@ namespace Hearth.Sheets
         public SheetShape Text(string name, string doc, bool required = false, string or = "") =>
             Add(new SheetField { Name = name, Doc = doc, Type = SheetFieldType.Text, Required = required, Default = or });
 
+        /// <summary>Uma lista de textos.</summary>
+        public SheetShape Texts(string name, string doc) =>
+            Add(new SheetField { Name = name, Doc = doc, Type = SheetFieldType.Text, List = true });
+
         /// <summary>Um número. <paramref name="min"/> 0 por padrão: negativo só onde a ficha disser.</summary>
         public SheetShape Number(string name, string doc, double or = 0, bool required = false, double min = 0, double max = double.PositiveInfinity, bool aboveMin = false) =>
             Add(new SheetField { Name = name, Doc = doc, Type = SheetFieldType.Number, Required = required, Default = or, Min = min, Max = max, AboveMin = aboveMin });
@@ -101,8 +105,8 @@ namespace Hearth.Sheets
             Add(new SheetField { Name = name, Doc = doc, Type = SheetFieldType.Sheets, Kind = kind, List = true });
 
         /// <summary>Pares nome: número, com os nomes de uma lista fechada.</summary>
-        public SheetShape Numbers(string name, string doc, Func<IReadOnlyCollection<string>> keys, double min = 0) =>
-            Add(new SheetField { Name = name, Doc = doc, Type = SheetFieldType.Map, Options = keys, Min = min });
+        public SheetShape Numbers(string name, string doc, Func<IReadOnlyCollection<string>> keys, double min = 0, bool required = false) =>
+            Add(new SheetField { Name = name, Doc = doc, Type = SheetFieldType.Map, Options = keys, Min = min, Required = required });
 
         /// <summary>Pares id de ficha: escolha.</summary>
         public SheetShape Choices(string name, string doc, string kind, Func<IReadOnlyCollection<string>> values) =>
@@ -123,8 +127,24 @@ namespace Hearth.Sheets
         public string[] NotInherited = Array.Empty<string>();
         /// <summary>O que há de errado com um id deste tipo (null: nada). O padrão é <see cref="SheetIds.Problem"/>.</summary>
         public Func<string, string> IdProblem = SheetIds.Problem;
+        /// <summary>Os ids de um tipo que o código cita pelo nome (os valores de um enum): outro nome é erro, e
+        /// nome sem ficha também. Null: o tipo só existe nas fichas, e o id é livre.</summary>
+        public Func<IReadOnlyCollection<string>> Ids;
         /// <summary>Regras deste tipo, com todas as fichas já ligadas: erros e avisos vão no relatório.</summary>
         public Action<SheetSet, Sheet, SheetReport> Check;
+    }
+
+    /// <summary>Os nomes de um enum do jogo, para os ids e as escolhas das fichas.</summary>
+    public static class SheetNames<T> where T : struct, Enum
+    {
+        static string[] s_all;
+
+        /// <summary>Todos, na ordem do código.</summary>
+        public static string[] All => s_all ??= Enum.GetNames(typeof(T));
+        /// <summary>Todos menos um (o "nenhum" do enum).</summary>
+        public static string[] AllBut(T none) => Array.FindAll(All, n => n != none.ToString());
+        /// <summary>O valor de um nome já conferido.</summary>
+        public static T Of(string name) => (T)Enum.Parse(typeof(T), name);
     }
 
     /// <summary>

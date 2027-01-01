@@ -1,0 +1,21 @@
+[
+  { "id": "AncientLog", "nome": "Tora ancestral", "plural": "toras ancestrais",
+    "tipo": "madeira", "valor": 12, "carga": 5, "cor": "6E523A", "icone_provisorio": "icons/lumber",
+    "vem_de": "Floresta ancestral · galhos caídos, ou derrube uma árvore ancestral." },
+  { "id": "AncientSapling", "nome": "Muda ancestral", "plural": "mudas ancestrais",
+    "tipo": "madeira", "valor": 60, "carga": 1, "cor": "5C9660", "icone_provisorio": "uiicons/folha" },
+  { "id": "Log", "nome": "Tora", "plural": "toras",
+    "tipo": "madeira", "valor": 2, "carga": 5, "cor": "845E3E", "pilha": "toras", "combustivel": true,
+    "vem_de": "Marque árvores para cortar." },
+  { "id": "Resin", "nome": "Resina", "plural": "resinas",
+    "tipo": "madeira", "valor": 6, "carga": 10, "cor": "C48C3C", "icone_provisorio": "icons/pouch",
+    "vem_de": "Pântano · sangre um salgueiro." },
+  { "id": "Sap", "nome": "Seiva", "um": "porção de seiva", "plural": "porções de seiva",
+    "tipo": "madeira", "valor": 15, "carga": 10, "cor": "D6AA4A", "icone_provisorio": "icons/pouch",
+    "vem_de": "Floresta ancestral · sangre uma árvore ancestral." },
+  { "id": "Sapling", "nome": "Muda de árvore", "plural": "mudas de árvore",
+    "tipo": "madeira", "valor": 2, "carga": 10, "cor": "75A95B" },
+  { "id": "Wax", "nome": "Cera", "um": "unidade de cera", "plural": "unidades de cera",
+    "tipo": "madeira", "valor": 3, "carga": 10, "cor": "F0DA9C",
+    "vem_de": "Fazendeiro · colha nas colmeias." }
+]

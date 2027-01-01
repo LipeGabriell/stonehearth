@@ -160,6 +160,10 @@ namespace Hearth.Voxels.Tests
 
         static int RecipeOf(Item out_) => System.Array.FindIndex(Recipes.All, r => r.Out == out_);
 
+        /// <summary>A bruxa já ensinou esta receita (a tranca "bruxa:" da ficha está aberta).</summary>
+        static bool WitchTaught(EntityManager em, int recipe) =>
+            RecipeLocks.Open(em, System.Array.Find(Recipes.All[recipe].Locks, k => RecipeLocks.Text(k).StartsWith("bruxa:")));
+
         static float2 Toward(float2 from, float d) => from + new float2(d, 0f);
 
         // ------------------------------------------------------------------ 2 · andar e a carroça
@@ -542,7 +546,7 @@ namespace Hearth.Voxels.Tests
             {
                 int r = RecipeOf(i);
                 Assert.GreaterOrEqual(r, 0);
-                Assert.IsFalse(Swamps.Taught(em, Recipes.All[r].Witch), $"{i}: sem pagar, não aparece");
+                Assert.IsFalse(WitchTaught(em, r), $"{i}: sem pagar, não aparece");
             }
             em.SetComponentData(Colony.Ensure(em), new Treasury { Coins = 100 });
             var order = new WitchOrder { Service = WitchService.TeachRecipe, Pay = WitchPay.Coins, Arg = Swamps.IncenseBit };
@@ -551,7 +555,7 @@ namespace Hearth.Voxels.Tests
             StringAssert.Contains("ensinou", answer);
             Assert.AreEqual(100 - SwampRules.RecipeCoins, em.GetComponentData<Treasury>(Colony.Ensure(em)).Coins, "60 moedas");
             foreach (Item i in swamp)
-                Assert.AreEqual(i == Item.RepellentIncense, Swamps.Taught(em, Recipes.All[RecipeOf(i)].Witch), $"{i}: só a paga aparece");
+                Assert.AreEqual(i == Item.RepellentIncense, WitchTaught(em, RecipeOf(i)), $"{i}: só a paga aparece");
             // Com essência: 3 por receita; a raiz mostrada por 2; antídoto 20 moedas, até 2 por dia.
             string paid = Swamps.Deal(em, new WitchOrder { Service = WitchService.TeachRecipe, Pay = WitchPay.Essence, Arg = Swamps.AntidoteBit }, 3, f.Now, out _, out _, out int used);
             Assert.AreEqual(3, used, paid);

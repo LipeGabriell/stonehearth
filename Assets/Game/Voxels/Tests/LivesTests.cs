@@ -400,7 +400,7 @@ namespace Hearth.Voxels.Tests
             em.SetComponentData(outpost, new Settlement { Kind = SettlementKind.Outpost, Radius = 1 });
             Lives.MoveByOrder(em, b, outpost);
             Assert.IsTrue(HasThought(em, a, ThoughtKind.FarFromFriend) && HasThought(em, b, ThoughtKind.FarFromFriend));
-            Assert.AreEqual(BondRules.FarFromFriend, Thoughts.Value(ThoughtKind.FarFromFriend));
+            Assert.AreEqual(-4, Thoughts.Value(ThoughtKind.FarFromFriend));
             Lives.HourThoughts(em);
             Assert.AreEqual(BondRules.FriendNearby, ValueOf(em, a, ThoughtKind.FriendNearby), "one friend left near: +3");
             Defense.Die(em, c, "de febre, sem tratamento");
@@ -445,7 +445,7 @@ namespace Hearth.Voxels.Tests
             em.AddComponentData(b, new Family { PartnerId = Id(em, a) });
             Defense.Die(em, a, "de febre, sem tratamento");
             Assert.IsTrue(HasThought(em, b, ThoughtKind.FamilyMourning));
-            Assert.AreEqual(FamilyRules.FamilyMourning, Thoughts.Value(ThoughtKind.FamilyMourning));
+            Assert.AreEqual(-15, Thoughts.Value(ThoughtKind.FamilyMourning));
             Assert.IsTrue(Marks.Has(Of(em, b), VillagerMark.Mourner));
             Assert.AreEqual(MarkRules.MournerBadWeight, Marks.BadThoughtWeight(Of(em, b)), 1e-5f);
             Assert.IsFalse(em.HasComponent<Family>(b), "widowed");
@@ -484,7 +484,7 @@ namespace Hearth.Voxels.Tests
             Lives.HourThoughts(em);
             Assert.IsTrue(HasThought(em, a, ThoughtKind.FarFromFamily));
             Assert.IsFalse(HasThought(em, a, ThoughtKind.FamilyNearby));
-            Assert.AreEqual(FamilyRules.FarFromFamily, Thoughts.Value(ThoughtKind.FarFromFamily));
+            Assert.AreEqual(-8, Thoughts.Value(ThoughtKind.FarFromFamily));
             // The partner goes too: the child goes along, and they are together again.
             Lives.MoveByOrder(em, b, outpost);
             Assert.AreEqual(outpost, Lives.HomeEntity(em, kid));

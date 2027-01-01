@@ -12,7 +12,7 @@ namespace Hearth.Village
         /// <summary>Uma joia de ouro por pessoa: cada um do par leva uma ao outro.</summary>
         public const int JewelsEach = 1;
         /// <summary>Ânimo de quem usa a aliança do casamento, enquanto dura, em centésimos.</summary>
-        public const int Mood = 4;
+        public static int Mood => Thoughts.Value(ThoughtKind.WearsAWeddingRing);
         /// <summary>Segundos da entrega.</summary>
         public const float GiveSeconds = 2f;
         /// <summary>A até quantos blocos do par a entrega acontece, e quantas vezes vai atrás dele.</summary>
