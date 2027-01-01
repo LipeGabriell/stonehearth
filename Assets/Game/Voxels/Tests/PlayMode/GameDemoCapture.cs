@@ -3238,6 +3238,18 @@ namespace Hearth.Voxels.Tests
             yield return Capture("game-atlas-mundos.png");
             GameUI.Instance.ShowNewWorld(_ => { }, () => { });
             yield return Capture("game-newworld.png");
+            // Os três relevos, com a geração nova escolhida.
+            byte relief = GameUI.Instance.ChosenStyle;
+            foreach (string tip in new[] { "Relevo", TerrainStyles.Name(TerrainStyles.Geo) })
+            {
+                var choice = GameUI.Instance.GetComponent<UIDocument>().rootVisualElement.Query<Button>().Where(b => b.tooltip != null && b.tooltip.StartsWith(tip)).First();
+                Assert.IsNotNull(choice, tip);
+                using (var press = NavigationSubmitEvent.GetPooled()) { press.target = choice; choice.SendEvent(press); }
+                yield return new WaitForSecondsRealtime(.65f);
+            }
+            Assert.AreEqual(TerrainStyles.Geo, GameUI.Instance.ChosenStyle);
+            yield return Capture("game-newworld-relevo.png");
+            GameUI.Instance.ChosenStyle = relief;
             GameUI.Instance.ShowSettings(() => { });
             yield return Capture("game-settings.png");
             var atlasRoot = GameUI.Instance.GetComponent<UIDocument>().rootVisualElement;
