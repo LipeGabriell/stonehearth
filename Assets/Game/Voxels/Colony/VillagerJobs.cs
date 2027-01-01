@@ -3716,6 +3716,13 @@ namespace Hearth.Village
                     {
                         if (searched) tried++; // o que já se sabia não gasta a vez dos outros blocos
                         if (!anyStuck) { anyStuck = true; firstStuck = t.Voxel; }
+                        if (searched && Nav.Expansions > PathBudget)
+                        {
+                            // O quadro já procurou o bastante: esta pessoa segue daqui no próximo. O que falhou fica
+                            // lembrado, então cada vez sobra menos a procurar.
+                            _think[v] = 0f;
+                            return true;
+                        }
                         continue;
                     }
                     if (!Reserve(t.Voxel, v)) continue;
