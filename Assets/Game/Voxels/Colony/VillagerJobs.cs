@@ -3951,6 +3951,7 @@ namespace Hearth.Village
                     SetStatus(v, "esperando alguém sair da frente");
                     return;
                 }
+                _unburyAll = 3;
             }
             _waitedFor.Remove(v);
             ushort before = _construction.CurrentBlock(task.Target);

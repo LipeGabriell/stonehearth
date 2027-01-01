@@ -283,7 +283,14 @@ namespace Hearth.Village
                 int3 f = em.GetComponentData<VillagerBody>(v).Feet;
                 _feet.Add(f);
                 for (int h = 0; h < CharacterScale.BodyCells; h++) _occupied.Add(f + new int3(0, h, 0));
+                // Quem está no meio de um passo já ocupa também o lugar em que entra: ninguém põe um bloco ali.
+                PathState walking = em.GetComponentData<PathState>(v);
+                if (!walking.Active) continue;
+                DynamicBuffer<PathStep> ahead = em.GetBuffer<PathStep>(v, true);
+                if (walking.Next >= ahead.Length) continue;
+                for (int h = 0; h < CharacterScale.BodyCells; h++) _occupied.Add(ahead[walking.Next].Cell + new int3(0, h, 0));
             }
+            if (_unburyAll > 0) _unburyAll--;
             Nav.Expansions = 0;
             if (_moveOrders.Count > 0) ApplyMoveOrders();
             if (_packOrders.Count > 0) ApplyPackOrders(); // lacunas M-003 a M-005
@@ -341,7 +348,7 @@ namespace Hearth.Village
                 // H4-5: sem a ferramenta, no rito, em voo de coruja: nada mais neste quadro.
                 if (_anyForestCare && ForestBody(v)) { FlushWalks(); continue; }
                 if (SwampBody(v)) { FlushWalks(); continue; } // H4-4: puxado pelo sapo-boi
-                if (_livedNow) Unbury(v); // um bloco posto em cima dele: sai na sua vez
+                if (_livedNow || _unburyAll > 0) Unbury(v);
                 Explore(v);
                 if (canBatch)
                 {
@@ -799,7 +806,7 @@ namespace Hearth.Village
         {
             int n = _haulRequests.Count;
             if (n == 0) return;
-            bool batch = n >= 4;
+            bool batch = n >= 4 && _w.HasObjectTable; // o lote lê a tabela de objetos colocados; sem ela (um mundo só de terreno), um por um
             using var inputs = new NativeArray<NavBatchRequest>(batch ? n : 0, Allocator.TempJob);
             using var targets = new NativeArray<int3>(batch ? _haulGoals.Count : 0, Allocator.TempJob);
             using var paths = new NativeArray<int3>(batch ? n * NavBatch.DefaultMaxPathLength : 0, Allocator.TempJob);

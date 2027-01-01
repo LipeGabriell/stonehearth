@@ -289,18 +289,17 @@ namespace Hearth.Village
             }
         }
 
-        static float Heuristic(int3 p, NativeArray<int3> goals)
+        /// <summary>O que falta, no mínimo, até o destino mais perto. Com muitos destinos (os lugares em volta de uma
+        /// árvore), até a caixa que os cerca: nunca é mais que a distância a um deles, e a busca vai direto para lá.</summary>
+        static float Heuristic(int3 p, NativeArray<int3> goals, in int3 lo, in int3 hi)
         {
+            if (goals.Length > 8) return Away(math.max(math.max(lo - p, p - hi), 0));
             float best = float.MaxValue;
-            int count = math.min(goals.Length, 8);
-            for (int g = 0; g < count; g++)
-            {
-                int3 d = math.abs(goals[g] - p);
-                float flat = math.max(d.x, d.z) + 0.414f * math.min(d.x, d.z);
-                best = math.min(best, flat + d.y * 0.6f);
-            }
-            return goals.Length > 8 ? best * 0.5f : best; // stay admissible-ish with many goals
+            for (int g = 0; g < goals.Length; g++) best = math.min(best, Away(math.abs(goals[g] - p)));
+            return best;
         }
+
+        static float Away(int3 d) => math.max(d.x, d.z) + 0.414f * math.min(d.x, d.z) + d.y * 0.6f;
 
         // ------------------------------------------------------------------ islands
 
@@ -538,11 +537,13 @@ namespace Hearth.Village
                 for (int g = 0; g < goals.Length; g++)
                     if (seen.Add(goals[g])) queue.Add(goals[g]);
 
+            int3 lo = goals[0], hi = lo;
+            for (int g = 1; g < goals.Length; g++) { lo = math.min(lo, goals[g]); hi = math.max(hi, goals[g]); }
             nodes.Clear();
             heap.Clear();
             nodes[start] = new Node { G = 0f, Came = start };
             float weight = w.Roads ? FastestFloor : 1f;
-            Push(ref heap, new Open { F = Heuristic(start, goals) * weight, G = 0f, Cell = start });
+            Push(ref heap, new Open { F = Heuristic(start, goals, lo, hi) * weight, G = 0f, Cell = start });
             int n = 0;
             while (heap.Length > 0)
             {
@@ -581,7 +582,7 @@ namespace Hearth.Village
                     if (nodes.TryGetValue(s.Cell, out Node known) && known.G <= cost) continue;
                     nodes[s.Cell] = new Node { G = cost, Came = top.Cell };
                     if (looking && seen.Contains(s.Cell)) looking = false;
-                    Push(ref heap, new Open { F = cost + Heuristic(s.Cell, goals) * weight, G = cost, Cell = s.Cell });
+                    Push(ref heap, new Open { F = cost + Heuristic(s.Cell, goals, lo, hi) * weight, G = cost, Cell = s.Cell });
                 }
             }
             expansions = n + looked;

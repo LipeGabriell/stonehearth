@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using Hearth.Village;
 using Hearth.Voxels.Construction;
 using NUnit.Framework;
+using Unity.Collections;
 using Unity.Entities;
 using Unity.Mathematics;
 
@@ -105,6 +106,61 @@ namespace Hearth.Voxels.Tests
             }
             Assert.IsTrue(tore);
             Assert.Greater(compared, 100);
+        }
+
+        /// <summary>Com muitos destinos (os lugares em volta de uma árvore) o caminho é tão curto quanto o melhor para um só.</summary>
+        [Test]
+        public void Nav_ManyGoals_GoesToTheNearest_ByTheShortestWay()
+        {
+            VoxelReader w = VoxelReader.Create(_em);
+            var path = new List<int3>();
+            var goals = new List<int3>();
+            var one = new List<int3>(1) { default };
+            float Cost(int3 from)
+            {
+                float sum = 0f;
+                foreach (int3 c in path) { int3 d = math.abs(c - from); sum += d.x + d.z == 2 ? 1.414f : 1f; from = c; }
+                return sum;
+            }
+            foreach (int3 start in new[] { new int3(18, Floor, 18), new int3(45, Floor, 29), new int3(20, Floor, 30) })
+            foreach (int2 tree in new[] { new int2(40, 24), new int2(24, 21), new int2(33, 28) })
+            {
+                goals.Clear();
+                for (int z = -2; z <= 2; z++)
+                for (int x = -2; x <= 2; x++)
+                    if (x != 0 || z != 0) goals.Add(new int3(tree.x + x, Floor, tree.y + z));
+                goals.RemoveAll(g => !Nav.IsWalkable(ref w, g));
+                Assert.Greater(goals.Count, 8);
+                Assert.IsTrue(Nav.FindPath(ref w, start, goals, path));
+                float many = Cost(start), best = float.MaxValue;
+                foreach (int3 g in goals)
+                {
+                    one[0] = g;
+                    if (Nav.FindPath(ref w, start, one, path)) best = math.min(best, Cost(start));
+                }
+                Assert.AreEqual(best, many, 0.01f, $"de {start} à árvore em {tree}");
+            }
+        }
+
+        /// <summary>"Há lava perto?" compilado responde como a conta feita célula a célula, com pouca lava e com muita.</summary>
+        [Test]
+        public void Lava_Near_AnswersLikeLookingAtEachCell([Values(3, 4000)] int count)
+        {
+            var random = new Unity.Mathematics.Random(7);
+            var cells = new NativeHashMap<int3, LavaCell>(count, Allocator.Temp);
+            for (int i = 0; i < count; i++)
+                cells[random.NextInt3(new int3(-40), new int3(40))] = new LavaCell { Amount = (byte)(i % 5 == 0 ? 0 : 9) };
+            int yes = 0;
+            for (int i = 0; i < 300; i++)
+            {
+                int3 at = random.NextInt3(new int3(-45), new int3(45));
+                int reach = 1 + i % 6;
+                bool any = false;
+                foreach (var c in cells) any |= c.Value.Amount >= LavaRules.Present && math.cmax(math.abs(c.Key - at)) <= reach;
+                Assert.AreEqual(any, Hearth.Voxels.Lava.Near(cells, at, at, reach), $"{at}, {reach}");
+                if (any) yes++;
+            }
+            Assert.That(yes, count > 100 ? Is.GreaterThan(50) : Is.GreaterThanOrEqualTo(0));
         }
     }
 }

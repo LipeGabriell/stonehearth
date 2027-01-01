@@ -23,6 +23,9 @@ namespace Hearth.Village
         readonly Dictionary<Entity, LivedUntil> _livedUntil = new Dictionary<Entity, LivedUntil>();
         LivedUntil _lived;
         int _lifeTurns = 1;
+        /// <summary>Um bloco acabou de ser posto em cima de alguém: por uns quadros (até a edição entrar no mundo) olham-se
+        /// todos, e não só quem está na vez.</summary>
+        int _unburyAll;
         /// <summary>Foi a vez deste aldeão agora.</summary>
         bool _livedNow;
 

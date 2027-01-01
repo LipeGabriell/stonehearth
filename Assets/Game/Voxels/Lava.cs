@@ -1,3 +1,4 @@
+using Unity.Burst;
 using Unity.Collections;
 using Unity.Entities;
 using Unity.Mathematics;
@@ -159,6 +160,7 @@ namespace Hearth.Voxels
     }
 
     /// <summary>A lava para quem lê de fora (a colônia, o cliente, os testes).</summary>
+    [BurstCompile]
     public static class Lava
     {
         public static bool TryState(EntityManager em, out LavaState state)
@@ -187,10 +189,13 @@ namespace Hearth.Voxels
         }
 
         /// <summary>Há lava a até reach (em cada eixo) de algum ponto da caixa [min, max]?</summary>
-        public static bool Near(in NativeHashMap<int3, LavaCell> cells, int3 min, int3 max, int reach)
+        public static bool Near(in NativeHashMap<int3, LavaCell> cells, int3 min, int3 max, int reach) =>
+            cells.IsCreated && !cells.IsEmpty && AnyIn(cells, min - reach, max + reach) != 0;
+
+        /// <summary>A procura em si, compilada: perguntada por pessoa e por quadro (o calor, o frio da casa).</summary>
+        [BurstCompile(DisableSafetyChecks = true)]
+        static int AnyIn(in NativeHashMap<int3, LavaCell> cells, in int3 lo, in int3 hi)
         {
-            if (!cells.IsCreated || cells.Count == 0) return false;
-            int3 lo = min - reach, hi = max + reach;
             // Muita célula a olhar e pouca lava: percorre a lava.
             long volume = (long)(hi.x - lo.x + 1) * (hi.y - lo.y + 1) * (hi.z - lo.z + 1);
             if (volume > cells.Count)
@@ -198,15 +203,15 @@ namespace Hearth.Voxels
                 foreach (KVPair<int3, LavaCell> pair in cells)
                 {
                     int3 p = pair.Key;
-                    if (pair.Value.Amount >= LavaRules.Present && math.all(p >= lo) && math.all(p <= hi)) return true;
+                    if (pair.Value.Amount >= LavaRules.Present && math.all(p >= lo) && math.all(p <= hi)) return 1;
                 }
-                return false;
+                return 0;
             }
             for (int y = lo.y; y <= hi.y; y++)
             for (int z = lo.z; z <= hi.z; z++)
             for (int x = lo.x; x <= hi.x; x++)
-                if (cells.TryGetValue(new int3(x, y, z), out LavaCell c) && c.Amount >= LavaRules.Present) return true;
-            return false;
+                if (cells.TryGetValue(new int3(x, y, z), out LavaCell c) && c.Amount >= LavaRules.Present) return 1;
+            return 0;
         }
 
         public static bool Near(EntityManager em, int3 at, int reach) =>

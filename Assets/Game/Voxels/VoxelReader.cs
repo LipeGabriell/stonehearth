@@ -134,6 +134,9 @@ namespace Hearth.Voxels
             };
         }
 
+        /// <summary>O mundo tem a tabela dos objetos colocados (o jogo sempre tem).</summary>
+        public bool HasObjectTable => _objects.IsCreated;
+
         /// <summary>Is this voxel reserved by a placed object (a machine, workshop or piece of furniture)?
         /// Objects are not blocks: they never make a voxel solid, but nobody walks through them.</summary>
         public bool HasObject(int3 voxel) => _objects.IsCreated && !_objects.IsEmpty && _objects.ContainsKey(voxel)

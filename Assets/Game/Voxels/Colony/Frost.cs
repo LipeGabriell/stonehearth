@@ -120,6 +120,7 @@ namespace Hearth.Village
         {
             FrostWorld f = reuse ?? new FrostWorld();
             f.Now = now;
+            f.World = em.WorldUnmanaged.SequenceNumber;
             f.Winter = time.Season == Season.Winter;
             f.Night = time.IsNight;
             Weather weather = WeatherSystem.Of(em);
@@ -164,7 +165,19 @@ namespace Hearth.Village
         }
 
         /// <summary>A coluna do gerador (o bioma) num ponto; sem mundo gerado, temperado.</summary>
-        public bool ColdBiomeAt(int2 xz) => HasTerrain && TerrainGenerator.Column(xz.x, xz.y, Terrain).Biome == Biome.Cold;
+        public bool ColdBiomeAt(int2 xz)
+        {
+            if (!HasTerrain) return false;
+            // O bioma de um lugar não muda enquanto o mundo existe, e refazer a coluna inteira para saber dele é caro.
+            if (_coldWorld != World || _cold.Count > 8192) { _cold.Clear(); _coldWorld = World; }
+            if (!_cold.TryGetValue(xz, out bool cold)) _cold[xz] = cold = TerrainGenerator.Column(xz.x, xz.y, Terrain).Biome == Biome.Cold;
+            return cold;
+        }
+
+        readonly Dictionary<int2, bool> _cold = new Dictionary<int2, bool>();
+        ulong _coldWorld = ulong.MaxValue;
+        /// <summary>De que mundo é este retrato (o número dele).</summary>
+        public ulong World;
     }
 
     /// <summary>

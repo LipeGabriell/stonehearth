@@ -52,9 +52,10 @@ namespace Hearth.Voxels.Tests
                 _managed.Add(World.CreateSystemManaged<GuideSystem>());
             }
 
-            public void Start(int villagers, uint seed = 9)
+            public void Start(int villagers, uint seed = 9, byte style = TerrainStyles.Terraces)
             {
                 VoxelWorldConfig config = VoxelWorldBootstrap.DefaultConfig(12345);
+                config.TerrainStyle = style;
                 VoxelWorldBootstrap.CreateWorld(Em, config);
                 TerrainContext ctx = VoxelWorldBootstrap.TerrainContextOf(Em);
                 Banner = new int3(192, TerrainGenerator.SurfaceHeight(192, 368, ctx) + 1, 368);
@@ -205,10 +206,16 @@ namespace Hearth.Voxels.Tests
         public void AHundredVillagers_TheVillagesCeiling_EverySystemAtOnce_StaysSane() =>
             EverySystemAtOnce("Hundred", ImmigrationCheck.MostPeople, 900, 0);
 
-        void EverySystemAtOnce(string name, int count, int frames, double target)
+        /// <summary>A mesma vila cheia no relevo que o jogo oferece ao criar um mundo (a de cima fica no antigo, para comparar
+        /// com as medidas que já existem).</summary>
+        [Test]
+        public void AHundredVillagers_OnTheGamesRelief_StaysSane() =>
+            EverySystemAtOnce("HundredHighlands", ImmigrationCheck.MostPeople, 900, 0, TerrainStyles.Highlands);
+
+        void EverySystemAtOnce(string name, int count, int frames, double target, byte style = TerrainStyles.Terraces)
         {
             using var c = new Colony40(name);
-            c.Start(count);
+            c.Start(count, style: style);
             EntityManager em = c.Em;
             List<Entity> people = c.Villagers();
             Assert.AreEqual(count, people.Count, "todos chegaram");
