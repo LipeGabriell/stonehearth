@@ -174,7 +174,7 @@ namespace Hearth.Village
         /// <summary>A receita como ela fica nesta oficina: junto à lava, o combustível (tora ou carvão) não é preciso.</summary>
         public static RecipeDef AtStation(EntityManager em, Entity station, RecipeDef r)
         {
-            if (r.N2 > 0 && IsFuel(r.In2) && IsHeated(r.Station) && StationHeated(em, station)) r.N2 = 0;
+            if (r.N2 > 0 && IsFuel(r.In2) && IsHeated(r.Station)) r.N2 = StationHeated(em, station) ? 0 : FireSpells.Fuel(em, station, r.N2); // EXTRA-13: o Coração da forja gasta metade
             return r;
         }
 

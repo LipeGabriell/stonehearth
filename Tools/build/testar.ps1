@@ -1,7 +1,7 @@
 # Testes de regressao em copia isolada. Pode rodar com o projeto aberto no editor.
 [CmdletBinding()]
 param(
-    [ValidateSet('construcao','interface','hud','desempenho','h2','arte','nevoa','mundo','medidas','vulcao','rota','eventos','fogueira','fogueira-telas','mascote','mascote-telas','bancada','combate','cena','defeitos','mapa','mapa-telas','animais','animais-telas','carroca','carroca-telas','oficios-telas','cidade-telas','moradores-telas','ficha-telas','construir-telas','colocar-telas','zonas-telas','inicio-telas','tudo')]
+    [ValidateSet('construcao','interface','hud','desempenho','h2','arte','nevoa','mundo','medidas','vulcao','rota','eventos','fogueira','fogueira-telas','mascote','mascote-telas','bancada','combate','cena','defeitos','mapa','mapa-telas','animais','animais-telas','carroca','carroca-telas','oficios-telas','cidade-telas','moradores-telas','ficha-telas','construir-telas','colocar-telas','zonas-telas','inicio-telas','magias','magias-telas','magias-cena','tudo')]
     [string]$Grupo = 'construcao',
     # Grupo cena: nome em Tools/cenas (sem .cena), caminho de um .cena, lista separada por virgula, ou 'todas'.
     [string]$Cena = 'todas',
@@ -133,6 +133,13 @@ $Cases = switch ($Grupo) {
     # EXTRA-7: a compra de animais (regras, mascate, carroca, roubo, save) e as fichas deles.
     'animais' { 'CompraDeAnimaisTests'; 'AnimaisNaEstradaTests'; 'AnimaisTests'; 'HerdTests' }
     'animais-telas' { 'AnimaisTelas' }
+    # EXTRA-13: as magias do Druida e do Mago (a rodada curta) e a aba Magias.
+    'magias' { 'MagiasTests'; 'DragonTests.TheEmber'; 'DragonTests.TheLance'; 'DragonTests.TheDragonTheTreasure'
+        'AncientForestTests.WolfForm'; 'AncientForestTests.OwlForm'; 'AncientForestTests.Grow_'; 'AncientForestTests.BelowZero'; 'AncientForestTests.SaveAndLoad'
+        'OuroDeCombateTests'; 'DebugBenchTests' }
+    'magias-telas' { 'MagiasTelas' }
+    # As nove no jogo, para pôr ao lado das prévias, e o custo de seis ao mesmo tempo.
+    'magias-cena' { 'MagiasCapture' }
     # EXTRA-3: a rodada curta do mascote (e o que ele toca: o lobo de guarda, a caça).
     'mascote' {
         'PetTests'
@@ -264,6 +271,8 @@ $Cases = switch ($Grupo) {
         'DragonFuryTests'
         # H4-5: floresta ancestral e o Druida (Favor, guardiões, pacto, rito, formas, poderes, save).
         'AncientForestTests'
+        # EXTRA-13: níveis, modos, reserva, fogo perto da vila, preparo e save das magias.
+        'MagiasTests'
         # H3-3: postura, caminhos e governo (tributo, feira, treino, decreto, assembleia, contratos, Conselho, reforma, save).
         'GovernmentTests'
         # H4-4: pântano corrompido (lama, passadiço, resina, mancha, marcos, Miasma, podridão, criaturas, bruxa, receitas, save).
@@ -335,6 +344,7 @@ $Cases = switch ($Grupo) {
         # Interface lotes 6 a 8.
         'ObrasTelas'
         'ZoneMouseTests'
+        'MagiasTelas'
         # 0,5×, 1×, 2×, 3× e a pausa, no jogo de verdade.
         'VelocidadeTests'
         # EXTRA-2: a ficha do caminho (prancha Caminho-B).
@@ -459,7 +469,7 @@ if ($Perfil) {
     if ($Novo -eq $Txt) { $Vaga.Tranca.Dispose(); throw 'productName nao encontrado em ProjectSettings' }
     [IO.File]::WriteAllText($Cfg, $Novo)
 }
-$Mode = if ($Grupo -in 'interface','hud','arte','nevoa','fogueira-telas','mascote-telas','mapa-telas','animais-telas','carroca-telas','oficios-telas','cidade-telas','moradores-telas','ficha-telas','construir-telas','colocar-telas','zonas-telas','inicio-telas','cena') { 'PlayMode' } else { 'EditMode' }
+$Mode = if ($Grupo -in 'interface','hud','arte','nevoa','fogueira-telas','mascote-telas','mapa-telas','animais-telas','carroca-telas','oficios-telas','cidade-telas','moradores-telas','ficha-telas','construir-telas','colocar-telas','zonas-telas','inicio-telas','magias-telas','magias-cena','cena') { 'PlayMode' } else { 'EditMode' }
 $PriorScene = $env:HEARTH_SCENE
 if ($Grupo -eq 'cena') {
     # Os roteiros vao junto na copia (ela so leva Assets, Packages e ProjectSettings).

@@ -379,6 +379,14 @@ namespace Hearth.Client
                 walking = true;
                 holding = false;
             }
+            // EXTRA-13: quem lança uma magia segue a pose dela, parado (o corpo todo vem da tabela aprovada).
+            bool casting = SpellPoses.TryGet(v, out SpellPose spell) && !entrance.HasValue && use == Use.None && !walking && !holding;
+            if (casting)
+            {
+                working = false;
+                root = Matrix4x4.TRS(body.Position, Quaternion.Euler(0f, spell.Heading * Mathf.Rad2Deg, 0f), new Vector3(spell.Wide, 1f, spell.Wide));
+                if (spell.Wide < 0.02f) return; // sumiu na brasa
+            }
             if (use != Use.None) working = false; // a pose of its own: no tool swinging
             else if (working && task.Kind == TaskKind.Train)
                 // Practising at the dummy: half a block back from it, so the swing meets it, not the face.
@@ -408,7 +416,7 @@ namespace Hearth.Client
                     break;
             }
             // Uma pose inteira dada de fora: o gesto do Druida, as poses de combate do lote 3.
-            BodyPose stance = entrance.HasValue ? default : PoseGiven(em, v, villager, task, body, gear, holding, time);
+            BodyPose stance = entrance.HasValue || casting ? default : PoseGiven(em, v, villager, task, body, gear, holding, time);
             if (stance.On)
             {
                 // O passo já foi aplicado pela simulação. No contato, preserve o golpe
@@ -500,6 +508,7 @@ namespace Hearth.Client
                     DrawPart(side > 0 ? "villager/boot" : "villager/boot_left", At(root, foot.x, foot.y, foot.z, Quaternion.identity), palette);
                     continue;
                 }
+                if (casting) { forward = side > 0 ? spell.Boot : spell.BootLeft; lift = pitch = 0f; }
                 DrawPart(side > 0 ? "villager/boot" : "villager/boot_left",
                     At(root, side * 3f, BootY + lift, forward, Quaternion.Euler(pitch, 0, 0)), palette);
             }
@@ -509,11 +518,12 @@ namespace Hearth.Client
             float slim = VillagerLooks.Slim(look) ? 0.92f : 1f;
             Matrix4x4 torso = m * Matrix4x4.TRS(new Vector3(0, torsoY, 0) * V, Quaternion.Euler(lean, sway, 0), Vector3.one);
             if (stance.On) torso = m * Matrix4x4.TRS(new Vector3(0f, TorsoY - stance.Drop, 0f) * V, Turned(stance.Torso), Vector3.one);
+            if (casting) torso = root * Matrix4x4.TRS(spell.Torso * V, spell.TorsoTurn, Vector3.one);
             // O traje do Druida e do Mago sai na cama (o manto não cabe debaixo das cobertas).
             bool robe = Robed(job, trader) && gear.Body == null && use != Use.Lie;
             // Na porta o manto se recolhe (só a largura do torso de sempre) e as mãos vêm para junto do
             // corpo como as de todo aldeão: ninguém de manto atravessa os batentes mais que os outros.
-            bool atDoor = ByADoor(em, body.Feet);
+            bool atDoor = !casting && ByADoor(em, body.Feet);
             string torsoPath = gear.Body ?? (robe ? TorsoPath(job, trader, look, use == Use.Sit, atDoor) : "villager/torso_" + Outfit(job, trader));
             DrawPart(torsoPath, torso * Matrix4x4.Scale(new Vector3(slim, 1f + breathe, 1f)), palette);
             float wide = robe && !atDoor ? RobeHands : 0f;
@@ -658,6 +668,11 @@ namespace Hearth.Client
                     DrawPart(p.Path, At(root, p.At.x + apart, p.At.y, p.At.z, Turned(p.Turn)) * Matrix4x4.Scale(new Vector3(1f, 1f, p.Stretch)), palette);
                 }
             }
+            if (casting)
+            {
+                rightHand = root * Matrix4x4.TRS(spell.Hand * V, spell.HandTurn, Vector3.one);
+                leftHand = root * Matrix4x4.TRS(spell.Staff * V, spell.StaffTurn, Vector3.one);
+            }
             if (use == Use.Pull)
             {
                 DrawPart("villager/hand_cart", At(root, 7f, 9.5f, -6f, Quaternion.identity), palette);
@@ -672,7 +687,8 @@ namespace Hearth.Client
             // left whenever the hands are free, a quiver on the back while standing.
             if (working && gear.MainHand != null)
                 DrawPart(gear.MainHand, gear.TwoHanded ? leftHand : rightHand, palette);
-            bool free = (use == Use.None || use == Use.Chat) && !holding;
+            if (casting && gear.MainHand != null) DrawPart(gear.MainHand, leftHand, palette); // o cajado vai na esquerda
+            bool free = (use == Use.None || use == Use.Chat) && !holding && !casting;
             if (free && gear.OffHand != null && !gear.TwoHanded && !stance.On)
                 DrawPart(gear.OffHand, leftHand, palette);
             if (gear.Back != null && (!stance.On || stance.Back) && (use == Use.None || use == Use.Chat || use == Use.Stretch || use == Use.Station || use == Use.Cheer))
@@ -705,6 +721,7 @@ namespace Hearth.Client
                 Vector3 neck = torso.MultiplyPoint3x4(new Vector3(0f, HeadY - TorsoY + stance.NeckUp, 0f) * V);
                 head = Matrix4x4.TRS(neck, facing * Turned(stance.Head), root.lossyScale);
             }
+            if (casting) head = root * Matrix4x4.TRS(spell.Head * V, spell.HeadTurn, Vector3.one);
             // Cheering: a happy face (its own model when there is one; else the eyes screwed up shut).
             string face = use == Use.Cheer ? (VoxArt.Has("villager/head_happy") ? "villager/head_happy" : "villager/head_closed")
                 : blink ? "villager/head_closed" : "villager/head";

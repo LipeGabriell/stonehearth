@@ -4949,6 +4949,7 @@ namespace Hearth.Village
                     Entity forge = Smithing.ForgeNear(em, task.Entity);
                     if (forge == Entity.Null) { Fail(v, task.Target, "sem forja perto da bigorna"); return; }
                     Smithing.Light(forge);
+                    task.Timer -= _dt * FireSpells.Faster(em, forge) * WorkSpeed(v); // EXTRA-13: o Coração da forja
                     if (!Work(v, ref task, StationFacing(v, forge, task.Target))) return;
                     if (!WalkToStation(v, task.Entity, task.Target)) { Fail(v, task.Target, "sem caminho até a bigorna"); return; }
                     SetStatus(v, "dando forma na bigorna");
@@ -4961,6 +4962,7 @@ namespace Hearth.Village
                     Entity forge = Smithing.ForgeNear(em, task.Entity);
                     if (forge == Entity.Null) { Fail(v, task.Target, "sem forja perto da bigorna"); return; }
                     Smithing.Light(forge);
+                    task.Timer -= _dt * FireSpells.Faster(em, forge) * WorkSpeed(v); // EXTRA-13: o Coração da forja
                     if (!Work(v, ref task, StationFacing(v, forge, task.Target))) return;
                     FinishCraft(v, task, r, bag);
                     return;
@@ -4975,6 +4977,7 @@ namespace Hearth.Village
                         machine.HasWork = true;
                         em.SetComponentData(task.Entity, machine);
                     }
+                    boost += FireSpells.Faster(em, task.Entity); // EXTRA-13: o Coração da forja
                     task.Timer -= _dt * (boost - 1f) * WorkSpeed(v); // the extra speed from power
                     if (!Work(v, ref task, StationFacing(v, task.Entity, task.Target))) return;
                     if (r.Forged)
@@ -5032,6 +5035,7 @@ namespace Hearth.Village
             }
             em.SetComponentData(v, new CraftBag());
             CraftDone(bag.Order, task.Index);
+            FireSpells.Made(em, task.Entity);
             Deeds.Add(em, v, DeedKind.Crafted);
             if (em.HasComponent<Machine>(task.Entity))
             {

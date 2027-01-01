@@ -426,7 +426,7 @@ namespace Hearth.Village
             living && Active(em, v, Potion.Oil) ? AlchemyRules.OilAttack : 0f;
 
         public static float DefenseBonus(EntityManager em, Entity v) =>
-            Active(em, v, Potion.Stoneskin) ? AlchemyRules.StoneskinDefense : 0f;
+            Active(em, v, Potion.Stoneskin) ? AlchemyRules.StoneskinDefense : DruidSpells.OakDefenseOf(em, v); // EXTRA-13: as duas não somam
 
         public static float WalkFactor(EntityManager em, Entity v) =>
             Active(em, v, Potion.Stoneskin) ? AlchemyRules.StoneskinWalk : 1f;

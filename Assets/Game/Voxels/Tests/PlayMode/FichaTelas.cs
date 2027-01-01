@@ -178,15 +178,10 @@ namespace Hearth.Voxels.Tests
             Assert.IsTrue(_em.HasComponent<OnJourney>(_people[12]) || Journeys.PartyOf(_em, IdOf(_people[12])) != Entity.Null, "saiu em expedição");
             yield return Both(_people[12], "viagem", wrong);
 
-            // A aba Ordens só existe para quem tem o que mandar ou poderes.
+            // A aba Ordens só existe para quem tem o que mandar, e a Magias só para os dois ofícios (MagiasTelas).
             yield return Open(_nina, "Agora");
             Assert.IsNull(_root.Q("sheet-tab-Ordens"), "sem ordens, sem a aba");
-            Druids.Make(_em, _people[9]);
-            yield return Open(_people[9], "Agora");
-            yield return Press("sheet-tab-Ordens");
-            Assert.IsNotNull(_root.Q("sheet-druid"));
-            yield return Shot("ficha-druida-ordens-1600", wrong, scrolls: true);
-            yield return Press("sheet-tab-Agora");
+            Assert.IsNull(_root.Q("sheet-tab-Magias"), "nem a das magias");
 
             // A árvore de ofícios: um caminho fechado e um aberto.
             yield return Open(_nina, "Agora");

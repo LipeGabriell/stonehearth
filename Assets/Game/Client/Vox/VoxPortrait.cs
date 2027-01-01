@@ -71,7 +71,7 @@ namespace Hearth.Client
             var parts = new List<Part>();
             void Add(string suffix, float x, float y, float z)
             {
-                Mesh mesh = VoxArt.Mesh("animals/" + model + suffix);
+                Mesh mesh = VoxArt.Mesh((model.Contains("/") ? "" : "animals/") + model + suffix);
                 if (mesh != null && mesh.isReadable)
                     parts.Add(new Part { Mesh = mesh, Matrix = Matrix4x4.Translate(new Vector3(x, y, z) * VoxMesher.VoxelSize) });
             }

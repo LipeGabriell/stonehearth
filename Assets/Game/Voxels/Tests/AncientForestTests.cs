@@ -824,6 +824,10 @@ namespace Hearth.Voxels.Tests
             Entity v = f.Villager(feet);
             Druids.Make(em, v);
             f.SetHour(3, 23f);
+            Assert.IsNotNull(Druids.Cannot(em, v, DruidPower.Owl, true), "o Aprendiz ainda não sabe a coruja");
+            Hearth.Village.Villager owl = em.GetComponentData<Hearth.Village.Villager>(v);
+            owl.Experience = TradeLevels.ExperiencedAt;
+            em.SetComponentData(v, owl);
             Assert.IsNull(Druids.Cannot(em, v, DruidPower.Owl, true));
             StringAssert.Contains("noite", Druids.Cannot(em, v, DruidPower.Owl, false), "só à noite");
             // Um muro de pedra de 6 de altura atravessado no caminho.
@@ -1018,8 +1022,9 @@ namespace Hearth.Voxels.Tests
                 Druids.Become(em, druid, DruidForm.Bear);
                 Druid d = em.GetComponentData<Druid>(druid);
                 d.Vigor = 30f;
-                d.AutoGrow = true;
                 em.SetComponentData(druid, d);
+                Spells.SetMode(em, druid, Spell.Calm, SpellMode.Auto);
+                Spells.SetReserve(em, druid, 50f);
                 DynamicBuffer<ForestGuardian> guards = em.GetBuffer<ForestGuardian>(colony);
                 ForestGuardian g = guards[0];
                 g.Away = true;
@@ -1060,7 +1065,12 @@ namespace Hearth.Voxels.Tests
                 Assert.AreEqual(1, druids.Length);
                 Assert.AreEqual(DruidForm.Bear, druids[0].Form, "em forma de urso");
                 Assert.AreEqual(30f, druids[0].Vigor, 1e-3f, "com Vigor 30");
-                Assert.IsTrue(druids[0].AutoGrow);
+            }
+            using (var q = r.CreateEntityQuery(typeof(Druid), typeof(Spellbook)))
+            {
+                Spellbook book = q.GetSingleton<Spellbook>();
+                Assert.AreEqual(SpellMode.Auto, book.Mode(Spell.Calm), "o modo que o jogador pôs");
+                Assert.AreEqual(50f, book.Reserve, 1e-3f, "a reserva");
             }
             ForestGuardian away = r.GetBuffer<ForestGuardian>(colonyR)[0];
             Assert.IsTrue(away.Away, "o guardião fora por pacto");

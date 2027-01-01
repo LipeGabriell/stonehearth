@@ -1838,7 +1838,8 @@ namespace Hearth.Village
                     float seems = d - (_sim?.ThreatOf(f.v) ?? 0f); // a linha de frente chama a atenção
                     if (d <= Combat.MeleeReach && seems <= facingAt && em.Exists(f.v) && !em.HasComponent<KnockedOut>(f.v)) { facingAt = seems; facing = fi; }
                 }
-                if (!stunned && facing >= 0)
+                bool blind = DruidSpells.Blind(em, e); // EXTRA-13: cercado pela Revoada, erra o golpe
+                if (!stunned && !blind && facing >= 0)
                 {
                     var f = fighters[facing];
                     FaceAndStrike(ref r, f.at, now);
@@ -1863,7 +1864,7 @@ namespace Hearth.Village
                     hurt = true;
                 }
                 // No fighter at hand: it hits whoever else stands within reach.
-                if (!hurt && !stunned && r.State == RaiderState.Approach) HitBystander(ref r, dt, now);
+                if (!hurt && !stunned && !blind && r.State == RaiderState.Approach) HitBystander(ref r, dt, now);
                 if (r.Health <= 0f)
                 {
                     Defeated(e, r, now);
@@ -1896,7 +1897,9 @@ namespace Hearth.Village
                 }
 
                 // BASE-5, 3.14: uma fera em cima dele ou de um dos seus: para e revida (o dano é da fauna, pela conta única).
-                if (!engaged && _fauna != null && _fauna.HoldsRaider(e, out float3 beast, out float touch))
+                float3 beast = default;
+                float touch = 0f;
+                if (!engaged && (_fauna != null && _fauna.HoldsRaider(e, out beast, out touch) || WildSpells.Holds(em, e, out beast, out touch)))
                 {
                     if (math.distance(r.Position, beast) <= touch) FaceAndStrike(ref r, beast, now);
                     else

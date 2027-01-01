@@ -16,7 +16,7 @@ namespace Hearth.Client
     /// A ficha de uma pessoa (interface lote 5; pranchas ficha-agora e ficha-vida): em cima, quem é, a vida
     /// e o ofício. "Agora" tem os atributos, as necessidades e o ânimo com o que ajuda e o que pesa, a
     /// aptidão, o ofício com as ferramentas, os trabalhos permitidos e a rotina. "Vida" está em
-    /// GameUI.FichaVida.cs. "Ordens" só aparece quando há o que mandar fora da vila, ou poderes. No pé, a
+    /// GameUI.FichaVida.cs e "Magias", só do Druida e do Mago, em GameUI.Magias.cs. "Ordens" só aparece quando há o que mandar fora da vila. No pé, a
     /// cama, do que gosta e o que se pode pedir. O equipamento de seis espaços ainda não existe no jogo.
     /// </summary>
     public partial class GameUI
@@ -41,11 +41,11 @@ namespace Hearth.Client
         /// <summary>Captures: one of the sheet's tabs.</summary>
         void ShowSheetTab(string tab)
         {
-            s_sheetTab = tab == SheetLife || tab == SheetDeeds ? tab : SheetNow;
+            s_sheetTab = tab == SheetLife || tab == SheetDeeds || tab == SheetSpells ? tab : SheetNow;
             RenderWindow();
         }
 
-        /// <summary>A terceira aba, só quando há o que mandar fora da vila (o altar, a floresta, a bruxa, o troll) ou poderes.</summary>
+        /// <summary>A terceira aba, só quando há o que mandar fora da vila (o altar, a floresta, a bruxa, o troll).</summary>
         const string SheetDeeds = "Ordens";
 
         void FichaWindow()
@@ -68,11 +68,13 @@ namespace Hearth.Client
             if (villager.IsTrader) return;
 
             var orders = new List<VisualElement>();
-            foreach (VisualElement strip in new[] { SheetVolcano(em, v), SheetDruid(em, v), SheetForest(em, v), SheetSwamp(em, v), SheetOffering(em, v) })
+            foreach (VisualElement strip in new[] { SheetVolcano(em, v), SheetForest(em, v), SheetSwamp(em, v), SheetOffering(em, v) })
                 if (strip != null) orders.Add(strip);
-            string tab = s_sheetTab == SheetDeeds && orders.Count == 0 ? SheetNow : s_sheetTab;
-            Add(SheetTabs(em, v, tab, orders.Count > 0));
+            bool spells = HasSpells(em, v);
+            string tab = (s_sheetTab == SheetDeeds && orders.Count == 0) || (s_sheetTab == SheetSpells && !spells) ? SheetNow : s_sheetTab;
+            Add(SheetTabs(em, v, tab, orders.Count > 0, spells));
             if (tab == SheetLife) Add(SheetLifeTab(em, v, villager));
+            else if (tab == SheetSpells) Add(SheetSpellsTab(em, v, villager));
             else if (tab == SheetDeeds)
                 foreach (VisualElement strip in orders)
                 {

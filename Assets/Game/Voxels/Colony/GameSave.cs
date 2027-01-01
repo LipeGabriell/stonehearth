@@ -75,7 +75,10 @@ namespace Hearth.Village
             public int carriedPotion = -1, carriedPotionCount; public int potionOrder = -1;
             /// <summary>H4-5: o Druida (Vigor -1: não é), a forma, calado, as regras, a coruja; o rito; perdido na
             /// floresta; sem a ferramenta; quando viu o cervo-branco; o arco longo.</summary>
-            public float druidVigor = -1f; public int druidForm; public bool druidSilenced, druidAutoFight, druidAutoGrow, druidOwlGoing, druidGroveLost;
+            public float druidVigor = -1f; public int druidForm; public bool druidSilenced, druidAutoForm, druidOwlGoing, druidGroveLost;
+            /// <summary>EXTRA-13: os modos por número de magia (vazio: não tem magias), a reserva, as recargas e o que viveu.</summary>
+            public List<int> spellModes = new List<int>(), spellWaits = new List<int>(); public List<double> spellReady = new List<double>();
+            public float spellReserve, spellPractice; public bool spellSawNest;
             public float owlX, owlY, owlZ;
             public double riteStart = -1; public float riteHealth;
             public bool lost, lostEscorted; public float lostX, lostY, lostZ; public double disarmedUntil;
@@ -349,6 +352,7 @@ namespace Hearth.Village
             public MassifSave massif = new MassifSave();
             /// <summary>H4-6: a lava, o que arde, o dragão, as criaturas do vulcão, o altar e o Mago.</summary>
             public VolcanoSave volcano = new VolcanoSave();
+            public SpellFieldSave spells = new SpellFieldSave();
             /// <summary>BASE-5: a luta das fichas (quem luta, o golpe em preparação, as áreas no chão).</summary>
             public Hearth.Fighting.CombatSave combat = new Hearth.Fighting.CombatSave();
             /// <summary>BASE-5, 3.16: os esquadrões, o entrosamento e os papéis fixados.</summary>
@@ -434,6 +438,7 @@ namespace Hearth.Village
                 coldStore = ColdStoreSave.Capture(em),
                 massif = MassifSave.Capture(em),
                 volcano = VolcanoSave.Capture(em),
+                spells = SpellFieldSave.Capture(em),
                 combat = Hearth.Fighting.CombatSave.Capture(em),
                 squads = SquadSave.Capture(em),
                 forest = ForestSave.Capture(em),
@@ -637,8 +642,16 @@ namespace Hearth.Village
                 if (em.HasComponent<Druid>(e))
                 {
                     Druid d = em.GetComponentData<Druid>(e);
-                    vd.druidVigor = d.Vigor; vd.druidForm = (int)d.Form; vd.druidSilenced = d.Silenced; vd.druidAutoFight = d.AutoFight; vd.druidAutoGrow = d.AutoGrow;
+                    vd.druidVigor = d.Vigor; vd.druidForm = (int)d.Form; vd.druidSilenced = d.Silenced; vd.druidAutoForm = d.AutoForm;
                     vd.druidOwlGoing = d.OwlGoing; vd.owlX = d.OwlGoal.x; vd.owlY = d.OwlGoal.y; vd.owlZ = d.OwlGoal.z; vd.druidGroveLost = d.GroveLost;
+                }
+                if (Spells.Casts(em, e))
+                {
+                    Spellbook book = Spells.Book(em, e);
+                    for (int s = 0; s <= (int)Spells.Last; s++) vd.spellModes.Add((int)book.Mode((Spell)s));
+                    vd.spellReserve = book.Reserve; vd.spellPractice = book.Practice; vd.spellSawNest = book.SawNest;
+                    if (em.HasBuffer<SpellRecharge>(e))
+                        foreach (SpellRecharge r in em.GetBuffer<SpellRecharge>(e, true)) { vd.spellWaits.Add((int)r.Spell); vd.spellReady.Add(r.Until); }
                 }
                 if (em.HasComponent<InRite>(e)) { vd.riteStart = em.GetComponentData<InRite>(e).Start; vd.riteHealth = em.GetComponentData<InRite>(e).HealthAtStart; }
                 if (em.HasComponent<LostInForest>(e))
@@ -1223,9 +1236,16 @@ namespace Hearth.Village
                 if (v.druidVigor >= 0f)
                     em.AddComponentData(e, new Druid
                     {
-                        Vigor = v.druidVigor, Form = (DruidForm)v.druidForm, Silenced = v.druidSilenced, AutoFight = v.druidAutoFight, AutoGrow = v.druidAutoGrow,
+                        Vigor = v.druidVigor, Form = (DruidForm)v.druidForm, Silenced = v.druidSilenced, AutoForm = v.druidAutoForm,
                         OwlGoing = v.druidOwlGoing, OwlGoal = new float3(v.owlX, v.owlY, v.owlZ), GroveLost = v.druidGroveLost,
                     });
+                if (v.spellModes != null && v.spellModes.Count > 0)
+                {
+                    var book = new Spellbook { Reserve = v.spellReserve, Practice = v.spellPractice, SawNest = v.spellSawNest };
+                    for (int s = 0; s < v.spellModes.Count; s++) book.Set((Spell)s, (SpellMode)v.spellModes[s]);
+                    em.AddComponentData(e, book);
+                    for (int s = 0; s < v.spellWaits.Count && s < v.spellReady.Count; s++) Spells.SetRecharge(em, e, (Spell)v.spellWaits[s], v.spellReady[s]);
+                }
                 if (v.riteStart >= 0) em.AddComponentData(e, new InRite { Start = v.riteStart, HealthAtStart = v.riteHealth });
                 if (v.lost) em.AddComponentData(e, new LostInForest { Exit = new float3(v.lostX, v.lostY, v.lostZ), Escorted = v.lostEscorted });
                 if (v.disarmedUntil > 0) em.AddComponentData(e, new Disarmed { Until = v.disarmedUntil });
@@ -1455,6 +1475,7 @@ namespace Hearth.Village
             FrostSave.Restore(em, dto.frost); // H4-3: o fogo das tendas (as peças já voltaram)
             ColdStoreSave.Restore(em, dto.coldStore); // H4-3: o gelo das caixas
             MassifSave.Restore(em, dto.massif); // H4-3: o maciço e as criaturas
+            SpellFieldSave.Restore(em, dto.spells); // EXTRA-13: os Espinheiros de pé e a Pele de carvalho
             VolcanoSave.Restore(em, dto.volcano); // H4-6: a lava, o que arde, o dragão, o Mago
             SquadSave.Restore(em, dto.squads);
             Hearth.Fighting.CombatSave.Restore(em, dto.combat); // BASE-5: depois dos aldeões, pelo id deles

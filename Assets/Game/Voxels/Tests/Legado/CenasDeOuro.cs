@@ -309,8 +309,12 @@ namespace Hearth.Voxels.Tests
             Entity mago = a.Gente("mago", Em(24, 24), P(L.Trade.Worker, 60));
             Villager who = em.GetComponentData<Villager>(mago);
             who.Profession = Profession.FireMage;
+            who.Experience = TradeLevels.MasterAt; // o muro pede Experiente (EXTRA-13)
             em.SetComponentData(mago, who);
-            em.AddComponentData(mago, new FireMage { Brasa = MageRules.MaxBrasa, AutoLance = true });
+            em.AddComponentData(mago, new FireMage { Brasa = MageRules.MaxBrasa });
+            // A cena mede a cadência e o dano da bola: a reserva do automático (EXTRA-13) fica de fora.
+            Spells.SetMode(em, mago, Spell.Fireball, SpellMode.Auto);
+            Spells.SetReserve(em, mago, 0f);
             o.Gente(em, "mago", mago);
             o.Gente(em, "quem atravessa o muro", a.Gente("quem atravessa o muro", Em(28, 24), P(L.Trade.Worker)));
             void Orc(string nome, RaiderKind k, int3 pes)
@@ -331,11 +335,13 @@ namespace Hearth.Voxels.Tests
             void Lancar(MagePower poder, int3 alvo, Entity quem)
             {
                 FireMage m = em.GetComponentData<FireMage>(mago);
-                m.AutoLance = false; m.Brasa = 100f;
+                m.Brasa = 100f;
                 em.SetComponentData(mago, m);
+                Spells.SetMode(em, mago, Spell.Fireball, SpellMode.Command);
+                if (em.HasBuffer<SpellRecharge>(mago)) em.GetBuffer<SpellRecharge>(mago).Clear();
                 Assert.IsTrue(FireMages.Cast(em, mago, poder, alvo, quem, a.Now, out string why), why);
             }
-            Lancar(MagePower.Lance, Em(26, 28), bicho);
+            Lancar(MagePower.Ball, Em(26, 28), bicho);
             Correr(a, o, 1f);
             Lancar(MagePower.Wall, Em(28, 24), Entity.Null);
             Correr(a, o, 10f);
@@ -343,7 +349,7 @@ namespace Hearth.Voxels.Tests
             VillagerBody b = em.GetComponentData<VillagerBody>(mago);
             b.Position = VillagerBody.Centre(Em(36, 24));
             em.SetComponentData(mago, b);
-            Lancar(MagePower.Lance, Em(44, 28), Entity.Null);
+            Lancar(MagePower.Ball, Em(44, 28), Entity.Null);
             Correr(a, o, 25f);
             return o.Fechar();
         }
