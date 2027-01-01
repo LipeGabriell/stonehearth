@@ -29,52 +29,24 @@ namespace Hearth.Client
                 if (a.Health <= 0 || ViewSlice.HidesThingAt(a.Position.y) || Unseen(em, a)) continue;
                 Vector3 size = a.Kind switch
                 {
-                    WildAnimalKind.Rabbit => new Vector3(0.85f, 1f, 1f),
-                    WildAnimalKind.Deer or WildAnimalKind.WhiteDeer => new Vector3(1f, 2.4f, 1.9f),
-                    WildAnimalKind.Wolf => new Vector3(1f, 2f, 2.8f),
+                    WildAnimalKind.Rabbit => new Vector3(1f, 1.9f, 1.5f),
+                    WildAnimalKind.Deer => new Vector3(1.3f, 3f, 3.6f),
+                    WildAnimalKind.WhiteDeer => new Vector3(1f, 2.4f, 1.9f),
+                    WildAnimalKind.Wolf => new Vector3(1.4f, 2.4f, 4.4f),
+                    WildAnimalKind.Bear => new Vector3(2.4f, 3f, 5f) * (a.Variant == FaunaVariant.Giant || !a.Female ? WildArt.BoarBear : 1f),
                     _ => new Vector3(1.5f, 2.3f, 3.2f),
                 };
                 var inv = Quaternion.Euler(0f, -a.Heading * Mathf.Rad2Deg, 0f);
                 var local = new Ray(inv * (ray.origin - (Vector3)a.Position), inv * ray.direction);
-                var box = new Bounds(new Vector3(0, size.y * 0.5f, 0.15f), size);
+                // O corpo de lobo e de urso fica atrás do ponto deles, o do cervo à frente (WildArt.Look.Back).
+                float ahead = a.Kind == WildAnimalKind.Wolf ? -0.75f : a.Kind == WildAnimalKind.Bear ? -0.75f * size.x + 0.4f : a.Kind == WildAnimalKind.Deer ? 0.8f : 0.15f;
+                var box = new Bounds(new Vector3(0, size.y * 0.5f, ahead), size);
                 if (!box.IntersectRay(local, out float hit) || hit > best) continue;
                 best = hit;
                 Hovered = e;
             }
             animal = Hovered;
             return animal != Entity.Null;
-        }
-
-        public static void DrawRabbit(Matrix4x4 root, bool moving, float phase, float graze)
-        {
-            const float V = VoxMesher.VoxelSize;
-            float t = Time.time;
-            float air = moving ? Mathf.Abs(Mathf.Sin(phase)) : 0f;
-            Matrix4x4 body = root * Matrix4x4.Scale(new Vector3(1f, 0.9f + air * 0.2f, 1.05f - air * 0.1f));
-            VoxArt.Draw("animals/rabbit_body", body * Matrix4x4.Translate(new Vector3(0, 0.05f, 0)));
-            float nibble = graze > 0f ? Mathf.Sin(t * 14f) * 3f : 0f;
-            float ears = Mathf.Sin(t * 2.3f + phase) * 8f + (moving ? -15f * air : 0f);
-            Matrix4x4 head = body * Matrix4x4.TRS(new Vector3(0, 3.5f, 2f) * V, Quaternion.Euler(graze * 35f + nibble, Mathf.Sin(t * 0.9f + phase) * 10f, ears * 0.2f), Vector3.one);
-            VoxArt.Draw("animals/rabbit_head", head);
-        }
-
-        public static void DrawDeer(Matrix4x4 root, bool moving, float phase, float graze)
-        {
-            const float V = VoxMesher.VoxelSize;
-            float t = Time.time;
-            float step = moving ? Mathf.Sin(phase) * 28f : 0f;
-            float bob = moving ? Mathf.Abs(Mathf.Sin(phase)) * 0.04f : 0f;
-            Matrix4x4 deer = root * Matrix4x4.Translate(new Vector3(0, 0.95f + bob, 0));
-            VoxArt.Draw("animals/deer_body", deer);
-            for (int i = 0; i < 4; i++)
-            {
-                float side = (i & 1) == 0 ? -2.5f : 1.5f;
-                float front = i < 2 ? 4.5f : -5.5f;
-                float swing = i == 0 || i == 3 ? step : -step;
-                VoxArt.Draw("animals/deer_leg", deer * Matrix4x4.TRS(new Vector3(side, 0.5f, front) * V, Quaternion.Euler(swing, 0, 0), Vector3.one));
-            }
-            Matrix4x4 neck = deer * Matrix4x4.TRS(new Vector3(0, 4f, 5f) * V, Quaternion.Euler(-10f + graze * 95f, Mathf.Sin(t * 0.6f + phase) * 12f * (1f - graze), 0), Vector3.one);
-            VoxArt.Draw("animals/deer_neck", neck);
         }
 
         /// <summary>As canelas do cervo-branco (arte H4 aprovada) e onde cada uma se prende (voxels do modelo).</summary>

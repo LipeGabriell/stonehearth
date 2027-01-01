@@ -17,6 +17,9 @@ namespace Hearth.Village
     {
         public WildAnimalKind Kind;
         public byte Variant;
+        /// <summary>A pelagem e o sexo, para o desenho.</summary>
+        public byte Coat;
+        public bool Female;
         public float3 Position;
         public float Heading;
         /// <summary>Quando caiu e até quando comem (relógio das fichas).</summary>
@@ -391,7 +394,7 @@ namespace Hearth.Village
                 em.SetName(h.Carcass, "Presa caída");
                 em.SetComponentData(h.Carcass, new Carcass
                 {
-                    Kind = a.Kind, Variant = a.Variant, Position = a.Position, Heading = a.Heading, Fell = now, Until = now + rules.Eats,
+                    Kind = a.Kind, Variant = a.Variant, Coat = a.Coat, Female = a.Female, Position = a.Position, Heading = a.Heading, Fell = now, Until = now + rules.Eats,
                     // A matilha come uma parte; do coelho não sobra nada.
                     Meat = math.max(0, a.Meat - 1), Hides = a.Kind == WildAnimalKind.Rabbit ? 0 : a.Hides, Pelts = a.Pelts, HideItem = a.HideItem, Pelt = a.Pelt,
                 });

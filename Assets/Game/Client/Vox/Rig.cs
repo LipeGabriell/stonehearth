@@ -116,6 +116,19 @@ namespace Hearth.Client
             return s_shapes[name] = s;
         }
 
+        /// <summary>A cor, a sombra dos cantos e os dois triângulos de uma face.</summary>
+        internal static void Face(int f, byte color, byte shade, bool flipped, Vector2[] uvs, int[] indices)
+        {
+            int a0 = shade & 3, a1 = shade >> 2 & 3, a2 = shade >> 4 & 3, a3 = shade >> 6 & 3, v = f * 4, i = f * 6;
+            float u = (color + 0.5f) / 256f;
+            for (int k = 0; k < 4; k++) uvs[v + k] = new Vector2(u, ((shade >> (2 * k) & 3) + 0.5f) / VoxMesher.AoLevels);
+            // A diagonal do VoxMesher, a que deixa a sombra dos cantos igual.
+            int s = a0 + a2 < a1 + a3 ? 1 : 0;
+            int p = v + s, q = v + (1 + s) % 4, r = v + (2 + s) % 4, t = v + (3 + s) % 4;
+            indices[i] = p; indices[i + 1] = flipped ? r : q; indices[i + 2] = flipped ? q : r;
+            indices[i + 3] = p; indices[i + 4] = flipped ? t : r; indices[i + 5] = flipped ? r : t;
+        }
+
         static Copy Make(string name, int faces, int bones, Func<int, (byte color, byte shade, bool flipped)> look)
         {
             Hook();
@@ -131,14 +144,7 @@ namespace Hearth.Client
             for (int f = 0; f < faces; f++)
             {
                 var (color, shade, flipped) = look(f);
-                int a0 = shade & 3, a1 = shade >> 2 & 3, a2 = shade >> 4 & 3, a3 = shade >> 6 & 3, v = f * 4, i = f * 6;
-                float u = (color + 0.5f) / 256f;
-                for (int k = 0; k < 4; k++) uvs[v + k] = new Vector2(u, ((shade >> (2 * k) & 3) + 0.5f) / VoxMesher.AoLevels);
-                // A diagonal do VoxMesher, a que deixa a sombra dos cantos igual.
-                int s = a0 + a2 < a1 + a3 ? 1 : 0;
-                int p = v + s, q = v + 1 + s, r = v + 2 + s, t = v + (3 + s) % 4;
-                indices[i] = p; indices[i + 1] = flipped ? r : q; indices[i + 2] = flipped ? q : r;
-                indices[i + 3] = p; indices[i + 4] = flipped ? t : r; indices[i + 5] = flipped ? r : t;
+                Face(f, color, shade, flipped, uvs, indices);
             }
             mesh.SetVertexBufferData(uvs, 0, 0, n, 1);
             mesh.indexFormat = n > 65000 ? IndexFormat.UInt32 : IndexFormat.UInt16;
@@ -157,9 +163,9 @@ namespace Hearth.Client
 
         /// <summary>
         /// Um corpo na pose dos `bones`. `who` separa os que aparecem no mesmo quadro; `other` usa a segunda
-        /// tinta (o dragão errante); `floor` é a altura (voxels) que nenhum canto passa para baixo.
+        /// tinta (o dragão errante); `palette`, outras cores (o lobo-espírito); `floor` é a altura (voxels) que nenhum canto passa para baixo.
         /// </summary>
-        public static void Draw(string name, Bone[] bones, Matrix4x4 root, int who, bool other = false, float floor = NoFloor)
+        public static void Draw(string name, Bone[] bones, Matrix4x4 root, int who, bool other = false, float floor = NoFloor, Texture2D palette = null)
         {
             Shape shape = ShapeOf(name);
             if (shape == null || !VoxArt.Ready) return;
@@ -178,7 +184,7 @@ namespace Hearth.Client
                 copy.Mesh.SetVertexBufferData(copy.Corners, 0, 0, copy.Corners.Length, 0, Quiet);
                 copy.Mesh.bounds = Bounds(copy.Corners);
             }
-            VoxArt.Draw(copy.Mesh, root);
+            VoxArt.Draw(copy.Mesh, root, palette);
             if (ClipProbe.Recording) ClipProbe.NoteBody("rigs/" + name, root, shape.Body, bones, floor);
         }
 

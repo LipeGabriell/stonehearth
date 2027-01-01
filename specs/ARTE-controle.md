@@ -262,12 +262,12 @@ Tamanho em voxels (1 bloco = 10): largura em x × profundidade em z × altura em
 | E43 | Fogueira da vila | 13 | A, pedras baixas (2ª rodada); fogo em partícula | furniture/fire_stone (nível 2 da EXTRA-10) | **integrado** (EXTRA-10, 25/12) |
 | E44 | Santuário | 13 | remover do jogo | `PartKind` 26, reservado | **removido** (EXTRA-10, 25/12) |
 | E45 | Troféus A/B da 1ª rodada | 13 | — | — | rejeitado |
-| E46 | Cervo de outono C (110 %), urso macho C (124 %), filhote de guarda C (110 %, medalhão) | 14 | `lote14-portes.png` | fauna | a integrar |
+| E46 | Cervo de outono C (110 %), urso macho C (124 %), filhote de guarda C (110 %, medalhão) | 14 | `lote14-portes.png` | fauna | **integrado** (lote G, 27/12) |
 | E47 | Carroças estacionadas inclinadas (vila e mercadores) e mochila de couro com manta | 14 | A/A e B (`lote14-apoios.png`, `lote14-trouxas.png`) | carroças, viagem | a integrar |
 | E48 | Movimentos: triturar, destilar, conferir o frasco; ronda, bote, fuga e queda do rastejante; despertar, golpe e desabamento da sentinela; pairar, mergulhar e repousar do morcego | 14 | `preview_movimentos14.py` | com as peças dos lotes 3 e 4 | a integrar |
 | E49 | Javali | 14 | — | — | rejeitado (fora do escopo) |
-| E50 | Cervos v3 A/B/C (corças e filhotes), coelho adulto e passada, lobos A/C, ursos A/B/C com filhotes (meia-lua do urso-negro), lobo ártico A | fauna | `coelho-normal.gif`, `artico-v2.png` | `animals.py` | a integrar |
-| E51 | Nove peixes da v1, filhotes de coelho A/B/C da v3, lobo de guarda (medalhão → coleira → peitoral) | fauna | `peixes-v1.png`, `coelhinhos-v3.png`, `lobo-guarda-opcoes.png` | `animals.py` | a integrar |
+| E50 | Cervos v3 A/B/C (corças e filhotes), coelho adulto e passada, lobos A/C, ursos A/B/C com filhotes (meia-lua do urso-negro), lobo ártico A | fauna | `coelho-normal.gif`, `artico-v2.png` | `animals.py` | **integrado** (lote G, 27/12) |
+| E51 | Nove peixes da v1, filhotes de coelho A/B/C da v3, lobo de guarda (medalhão → coleira → peitoral) | fauna | `peixes-v1.png`, `coelhinhos-v3.png`, `lobo-guarda-opcoes.png` | `animals.py` | **integrado** (lote G, 27/12) |
 | E52 | Carneiro e cordeiro B | fauna | — | — | rejeitado |
 | E53 | Clãs, patentes do Presa Rubra, berserker A, tamborileiro C, feiticeiro rúnico A, mestre de feras v5 B, senhores da guerra | orcs | `clas-orcs-v1/v2.png`, `orcs-patentes.png`, `orcs-classes-*.png`, `orcs-feiticeiro.png`, `orcs-mestre-feras-v5.png`, `orcs-sete-*.png` | orcs | depende de outra frente (clãs: direção não implementada) |
 | E54 | Porta-escudos (heráldica), recompensas, relíquias equipadas e instaladas | orcs | — | — | em aberto |
@@ -370,7 +370,7 @@ Cada lote é independente dos outros (gerador próprio, sem mexer em regra de jo
 | **D** | Oficinas em repouso e em uso, mó lateral, tecido do tear pela produção | 10 VOX + E34, E35, E36 | Conferir a ocupação da fundição (27 de fundo) e do tear (21 de largura) |
 | **E** | Construção: folhas, batentes, janelas 1 × 1 e 2 × 2 abertas e fechadas, portão e cerca | 72 VOX | Portas 2/3/4 ficam para a frente de construção (8 VOX) |
 | **F** | Praça e vila: estátuas, barracas, vasos pintados, postes, estandartes, colmeia, troféu, chafarizes (a fogueira A e a retirada do santuário já entraram, na EXTRA-10) | 17 VOX + E40 | Chafariz 5 × 5 pede decisão de ocupação |
-| **G** | Fauna selvagem: cervos, coelhos, lobos, ursos, ártico, peixes, filhotes, lobo de guarda, portes do lote 14 | 0 VOX (E46, E50, E51) | — |
+| **G** | Fauna selvagem: cervos, coelhos, lobos, ursos, ártico, peixes, filhotes, lobo de guarda, portes do lote 14 | 0 VOX (E46, E50, E51) | **Integrado** em 27/12 (seção 7) |
 | **H** | Orcs e defesa: saque, batedores, rastros, posto tomado, ruínas queimadas, orcs por função, vizinhos, resgate e estandarte, avisos da carroça, carroças estacionadas e mochila | 0 VOX (E7–E12, E27–E29, E47) | — |
 | **I** | Cavernas e alquimia: criaturas com os movimentos do lote 14, gruta, ruínas, relíquias, bancada, frascos, gesto de beber, lampião de cristal e peças do lote 4 | 0 VOX (E14–E24, E48) | — |
 | depende | Fauna de criação (25 VOX), arado/boi/canga/poses do gado, pasto rapado; portas 2/3/4 (8 VOX); ícones (76 PNG); clãs orcs | 33 VOX + 76 PNG | Com as frentes de mecânica de animais, construção, interface e orcs |
@@ -464,3 +464,30 @@ Decisões em `DECISOES-ARTE.md`. Fontes, fora do Git e só para leitura: `Tools/
 **Custo do Rubro**: 14.638 faces no corpo e 2.180 nas duas asas, refeitas em 0,76 ms por quadro no editor (média de 769 poses, com outras rodadas no mesmo PC; `Dragon_EveryMove_DoesNotClip` escreve a medida no log).
 
 **Folhas para comparar**: `AnimacoesCapture` (PlayMode, explícito) desenha cada movimento no jogo com a câmera e os segundos da prévia. **Provas**: `AnimationClipTests.Dragon_EveryMove_DoesNotClip`, `DruidForms_EveryMove_DoesNotClip` (inclui a pata apoiada que não desliza) e `CombatPoses_DoNotClip`. **Cenas**: `dragao-queda-e-asas`, `druida-animacoes`, `combate-poses`.
+
+## 7. Lote G, fauna selvagem (27/12)
+
+Peças E46, E50 e E51, sem VOX no pacote: os modelos saem dos geradores do Astra (`animals.py`, `preview_arctic.py`, `preview_kits.py`, `preview_guard_wolf.py`, `preview_portes14.py`, `preview_rabbit_stride.py`, `preview_fish.py`), portados em `Tools/voxart/fauna.py` e `estudos_fauna.py`. Conferidos célula por célula contra os originais: mesma forma e mesma cor. Nenhuma cor nova na paleta.
+
+**Um corpo por bicho.** Cada modelo é uma malha com juntas macias (`Resources/Vox/rigs/*.bytes`), como as formas do Druida, com os mesmos ossos; as medidas de cada porte estão em `BeastFrame` (`BeastPose.cs`) e em `fauna.Medidas`. Quem dobra a malha é a placa de vídeo (`Client/Vox/SkinnedBody.cs`): o processador só põe os ossos no lugar. Onde duas pelagens têm a mesma forma, uma malha guarda as duas tintas.
+
+| Bicho | Fonte | No jogo | Quem usa |
+| --- | --- | --- | --- |
+| Cervo A/B/C, corça e cria | `forest_deer` | `stag_a/b/c`, `doe_ab`, `doe_c`, `fawn_ab`, `fawn_c` | pelagem pelo lugar: canela no temperado (mel em um a cada três), mel no deserto, castanho no frio; macho com galhada, e a 110 % no outono |
+| Coelho A/B/C e filhotes | `preview_rabbit_stride`, `preview_kits` | `rabbit_ab`, `rabbit_c`, `rabbit_kit_a/b/c` | pelagem pelo lugar; a lebre-das-neves é a B (Nuvem) |
+| Lobo A (cinza) e C (castanho), filhotes | `wolf_study` | `wolf`, `wolf_pup` | pela toca, um terço castanhos |
+| Lobo ártico A (Neve) e filhote | `preview_arctic` | `wolf_snow`, `wolf_snow_pup` | lobo-das-neves |
+| Lobo de guarda: medalhão, coleira reforçada, peitoral | `preview_guard_wolf` | `wolf_guard_1/2/3`, `wolf_snow_guard_1/2/3` | pela amizade com o tratador: do começo, de 0,4 e de 0,8 (quando ganha nome) |
+| Filhote de guarda C, 110 % | `preview_portes14` | `wolf_pup_guard`, `wolf_snow_pup_guard` | filhote do lobo de guarda |
+| Urso A (pardo), B (preto, meia-lua), C (polar) e filhotes | `bear_study` | `bear_a/b/c`, `bear_cub_ab`, `bear_cub_c` | A e B pela toca; o macho a 124 %; o C, a 124 %, é o urso-gigante |
+| Nove peixes | `preview_fish` | `fauna/fish_0` a `fish_8` | pequenos em qualquer água; médios e grandes conforme o rio ou o lago |
+
+**Movimentos** (`BeastPose`, `HopPose`, `WildArt`): o passo é o das formas do Druida, aprovado em 26/12, com a pata apoiada parada no lugar; o coelho faz a passada revisada do Astra. O galope, a cabeça baixa (pastar, farejar, comer) e o coelho que se ergue sentado são novos, feitos sobre os mesmos ossos: **o Felipe ainda não viu**. A mordida é a da forma do Druida, no instante em que a regra morde. O corpo comprido se inclina com o terreno.
+
+**O ponto do bicho e o corpo.** Os modelos novos são mais compridos que os de antes, e as distâncias da luta e da caça estão nas fichas ("frente"). Nenhum número de regra mudou: o focinho do lobo e do urso fica onde a ficha diz, e o resto do corpo vai para trás; na presa, a garupa.
+
+**Só se vê** (não conta nem é alvo): a cria da corça (metade delas) e da coelha (um ou dois) na primavera, e a da ursa com cria.
+
+**Sem arte aprovada**: a cabra-montês usa a corça clara (B); o javali-de-musgo segue com o urso de antes, menor (o javali próprio foi recusado). O cervo-branco é o do adendo H4.
+
+**Provas**: `AnimationClipTests.WildFauna_EveryBody_DoesNotClip` e a caçada em `H4Creatures_DoNotClipWhileMoving`. **Folhas**: `AnimacoesCapture.Fauna`. **Cena**: `fauna-selvagem`.

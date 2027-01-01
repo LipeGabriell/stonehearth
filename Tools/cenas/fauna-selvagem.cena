@@ -1,0 +1,82 @@
+# A fauna selvagem do lote G no mundo: cervos nas três pelagens, com corça e cria na primavera e o macho maior no
+# outono; coelhos; lobos e o de guarda nos três equipamentos; ursos, a ursa com filhote e o urso-gigante.
+mundo semente=12345
+vila aldeoes=1 comida=60
+estacao nome=primavera
+hora h=11
+clima tipo=limpo
+ver-tudo sim
+carregar em=vila de=leste dist=34 raio=3
+esperar carregar
+criar tipo=veado sexo=macho pelagem=a em=vila de=leste dist=34 livre=sim lado=13
+criar tipo=veado sexo=femea pelagem=b em=ultimo de=leste dist=3
+criar tipo=veado sexo=femea pelagem=c em=ultimo de=norte dist=4
+criar tipo=veado sexo=femea pelagem=a em=ultimo de=oeste dist=6
+camera olhar=ultimo distancia=17 giro=30 inclinacao=32
+esperar 1.5s
+capturar cervos-primavera-1.png ui=nao
+esperar 2.5s
+capturar cervos-primavera-2.png ui=nao
+remover em=ultimo raio=40 tipo=bichos
+esperar 1s
+criar tipo=coelho sexo=femea pelagem=a em=vila de=leste dist=34 livre=sim lado=13
+criar tipo=coelho sexo=femea pelagem=b em=ultimo de=leste dist=3
+criar tipo=coelho sexo=femea pelagem=c em=ultimo de=norte dist=4
+criar tipo=lebre-das-neves em=ultimo de=oeste dist=6
+camera olhar=ultimo distancia=11 giro=30 inclinacao=32
+esperar 1.5s
+capturar coelhos-1.png ui=nao
+esperar 2.5s
+capturar coelhos-2.png ui=nao
+remover em=ultimo raio=40 tipo=bichos
+esperar 1s
+criar tipo=lobo pelagem=a em=vila de=leste dist=34 livre=sim lado=13
+criar tipo=lobo pelagem=b em=ultimo de=leste dist=3
+criar tipo=lobo-das-neves em=ultimo de=norte dist=4
+camera olhar=ultimo distancia=15 giro=30 inclinacao=32
+esperar 1.5s
+capturar lobos-1.png ui=nao
+esperar 2.5s
+capturar lobos-2.png ui=nao
+remover em=ultimo raio=40 tipo=bichos
+esperar 1s
+criar tipo=lobo pelagem=a domado=sim amizade=0.1 em=vila de=leste dist=34 livre=sim lado=13
+criar tipo=lobo pelagem=b domado=sim amizade=0.5 em=ultimo de=leste dist=3
+criar tipo=lobo pelagem=a domado=sim amizade=0.9 em=ultimo de=norte dist=4
+criar tipo=lobo pelagem=a domado=sim cresce=4 em=ultimo de=oeste dist=6
+camera olhar=ultimo distancia=15 giro=30 inclinacao=32
+esperar 1.5s
+capturar lobos-de-guarda-1.png ui=nao
+esperar 2.5s
+capturar lobos-de-guarda-2.png ui=nao
+remover em=ultimo raio=40 tipo=bichos
+esperar 1s
+criar tipo=urso sexo=femea pelagem=a cria=sim em=vila de=leste dist=34 livre=sim lado=13
+criar tipo=urso sexo=macho pelagem=b em=ultimo de=leste dist=3
+camera olhar=ultimo distancia=19 giro=30 inclinacao=32
+esperar 1.5s
+capturar ursos-1.png ui=nao
+esperar 2.5s
+capturar ursos-2.png ui=nao
+remover em=ultimo raio=40 tipo=bichos
+esperar 1s
+criar tipo=urso-gigante sexo=macho em=vila de=leste dist=34 livre=sim lado=13
+camera olhar=ultimo distancia=19 giro=30 inclinacao=32
+esperar 1.5s
+capturar urso-gigante-1.png ui=nao
+esperar 2.5s
+capturar urso-gigante-2.png ui=nao
+remover em=ultimo raio=40 tipo=bichos
+esperar 1s
+estacao nome=outono
+hora h=11
+criar tipo=veado sexo=macho pelagem=c em=vila de=leste dist=34 livre=sim lado=13
+criar tipo=veado sexo=macho pelagem=b em=ultimo de=leste dist=3
+camera olhar=ultimo distancia=17 giro=30 inclinacao=32
+esperar 1.5s
+capturar cervos-outono-1.png ui=nao
+esperar 2.5s
+capturar cervos-outono-2.png ui=nao
+remover em=ultimo raio=40 tipo=bichos
+esperar 1s
+despejar estado.txt

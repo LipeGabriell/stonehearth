@@ -299,6 +299,90 @@ namespace Hearth.Voxels.Tests
         /// <summary>Quantos pontos das asas podem roçar a pele do corpo (meio voxel, junto do ombro).</summary>
         const int WingTouch = 3;
 
+        /// <summary>A fauna selvagem do lote G: cada corpo parado, andando, a galope, pastando e mordendo não dobra sobre si
+        /// nem entra no chão, e a pata apoiada não desliza. Mede também quanto custa pô-los em pose.</summary>
+        [UnityTest, Timeout(600000)]
+        public IEnumerator WildFauna_EveryBody_DoesNotClip()
+        {
+            GameBootstrap.AutoStartSeed = 12345;
+            SceneManager.LoadScene("Game");
+            for (int i = 0; i < 4000 && !GameBootstrap.Playing; i++) yield return null;
+            Assert.IsTrue(GameBootstrap.Playing);
+            var worst = new Dictionary<string, (int voxels, int frames, string where)>();
+            var bones = new Bone[BeastPose.Bones];
+            List<(string name, WildArt.Look look)> all = WildArt.Every();
+            Assert.Greater(all.Count, 35, "todos os corpos");
+            int poses = 0;
+            foreach ((string name, WildArt.Look look) in all)
+            {
+                bool hop = look.Kind == WildArt.Rabbit, grown = hop || look.Frame.Size >= 0.9f;
+                foreach (string act in new[] { "parado", "andando", "a galope", "pastando", "mordendo" })
+                {
+                    if (act == "mordendo" && (hop || !grown || look.Kind == BeastPose.Deer) || act == "a galope" && hop) continue;
+                    float length = act == "parado" ? 7f : act == "mordendo" ? 1.75f : 1f, step = act == "parado" ? 0.35f : 0.0625f;
+                    for (float t = 0f; t < length; t += step)
+                    {
+                        ClipProbe.Frame.Clear();
+                        ClipProbe.Owner = name;
+                        ClipProbe.Recording = true;
+                        float move = act is "andando" or "a galope" ? 1f : 0f;
+                        if (hop) WildArt.Draw(look, new HopPose { Time = t, Move = move, Cycle = t, Feed = act == "pastando" ? 1f : 0f }, Matrix4x4.identity, 7000);
+                        else WildArt.Draw(look, new BeastPose { Time = t, Move = move, Cycle = t, Run = act == "a galope" ? 1f : 0f, Feed = act == "pastando" ? 1f : 0f, Blow = act == "mordendo" ? BeastBlow.Bite : BeastBlow.None, Into = t }, Matrix4x4.identity, 7000);
+                        ClipProbe.Recording = false;
+                        Assert.AreEqual(1, ClipProbe.Frame.Count, name);
+                        ClipProbe.Instance inst = ClipProbe.Frame[0];
+                        if (inst.Folds > 0) Note(worst, $"{name} {act}: sobre si", inst.Folds, $"t {t:0.00}, {inst.Fold}");
+                        int low = 0;
+                        foreach (Vector3 p in inst.Posed) if (inst.Matrix.MultiplyPoint3x4(p).y < 0f) low++;
+                        if (low > 0) Note(worst, $"{name} {act}: no chão", low, $"t {t:0.00}");
+                        if (++poses % 25 == 0) yield return null;
+                    }
+                }
+                if (hop) continue;
+                // A pata apoiada fica no lugar enquanto o corpo anda, a passo e a galope.
+                for (int gait = 0; gait < 2; gait++)
+                for (int leg = 0; leg < 4; leg++)
+                {
+                    var (paw, sole) = BeastPose.Sole(look.Frame, leg);
+                    float stride = BeastPose.StrideOf(look.Frame, gait);
+                    float3 before = default;
+                    bool was = false;
+                    for (float cycle = 0f; cycle < 2f; cycle += 0.01f)
+                    {
+                        new BeastPose { Kind = look.Kind, Frame = look.Frame, Move = 1f, Run = gait, Cycle = math.frac(cycle) }.Solve(bones);
+                        float3 now = bones[paw].At(sole) + new float3(0f, 0f, cycle * stride);
+                        bool down = now.y < 1e-3f;
+                        if (down && was) Assert.AreEqual(before.z, now.z, 0.02f, $"{name}, pata {leg}, galope {gait}: o chão desliza");
+                        was = down;
+                        before = now;
+                    }
+                }
+            }
+            ClipProbe.Frame.Clear();
+            // O custo: sessenta bichos andando no mesmo quadro.
+            var watch = new System.Diagnostics.Stopwatch();
+            const int herd = 60, turns = 60;
+            for (int f = 0; f < turns + 1; f++)
+            {
+                if (f == 1) watch.Reset(); // o primeiro quadro monta as malhas
+                watch.Start();
+                for (int k = 0; k < herd; k++)
+                {
+                    WildArt.Look look = all[k % all.Count].look;
+                    var at = Matrix4x4.Translate(new Vector3(k % 10 * 6f, 60f, k / 10 * 6f));
+                    if (look.Kind == WildArt.Rabbit) WildArt.Draw(look, new HopPose { Time = f * 0.03, Move = 1f, Cycle = f * 0.03f }, at, 7100 + k);
+                    else WildArt.Draw(look, new BeastPose { Time = f * 0.03, Move = 1f, Cycle = f * 0.03f }, at, 7100 + k);
+                }
+                watch.Stop();
+                yield return null;
+            }
+            var report = new StringBuilder();
+            foreach (var pair in worst)
+                report.AppendLine($"{pair.Key}: até {pair.Value.voxels}, em {pair.Value.frames} poses, p. ex. {pair.Value.where}");
+            Debug.Log($"[Fauna] {all.Count} corpos, {poses} poses; {herd} bichos postos em pose em {watch.Elapsed.TotalMilliseconds / turns:0.000} ms por quadro\n{report}");
+            Assert.AreEqual(0, worst.Count, "a fauna atravessa algo:\n" + report);
+        }
+
         /// <summary>As quatro formas do Druida em todos os movimentos aprovados (repouso, passo em três
         /// velocidades, cada golpe): o corpo não dobra sobre si, nada entra no chão, e a pata apoiada não
         /// desliza. O gesto e a transformação, com cinco cabelos, com e sem barba.</summary>
@@ -696,11 +780,11 @@ namespace Hearth.Voxels.Tests
             WildFaunaRenderSystem.Draw(new WildAnimal { Kind = WildAnimalKind.Deer, State = WildAnimalState.Flee, Moving = true, Stride = stride, Position = at(28.5f, 0f, 20.5f) }, t);
             Around("correndo", at(28.5f, 0f, 20.5f), WildAnimalKind.Deer, false, 3);
             ClipProbe.Owner = "caçada caído cervo";
-            WildFaunaRenderSystem.DrawFallen(new Carcass { Kind = WildAnimalKind.Deer, Position = at(38.5f, 0f, 20.5f), Heading = 0.4f });
-            Around("caído", at(38.5f, 0f, 20.5f), WildAnimalKind.Deer, true, 5);
+            WildFaunaRenderSystem.DrawFallen(new Carcass { Kind = WildAnimalKind.Deer, Position = at(42.5f, 0f, 20.5f), Heading = 0.4f });
+            Around("caído", at(42.5f, 0f, 20.5f), WildAnimalKind.Deer, true, 5);
             ClipProbe.Owner = "caçada caído coelho";
-            WildFaunaRenderSystem.DrawFallen(new Carcass { Kind = WildAnimalKind.Rabbit, Position = at(48.5f, 0f, 20.5f) });
-            Around("caído", at(48.5f, 0f, 20.5f), WildAnimalKind.Rabbit, true, 3);
+            WildFaunaRenderSystem.DrawFallen(new Carcass { Kind = WildAnimalKind.Rabbit, Position = at(55.5f, 0f, 20.5f) });
+            Around("caído", at(55.5f, 0f, 20.5f), WildAnimalKind.Rabbit, true, 3);
         }
 
         [UnityTest, Timeout(600000)]

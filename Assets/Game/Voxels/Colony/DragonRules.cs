@@ -34,6 +34,8 @@ namespace Hearth.Village
         public const float CaravanChance = 0.2f;
         /// <summary>No ar: com tanto de dano de balista num voo, cai por tanto tempo.</summary>
         public const float FallDamage = 120f, FallSeconds = 60f;
+        /// <summary>Derrubado, o tempo de despencar e se pôr de pé, em que não morde nem sopra.</summary>
+        public const float GetsUpSeconds = 5f;
         /// <summary>Com tanto da vida, foge (e deixa o mundo); dormindo, recupera tanto por dia.</summary>
         public const float FleeAt = 0.25f, SleepMendPerDay = 0.05f;
         /// <summary>Roubar dormindo: chance de acordar por peça tirada.</summary>

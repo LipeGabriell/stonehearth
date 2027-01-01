@@ -18,59 +18,49 @@ namespace Hearth.Client
             RequireForUpdate(_animals);
         }
 
+        /// <summary>Além daqui a cria e a inclinação no terreno não se notam.</summary>
+        const float NearReach = 110f;
+
         protected override void OnUpdate()
         {
             if (!VoxArt.Ready) return;
             using var entities = _animals.ToEntityArray(Allocator.Temp);
-            float time = (float)SystemAPI.GetSingleton<WorldTime>().Seconds;
+            WorldTime world = SystemAPI.GetSingleton<WorldTime>();
+            float time = (float)world.Seconds, rate = 1f;
+            foreach (var clock in SystemAPI.Query<RefRO<Hearth.Voxels.Construction.ColonyClock>>()) rate = clock.ValueRO.EffectiveCalendarRate;
+            double t = world.Seconds / rate;
+            Season season = world.Season;
+            Camera cam = Camera.main;
+            Vector3 eye = cam != null ? cam.transform.position : Vector3.zero;
+            VoxelReader reader = VoxelReader.Create(EntityManager);
             foreach (Entity e in entities)
             {
                 var a = EntityManager.GetComponentData<WildAnimal>(e);
                 if (a.Health <= 0f || ViewSlice.HidesThingAt(a.Position.y) || Wildlife.Unseen(EntityManager, a)) continue;
                 Highlight.Capturing = Wildlife.Hovered == e;
-                Draw(a, time);
+                if (Whole(a.Kind)) WildArt.Draw(e, a, season, t, ref reader, cam == null || (eye - (Vector3)a.Position).sqrMagnitude < NearReach * NearReach);
+                else Draw(a, time);
                 Highlight.Capturing = false;
             }
+            WildArt.Forget(t);
             if (_carcasses.IsEmptyIgnoreFilter) return;
-            using var fallen = _carcasses.ToComponentDataArray<Carcass>(Allocator.Temp);
-            foreach (Carcass c in fallen) if (!ViewSlice.HidesThingAt(c.Position.y)) DrawFallen(c);
-        }
-
-        /// <summary>A presa caída, deitada de lado, sem sangue: a mesma do bicho em pé, tombada sobre o chão. O cervo vai um
-        /// pouco para trás, para o pescoço esticado não passar do lugar em que os lobos comem.</summary>
-        public static void DrawFallen(in Carcass c)
-        {
-            bool rabbit = c.Kind == WildAnimalKind.Rabbit;
-            Matrix4x4 root = Matrix4x4.TRS(c.Position, Quaternion.Euler(0f, c.Heading * Mathf.Rad2Deg, 0f), Vector3.one)
-                * Matrix4x4.TRS(rabbit ? new Vector3(0.3f, 0.36f, 0f) : new Vector3(0.95f, 0.4f, -0.3f), Quaternion.Euler(0f, 0f, 90f), Vector3.one);
-            if (rabbit) Wildlife.DrawRabbit(root, false, 0f, 0f);
-            else Wildlife.DrawDeer(root, false, 0f, 0f);
-        }
-
-        /// <summary>EXTRA-13: o lobo do Chamado da alcateia, com a corrida da prévia.</summary>
-        public static void DrawSpirit(in SpiritWolf w, float grow, Texture2D palette, MagicRun run)
-        {
-            const float V = 0.1f;
-            float t = UnityEngine.Time.time, f = w.Stride, go = w.Moving ? 1f : 0f;
-            Matrix4x4 root = Matrix4x4.TRS(w.Position, Quaternion.Euler(0f, w.Heading * Mathf.Rad2Deg, 0f), Vector3.one * 1.12f * grow);
-            Matrix4x4 body = root * Matrix4x4.TRS(new Vector3(0f, 6.5f + go * 0.65f * Mathf.Abs(Mathf.Sin(f)), 0f) * V, Quaternion.identity, Vector3.one);
-            VoxArt.Draw("animals/wolf_body", body, palette);
-            VoxArt.Draw("animals/wolf_head", body * Matrix4x4.TRS(new Vector3(0f, 5f, 7f) * V, Quaternion.Euler(6f + (w.Prey != Entity.Null && !w.Moving ? 11f * Mathf.Sin(t * 9f) : 4f * go * Mathf.Sin(f * 2f)), 4f * Mathf.Sin(t * 4f), 0f), Vector3.one), palette);
-            VoxArt.Draw("animals/wolf_tail", body * Matrix4x4.TRS(new Vector3(0f, 4f, -7f) * V, Quaternion.Euler(0f, 22f * Mathf.Sin(8f * t), 0f), Vector3.one), palette);
-            for (int j = 0; j < 4; j++)
+            using var fallen = _carcasses.ToEntityArray(Allocator.Temp);
+            foreach (Entity e in fallen)
             {
-                float a = f + (j is 1 or 2 ? Mathf.PI : 0f);
-                VoxArt.Draw("animals/wolf_leg", root * Matrix4x4.TRS(new Vector3(j % 2 == 1 ? 2f : -2f, 6.5f + Mathf.Max(0f, Mathf.Sin(a)) * 1.7f * go, (j >= 2 ? -5f : 5f) + 2f * Mathf.Sin(a) * go) * V, Quaternion.Euler(go * 28f * Mathf.Cos(a), 0f, 0f), Vector3.one), palette);
+                var c = EntityManager.GetComponentData<Carcass>(e);
+                if (!ViewSlice.HidesThingAt(c.Position.y)) WildArt.DrawFallen(c, season, e.Index * 4 + 3);
             }
-            if (grow > 0.54f) run.Eyes(run.ToLocal(body.MultiplyPoint3x4(new Vector3(-3f, 8f, 14f) * V)), run.ToLocal(body.MultiplyPoint3x4(new Vector3(3f, 8f, 14f) * V)));
         }
+
+        /// <summary>Os de corpo inteiro (lote G). O cervo-branco tem o modelo dele, e o javali-de-musgo segue provisório.</summary>
+        static bool Whole(WildAnimalKind kind) => kind != WildAnimalKind.WhiteDeer && kind != WildAnimalKind.MossBoar;
 
         /// <summary>EXTRA-13: o lobo acalmado que vai ser domado espera sentado diante do Druida.</summary>
-        static bool Sits(in WildAnimal a) => a.Kind == WildAnimalKind.Wolf && a.Taming && !a.Tamed && !a.Moving && a.CalmUntil > Now()
+        internal static bool Sits(in WildAnimal a) => a.Kind == WildAnimalKind.Wolf && a.Taming && !a.Tamed && !a.Moving && a.CalmUntil > Now()
             && math.distancesq(a.Position.xz, a.CalmAt.xz) < 2.25f;
 
         /// <summary>Há quanto tempo o Druida acalmou o bicho que vai embora, em segundos na tela em 1x (−1: não está nisso).</summary>
-        static float CalmedFor(in WildAnimal a)
+        internal static float CalmedFor(in WildAnimal a)
         {
             const float Seen = 8f;
             if (a.CalmUntil <= 0 || a.Taming || a.Tamed) return -1f;
@@ -82,16 +72,21 @@ namespace Hearth.Client
 
         static float Smooth(float t, float a, float b) => Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(a, b, t));
 
-        /// <summary>O bicho acalmado (a pose aprovada, fera-recua): a cabeça baixa, o rabo entre as pernas, a
-        /// meia-volta em passinhos e a saída devagar; oito segundos depois, anda como sempre.</summary>
-        static void DrawCalmed(in WildAnimal a, Matrix4x4 root, float t, float since, bool bear)
+        /// <summary>Quanto ele já deu da meia-volta (0 a 1), e quanto está encolhido: oito segundos depois, anda como sempre.</summary>
+        internal static float Calming(float since, out float cower)
         {
-            const float V = VoxMesher.VoxelSize;
-            float calm = Smooth(since, 0f, 0.47f) * (1f - Smooth(since, 6f, 8f)), turn = Smooth(since, ForestRules.CalmTurnAt, ForestRules.CalmLeaveAt);
-            float going = a.Moving ? 1f : 0f, foot = turn * (1f - turn) * 4f;
-            float hip = bear ? 4f : 2f, front = bear ? 6f : 5f, neck = bear ? 7f : 5f;
+            cower = Smooth(since, 0f, 0.47f) * (1f - Smooth(since, 6f, 8f));
+            return Smooth(since, ForestRules.CalmTurnAt, ForestRules.CalmLeaveAt);
+        }
+
+        /// <summary>O javali-de-musgo acalmado (a pose aprovada, fera-recua): a cabeça baixa, o rabo entre as pernas, a
+        /// meia-volta em passinhos e a saída devagar. Os outros fazem a mesma pose no corpo deles (WildArt).</summary>
+        static void DrawCalmed(in WildAnimal a, Matrix4x4 root, float t, float since)
+        {
+            const float V = VoxMesher.VoxelSize, hip = 4f, front = 6f, neck = 7f;
+            float turn = Calming(since, out float calm), going = a.Moving ? 1f : 0f, foot = turn * (1f - turn) * 4f;
             Matrix4x4 body = root * Matrix4x4.TRS(new Vector3(0f, 6.5f - 1.1f * calm * (1f - 0.5f * going) + 0.5f * Mathf.Abs(Mathf.Sin(a.Stride)) * going, 0f) * V, Quaternion.Euler(5f * calm, 0f, 0f), Vector3.one);
-            string kind = bear ? "animals/bear" : "animals/wolf";
+            const string kind = "animals/bear";
             VoxArt.Draw(kind + "_body", body);
             VoxArt.Draw(kind + "_head", body * Matrix4x4.TRS(new Vector3(0f, neck, front + 2f) * V, Quaternion.Euler(30f * calm - 8f * going * calm, 10f * Mathf.Sin(t * 5f) * calm * (1f - turn) * (1f - going), 0f), Vector3.one));
             VoxArt.Draw(kind + "_tail", body * Matrix4x4.TRS(new Vector3(0f, neck - 1f, -front - 2f) * V, Quaternion.Euler(-34f * calm, 0f, 0f), Vector3.one));
@@ -111,63 +106,53 @@ namespace Hearth.Client
             return q.IsEmpty ? 0 : q.GetSingleton<WorldTime>().Seconds;
         }
 
-        /// <summary>Sentado (a pose aprovada): o corpo desce e inclina, as patas de trás dobram, a cabeça ergue e o rabo abana.</summary>
-        static void DrawSitting(Matrix4x4 root, float t)
-        {
-            const float V = VoxMesher.VoxelSize;
-            Matrix4x4 body = root * Matrix4x4.TRS(new Vector3(0f, 6.5f - 2.65f, 0f) * V, Quaternion.Euler(-24f, 0f, 0f), Vector3.one);
-            VoxArt.Draw("animals/wolf_body", body);
-            VoxArt.Draw("animals/wolf_head", body * Matrix4x4.TRS(new Vector3(0f, 5f, 7f) * V, Quaternion.Euler(26f, 4f * Mathf.Sin(t * 4f), 0f), Vector3.one));
-            VoxArt.Draw("animals/wolf_tail", body * Matrix4x4.TRS(new Vector3(0f, 4f, -7f) * V, Quaternion.Euler(-32f, 22f * Mathf.Sin(8f * t), 0f), Vector3.one));
-            for (int j = 0; j < 4; j++)
-            {
-                bool back = j >= 2;
-                VoxArt.Draw("animals/wolf_leg", root * Matrix4x4.TRS(new Vector3(j % 2 == 1 ? 2f : -2f, back ? 1.8f : 6.5f, back ? -5f : 5f) * V, Quaternion.Euler(back ? -65f : 0f, 0f, 0f), Vector3.one));
-            }
-        }
+        /// <summary>A presa caída (as provas e a bancada; no jogo, pelo sistema).</summary>
+        public static void DrawFallen(in Carcass c) => WildArt.DrawFallen(c, Season.Summer, -1);
 
-        /// <summary>Um bicho com o corpo dele; <paramref name="size"/> aumenta (os lutadores de ficha que usam o modelo).</summary>
+        /// <summary>
+        /// Um bicho sem memória do quadro anterior, com o passo pelo Stride: os lutadores de ficha que usam o modelo
+        /// (<paramref name="size"/> aumenta) e as provas.
+        /// </summary>
         public static void Draw(in WildAnimal a, float time, float size = 1f)
         {
             float t = time + a.Stride;
             float step = a.Moving ? Mathf.Sin(a.Stride) : 0f;
-            bool rabbit = a.Kind == WildAnimalKind.Rabbit;
-            Vector3 pos = a.Position;
-            if (rabbit) pos.y += 0.24f * Mathf.Abs(step);
-            // H4-3, provisório até a arte própria: o urso-gigante é o urso maior (sem o pelo claro ainda);
-            // a lebre, a cabra e o lobo-das-neves usam os modelos de coelho, cervo e lobo.
-            // H4-5 (provisório até a arte própria): o javali-de-musgo é o urso menor.
-            float scale = a.Variant == FaunaVariant.Giant ? 1.6f : a.Kind == WildAnimalKind.MossBoar ? 0.7f : 1f;
-            var root = Matrix4x4.TRS(pos, Quaternion.Euler(0f, a.Heading * Mathf.Rad2Deg, 0f), Vector3.one * (scale * size));
-            float graze = a.Moving ? 0f : 0.3f + 0.27f * Mathf.Sin(t * 1.4f);
-            if (rabbit) Wildlife.DrawRabbit(root, a.Moving, a.Stride, graze);
-            else if (a.Kind == WildAnimalKind.WhiteDeer) Wildlife.DrawWhiteDeer(root, a.Moving, a.Stride); // H4-5: o cervo-branco C aprovado
-            else if (a.Kind == WildAnimalKind.Deer) Wildlife.DrawDeer(root, a.Moving, a.Stride, graze);
+            if (Whole(a.Kind))
+            {
+                WildArt.Look look = WildArt.Standing(a, Season.Summer);
+                look.Scale *= size;
+                var at = Matrix4x4.TRS(a.Position, Quaternion.Euler(0f, a.Heading * Mathf.Rad2Deg, 0f), Vector3.one);
+                float move = a.Moving ? 1f : 0f, cycle = Mathf.Repeat(a.Stride / (2f * Mathf.PI), 1f);
+                int who = -2 - (int)(Unity.Mathematics.math.hash(a.Position) & 0xFFFFF);
+                if (look.Kind == WildArt.Rabbit) WildArt.Draw(look, new HopPose { Time = t, Move = move, Cycle = cycle }, at, who);
+                else WildArt.Draw(look, new BeastPose { Time = t, Move = move, Cycle = cycle, Run = a.State is WildAnimalState.Hunt or WildAnimalState.Flee ? 1f : 0f, Feed = a.State == WildAnimalState.Eat && !a.Moving ? 1f : 0f }, at, who);
+                return;
+            }
+            // H4-5 (provisório até a arte própria): o javali-de-musgo é o urso de antes, menor.
+            float scale = a.Kind == WildAnimalKind.MossBoar ? 0.7f : 1f;
+            var root = Matrix4x4.TRS(a.Position, Quaternion.Euler(0f, a.Heading * Mathf.Rad2Deg, 0f), Vector3.one * (scale * size));
+            if (a.Kind == WildAnimalKind.WhiteDeer) Wildlife.DrawWhiteDeer(root, a.Moving, a.Stride); // H4-5: o cervo-branco C aprovado
             else
             {
                 const float V = VoxMesher.VoxelSize;
-                bool bear = a.Kind == WildAnimalKind.Bear || a.Kind == WildAnimalKind.MossBoar;
-                float hip = bear ? 4 : 2;
-                float front = bear ? 6 : 5;
-                float neck = bear ? 7 : 5;
+                const float hip = 4f, front = 6f, neck = 7f;
                 float lift = 6.5f + (a.Moving ? 0.42f * Mathf.Abs(step) : 0.12f * Mathf.Sin(t * 2f));
-                if (Sits(a)) { DrawSitting(root, t); return; }
                 float since = CalmedFor(a);
-                if (since >= 0f) { DrawCalmed(a, root, t, since, bear); return; }
+                if (since >= 0f) { DrawCalmed(a, root, t, since); return; }
                 var body = root * Matrix4x4.Translate(Vector3.up * (lift * V));
-                VoxArt.Draw(bear ? "animals/bear_body" : "animals/wolf_body", body);
+                VoxArt.Draw("animals/bear_body", body);
                 for (int i = 0; i < 4; i++)
                 {
-                    float swing = (i == 0 || i == 3 ? step : -step) * (bear ? 18f : 30f);
+                    float swing = (i == 0 || i == 3 ? step : -step) * 18f;
                     Vector3 joint = new Vector3(i % 2 == 0 ? hip : -hip, 6.5f, i < 2 ? front : -front);
-                    VoxArt.Draw(bear ? "animals/bear_leg" : "animals/wolf_leg",
+                    VoxArt.Draw("animals/bear_leg",
                         root * Matrix4x4.TRS(joint * V, Quaternion.Euler(swing, 0, 0), Vector3.one));
                 }
                 // Comendo, a cabeça desce até o chão e puxa.
-                float sniff = a.State == WildAnimalState.Eat && !a.Moving ? 30f + 7f * Mathf.Sin(t * 6f) : a.State == WildAnimalState.Hunt ? 9f : a.Moving ? 3f * step : 12f * graze;
-                VoxArt.Draw(bear ? "animals/bear_head" : "animals/wolf_head", body * Matrix4x4.TRS(
+                float sniff = a.State == WildAnimalState.Eat && !a.Moving ? 30f + 7f * Mathf.Sin(t * 6f) : a.State == WildAnimalState.Hunt ? 9f : a.Moving ? 3f * step : 12f * (0.3f + 0.27f * Mathf.Sin(t * 1.4f));
+                VoxArt.Draw("animals/bear_head", body * Matrix4x4.TRS(
                     new Vector3(0, neck, front + 2) * V, Quaternion.Euler(sniff, a.Moving ? 0 : 11f * Mathf.Sin(t), 0), Vector3.one));
-                VoxArt.Draw(bear ? "animals/bear_tail" : "animals/wolf_tail", body * Matrix4x4.TRS(
+                VoxArt.Draw("animals/bear_tail", body * Matrix4x4.TRS(
                     new Vector3(0, neck - 1, -front - 2) * V, Quaternion.Euler(0, 14f * Mathf.Sin(t * 2f), 0), Vector3.one));
             }
         }

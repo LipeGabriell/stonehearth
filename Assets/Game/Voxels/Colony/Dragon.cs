@@ -246,6 +246,43 @@ namespace Hearth.Village
         }
 
         /// <summary>
+        /// Onde para o dragão que cai de `at`: o chão embaixo dele. Sobre um assentamento, `level` é a altura do
+        /// chão atacado, e ele escorrega até 8 blocos para não ficar em cima de um telhado, fora do alcance de todos.
+        /// (Sem descer, ele "caía" 8 blocos acima do chão, e nenhuma espada chegava nele.)
+        /// </summary>
+        public static float3 Landing(EntityManager em, float3 at, float level)
+        {
+            VoxelReader w = VoxelReader.Create(em);
+            bool known = !float.IsNaN(level);
+            for (int ring = 0; ring <= (known ? 8 : 0); ring++)
+                for (int x = -ring; x <= ring; x++)
+                    for (int z = -ring; z <= ring; z++)
+                    {
+                        if (math.max(math.abs(x), math.abs(z)) != ring) continue;
+                        float3 p = at + new float3(x, 0f, z);
+                        if (Under(ref w, ref p) && (!known || math.abs(p.y - level) <= 2f)) return p;
+                    }
+            if (known) return new float3(at.x, level, at.z);
+            using var world = em.CreateEntityQuery(typeof(VoxelWorldConfig), typeof(WorldMapData));
+            if (world.IsEmpty) return at;
+            return new float3(at.x, TerrainGenerator.Column((int)math.floor(at.x), (int)math.floor(at.z), VoxelWorldBootstrap.TerrainContextOf(em)).Surface + 1, at.z);
+        }
+
+        /// <summary>Desce o ponto até o primeiro chão (árvore não segura um dragão). False se não há nada carregado.</summary>
+        static bool Under(ref VoxelReader w, ref float3 at)
+        {
+            var c = (int3)math.floor(at);
+            for (int end = c.y - 200; c.y > end; c.y--)
+            {
+                if (!w.IsLoaded(c)) return false;
+                if (!w.IsSolid(c) || w.Block(c) is BlockIds.Log or BlockIds.OakLeaves or BlockIds.PineLeaves or BlockIds.AncientLeaves or BlockIds.WillowLeaves) continue;
+                at.y = c.y + 1;
+                return true;
+            }
+            return false;
+        }
+
+        /// <summary>
         /// O dano de balista num voo: com 120, ele cai por 60 s onde está (todos o alcançam).
         /// O ferimento conta para a Ira uma vez por luta.
         /// </summary>
@@ -261,8 +298,12 @@ namespace Hearth.Village
                 d.FlightDamage += damage;
                 if (d.FlightDamage >= DragonRules.FallDamage)
                 {
+                    d.Position = Landing(em, d.Position, d.State == DragonState.Raiding ? d.Target.y : float.NaN);
                     d.State = DragonState.Grounded;
                     d.GroundedUntil = now + DragonRules.FallSeconds;
+                    // Enquanto cai e se levanta não morde nem sopra (na Fúria, os especiais já têm o aviso deles).
+                    d.NextBite = math.max(d.NextBite, now + DragonRules.GetsUpSeconds);
+                    if (!d.Fury) d.NextBreath = math.max(d.NextBreath, now + DragonRules.GetsUpSeconds);
                     d.Doing = "caído";
                     Save(em, d);
                     Alerts.Warn(em, $"{d.Name} caiu! Por um minuto todos o alcançam.", (int3)math.floor(d.Position));

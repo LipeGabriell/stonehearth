@@ -75,18 +75,7 @@ namespace Hearth.Client
                 if (mesh != null && mesh.isReadable)
                     parts.Add(new Part { Mesh = mesh, Matrix = Matrix4x4.Translate(new Vector3(x, y, z) * VoxMesher.VoxelSize) });
             }
-            if (model == "rabbit")
-            {
-                Add("_body", 0, 0, 0);
-                Add("_head", 0, 3.5f, 2);
-            }
-            else if (model == "deer")
-            {
-                Add("_body", 0, 0, 0);
-                Add("_neck", 0, 4, 5);
-                for (int i = 0; i < 4; i++) Add("_leg", i % 2 == 0 ? -2.5f : 1.5f, 0.5f, i < 2 ? 4.5f : -5.5f);
-            }
-            else if (model == "bear" || model == "wolf") Add("_head", 0, 0, 0);
+            if (model == "bear") Add("_head", 0, 0, 0); // o javali-de-musgo, provisório
             else Add("", 0, 0, 0);
             if (parts.Count == 0) return null;
             Bounds bounds = parts[0].Mesh.bounds;
@@ -99,6 +88,19 @@ namespace Hearth.Client
             Vector3 size = bounds.size;
             float span = Mathf.Max(size.y + 0.16f * size.z, size.x * 0.84f + size.z * 0.55f);
             return s_cache[model] = RasterParts(parts, VoxArt.BasePalette, bounds.center, span * 1.08f, 213f);
+        }
+
+        /// <summary>O retrato de um bicho de corpo inteiro (WildArt), na pelagem dele.</summary>
+        public static Texture2D Body(string rig, bool other)
+        {
+            string key = "corpo:" + rig + (other ? "+" : "");
+            if (s_cache.TryGetValue(key, out var image) && image != null) return image;
+            if (!VoxArt.EnsureData()) return null;
+            Mesh mesh = SkinnedBody.Rest(rig, other);
+            if (mesh == null) return null;
+            Vector3 size = mesh.bounds.size;
+            float span = Mathf.Max(size.y + 0.16f * size.z, size.x * 0.84f + size.z * 0.55f);
+            return s_cache[key] = RasterParts(new List<Part> { new Part { Mesh = mesh, Matrix = Matrix4x4.identity } }, VoxArt.BasePalette, mesh.bounds.center, span * 1.08f, 213f);
         }
 
         /// <summary>A miniatura de uma peça, de uma planta ou de uma máquina, dos próprios modelos dela (os que faltam

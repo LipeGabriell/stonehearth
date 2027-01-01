@@ -121,14 +121,25 @@ namespace Hearth.Client
             OpenWindow("selvagem");
         }
 
-        static VisualElement AnimalPortrait(string model)
+        /// <summary>O retrato do bicho que se vê no mundo: a pelagem, o sexo, a coleira, o filhote.</summary>
+        VisualElement AnimalPortrait(in WildAnimal a)
+        {
+            if (a.Kind == WildAnimalKind.WhiteDeer) return AnimalPortrait(VoxPortrait.Model("fauna/whitedeer"));
+            if (a.Kind == WildAnimalKind.MossBoar) return AnimalPortrait(VoxPortrait.Animal("bear")); // provisório
+            WildArt.Look look = WildArt.Of(a, Em.GetComponentData<WorldTime>(Colony.Ensure(Em)).Season);
+            return AnimalPortrait(VoxPortrait.Body(look.Rig, look.Other));
+        }
+
+        static VisualElement AnimalPortrait(string model) => AnimalPortrait(VoxPortrait.Animal(model));
+
+        static VisualElement AnimalPortrait(Texture2D image)
         {
             var frame = new VisualElement();
             frame.style.width = frame.style.height = 80;
             frame.style.flexShrink = 0;
             frame.style.backgroundColor = Cozy.Ceu;
             Cozy.Border(frame, Cozy.Moldura, 2f);
-            frame.style.backgroundImage = VoxPortrait.Animal(model);
+            frame.style.backgroundImage = image;
             return frame;
         }
 
@@ -149,9 +160,7 @@ namespace Hearth.Client
             };
             string state = a.Tamed ? "Domesticado" : a.Taming && a.AdoptBy != 0 ? "Aguardando adoção" : a.Taming ? "Aguardando domesticação" : a.Marked ? "Abate solicitado" : a.State == WildAnimalState.Hunt ? "Caçando" :
                 a.State == WildAnimalState.Flee ? "Fugindo" : a.Moving ? "Andando" : a.Prey ? "Pastando" : "Descansando";
-            // H4-5 (provisório): o cervo-branco e o javali-de-musgo usam o retrato do cervo e do urso.
-            string portrait = a.Kind == WildAnimalKind.WhiteDeer ? "deer" : a.Kind == WildAnimalKind.MossBoar ? "bear" : a.Kind.ToString().ToLowerInvariant();
-            ObjectIdentity(name, AnimalPortrait(portrait), state, !a.Prey && !a.Tamed);
+            ObjectIdentity(name, AnimalPortrait(a), state, !a.Prey && !a.Tamed);
             if (a.Prey) Add(Cozy.Txt(a.Female ? "Fêmea" : "Macho", 13f, Cozy.CremeSuave));
             else if (a.Cub) Add(Cozy.Txt("Ursa com filhote: ataca de mais longe.", 13f, Cozy.Telha));
             WildAdoptRow(target, a); // EXTRA-3: o Adotar do bicho que pode ser mascote

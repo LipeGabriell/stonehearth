@@ -516,6 +516,7 @@ namespace Hearth.Client
             double now = em.GetComponentData<WorldTime>(colony).Seconds;
             float rate = CombatClock.Rate(em);
             using var all = _wolves.ToEntityArray(Unity.Collections.Allocator.Temp);
+            int n = 0;
             foreach (Entity e in all)
             {
                 SpiritWolf w = em.GetComponentData<SpiritWolf>(e);
@@ -525,7 +526,8 @@ namespace Hearth.Client
                 float grow = Mathf.SmoothStep(0f, 1f, age / 0.7f) * Mathf.SmoothStep(0f, 1f, left / 0.7f);
                 o.Run.Arrive(age);
                 if (grow < 0.03f || ViewSlice.HidesThingAt(w.Position.y)) continue;
-                WildFaunaRenderSystem.DrawSpirit(w, grow, s_spiritPalette, o.Run);
+                (Vector3 eyeLeft, Vector3 eyeRight) = WildArt.DrawSpirit(w, grow, s_spiritPalette, n++);
+                if (grow > 0.54f) o.Run.Eyes(o.Run.ToLocal(eyeLeft), o.Run.ToLocal(eyeRight));
             }
         }
 

@@ -61,6 +61,9 @@ namespace Hearth.Village
         /// <summary>EXTRA-1 E: drawn when its body appears, by its region's share of females (a
         /// bear's by its den). Not counted animal by animal.</summary>
         public bool Female;
+        /// <summary>A pelagem (0, 1, 2: as A, B e C aprovadas), sorteada pelo lugar em que nasceu (<see cref="WildCoats"/>):
+        /// um bando, uma matilha e a cria têm a mesma. Só se vê; não muda regra nenhuma.</summary>
+        public byte Coat;
         /// <summary>A sow with her cub, in spring (the cub is only seen, never a target).</summary>
         public bool Cub;
         // EXTRA-1 D · the guard wolf.
@@ -112,6 +115,40 @@ namespace Hearth.Village
         /// <summary>Não salvos: está na arrancada; viu a fera com os próprios olhos; até quando ainda corre do susto.</summary>
         [System.NonSerialized] public bool Running, Scared;
         [System.NonSerialized] public double ScaredUntil;
+    }
+
+    /// <summary>
+    /// A pelagem de cada bicho selvagem. Cervo: canela no temperado (mel em um lugar a cada três), mel no deserto,
+    /// castanho no frio. Coelho: canela, nuvem ou pingo pelo lugar. Lobo: cinza, ou castanho em uma toca a cada três.
+    /// Urso: pardo, ou preto em duas a cada cinco. Os do maciço (lebre, lobo, urso-gigante) têm uma só.
+    /// </summary>
+    public static class WildCoats
+    {
+        /// <summary>A cria de uma loba-das-neves: a pelagem dela, sem ser do maciço nas regras.</summary>
+        public const byte SnowWolf = 2;
+
+        public static byte Of(EntityManager em, WildAnimalKind kind, byte variant, int2 place, float3 at)
+        {
+            if (variant != FaunaVariant.Normal) return 0;
+            uint roll = math.hash(new int3(place, 0xC0A7 + (int)kind)) >> 8;
+            switch (kind)
+            {
+                case WildAnimalKind.Deer:
+                    Biome biome = BiomeAt(em, at);
+                    return biome == Biome.Cold ? (byte)2 : biome == Biome.Desert || roll % 3 == 0 ? (byte)1 : (byte)0;
+                case WildAnimalKind.Rabbit: return (byte)(roll % 3);
+                case WildAnimalKind.Wolf: return roll % 3 == 0 ? (byte)1 : (byte)0;
+                case WildAnimalKind.Bear: return roll % 5 < 2 ? (byte)1 : (byte)0;
+                default: return 0;
+            }
+        }
+
+        static Biome BiomeAt(EntityManager em, float3 at)
+        {
+            using var world = em.CreateEntityQuery(typeof(VoxelWorldConfig), typeof(WorldMapData));
+            if (world.IsEmpty) return Biome.Temperate;
+            return TerrainGenerator.Column((int)math.floor(at.x), (int)math.floor(at.z), VoxelWorldBootstrap.TerrainContextOf(em)).Biome;
+        }
     }
 
     /// <summary>What its den asks of a wolf or bear this frame (see PredatorLair).</summary>
@@ -850,6 +887,7 @@ namespace Hearth.Village
                     WildAnimal a = em.GetComponentData<WildAnimal>(body);
                     a.Lair = lair.Id;
                     a.Den = lair.Centre;
+                    a.Coat = WildCoats.Of(em, lair.Kind, lair.Variant, new int2(lair.Id, 0x1A1), a.Position);
                     // A den's bear is a sow or a boar (half the dens each); a wolf's sex is not shown.
                     // (Drawn from a hash, so the den's other draws stay as they were.)
                     a.Female = lair.Kind == WildAnimalKind.Bear ? (math.hash(new int2(lair.Id, 0x5011)) & 1) == 0 : (math.hash(new int3(lair.Id, n, (int)now)) & 1) == 0;
@@ -983,6 +1021,7 @@ namespace Hearth.Village
                 Health = hp,
                 MaxHealth = hp,
                 HomeRegion = region,
+                Coat = WildCoats.Of(em, kind, variant, region, at),
                 WanderTarget = at, Den = at,
                 Heading = heading,
             });

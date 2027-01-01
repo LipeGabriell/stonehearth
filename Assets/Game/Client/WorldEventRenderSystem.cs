@@ -35,7 +35,12 @@ namespace Hearth.Client
             {
                 WandererData d = em.GetComponentData<WandererData>(colony);
                 if (d.Set && !d.Gone && Vector3.Distance(eye, d.Position) <= DragonRules.SeenFrom)
-                    DragonArt.Draw(d, SystemAPI.GetSingleton<WorldTime>().Seconds, em.GetComponentData<ColonyClock>(colony).EffectiveCalendarRate);
+                {
+                    double now = SystemAPI.GetSingleton<WorldTime>().Seconds;
+                    float rate = em.GetComponentData<ColonyClock>(colony).EffectiveCalendarRate;
+                    DragonArt.Draw(d, now, rate);
+                    if (d.Grounded) { DragonFuryRenderSystem.Crash(d.Position, DragonArt.Thud(DragonArt.Wanderer, now, rate)); CubeFx.Flush(); }
+                }
             }
             if (s.Kind == WorldEventKind.Eruption && (s.Phase == WorldEventPhase.Signs || s.Phase == WorldEventPhase.Event) && em.HasComponent<EruptionState>(colony))
             {

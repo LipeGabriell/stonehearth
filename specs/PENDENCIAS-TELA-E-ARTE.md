@@ -214,8 +214,8 @@ Deixaram de ser provisórios: a lavoura (terra A do lote 7, seca quando pede ág
 | EXTRA-1 rebanho | Arado (item) | Caixote de item com a cor de madeira |
 | EXTRA-1 pasto | Relva rapada | Bloco de terra |
 | EXTRA-1 itens | Leite, queijo | Ícones de bolsa e de maçã recoloridos |
-| EXTRA-1 fauna | Cervo macho com galhada e fêmea sem (macho maior no outono), filhotes de coelho na primavera, javali macho, filhote de urso | Sem diferença à vista; o sexo só na ficha do bicho e a ursa com filhote numa linha da ficha |
-| EXTRA-1 lobo de guarda | Coleira de couro, filhote | Lobo como o selvagem, filhote em tamanho de adulto |
+| EXTRA-1 fauna | Javali macho com presas | O resto entrou em 27/12 (lote G): macho com galhada e maior no outono, corça, crias de cervo, coelho e urso na primavera. O javali próprio foi recusado |
+| EXTRA-1 lobo de guarda | — | **No jogo** (27/12, lote G): medalhão, coleira reforçada e peitoral pela amizade; o filhote no tamanho dele, com medalhão |
 | H2-2 carroça | Peça colocada na vila (2 × 1) | A carroça fica estacionada perto do estandarte. Ainda não é uma peça de construção. |
 | H2-2 ponte | Tabuleiro e estaca de ponte | Blocos lisos novos `BridgeDeck` (tábua) e `BridgePile` (tora escura) |
 | H2-2 trilha | Trilha pisada | Bloco liso `Trail`, terra um tom mais clara |
@@ -263,8 +263,8 @@ Deixaram de ser provisórios: a lavoura (terra A do lote 7, seca quando pede ág
 | H4-3 planta | Flor-da-neve | Bloco branco atravessável (como o cogumelo luminoso) |
 | H4-3 peças | Tenda (armada e enrolada), caixa de gelo, câmara fria, tapete de pele, mesa do troll | Tenda: o estandarte de tecido; caixa de gelo: o caixote; câmara fria: o baú de pedra; tapete de pele: o tapete; a mesa é uma laje de tijolo escuro 3 × 3 |
 | H4-3 roupa | Casaco de pele no aldeão | O torso do colete |
-| H4-3 criaturas | Lebre, cabra-montês, lobo-das-neves | Os modelos de coelho, cervo e lobo, sem recolorir |
-| H4-3 criaturas | Urso-gigante (pelo claro, dormir e levantar) | O urso em escala 1,6, sem pelo claro |
+| H4-3 criaturas | Cabra-montês | A corça clara; a lebre-das-neves e o lobo-das-neves têm o modelo deles desde 27/12 (lote G) |
+| H4-3 criaturas | Urso-gigante dormindo e levantando | O urso polar aprovado, a 124 % (27/12, lote G); sem pose de dormir |
 | H4-3 criaturas | Troll (sentado, avisar, andar, atirar pedra, golpe, comer, cair) | Blocos de pedra cinza (tronco, cabeça, braços), mais baixo sentado e alto de pé (`Client/MassifRenderSystem.cs`) |
 | H4-3 criaturas | Elemental de gelo (vagar, golpe, desfazer-se) | Cinco cubos azuis acesos girando e flutuando |
 | H4-3 efeitos | Nevasca em cubinhos, respiração visível, vista reduzida (a névoa de tempo fechado) só nas áreas frias | Nada no céu: na subida de 21/12 a nevasca deixou de cair como a neve, porque `DayNight.cs` é da frente do céu (a linha pronta é `snowing = kind == WeatherKind.Snow \|\| kind == WeatherKind.Blizzard`); a respiração: um cubinho branco saindo da cabeça de quem está com Calor abaixo de 50 |
@@ -298,7 +298,7 @@ Deixaram de ser provisórios: a lavoura (terra A do lote 7, seca quando pede ág
 | H4-7 meteoros | Risco no céu em cubinhos, clarão, cratera, bloco de ferro-do-céu (escuro, com pontos claros), estilhaço | Cratera cavada em blocos; ferro-do-céu é um bloco liso azul-escuro (`BlockRegistry`, sem os pontos claros); estilhaço e lâmina com ícones recoloridos; sem risco nem clarão (estrelas cadentes dos sinais: pendência do céu) |
 | H4-7 peças e itens | Astrolábio; lâmina estelar | Astrolábio: o baú de pedra (`ObjectArtRenderSystem`); a lâmina não aparece no Guarda (só o ataque muda) |
 | EXTRA-3 espécies esperando arte | Raposa e gato-do-mato como mascote (modelo, andar, deitado, retrato e o bicho selvagem de que vêm: um `WildAnimalKind` novo cada) | As linhas já estão em `PetRules.Species`, desligadas (`On = false`); ligar = o modelo + o tipo selvagem + `On = true` |
-| EXTRA-3 lebre-das-neves | Modelo próprio da lebre-das-neves como mascote | O modelo do coelho (como a lebre selvagem do maciço, H4-3) |
+| EXTRA-3 lebre-das-neves | — | **No jogo** (27/12, lote G): a pelagem Nuvem, também como mascote |
 | EXTRA-3 pose de brincar | Aldeão agachado e o bicho pulando diante dele, sem atravessar | A pose de sentar no chão da fogueira (`Use.SitGround`), a 2 blocos do mascote parado; conferida em `AnimationClipTests` ("Brinca") |
 | EXTRA-3 mascote deitado | Coelho e lobo deitados ao lado da cama | O bicho parado (o pastar de sempre) ao lado do dono na cama |
 | EXTRA-3 ícones | Ícone do mascote na ficha (pixel art, quadrado), um por espécie | O ícone do coelho (`icons/coelho`) para todas, também para o lobo |
