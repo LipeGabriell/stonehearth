@@ -12,12 +12,15 @@ $ErrorActionPreference = 'Stop'
 $Testar = Join-Path $PSScriptRoot 'testar.ps1'
 $Fila = New-Object System.Collections.Generic.List[object]
 foreach ($G in ($Grupos | ForEach-Object { $_.Split(',') } | ForEach-Object { $_.Trim() } | Where-Object { $_ })) {
+    # 'h2:5' divide em cinco; 'h2:5#4' roda so a quarta das cinco.
     $Nome, $N = $G.Split(':')
+    $N, $So = "$N".Split('#')
     $N = if ($N) { [int]$N } else { 1 }
     $Casos = @(& $Testar -Grupo $Nome -Listar | ForEach-Object { $_ -replace '^Hearth\.Voxels\.Tests\.?', '' } | Where-Object { $_ })
     if ($N -le 1 -or $Casos.Count -lt 2) { $Fila.Add([pscustomobject]@{ Nome = $Nome; Grupo = $Nome; Filtro = ''; Casos = $Casos.Count }); continue }
     $N = [Math]::Min($N, $Casos.Count)
     for ($f = 0; $f -lt $N; $f++) {
+        if ($So -and [int]$So -ne $f + 1) { continue }
         $Parte = @(for ($i = $f; $i -lt $Casos.Count; $i += $N) { $Casos[$i] })
         $Fila.Add([pscustomobject]@{ Nome = "$Nome $($f + 1)/$N"; Grupo = $Nome; Filtro = ($Parte -join ';'); Casos = $Parte.Count })
     }
