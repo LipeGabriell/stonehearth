@@ -36,6 +36,7 @@ Shader "Hearth/Cube Glow"
             #pragma multi_compile_instancing
             #include "Packages/com.unity.render-pipelines.universal/Shaders/UnlitInput.hlsl"
             #include "HearthFog.hlsl"
+            #include "HearthNight.hlsl"
 
             struct Attributes
             {
@@ -67,7 +68,7 @@ Shader "Hearth/Cube Glow"
             {
                 UNITY_SETUP_INSTANCE_ID(input);
                 UNITY_SETUP_STEREO_EYE_INDEX_POST_VERTEX(input);
-                half3 colour = _BaseColor.rgb;
+                half3 colour = HearthGlow(_BaseColor.rgb);
                 return half4(ClampExposed(GetPreExposureMultiplier() * HearthMixFog(colour, input.positionWS, input.positionCS)), 1.0);
             }
             ENDHLSL

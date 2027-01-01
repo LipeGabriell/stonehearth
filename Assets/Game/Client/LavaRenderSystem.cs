@@ -21,6 +21,8 @@ namespace Hearth.Client
         /// <summary>Lava é desenhada a até tanto da câmera.</summary>
         const float DrawReach = 260f;
         readonly Dictionary<int3, List<(Matrix4x4 Box, Color Color, Vector3 Top)>> _bySub = new Dictionary<int3, List<(Matrix4x4, Color, Vector3)>>();
+        /// <summary>De quatro em quatro blocos, onde a lava de cada subchunk ilumina (e se é numa caverna, sempre escura).</summary>
+        readonly Dictionary<int3, List<(Vector3 At, float Share, bool Cave)>> _glow = new Dictionary<int3, List<(Vector3, float, bool)>>();
         EntityQuery _burningParts;
 
         /// <summary>Quatro tons (poucos lotes de desenho): do vermelho da lava rasa ao amarelo da mais quente.</summary>
@@ -57,7 +59,12 @@ namespace Hearth.Client
                     list.Add((box, Tones[tone], new Vector3(p.x + 0.5f, p.y + h, p.z + 0.5f)));
                 }
                 foreach (int3 s in subs)
-                    if (_bySub.TryGetValue(s, out var made)) made.Sort((a, b) => a.Color.r.CompareTo(b.Color.r)); // um tom seguido do outro
+                    if (_bySub.TryGetValue(s, out var made))
+                    {
+                        made.Sort((a, b) => a.Color.r.CompareTo(b.Color.r)); // um tom seguido do outro
+                        Light(s, made);
+                    }
+                    else _glow.Remove(s);
                 lava.Changed.Clear();
             }
             Camera cam = Camera.main;
@@ -79,17 +86,57 @@ namespace Hearth.Client
                     }
                 }
             }
+            foreach (var pair in _glow)
+            {
+                int3 sub = pair.Key;
+                if (cam != null && (new Vector3(sub.x * 16 + 8, sub.y * 16 + 8, sub.z * 16 + 8) - eye).sqrMagnitude > LightReach * LightReach) continue;
+                foreach (var (at, share, cave) in pair.Value)
+                {
+                    int id = (int)math.hash(new float3(at.x, at.y, at.z));
+                    FireLights.Add(id, at, FireLights.Seal, 1.5f * share * FireLights.Flicker(id, t * 0.25f), 6.5f, always: cave);
+                }
+            }
             // A madeira que arde: o fogo de cubos sobre o bloco, e sobre a peça.
             foreach (KVPair<int3, LavaBurning> pair in lava.Burning)
             {
                 int3 p = pair.Key;
                 CubeFx.Fire(new Vector3(p.x + 0.5f, p.y + 0.2f, p.z + 0.5f), 0.7f, t, p.x * 31 + p.z * 17 + p.y);
+                FireLights.Patch(1, new Vector3(p.x + 0.5f, p.y + 1.3f, p.z + 0.5f), FireLights.Blaze, 1f, 6f);
             }
             if (!_burningParts.IsEmpty)
             {
                 using var parts = _burningParts.ToComponentDataArray<MechanicalPart>(Allocator.Temp);
                 foreach (MechanicalPart part in parts)
+                {
                     CubeFx.Fire(new Vector3(part.Anchor.x + 0.5f, part.Anchor.y, part.Anchor.z + 0.5f), 1f, t, part.Anchor.x * 13 + part.Anchor.z);
+                    FireLights.Patch(1, new Vector3(part.Anchor.x + 0.5f, part.Anchor.y + 1.2f, part.Anchor.z + 0.5f), FireLights.Blaze, 1f, 5.5f);
+                }
+            }
+        }
+
+        /// <summary>A luz da lava chega a até tanto da câmera.</summary>
+        const float LightReach = 140f;
+        readonly Dictionary<int2, (Vector3 Sum, int Count)> _spots = new Dictionary<int2, (Vector3, int)>();
+
+        /// <summary>Uma luz para cada quadrado de 4 × 4 com pelo menos duas células de lava à vista: refeita só com ela.</summary>
+        void Light(int3 sub, List<(Matrix4x4 Box, Color Color, Vector3 Top)> cells)
+        {
+            _spots.Clear();
+            foreach (var (_, _, top) in cells)
+            {
+                var key = (int2)math.floor(new float2(top.x, top.z) / 4f);
+                _spots.TryGetValue(key, out var s);
+                _spots[key] = (s.Sum + top, s.Count + 1);
+            }
+            if (!_glow.TryGetValue(sub, out var lights)) _glow[sub] = lights = new List<(Vector3, float, bool)>();
+            lights.Clear();
+            DeepLight caves = DeepLight.For(EntityManager);
+            VoxelReader reader = VoxelReader.Create(EntityManager);
+            foreach (var spot in _spots.Values)
+            {
+                if (spot.Count < 2 && cells.Count > 1) continue;
+                Vector3 at = spot.Sum / spot.Count + Vector3.up * 0.9f;
+                lights.Add((at, Mathf.Clamp01(0.45f + spot.Count * 0.07f), caves.InCave(EntityManager, ref reader, (int3)math.floor((float3)at))));
             }
         }
 

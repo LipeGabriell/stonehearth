@@ -64,16 +64,6 @@ namespace Hearth.Client
             Material lit = Resources.Load<Material>("Fx/CubeLit");
             s_stone = lit != null ? new Material(lit) { name = "Magia, pedra (runtime)", hideFlags = HideFlags.DontSave, enableInstancing = true } : s_glow;
             for (int id = 0; id < Kinds; id++) s_systems[id] = Make(id, model);
-            for (int i = 0; i < s_lights.Length; i++)
-            {
-                var go = new GameObject("Luz " + i) { hideFlags = HideFlags.DontSave };
-                go.transform.SetParent(s_root.transform, false);
-                Light l = go.AddComponent<Light>();
-                l.type = LightType.Point;
-                l.shadows = LightShadows.None;
-                l.enabled = false;
-                s_lights[i] = l;
-            }
             return true;
         }
 
@@ -189,11 +179,16 @@ namespace Hearth.Client
 
         /// <summary>No máximo tantas luzes de magia ao mesmo tempo (EXTRA-13, seção 6).</summary>
         public const int MostLights = 4;
-        static readonly Light[] s_lights = new Light[MostLights];
         static readonly List<(Vector3 At, Color Colour, float Power, float Radius)> s_asked = new List<(Vector3, Color, float, float)>();
 
-        /// <summary>O ponto único por onde uma magia pede luz (força e raio em blocos, como na prévia). Quando a
-        /// frente da iluminação tiver o gerenciador dela, é só aqui que se troca.</summary>
+        /// <summary>As deste quadro e as do anterior: a mesma luz fica com o mesmo número, para não piscar.</summary>
+        static List<(Vector3 At, int Id)> s_now = new List<(Vector3, int)>(), s_before = new List<(Vector3, int)>();
+        static int s_lastId;
+        /// <summary>De um quadro a outro, a mesma luz anda no máximo isto (blocos).</summary>
+        const float SameLight = 2.5f;
+
+        /// <summary>O ponto único por onde uma magia pede luz (força e raio em blocos, como na prévia). Quem acende é
+        /// FireLights, o mesmo da fogueira e da lava.</summary>
         public static void Light(Vector3 at, int rgb, float power, float radius)
         {
             if (power > 0.05f) s_asked.Add((at, Rgb(rgb), power, radius));
@@ -202,20 +197,24 @@ namespace Hearth.Client
         static void SetLights()
         {
             s_asked.Sort((a, b) => (b.Power * b.Radius).CompareTo(a.Power * a.Radius));
-            Lights = 0;
-            for (int i = 0; i < s_lights.Length; i++)
+            Lights = Mathf.Min(MostLights, s_asked.Count);
+            s_now.Clear();
+            for (int i = 0; i < Lights; i++)
             {
-                bool on = i < s_asked.Count;
-                s_lights[i].enabled = on;
-                if (!on) continue;
                 var (at, colour, power, radius) = s_asked[i];
-                s_lights[i].transform.position = at;
-                s_lights[i].color = colour;
-                // A daqui cai com o quadrado da distância: a de raio curto, colada ao chão, queimaria.
-                s_lights[i].intensity = power * 2.6f * Mathf.Pow(Mathf.Min(1f, radius / 4.3f), 1.5f);
-                s_lights[i].range = radius * 1.5f;
-                Lights++;
+                int same = -1;
+                float near = SameLight * SameLight;
+                for (int k = 0; k < s_before.Count; k++)
+                {
+                    float far = (s_before[k].At - at).sqrMagnitude;
+                    if (far < near) { near = far; same = k; }
+                }
+                int id = same < 0 ? 0x4D410000 + (++s_lastId & 0xFFFF) : s_before[same].Id;
+                if (same >= 0) s_before.RemoveAt(same);
+                s_now.Add((at, id));
+                FireLights.Magic(id, at, colour, power, radius);
             }
+            (s_now, s_before) = (s_before, s_now);
             s_asked.Clear();
         }
 

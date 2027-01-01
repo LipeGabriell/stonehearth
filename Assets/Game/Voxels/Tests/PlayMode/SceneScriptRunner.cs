@@ -174,6 +174,9 @@ namespace Hearth.Voxels.Tests
                             result.Captures++;
                             continue;
                         }
+                    case "medir":
+                        yield return Measure(words, Path.Combine(outDir, "medidas.txt"), Note);
+                        continue;
                     case "pausa-de-perigo":
                         _dangerPauses = words.Length > 1 && DebugBench.Normalize(words[1]) == "sim";
                         Note($"{line} → ok");
@@ -297,7 +300,8 @@ namespace Hearth.Voxels.Tests
             for (int i = 0; i < 20000 && !GameBootstrap.Playing; i++) yield return null;
             if (!GameBootstrap.Playing) { result.Aborted = "o jogo não começou"; note("mundo → o jogo não começou"); yield break; }
             Camera cam = Camera.main;
-            _scene = new RenderTexture(1600, 900, 24, RenderTextureFormat.ARGB32);
+            // Em HDR, como a tela do jogo: num alvo de 8 bits os claros do fogo saíam cortados antes da curva do fim do quadro.
+            _scene = new RenderTexture(1600, 900, 24, RenderTextureFormat.ARGBHalf);
             _ui = new RenderTexture(1600, 900, 0, RenderTextureFormat.ARGB32);
             cam.targetTexture = _scene;
             GameUI.Instance.RenderTo(_ui);
@@ -366,6 +370,90 @@ namespace Hearth.Voxels.Tests
             float seconds = float.Parse(arg.TrimEnd('s'), CultureInfo.InvariantCulture);
             while (Time.realtimeSinceStartup - start < seconds) { Frame(em); yield return null; }
             note($"esperar {seconds:0.#}s");
+        }
+
+        /// <summary>
+        /// medir nome [quadros=240] [grande=5120x2880]: o custo do quadro na câmera de agora, em ms. O processador: o
+        /// laço da câmera (URP) e os marcadores do jogo. A placa de vídeo: do começo da câmera até ela
+        /// entregar o último pixel, no alvo da cena e num grande; a diferença, pelos pixels, dá o custo dela em 1080p.
+        /// Com outros programas abertos, o mínimo e o p10 dizem mais que a mediana.
+        /// </summary>
+        IEnumerator Measure(string[] words, string file, Action<string> note)
+        {
+            string name = words.Length > 1 ? words[1] : "quadro";
+            int frames = 240, bigW = 5120, bigH = 2880;
+            foreach (string w in words)
+            {
+                if (w.StartsWith("quadros=")) frames = int.Parse(w.Substring(8), CultureInfo.InvariantCulture);
+                if (w.StartsWith("grande=")) { string[] wh = w.Substring(7).Split('x'); bigW = int.Parse(wh[0]); bigH = int.Parse(wh[1]); }
+            }
+            int vsync = QualitySettings.vSyncCount, cap = Application.targetFrameRate;
+            QualitySettings.vSyncCount = 0;
+            Application.targetFrameRate = -1;
+            Camera main = Camera.main;
+            var loop = new System.Diagnostics.Stopwatch();
+            void Begin(UnityEngine.Rendering.ScriptableRenderContext context, Camera cam) { if (cam == main) loop.Restart(); }
+            var little = new List<double>(); var big = new List<double>();
+            RenderTexture measured = null;
+            var pixel = new Texture2D(1, 1, TextureFormat.RGBAHalf, false);
+            void End(UnityEngine.Rendering.ScriptableRenderContext context, Camera cam)
+            {
+                if (cam != main) return;
+                if (measured != null)
+                {
+                    // Do começo da câmera até a placa entregar o último pixel dela.
+                    context.Submit();
+                    RenderTexture.active = measured;
+                    pixel.ReadPixels(new Rect(0, 0, 1, 1), 0, 0, false);
+                    RenderTexture.active = null;
+                    (measured == _scene ? little : big).Add(loop.Elapsed.TotalMilliseconds);
+                }
+                loop.Stop();
+            }
+            UnityEngine.Rendering.RenderPipelineManager.beginCameraRendering += Begin;
+            UnityEngine.Rendering.RenderPipelineManager.endCameraRendering += End;
+            var small = new List<double>(); var cpu = new List<double>();
+            var own = new List<(string Name, Unity.Profiling.ProfilerRecorder Rec, List<double> Ms)>();
+            foreach (string marker in new[] { "Aconchego.Luzes", "PresentationSystemGroup" })
+                own.Add((marker, Unity.Profiling.ProfilerRecorder.StartNew(Unity.Profiling.ProfilerCategory.Scripts, marker, 1, Unity.Profiling.ProfilerRecorderOptions.Default | Unity.Profiling.ProfilerRecorderOptions.SumAllSamplesInFrame), new List<double>()));
+            for (int i = 0; i < 40; i++) yield return null;
+            for (int i = 0; i < frames; i++)
+            {
+                yield return null;
+                small.Add(Time.unscaledDeltaTime * 1000.0);
+                cpu.Add(loop.Elapsed.TotalMilliseconds);
+                foreach (var m in own) if (m.Rec.Valid && m.Rec.LastValue > 0) m.Ms.Add(m.Rec.LastValue / 1e6);
+            }
+            var large = new RenderTexture(bigW, bigH, 24, RenderTextureFormat.ARGBHalf);
+            main.targetTexture = large;
+            for (int i = 0; i < 20; i++) yield return null;
+            measured = large;
+            yield return null;
+            big.Clear();
+            for (int i = 0; i < frames / 2; i++) yield return null;
+            measured = _scene;
+            main.targetTexture = _scene;
+            yield return null;
+            little.Clear();
+            for (int i = 0; i < frames / 2; i++) yield return null;
+            measured = null;
+            UnityEngine.Object.Destroy(pixel);
+            large.Release();
+            UnityEngine.Object.Destroy(large);
+            UnityEngine.Rendering.RenderPipelineManager.beginCameraRendering -= Begin;
+            UnityEngine.Rendering.RenderPipelineManager.endCameraRendering -= End;
+            static string Numbers(List<double> l)
+            {
+                if (l.Count == 0) return "sem dado";
+                l.Sort();
+                return FormattableString.Invariant($"{l[0]:0.000}/{l[l.Count / 10]:0.000}/{l[l.Count / 2]:0.000}");
+            }
+            string line = $"{name} (mínimo/p10/mediana, ms): câmera no processador {Numbers(cpu)}; quadro {Numbers(small)}; câmera até a placa acabar, a {_scene.width}x{_scene.height} {Numbers(little)} e a {bigW}x{bigH} {Numbers(big)}";
+            foreach (var m in own) { line += $"; {m.Name} {Numbers(m.Ms)}"; m.Rec.Dispose(); }
+            QualitySettings.vSyncCount = vsync;
+            Application.targetFrameRate = cap;
+            File.AppendAllText(file, line + "\n", new UTF8Encoding(false));
+            note($"medir {line}");
         }
 
         /// <summary>Um quadro de espera: se um aviso de perigo pausou o jogo (e o roteiro não pediu
@@ -443,11 +531,14 @@ namespace Hearth.Voxels.Tests
         static Texture2D Read(RenderTexture rt)
         {
             var previous = RenderTexture.active;
+            RenderTexture eight = RenderTexture.GetTemporary(rt.width, rt.height, 0, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB);
+            if (rt.format == RenderTextureFormat.ARGBHalf) { Graphics.Blit(rt, eight); rt = eight; }
             RenderTexture.active = rt;
             var t = new Texture2D(rt.width, rt.height, TextureFormat.RGBA32, false);
             t.ReadPixels(new Rect(0, 0, rt.width, rt.height), 0, 0);
             t.Apply();
             RenderTexture.active = previous;
+            RenderTexture.ReleaseTemporary(eight);
             return t;
         }
     }

@@ -55,6 +55,7 @@ namespace Hearth.Client
                     int3 c = trail[i].Cell;
                     if (math.distance((float3)c, eye) > DrawReach) continue;
                     var foot = new Vector3(c.x + 0.5f, c.y, c.z + 0.5f);
+                    FireLights.Patch(2, foot + Vector3.up * 0.9f, FireLights.Blaze, 1f, 6f);
                     if (flames < TrailFlames && (c.x + c.z) % 2 == 0) { CubeFx.Fire(foot, 0.6f, t, c.x * 31 + c.z * 7, 10, 4); flames++; }
                     else CubeFx.Add(foot + Vector3.up * 0.06f, 0.5f, CubeFx.EmberSteps[(c.x + c.z) & 3], true);
                 }
@@ -62,7 +63,11 @@ namespace Hearth.Client
             if (!d.Alive) return;
             float rate = em.HasComponent<ColonyClock>(colony) ? em.GetComponentData<ColonyClock>(colony).EffectiveCalendarRate : 1f;
             bool near = math.distance(DragonArt.Seen(d, now, rate), eye) <= DrawReach || cam == null;
-            if (d.Fury && near) ScaleFire(d, t, now);
+            if (d.Fury && near)
+            {
+                ScaleFire(d, t, now);
+                FireLights.Add(FuryId, DragonArt.Seen(d, now, rate) + new float3(0f, 6.8f, 0f), FireLights.Blaze, 1.7f * FireLights.Flicker(FuryId, t), 11f);
+            }
 
             DragonFuryState f = em.HasComponent<DragonFuryState>(colony) ? em.GetComponentData<DragonFuryState>(colony) : default;
             if (near) After(d, now, rate);
@@ -97,6 +102,7 @@ namespace Hearth.Client
                         {
                             Ring(m.Centre, m.Radius, mark, 16, m.Centre.y);
                             CubeFx.Add((Vector3)(m.Centre + new float3(0f, 0.08f, 0f)), 0.5f + 0.6f * p, mark, true);
+                            FireLights.Patch(3, (Vector3)m.Centre + Vector3.up * 0.9f, FireLights.Seal, 0.5f + 1.1f * p, 6f);
                         }
                     CubeFx.Sparks(head, t, 57, 10);
                     break;
@@ -104,6 +110,7 @@ namespace Hearth.Client
                     if (f.Air) Strip(f.At, f.Dir, f.Length, f.Radius * 2f, mark);
                     else Cone(f.At, f.Dir, f.Length, mark);
                     CubeFx.Sparks(head, t, 23, 12); // "inspirando"
+                    FireLights.Add(BreathId, head, FireLights.Phoenix, 1.2f + 1.6f * p, 11.8f);
                     break;
                 case DragonSpecial.WingBeat:
                     Ring(f.At, f.Radius, mark, 46, Ground(f.At, d));
@@ -112,6 +119,9 @@ namespace Hearth.Client
                     break;
             }
         }
+
+        /// <summary>Os ids das luzes do Rubro (FireLights): as frestas em chamas e o sopro que vem.</summary>
+        const int FuryId = 0x52554201, BreathId = 0x52554202, BlowId = 0x52554203;
 
         /// <summary>O que se vê depois do efeito: as ondas do rugido, o fogo do sopro, a poeira da batida.</summary>
         void After(in DragonData d, double now, float rate)
@@ -220,6 +230,10 @@ namespace Hearth.Client
         static void Blow(Vector3 mouth, float3 ground, float2 across, float2 along, float s, float lasts, float flight, int cubes)
         {
             if (s < 0f || s > lasts + flight) return;
+            // A luz do sopro: uma perto da boca enquanto ele sopra, outra no chão que ele pega.
+            float lit = Mathf.Clamp01(s / 0.12f) * Mathf.Clamp01((lasts + flight - s) / 0.3f);
+            FireLights.Add(BlowId, Vector3.Lerp(mouth, ground, 0.25f), FireLights.Phoenix, 2.2f * lit, 11.8f);
+            FireLights.Add(BlowId + 1, (Vector3)ground + Vector3.up * 1.6f, FireLights.Blaze, 2.2f * lit, 11.8f);
             for (int k = 0; k < cubes; k++)
             {
                 float turn = s / flight + k * 0.618033f, age = turn - Mathf.Floor(turn), born = s - age * flight;

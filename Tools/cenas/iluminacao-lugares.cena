@@ -1,0 +1,82 @@
+# A iluminação da noite longe da vila: acampamento orc, pinheiros sem fogo, o Rubro, lava, pântano, nevasca,
+# erupção, caverna e a vista em corte.
+mundo semente=12345
+vila aldeoes=8 comida=150
+ver-tudo sim
+clima tipo=limpo horas=72
+orcs acampamento em=vila de=leste dist=110
+carregar em=acampamento raio=5
+esperar carregar
+esperar ate=acampamento max=40s
+hora h=23
+camera olhar=acampamento distancia=30 giro=220 inclinacao=48
+esperar 5s
+capturar acampamento-orc.png ui=nao
+camera olhar=acampamento distancia=20 giro=130 inclinacao=40
+esperar 2s
+capturar acampamento-orc-perto.png ui=nao
+carregar em=macico raio=7 camadas=2
+esperar carregar
+camera olhar=macico distancia=34 giro=30 inclinacao=5
+esperar 5s
+capturar neve-e-ceu.png ui=nao
+camera olhar=vila distancia=30 giro=210 inclinacao=30
+dragao estado=pousado em=vila de=norte dist=20
+camera olhar=dragao distancia=30 giro=330 inclinacao=26
+esperar 5s
+capturar rubro.png ui=nao
+camera olhar=dragao distancia=30 giro=60 inclinacao=26
+esperar 2s
+capturar rubro-lado.png ui=nao
+pausar
+medir noite-rubro
+velocidade x=1
+remover raio=60 em=vila
+carregar em=cratera raio=8 camadas=2
+esperar carregar
+hora h=23
+camera olhar=vulcao distancia=60 giro=270 inclinacao=35
+lava em=vulcao de=leste dist=5
+esperar 6s
+capturar lava.png ui=nao
+evento tipo=erupcao fase=evento
+clima tipo=limpo horas=24
+hora h=23
+camera olhar=cratera distancia=190 giro=270 inclinacao=30
+esperar 6s
+capturar erupcao.png ui=nao
+evento fase=fim
+carregar em=pantano raio=7
+esperar carregar
+mancha raio=60
+hora h=23
+clima tipo=limpo horas=24
+camera olhar=pantano distancia=48 giro=30 inclinacao=50
+esperar 6s
+capturar pantano.png ui=nao
+clima tipo=nevasca
+camera olhar=macico distancia=40 giro=30 inclinacao=40
+esperar 7s
+capturar nevasca.png ui=nao
+clima tipo=neblina
+camera olhar=vila distancia=34 giro=30 inclinacao=42
+esperar 6s
+capturar neblina.png ui=nao
+clima tipo=tempestade
+esperar 6s
+capturar tempestade.png ui=nao
+clima tipo=limpo horas=24
+carregar em=caverna-seca1 raio=3 camadas=8
+esperar carregar
+revelar em=caverna-seca1
+aldeoes n=2 em=caverna-seca1
+por tipo=Lamp em=caverna-seca1 forcar=sim
+hora h=23
+camera olhar=caverna-seca1 distancia=30 giro=30 inclinacao=60
+corte em=caverna-seca1 acima=5
+esperar 8s
+capturar caverna-noite.png ui=nao
+hora h=12
+esperar 2s
+capturar caverna-dia.png ui=nao
+corte desligar=sim

@@ -90,6 +90,7 @@ namespace Hearth.Client
                 string particle = CombatSheets.Of(CombatSheets.Strike, c.Strike).View.Sub("desenho").Str("particula");
                 float3 mouth = b.Position + new float3(math.sin(b.Heading), 0f, math.cos(b.Heading)) * (b.Radius + 0.5f) + new float3(0f, 1.1f * size, 0f);
                 Burst(particle, mouth, t, f.Id, 0.5f, 0.25f);
+                if (particle == "fogo") FireLights.Magic(LightId(f.Id, 4), mouth, FireLights.Ember, 1f, 4.6f);
             }
         }
 
@@ -121,6 +122,7 @@ namespace Hearth.Client
                 {
                     // Três chamas ao longo do lombo: uma só, no meio, ficava dentro do corpo.
                     var along = new Vector3(Mathf.Sin(b.Heading), 0f, Mathf.Cos(b.Heading)) * (b.Radius * 0.9f);
+                    FireLights.Add(LightId(seed, 1), top, FireLights.Blaze, 0.9f * size, 3.5f);
                     for (int k = -1; k <= 1; k++) CubeFx.Fire((Vector3)b.Position + along * k + Vector3.up * 0.95f * size, 0.6f * size, t, seed + k, 9, 3);
                 }
                 else if (s.Element == Element.Poison) Burst("veneno", b.Position + new float3(0f, 1.2f * size, 0f), t, seed, 0.6f, 0.3f);
@@ -187,6 +189,7 @@ namespace Hearth.Client
                     int3 c = cells[i].Cell;
                     if (math.distance((float3)c, eye) > DrawReach || ViewSlice.HidesThingAt(c.y)) continue;
                     var foot = new Vector3(c.x + 0.5f, c.y, c.z + 0.5f);
+                    if (particle == "fogo") FireLights.Patch(4, foot + Vector3.up * 0.9f, FireLights.Blaze, 1f, 6f, magic: true);
                     if (particle == "fogo" && flames < Flames) { CubeFx.Fire(foot, 0.7f, t, c.x * 31 + c.z * 7, 10, 4); flames++; }
                     else if (particle == "fogo") CubeFx.Add(foot + Vector3.up * 0.06f, 0.3f, CubeFx.EmberSteps[(c.x + c.z) & 3], true);
                     else Burst(particle, foot, t, c.x * 31 + c.z * 7, 0.8f, 0.4f);
@@ -209,6 +212,7 @@ namespace Hearth.Client
                 CubeFx.Add((Vector3)at, size, Stone[1], false);
                 string particle = CombatSheets.Of(CombatSheets.Strike, p.Strike).View.Sub("desenho").Str("particula");
                 if (particle != "pedra") Burst(particle, at, (float)now, p.Owner, 0.4f, 0.2f);
+                if (particle == "fogo") FireLights.Magic(LightId(p.Owner, 2), at, FireLights.Ember, 1.2f, 5f);
             }
         }
 
@@ -228,6 +232,7 @@ namespace Hearth.Client
                     newest = newest == double.MaxValue ? hit.Time : math.max(newest, hit.Time);
                 }
                 string particle = look.Str("particula");
+                if (particle == "fogo" && age <= BurstSeconds) FireLights.Magic(LightId(hit.Strike * 131 + (int)(hit.Time * 8.0), 3), (Vector3)hit.At + Vector3.up, FireLights.Phoenix, 2f * (1f - age / BurstSeconds), 7f);
                 if (particle.Length == 0 || age > BurstSeconds || math.distance(hit.At, eye) > DrawReach) continue;
                 // Os cubinhos estouram pela borda para fora, no tamanho da área que pegou.
                 StrikeBlob s = CombatSheets.Blob.Value.Strikes[hit.Strike];
@@ -244,6 +249,8 @@ namespace Hearth.Client
             }
             _heard = newest;
         }
+
+        static int LightId(int who, int what) => (int)math.hash(new int2(who, what));
 
         /// <summary>Uma partícula pelo nome que a ficha usa (CombatSheets.Particles).</summary>
         static void Burst(string name, float3 at, float t, int seed, float strength, float spread)

@@ -130,7 +130,7 @@ Há 88 comandos em 8 famílias. A ajuda completa sai de `ajuda`.
 - `lava [em=] [n=64]`
 - `fogo [em=] [raio=2]`
 
-**sistemas** (23):
+**sistemas** (24):
 
 - Atalhos de orcs: `ataque` (= orcs atacar), `emboscada` (= orcs estrada), `posto-atacado` (= orcs posto).
 - `seca [horas=72]`
@@ -145,6 +145,7 @@ Há 88 comandos em 8 famílias. A ajuda completa sai de `ajuda`.
 - `governo tipo=reinado|republica|federacao|conselho`: sobe a vila a Cidade, se precisar.
 - `postura tipo=pacifica|mercante|fortaleza`
 - `caminho tipo=aconchego|oficio|comercio|bastiao|expansao`
+- `mago [quem=] [poder=muro|lanca|esfriar|chamar] [em=]`: o Mago de Fogo, com a Brasa cheia; `poder=` lança na hora.
 - `druida [quem=] [forma=humano|lobo|urso|cervo|coruja]`
 - `pose nome= [quem=1]`: repete uma pose no aldeão, sem regra nenhuma junto; `nome=nenhuma` para. Formas do Druida: `morder`, `patas`, `chifrada`, `coice`, `garras`. De gente: `espada-diagonal|lateral|estocada`, `escudo-frente|alto|empurrao`, `esquiva-passo|salto|baixa`, `forte-cima|varredura|ascendente`, `arco-direto|alto|inclinado`, `socorro-atadura|pocao|ervas`, `tambor-alternado|duplo|rapido`.
 - `estrada [vila=1|acampamento] [para=posto1] [passando=ultimo]`: a estrada de carroça pronta, com rampa em cada desnível. Sem ela, num relevo com paredões a carroça não parte (é regra do jogo). Espere uns segundos antes de mandar a carroça.
@@ -201,6 +202,7 @@ Um comando por linha. Linhas em branco e linhas que começam com `#` são ignora
   - `acampamento` (de pé), `assalto` (o ataque ao acampamento chegou e luta), `encontro` (luta na estrada), `sem-rampa` (uma carroça não achou passagem), `caminho-aberto` (nenhuma carroça barrada), `meteoros` (há cratera).
 - `capturar nome.png [ui=nao]`: a cena com a interface, 1600 × 900.
 - `filmar <nome> [segundos=20] [quadros=30] [ate=condição]`: um JPG por quadro, na pasta `<nome>`, no relógio do jogo. O vídeo sai liso mesmo que o PC demore em cada quadro. Só os balões aparecem por cima. Para juntar: `ffmpeg -framerate 30 -i <nome>/%05d.jpg -c:v libx264 -pix_fmt yuv420p -crf 20 <nome>.mp4`.
+- `medir nome [quadros=240] [grande=5120x2880]`: o custo do quadro na câmera de agora, no `medidas.txt` da cena: o processador (câmera e marcadores do jogo) e a placa de vídeo, desenhando a mesma vista num alvo grande. Pause antes (`pausar`), para a simulação não entrar na conta.
 - `janela <id> [aba=Nome]` / `janela fechar`: o mesmo que clicar no estandarte da barra. Os ids são cidade, moradores, construir, colocar, colher, zonas, oficios, defesa, vizinhos, diario. `aba=` abre a aba da janela da Cidade (Geral, Travando, Estoque, Metas, Diário, Vizinhos, Mapa).
 - `ficha [quem=]`: a ficha de um aldeão.
 - `console [linha]`: abre o console do F10 e roda a linha nele. `console` de novo fecha.

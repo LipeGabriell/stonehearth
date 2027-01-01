@@ -19,33 +19,8 @@ namespace Hearth.Client
         public DayNight DayNight;
         public Camera Camera;
 
-        Light _fireLight;
-        /// <summary>Little warm lights for the lamps nearest the view, at night.</summary>
-        readonly List<Light> _lampLights = new List<Light>();
-        const int MaxLampLights = 8;
         readonly List<Vector3> _chimneys = new List<Vector3>();
         float _nextChimneyScan;
-
-        void Start()
-        {
-            var go = new GameObject("Campfire light");
-            go.transform.SetParent(transform, false);
-            _fireLight = go.AddComponent<Light>();
-            _fireLight.type = LightType.Point;
-            _fireLight.range = 22f;
-            _fireLight.color = Cozy.Hex(0xFFB066);
-            _fireLight.shadows = LightShadows.None;
-            _fireLight.enabled = false;
-        }
-
-        static float Night(float hour)
-        {
-            // 0 by day, 1 deep in the night, easing through dusk and dawn.
-            if (hour >= 19f) return Mathf.Clamp01((hour - 19f) / 2f);
-            if (hour < 5f) return 1f;
-            if (hour < 7f) return 1f - (hour - 5f) / 2f;
-            return 0f;
-        }
 
         void LateUpdate()
         {
@@ -57,11 +32,11 @@ namespace Hearth.Client
             if (bannerQuery.IsEmpty) return;
             int3 banner = bannerQuery.GetSingleton<ColonyBanner>().Cell;
             float hour = DayNight != null ? DayNight.Hour : 12f;
-            float night = Night(hour);
+            float night = DayNight.NightAt(hour);
             float t = Time.time;
 
-            DrawCampfire(em, (Vector3)(float3)Hearth.Village.VillageSpots.Campfire(em), night, t);
-            LightLamps(em, night, t);
+            DrawCampfire(em, (Vector3)(float3)Hearth.Village.VillageSpots.Campfire(em), t);
+            LightLamps(em, t);
             if (night > 0.05f) DrawFireflies(night, t);
             DrawSmoke(em, t);
             CubeFx.Flush();
@@ -85,12 +60,13 @@ namespace Hearth.Client
             _ => (0.12f, 1.2f),
         };
 
-        void DrawCampfire(EntityManager em, Vector3 foot, float night, float t)
+        void DrawCampfire(EntityManager em, Vector3 foot, float t)
         {
             VillageFire state = VillageFires.Of(em);
             var (height, size) = Flame(state.Level);
-            _fireLight.range = FireRules.GlowRange(state.Level);
-            float flicker = 0.85f + 0.15f * Mathf.Sin(t * 11f) * Mathf.Sin(t * 7.3f + 1f);
+            // A luz da receita (FireLights): o raio cresce com o nível, de uns 9 a 16 blocos.
+            FireLights.Add(FireId, foot + new Vector3(0, height + 1.1f, 0), FireLights.Hearth, (1.9f + 0.15f * state.Level) * FireLights.Flicker(FireId, t),
+                FireRules.GlowRange(state.Level) * 0.42f);
             if (VoxArt.Ready)
             {
                 // Stones and logs, and a fire of glowing cubes with embers rising off it.
@@ -101,9 +77,6 @@ namespace Hearth.Client
                 // A obra pedida: o nível seguinte aparece transparente por cima, como toda peça a montar.
                 if (state.Building) VoxArt.DrawGhost(VoxArt.Mesh(FireModel(state.Level + 1)), at);
                 CubeFx.Fire(foot + new Vector3(0, height, 0), size, t, 17);
-                _fireLight.transform.position = foot + new Vector3(0, height + 1.1f, 0);
-                _fireLight.enabled = night > 0.02f;
-                _fireLight.intensity = Mathf.Lerp(0f, 4.5f, night) * flicker;
                 return;
             }
             // A ring of stones, two crossed logs and a fire of glowing cubes.
@@ -115,10 +88,10 @@ namespace Hearth.Client
             Cubes.Draw(Matrix4x4.TRS(foot + new Vector3(0, 0.15f, 0), Quaternion.Euler(0, 35f, 0), new Vector3(1.0f, 0.18f, 0.2f)), Cozy.WoodDark);
             Cubes.Draw(Matrix4x4.TRS(foot + new Vector3(0, 0.15f, 0), Quaternion.Euler(0, -35f, 0), new Vector3(1.0f, 0.18f, 0.2f)), Cozy.WoodDark);
             CubeFx.Fire(foot + new Vector3(0, 0.12f, 0), 1.2f, t, 17);
-            _fireLight.transform.position = foot + new Vector3(0, 1.2f, 0);
-            _fireLight.enabled = night > 0.02f;
-            _fireLight.intensity = Mathf.Lerp(0f, 4.5f, night) * flicker;
         }
+
+        /// <summary>O id da luz da fogueira da vila (FireLights).</summary>
+        const int FireId = 17;
 
         /// <summary>A luz de cada peça que ilumina o trabalho (<see cref="Lighting.Gives"/>): a altura dela, o alcance
         /// na tela e a cor. O cristal alcança mais e é azulado.</summary>
@@ -126,69 +99,43 @@ namespace Hearth.Client
         {
             (height, range, colour) = kind switch
             {
-                Hearth.Voxels.Mechanics.PartKind.Lamp => (0.75f, 7f, Cozy.Hex(0xFFC27A)),
-                Hearth.Voxels.Mechanics.PartKind.LampPost => (1.6f, 7f, Cozy.Hex(0xFFC27A)),
+                Hearth.Voxels.Mechanics.PartKind.Lamp => (0.75f, 7f, FireLights.Ember),
+                Hearth.Voxels.Mechanics.PartKind.LampPost => (1.6f, 7f, FireLights.Ember),
                 Hearth.Voxels.Mechanics.PartKind.CrystalLamp => (1.6f, CaveRules.CrystalLampRadius, Cozy.Hex(0xA6E4F2)),
                 _ => (0f, 0f, Color.black),
             };
             return range > 0f;
         }
 
-        /// <summary>The built lamps nearest the camera's focus glow at night (in a cave, always), each
-        /// flickering a little on its own.</summary>
-        void LightLamps(EntityManager em, float night, float t)
+        /// <summary>Every built lamp glows at night (in a cave, always), each flickering a little on its
+        /// own; FireLights keeps the ones that matter to the view.</summary>
+        static void LightLamps(EntityManager em, float t)
         {
-            int used = 0;
+            using var q = em.CreateEntityQuery(typeof(Hearth.Voxels.Mechanics.MechanicalPart));
+            using var parts = q.ToEntityArray(Allocator.Temp);
+            using var kinds = q.ToComponentDataArray<Hearth.Voxels.Mechanics.MechanicalPart>(Allocator.Temp);
+            // Lamp posts keep the village's hours: lit from nine at night to six.
+            bool postsLit = false;
+            using (var tq = em.CreateEntityQuery(typeof(WorldTime)))
+                if (!tq.IsEmpty) postsLit = tq.GetSingleton<WorldTime>().IsNight;
+            DeepLight caves = DeepLight.For(em);
+            Hearth.Voxels.VoxelReader reader = Hearth.Voxels.VoxelReader.Create(em);
+            for (int k = 0; k < parts.Length; k++)
             {
-                Vector3 focus = Camera != null && Camera.TryGetComponent(out CameraRig rig) ? rig.Focus : Vector3.zero;
-                using var q = em.CreateEntityQuery(typeof(Hearth.Voxels.Mechanics.MechanicalPart));
-                using var parts = q.ToEntityArray(Allocator.Temp);
-                // Lamp posts keep the village's hours: lit from nine at night to six.
-                bool postsLit = false;
-                using (var tq = em.CreateEntityQuery(typeof(WorldTime)))
-                    if (!tq.IsEmpty) postsLit = tq.GetSingleton<WorldTime>().IsNight;
-                var lamps = new List<(float d, Vector3 at, int seed, float strength, float range, Color colour)>();
-                DeepLight caves = DeepLight.For(em);
-                Hearth.Voxels.VoxelReader reader = Hearth.Voxels.VoxelReader.Create(em);
-                using var kinds = q.ToComponentDataArray<Hearth.Voxels.Mechanics.MechanicalPart>(Allocator.Temp);
-                for (int k = 0; k < parts.Length; k++)
-                {
-                    Entity e = parts[k];
-                    Hearth.Voxels.Mechanics.MechanicalPart p = kinds[k];
-                    if (!LampLook(p.Kind, out float height, out float range, out Color colour)) continue;
-                    if (!Hearth.Voxels.Mechanics.MechanicsSystem.IsBuilt(em, e)) continue;
-                    if (p.Anchor.y > ViewSlice.Level) continue;
-                    // Na caverna é sempre escuro: a luz fica acesa de dia também.
-                    float strength = caves.InCave(em, ref reader, p.Anchor) ? 1f
-                        : p.Kind == Hearth.Voxels.Mechanics.PartKind.LampPost && !postsLit ? 0f : night;
-                    if (strength <= 0.02f) continue;
-                    var at = new Vector3(p.Anchor.x + 0.5f, p.Anchor.y + height, p.Anchor.z + 0.5f);
-                    lamps.Add(((at - focus).sqrMagnitude, at, e.Index, strength, range, colour));
-                }
-                lamps.Sort((a, b) => a.d.CompareTo(b.d));
-                for (int i = 0; i < lamps.Count && used < MaxLampLights; i++, used++)
-                {
-                    if (_lampLights.Count <= used)
-                    {
-                        var go = new GameObject("Lamp light") { hideFlags = HideFlags.DontSave };
-                        go.transform.SetParent(transform, false);
-                        Light l = go.AddComponent<Light>();
-                        l.type = LightType.Point;
-                        l.shadows = LightShadows.None;
-                        _lampLights.Add(l);
-                    }
-                    Light light = _lampLights[used];
-                    float s = lamps[i].seed * 1.7f;
-                    float flicker = 0.9f + 0.1f * Mathf.Sin(t * 9f + s) * Mathf.Sin(t * 5.3f + s * 0.5f);
-                    light.transform.position = lamps[i].at;
-                    light.range = lamps[i].range;
-                    light.color = lamps[i].colour;
-                    light.intensity = Mathf.Lerp(0f, 1.6f, lamps[i].strength) * flicker;
-                    light.enabled = true;
-                }
+                Hearth.Voxels.Mechanics.MechanicalPart p = kinds[k];
+                if (!LampLook(p.Kind, out float height, out float range, out Color colour)) continue;
+                if (p.Anchor.y > ViewSlice.Level || !Hearth.Voxels.Mechanics.MechanicsSystem.IsBuilt(em, parts[k])) continue;
+                // Na caverna é sempre escuro: a luz fica acesa de dia também.
+                bool cave = caves.InCave(em, ref reader, p.Anchor);
+                if (!cave && p.Kind == Hearth.Voxels.Mechanics.PartKind.LampPost && !postsLit) continue;
+                int id = parts[k].Index * 31 + 5;
+                FireLights.Add(id, new Vector3(p.Anchor.x + 0.5f, p.Anchor.y + height, p.Anchor.z + 0.5f), colour,
+                    LampPower * FireLights.Flicker(id, t), range, always: cave);
             }
-            for (int i = used; i < _lampLights.Count; i++) _lampLights[i].enabled = false;
         }
+
+        /// <summary>A força de um lampião (a brasa do cajado da prévia vai de 0,55 a 2,6).</summary>
+        const float LampPower = 1.2f;
 
         static readonly Color Firefly = new Color(0.93f * 3.2f, 0.96f * 3.2f, 0.6f * 3.2f);
         static readonly Color FireflyDim = new Color(0.75f * 1.8f, 0.85f * 1.8f, 0.4f * 1.8f);

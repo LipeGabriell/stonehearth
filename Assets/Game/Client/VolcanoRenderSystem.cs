@@ -144,6 +144,8 @@ namespace Hearth.Client
                     }
                     for (int k = 0; k < ElementalFlames.Length; k++)
                         CubeFx.Fire(root.MultiplyPoint3x4(ElementalFlames[k] * V), k == 0 ? 0.9f : 0.6f, t, 31 + k * 17, 12, 4);
+                    int id = (int)math.hash(math.asuint(c.Home));
+                    FireLights.Add(id, feet + Vector3.up * 4.4f, FireLights.Blaze, 1.4f * FireLights.Flicker(id, t), 7f);
                     break;
                 }
             }

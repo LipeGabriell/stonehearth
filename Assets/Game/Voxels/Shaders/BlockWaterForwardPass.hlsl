@@ -7,6 +7,7 @@
 #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
 #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/DistanceFog.hlsl"
 #include "HearthFog.hlsl"
+#include "HearthNight.hlsl"
 #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/LODCrossFade.hlsl"
 #include "Packages/com.unity.render-pipelines.universal/Shaders/SimpleLitFeatures.hlsl"
 
@@ -256,6 +257,8 @@ void InitializeBakedGIData(Varyings input, inout InputData inputData)
     InitializeBakedGI(giParams, inputData.bakedGI, inputData.shadowMask);
 }
 
+#include "HearthShade.hlsl"
+
 ///////////////////////////////////////////////////////////////////////////////
 //                  Vertex and Fragment functions                            //
 ///////////////////////////////////////////////////////////////////////////////
@@ -348,9 +351,7 @@ void LitPassFragmentSimple(
 
     InitializeBakedGIData(input, inputData);
 
-    URP_LIGHT_ACCUM4 color = UniversalFragmentBlinnPhong(inputData, surfaceData,
-        UseSpecGlossMap() || UseSpecularColor(), UseAlphaPremultiply(),
-        ReceiveShadows(), IsSurfaceTypeTransparent());
+    URP_LIGHT_ACCUM4 color = HearthShade(inputData, surfaceData, input.positionWS, input.uv, 0.0);
     HearthWater(input.positionWS, inputData.normalWS, color);
     half lit = input.dark < 0.5 ? 1.0 : input.dark < 1.5 ? 0.6 : input.dark < 2.5 ? 0.33 : 0.12;
     color.rgb *= max(lit, _CaveLightFloor);

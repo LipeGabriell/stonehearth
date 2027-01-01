@@ -102,6 +102,8 @@ namespace Hearth.Client
         /// telhado a escondiam de qualquer lado), a luz na porta, e a fumaça esverdeada do caldeirão
         /// saindo pela palha. O telhado tem 2 de vão: ali dentro ela nem cabia de pé.
         /// </summary>
+        const int HutId = 0x42525558;
+
         static void DrawHut(ref VoxelReader reader, in SwampSite s, int3 door, bool night, float time)
         {
             float floor = s.HutBase + SwampRules.HutFloor + 1f;
@@ -110,6 +112,7 @@ namespace Hearth.Client
                 // A luz na porta, no canto do vão, e a fumaça sobre o telhado.
                 float flicker = 0.85f + 0.15f * Mathf.Sin(time * 6.3f);
                 CubeFx.Add(new Vector3(s.Hut.x + 0.86f, floor + 1.6f, s.Hut.y - SwampRules.HutHalf + 0.5f), 0.24f, Candle * (night ? flicker : 0.7f * flicker), true);
+                FireLights.Add(HutId, new Vector3(s.Hut.x + 0.86f, floor + 1.6f, s.Hut.y - SwampRules.HutHalf - 0.1f), FireLights.Gold, 0.9f * flicker, 5f);
                 for (int k = 0; k < 9; k++)
                 {
                     float phase = (time * 0.12f + k / 9f) % 1f;

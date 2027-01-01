@@ -8,7 +8,9 @@ namespace Hearth.Client
 {
     /// <summary>
     /// Light and sky follow the colony's clock: warm mornings, soft golden afternoons, pink
-    /// dusks and calm blue nights that stay readable.
+    /// dusks and calm blue nights that stay readable. The night is the approved preview's
+    /// (specs/ILUMINACAO.md): a cold ambient, stronger from above, a faint blue moon with shadows, a
+    /// dark sky with a violet rim; HearthNight.hlsl does the sum, this hands it the numbers.
     /// </summary>
     public class DayNight : MonoBehaviour
     {
@@ -19,10 +21,34 @@ namespace Hearth.Client
         static readonly int SkyTop = Shader.PropertyToID("_SkyTop"), SkyHorizon = Shader.PropertyToID("_SkyHorizon"),
             SkyGlow = Shader.PropertyToID("_SkyGlow"), SunDir = Shader.PropertyToID("_SunDir"), MoonDir = Shader.PropertyToID("_MoonDir"),
             SunTint = Shader.PropertyToID("_SunTint"), NightId = Shader.PropertyToID("_Night"),
-            SkyRing = Shader.PropertyToID("_SkyRing"), SkyMilky = Shader.PropertyToID("_SkyMilky");
-        static readonly Color NightRing = Cozy.Hex(0x6A4FA8), Milky = Cozy.Hex(0x8C86D9);
-        static readonly Color NightCloudLit = Cozy.Hex(0x8C82D8), NightCloudShade = Cozy.Hex(0x3B3478);
-        static readonly Color DayZenith = Cozy.Hex(0x3063C6), NightZenith = Cozy.Hex(0x0C1042);
+            SkyRing = Shader.PropertyToID("_SkyRing");
+        // O céu da receita: (12,15,34) no alto, um violeta escuro na beira do horizonte, (23,27,44) na névoa e na
+        // serra da frente, que são a mesma cor: a terra longe some nela.
+        static readonly Color NightRing = Cozy.Hex(0x30233C), NightZenith = Cozy.Hex(0x0C0F22), NightFog = Cozy.Hex(0x171B2C);
+        /// <summary>O nevoeiro e a chuva da noite: mais claros que o céu limpo, para a vila se ler por dentro deles.</summary>
+        static readonly Color NightHaze = Cozy.Hex(0x343A52);
+        static readonly Color NightCloudLit = Cozy.Hex(0x3E3A5C), NightCloudShade = Cozy.Hex(0x232338);
+        static readonly Color DayZenith = Cozy.Hex(0x3063C6);
+
+        // A luz da receita, em sRGB somado (a conta da prévia; HearthNight.hlsl). Ambiente (0,46 0,50 0,66), 1,15
+        // dele numa face para cima e 0,55 numa para baixo; lua (0,42 0,48 0,66) vinda de (-0,55 0,75 -0,42).
+        static readonly Vector3 AmbientHigh = new Vector3(0.529f, 0.575f, 0.759f), AmbientLow = new Vector3(0.253f, 0.275f, 0.396f);
+        static readonly Vector3 Moonlight = new Vector3(0.42f, 0.48f, 0.66f), MoonFrom = new Vector3(-0.55f, 0.75f, -0.42f);
+        static readonly int AmbHigh = Shader.PropertyToID("_HearthAmbHigh"), AmbLow = Shader.PropertyToID("_HearthAmbLow"), MoonId = Shader.PropertyToID("_HearthMoon");
+        /// <summary>A luz direcional passa do sol à lua nesta hora, e da lua ao sol nesta: apagada nos dois lados da troca.</summary>
+        const float MoonRises = 20.4f, MoonSets = 5.7f;
+
+        /// <summary>O brilho da noite (Bloom): pesa quanto é noite; de dia vale o da cena.</summary>
+        Volume _nightImage;
+        VolumeProfile _nightProfile;
+        Bloom _nightBloom;
+
+        /// <summary>Quanto é noite: 0 até 19:30, 1 das 21:30 às 5, 0 de novo às 7, sem quina.</summary>
+        public static float NightAt(float hour)
+        {
+            float n = hour >= 19f ? (hour - 19.5f) / 2f : hour < 5f ? 1f : hour < 7f ? 1f - (hour - 5f) / 2f : 0f;
+            return Mathf.SmoothStep(0f, 1f, n);
+        }
         static readonly Color DawnGlow = Cozy.Hex(0xFFB06A), DuskGlow = Cozy.Hex(0xFF7E6B);
         /// <summary>The sky: a skybox drawn in squares (Resources/Sky), the sun and moon crossing it.</summary>
         Material _sky;
@@ -62,9 +88,41 @@ namespace Hearth.Client
                 if (Camera != null) Camera.clearFlags = CameraClearFlags.Skybox;
             }
             RenderSettings.ambientMode = AmbientMode.Flat;
+            _nightProfile = ScriptableObject.CreateInstance<VolumeProfile>();
+            _nightProfile.hideFlags = HideFlags.DontSave;
+            _nightBloom = _nightProfile.Add<Bloom>();
+            // Só o que passa de 150/255, em volta larga: os três raios da prévia.
+            _nightBloom.threshold.Override(0.59f);
+            _nightBloom.intensity.Override(NightBloom);
+            _nightBloom.scatter.Override(0.62f);
+            _nightImage = gameObject.AddComponent<Volume>();
+            _nightImage.isGlobal = true;
+            _nightImage.priority = 10f;
+            _nightImage.weight = 0f;
+            _nightImage.sharedProfile = _nightProfile;
             // Unity's fog is the weather's only (fog days); the edge of what is drawn has its own (EdgeFog).
             RenderSettings.fog = false;
             RenderSettings.fogMode = FogMode.Linear;
+        }
+
+        static void Cascades(int count)
+        {
+            if (GraphicsSettings.currentRenderPipeline is UniversalRenderPipelineAsset urp && urp.shadowCascadeCount != count) urp.shadowCascadeCount = count;
+        }
+
+        const float NightBloom = 0.32f;
+
+        void OnDisable()
+        {
+            // Nada da noite fica nos shaders para a cena seguinte (ou para uma captura com luz própria).
+            Shader.SetGlobalVector(AmbHigh, Vector4.zero);
+            FireLights.Night = 0f;
+            if (GameSettings.Shadows > 0) Cascades(GameSettings.ShadowCascades);
+        }
+
+        void OnDestroy()
+        {
+            if (_nightProfile != null) Destroy(_nightProfile);
         }
 
         void LateUpdate()
@@ -127,12 +185,12 @@ namespace Hearth.Client
         /// </summary>
         void ApplySky(float hour, Color sky, Color light)
         {
-            float night = hour >= 19f ? Mathf.Clamp01((hour - 19.5f) / 2f) : hour < 5f ? 1f : hour < 7f ? 1f - (hour - 5f) / 2f : 0f;
+            float night = NightAt(hour);
             Vector3 sun = SkyDirection(hour), moon = SkyDirection(hour + 12f >= 24f ? hour - 12f : hour + 12f);
-            Color top = Color.Lerp(sky, Color.Lerp(DayZenith, NightZenith, night), 0.78f);
+            Color top = Color.Lerp(sky, Color.Lerp(DayZenith, NightZenith, night), Mathf.Lerp(0.78f, 1f - 0.4f * Rain, night));
             float low = Mathf.Clamp01(1f - Mathf.Abs(sun.y) * 1.65f) * (sun.y > -0.3f ? 1f : 0f);
             Color glow = hour < 12f ? DawnGlow : DuskGlow;
-            glow.a = low * (1f - 0.7f * Rain);
+            glow.a = low * (1f - 0.7f * Rain) * Mathf.Lerp(1f, 0.12f, night); // o clarão do sol espera a noite sair
             Color tint = Color.Lerp(new Color(1f, 0.93f, 0.68f), light, 0.35f);
             Shader.SetGlobalVector(SkyTop, top.linear);
             Shader.SetGlobalVector(SkyHorizon, sky.linear);
@@ -141,13 +199,10 @@ namespace Hearth.Client
             Shader.SetGlobalVector(MoonDir, new Vector4(moon.x, moon.y, moon.z, moon.y > -0.1f ? Mathf.Clamp01(0.35f + night) * (1f - 0.6f * Rain) : 0f));
             Shader.SetGlobalVector(SunTint, tint.linear);
             Shader.SetGlobalFloat(NightId, night * (1f - Rain) * (1f - Blizzard));
-            // At night a violet glow all round the horizon and the Milky Way overhead.
+            // At night a dim violet rim all round the horizon, behind the far ridges (Sky.shader).
             Color ring = NightRing;
-            ring.a = night * 0.75f * (1f - 0.7f * Rain);
+            ring.a = night * 0.8f * (1f - 0.7f * Rain) * (1f - Blizzard);
             Shader.SetGlobalVector(SkyRing, ring.linear);
-            Color milky = Milky;
-            milky.a = 0.55f;
-            Shader.SetGlobalVector(SkyMilky, milky.linear);
             // The clouds: lit tops in the light's colour, shaded sides toward the sky's.
             // By day white and pale blue; at night lilac tops over deep violet-blue, as moonlit
             // clouds are drawn.
@@ -274,6 +329,25 @@ namespace Hearth.Client
             return tex;
         }
 
+        /// <summary>A noite da receita para os shaders do mundo, com o clima, a magia e o brilho do jogador.</summary>
+        void Night(float night, float moon, float brightness)
+        {
+            FireLights.Night = night;
+            if (_nightImage != null)
+            {
+                _nightImage.weight = night;
+                // No preset Baixo a noite não tem brilho (o passe dele nem roda).
+                _nightBloom.intensity.value = GameSettings.Picture == GameSettings.Quality.Low ? 0f : NightBloom;
+            }
+            float dim = FireLights.Dimmed * brightness;
+            // A chuva e a tempestade tiram a lua antes do ambiente: a vila ainda se lê.
+            float ambient = dim * (1f - 0.05f * Mathf.Clamp01(Rain)) * (1f - 0.05f * Storm);
+            Vector3 flash = new Vector3(FlashLight.r, FlashLight.g, FlashLight.b) * (Flash * 0.8f * brightness);
+            Shader.SetGlobalVector(AmbHigh, AmbientHigh * ambient + flash);
+            Shader.SetGlobalVector(AmbLow, AmbientLow * ambient + flash * 0.5f);
+            Shader.SetGlobalVector(MoonId, Moonlight * (dim * moon * (1f - 0.55f * Mathf.Clamp01(Rain)) * (1f - 0.6f * Blizzard)));
+        }
+
         public void Apply(float hour)
         {
             // Key colours through the day.
@@ -298,6 +372,14 @@ namespace Hearth.Client
             intensity += Flash * 1.6f;
             sky = Color.Lerp(sky, sky * 0.72f, Storm);
 
+            float night = NightAt(hour);
+            bool moon = hour >= MoonRises || hour < MoonSets;
+            // Na troca do sol pela lua (e de volta) a luz direcional está apagada: a sombra não pula de lado.
+            float share = hour >= 12f
+                ? moon ? Mathf.SmoothStep(0f, 1f, (hour - MoonRises) / 0.9f) : Mathf.SmoothStep(0f, 1f, (MoonRises - hour) / 0.9f)
+                : moon ? Mathf.SmoothStep(0f, 1f, (MoonSets - hour) / 0.7f) : Mathf.SmoothStep(0f, 1f, (hour - MoonSets) / 1.1f);
+            Night(night, moon ? share : 0f, brightness);
+
             if (Sun != null)
             {
                 // The sun crosses the sky from 6:00 to 20:00; at night the moon lights from above.
@@ -306,15 +388,27 @@ namespace Hearth.Client
                 // held between steps, the shadows stand still and move by a hair now and then.
                 float sunHour = Mathf.Floor(hour * SunSteps) / SunSteps;
                 float dayT = Mathf.InverseLerp(6f, 20f, sunHour);
-                float elevation = sunHour >= 6f && sunHour <= 20f ? Mathf.Lerp(12f, 168f, dayT) : 60f;
-                Sun.transform.rotation = Quaternion.Euler(elevation > 90f ? 180f - elevation : elevation, -35f + dayT * 70f + (elevation > 90f ? 180f : 0f), 0f);
+                float elevation = Mathf.Lerp(12f, 168f, dayT);
+                Sun.transform.rotation = moon ? Quaternion.LookRotation(-MoonFrom)
+                    : Quaternion.Euler(elevation > 90f ? 180f - elevation : elevation, -35f + dayT * 70f + (elevation > 90f ? 180f : 0f), 0f);
                 Sun.color = light;
-                Sun.intensity = intensity * brightness;
-                Sun.shadowStrength = Mathf.Lerp(0.75f, 0.35f, Rain);
+                // Apagada de todo, o URP deixa de tratá-la como a principal: fica um fio.
+                Sun.intensity = Mathf.Max(0.001f, intensity * brightness * share);
+                Sun.shadowStrength = Mathf.Lerp(moon ? 0.95f : 0.75f, 0.35f, Rain);
             }
+            // A sombra da lua numa cascata só (trocada com a luz apagada): com quatro, copas e barrancos altos
+            // saíam nas cascatas de perto com pedaços a mais e a menos, em faixas cortadas em arco.
+            if (GameSettings.Shadows > 0) Cascades(moon ? 1 : GameSettings.ShadowCascades);
             // A high ambient, as a diorama has: the side in shade stays at about half the light.
+            // Na troca do sol pela lua o ambiente segura um pouco a claridade.
+            float dusk = 1f + 0.45f * (1f - share);
             RenderSettings.ambientLight = (Color.Lerp(sky, Color.white, 0.4f) * Mathf.Lerp(0.6f, 0.95f, Mathf.InverseLerp(0.35f, 1.1f, intensity))
-                + FlashLight * (Flash * 0.5f)) * brightness;
+                + FlashLight * (Flash * 0.5f)) * (brightness * dusk);
+            // De noite a terra longe some na cor da serra da frente; com chuva, neve ou nevoeiro, numa mais clara.
+            Color nightSky = Color.Lerp(NightFog, NightHaze, Mathf.Max(Fog, Mathf.Clamp01(Rain) * 0.6f));
+            nightSky = Color.Lerp(nightSky, BlizzardSky * 0.45f, Blizzard * 0.9f);
+            nightSky = Color.Lerp(nightSky, FlashLight * 0.6f, Flash * 0.5f);
+            sky = Color.Lerp(sky, nightSky, night);
             RenderSettings.fogColor = sky;
             if (Camera != null) Camera.backgroundColor = sky;
             ApplySky(hour, sky, light);

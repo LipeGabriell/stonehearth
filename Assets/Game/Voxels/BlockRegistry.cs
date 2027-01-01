@@ -260,6 +260,25 @@ namespace Hearth.Voxels
 
         /// <summary>Build the palette texture from the block table. Point-filtered, no mipmaps, so
         /// neighbouring texels never bleed into a face.</summary>
+        /// <summary>A paleta da noite (NightPalette), na mesma disposição da de dia.</summary>
+        public static Texture2D CreateNightPaletteTexture(Texture2D day)
+        {
+            var texture = new Texture2D(PaletteWidth, PaletteHeight, TextureFormat.RGBA32, false)
+            {
+                name = "VoxelPalette, night",
+                filterMode = FilterMode.Point,
+                wrapMode = TextureWrapMode.Clamp,
+                hideFlags = HideFlags.DontSave,
+            };
+            Color32[] pixels = day.GetPixels32();
+            for (int i = 0; i < pixels.Length; i++)
+                pixels[i] = i >= UnknownIndex(BlockFace.Top) ? NightPalette.Rock(pixels[i])
+                    : NightPalette.Block((ushort)(i < StrataBase ? i / 3 : (i - StrataBase) / 2), pixels[i]);
+            texture.SetPixels32(pixels);
+            texture.Apply(false, false);
+            return texture;
+        }
+
         public static Texture2D CreatePaletteTexture(ref BlockDefinitionsBlob blocks)
         {
             var texture = new Texture2D(PaletteWidth, PaletteHeight, TextureFormat.RGBA32, false)

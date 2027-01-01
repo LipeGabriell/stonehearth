@@ -9,6 +9,9 @@ Shader "Hearth/Block Water"
         [MainTexture] _BaseMap("Base Map (RGB) Smoothness / Alpha (A)", 2D) = "white" {}
         [MainColor]   _BaseColor("Base Color", Color) = (1, 1, 1, 1)
 
+        // Hearth: as cores da noite, na mesma disposição da paleta (preto: as mesmas do dia).
+        [NoScaleOffset] _NightMap("Night colours", 2D) = "black" {}
+
         _Cutoff("Alpha Clipping", Range(0.0, 1.0)) = 0.5
 
         _Smoothness("Smoothness", Range(0.0, 1.0)) = 0.5

@@ -28,6 +28,7 @@ namespace Hearth.Client
             if (s_material != null || terrain == null) return;
             s_material = new Material(terrain) { name = "Props (runtime)", hideFlags = HideFlags.DontSave };
             s_material.SetTexture("_BaseMap", Texture2D.whiteTexture);
+            s_material.SetTexture(NightPalette.MapId, null); // a noite do terreno é só dele
             s_material.enableInstancing = true;
             s_props = new MaterialPropertyBlock();
             s_cube = BuildCube();

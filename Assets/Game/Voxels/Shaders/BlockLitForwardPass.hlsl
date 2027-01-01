@@ -6,6 +6,7 @@
 #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
 #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/DistanceFog.hlsl"
 #include "HearthFog.hlsl"
+#include "HearthNight.hlsl"
 #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/LODCrossFade.hlsl"
 #include "Packages/com.unity.render-pipelines.universal/Shaders/SimpleLitFeatures.hlsl"
 
@@ -183,6 +184,8 @@ void InitializeBakedGIData(Varyings input, inout InputData inputData)
     InitializeBakedGI(giParams, inputData.bakedGI, inputData.shadowMask);
 }
 
+#include "HearthShade.hlsl"
+
 ///////////////////////////////////////////////////////////////////////////////
 //                  Vertex and Fragment functions                            //
 ///////////////////////////////////////////////////////////////////////////////
@@ -280,12 +283,7 @@ void LitPassFragmentSimple(
 
     InitializeBakedGIData(input, inputData);
 
-    URP_LIGHT_ACCUM4 color = UniversalFragmentBlinnPhong(inputData, surfaceData,
-        UseSpecGlossMap() || UseSpecularColor(), UseAlphaPremultiply(),
-        ReceiveShadows(), IsSurfaceTypeTransparent());
-    // Under the ground: darker in steps the further from the light coming in.
-    half lit = input.dark < 0.5 ? 1.0 : input.dark < 1.5 ? 0.6 : input.dark < 2.5 ? 0.33 : 0.12;
-    color.rgb *= max(lit, _CaveLightFloor);
+    URP_LIGHT_ACCUM4 color = HearthShade(inputData, surfaceData, input.positionWS, input.uv, input.dark);
     // The fog at the edge of what is drawn, or the weather's, whichever is thicker (HearthFog.hlsl).
     color.rgb = ClampExposed(inputData.preExposureMultiplier * HearthMixFog(color.rgb, input.positionWS, input.positionCS));
 #if defined(_TRANSPARENT_RECEIVE_FOG)

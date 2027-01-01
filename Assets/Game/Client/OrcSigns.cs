@@ -69,7 +69,9 @@ namespace Hearth.Client
                     case CampStructureKind.Fire:
                         VoxArt.Draw(Fire, On(s.Cell, 0));
                         // The fire itself is cubes, lit only at night (the orcs sit round it then).
-                        if (night) CubeFx.Fire(new Vector3(s.Cell.x + 0.5f, s.Cell.y + 0.15f, s.Cell.z + 0.5f), 0.9f, time, seed, 22, 12);
+                        if (!night) break;
+                        CubeFx.Fire(new Vector3(s.Cell.x + 0.5f, s.Cell.y + 0.15f, s.Cell.z + 0.5f), 0.9f, time, seed, 22, 12);
+                        FireLights.Add(seed, new Vector3(s.Cell.x + 0.5f, s.Cell.y + 1.2f, s.Cell.z + 0.5f), FireLights.Hearth, 1.8f * FireLights.Flicker(seed, time), 9f);
                         break;
                     case CampStructureKind.Tent:
                         VoxArt.Draw(Tent, On(s.Cell, Facing(s.Cell, middle)), ClanArt.Tent(clan));

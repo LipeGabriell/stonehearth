@@ -799,6 +799,7 @@ namespace Hearth.Client
                 {
                     // A fire of glowing cubes in its mouth (low on its +x side), smoke from the flue in its top.
                     CubeFx.Fire(at.MultiplyPoint3x4(new Vector3(1.0f, 0.88f, 0.75f)), 0.3f, time, seed, 10, 5);
+                    FireLights.Add(seed, at.MultiplyPoint3x4(new Vector3(1.45f, 1.05f, 0.75f)), FireLights.Ember, 1f * FireLights.Flicker(seed, time), 4.6f);
                     CubeFx.Smoke(at.MultiplyPoint3x4(new Vector3(0.45f, top, 0.45f)), time, seed, 0.5f, 5);
                 }
                 else if (part.Kind == PartKind.Fountain)
@@ -811,6 +812,7 @@ namespace Hearth.Client
                     if (_worked.Contains(e) || ShowWork || Hearth.Village.Smithing.IsLit(e))
                     {
                         CubeFx.Fire(at.MultiplyPoint3x4(new Vector3(1f, 0.86f, 1f)), 0.9f, time, seed, 20, 12);
+                        FireLights.Add(seed, at.MultiplyPoint3x4(new Vector3(1f, 1.6f, 1f)), FireLights.Ember, 1.6f * FireLights.Flicker(seed, time), 7f);
                         CubeFx.Sparks(at.MultiplyPoint3x4(new Vector3(1f, 1.1f, 1f)), time, seed, 6);
                         CubeFx.Smoke(at.MultiplyPoint3x4(new Vector3(0.6f, 4f, 0.9f)), time, seed, 0.5f, 5);
                         CubeFx.Smoke(at.MultiplyPoint3x4(new Vector3(1.4f, 4f, 0.9f)), time, seed + 1, 0.5f, 5);
@@ -822,7 +824,10 @@ namespace Hearth.Client
                     // in its mouth, low on the front, while the potter fires it.
                     CubeFx.Smoke(at.MultiplyPoint3x4(new Vector3(0.45f, top, 0.45f)), time, seed, 0.7f, 6);
                     if (_worked.Contains(e) || ShowWork)
+                    {
                         CubeFx.Fire(at.MultiplyPoint3x4(new Vector3(0.45f, 0.25f, 1.05f)), 0.35f, time, seed, 10, 5);
+                        FireLights.Add(seed, at.MultiplyPoint3x4(new Vector3(0.45f, 0.5f, 1.5f)), FireLights.Ember, 1f * FireLights.Flicker(seed, time), 4.6f);
+                    }
                 }
                 else if (part.Kind == PartKind.Smelter)
                 {
@@ -830,6 +835,7 @@ namespace Hearth.Client
                     if (_worked.Contains(e) || ShowWork)
                     {
                         CubeFx.Fire(at.MultiplyPoint3x4(new Vector3(0.45f, 0.3f, 1.05f)), 0.45f, time, seed, 14, 8);
+                        FireLights.Add(seed, at.MultiplyPoint3x4(new Vector3(0.45f, 0.6f, 1.5f)), FireLights.Ember, 1.3f * FireLights.Flicker(seed, time), 5.5f);
                         CubeFx.Smoke(at.MultiplyPoint3x4(new Vector3(0.45f, top, 0.45f)), time, seed, 0.9f, 7);
                     }
                     else CubeFx.Smoke(at.MultiplyPoint3x4(new Vector3(0.45f, top, 0.45f)), time, seed, 0.25f, 4);

@@ -62,8 +62,8 @@ namespace Hearth.Village
             DebugBench.Register(F, "postura", "tipo=pacifica", "Postura: pacifica, mercante, fortaleza.", c => { ColonyPaths p = TownPaths.Of(c.Em); p.Stance = c.Pick("tipo", c.Word("tipo"), Stances); TownPaths.Set(c.Em, p); return $"Postura: {p.Stance}."; });
             DebugBench.Register(F, "caminho", "tipo=aconchego", "Soma um caminho da vila: aconchego, oficio, comercio, bastiao, expansao.", c => { TownPath t = c.Pick("tipo", c.Word("tipo"), Paths); ColonyPaths p = TownPaths.Of(c.Em); p.Chosen |= 1 << (int)t; TownPaths.Set(c.Em, p); return $"Caminho {t}."; });
             DebugBench.Register(F, "druida", "[quem=1] [forma=lobo]", "Faz do aldeão o Druida e, com forma=, muda a forma dele.", Druid);
+            DebugBench.Register(F, "mago", "[quem=1] [poder=bola|lanca|muro|esfriar|chamar] [em=aqui]", "Faz do aldeão o Mago de Fogo (Brasa cheia) e, com poder=, ele o lança agora no ponto.", Mage);
             DebugBench.Register(F, "pose", "nome=coice [quem=1]", "Repete uma pose no aldeão (nome=nenhuma para). Formas do Druida: morder, patas, chifrada, coice, garras. De gente: espada-, escudo-, esquiva-, forte-, arco-, socorro- e tambor- (a lista está em Tools/cenas/LEIA-ME.md).", Pose);
-            DebugBench.Register(F, "mago", "[quem=1]", "Faz do aldeão o Mago de Fogo, com a Brasa cheia (o nível: ensinar n=3500).", Mage);
             DebugBench.Register(F, "estrada", "[vila=1] [para=posto1] [passando=ultimo]", "Faz pronta a estrada de carroça da vila até a vila vizinha N (ou para=lugar), com rampa em cada desnível; passando= obriga a passar por um ponto.", BenchRoad.Build);
             DebugBench.Register(F, "enviar carroca", "[vila=1] [para=posto1]", "Manda uma carroça (com um condutor) até a vila vizinha N, ou até para=lugar.", SendCart);
             DebugBench.Register(F, "enviar enviado", "[vila=1] [proposta=tratado] [quem=]", "Manda um enviado com uma proposta: tratado, alianca, aluguel, partilha, romper, mediar, contrato.", SendEnvoy);
@@ -214,6 +214,11 @@ namespace Hearth.Village
             return $"{c.Em.GetComponentData<Villager>(v).Name} é o Druida.";
         }
 
+        static readonly Dictionary<string, MagePower> Powers = new Dictionary<string, MagePower>
+        {
+            { "bola", MagePower.Ball }, { "muro", MagePower.Wall }, { "lanca", MagePower.Lance }, { "esfriar", MagePower.Cool }, { "chamar", MagePower.Call },
+        };
+
         static string Pose(BenchCall c)
         {
             string name = DebugBench.Normalize(c.Str("nome", c.Positional(0, "nenhuma")));
@@ -236,7 +241,14 @@ namespace Hearth.Village
                 if (!FireMage.Is(c.Em, v)) c.Em.AddComponentData(v, new FireMage { Brasa = MageRules.MaxBrasa });
                 Spells.SetBook(c.Em, v, Spellbook.New);
             }
-            return $"{who.Name} é o Mago de Fogo.";
+            if (!c.Has("poder")) return $"{who.Name} é o Mago de Fogo.";
+            MagePower power = c.Pick("poder", c.Str("poder"), Powers);
+            FireMage full = c.Em.GetComponentData<FireMage>(v);
+            full.Brasa = MageRules.MaxBrasa;
+            c.Em.SetComponentData(v, full);
+            string name = Spells.Def(Spells.Of(power)).Name;
+            if (!FireMages.Cast(c.Em, v, power, c.Pos("em", "aqui"), Entity.Null, c.Now, out string why)) throw new BenchError($"{name}: {why}.");
+            return $"{who.Name}: {name}.";
         }
 
         static Entity Adult(BenchCall c)
