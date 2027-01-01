@@ -164,6 +164,9 @@ namespace Hearth.Voxels.Tests
             Colony.SetClock(em, new ColonyClock { TimeScale = 1f });
             for (int i = 0; i < 300; i++) yield return null;
             yield return Measure("a vida correndo");
+            // A câmera atravessa o mundo a passo de quem procura um lugar: terreno, árvores e relva entrando.
+            Colony.SetClock(em, new ColonyClock { TimeScale = 0f });
+            yield return Measure("a câmera andando", i => rig.JumpTo(new Vector3(banner.x + i * 0.8f, banner.y, banner.z + i * 0.3f)));
             File.WriteAllText(Path.Combine(CaptureDir(), "desenho.txt"), _report.ToString());
             Assert.Greater(fences, 200);
             Assert.Greater(pieces, 100);
@@ -175,7 +178,7 @@ namespace Hearth.Voxels.Tests
         static readonly Profession[] Trades = { Profession.Worker, Profession.Farmer, Profession.Carpenter, Profession.Cook, Profession.Guard, Profession.Archer, Profession.Druid, Profession.FireMage, Profession.Weaver, Profession.Smith };
 
         /// <summary>300 quadros: a mediana, o lixo, as chamadas e quanto cada sistema leva.</summary>
-        IEnumerator Measure(string title)
+        IEnumerator Measure(string title, Action<int> each = null)
         {
             var handles = new List<ProfilerRecorderHandle>();
             ProfilerRecorderHandle.GetAvailable(handles);
@@ -190,14 +193,21 @@ namespace Hearth.Voxels.Tests
             using var garbage = ProfilerRecorder.StartNew(ProfilerCategory.Memory, "GC Allocated In Frame", 1);
             using var calls = ProfilerRecorder.StartNew(ProfilerCategory.Render, "Draw Calls Count", 1);
             var sums = new double[systems.Count];
+            var worst = new double[systems.Count];
             var frames = new List<double>();
             double junk = 0, draws = 0;
             DrawCounts.Clear();
             for (int i = 0; i < 300; i++)
             {
+                each?.Invoke(i);
                 yield return null;
                 frames.Add(Time.unscaledDeltaTime * 1000.0);
-                for (int s = 0; s < sums.Length; s++) if (systems[s].Recorder.Valid) sums[s] += systems[s].Recorder.LastValue / 1e6;
+                for (int s = 0; s < sums.Length; s++)
+                    if (systems[s].Recorder.Valid)
+                    {
+                        sums[s] += systems[s].Recorder.LastValue / 1e6;
+                        worst[s] = Math.Max(worst[s], systems[s].Recorder.LastValue / 1e6);
+                    }
                 junk += garbage.LastValue / 1024.0;
                 draws += calls.LastValue;
             }
@@ -208,9 +218,9 @@ namespace Hearth.Voxels.Tests
             frames.Sort();
             var text = new StringBuilder();
             text.AppendLine($"[Desenho] ---- {title}");
-            text.AppendLine($"[Desenho] quadro: mediana {frames[n / 2]:0.00} ms, 95% {frames[n * 95 / 100]:0.00} ms; lixo {junk / n:0.0} KB por quadro; {draws / n:0} chamadas; "
+            text.AppendLine($"[Desenho] quadro: mediana {frames[n / 2]:0.00} ms, 95% {frames[n * 95 / 100]:0.00} ms, pior {frames[n - 1]:0} ms; lixo {junk / n:0.0} KB por quadro; {draws / n:0} chamadas; "
                             + $"peças pedidas {DrawCounts.Parts / n}, lotes {DrawCounts.Batches / n}, cubos {DrawCounts.Cubes / n}, terreno {DrawCounts.Terrain / n}");
-            foreach (int s in order) text.AppendLine($"[Desenho] {systems[s].Name}: {sums[s] / n:0.000} ms");
+            foreach (int s in order) text.AppendLine($"[Desenho] {systems[s].Name}: {sums[s] / n:0.000} ms (pior {worst[s]:0.0})");
             foreach ((string _, ProfilerRecorder recorder) in systems) recorder.Dispose();
             foreach (string line in text.ToString().Split('\n')) if (line.Trim().Length > 0) Debug.Log(line.Trim());
             _report.Append(text);
