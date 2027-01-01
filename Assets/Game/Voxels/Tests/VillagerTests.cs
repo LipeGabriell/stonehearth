@@ -622,7 +622,7 @@ namespace Hearth.Voxels.Tests
             RaidWorld(at);
             var sim = _world.CreateSystemManaged<WildFaunaSystem>();
             Entity sheep = _em.CreateEntity(typeof(Animal));
-            _em.SetComponentData(sheep, new Animal { Kind = AnimalKind.Sheep, Position = VillagerBody.Centre(at) });
+            _em.SetComponentData(sheep, new Animal { Kind = AnimalKind.Sheep, Female = true, Position = VillagerBody.Centre(at) });
             Entity shepherd = Villager(at + new int3(4, 0, 0), Profession.Shepherd);
             var wolves = new Entity[2];
             for (int i = 0; i < 2; i++)
