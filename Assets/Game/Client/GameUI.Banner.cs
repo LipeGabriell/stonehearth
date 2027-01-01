@@ -1,5 +1,7 @@
 using System.Collections.Generic;
+using Hearth.Village;
 using Hearth.Voxels;
+using Hearth.Voxels.Construction;
 using Unity.Entities;
 using Unity.Mathematics;
 using UnityEngine;
@@ -7,17 +9,14 @@ using UnityEngine.UIElements;
 
 namespace Hearth.Client
 {
-    /// <summary>
-    /// Choosing where the village goes (BASE-4, Berço A chosen on 19/12): the player flies over
-    /// the new world holding the banner. The village's lands (the plan's cradle) are outlined in
-    /// mel and everything outside them is darkened; beside the chosen spot a tag says what the
-    /// region holds (fauna, ore, the nearest river), beside a refused one why not; at the bottom,
-    /// "Onde fica a vila" and the button that plants the banner on the chosen spot.
-    /// </summary>
     public partial class GameUI
     {
         Label _bannerStatus;
-        Button _plantButton;
+        VisualElement _foundationCard, _foundationActions;
+        AtlasSurvey _foundationSurvey;
+        int3? _surveyedBanner;
+        Matrix4x4 _cradleProjection;
+        Vector2 _cradlePanelSize;
         VisualElement _cradleShade, _cradleLabel, _spotTag, _hoverTag;
         readonly Dictionary<int2, RegionRatings> _regions = new Dictionary<int2, RegionRatings>();
         int2? _shownRegion;
@@ -29,8 +28,6 @@ namespace Hearth.Client
         /// <summary>The nearest river from a spot (by its map cell), in blocks; -1: none within reach.</summary>
         readonly Dictionary<int2, int> _riverFrom = new Dictionary<int2, int>();
         const int RiverLook = 200;
-        /// <summary>A river this near the spot is good news (a green chip).</summary>
-        const int RiverNear = 100;
 
         /// <summary>The banner's spot is being chosen.</summary>
         public bool ChoosingBanner { get; private set; }
@@ -45,6 +42,10 @@ namespace Hearth.Client
             _menu.style.backgroundColor = new Color(0, 0, 0, 0);
             _hud.style.display = DisplayStyle.None;
             _regions.Clear();
+            _atlasCover.Clear();
+            _surveyedBanner = null;
+            _cradleProjection = default;
+            _cradlePanelSize = default;
             _riverFrom.Clear();
             _shownRegion = null;
             _statusOverride = null;
@@ -66,59 +67,62 @@ namespace Hearth.Client
             _hoverTag = TagPanel();
             _menu.Add(_hoverTag);
 
-            // Bottom: where the village goes, and the banner planted.
-            var bottom = new VisualElement();
-            bottom.style.position = Position.Absolute;
-            bottom.style.bottom = 24;
-            bottom.style.left = bottom.style.right = 0;
-            bottom.style.alignItems = Align.Center;
-            bottom.pickingMode = PickingMode.Ignore;
-            var panel = Cozy.Row(0);
-            panel.style.marginBottom = 0;
-            panel.style.backgroundColor = Cozy.Madeira;
-            Cozy.Border(panel, Cozy.Moldura, 3f);
-            panel.style.paddingLeft = panel.style.paddingRight = 14;
-            panel.style.paddingTop = panel.style.paddingBottom = 10;
-            panel.pickingMode = PickingMode.Position;
-            var flag = Cozy.Icon("icons/flag", Cozy.Telha, 28f);
-            flag.style.marginRight = 12;
-            panel.Add(flag);
-            Label heading = Cozy.Heading("Onde fica a vila", 18f);
-            heading.style.marginRight = 12;
-            panel.Add(heading);
-            _plantButton = Cozy.Btn("Fincar o estandarte", () => ToolController.Instance?.PlantChosenBanner(), Cozy.BtnKind.Primary);
-            panel.Add(_plantButton);
-            _bannerStatus = Cozy.Txt("", 14f, Cozy.Creme);
-            _bannerStatus.style.display = DisplayStyle.None;
-            panel.Add(_bannerStatus);
-            bottom.Add(panel);
-            _menu.Add(bottom);
+            _spotTag.pickingMode = PickingMode.Position;
+            _spotTag.style.backgroundColor = AtlasGreen;
+            _spotTag.style.width = 212;
+            _spotTag.Add(Cozy.Text("Local escolhido", 17f, Cozy.Creme, bold: true));
+            _spotTag.Add(Cozy.Btn("Fincar estandarte", () =>
+            {
+                if (ToolController.Instance?.PlantChosenBanner() == false && _bannerStatus != null)
+                    _bannerStatus.text = "Escolha novamente um ponto em chão firme.";
+            }, Cozy.BtnKind.Primary, "uiicons/flag"));
 
-            Button back = Cozy.Button("Voltar ao menu", backToMenu, Cozy.CreamDark, 14f);
-            back.style.position = Position.Absolute;
-            back.style.left = 16;
-            back.style.bottom = 16;
-            _menu.Add(back);
+            _foundationCard = AtlasPage();
+            _foundationCard.style.position = Position.Absolute;
+            _foundationCard.style.left = 16f;
+            _foundationCard.style.top = Length.Percent(17);
+            _foundationCard.style.width = 336f;
+            _foundationCard.style.maxWidth = Length.Percent(58);
+            var title = AtlasTitle("Fundar a vila", "flag", "FaixaVinho");
+            title.Add(Cozy.Grow());
+            var survey = Cozy.Column();
+            Button collapse = null;
+            collapse = TravelButton("‹", () =>
+            {
+                bool opening = survey.style.display.value == DisplayStyle.None;
+                survey.style.display = opening ? DisplayStyle.Flex : DisplayStyle.None;
+                collapse.text = opening ? "‹" : "›";
+                collapse.tooltip = opening ? "Recolher ficha" : "Abrir ficha";
+            });
+            collapse.tooltip = "Recolher ficha";
+            title.Add(collapse);
+            _foundationCard.Add(title);
+            _foundationSurvey = new AtlasSurvey(survey);
+            _bannerStatus = Cozy.Text("Clique em chão firme para escolher onde fincar o estandarte.", 14f, AtlasInk);
+            _bannerStatus.style.whiteSpace = WhiteSpace.Normal;
+            _bannerStatus.style.marginTop = 8;
+            survey.Add(_bannerStatus);
+            _foundationCard.Add(survey);
+            _menu.Add(_foundationCard);
 
-            // Bottom right: not this map? Another one, from a new seed.
-            var reroll = new VisualElement();
-            reroll.style.position = Position.Absolute;
-            reroll.style.right = 16;
-            reroll.style.bottom = 16;
-            reroll.style.alignItems = Align.FlexEnd;
-            reroll.pickingMode = PickingMode.Ignore;
+            _foundationActions = Cozy.Row(6);
+            _foundationActions.style.position = Position.Absolute;
+            _foundationActions.style.left = _foundationActions.style.right = _foundationActions.style.top = 16;
+            _foundationActions.pickingMode = PickingMode.Ignore;
+            _foundationActions.Add(TravelButton("Voltar ao menu", backToMenu));
+            _foundationActions.Add(TravelButton("Voltar às terras", () => GameBootstrap.Instance?.RecenterBanner()));
+            _foundationActions.Add(Cozy.Grow());
             long seed = GameBootstrap.Instance != null ? GameBootstrap.Instance.Seed : 0;
             string seedName = SeedOf(SeedText) == seed ? SeedText : seed.ToString();
-            reroll.Add(Shadowed(Cozy.Text($"Semente {seedName}", 12f, Cozy.Creme)));
-            Button another = Cozy.Button("Outro mapa", () =>
+            _foundationActions.Add(Shadowed(Cozy.Text($"Semente {seedName}", 13f, Cozy.Creme)));
+            var another = TravelButton("Outro mapa", () =>
             {
                 Sounds.Ui("confirm", 0.4f);
                 GameBootstrap.Instance?.RerollMap();
-            }, Cozy.Honey, 15f);
+            });
             another.tooltip = "Mantém os aldeões escolhidos.";
-            another.style.marginTop = 4;
-            reroll.Add(another);
-            _menu.Add(reroll);
+            _foundationActions.Add(another);
+            _menu.Add(_foundationActions);
 
             UpdateBannerChoice();
         }
@@ -137,14 +141,56 @@ namespace Hearth.Client
             return tag;
         }
 
-        /// <summary>Say something in place of the button (the banner is being planted).</summary>
         public void SetBannerStatus(string text)
         {
             _statusOverride = text;
-            if (_bannerStatus == null) return;
-            _bannerStatus.text = text;
-            _bannerStatus.style.display = DisplayStyle.Flex;
-            if (_plantButton != null) _plantButton.style.display = DisplayStyle.None;
+            ChoosingBanner = false;
+            _menu.Clear();
+            var status = Shadowed(Cozy.Text(text, 21, Cozy.Creme, bold: true));
+            status.style.position = Position.Absolute;
+            status.style.bottom = 34;
+            status.style.alignSelf = Align.Center;
+            _menu.Add(status);
+        }
+
+        public void ShowFoundationArrival(EntityManager em, Entity pile)
+        {
+            _menu.Clear();
+            var title = AtlasPage();
+            title.style.position = Position.Absolute;
+            title.style.left = title.style.top = 18;
+            title.Add(AtlasTitle("Vila fundada", "flag", "FaixaAzul"));
+            title.Add(Cozy.Text(VillageName.Of(em), 24f, AtlasGreen, bold: true));
+            _menu.Add(title);
+
+            if (!em.Exists(pile)) return;
+            var provisions = AtlasPage();
+            provisions.style.position = Position.Absolute;
+            provisions.style.left = provisions.style.right = provisions.style.bottom = 18;
+            var row = Cozy.Row(8);
+            row.style.flexWrap = Wrap.Wrap;
+            row.Add(Cozy.Text("Provisões", 18f, AtlasInk, bold: true));
+            var coin = Cozy.Row(3);
+            coin.tooltip = "Moedas";
+            coin.Add(Cozy.Icon("uiicons/coins", Color.white, 30));
+            coin.Add(Cozy.Text(em.GetComponentData<Treasury>(Colony.Ensure(em)).Coins.ToString(), 15, AtlasInk));
+            row.Add(coin);
+            var totals = new Dictionary<Item, int>();
+            foreach (StockpileSlot slot in em.GetBuffer<StockpileSlot>(pile, true))
+            {
+                if (slot.Count <= 0) continue;
+                totals[slot.Item] = totals.TryGetValue(slot.Item, out int count) ? count + slot.Count : slot.Count;
+            }
+            foreach (var item in totals)
+            {
+                var entry = Cozy.Row(3);
+                entry.tooltip = ItemCatalog.Name(item.Key);
+                entry.Add(Cozy.ItemIcon(item.Key, 30));
+                entry.Add(Cozy.Text("×" + item.Value, 15, AtlasInk));
+                row.Add(entry);
+            }
+            provisions.Add(row);
+            _menu.Add(provisions);
         }
 
         static Label Shadowed(Label label)
@@ -306,63 +352,41 @@ namespace Hearth.Client
             return true;
         }
 
-        /// <summary>What the chosen (or hovered good) spot holds: fauna, ore, the river.</summary>
-        void FillSpotTag(EntityManager em, int3 spot, ulong seed)
-        {
-            RegionRatings r = RegionAt(em, spot.xz, seed);
-            int river = RiverFrom(em, spot.xz);
-            string key = $"{r.Region}|{r.Fauna}|{r.Ores}|{river}";
-            if (_spotTag.userData as string == key) return;
-            _spotTag.userData = key;
-            _spotTag.Clear();
-            Label title = Cozy.Txt("Estandarte aqui", 14f, Cozy.Mel);
-            title.style.marginBottom = 6;
-            _spotTag.Add(title);
-            var chips = Cozy.Row(0);
-            chips.style.marginBottom = 0;
-            VisualElement fauna = Cozy.Chip($"fauna {r.Fauna}", Cozy.ChipKind.Plain, "icons/coelho", Cozy.Creme);
-            fauna.tooltip = "Fauna da região";
-            fauna.style.marginRight = 6;
-            chips.Add(fauna);
-            VisualElement ore = Cozy.Chip($"minério {r.Ores}", Cozy.ChipKind.Plain, "icons/ore", Cozy.Telha);
-            ore.tooltip = "Minério da região";
-            ore.style.marginRight = 6;
-            chips.Add(ore);
-            if (river >= 0) chips.Add(Cozy.Chip($"rio a {river} blocos", river <= RiverNear ? Cozy.ChipKind.Good : Cozy.ChipKind.Plain, "icons/gota", Cozy.Ceu));
-            _spotTag.Add(chips);
-        }
-
-        /// <summary>Per frame while choosing: the lands' outline, the tags by the spots, the button.</summary>
+        /// <summary>Atualiza a ficha quando o foco muda e a borda quando a câmera se move.</summary>
         void UpdateBannerChoice()
         {
             if (!ChoosingBanner) return;
-            if (!GameBootstrap.Choosing && _statusOverride == null)
+            if (!GameBootstrap.Choosing)
             {
                 ChoosingBanner = false;
                 return;
             }
             ToolController tools = ToolController.Instance;
             EntityManager em = Em;
-            ulong seed;
-            using (var q = em.CreateEntityQuery(typeof(VoxelWorldConfig), typeof(WorldMapData)))
-            {
-                if (q.IsEmpty) return;
-                seed = q.GetSingleton<VoxelWorldConfig>().Seed;
-            }
-            if (!_cradleEdgeMade) MakeCradleEdge(em);
-            ProjectCradleEdge();
-            _cradleShade.MarkDirtyRepaint();
+            using var query = em.CreateEntityQuery(typeof(VoxelWorldConfig), typeof(WorldMapData));
+            if (query.IsEmpty) return;
+            ulong seed = query.GetSingleton<VoxelWorldConfig>().Seed;
 
-            // "Terras da vila" over the top of the outline that is on the screen.
+            if (!_cradleEdgeMade) MakeCradleEdge(em);
+            Matrix4x4 projection = _camera.projectionMatrix * _camera.worldToCameraMatrix;
+            Vector2 panelSize = _root.layout.size;
+            if (_cradleProjection != projection || _cradlePanelSize != panelSize)
+            {
+                _cradleProjection = projection;
+                _cradlePanelSize = panelSize;
+                ProjectCradleEdge();
+                _cradleShade.MarkDirtyRepaint();
+            }
+
             int top = -1;
-            float width = _root.layout.width > 0f ? _root.layout.width : 1600f, height = _root.layout.height > 0f ? _root.layout.height : 900f;
+            float width = panelSize.x > 0f ? panelSize.x : 1600f, height = panelSize.y > 0f ? panelSize.y : 900f;
             for (int i = 0; i < _cradleScreen.Count; i++)
             {
                 Vector2 p = _cradleScreen[i];
-                if (p.x < 0f || p.x > width - 140f || p.y < 40f || p.y > height) continue;
+                if (p.x < 0f || p.x > width - 140f || p.y < 92f || p.y > height) continue;
                 if (top < 0 || p.y < _cradleScreen[top].y) top = i;
             }
-            _cradleLabel.style.display = top >= 0 && _statusOverride == null ? DisplayStyle.Flex : DisplayStyle.None;
+            _cradleLabel.style.display = top >= 0 ? DisplayStyle.Flex : DisplayStyle.None;
             if (top >= 0)
             {
                 _cradleLabel.style.left = _cradleScreen[top].x - 8f;
@@ -370,34 +394,36 @@ namespace Hearth.Client
             }
 
             int3? chosen = tools != null ? tools.BannerChosen : null;
-            if (_statusOverride != null) chosen = null;
-            if (chosen.HasValue && PlaceTag(_spotTag, chosen.Value)) FillSpotTag(em, chosen.Value, seed);
-            else if (!chosen.HasValue) _spotTag.style.display = DisplayStyle.None;
-
-            // The spot under the cursor: what it holds while nothing is chosen, or why not.
-            int3? hover = tools != null && _statusOverride == null ? tools.BannerHover : null;
-            if (hover.HasValue && tools.BannerWhy != null)
+            if (chosen.HasValue && PlaceTag(_spotTag, chosen.Value))
             {
-                if (PlaceTag(_hoverTag, hover.Value) && _hoverTag.userData as string != tools.BannerWhy)
+                float x = _spotTag.style.left.value.value;
+                if (x > width - 225f) x -= 270f;
+                _spotTag.style.left = Mathf.Clamp(x, 8f, Mathf.Max(8f, width - 220f));
+                _spotTag.style.top = Mathf.Clamp(_spotTag.style.top.value.value, 74f, Mathf.Max(74f, height - 96f));
+            }
+            else _spotTag.style.display = DisplayStyle.None;
+
+            int3? hover = tools != null ? tools.BannerHover : null;
+            string why = tools != null ? tools.BannerWhy : null;
+            if (hover.HasValue && why != null && PlaceTag(_hoverTag, hover.Value))
+            {
+                if (_hoverTag.userData as string != why)
                 {
-                    _hoverTag.userData = tools.BannerWhy;
+                    _hoverTag.userData = why;
                     _hoverTag.Clear();
-                    string why = tools.BannerWhy.TrimEnd('.');
-                    _hoverTag.Add(Cozy.Chip(why.Length > 0 ? char.ToLowerInvariant(why[0]) + why.Substring(1) : why, Cozy.ChipKind.Alarm));
+                    _hoverTag.Add(Cozy.Chip(why, Cozy.ChipKind.Alarm));
                 }
             }
-            else
-            {
-                _hoverTag.style.display = DisplayStyle.None;
-                if (hover.HasValue && !chosen.HasValue && PlaceTag(_spotTag, hover.Value)) FillSpotTag(em, hover.Value, seed);
-                else if (!chosen.HasValue) _spotTag.style.display = DisplayStyle.None;
-            }
-            if (!chosen.HasValue && !hover.HasValue && Rig != null) RegionAt(em, new int2((int)math.floor(Rig.Focus.x), (int)math.floor(Rig.Focus.z)), seed);
+            else _hoverTag.style.display = DisplayStyle.None;
 
-            if (_plantButton != null && _statusOverride == null)
+            Vector3 focus = Rig != null ? Rig.Focus : Vector3.zero;
+            int3 probe = chosen ?? new int3(Mathf.FloorToInt(focus.x / 4f) * 4, 0, Mathf.FloorToInt(focus.z / 4f) * 4);
+            if (!_surveyedBanner.HasValue || !_surveyedBanner.Value.Equals(probe))
             {
-                _plantButton.SetEnabled(chosen.HasValue);
-                _plantButton.style.opacity = chosen.HasValue ? 1f : 0.5f;
+                _surveyedBanner = probe;
+                _foundationSurvey.Show(SurveyGround(em, probe.xz, seed));
+                _bannerStatus.text = chosen.HasValue ? "Confirme no marcador do estandarte."
+                    : "Clique em chão firme para escolher onde fincar o estandarte.";
             }
         }
     }

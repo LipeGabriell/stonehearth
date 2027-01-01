@@ -68,38 +68,86 @@ namespace Hearth.Village
 
         public static string FolderFor(string root, string name) => Path.Combine(root, Slug(name));
 
-        /// <summary>A name no save uses yet: the base, or the base with a number ("Vila 2").</summary>
+        /// <summary>A name whose normalized folder and village are available.</summary>
         public static string FreeName(string root, string baseName)
         {
-            if (!GameSave.Exists(FolderFor(root, baseName))) return baseName;
-            for (int n = 2; ; n++)
+            for (int n = 1; ; n++)
             {
-                string name = $"{baseName} {n}";
-                if (!GameSave.Exists(FolderFor(root, name))) return name;
+                string name = n == 1 ? baseName : $"{baseName} {n}";
+                if (!FindName(root, name).HasValue && !Directory.Exists(FolderFor(root, name))) return name;
             }
         }
 
-        /// <summary>Save the village under its name (its own folder).</summary>
-        public static string Save(EntityManager em, string root, string name)
+        public static SaveInfo? FindName(string root, string name)
+        {
+            string slug = Slug(name);
+            SaveInfo? match = null;
+            foreach (SaveInfo save in List(root))
+            {
+                if (Slug(save.Village) != slug) continue;
+                if (!save.Auto) return save;
+                match ??= save;
+            }
+            return match;
+        }
+
+        /// <summary>Save a manual version, optionally changing the world's selected village.</summary>
+        public static string Save(EntityManager em, string root, string name, string previous = null)
         {
             string folder = FolderFor(root, name);
-            GameSave.Save(em, folder);
-            WriteMeta(em, folder, name, name, auto: false);
+            WriteVersion(em, folder, name, auto: false, commit: previous == null ? null : () => RenameInSlots(root, previous, name));
             return folder;
         }
 
-        /// <summary>The autosave: into the older of its two folders, never the player's save.</summary>
+        /// <summary>Rotate two autosaves for this village. Old shared autosaves remain readable.</summary>
         public static string SaveAuto(EntityManager em, string root, string village)
         {
-            string a = Path.Combine(root, AutoPrefix + "1"), b = Path.Combine(root, AutoPrefix + "2");
+            string prefix = AutoPrefix + Slug(village) + "-";
+            string a = Path.Combine(root, prefix + "1"), b = Path.Combine(root, prefix + "2");
             string folder = !GameSave.Exists(a) ? a : !GameSave.Exists(b) ? b
                 : (ReadMeta(a)?.Saved ?? DateTime.MinValue) <= (ReadMeta(b)?.Saved ?? DateTime.MinValue) ? a : b;
-            GameSave.Save(em, folder);
-            WriteMeta(em, folder, $"{village} (automático)", village, auto: true);
+            WriteVersion(em, folder, village, auto: true);
             return folder;
         }
 
-        public static void WriteMeta(EntityManager em, string folder, string name, string village, bool auto)
+        static void WriteVersion(EntityManager em, string folder, string village, bool auto, Action commit = null)
+        {
+            string transaction = Path.Combine(Path.GetDirectoryName(folder), ".transacao-" + Guid.NewGuid().ToString("N"));
+            string staging = Path.Combine(transaction, "nova");
+            string backup = Path.Combine(transaction, "anterior");
+            bool installed = false;
+            bool complete = false;
+            try
+            {
+                GameSave.Save(em, staging);
+                WriteMeta(em, staging, auto ? $"{village} (automático)" : village, village, auto);
+                if (Directory.Exists(folder)) Directory.Move(folder, backup);
+                Directory.Move(staging, folder);
+                installed = true;
+                commit?.Invoke();
+                complete = true;
+            }
+            catch
+            {
+                if (installed) Directory.Move(folder, staging);
+                if (Directory.Exists(backup)) Directory.Move(backup, folder);
+                throw;
+            }
+            finally
+            {
+                // If rollback itself fails, keep the backup available for recovery.
+                if (complete || !Directory.Exists(backup)) RemoveStaging(transaction);
+            }
+        }
+
+        static void RemoveStaging(string folder)
+        {
+            try { if (Directory.Exists(folder)) Directory.Delete(folder, true); }
+            catch (IOException e) { Debug.LogWarning($"Limpeza da pasta de salvamento: {e.Message}"); }
+            catch (UnauthorizedAccessException e) { Debug.LogWarning($"Limpeza da pasta de salvamento: {e.Message}"); }
+        }
+
+        public static SaveInfo Describe(EntityManager em, string name)
         {
             Entity colony = Colony.Ensure(em);
             int day = em.HasComponent<WorldTime>(colony) ? em.GetComponentData<WorldTime>(colony).Day : 0;
@@ -107,10 +155,17 @@ namespace Hearth.Village
             using (var q = em.CreateEntityQuery(typeof(Villager)))
             using (var all = q.ToComponentDataArray<Villager>(Unity.Collections.Allocator.Temp))
                 foreach (Villager v in all) if (!v.IsTrader) people++;
+            return new SaveInfo { Village = name, Name = name, Day = day, People = people, Saved = DateTime.UtcNow,
+                Test = em.HasComponent<BenchWorld>(colony) };
+        }
+
+        public static void WriteMeta(EntityManager em, string folder, string name, string village, bool auto)
+        {
+            SaveInfo info = Describe(em, village);
             var meta = new MetaDto
             {
-                name = name, village = village, day = day, people = people, auto = auto, test = em.HasComponent<BenchWorld>(colony),
-                saved = DateTime.UtcNow.ToString("o", CultureInfo.InvariantCulture),
+                name = name, village = village, day = info.Day, people = info.People, auto = auto, test = info.Test,
+                saved = info.Saved.ToString("o", CultureInfo.InvariantCulture),
             };
             Directory.CreateDirectory(folder);
             File.WriteAllText(Path.Combine(folder, MetaFile), JsonUtility.ToJson(meta));
@@ -123,7 +178,7 @@ namespace Hearth.Village
             MetaDto meta;
             try { meta = JsonUtility.FromJson<MetaDto>(File.ReadAllText(path)); }
             catch (Exception) { return null; }
-            if (meta == null) return null;
+            if (meta == null || (string.IsNullOrEmpty(meta.village) && string.IsNullOrEmpty(meta.name))) return null;
             DateTime.TryParse(meta.saved, CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind, out DateTime saved);
             return new SaveInfo
             {
@@ -208,7 +263,18 @@ namespace Hearth.Village
         static void WriteSlots(string root, string[] villages)
         {
             Directory.CreateDirectory(root);
-            File.WriteAllText(Path.Combine(root, SlotsFile), JsonUtility.ToJson(new SlotsDto { villages = villages }));
+            string path = Path.Combine(root, SlotsFile);
+            string temp = path + "." + Guid.NewGuid().ToString("N");
+            try
+            {
+                File.WriteAllText(temp, JsonUtility.ToJson(new SlotsDto { villages = villages }));
+                if (File.Exists(path)) File.Replace(temp, path, null);
+                else File.Move(temp, path);
+            }
+            finally
+            {
+                if (File.Exists(temp)) File.Delete(temp);
+            }
         }
 
         /// <summary>Put a village in a world (or "" to empty it).</summary>
@@ -226,16 +292,19 @@ namespace Hearth.Village
             if (!File.Exists(path) || string.IsNullOrEmpty(from) || from == to) return;
             string[] villages = Slots(root);
             int i = Array.IndexOf(villages, from);
-            if (i < 0) return;
+            if (i < 0 || Array.IndexOf(villages, to) >= 0) return;
             villages[i] = to ?? "";
             WriteSlots(root, villages);
         }
 
+        public static List<SaveInfo> Versions(string root, string village) =>
+            List(root).FindAll(save => save.Village == village);
+
         /// <summary>A village's newest save, manual or automatic.</summary>
         public static SaveInfo? Newest(string root, string village)
         {
-            foreach (SaveInfo save in List(root)) // newest first
-                if ((string.IsNullOrEmpty(save.Village) ? save.Name : save.Village) == village) return save;
+            foreach (SaveInfo save in List(root))
+                if (save.Village == village) return save;
             return null;
         }
 
@@ -255,8 +324,40 @@ namespace Hearth.Village
         /// <summary>Throw a whole village away: its saves, manual and automatic.</summary>
         public static void DeleteVillage(string root, string village)
         {
-            foreach (SaveInfo save in List(root))
-                if ((string.IsNullOrEmpty(save.Village) ? save.Name : save.Village) == village) Delete(save.Folder);
+            List<SaveInfo> versions = Versions(root, village);
+            if (versions.Count == 0) return;
+            string staging = Path.Combine(root, ".exclusao-" + Guid.NewGuid().ToString("N"));
+            string[] slots = Slots(root);
+            int moved = 0;
+            bool complete = false;
+            Directory.CreateDirectory(staging);
+            try
+            {
+                foreach (SaveInfo save in versions)
+                {
+                    Directory.Move(save.Folder, Path.Combine(staging, Path.GetFileName(save.Folder)));
+                    moved++;
+                }
+                for (int i = 0; i < slots.Length; i++)
+                    if (slots[i] == village) slots[i] = "";
+                WriteSlots(root, slots);
+                complete = true;
+            }
+            catch
+            {
+                while (moved > 0)
+                {
+                    string original = versions[moved - 1].Folder;
+                    Directory.Move(Path.Combine(staging, Path.GetFileName(original)), original);
+                    moved--;
+                }
+                throw;
+            }
+            finally
+            {
+                // If moving a backup back fails, leave those files recoverable.
+                if (complete || moved == 0) RemoveStaging(staging);
+            }
         }
     }
 }

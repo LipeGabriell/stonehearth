@@ -142,7 +142,7 @@ namespace Hearth.Client
             {
                 Pending p = s_pending[i];
                 if (p.At > now) continue;
-                if (p.Source != null) p.Source.PlayOneShot(p.Clip, p.Volume * Sounds.Volume);
+                if (p.Source != null) p.Source.PlayOneShot(p.Clip, p.Volume * Sounds.Volume * GameSettings.AmbienceVolume);
                 s_pending.RemoveAt(i);
             }
         }

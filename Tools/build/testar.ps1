@@ -1,7 +1,7 @@
 # Testes de regressao em copia isolada. Pode rodar com o projeto aberto no editor.
 [CmdletBinding()]
 param(
-    [ValidateSet('construcao','interface','hud','desempenho','h2','arte','nevoa','mundo','medidas','vulcao','rota','eventos','fogueira','fogueira-telas','mascote','mascote-telas','bancada','combate','cena','defeitos','mapa','mapa-telas','animais','animais-telas','carroca','carroca-telas','oficios-telas','cidade-telas','moradores-telas','ficha-telas','construir-telas','colocar-telas','zonas-telas','tudo')]
+    [ValidateSet('construcao','interface','hud','desempenho','h2','arte','nevoa','mundo','medidas','vulcao','rota','eventos','fogueira','fogueira-telas','mascote','mascote-telas','bancada','combate','cena','defeitos','mapa','mapa-telas','animais','animais-telas','carroca','carroca-telas','oficios-telas','cidade-telas','moradores-telas','ficha-telas','construir-telas','colocar-telas','zonas-telas','inicio-telas','tudo')]
     [string]$Grupo = 'construcao',
     # Grupo cena: nome em Tools/cenas (sem .cena), caminho de um .cena, lista separada por virgula, ou 'todas'.
     [string]$Cena = 'todas',
@@ -11,6 +11,9 @@ param(
     [ValidateRange(0,4)][int]$Parte = 0,
     # Testes avulsos no lugar dos do grupo: 'CartTests;VillagerTests.Wolf' (o grupo ainda diz o modo).
     [string]$Filtro = '',
+    # Nome de produto descartavel: as preferencias (teclas, volumes) ficam fora das de quem joga. O mesmo perfil em
+    # duas rodadas confere o que sobrevive a reiniciar. Exemplo: aconchego-teste-atalhos-1.
+    [ValidatePattern('^(aconchego-teste-[a-z0-9-]+)?$')][string]$Perfil = '',
     # Apaga o que a vaga ja tinha importado e comeca do zero (uns 14 minutos a mais). Uma rodada por entrega.
     [switch]$Limpa,
     [switch]$Listar
@@ -116,6 +119,17 @@ $Cases = switch ($Grupo) {
     'colocar-telas' { 'ObrasTelas.Colocar'; 'GameDemoCapture.PlaceMenu' }
     'zonas-telas' { 'ObrasTelas.Zonas'; 'GameDemoCapture.ZonesMenu'; 'GameDemoCapture.HarvestMenu'; 'ZoneMouseTests.Fences'; 'ZoneMouseTests.TheMouse' }
     'mascote-telas' { 'GameDemoCapture.PetSheets' }
+    # Telas do Artista (28 a 30/12): abertura Atlas, mundos, preparativos, regiao, fundacao, ajustes, pausa, guia e versoes.
+    'inicio-telas' {
+        'GameDemoCapture.MainMenu_AndChoosingTheSettlers'
+        'GameDemoCapture.MapaDeFundacao'
+        'GameDemoCapture.ChoosingTheBannerSpot'
+        'GameDemoCapture.PausaMarcador'
+        'GameDemoCapture.LivrosDeSalvamento'
+        'GameDemoCapture.AnotherMap_BeforeTheBanner'
+        'GameDemoCapture.WorldGeneration_ShowsTheMapGrowing'
+        'BannerStartTests'
+    }
     # EXTRA-7: a compra de animais (regras, mascate, carroca, roubo, save) e as fichas deles.
     'animais' { 'CompraDeAnimaisTests'; 'AnimaisNaEstradaTests'; 'AnimaisTests'; 'HerdTests' }
     'animais-telas' { 'AnimaisTelas' }
@@ -291,6 +305,7 @@ $Cases = switch ($Grupo) {
         'GameDemoCapture.NeighborsMap'
         'GameDemoCapture.DefenseMenu'
         'GameDemoCapture.MainMenu_AndChoosingTheSettlers'
+        'GameDemoCapture.PausaMarcador'
         'GameDemoCapture.VillagerSheet'
         'GameDemoCapture.VillagerSheetTabs'
         'GameDemoCapture.WildAnimalSheet'
@@ -435,7 +450,16 @@ foreach ($Folder in 'Assets','Packages','ProjectSettings') {
     robocopy (Join-Path $Repo $Folder) (Join-Path $Projeto $Folder) /MIR /XJ /MT:8 /NFL /NDL /NJH /NJS /NP /XD _Recovery | Out-Null
     if ($LASTEXITCODE -ge 8) { $Vaga.Tranca.Dispose(); throw "Erro ao copiar $Folder" }
 }
-$Mode = if ($Grupo -in 'interface','hud','arte','nevoa','fogueira-telas','mascote-telas','mapa-telas','animais-telas','carroca-telas','oficios-telas','cidade-telas','moradores-telas','ficha-telas','construir-telas','colocar-telas','zonas-telas','cena') { 'PlayMode' } else { 'EditMode' }
+$PriorPerfil = $env:HEARTH_TEST_PREFS_PRODUCT
+if ($Perfil) {
+    # So na copia da vaga: a proxima rodada a deixa igual ao projeto outra vez.
+    $Cfg = Join-Path $Projeto 'ProjectSettings\ProjectSettings.asset'
+    $Txt = [IO.File]::ReadAllText($Cfg)
+    $Novo = [regex]::Replace($Txt, '(?m)^  productName: [^\r\n]*', "  productName: $Perfil")
+    if ($Novo -eq $Txt) { $Vaga.Tranca.Dispose(); throw 'productName nao encontrado em ProjectSettings' }
+    [IO.File]::WriteAllText($Cfg, $Novo)
+}
+$Mode = if ($Grupo -in 'interface','hud','arte','nevoa','fogueira-telas','mascote-telas','mapa-telas','animais-telas','carroca-telas','oficios-telas','cidade-telas','moradores-telas','ficha-telas','construir-telas','colocar-telas','zonas-telas','inicio-telas','cena') { 'PlayMode' } else { 'EditMode' }
 $PriorScene = $env:HEARTH_SCENE
 if ($Grupo -eq 'cena') {
     # Os roteiros vao junto na copia (ela so leva Assets, Packages e ProjectSettings).
@@ -457,7 +481,11 @@ $Video = if ($Mode -eq 'PlayMode') { '-force-d3d11' } else { '-nographics' }
 $Result = Join-Path $Copy 'resultado.xml'
 $Log = Join-Path $Copy 'unity.log'
 $PriorCapture = $env:HEARTH_CAPTURE_DIR
+$PriorSaves = $env:HEARTH_TEST_SAVE_ROOT
 try {
+    # Os salvamentos da rodada ficam na pasta dela (a pasta nasce no jogo): nunca nas vilas de quem joga.
+    $env:HEARTH_TEST_SAVE_ROOT = Join-Path $Copy 'Salvos'
+    $env:HEARTH_TEST_PREFS_PRODUCT = $Perfil
     $env:HEARTH_CAPTURE_DIR = Join-Path $Copy 'Capturas'
     New-Item -Path $env:HEARTH_CAPTURE_DIR -ItemType Directory | Out-Null
     $Options = @('-batchmode', $Video, '-projectPath', ('"{0}"' -f $Projeto), '-runTests', '-testPlatform', $Mode,
@@ -488,6 +516,8 @@ try {
     }
 } finally {
     $env:HEARTH_CAPTURE_DIR = $PriorCapture
+    $env:HEARTH_TEST_SAVE_ROOT = $PriorSaves
+    $env:HEARTH_TEST_PREFS_PRODUCT = $PriorPerfil
     $env:HEARTH_SCENE = $PriorScene
     if ($Grupo -eq 'cena') {
         # As capturas e os despejos saem da copia (que pode ser apagada) para uma pasta duravel.
@@ -511,3 +541,5 @@ $Burst = @(Select-String -LiteralPath $Log -Pattern 'Burst error' -SimpleMatch)
 if ($Burst.Count -gt 0) { $Burst | Select-Object -First 3 | ForEach-Object { Write-Host $_.Line.Substring(0, [Math]::Min(220, $_.Line.Length)) }; throw "Erros de Burst: $($Burst.Count). Verifique $Log" }
 if ($Grupo -eq 'desempenho') { $Report.SelectNodes('//test-case/output') | ForEach-Object { $_.InnerText } }
 if ($Process.ExitCode -ne 0 -or [int]$Run.total -eq 0 -or $Run.passed -ne $Run.total) { throw "Verifique $Log" }
+# O robocopy devolve 1 quando copia algo; sem isto, uma rodada que passou parece falha para quem chamou.
+$global:LASTEXITCODE = 0

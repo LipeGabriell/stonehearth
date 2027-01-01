@@ -135,6 +135,22 @@ namespace Hearth.Voxels.Tests
                 SaveSlots.Save(em, root, "Vila Nova");
                 Assert.AreEqual("Vila Nova", SaveSlots.Slots(root)[3]);
                 Assert.AreEqual("Vila Nova", SaveSlots.Latest(root).Value.Village);
+                string riverAuto = SaveSlots.SaveAuto(em, root, "Vila do Rio");
+                Assert.AreEqual(2, SaveSlots.Versions(root, "Vila do Rio").Count);
+                Assert.AreEqual(3, SaveSlots.Versions(root, "Vila do Morro").Count);
+                Assert.AreEqual(hill, SaveSlots.FindName(root, "VÍLA DO MORRO").Value.Folder);
+#if UNITY_EDITOR_WIN
+                // Allow the listing to read the slot index, but block replacement during commit.
+                using (File.Open(Path.Combine(root, SaveSlots.SlotsFile), FileMode.Open, FileAccess.Read, FileShare.Read))
+                {
+                    Assert.Throws<IOException>(() => SaveSlots.Save(em, root, "Vila do Vale", "Vila do Rio"));
+                    Assert.Throws<IOException>(() => SaveSlots.DeleteVillage(root, "Vila do Rio"));
+                }
+                Assert.AreEqual("Vila do Rio", SaveSlots.Slots(root)[1]);
+                Assert.IsFalse(GameSave.Exists(SaveSlots.FolderFor(root, "Vila do Vale")));
+                Assert.IsTrue(GameSave.Exists(river));
+                Assert.IsTrue(GameSave.Exists(riverAuto));
+#endif
                 // Throwing a world away takes all its saves and frees it.
                 SaveSlots.DeleteVillage(root, "Vila do Morro");
                 SaveSlots.SetSlot(root, 0, "");

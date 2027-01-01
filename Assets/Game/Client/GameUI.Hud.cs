@@ -122,6 +122,7 @@ namespace Hearth.Client
             Add(field);
             var row = Cozy.Row(6);
             row.style.marginTop = 10;
+            row.style.flexWrap = Wrap.Wrap; // os três botões não cabem numa linha
             row.Add(Cozy.Button("Ir até o estandarte", () => { GoToBanner(); CloseWindow(); }, Cozy.CreamDark, 13f));
             Button move = Cozy.Button("Mover estandarte", () => { CloseWindow(); ToolController.Instance?.SetTool(Tool.MoveBanner); }, Cozy.Honey, 13f);
             // H1-4: its place cannot move while the banner is out of it; the reason shows.

@@ -369,7 +369,17 @@ namespace Hearth.Village
             public WorldEventSave worldEvents = new WorldEventSave();
         }
 
-        public static string Folder => Path.Combine(Application.persistentDataPath, "aconchego");
+        public static string Folder
+        {
+            get
+            {
+#if UNITY_EDITOR
+                string isolated = Environment.GetEnvironmentVariable("HEARTH_TEST_SAVE_ROOT");
+                if (!string.IsNullOrEmpty(isolated)) return isolated;
+#endif
+                return Path.Combine(Application.persistentDataPath, "aconchego");
+            }
+        }
         static List<V3> LookoutsOf(EntityManager em)
         {
             var list = new List<V3>();
@@ -904,10 +914,10 @@ namespace Hearth.Village
         public static ColonyDto BeginLoad(EntityManager em, string folder = null)
         {
             folder ??= Folder;
-            VoxelWorldSave.Restore(em, VoxelWorldSave.ReadFile(WorldFile(folder)));
             ColonyDto dto = JsonUtility.FromJson<ColonyDto>(File.ReadAllText(ColonyFile(folder)));
             if (dto == null || dto.version != Version)
                 throw new InvalidDataException("Save from another version of the game.");
+            VoxelWorldSave.Restore(em, VoxelWorldSave.ReadFile(WorldFile(folder)));
             return dto;
         }
 

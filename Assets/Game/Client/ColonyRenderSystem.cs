@@ -151,6 +151,7 @@ namespace Hearth.Client
             }
             EntityManager em = EntityManager;
             float time = (float)SystemAPI.Time.ElapsedTime;
+            FoundationArrival entrance = GameBootstrap.Instance != null ? GameBootstrap.Instance.Arrival : null;
 
             using (NativeArray<Entity> villagers = _villagers.ToEntityArray(Allocator.Temp))
                 foreach (Entity v in villagers)
@@ -161,7 +162,9 @@ namespace Hearth.Client
                     {
                         Highlight.Capturing = v == ToolController.HoverVillager;
                         // H4-5: o Druida em forma de bicho desenha o bicho (e a transformação).
-                        if (!BeastArt.Draw(em, v, time)) VillagerModel.Draw(em, v, time, v == Selected);
+                        if (entrance != null && entrance.TryPose(v, out var pose))
+                            VillagerModel.Draw(em, v, time + entrance.Age, false, pose);
+                        else if (!BeastArt.Draw(em, v, time)) VillagerModel.Draw(em, v, time, v == Selected);
                         Highlight.Capturing = false;
                     }
             ClipProbe.Owner = "other";
@@ -177,7 +180,7 @@ namespace Hearth.Client
                     if (CubeFx.IsRare(g.Item)) CubeFx.Aura(feet, time, g.Cell.x * 73 + g.Cell.z * 19 + g.Cell.y);
                 }
             using (NativeArray<Entity> piles = _piles.ToEntityArray(Allocator.Temp))
-                foreach (Entity p in piles) DrawStockpile(em, p);
+                foreach (Entity p in piles) DrawStockpile(em, p, entrance);
             for (int w = 0; w < s_furrows.Length; w++) s_furrows[w].Clear();
             using (NativeArray<Entity> fields = _fields.ToEntityArray(Allocator.Temp))
                 foreach (Entity f in fields) DrawField(em, f, time);
@@ -304,7 +307,7 @@ namespace Hearth.Client
             }
         }
 
-        static void DrawStockpile(EntityManager em, Entity p)
+        static void DrawStockpile(EntityManager em, Entity p, FoundationArrival entrance)
         {
             Stockpile pile = em.GetComponentData<Stockpile>(p);
             if (pile.Container != Entity.Null) return; // a chest or crate: its own model shows it
@@ -317,7 +320,7 @@ namespace Hearth.Client
             for (int i = 0; i < slots.Length; i++)
             {
                 whole &= !slots[i].Outside;
-                if (slots[i].Count <= 0) continue;
+                if (slots[i].Count <= 0 || entrance?.SuppressStack(p, i) == true) continue;
                 used += slots[i].Count;
                 int3 c = pile.SlotCell(i);
                 DrawCrates(new Vector3(c.x + 0.5f, c.y, c.z + 0.5f), slots[i].Item, slots[i].Count);
@@ -632,7 +635,37 @@ namespace Hearth.Client
             DrawBannerModel(foot, root, ghost, flag: !fallen && !bare);
         }
 
-        static void DrawBannerModel(Vector3 foot, Matrix4x4 root, bool ghost, bool flag)
+        internal const float PlantImpactAt = 1.16f;
+
+        internal static void DrawPlantingBanner(int3 cell, float age)
+        {
+            Vector3 foot = VillagerBody.Centre(cell);
+            float rise = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(.22f, .82f, age));
+            float drop = Mathf.InverseLerp(.82f, PlantImpactAt, age);
+            float lift = 1.85f * (rise - drop * drop);
+            float after = age - PlantImpactAt;
+            float bend = after < 0f ? -7f * (rise - drop)
+                : 5f * Mathf.Sin(after * 23f) * Mathf.Exp(-after * 7f);
+            Matrix4x4 root = Matrix4x4.Translate(foot + Vector3.up * lift)
+                * Matrix4x4.Rotate(Quaternion.Euler(0, 0, bend)) * Matrix4x4.Translate(-foot);
+            float rolled = Mathf.Clamp01(rise - Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(PlantImpactAt, 1.65f, age)));
+            DrawBannerModel(foot, root, ghost: false, flag: true, rolled: rolled);
+
+            if (after < 0f || after > .52f || GameSettings.Particles <= 0) return;
+            for (int i = 0; i < 16; i++)
+            {
+                float angle = i * 2.399963f;
+                float speed = 1.4f + i % 5 * .46f;
+                Vector3 grain = new Vector3(Mathf.Cos(angle) * speed * after,
+                    (2f + i % 4 * .65f) * after - 5f * after * after,
+                    Mathf.Sin(angle) * speed * after);
+                if (grain.y < 0f) continue;
+                Cubes.Draw(Matrix4x4.TRS(foot + grain, Quaternion.Euler(i * 13f, age * 250f, 0),
+                    Vector3.one * (.095f * (1f - after / .54f))), Cozy.WoodDark, false);
+            }
+        }
+
+        static void DrawBannerModel(Vector3 foot, Matrix4x4 root, bool ghost, bool flag, float rolled = 0f)
         {
             if (!VoxArt.Ready)
             {
@@ -659,8 +692,10 @@ namespace Hearth.Client
                 float wave = Mathf.Sin(t * speed - i * 0.9f) * (4f + i * 3f) * (0.6f + 0.8f * strength)
                     + Mathf.Sin(t * 0.7f + i * 0.5f) * 10f * lazy; // the breeze lets it drift about
                 strip = strip * Matrix4x4.Rotate(Quaternion.Euler(0, wave, 0));
-                Draw("props/banner_flag_" + i, strip);
-                strip = strip * Matrix4x4.Translate(new Vector3(0.5f, 0, 0));
+                float width = Mathf.Lerp(1f, .35f, rolled);
+                var fold = Matrix4x4.Rotate(Quaternion.Euler(0f, 0f, -38f * rolled));
+                Draw("props/banner_flag_" + i, strip * fold * Matrix4x4.Scale(new Vector3(width, 1f, 1f)));
+                strip = strip * fold * Matrix4x4.Translate(new Vector3(0.5f * width, 0, 0));
             }
         }
 

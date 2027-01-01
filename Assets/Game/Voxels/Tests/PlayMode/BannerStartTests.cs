@@ -56,6 +56,17 @@ namespace Hearth.Voxels.Tests
             var rig = Camera.main.GetComponent<CameraRig>();
             var focus = new int2((int)math.floor(rig.Focus.x), (int)math.floor(rig.Focus.z));
             TerrainContext ctx = VoxelWorldBootstrap.TerrainContextOf(em);
+            Assert.IsTrue(WorldPlan.InCradle(focus, ctx.Map.Plan));
+            using (var configQuery = em.CreateEntityQuery(typeof(VoxelWorldConfig)))
+            {
+                var config = configQuery.GetSingleton<VoxelWorldConfig>();
+                int2 edge = config.WorldSizeInColumns * config.SubchunkSize.xz - 1;
+                foreach (var corner in new[] { int2.zero, edge, new int2(0, edge.y), new int2(edge.x, 0) })
+                    Assert.IsTrue(WorldPlan.InCradle(GameBootstrap.StartView(config, ctx, corner), ctx.Map.Plan));
+            }
+            rig.JumpTo(Vector3.zero);
+            GameBootstrap.Instance.RecenterBanner();
+            Assert.Less(math.distance(new float2(rig.Focus.x, rig.Focus.z), focus), 2f);
             int3 spot = default;
             bool found = false;
             var refusals = new System.Collections.Generic.Dictionary<string, int>();

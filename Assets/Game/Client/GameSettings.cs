@@ -15,11 +15,20 @@ namespace Hearth.Client
     {
         public enum Quality { Low, Medium, High, Custom }
 
+        /// <summary>Valores editados na tela de configurações e gravados só quando o jogador aplica.</summary>
+        public struct Draft
+        {
+            public Quality Picture;
+            public float RenderScale, Brightness, Volume, Music, Ambience, Effects, Interface;
+            public int Shadows, Antialias, Particles, FrameCap, ViewDistance;
+            public bool PlantSway, WindStreaks, Clouds, CloudShadows, VSync, ShowFps, FightCalls, Bench;
+        }
+
         const string Prefix = "aconchego.";
         static bool s_loaded;
 
         static Quality s_picture;
-        static float s_volume, s_brightness, s_renderScale;
+        static float s_volume, s_brightness, s_renderScale, s_music = 1f, s_ambience = 1f, s_effects = 1f, s_interface = 1f;
         static int s_shadows, s_antialias, s_particles, s_frameCap, s_viewDistance;
         static bool s_plantSway, s_windStreaks, s_clouds, s_cloudShadows, s_vsync, s_showFps, s_fightCalls = true, s_miniOpen, s_miniFar;
         static Hearth.Village.MapLayers s_mapLayers;
@@ -30,6 +39,10 @@ namespace Hearth.Client
             s_loaded = true;
             s_picture = (Quality)PlayerPrefs.GetInt(Prefix + "quality", (int)Quality.High);
             s_volume = PlayerPrefs.GetFloat(Prefix + "volume", 0.6f);
+            s_music = PlayerPrefs.GetFloat(Prefix + "music", 1f);
+            s_ambience = PlayerPrefs.GetFloat(Prefix + "ambience", 1f);
+            s_effects = PlayerPrefs.GetFloat(Prefix + "effects", 1f);
+            s_interface = PlayerPrefs.GetFloat(Prefix + "interface", 1f);
             s_brightness = PlayerPrefs.GetFloat(Prefix + "brightness", 1f);
             Preset(s_picture == Quality.Custom ? Quality.High : s_picture, out s_renderScale, out s_shadows, out s_antialias, out s_particles,
                 out s_plantSway, out s_windStreaks, out s_clouds, out s_cloudShadows);
@@ -78,6 +91,10 @@ namespace Hearth.Client
         {
             SaveInt("quality", (int)s_picture);
             PlayerPrefs.SetFloat(Prefix + "volume", s_volume);
+            PlayerPrefs.SetFloat(Prefix + "music", s_music);
+            PlayerPrefs.SetFloat(Prefix + "ambience", s_ambience);
+            PlayerPrefs.SetFloat(Prefix + "effects", s_effects);
+            PlayerPrefs.SetFloat(Prefix + "interface", s_interface);
             PlayerPrefs.SetFloat(Prefix + "brightness", s_brightness);
             PlayerPrefs.SetFloat(Prefix + "renderScale", s_renderScale);
             SaveInt("shadows", s_shadows);
@@ -166,6 +183,61 @@ namespace Hearth.Client
             set { Load(); s_volume = Mathf.Clamp01(value); SaveAll(); Apply(); }
         }
 
+        public static float MusicVolume { get { Load(); return s_music; } }
+        public static float AmbienceVolume { get { Load(); return s_ambience; } }
+        public static float EffectsVolume { get { Load(); return s_effects; } }
+        public static float InterfaceVolume { get { Load(); return s_interface; } }
+
+        public static Draft CurrentDraft
+        {
+            get
+            {
+                Load();
+                return new Draft { Picture = s_picture, RenderScale = s_renderScale, Brightness = s_brightness,
+                    Volume = s_volume, Music = s_music, Ambience = s_ambience, Effects = s_effects, Interface = s_interface,
+                    Shadows = s_shadows, Antialias = s_antialias, Particles = s_particles, FrameCap = s_frameCap,
+                    ViewDistance = s_viewDistance, PlantSway = s_plantSway, WindStreaks = s_windStreaks,
+                    Clouds = s_clouds, CloudShadows = s_cloudShadows, VSync = s_vsync, ShowFps = s_showFps, FightCalls = s_fightCalls, Bench = Bench };
+            }
+        }
+
+        public static Draft DefaultDraft
+        {
+            get
+            {
+                Preset(Quality.High, out float scale, out int shadows, out int aa, out int particles,
+                    out bool sway, out bool streaks, out bool clouds, out bool cloudShadows);
+                return new Draft { Picture = Quality.High, RenderScale = scale, Brightness = 1f,
+                    Volume = .6f, Music = 1f, Ambience = 1f, Effects = 1f, Interface = 1f,
+                    Shadows = shadows, Antialias = aa, Particles = particles, FrameCap = 0, ViewDistance = 1,
+                    PlantSway = sway, WindStreaks = streaks, Clouds = clouds, CloudShadows = cloudShadows,
+                    VSync = true, ShowFps = true, FightCalls = true, Bench = false };
+            }
+        }
+
+        public static void SetPreset(ref Draft draft, Quality quality)
+        {
+            draft.Picture = quality;
+            Preset(quality, out draft.RenderScale, out draft.Shadows, out draft.Antialias, out draft.Particles,
+                out draft.PlantSway, out draft.WindStreaks, out draft.Clouds, out draft.CloudShadows);
+        }
+
+        public static void Commit(Draft d)
+        {
+            Load();
+            s_picture = d.Picture; s_renderScale = Mathf.Clamp(d.RenderScale, .5f, 1f);
+            s_brightness = Mathf.Clamp(d.Brightness, .7f, 1.3f);
+            s_music = Mathf.Clamp01(d.Music); s_ambience = Mathf.Clamp01(d.Ambience);
+            s_effects = Mathf.Clamp01(d.Effects); s_interface = Mathf.Clamp01(d.Interface);
+            s_volume = Mathf.Clamp01(d.Volume);
+            s_shadows = Mathf.Clamp(d.Shadows, 0, 3); s_antialias = d.Antialias >= 4 ? 4 : d.Antialias >= 2 ? 2 : 1;
+            s_particles = Mathf.Clamp(d.Particles, 0, 2); s_frameCap = d.FrameCap;
+            s_viewDistance = Mathf.Clamp(d.ViewDistance, 0, 3); s_plantSway = d.PlantSway; s_windStreaks = d.WindStreaks;
+            s_clouds = d.Clouds; s_cloudShadows = d.CloudShadows; s_vsync = d.VSync; s_showFps = d.ShowFps; s_fightCalls = d.FightCalls;
+            if (Bench != d.Bench) Bench = d.Bench;
+            SaveAll(); Apply();
+        }
+
         /// <summary>0.7..1.3, the light of the whole picture (DayNight scales the sun and the ambient by it).</summary>
         public static float Brightness
         {
@@ -191,6 +263,8 @@ namespace Hearth.Client
         {
             Load();
             Sounds.Volume = s_volume;
+            Sounds.EffectsVolume = s_effects;
+            Sounds.InterfaceVolume = s_interface;
             AudioListener.volume = Mathf.Clamp01(s_volume / 0.6f);
             if (UnityEngine.Rendering.GraphicsSettings.currentRenderPipeline is UniversalRenderPipelineAsset urp)
             {

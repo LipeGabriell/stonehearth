@@ -258,7 +258,7 @@ namespace Hearth.Client
                 s_far = new[] { MakeThunder(23, false), MakeThunder(59, false) };
             }
             AudioClip[] set = thunder.Near ? s_near : s_far;
-            _audio.PlayOneShot(set[UnityEngine.Random.Range(0, set.Length)], thunder.Volume * Sounds.Volume);
+            _audio.PlayOneShot(set[UnityEngine.Random.Range(0, set.Length)], thunder.Volume * Sounds.Volume * GameSettings.AmbienceVolume);
         }
 
         /// <summary>

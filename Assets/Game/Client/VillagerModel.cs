@@ -302,18 +302,34 @@ namespace Hearth.Client
         static Matrix4x4 At(Matrix4x4 parent, float x, float y, float z, Quaternion rotation) =>
             parent * Matrix4x4.TRS(new Vector3(x, y, z) * V, rotation, Vector3.one);
 
-        public static void Draw(EntityManager em, Entity v, float time, bool selected)
+        public static void Draw(EntityManager em, Entity v, float time, bool selected) =>
+            Draw(em, v, time, selected, null);
+
+        internal static void Draw(EntityManager em, Entity v, float time, bool selected, FoundationArrival.Pose? entrance)
         {
             ClipProbe.Owner = $"villager#{v.Index}";
             Hearth.Village.Villager villager = em.GetComponentData<Hearth.Village.Villager>(v);
             VillagerBody body = em.GetComponentData<VillagerBody>(v);
-            bool pulling = OutpostRenderSystem.PlaceTraveller(em, v, ref body);
-            DragonArt.Toss(em, villager.Id, ref body);
+            bool pulling = !entrance.HasValue && OutpostRenderSystem.PlaceTraveller(em, v, ref body);
+            if (!entrance.HasValue) DragonArt.Toss(em, villager.Id, ref body);
             Carrying carrying = em.HasComponent<Carrying>(v) ? em.GetComponentData<Carrying>(v) : default;
             bool walking = em.HasComponent<PathState>(v) && em.GetComponentData<PathState>(v).Active;
-            // Na luta: o passo direto junto do inimigo, ou parado atrás de alguém.
-            walking = body.Gait != VillagerGait.Waiting && (walking || body.Gait == VillagerGait.Stepping);
-            body.Position.y += body.Rise;
+            if (entrance.HasValue)
+            {
+                var pose = entrance.Value;
+                body.Position = pose.Position;
+                body.Heading = pose.Heading;
+                body.Walk = pose.Step;
+                body.Sleeping = body.Working = false;
+                walking = pose.Walking;
+                carrying = pose.Carrying;
+            }
+            else
+            {
+                // Na luta: o passo direto junto do inimigo, ou parado atrás de alguém.
+                walking = body.Gait != VillagerGait.Waiting && (walking || body.Gait == VillagerGait.Stepping);
+                body.Position.y += body.Rise;
+            }
             uint look = villager.VisualLook;
             bool trader = villager.IsTrader;
             Profession job = villager.Profession;
@@ -392,7 +408,7 @@ namespace Hearth.Client
                     break;
             }
             // Uma pose inteira dada de fora: o gesto do Druida, as poses de combate do lote 3.
-            BodyPose stance = PoseGiven(em, v, villager, task, body, gear, holding, time);
+            BodyPose stance = entrance.HasValue ? default : PoseGiven(em, v, villager, task, body, gear, holding, time);
             if (stance.On)
             {
                 // O passo já foi aplicado pela simulação. No contato, preserve o golpe
@@ -442,6 +458,12 @@ namespace Hearth.Client
             // O cajado do Druida e do Mago vai do mesmo jeito: apontado para a frente.
             bool thrusting = working && (gear.MainHand == Spear || gear.MainHand == DruidStaff || gear.MainHand == FireStaff);
             float lean = fights ? 0f : use == Use.Cart ? 6f : pushing || use != Use.None ? 0f : aiming ? 2f : thrusting ? Mathf.Lerp(-3f, 6f, strike) : working ? Mathf.Lerp(-5f, 12f, strike) : walking ? 5f : 0f;
+
+            if (entrance.HasValue)
+            {
+                torsoY -= entrance.Value.Bend * 2.3f;
+                lean += entrance.Value.Bend * 20f;
+            }
 
             // Standing about: look around now and then, blink.
             bool still = !walking && !working && !body.Sleeping && use == Use.None;
@@ -577,8 +599,9 @@ namespace Hearth.Client
             else if (holding)
             {
                 // Out in front of the apron, below the beard.
-                right = new Vector3(7.5f + wide, handY - 1.5f, 8f);
-                left = new Vector3(-7.5f - wide, handY - 1.5f, 8f);
+                float reach = entrance.HasValue ? entrance.Value.Bend * 3f : 0f;
+                right = new Vector3(7.5f + wide, handY - 1.5f - reach, 8f + reach);
+                left = new Vector3(-7.5f - wide, handY - 1.5f - reach, 8f + reach);
             }
             else if (aiming)
             {
@@ -668,7 +691,8 @@ namespace Hearth.Client
             }
             if (holding && use == Use.None)
             {
-                Matrix4x4 item = At(torso, 0, handY - 1f, 9f, Quaternion.identity);
+                float reach = entrance.HasValue ? entrance.Value.Bend * 3f : 0f;
+                Matrix4x4 item = At(torso, 0, handY - 1f - reach, 9f + reach, Quaternion.identity);
                 if (!ItemArt.Draw(carrying.Item, item))
                     Cubes.Box(item, Vector3.zero, new Vector3(0.6f, 0.5f, 0.5f), ItemCatalog.Color(carrying.Item));
             }

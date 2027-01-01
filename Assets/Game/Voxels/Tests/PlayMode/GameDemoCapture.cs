@@ -21,7 +21,7 @@ namespace Hearth.Voxels.Tests
     /// for a while and saves screenshots with the interface. Explicit: run it on purpose.
     /// </summary>
     [Explicit("Review captures of the whole game.")]
-    public class GameDemoCapture
+    public partial class GameDemoCapture
     {
         RenderTexture _scene, _ui;
 
@@ -1414,6 +1414,27 @@ namespace Hearth.Voxels.Tests
             yield return Capture("zones-stock.png");
         }
 
+        /// <summary>Abre a pausa lateral, captura a tela e retoma a partida.</summary>
+        [UnityTest, Timeout(600000)]
+        public IEnumerator PausaMarcador()
+        {
+            GameBootstrap.AutoStartSeed = 12345;
+            SceneManager.LoadScene("Game");
+            for (int i = 0; i < 4000 && !GameBootstrap.Playing; i++) yield return null;
+            Assert.IsTrue(GameBootstrap.Playing, "the game started");
+            Camera cam = Camera.main;
+            _scene = new RenderTexture(1600, 900, 24, RenderTextureFormat.ARGB32);
+            _ui = new RenderTexture(1600, 900, 0, RenderTextureFormat.ARGB32);
+            cam.targetTexture = _scene;
+            GameUI.Instance.RenderTo(_ui);
+            GameUI.Instance.TogglePause();
+            for (int i = 0; i < 12; i++) yield return null;
+            Assert.IsTrue(GameUI.Instance.Paused);
+            yield return Capture("pausa-marcador.png");
+            GameUI.Instance.TogglePause();
+            Assert.IsFalse(GameUI.Instance.Paused);
+        }
+
         /// <summary>The building menu: its categories, tools and the selected room's options.</summary>
         [UnityTest, Timeout(600000)]
         public IEnumerator BuildMenu()
@@ -2722,6 +2743,16 @@ namespace Hearth.Voxels.Tests
             long first = GameBootstrap.Instance.Seed;
             GameBootstrap.Instance.RerollMap();
             yield return null;
+            // O mapa novo passa pela escolha de região, como para quem joga: confirma a sugerida.
+            Button explore = null;
+            for (int i = 0; i < 4000 && explore == null; i++)
+            {
+                yield return null;
+                explore = GameUI.Instance == null ? null : GameUI.Instance.GetComponent<UIDocument>()?.rootVisualElement?
+                    .Query<Button>().Where(button => button.text == "Explorar região").First();
+            }
+            Assert.IsNotNull(explore, "the new map's region screen");
+            using (var press = NavigationSubmitEvent.GetPooled()) { press.target = explore; explore.SendEvent(press); }
             for (int i = 0; i < 4000 && !GameBootstrap.Choosing; i++) yield return null;
             Assert.IsTrue(GameBootstrap.Choosing, "choosing again, on the new map");
             Assert.AreNotEqual(first, GameBootstrap.Instance.Seed, "another seed");
@@ -3144,6 +3175,31 @@ namespace Hearth.Voxels.Tests
         }
 
         [UnityTest, Timeout(600000)]
+        public IEnumerator MapaDeFundacao()
+        {
+            GameBootstrap.AutoStartSeed = GameBootstrap.ChooseBannerSeed = null;
+            SceneManager.LoadScene("Game");
+            for (int i = 0; i < 10; i++) yield return null;
+            _scene = new RenderTexture(1600, 900, 24, RenderTextureFormat.ARGB32);
+            _ui = new RenderTexture(1600, 900, 0, RenderTextureFormat.ARGB32);
+            Camera.main.targetTexture = _scene;
+            GameUI.Instance.RenderTo(_ui);
+            var root = GameUI.Instance.GetComponent<UIDocument>().rootVisualElement;
+            var boot = GameBootstrap.Instance;
+            var create = typeof(GameBootstrap).GetMethod("NewGame", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance);
+            boot.StartCoroutine((IEnumerator)create.Invoke(boot, new object[] { 12345L, null }));
+            for (int i = 0; i < 5000 && root.Q<Image>("mapa-fundacao") == null; i++) yield return null;
+            var map = root.Q<Image>("mapa-fundacao");
+            Assert.IsNotNull(map);
+            yield return Capture("game-mapa-fundacao.png");
+            uint version = map.image.updateCount;
+            float start = Time.realtimeSinceStartup;
+            for (int i = 0; i < 60; i++) yield return null;
+            Debug.Log($"[Mapa] 60 quadros em {Time.realtimeSinceStartup - start:F2} s, textura {map.image.width}px");
+            Assert.AreEqual(version, map.image.updateCount, "Mapa parado não deve reenviar textura");
+        }
+
+        [UnityTest, Timeout(600000)]
         public IEnumerator MainMenu_AndChoosingTheSettlers()
         {
             GameBootstrap.AutoStartSeed = null;
@@ -3168,10 +3224,31 @@ namespace Hearth.Voxels.Tests
             // (by reflection: SendMessage would reach GameUI.ShowWorlds first, a different method)
             typeof(GameBootstrap).GetMethod("ShowWorlds", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance).Invoke(boot, null);
             yield return Capture("game-worlds.png");
+            GameUI.Instance.ShowMenu(null, () => {}, () => {}, () => {});
+            yield return Capture("game-atlas-novo.png");
+            var sample = new Hearth.Village.SaveInfo { Village = "Pedra Mansa", Day = 17, People = 12, Saved = new DateTime(2026,12,28) };
+            GameUI.Instance.ShowMenu(() => {}, () => {}, () => {}, () => {}, sample);
+            yield return Capture("game-atlas-salvo.png");
+            var slots = new System.Collections.Generic.List<GameUI.WorldSlot>();
+            slots.Add(new GameUI.WorldSlot { Save = sample });
+            sample.Village = "Vale Azul";
+            slots.Add(new GameUI.WorldSlot { Save = sample });
+            slots.Add(new GameUI.WorldSlot());
+            GameUI.Instance.ShowWorlds(slots, _ => {}, _ => {}, _ => {}, () => {});
+            yield return Capture("game-atlas-mundos.png");
             GameUI.Instance.ShowNewWorld(_ => { }, () => { });
             yield return Capture("game-newworld.png");
             GameUI.Instance.ShowSettings(() => { });
             yield return Capture("game-settings.png");
+            var atlasRoot = GameUI.Instance.GetComponent<UIDocument>().rootVisualElement;
+            for (int tab = 1; tab < 5; tab++)
+            {
+                var button = atlasRoot.Q<Button>("categoria-configuracoes-" + tab);
+                Assert.IsNotNull(button);
+                using (var press = NavigationSubmitEvent.GetPooled()) { press.target = button; button.SendEvent(press); }
+                yield return new WaitForSecondsRealtime(.65f);
+                yield return Capture($"game-settings-{tab}.png");
+            }
             boot.SendMessage("Embark", 12345L);
             yield return Capture("game-embark.png");
             // A save's picture: what the camera sees, without the interface.
@@ -3314,6 +3391,8 @@ namespace Hearth.Voxels.Tests
                 if (GameBootstrap.CanPlant(em, feet, out _)) spot = feet;
             }
             Assert.IsTrue(GameBootstrap.Instance.Plant(spot));
+            yield return new WaitForSecondsRealtime(2.4f);
+            yield return Capture("banner-arrival.png");
             for (int i = 0; i < 4000 && !GameBootstrap.Playing; i++) yield return null;
             Assert.IsTrue(GameBootstrap.Playing);
             rig.SetView(40f, 50f, 34f);

@@ -124,6 +124,8 @@ namespace Hearth.Client
         protected override void OnUpdate()
         {
             if (!VoxArt.Ready) return;
+            var game = GameBootstrap.Instance;
+            bool arrival = game != null && game.PresentingFoundation;
             Camera cam = Camera.main;
             if (cam == null) return;
             Vector3 focus = cam.TryGetComponent(out CameraRig rig) ? rig.Focus : cam.transform.position;
@@ -172,6 +174,14 @@ namespace Hearth.Client
                     float half = t.Trunk * 0.5f;
                     var middle = new Vector3(t.Base.x + half, t.Base.y, t.Base.z + half);
                     if ((middle - focus).sqrMagnitude > Reach * Reach) continue;
+                    // Abrir a vista do cortejo sem alterar as árvores da simulação.
+                    if (arrival)
+                    {
+                        var delta = middle - new Vector3(game.Banner.x, game.Banner.y, game.Banner.z);
+                        float depth = Vector3.Dot(delta, -cam.transform.forward);
+                        if (depth > -4f && depth < 25f && Mathf.Abs(Vector3.Dot(delta, cam.transform.right)) < 12f &&
+                            Mathf.Abs(delta.y) < 16f) continue;
+                    }
                     // H4-4: na mancha a árvore perde as folhas: provisório, o tronco nu em cubos (sem o modelo).
                     if (ctx.Map.Swamp.Exists && Swamp.Blighted(ctx.Map.Swamp, new float2(middle.x, middle.z)))
                     {

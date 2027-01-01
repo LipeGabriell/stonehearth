@@ -12,6 +12,8 @@ namespace Hearth.Client
     public static class Sounds
     {
         public static float Volume = 0.6f;
+        public static float EffectsVolume = 1f;
+        public static float InterfaceVolume = 1f;
         static AudioSource s_ui;
         static readonly Dictionary<string, AudioClip> s_clips = new Dictionary<string, AudioClip>();
 
@@ -38,7 +40,7 @@ namespace Hearth.Client
                 s_ui.spatialBlend = 0f;
                 s_ui.playOnAwake = false;
             }
-            s_ui.PlayOneShot(clip, volume * Volume);
+            s_ui.PlayOneShot(clip, volume * Volume * InterfaceVolume);
         }
 
         /// <summary>A sound in the world: one of name_0..name_2 at random, quieter with distance.</summary>
@@ -46,7 +48,7 @@ namespace Hearth.Client
         {
             AudioClip clip = Clip(name + "_" + UnityEngine.Random.Range(0, 3));
             if (clip == null) return;
-            AudioSource.PlayClipAtPoint(clip, position, volume * Volume);
+            AudioSource.PlayClipAtPoint(clip, position, volume * Volume * EffectsVolume);
         }
     }
 
