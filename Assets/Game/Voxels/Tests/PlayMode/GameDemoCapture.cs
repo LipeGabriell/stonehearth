@@ -56,7 +56,7 @@ namespace Hearth.Voxels.Tests
             EntityManager em = World.DefaultGameObjectInjectionWorld.EntityManager;
             int3 banner = bootstrap.Banner;
             Camera cam = Camera.main;
-            _scene = new RenderTexture(1600, 900, 24, RenderTextureFormat.ARGB32);
+            _scene = new RenderTexture(1600, 900, 24, RenderTextureFormat.ARGBHalf);
             _ui = new RenderTexture(1600, 900, 0, RenderTextureFormat.ARGB32);
             cam.targetTexture = _scene;
             GameUI.Instance.RenderTo(_ui);
@@ -166,7 +166,7 @@ namespace Hearth.Voxels.Tests
             EntityManager em = World.DefaultGameObjectInjectionWorld.EntityManager;
             int3 banner = bootstrap.Banner;
             Camera cam = Camera.main;
-            _scene = new RenderTexture(1600, 900, 24, RenderTextureFormat.ARGB32);
+            _scene = new RenderTexture(1600, 900, 24, RenderTextureFormat.ARGBHalf);
             _ui = new RenderTexture(1600, 900, 0, RenderTextureFormat.ARGB32);
             cam.targetTexture = _scene;
             GameUI.Instance.RenderTo(_ui);
@@ -230,7 +230,7 @@ namespace Hearth.Voxels.Tests
             EntityManager em = World.DefaultGameObjectInjectionWorld.EntityManager;
             int3 banner = bootstrap.Banner;
             Camera cam = Camera.main;
-            _scene = new RenderTexture(1600, 900, 24, RenderTextureFormat.ARGB32);
+            _scene = new RenderTexture(1600, 900, 24, RenderTextureFormat.ARGBHalf);
             _ui = new RenderTexture(1600, 900, 0, RenderTextureFormat.ARGB32);
             cam.targetTexture = _scene;
             GameUI.Instance.RenderTo(_ui);
@@ -269,7 +269,7 @@ namespace Hearth.Voxels.Tests
             EntityManager em = World.DefaultGameObjectInjectionWorld.EntityManager;
             int3 banner = bootstrap.Banner;
             Camera cam = Camera.main;
-            _scene = new RenderTexture(1600, 900, 24, RenderTextureFormat.ARGB32);
+            _scene = new RenderTexture(1600, 900, 24, RenderTextureFormat.ARGBHalf);
             _ui = new RenderTexture(1600, 900, 0, RenderTextureFormat.ARGB32);
             cam.targetTexture = _scene;
             GameUI.Instance.RenderTo(_ui);
@@ -309,7 +309,7 @@ namespace Hearth.Voxels.Tests
             Assert.IsTrue(GameBootstrap.Playing);
             var em = World.DefaultGameObjectInjectionWorld.EntityManager;
             var banner = UnityEngine.Object.FindAnyObjectByType<GameBootstrap>().Banner;
-            _scene = new RenderTexture(1600, 900, 24, RenderTextureFormat.ARGB32);
+            _scene = new RenderTexture(1600, 900, 24, RenderTextureFormat.ARGBHalf);
             _ui = new RenderTexture(1600, 900, 0, RenderTextureFormat.ARGB32);
             Camera.main.targetTexture = _scene;
             GameUI.Instance.RenderTo(_ui);
@@ -352,7 +352,7 @@ namespace Hearth.Voxels.Tests
             Assert.IsTrue(GameBootstrap.Playing);
             var em = World.DefaultGameObjectInjectionWorld.EntityManager;
             var banner = UnityEngine.Object.FindAnyObjectByType<GameBootstrap>().Banner;
-            _scene = new RenderTexture(1600, 900, 24, RenderTextureFormat.ARGB32);
+            _scene = new RenderTexture(1600, 900, 24, RenderTextureFormat.ARGBHalf);
             _ui = new RenderTexture(1600, 900, 0, RenderTextureFormat.ARGB32);
             Camera.main.targetTexture = _scene;
             GameUI.Instance.RenderTo(_ui);
@@ -383,7 +383,7 @@ namespace Hearth.Voxels.Tests
             Assert.IsTrue(GameBootstrap.Playing);
             var em = World.DefaultGameObjectInjectionWorld.EntityManager;
             var banner = UnityEngine.Object.FindAnyObjectByType<GameBootstrap>().Banner;
-            _scene = new RenderTexture(1600, 900, 24, RenderTextureFormat.ARGB32);
+            _scene = new RenderTexture(1600, 900, 24, RenderTextureFormat.ARGBHalf);
             _ui = new RenderTexture(1600, 900, 0, RenderTextureFormat.ARGB32);
             Camera.main.targetTexture = _scene;
             GameUI.Instance.RenderTo(_ui);
@@ -420,7 +420,7 @@ namespace Hearth.Voxels.Tests
             Assert.IsTrue(GameBootstrap.Playing);
             var em = World.DefaultGameObjectInjectionWorld.EntityManager;
             var banner = UnityEngine.Object.FindAnyObjectByType<GameBootstrap>().Banner;
-            _scene = new RenderTexture(1600, 900, 24, RenderTextureFormat.ARGB32);
+            _scene = new RenderTexture(1600, 900, 24, RenderTextureFormat.ARGBHalf);
             _ui = new RenderTexture(1600, 900, 0, RenderTextureFormat.ARGB32);
             Camera.main.targetTexture = _scene;
             GameUI.Instance.RenderTo(_ui);
@@ -473,7 +473,7 @@ namespace Hearth.Voxels.Tests
             for (int i = 0; i < 4000 && !GameBootstrap.Playing; i++) yield return null;
             Assert.IsTrue(GameBootstrap.Playing);
             var em = World.DefaultGameObjectInjectionWorld.EntityManager;
-            _scene = new RenderTexture(1600, 900, 24, RenderTextureFormat.ARGB32);
+            _scene = new RenderTexture(1600, 900, 24, RenderTextureFormat.ARGBHalf);
             _ui = new RenderTexture(1600, 900, 0, RenderTextureFormat.ARGB32);
             Camera.main.targetTexture = _scene;
             GameUI.Instance.RenderTo(_ui);
@@ -503,7 +503,7 @@ namespace Hearth.Voxels.Tests
             Assert.IsTrue(GameBootstrap.Playing, "the game started");
             var em = World.DefaultGameObjectInjectionWorld.EntityManager;
             Entity colony = Colony.Ensure(em);
-            _scene = new RenderTexture(1600, 900, 24, RenderTextureFormat.ARGB32);
+            _scene = new RenderTexture(1600, 900, 24, RenderTextureFormat.ARGBHalf);
             _ui = new RenderTexture(1600, 900, 0, RenderTextureFormat.ARGB32);
             Camera.main.targetTexture = _scene;
             GameUI.Instance.RenderTo(_ui);
@@ -615,7 +615,7 @@ namespace Hearth.Voxels.Tests
             var bootstrap = UnityEngine.Object.FindAnyObjectByType<GameBootstrap>();
             EntityManager em = World.DefaultGameObjectInjectionWorld.EntityManager;
             int3 banner = bootstrap.Banner;
-            _scene = new RenderTexture(1600, 900, 24, RenderTextureFormat.ARGB32);
+            _scene = new RenderTexture(1600, 900, 24, RenderTextureFormat.ARGBHalf);
             _ui = new RenderTexture(1600, 900, 0, RenderTextureFormat.ARGB32);
             Camera.main.targetTexture = _scene;
             GameUI.Instance.RenderTo(_ui);
@@ -662,7 +662,7 @@ namespace Hearth.Voxels.Tests
             Assert.IsTrue(GameBootstrap.Playing, "the game started");
             EntityManager em = World.DefaultGameObjectInjectionWorld.EntityManager;
             int3 banner = UnityEngine.Object.FindAnyObjectByType<GameBootstrap>().Banner;
-            _scene = new RenderTexture(1600, 900, 24, RenderTextureFormat.ARGB32);
+            _scene = new RenderTexture(1600, 900, 24, RenderTextureFormat.ARGBHalf);
             _ui = new RenderTexture(1600, 900, 0, RenderTextureFormat.ARGB32);
             Camera.main.targetTexture = _scene;
             GameUI.Instance.RenderTo(_ui);
@@ -734,7 +734,7 @@ namespace Hearth.Voxels.Tests
             Assert.IsTrue(GameBootstrap.Playing, "the game started");
             EntityManager em = World.DefaultGameObjectInjectionWorld.EntityManager;
             int3 banner = UnityEngine.Object.FindAnyObjectByType<GameBootstrap>().Banner;
-            _scene = new RenderTexture(1600, 900, 24, RenderTextureFormat.ARGB32);
+            _scene = new RenderTexture(1600, 900, 24, RenderTextureFormat.ARGBHalf);
             _ui = new RenderTexture(1600, 900, 0, RenderTextureFormat.ARGB32);
             Camera.main.targetTexture = _scene;
             GameUI.Instance.RenderTo(_ui);
@@ -824,7 +824,7 @@ namespace Hearth.Voxels.Tests
             Assert.IsTrue(GameBootstrap.Playing, "the game started");
             EntityManager em = World.DefaultGameObjectInjectionWorld.EntityManager;
             int3 banner = UnityEngine.Object.FindAnyObjectByType<GameBootstrap>().Banner;
-            _scene = new RenderTexture(1600, 900, 24, RenderTextureFormat.ARGB32);
+            _scene = new RenderTexture(1600, 900, 24, RenderTextureFormat.ARGBHalf);
             _ui = new RenderTexture(1600, 900, 0, RenderTextureFormat.ARGB32);
             Camera.main.targetTexture = _scene;
             GameUI.Instance.RenderTo(_ui);
@@ -889,7 +889,7 @@ namespace Hearth.Voxels.Tests
             SceneManager.LoadScene("Game");
             yield return null;
             Camera cam = Camera.main;
-            _scene = new RenderTexture(1600, 900, 24, RenderTextureFormat.ARGB32);
+            _scene = new RenderTexture(1600, 900, 24, RenderTextureFormat.ARGBHalf);
             _ui = new RenderTexture(1600, 900, 0, RenderTextureFormat.ARGB32);
             cam.targetTexture = _scene;
             GameUI.Instance.RenderTo(_ui);
@@ -932,7 +932,7 @@ namespace Hearth.Voxels.Tests
             Assert.IsTrue(GameBootstrap.Playing);
             var em = World.DefaultGameObjectInjectionWorld.EntityManager;
             var banner = UnityEngine.Object.FindAnyObjectByType<GameBootstrap>().Banner;
-            _scene = new RenderTexture(1600, 900, 24, RenderTextureFormat.ARGB32);
+            _scene = new RenderTexture(1600, 900, 24, RenderTextureFormat.ARGBHalf);
             _ui = new RenderTexture(1600, 900, 0, RenderTextureFormat.ARGB32);
             Camera.main.targetTexture = _scene;
             GameUI.Instance.RenderTo(_ui);
@@ -974,7 +974,7 @@ namespace Hearth.Voxels.Tests
             Assert.IsTrue(GameBootstrap.Playing);
             var em = World.DefaultGameObjectInjectionWorld.EntityManager;
             var banner = UnityEngine.Object.FindAnyObjectByType<GameBootstrap>().Banner;
-            _scene = new RenderTexture(1600, 900, 24, RenderTextureFormat.ARGB32);
+            _scene = new RenderTexture(1600, 900, 24, RenderTextureFormat.ARGBHalf);
             _ui = new RenderTexture(1600, 900, 0, RenderTextureFormat.ARGB32);
             Camera.main.targetTexture = _scene;
             GameUI.Instance.RenderTo(_ui);
@@ -1002,7 +1002,7 @@ namespace Hearth.Voxels.Tests
             var em = World.DefaultGameObjectInjectionWorld.EntityManager;
             int3 banner = UnityEngine.Object.FindAnyObjectByType<GameBootstrap>().Banner;
             Camera cam = Camera.main;
-            _scene = new RenderTexture(1600, 900, 24, RenderTextureFormat.ARGB32);
+            _scene = new RenderTexture(1600, 900, 24, RenderTextureFormat.ARGBHalf);
             _ui = new RenderTexture(1600, 900, 0, RenderTextureFormat.ARGB32);
             cam.targetTexture = _scene;
             GameUI.Instance.RenderTo(_ui);
@@ -1075,7 +1075,7 @@ namespace Hearth.Voxels.Tests
             Assert.IsTrue(GameBootstrap.Playing, "the game started");
             EntityManager em = World.DefaultGameObjectInjectionWorld.EntityManager;
             int3 banner = UnityEngine.Object.FindAnyObjectByType<GameBootstrap>().Banner;
-            _scene = new RenderTexture(1600, 900, 24, RenderTextureFormat.ARGB32);
+            _scene = new RenderTexture(1600, 900, 24, RenderTextureFormat.ARGBHalf);
             _ui = new RenderTexture(1600, 900, 0, RenderTextureFormat.ARGB32);
             Camera.main.targetTexture = _scene;
             GameUI.Instance.RenderTo(_ui);
@@ -1190,7 +1190,7 @@ namespace Hearth.Voxels.Tests
             Assert.IsTrue(GameBootstrap.Playing, "the game started");
             EntityManager em = World.DefaultGameObjectInjectionWorld.EntityManager;
             Camera cam = Camera.main;
-            _scene = new RenderTexture(1600, 900, 24, RenderTextureFormat.ARGB32);
+            _scene = new RenderTexture(1600, 900, 24, RenderTextureFormat.ARGBHalf);
             _ui = new RenderTexture(1600, 900, 0, RenderTextureFormat.ARGB32);
             cam.targetTexture = _scene;
             GameUI.Instance.RenderTo(_ui);
@@ -1296,7 +1296,7 @@ namespace Hearth.Voxels.Tests
             Assert.IsTrue(GameBootstrap.Playing, "the game started");
             EntityManager em = World.DefaultGameObjectInjectionWorld.EntityManager;
             Camera cam = Camera.main;
-            _scene = new RenderTexture(1600, 900, 24, RenderTextureFormat.ARGB32);
+            _scene = new RenderTexture(1600, 900, 24, RenderTextureFormat.ARGBHalf);
             _ui = new RenderTexture(1600, 900, 0, RenderTextureFormat.ARGB32);
             cam.targetTexture = _scene;
             GameUI.Instance.RenderTo(_ui);
@@ -1338,7 +1338,7 @@ namespace Hearth.Voxels.Tests
             EntityManager em = World.DefaultGameObjectInjectionWorld.EntityManager;
             int3 banner = UnityEngine.Object.FindAnyObjectByType<GameBootstrap>().Banner;
             Colony.SetClock(em, new ColonyClock { TimeScale = 0f });
-            _scene = new RenderTexture(1600, 900, 24, RenderTextureFormat.ARGB32);
+            _scene = new RenderTexture(1600, 900, 24, RenderTextureFormat.ARGBHalf);
             _ui = new RenderTexture(1600, 900, 0, RenderTextureFormat.ARGB32);
             Camera.main.targetTexture = _scene;
             GameUI.Instance.RenderTo(_ui);
@@ -1399,7 +1399,7 @@ namespace Hearth.Voxels.Tests
             for (int i = 0; i < 4000 && !GameBootstrap.Playing; i++) yield return null;
             Assert.IsTrue(GameBootstrap.Playing, "the game started");
             Camera cam = Camera.main;
-            _scene = new RenderTexture(1600, 900, 24, RenderTextureFormat.ARGB32);
+            _scene = new RenderTexture(1600, 900, 24, RenderTextureFormat.ARGBHalf);
             _ui = new RenderTexture(1600, 900, 0, RenderTextureFormat.ARGB32);
             cam.targetTexture = _scene;
             GameUI.Instance.RenderTo(_ui);
@@ -1423,7 +1423,7 @@ namespace Hearth.Voxels.Tests
             for (int i = 0; i < 4000 && !GameBootstrap.Playing; i++) yield return null;
             Assert.IsTrue(GameBootstrap.Playing, "the game started");
             Camera cam = Camera.main;
-            _scene = new RenderTexture(1600, 900, 24, RenderTextureFormat.ARGB32);
+            _scene = new RenderTexture(1600, 900, 24, RenderTextureFormat.ARGBHalf);
             _ui = new RenderTexture(1600, 900, 0, RenderTextureFormat.ARGB32);
             cam.targetTexture = _scene;
             GameUI.Instance.RenderTo(_ui);
@@ -1444,7 +1444,7 @@ namespace Hearth.Voxels.Tests
             for (int i = 0; i < 4000 && !GameBootstrap.Playing; i++) yield return null;
             Assert.IsTrue(GameBootstrap.Playing, "the game started");
             Camera cam = Camera.main;
-            _scene = new RenderTexture(1600, 900, 24, RenderTextureFormat.ARGB32);
+            _scene = new RenderTexture(1600, 900, 24, RenderTextureFormat.ARGBHalf);
             _ui = new RenderTexture(1600, 900, 0, RenderTextureFormat.ARGB32);
             cam.targetTexture = _scene;
             GameUI.Instance.RenderTo(_ui);
@@ -1463,7 +1463,7 @@ namespace Hearth.Voxels.Tests
             for (int i = 0; i < 4000 && !GameBootstrap.Playing; i++) yield return null;
             Assert.IsTrue(GameBootstrap.Playing, "the game started");
             Camera cam = Camera.main;
-            _scene = new RenderTexture(1600, 900, 24, RenderTextureFormat.ARGB32);
+            _scene = new RenderTexture(1600, 900, 24, RenderTextureFormat.ARGBHalf);
             _ui = new RenderTexture(1600, 900, 0, RenderTextureFormat.ARGB32);
             cam.targetTexture = _scene;
             GameUI.Instance.RenderTo(_ui);
@@ -1521,7 +1521,7 @@ namespace Hearth.Voxels.Tests
             for (int i = 0; i < 4000 && !GameBootstrap.Playing; i++) yield return null;
             Assert.IsTrue(GameBootstrap.Playing, "the game started");
             Camera cam = Camera.main;
-            _scene = new RenderTexture(1600, 900, 24, RenderTextureFormat.ARGB32);
+            _scene = new RenderTexture(1600, 900, 24, RenderTextureFormat.ARGBHalf);
             _ui = new RenderTexture(1600, 900, 0, RenderTextureFormat.ARGB32);
             cam.targetTexture = _scene;
             GameUI.Instance.RenderTo(_ui);
@@ -1634,7 +1634,7 @@ namespace Hearth.Voxels.Tests
             // Build (wide) and defence menus in the cloth, at 1600 × 900.
             _scene.Release();
             _ui.Release();
-            _scene = new RenderTexture(1600, 900, 24, RenderTextureFormat.ARGB32);
+            _scene = new RenderTexture(1600, 900, 24, RenderTextureFormat.ARGBHalf);
             _ui = new RenderTexture(1600, 900, 0, RenderTextureFormat.ARGB32);
             cam.targetTexture = _scene;
             GameUI.Instance.RenderTo(_ui);
@@ -1701,7 +1701,7 @@ namespace Hearth.Voxels.Tests
             EntityManager em = World.DefaultGameObjectInjectionWorld.EntityManager;
             Camera cam = Camera.main;
             var root = GameUI.Instance.GetComponent<UIDocument>().rootVisualElement;
-            _scene = new RenderTexture(1600, 900, 24, RenderTextureFormat.ARGB32);
+            _scene = new RenderTexture(1600, 900, 24, RenderTextureFormat.ARGBHalf);
             _ui = new RenderTexture(1600, 900, 0, RenderTextureFormat.ARGB32);
             cam.targetTexture = _scene;
             GameUI.Instance.RenderTo(_ui);
@@ -1795,7 +1795,7 @@ namespace Hearth.Voxels.Tests
             for (int i = 0; i < 4000 && !GameBootstrap.Playing; i++) yield return null;
             Assert.IsTrue(GameBootstrap.Playing, "the game started");
             Camera cam = Camera.main;
-            _scene = new RenderTexture(1600, 900, 24, RenderTextureFormat.ARGB32);
+            _scene = new RenderTexture(1600, 900, 24, RenderTextureFormat.ARGBHalf);
             _ui = new RenderTexture(1600, 900, 0, RenderTextureFormat.ARGB32);
             cam.targetTexture = _scene;
             GameUI.Instance.RenderTo(_ui);
@@ -1867,7 +1867,7 @@ namespace Hearth.Voxels.Tests
             var bootstrap = UnityEngine.Object.FindAnyObjectByType<GameBootstrap>();
             int3 banner = bootstrap.Banner;
             Camera cam = Camera.main;
-            _scene = new RenderTexture(1600, 900, 24, RenderTextureFormat.ARGB32);
+            _scene = new RenderTexture(1600, 900, 24, RenderTextureFormat.ARGBHalf);
             _ui = new RenderTexture(1600, 900, 0, RenderTextureFormat.ARGB32);
             cam.targetTexture = _scene;
             GameUI.Instance.RenderTo(_ui);
@@ -1905,7 +1905,7 @@ namespace Hearth.Voxels.Tests
             EntityManager em = World.DefaultGameObjectInjectionWorld.EntityManager;
             int3 banner = UnityEngine.Object.FindAnyObjectByType<GameBootstrap>().Banner;
             Camera cam = Camera.main;
-            _scene = new RenderTexture(1600, 900, 24, RenderTextureFormat.ARGB32);
+            _scene = new RenderTexture(1600, 900, 24, RenderTextureFormat.ARGBHalf);
             _ui = new RenderTexture(1600, 900, 0, RenderTextureFormat.ARGB32);
             cam.targetTexture = _scene;
             GameUI.Instance.RenderTo(_ui);
@@ -1965,7 +1965,7 @@ namespace Hearth.Voxels.Tests
             EntityManager em = World.DefaultGameObjectInjectionWorld.EntityManager;
             int3 banner = bootstrap.Banner;
             Camera cam = Camera.main;
-            _scene = new RenderTexture(1600, 900, 24, RenderTextureFormat.ARGB32);
+            _scene = new RenderTexture(1600, 900, 24, RenderTextureFormat.ARGBHalf);
             _ui = new RenderTexture(1600, 900, 0, RenderTextureFormat.ARGB32);
             cam.targetTexture = _scene;
             GameUI.Instance.RenderTo(_ui);
@@ -2010,7 +2010,7 @@ namespace Hearth.Voxels.Tests
             for (int i = 0; i < 4000 && !GameBootstrap.Playing; i++) yield return null;
             Assert.IsTrue(GameBootstrap.Playing, "the game started");
             Camera cam = Camera.main;
-            _scene = new RenderTexture(1600, 900, 24, RenderTextureFormat.ARGB32);
+            _scene = new RenderTexture(1600, 900, 24, RenderTextureFormat.ARGBHalf);
             _ui = new RenderTexture(1600, 900, 0, RenderTextureFormat.ARGB32);
             cam.targetTexture = _scene;
             GameUI.Instance.RenderTo(_ui);
@@ -2042,7 +2042,7 @@ namespace Hearth.Voxels.Tests
             for (int i = 0; i < 4000 && !GameBootstrap.Playing; i++) yield return null;
             Assert.IsTrue(GameBootstrap.Playing, "the game started");
             Camera cam = Camera.main;
-            _scene = new RenderTexture(1600, 900, 24, RenderTextureFormat.ARGB32);
+            _scene = new RenderTexture(1600, 900, 24, RenderTextureFormat.ARGBHalf);
             _ui = new RenderTexture(1600, 900, 0, RenderTextureFormat.ARGB32);
             cam.targetTexture = _scene;
             GameUI.Instance.RenderTo(_ui);
@@ -2070,7 +2070,7 @@ namespace Hearth.Voxels.Tests
             for (int i = 0; i < 4000 && !GameBootstrap.Playing; i++) yield return null;
             Assert.IsTrue(GameBootstrap.Playing, "the game started");
             Camera cam = Camera.main;
-            _scene = new RenderTexture(1600, 900, 24, RenderTextureFormat.ARGB32);
+            _scene = new RenderTexture(1600, 900, 24, RenderTextureFormat.ARGBHalf);
             _ui = new RenderTexture(1600, 900, 0, RenderTextureFormat.ARGB32);
             cam.targetTexture = _scene;
             GameUI.Instance.RenderTo(_ui);
@@ -2149,7 +2149,7 @@ namespace Hearth.Voxels.Tests
             for (int i = 0; i < 4000 && !GameBootstrap.Playing; i++) yield return null;
             Assert.IsTrue(GameBootstrap.Playing, "the game started");
             Camera cam = Camera.main;
-            _scene = new RenderTexture(1600, 900, 24, RenderTextureFormat.ARGB32);
+            _scene = new RenderTexture(1600, 900, 24, RenderTextureFormat.ARGBHalf);
             _ui = new RenderTexture(1600, 900, 0, RenderTextureFormat.ARGB32);
             cam.targetTexture = _scene;
             GameUI.Instance.RenderTo(_ui);
@@ -2217,7 +2217,7 @@ namespace Hearth.Voxels.Tests
             for (int i = 0; i < 4000 && !GameBootstrap.Playing; i++) yield return null;
             Assert.IsTrue(GameBootstrap.Playing, "the game started");
             Camera cam = Camera.main;
-            _scene = new RenderTexture(1600, 900, 24, RenderTextureFormat.ARGB32);
+            _scene = new RenderTexture(1600, 900, 24, RenderTextureFormat.ARGBHalf);
             _ui = new RenderTexture(1600, 900, 0, RenderTextureFormat.ARGB32);
             cam.targetTexture = _scene;
             GameUI.Instance.RenderTo(_ui);
@@ -2241,7 +2241,7 @@ namespace Hearth.Voxels.Tests
             var bootstrap = UnityEngine.Object.FindAnyObjectByType<GameBootstrap>();
             EntityManager em = World.DefaultGameObjectInjectionWorld.EntityManager;
             Camera cam = Camera.main;
-            _scene = new RenderTexture(1600, 900, 24, RenderTextureFormat.ARGB32);
+            _scene = new RenderTexture(1600, 900, 24, RenderTextureFormat.ARGBHalf);
             _ui = new RenderTexture(1600, 900, 0, RenderTextureFormat.ARGB32);
             cam.targetTexture = _scene;
             GameUI.Instance.RenderTo(_ui);
@@ -2296,7 +2296,7 @@ namespace Hearth.Voxels.Tests
             int2 column = (int2)fall / config.SubchunkSize.xz;
             VoxelWorldBootstrap.RequestLoadAroundSurface(em, config, column - 3, column + 3, 1);
             Camera cam = Camera.main;
-            _scene = new RenderTexture(1600, 900, 24, RenderTextureFormat.ARGB32);
+            _scene = new RenderTexture(1600, 900, 24, RenderTextureFormat.ARGBHalf);
             _ui = new RenderTexture(1600, 900, 0, RenderTextureFormat.ARGB32);
             cam.targetTexture = _scene;
             GameUI.Instance.RenderTo(_ui);
@@ -2357,7 +2357,7 @@ namespace Hearth.Voxels.Tests
                 int2 column = (int2)spot / config.SubchunkSize.xz;
                 VoxelWorldBootstrap.RequestLoadAroundSurface(em, config, column - 3, column + 3, 1);
                 Camera cam = Camera.main;
-                _scene = new RenderTexture(1600, 900, 24, RenderTextureFormat.ARGB32);
+                _scene = new RenderTexture(1600, 900, 24, RenderTextureFormat.ARGBHalf);
                 _ui = new RenderTexture(1600, 900, 0, RenderTextureFormat.ARGB32);
                 cam.targetTexture = _scene;
                 GameUI.Instance.RenderTo(_ui);
@@ -2418,7 +2418,7 @@ namespace Hearth.Voxels.Tests
             int2 column = (int2)cave.Centre / config.SubchunkSize.xz;
             VoxelWorldBootstrap.RequestLoadAroundSurface(em, config, column - 4, column + 4, 1);
             Camera cam = Camera.main;
-            _scene = new RenderTexture(1600, 900, 24, RenderTextureFormat.ARGB32);
+            _scene = new RenderTexture(1600, 900, 24, RenderTextureFormat.ARGBHalf);
             _ui = new RenderTexture(1600, 900, 0, RenderTextureFormat.ARGB32);
             cam.targetTexture = _scene;
             GameUI.Instance.RenderTo(_ui);
@@ -2505,7 +2505,7 @@ namespace Hearth.Voxels.Tests
             }
             yield return LoadAround(em, config, hall.Centre);
             Camera cam = Camera.main;
-            _scene = new RenderTexture(1600, 900, 24, RenderTextureFormat.ARGB32);
+            _scene = new RenderTexture(1600, 900, 24, RenderTextureFormat.ARGBHalf);
             _ui = new RenderTexture(1600, 900, 0, RenderTextureFormat.ARGB32);
             cam.targetTexture = _scene;
             GameUI.Instance.RenderTo(_ui);
@@ -2582,7 +2582,7 @@ namespace Hearth.Voxels.Tests
             int2 column = (int2)mid / config.SubchunkSize.xz;
             VoxelWorldBootstrap.RequestLoadAroundSurface(em, config, column - 3, column + 3, 1);
             Camera cam = Camera.main;
-            _scene = new RenderTexture(1600, 900, 24, RenderTextureFormat.ARGB32);
+            _scene = new RenderTexture(1600, 900, 24, RenderTextureFormat.ARGBHalf);
             _ui = new RenderTexture(1600, 900, 0, RenderTextureFormat.ARGB32);
             cam.targetTexture = _scene;
             GameUI.Instance.RenderTo(_ui);
@@ -2642,7 +2642,7 @@ namespace Hearth.Voxels.Tests
             SceneManager.LoadScene("Game");
             for (int i = 0; i < 30; i++) yield return null;
             Camera cam = Camera.main;
-            _scene = new RenderTexture(1600, 900, 24, RenderTextureFormat.ARGB32);
+            _scene = new RenderTexture(1600, 900, 24, RenderTextureFormat.ARGBHalf);
             _ui = new RenderTexture(1600, 900, 0, RenderTextureFormat.ARGB32);
             cam.targetTexture = _scene;
             GameUI.Instance.RenderTo(_ui);
@@ -2715,7 +2715,7 @@ namespace Hearth.Voxels.Tests
             Assert.IsTrue(GameBootstrap.Playing, "the game started");
             var bootstrap = UnityEngine.Object.FindAnyObjectByType<GameBootstrap>();
             Camera cam = Camera.main;
-            _scene = new RenderTexture(1600, 900, 24, RenderTextureFormat.ARGB32);
+            _scene = new RenderTexture(1600, 900, 24, RenderTextureFormat.ARGBHalf);
             _ui = new RenderTexture(1600, 900, 0, RenderTextureFormat.ARGB32);
             cam.targetTexture = _scene;
             GameUI.Instance.RenderTo(_ui);
@@ -2758,7 +2758,7 @@ namespace Hearth.Voxels.Tests
             Assert.AreNotEqual(first, GameBootstrap.Instance.Seed, "another seed");
             Debug.Log($"[Reroll] {first} -> {GameBootstrap.Instance.Seed}");
             Camera cam = Camera.main;
-            _scene = new RenderTexture(1600, 900, 24, RenderTextureFormat.ARGB32);
+            _scene = new RenderTexture(1600, 900, 24, RenderTextureFormat.ARGBHalf);
             _ui = new RenderTexture(1600, 900, 0, RenderTextureFormat.ARGB32);
             cam.targetTexture = _scene;
             GameUI.Instance.RenderTo(_ui);
@@ -2778,7 +2778,7 @@ namespace Hearth.Voxels.Tests
             for (int i = 0; i < 4000 && !GameBootstrap.Playing; i++) yield return null;
             Assert.IsTrue(GameBootstrap.Playing, "the game started");
             Camera cam = Camera.main;
-            _scene = new RenderTexture(1600, 900, 24, RenderTextureFormat.ARGB32);
+            _scene = new RenderTexture(1600, 900, 24, RenderTextureFormat.ARGBHalf);
             _ui = new RenderTexture(1600, 900, 0, RenderTextureFormat.ARGB32);
             cam.targetTexture = _scene;
             GameUI.Instance.RenderTo(_ui);
@@ -2831,7 +2831,7 @@ namespace Hearth.Voxels.Tests
             int3 dig = banner + new int3(4, 0, -6);
             ConstructionApi.SubmitDig(em, new int3(dig.x, dig.y - 3, dig.z), new int3(dig.x + 3, dig.y - 1, dig.z + 3), out _);
             Camera cam = Camera.main;
-            _scene = new RenderTexture(1600, 900, 24, RenderTextureFormat.ARGB32);
+            _scene = new RenderTexture(1600, 900, 24, RenderTextureFormat.ARGBHalf);
             _ui = new RenderTexture(1600, 900, 0, RenderTextureFormat.ARGB32);
             cam.targetTexture = _scene;
             GameUI.Instance.RenderTo(_ui);
@@ -2869,7 +2869,7 @@ namespace Hearth.Voxels.Tests
                 if (math.distance(l.Centre, home) < math.distance(lake.Centre, home)) lake = l;
             Debug.Log($"[Lake] {ctx.Map.Lakes.Length} lakes; nearest at {lake.Centre}, radius {lake.Radius:F1}, level {lake.Level}, {math.distance(lake.Centre, home):F0} from the banner");
             Camera cam = Camera.main;
-            _scene = new RenderTexture(1600, 900, 24, RenderTextureFormat.ARGB32);
+            _scene = new RenderTexture(1600, 900, 24, RenderTextureFormat.ARGBHalf);
             _ui = new RenderTexture(1600, 900, 0, RenderTextureFormat.ARGB32);
             cam.targetTexture = _scene;
             GameUI.Instance.RenderTo(_ui);
@@ -2901,7 +2901,7 @@ namespace Hearth.Voxels.Tests
             EntityManager em = World.DefaultGameObjectInjectionWorld.EntityManager;
             int3 banner = bootstrap.Banner;
             Camera cam = Camera.main;
-            _scene = new RenderTexture(1600, 900, 24, RenderTextureFormat.ARGB32);
+            _scene = new RenderTexture(1600, 900, 24, RenderTextureFormat.ARGBHalf);
             _ui = new RenderTexture(1600, 900, 0, RenderTextureFormat.ARGB32);
             cam.targetTexture = _scene;
             GameUI.Instance.RenderTo(_ui);
@@ -2944,7 +2944,7 @@ namespace Hearth.Voxels.Tests
             EntityManager em = World.DefaultGameObjectInjectionWorld.EntityManager;
             int3 banner = bootstrap.Banner;
             Camera cam = Camera.main;
-            _scene = new RenderTexture(1600, 900, 24, RenderTextureFormat.ARGB32);
+            _scene = new RenderTexture(1600, 900, 24, RenderTextureFormat.ARGBHalf);
             _ui = new RenderTexture(1600, 900, 0, RenderTextureFormat.ARGB32);
             cam.targetTexture = _scene;
             GameUI.Instance.RenderTo(_ui);
@@ -2991,7 +2991,7 @@ namespace Hearth.Voxels.Tests
             EntityManager em = World.DefaultGameObjectInjectionWorld.EntityManager;
             int3 banner = bootstrap.Banner;
             Camera cam = Camera.main;
-            _scene = new RenderTexture(1600, 900, 24, RenderTextureFormat.ARGB32);
+            _scene = new RenderTexture(1600, 900, 24, RenderTextureFormat.ARGBHalf);
             _ui = new RenderTexture(1600, 900, 0, RenderTextureFormat.ARGB32);
             cam.targetTexture = _scene;
             GameUI.Instance.RenderTo(_ui);
@@ -3076,7 +3076,7 @@ namespace Hearth.Voxels.Tests
             EntityManager em = World.DefaultGameObjectInjectionWorld.EntityManager;
             int3 banner = UnityEngine.Object.FindAnyObjectByType<GameBootstrap>().Banner;
             Camera cam = Camera.main;
-            _scene = new RenderTexture(1600, 900, 24, RenderTextureFormat.ARGB32);
+            _scene = new RenderTexture(1600, 900, 24, RenderTextureFormat.ARGBHalf);
             _ui = new RenderTexture(1600, 900, 0, RenderTextureFormat.ARGB32);
             cam.targetTexture = _scene;
             GameUI.Instance.RenderTo(_ui);
@@ -3180,7 +3180,7 @@ namespace Hearth.Voxels.Tests
             GameBootstrap.AutoStartSeed = GameBootstrap.ChooseBannerSeed = null;
             SceneManager.LoadScene("Game");
             for (int i = 0; i < 10; i++) yield return null;
-            _scene = new RenderTexture(1600, 900, 24, RenderTextureFormat.ARGB32);
+            _scene = new RenderTexture(1600, 900, 24, RenderTextureFormat.ARGBHalf);
             _ui = new RenderTexture(1600, 900, 0, RenderTextureFormat.ARGB32);
             Camera.main.targetTexture = _scene;
             GameUI.Instance.RenderTo(_ui);
@@ -3206,7 +3206,7 @@ namespace Hearth.Voxels.Tests
             SceneManager.LoadScene("Game");
             for (int i = 0; i < 10; i++) yield return null;
             Camera cam = Camera.main;
-            _scene = new RenderTexture(1600, 900, 24, RenderTextureFormat.ARGB32);
+            _scene = new RenderTexture(1600, 900, 24, RenderTextureFormat.ARGBHalf);
             _ui = new RenderTexture(1600, 900, 0, RenderTextureFormat.ARGB32);
             cam.targetTexture = _scene;
             GameUI.Instance.RenderTo(_ui);
@@ -3358,7 +3358,7 @@ namespace Hearth.Voxels.Tests
             SceneManager.LoadScene("Game");
             yield return null;
             Camera cam = Camera.main;
-            _scene = new RenderTexture(1600, 900, 24, RenderTextureFormat.ARGB32);
+            _scene = new RenderTexture(1600, 900, 24, RenderTextureFormat.ARGBHalf);
             _ui = new RenderTexture(1600, 900, 0, RenderTextureFormat.ARGB32);
             cam.targetTexture = _scene;
             GameUI.Instance.RenderTo(_ui);
@@ -3380,7 +3380,7 @@ namespace Hearth.Voxels.Tests
             SceneManager.LoadScene("Game");
             yield return null;
             Camera cam = Camera.main;
-            _scene = new RenderTexture(1600, 900, 24, RenderTextureFormat.ARGB32);
+            _scene = new RenderTexture(1600, 900, 24, RenderTextureFormat.ARGBHalf);
             _ui = new RenderTexture(1600, 900, 0, RenderTextureFormat.ARGB32);
             cam.targetTexture = _scene;
             GameUI.Instance.RenderTo(_ui);
@@ -3497,7 +3497,7 @@ namespace Hearth.Voxels.Tests
                 StockpileOps.Drop(em, goods[i], 3 + i * 2, spot + new int3(-6 + i * 2 - (i >= 7 ? 1 : 0), 0, 5));
 
             Camera cam = Camera.main;
-            _scene = new RenderTexture(1600, 900, 24, RenderTextureFormat.ARGB32);
+            _scene = new RenderTexture(1600, 900, 24, RenderTextureFormat.ARGBHalf);
             _ui = new RenderTexture(1600, 900, 0, RenderTextureFormat.ARGB32);
             cam.targetTexture = _scene;
             GameUI.Instance.RenderTo(_ui);
@@ -3646,7 +3646,7 @@ namespace Hearth.Voxels.Tests
             }
 
             Camera cam = Camera.main;
-            _scene = new RenderTexture(1600, 900, 24, RenderTextureFormat.ARGB32);
+            _scene = new RenderTexture(1600, 900, 24, RenderTextureFormat.ARGBHalf);
             _ui = new RenderTexture(1600, 900, 0, RenderTextureFormat.ARGB32);
             cam.targetTexture = _scene;
             GameUI.Instance.RenderTo(_ui);
@@ -3739,7 +3739,7 @@ namespace Hearth.Voxels.Tests
             ColonySetup.SpawnVillager(em, "Escala", Ground(open.x + 16, open.z + 2), Profession.Worker, 61u);
 
             Camera cam = Camera.main;
-            _scene = new RenderTexture(1600, 900, 24, RenderTextureFormat.ARGB32);
+            _scene = new RenderTexture(1600, 900, 24, RenderTextureFormat.ARGBHalf);
             _ui = new RenderTexture(1600, 900, 0, RenderTextureFormat.ARGB32);
             cam.targetTexture = _scene;
             GameUI.Instance.RenderTo(_ui);
@@ -3865,14 +3865,19 @@ namespace Hearth.Voxels.Tests
             Debug.Log($"[GameDemoCapture] Recorded {frames} frames of {prefix}");
         }
 
+        // A cena é desenhada em HDR, como na tela do jogo: num alvo de 8 bits os claros do fogo saem cortados
+        // antes da curva do fim do quadro, e uma parede perto da fogueira fica amarela na foto sem o estar no jogo.
         static Texture2D Read(RenderTexture rt)
         {
             var previous = RenderTexture.active;
+            RenderTexture eight = RenderTexture.GetTemporary(rt.width, rt.height, 0, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB);
+            if (rt.format == RenderTextureFormat.ARGBHalf) { Graphics.Blit(rt, eight); rt = eight; }
             RenderTexture.active = rt;
             var t = new Texture2D(rt.width, rt.height, TextureFormat.RGBA32, false);
             t.ReadPixels(new Rect(0, 0, rt.width, rt.height), 0, 0);
             t.Apply();
             RenderTexture.active = previous;
+            RenderTexture.ReleaseTemporary(eight);
             return t;
         }
     }

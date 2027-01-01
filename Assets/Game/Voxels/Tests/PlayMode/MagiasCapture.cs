@@ -66,7 +66,7 @@ namespace Hearth.Voxels.Tests
             }
             Assert.IsTrue(w.IsSolid(_o + new int3(40, -1, 22)), "o palco");
             Camera main = Camera.main;
-            _scene = new RenderTexture(960, 540, 24, RenderTextureFormat.ARGB32);
+            _scene = new RenderTexture(960, 540, 24, RenderTextureFormat.ARGBHalf); // HDR, como na tela do jogo
             _camera = Object.Instantiate(main.gameObject);
             foreach (MonoBehaviour mb in _camera.GetComponents<MonoBehaviour>())
                 if (!(mb is UnityEngine.Rendering.Universal.UniversalAdditionalCameraData)) mb.enabled = false;
@@ -114,11 +114,14 @@ namespace Hearth.Voxels.Tests
             // Em modo batch o WaitForEndOfFrame não volta: a câmera já desenhou na textura quando o quadro seguinte começa.
             yield return null;
             RenderTexture before = RenderTexture.active;
-            RenderTexture.active = _scene;
+            RenderTexture eight = RenderTexture.GetTemporary(_scene.width, _scene.height, 0, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB);
+            Graphics.Blit(_scene, eight);
+            RenderTexture.active = eight;
             var image = new Texture2D(_scene.width, _scene.height, TextureFormat.RGB24, false);
             image.ReadPixels(new Rect(0, 0, _scene.width, _scene.height), 0, 0);
             image.Apply();
             RenderTexture.active = before;
+            RenderTexture.ReleaseTemporary(eight);
             string dir = System.Environment.GetEnvironmentVariable("HEARTH_CAPTURE_DIR");
             if (string.IsNullOrEmpty(dir)) dir = Application.temporaryCachePath;
             Directory.CreateDirectory(dir);

@@ -116,7 +116,11 @@ float3 HearthFire(float3 positionWS, float3 normalWS, half ao)
             direct *= 1.0 - frac(colour.w) * 1.0101 * (1.0 - HearthFireShadow(q + normalWS * 0.13, at.xyz, place - 1));
         sum += colour.rgb * (fall * fall * (0.16 * ao + direct));
     }
-    return sum;
+    // Uma parede clara ao lado da fogueira grande, ou entre várias chamas: o excesso é comprimido na
+    // força, com a cor guardada. Sem isto o vermelho para no teto, o verde o alcança e tudo fica amarelo chapado.
+    const float full = 1.9;
+    float force = max(sum.r, max(sum.g, sum.b));
+    return force > full ? sum * ((full + (force - full) * 0.25) / force) : sum;
 }
 
 // O que brilha por si (fogo, brasa, magia): de noite, a cor própria vezes 1,15 a 1,5,

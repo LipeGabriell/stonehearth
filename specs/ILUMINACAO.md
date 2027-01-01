@@ -40,7 +40,7 @@ Tetos: 24 luzes acesas (12 no preset Baixo), 4 de magia, 4 com sombra. Sombras e
 
 ## Conferir
 
-`Tools/cenas/iluminacao-noite.cena` e `Tools/cenas/iluminacao-lugares.cena` têm as câmeras da prova visual. `medir` grava o custo em `medidas.txt`. As cenas são capturadas num alvo HDR, como a tela do jogo; num alvo de 8 bits o URP corta os claros antes da curva do fim, e o fogo sai mais apagado do que é (as capturas de `GameDemoCapture` ainda são assim).
+`Tools/cenas/iluminacao-noite.cena` e `Tools/cenas/iluminacao-lugares.cena` têm as câmeras da prova visual. `medir` grava o custo em `medidas.txt`. As cenas são capturadas num alvo HDR, como a tela do jogo; num alvo de 8 bits o URP corta os claros antes da curva do fim, e o fogo sai mais apagado do que é (`GameDemoCapture` e `MagiasCapture` também são em HDR desde 01/01; as telas de `TelasBase` ainda não). Somadas, as luzes num ponto passam de 1,9 comprimidas a um quarto, com a cor guardada: uma parede ao lado da fogueira da capital fica dourada, não amarela chapada.
 
 ## Custo (27/12, preset Alto, 14 aldeões e seis luzes na tela, RTX 4060)
 
