@@ -1,0 +1,128 @@
+using System.Collections;
+using System.Collections.Generic;
+using System.IO;
+using System.Text;
+using Hearth.Client;
+using Hearth.Village;
+using Hearth.Voxels.Construction;
+using NUnit.Framework;
+using Unity.Entities;
+using Unity.Mathematics;
+using UnityEngine;
+using UnityEngine.TestTools;
+using UnityEngine.UIElements;
+
+namespace Hearth.Voxels.Tests
+{
+    /// <summary>
+    /// Quanto custa deixar cada janela aberta numa vila de sessenta pessoas: o tempo de refazê-la, quanto isso pesa no
+    /// quadro seguinte (medir e pintar de novo) e quantas vezes ela foi refeita para mostrar exatamente a mesma coisa.
+    /// </summary>
+    [Category("Slow")]
+    public class WindowCostTests : TelasBase
+    {
+        [UnityTest, Timeout(900000)]
+        public IEnumerator OpenWindows_WhatEachCosts()
+        {
+            LogAssert.ignoreFailingMessages = true;
+            yield return StartVillage();
+            int3 banner = Object.FindAnyObjectByType<GameBootstrap>().Banner;
+            GameSettings.VSync = false;
+            GameSettings.FrameCap = 0;
+            var reader = VoxelReader.Create(_em);
+            int people = 0;
+            Entity one = Entity.Null;
+            for (int i = 0; people < 56 && i < 900; i++)
+            {
+                int2 spot = banner.xz + new int2(i % 30 - 15, i / 30 - 15);
+                if (!Nav.TryStandNear(ref reader, spot, banner.y, 4, out int3 at)) continue;
+                one = ColonySetup.SpawnVillager(_em, "Gente " + people, at, (Profession)(1 + people % 9), (uint)(30 + people));
+                reader = VoxelReader.Create(_em);
+                people++;
+            }
+            Colony.SetClock(_em, new ColonyClock { TimeScale = 1f });
+            yield return Frames(120);
+
+            var text = new StringBuilder();
+            text.AppendLine($"[Janelas] {people} pessoas a mais");
+            yield return Baseline(text);
+            foreach ((string kind, string tab) in new[]
+            {
+                ("moradores", "Lista"), ("moradores", "Trabalhos"), ("vila", ""), ("cidade", "Geral"), ("cidade", "Travando"), ("cidade", "Estoque"), ("cidade", "Metas"),
+                ("cidade", "Diário"), ("cidade", "Vizinhos"), ("cidade", "Mapa"), ("postos", ""), ("fogueira", ""), ("ficha", ""),
+            })
+            {
+                if (kind == "ficha") GameUI.Instance.OpenSheet(one);
+                else GameUI.Instance.OpenWindow(kind, tab);
+                yield return Frames(20);
+                yield return Watch(text, kind + " " + tab);
+                Call("CloseWindow");
+                yield return Frames(5);
+            }
+            File.WriteAllText(Path.Combine(Dir(), "janelas.txt"), text.ToString());
+            foreach (string line in text.ToString().Split('\n')) if (line.Trim().Length > 0) Debug.Log(line.Trim());
+        }
+
+        static string Dir()
+        {
+            string dir = System.Environment.GetEnvironmentVariable("HEARTH_CAPTURE_DIR");
+            if (string.IsNullOrEmpty(dir)) dir = Application.temporaryCachePath;
+            Directory.CreateDirectory(dir);
+            return dir;
+        }
+
+        double _quiet;
+
+        IEnumerator Baseline(StringBuilder text)
+        {
+            var frames = new List<double>();
+            for (int i = 0; i < 200; i++) { yield return null; frames.Add(Time.unscaledDeltaTime * 1000.0); }
+            frames.Sort();
+            _quiet = frames[100];
+            text.AppendLine($"[Janelas] sem janela: quadro {_quiet:0.0} ms");
+        }
+
+        /// <summary>Oito vezes refeita, uma a cada 1,2 s de jogo, como o jogo faz.</summary>
+        IEnumerator Watch(StringBuilder text, string name)
+        {
+            var body = Get<VisualElement>("_window");
+            double build = 0, after = 0;
+            int same = 0, elements = 0;
+            string last = null;
+            const int Times = 8;
+            var watch = new System.Diagnostics.Stopwatch();
+            for (int k = 0; k < Times; k++)
+            {
+                Set("_windowAge", -100); // quem refaz é o teste
+                watch.Restart();
+                Call("RenderWindow");
+                build += watch.Elapsed.TotalMilliseconds;
+                yield return null;
+                yield return null;
+                after += Time.unscaledDeltaTime * 1000.0 - _quiet;
+                string now = Look(body, out elements);
+                if (now == last) same++;
+                last = now;
+                for (float t = 0f; t < 1.2f; t += Time.unscaledDeltaTime) yield return null;
+            }
+            text.AppendLine($"[Janelas] {name,-22} {elements,5} elementos; montar {build / Times,6:0.0} ms; quadro seguinte +{after / Times,6:0.0} ms; igual {same} de {Times - 1}");
+        }
+
+        static string Look(VisualElement root, out int count)
+        {
+            var text = new StringBuilder();
+            int n = 0;
+            void Walk(VisualElement e)
+            {
+                n++;
+                text.Append(e.GetType().Name).Append(e.childCount);
+                if (e is TextElement t) text.Append(t.text);
+                text.Append(e.resolvedStyle.backgroundColor).Append(e.resolvedStyle.color).Append(e.resolvedStyle.width);
+                for (int i = 0; i < e.hierarchy.childCount; i++) Walk(e.hierarchy[i]);
+            }
+            Walk(root);
+            count = n;
+            return text.ToString();
+        }
+    }
+}

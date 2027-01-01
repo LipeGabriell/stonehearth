@@ -1,7 +1,7 @@
 # Testes de regressao em copia isolada. Pode rodar com o projeto aberto no editor.
 [CmdletBinding()]
 param(
-    [ValidateSet('construcao','interface','hud','desempenho','h2','arte','nevoa','mundo','medidas','vulcao','rota','eventos','fogueira','fogueira-telas','mascote','mascote-telas','bancada','combate','cena','defeitos','mapa','mapa-telas','animais','animais-telas','carroca','carroca-telas','oficios-telas','cidade-telas','moradores-telas','ficha-telas','construir-telas','colocar-telas','zonas-telas','partida-geo','fichas','inicio-telas','magias','magias-telas','magias-cena','desenho','tudo')]
+    [ValidateSet('construcao','interface','hud','desempenho','h2','arte','nevoa','mundo','medidas','vulcao','rota','eventos','fogueira','fogueira-telas','mascote','mascote-telas','bancada','combate','cena','defeitos','mapa','mapa-telas','animais','animais-telas','carroca','carroca-telas','oficios-telas','cidade-telas','moradores-telas','ficha-telas','construir-telas','colocar-telas','zonas-telas','partida-geo','fichas','inicio-telas','magias','magias-telas','magias-cena','desenho','janelas','tudo')]
     [string]$Grupo = 'construcao',
     # Grupo cena: nome em Tools/cenas (sem .cena), caminho de um .cena, lista separada por virgula, ou 'todas'.
     [string]$Cena = 'todas',
@@ -165,6 +165,8 @@ $Cases = switch ($Grupo) {
     'arte' { 'AnimationClipTests'; 'ArteCapture' }
     # Quanto custa desenhar uma vila pronta, sistema por sistema.
     'desenho' { 'DrawingCostTests' }
+    # Quanto custa cada janela aberta numa vila de sessenta pessoas.
+    'janelas' { 'WindowCostTests' }
     'medidas' { 'TravelMeasures'; 'CartMeasures'; 'OrcCampReachMeasures'; 'OrcCampFarMeasures' }
     'nevoa' { 'FogCapture' }
     # BASE-4: tamanhos e planta do mundo (lento: 30 sementes de cada tamanho).
@@ -491,7 +493,7 @@ if ($Perfil) {
     if ($Novo -eq $Txt) { $Vaga.Tranca.Dispose(); throw 'productName nao encontrado em ProjectSettings' }
     [IO.File]::WriteAllText($Cfg, $Novo)
 }
-$Mode = if ($Grupo -in 'interface','hud','arte','nevoa','fogueira-telas','mascote-telas','mapa-telas','animais-telas','carroca-telas','oficios-telas','cidade-telas','moradores-telas','ficha-telas','construir-telas','colocar-telas','zonas-telas','partida-geo','inicio-telas','magias-telas','magias-cena','desenho','cena') { 'PlayMode' } else { 'EditMode' }
+$Mode = if ($Grupo -in 'interface','hud','arte','nevoa','fogueira-telas','mascote-telas','mapa-telas','animais-telas','carroca-telas','oficios-telas','cidade-telas','moradores-telas','ficha-telas','construir-telas','colocar-telas','zonas-telas','partida-geo','inicio-telas','magias-telas','magias-cena','desenho','janelas','cena') { 'PlayMode' } else { 'EditMode' }
 $PriorScene = $env:HEARTH_SCENE
 if ($Grupo -eq 'cena') {
     # Os roteiros vao junto na copia (ela so leva Assets, Packages e ProjectSettings).
