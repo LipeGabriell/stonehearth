@@ -463,7 +463,7 @@ namespace Hearth.Village
                 SubchunkVersion version = em.GetComponentData<SubchunkVersion>(e);
                 version.EditVersion++;
                 em.SetComponentData(e, version);
-                NavIslands.Touch(em, sub.xz);
+                world.GroundChanged.Add(sub.xz);
                 SubchunkDirty.MarkMesh(em, e);
                 SubchunkDirty.MarkFaceNeighbours(em, world.LoadedSubchunks, sub);
             }
@@ -496,7 +496,7 @@ namespace Hearth.Village
             SubchunkVersion version = em.GetComponentData<SubchunkVersion>(e);
             version.EditVersion++;
             em.SetComponentData(e, version);
-            NavIslands.Touch(em, sub.xz);
+            world.GroundChanged.Add(sub.xz);
             SubchunkDirty.MarkMesh(em, e);
             SubchunkDirty.MarkFaceNeighbours(em, world.LoadedSubchunks, sub);
         }

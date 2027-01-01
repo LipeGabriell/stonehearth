@@ -148,6 +148,10 @@ namespace Hearth.Voxels
         /// when they unload and when the game is saved.</summary>
         public NativeParallelHashSet<int3> WaterChanged;
 
+        /// <summary>As colunas de pedaços em que um bloco mudou desde a última vez que as ilhas de chão
+        /// (NavIslands) olharam: quem edita avisa, e ninguém precisa procurar.</summary>
+        public NativeParallelHashSet<int2> GroundChanged;
+
         /// <summary>Springs read from a save (dams), for the water simulation to take on.</summary>
         public NativeList<WaterSpring> PendingSprings;
     }

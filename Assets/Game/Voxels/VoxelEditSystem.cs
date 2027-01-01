@@ -76,7 +76,7 @@ namespace Hearth.Voxels
                 var version = em.GetComponentData<SubchunkVersion>(entity);
                 version.EditVersion++;
                 em.SetComponentData(entity, version);
-                Hearth.Village.NavIslands.Touch(em, sub.xz);
+                world.GroundChanged.Add(sub.xz);
                 SubchunkDirty.MarkMesh(em, entity); // not when only data: the cells change, no mesh
                 SubchunkDirty.MarkBorderNeighbours(em, world.LoadedSubchunks, sub, local3, size);
 

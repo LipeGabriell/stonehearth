@@ -52,10 +52,6 @@ namespace Hearth.Village
         static readonly HashSet<int2> s_queued = new HashSet<int2>();
         static readonly List<int2> s_columns = new List<int2>();
         static int s_scan, s_columnsAge, s_touchAge;
-        static readonly HashSet<(ulong World, int2 Column)> s_touched = new HashSet<(ulong, int2)>();
-
-        /// <summary>O chão desta coluna de pedaços mudou (quem edita avisa): ela é olhada de novo logo, sem procurar.</summary>
-        public static void Touch(EntityManager em, int2 column) => s_touched.Add((em.WorldUnmanaged.SequenceNumber, column));
         static bool s_relabel;
 
         // scratch for the flood
@@ -146,13 +142,14 @@ namespace Hearth.Village
                     if (!seen.Contains(known)) Drop(known);
             }
 
-            // O que foi editado chega pelo aviso de quem editou (Touch), de quatro em quatro quadros.
-            if (s_touched.Count > 0 && (++s_touchAge >= 4 || s_dirty.Count > 0))
+            // O que foi editado chega pelo aviso de quem editou, de quatro em quatro quadros.
+            if (++s_touchAge >= 4 && state.GroundChanged.IsCreated && !state.GroundChanged.IsEmpty)
             {
                 s_touchAge = 0;
-                foreach ((ulong world, int2 column) in s_touched)
-                    if (world == s_world && s_signature.ContainsKey(column) && s_queued.Add(column)) s_dirty.Enqueue(column);
-                s_touched.Clear();
+                using (var touched = state.GroundChanged.ToNativeArray(Allocator.Temp))
+                    foreach (int2 column in touched)
+                        if (s_signature.ContainsKey(column) && s_queued.Add(column)) s_dirty.Enqueue(column);
+                state.GroundChanged.Clear();
             }
 
             // E uma volta devagar por todas, para o terreno que entra ou sai da memória.

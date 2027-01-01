@@ -54,6 +54,7 @@ namespace Hearth.Voxels
                 WaterKept = new NativeHashMap<VoxelDeltaKey, byte>(256, Allocator.Persistent),
                 WaterKeptIndex = new NativeParallelMultiHashMap<int3, int>(256, Allocator.Persistent),
                 WaterChanged = new NativeParallelHashSet<int3>(64, Allocator.Persistent),
+                GroundChanged = new NativeParallelHashSet<int2>(256, Allocator.Persistent),
                 PendingSprings = new NativeList<WaterSpring>(4, Allocator.Persistent),
             };
 
@@ -78,6 +79,7 @@ namespace Hearth.Voxels
             if (_owned.WaterKept.IsCreated) _owned.WaterKept.Dispose();
             if (_owned.WaterKeptIndex.IsCreated) _owned.WaterKeptIndex.Dispose();
             if (_owned.WaterChanged.IsCreated) _owned.WaterChanged.Dispose();
+            if (_owned.GroundChanged.IsCreated) _owned.GroundChanged.Dispose();
             if (_owned.PendingSprings.IsCreated) _owned.PendingSprings.Dispose();
 
             // The world map lives on the config entity; this system outlives every reader of it. As rotas em
