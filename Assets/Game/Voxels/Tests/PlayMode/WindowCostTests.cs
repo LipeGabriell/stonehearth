@@ -105,7 +105,7 @@ namespace Hearth.Voxels.Tests
 
         IEnumerator Save(string name)
         {
-            yield return new WaitForEndOfFrame();
+            yield return null; // (sem tela, o fim do quadro nunca é avisado)
             RenderTexture previous = RenderTexture.active;
             RenderTexture.active = _ui;
             var t = new Texture2D(_ui.width, _ui.height, TextureFormat.RGBA32, false);
