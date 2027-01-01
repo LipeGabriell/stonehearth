@@ -32,7 +32,7 @@
     "a vida volta inteira em 1 hora; cura a podridão": "SapBalm",
     "Miasma a zero; cura a podridão e o veneno de aranha": "Antidote",
     "numa lamparina, poste ou fogueira: criaturas do pântano e lobos a 10 blocos; sem febre do brejo · 1 dia": "Incense",
-    "na arma: o alvo vivo perde 1 de vida por segundo · 1 dia": "BladePoison",
+    "na arma: a criatura viva do pântano perde 1 de vida por segundo, por 10 s depois do golpe · 1 dia": "BladePoison",
     "+2% de vida por minuto · 1 dia": "BloodTonic"
   },
   "Alchemy.ItemOf": {
