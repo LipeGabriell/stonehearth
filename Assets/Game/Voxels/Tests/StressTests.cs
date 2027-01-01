@@ -259,6 +259,12 @@ namespace Hearth.Voxels.Tests
                 }
             }
             c.AssertSane("the end");
+            // Mais rápido, e trabalhando o mesmo: quanto da obra saiu no mesmo tempo de jogo.
+            int laid = 0, asked = 0;
+            using (var q = em.CreateEntityQuery(typeof(ConstructionSite), typeof(BuildTask)))
+            using (NativeArray<Entity> sites = q.ToEntityArray(Allocator.Temp))
+                foreach (Entity site in sites) foreach (BuildTask t in em.GetBuffer<BuildTask>(site, true)) { asked++; if (t.Done) laid++; }
+            Debug.Log($"[Stress] {people.Count} villagers, obra: {laid} de {asked} blocos; toras {Colony.Stock(em).Get(Item.Log)}, pedra {Colony.Stock(em).Get(Item.Stone)}");
             Debug.Log($"[Stress] {people.Count} villagers, failed searches: {FailureSummary(Nav.FailureLog)}; turned down by the islands without a search: {NavIslands.Refused}, columns labelled: {NavIslands.Rebuilt}");
             Nav.FailureLog = null;
             Debug.Log($"[Stress] {people.Count} villagers, every system, 4x: {c.Average:0.00} ms a frame on average ({c.AverageCpu:0.00} ms of processor), worst {c.Worst:0.0} ms, {c.Slow} frames over 16 ms ({c.SlowFromPaths} of them mostly path search, {c.SlowFromIslands} mostly the islands, {c.SlowWithGc} with a garbage collection; worst search frame {c.WorstPathMs:0.0} ms; slowest villager step in those frames: {string.Join(", ", c.SlowSteps)}); by system: {c.Costs()}");
