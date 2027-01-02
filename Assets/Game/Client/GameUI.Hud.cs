@@ -630,6 +630,7 @@ namespace Hearth.Client
             _window.Add(_windowOverlay);
             _hud.Add(_window);
             WatchWindowHeld();
+            WatchWindowPointer();
         }
 
         VisualElement _windowIcon, _windowFoot, _windowOverlay, _windowExtra;
@@ -712,25 +713,47 @@ namespace Hearth.Client
         string _scrollOf;
         int _scrollTurn;
 
+        /// <summary>Monta a janela de novo, na hora (o que a refaz de tempos em tempos é RefreshWindow).</summary>
         void RenderWindow()
         {
             if (!WindowOpen) return;
+            DropDraft(); // a que esperava é de antes
+            using var _ = s_windowMarker.Auto();
+            BeginWindow(out Vector2 scroll, out int turn);
+            ClearWindow();
+            FillWindow();
+            ulong words = WindowDraftable() ? WordsOf(_headOwn, _windowOverlay, _windowIcon, _windowBody, _windowTabs, _windowFoot, _windowExtra, null) : 0UL;
+            EndWindow(words, 0UL, scroll, turn);
+        }
+
+        void BeginWindow(out Vector2 scroll, out int turn)
+        {
             // Refeita de novo antes de a rolagem voltar, vale a que ainda ia ser reposta (senão a lista pulava
             // para o topo). Outra janela ou outra aba começa do topo.
             string here = _windowKind + "|" + _windowTab;
-            Vector2 scroll = here != _scrollOf ? Vector2.zero : _scrollPending ?? _windowBody.scrollOffset;
+            scroll = here != _scrollOf ? Vector2.zero : _scrollPending ?? _windowBody.scrollOffset;
             if (here != _scrollOf) _kept.Clear();
             KeepInnerScrolls(here == _scrollOf);
             _scrollOf = here;
             _scrollPending = scroll;
-            int turn = ++_scrollTurn;
+            turn = ++_scrollTurn;
+            _windowTitle.parent?.Q(TitleChips)?.RemoveFromHierarchy(); // the pen's chips (EXTRA-1)
+        }
+
+        void ClearWindow()
+        {
             _windowBody.Clear();
             _windowTabs.Clear();
             _windowFoot.Clear();
             _windowExtra.Clear();
             _windowOverlay.Clear();
             _windowOverlay.pickingMode = PickingMode.Ignore;
-            _windowTitle.parent?.Q(TitleChips)?.RemoveFromHierarchy(); // the pen's chips (EXTRA-1)
+            _windowIcon.Clear();
+        }
+
+        /// <summary>O conteúdo da janela aberta, nos recipientes vazios.</summary>
+        void FillWindow()
+        {
             WindowIcon(_windowKind switch
             {
                 // The bar's families keep their banner's icon (the guide's keys).
@@ -822,6 +845,15 @@ namespace Hearth.Client
                     TownWindow(); // GameUI.Town.cs
                     break;
             }
+        }
+
+        void EndWindow(ulong words, ulong look, Vector2 scroll, int turn)
+        {
+            _windowWords = words;
+            _windowLook = look;
+            _windowStale = 0;
+            _windowTouched = false;
+            WindowSwaps++;
             PaintHead(); // GameUI.Janela.cs
             _windowTabs.style.display = _windowTabs.childCount > 0 ? DisplayStyle.Flex : DisplayStyle.None;
             _windowFoot.style.display = _windowFoot.childCount > 0 ? DisplayStyle.Flex : DisplayStyle.None;
@@ -1277,10 +1309,10 @@ namespace Hearth.Client
             // Windows rebuild less often than the frame, so clicks land on what was drawn.
             _windowAge += 1;
             // (Not while something is typed in it: the box would be made anew and lose the keyboard.)
-            if (_windowAge >= 3 && !Cozy.Typing && !_treeHeld && !WindowHeld())
+            if (_windowAge >= 3 && !WindowBusy())
             {
                 _windowAge = 0;
-                RenderWindow();
+                RefreshWindow(); // GameUI.Refeita.cs
             }
         }
 

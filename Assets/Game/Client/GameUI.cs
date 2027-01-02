@@ -734,6 +734,7 @@ namespace Hearth.Client
             UpdateBulletins();
             RefreshLayer();
             HandleShortcuts();
+            StepDraft(); // GameUI.Refeita.cs
 
             _refresh -= Time.unscaledDeltaTime;
             if (_refresh > 0f) return;

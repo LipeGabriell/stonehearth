@@ -45,7 +45,7 @@ namespace Hearth.Voxels.Tests
             yield return Frames(120);
 
             var text = new StringBuilder();
-            text.AppendLine($"[Janelas] {people} pessoas a mais");
+            text.AppendLine($"[Janelas] {people} pessoas a mais; código {Optimization()}");
             yield return Baseline(text, "sem janela");
             // Uma mata inteira marcada para cortar: as marcas de tarefa no máximo.
             Entity colony = Colony.Ensure(_em);
@@ -76,6 +76,15 @@ namespace Hearth.Voxels.Tests
             }
             File.WriteAllText(Path.Combine(Dir(), "janelas.txt"), text.ToString());
             foreach (string line in text.ToString().Split('\n')) if (line.Trim().Length > 0) Debug.Log(line.Trim());
+        }
+
+        static string Optimization()
+        {
+#if UNITY_EDITOR
+            return UnityEditor.Compilation.CompilationPipeline.codeOptimization.ToString();
+#else
+            return "do jogo montado";
+#endif
         }
 
         static string Dir()
@@ -119,30 +128,64 @@ namespace Hearth.Voxels.Tests
             Object.Destroy(t);
         }
 
-        /// <summary>Oito vezes refeita, uma a cada 1,2 s de jogo, como o jogo faz.</summary>
+        /// <summary>Como o jogo faz, uma vez a cada 1,2 s: ora trocada sempre e na hora (como era), ora montada fora da tela
+        /// e trocada só se mudou. Em blocos alternados na mesma rodada, para o que mais pesar no computador pesar igual
+        /// nos dois. Conta o quadro mais caro de cada vez (é ele que se sente) e a soma; vale a mediana.</summary>
         IEnumerator Watch(StringBuilder text, string name)
         {
             var body = Get<VisualElement>("_window");
-            double build = 0, after = 0;
-            int same = 0, elements = 0;
-            string last = null;
-            const int Times = 8;
-            var watch = new System.Diagnostics.Stopwatch();
-            for (int k = 0; k < Times; k++)
+            int swaps = 0, elements = 0, checks = 0;
+            List<double>[] worst = { new List<double>(), new List<double>() }, total = { new List<double>(), new List<double>() };
+            // Medido dentro do Unity: o tempo do quadro varia demais para mostrar isso.
+            var inside = new List<ProfilerRecorder> { new ProfilerRecorder(new ProfilerCategory("Scripts"), "GameUI.Window", 1, ProfilerRecorderOptions.Default | ProfilerRecorderOptions.SumAllSamplesInFrame) };
+            foreach (string marker in new[] { "UIElements.UpdateStyle", "UIElements.UpdateLayout", "UIElements.UpdateRenderData" })
+                inside.Add(new ProfilerRecorder(marker, 1, ProfilerRecorderOptions.Default | ProfilerRecorderOptions.SumAllSamplesInFrame));
+            foreach (ProfilerRecorder r in inside) r.Start();
+            double Inside()
             {
-                Set("_windowAge", -100); // quem refaz é o teste
-                watch.Restart();
-                Call("RenderWindow");
-                build += watch.Elapsed.TotalMilliseconds;
-                yield return null;
-                yield return null;
-                after += Time.unscaledDeltaTime * 1000.0 - _quiet;
-                string now = Look(body, out elements);
-                if (now == last) same++;
-                last = now;
-                for (float t = 0f; t < 1.2f; t += Time.unscaledDeltaTime) yield return null;
+                double sum = 0;
+                foreach (ProfilerRecorder r in inside) sum += r.LastValue / 1e6;
+                return sum;
             }
-            text.AppendLine($"[Janelas] {name,-22} {elements,5} elementos; montar {build / Times,6:0.0} ms; quadro seguinte +{after / Times,6:0.0} ms; igual {same} de {Times - 1}");
+            // O que a tela custa sem ninguém refazer a janela.
+            Set("_windowAge", -100000); // quem refaz é o teste
+            var still = new List<double>();
+            for (int i = 0; i < 60; i++) { yield return null; still.Add(Inside()); }
+            double rest = Middle(still);
+            for (int block = 0; block < 4; block++)
+            {
+                int way = block % 2;
+                for (int k = way == 0 ? 0 : -2; k < 5; k++) // as duas primeiras do jeito novo aprendem o que está na tela
+                {
+                    int before = GameUI.Instance.WindowSwaps;
+                    Call(way == 0 ? "RenderWindow" : "RefreshWindow");
+                    double most = 0, sum = 0;
+                    for (int f = 0; f < 16; f++)
+                    {
+                        yield return null;
+                        double spent = math.max(0, Inside() - rest);
+                        most = math.max(most, spent);
+                        sum += spent;
+                    }
+                    if (k >= 0)
+                    {
+                        worst[way].Add(most);
+                        total[way].Add(sum);
+                        if (way == 1) { swaps += GameUI.Instance.WindowSwaps - before; checks++; }
+                    }
+                    for (float t = 0f; t < 0.8f; t += Time.unscaledDeltaTime) yield return null;
+                }
+            }
+            Look(body, out elements);
+            foreach (ProfilerRecorder r in inside) r.Dispose();
+            text.AppendLine($"[Janelas] {name,-22} {elements,5} elementos; quadro mais caro: era {Middle(worst[0]),5:0.0} ms, agora {Middle(worst[1]),5:0.0} ms; "
+                            + $"soma: era {Middle(total[0]),5:0.0} ms, agora {Middle(total[1]),5:0.0} ms; trocada {swaps} de {checks}");
+        }
+
+        static double Middle(List<double> all)
+        {
+            all.Sort();
+            return (all[(all.Count - 1) / 2] + all[all.Count / 2]) * 0.5;
         }
 
         static string Look(VisualElement root, out int count)

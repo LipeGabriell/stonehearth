@@ -16,6 +16,8 @@ param(
     [ValidatePattern('^(aconchego-teste-[a-z0-9-]+)?$')][string]$Perfil = '',
     # Apaga o que a vaga ja tinha importado e comeca do zero (uns 14 minutos a mais). Uma rodada por entrega.
     [switch]$Limpa,
+    # O codigo C# otimizado, como no jogo montado (o editor o roda sem otimizar): para medir tempo de codigo.
+    [switch]$Otimizado,
     [switch]$Listar
 )
 $ErrorActionPreference = 'Stop'
@@ -166,7 +168,7 @@ $Cases = switch ($Grupo) {
     # Quanto custa desenhar uma vila pronta, sistema por sistema.
     'desenho' { 'DrawingCostTests' }
     # Quanto custa cada janela aberta numa vila de sessenta pessoas.
-    'janelas' { 'WindowCostTests' }
+    'janelas' { 'WindowCostTests'; 'WindowKeepTests' }
     'medidas' { 'TravelMeasures'; 'CartMeasures'; 'OrcCampReachMeasures'; 'OrcCampFarMeasures' }
     'nevoa' { 'FogCapture' }
     # BASE-4: tamanhos e planta do mundo (lento: 30 sementes de cada tamanho).
@@ -524,6 +526,7 @@ try {
     New-Item -Path $env:HEARTH_CAPTURE_DIR -ItemType Directory | Out-Null
     $Options = @('-batchmode', $Video, '-projectPath', ('"{0}"' -f $Projeto), '-runTests', '-testPlatform', $Mode,
         '-testFilter', ($Tests -join ';'), '-testResults', ('"{0}"' -f $Result), '-logFile', ('"{0}"' -f $Log))
+    if ($Otimizado) { $Options += '-releaseCodeOptimization' }
     # Sem -Wait: ele espera a arvore inteira de processos, e o cliente de licenca do Unity e
     # compartilhado entre instancias. Com outra rodada aberta, o script ficava preso ate ela acabar.
     # Vigia: o Unity as vezes trava ao abrir (log parado e processador sem uso) e segura uma vaga da
