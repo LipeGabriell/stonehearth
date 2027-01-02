@@ -216,6 +216,8 @@ namespace Hearth.Client
             public string Head;
             /// <summary>The torso drawn instead of the outfit's: armour over the clothes.</summary>
             public string Body;
+            /// <summary>No rosto, por cima da barba (a máscara de ervas).</summary>
+            public string Face;
             /// <summary>In the right hand while working (the trade's tool or weapon).</summary>
             public string MainHand;
             /// <summary>In the left hand whenever the hands are free (a shield).</summary>
@@ -248,15 +250,41 @@ namespace Hearth.Client
                 if (w == Hearth.Village.MilitiaWeapon.Spear) gear.MainHand = VoxArt.Has(Spear) ? Spear : "villager/tool_sword";
                 else if (w == Hearth.Village.MilitiaWeapon.Sling) gear.MainHand = "villager/tool_sling";
             }
-            if (em.HasComponent<Equipment>(v))
-            {
-                Equipment worn = em.GetComponentData<Equipment>(v);
-                if (worn.Helmet) gear.Head = "villager/hat_helmet";
-                if (worn.Vest) gear.Body = "villager/torso_vest";
-                // H4-3, provisório até a arte própria: o casaco de pele usa o torso do colete.
-                if (worn.Coat) gear.Body = VoxArt.Has("villager/torso_furcoat") ? "villager/torso_furcoat" : "villager/torso_vest";
-            }
+            if (em.HasComponent<Equipment>(v)) Dress(ref gear, em.GetComponentData<Equipment>(v));
             return gear;
+        }
+
+        public const string StarBlade = "villager/tool_starblade", DragonHelm = "villager/hat_dragon", SalamanderHood = "villager/hood_salamander";
+        const string DragonBody = "villager/torso_dragon";
+        /// <summary>Quanto os braços de quem veste a armadura de dragão abrem a mais na luta (voxels de cada lado).</summary>
+        const float DragonArms = 3f;
+        const string PaddedVest = "villager/torso_vest";
+
+        /// <summary>As roupas do lote 3 (Tools/voxart/roupas.py) são largas como o traje do Druida: as mãos vão mais por
+        /// fora, o cabelo comprido vai preso e o torso tem os mesmos recortes.</summary>
+        static bool Broad(in Gear gear) => gear.Body != null && gear.Body != PaddedVest;
+
+        public static bool BroadBody(in Gear gear) => Broad(gear);
+
+        /// <summary>O torso da roupa vestida, recortado para quem a veste: livre para a barba (ou a máscara), para o rabo de
+        /// cavalo, para o encosto da cadeira, ou estreito na porta.</summary>
+        public static string BodyPath(in Gear gear, uint look, bool seated = false, bool door = false)
+        {
+            if (!Broad(gear)) return gear.Body;
+            int style = VillagerLooks.HairStyle(look);
+            return gear.Body + (VillagerLooks.Beard(look) || gear.Face != null ? "_beard" : "")
+                + (gear.Head != DragonHelm && gear.Head != SalamanderHood && (style == 1 || style == 3) ? "_tail" : "") + (seated ? "_seat" : door ? "_door" : "");
+        }
+
+        /// <summary>As peças de vestir, por cima do que o ofício já mostra (a prévia da ficha experimenta outras).</summary>
+        public static void Dress(ref Gear gear, in Equipment worn)
+        {
+            gear.Head = worn.Scales ? DragonHelm : worn.Suit ? SalamanderHood : worn.Helmet ? "villager/hat_helmet" : null;
+            gear.Body = worn.Scales ? DragonBody : worn.Suit ? "villager/torso_salamander" : worn.Coat ? "villager/torso_furcoat"
+                : worn.ScaleVest ? "villager/torso_scalevest" : worn.Vest ? PaddedVest : null;
+            // O capuz de salamandra já tem o respirador dele.
+            gear.Face = !worn.Mask || worn.Suit ? null : worn.Scales ? "villager/mask_herbs_dragon" : worn.Helmet ? "villager/mask_herbs_helmet" : "villager/mask_herbs";
+            if (gear.MainHand == "villager/tool_sword" && worn.StarBlade) gear.MainHand = StarBlade;
         }
 
         static string ToolOf(Profession p) => p switch
@@ -547,9 +575,15 @@ namespace Hearth.Client
             // Na porta o manto se recolhe (só a largura do torso de sempre) e as mãos vêm para junto do
             // corpo como as de todo aldeão: ninguém de manto atravessa os batentes mais que os outros.
             bool atDoor = !casting && ByADoor(em, body.Feet);
-            string torsoPath = gear.Body ?? (robe ? TorsoPath(job, trader, look, use == Use.Sit, atDoor) : PlainTorso(job, trader));
+            bool broad = Broad(gear) && use != Use.Lie; // na cama a roupa larga também sai
+            string torsoPath = broad ? BodyPath(gear, look, use == Use.Sit, atDoor) : gear.Body != null && !Broad(gear) ? gear.Body : (robe ? TorsoPath(job, trader, look, use == Use.Sit, atDoor) : PlainTorso(job, trader));
             DrawPart(torsoPath, torso * Matrix4x4.Scale(new Vector3(slim, 1f + breathe, 1f)), palette);
-            float wide = robe && !atDoor ? RobeHands : 0f;
+            float wide = (robe || broad) && !atDoor ? RobeHands : 0f;
+            // Na luta e no trabalho, os braços passam por fora das ombreiras do dragão e, com a máscara ou a roupa larga, um
+            // pouco mais à frente do corpo (Tools/voxart/atravessa.py mede).
+            bool snout = gear.Face != null || gear.Head == SalamanderHood;
+            float arms = wide + (broad && gear.Body == DragonBody ? DragonArms : 0f);
+            float ahead = snout ? 4f : broad ? 2f : 0f;
 
             // ---- hands, floating at the sides (in the torso's frame, from its bottom)
             float handY = HandY - TorsoY;
@@ -607,10 +641,11 @@ namespace Hearth.Client
             {
                 // Eating: the right hand goes out from the lap, then up to in front of the beard
                 // (keeping its back 11.5 out, past the beard and moustache) and back.
+                float mouth = snout ? 14f : 11.5f; // a máscara e o capuz vão mais à frente que a barba
                 float bite = Mathf.SmoothStep(0f, 1f, Mathf.PingPong(time * 0.9f + seed, 1f));
                 right = bite < 0.4f
-                    ? Vector3.Lerp(new Vector3(7.5f + wide, 3f, 8f), new Vector3(7.5f + wide, 6f, 11.5f), bite / 0.4f)
-                    : Vector3.Lerp(new Vector3(7.5f + wide, 6f, 11.5f), new Vector3(3f + wide, 13f, 11.5f), (bite - 0.4f) / 0.6f);
+                    ? Vector3.Lerp(new Vector3(7.5f + wide, 3f, 8f), new Vector3(7.5f + wide, 6f, mouth), bite / 0.4f)
+                    : Vector3.Lerp(new Vector3(7.5f + wide, 6f, mouth), new Vector3(3f + wide, 13f, mouth), (bite - 0.4f) / 0.6f);
                 left = new Vector3(-7.5f - wide, 3f, 8f);
             }
             else if (use == Use.Window)
@@ -656,14 +691,20 @@ namespace Hearth.Client
             {
                 // Raised beside the head (the tool beyond the hair, x 10 and out), swung down in
                 // front of the body; out wide until the end so the tool clears head and shoulder.
-                right = new Vector3(Mathf.Lerp(11f, 8.5f, strike * strike * strike) + wide, Mathf.Lerp(handY + 4f, handY, strike), Mathf.Lerp(-1f, 8.5f, strike));
+                right = new Vector3(Mathf.Lerp(11f, 8.5f, strike * strike * strike) + arms, Mathf.Lerp(handY + 4f, handY, strike), Mathf.Lerp(-1f, 8.5f, strike));
                 rightTurn = Quaternion.Euler(Mathf.Lerp(-130f, 5f, strike), 0, 0);
-                left = new Vector3(-9.5f - wide, handY + 1.5f, 4f);
+                left = new Vector3(-9.5f - arms, handY + 1.5f, 4f);
+                if (gear.MainHand == StarBlade)
+                {
+                    // A guarda dela é larga: mais para fora do cabelo no alto e mais longe do chão embaixo.
+                    right.x += 1f;
+                    right.y += 3f * strike;
+                }
                 if (fights)
                 {
-                    right.x = Mathf.Lerp(9.7f, 8.5f, strike) + wide;
+                    right.x = Mathf.Lerp(9.7f, 8.5f, strike) + arms;
                     right.z = Mathf.Lerp(-1f, 6f, strike);
-                    left = new Vector3(-9.2f - wide, handY + 1.5f, 2f);
+                    left = new Vector3(-9.2f - arms, handY + 1.5f, 2f);
                 }
             }
             else
@@ -679,16 +720,17 @@ namespace Hearth.Client
             Matrix4x4 leftHand = At(torso, left.x, left.y, left.z, leftTurn);
             if (stance.On)
             {
-                rightHand = At(root, stance.RightHand.x + wide, stance.RightHand.y, stance.RightHand.z, Turned(stance.RightTurn));
-                leftHand = At(root, stance.LeftHand.x - wide, stance.LeftHand.y, stance.LeftHand.z, Turned(stance.LeftTurn));
-                if (stance.RightTool != null) DrawPart(stance.RightTool, rightHand, palette);
+                rightHand = At(root, stance.RightHand.x + arms, stance.RightHand.y, stance.RightHand.z + ahead, Turned(stance.RightTurn));
+                leftHand = At(root, stance.LeftHand.x - arms, stance.LeftHand.y, stance.LeftHand.z + ahead, Turned(stance.LeftTurn));
+                // A lâmina estelar é mais comprida: empunhada mais perto da guarda, a ponta não risca o chão.
+                if (stance.RightTool != null) DrawPart(stance.RightTool, stance.RightTool == StarBlade ? rightHand * Matrix4x4.Translate(new Vector3(0f, 0f, -4f) * V) : rightHand, palette);
                 if (stance.LeftTool != null) DrawPart(stance.LeftTool, leftHand, palette);
                 for (int i = 0; i < stance.Loose; i++)
                 {
                     BodyPose.Piece p = stance.Pieces[i];
                     // De manto, o que está na mão vai com ela.
-                    float apart = Mathf.Abs(p.At.x) > 1f ? Mathf.Sign(p.At.x) * wide : 0f;
-                    DrawPart(p.Path, At(root, p.At.x + apart, p.At.y, p.At.z, Turned(p.Turn)) * Matrix4x4.Scale(new Vector3(1f, 1f, p.Stretch)), palette);
+                    float apart = Mathf.Abs(p.At.x) > 1f ? Mathf.Sign(p.At.x) * arms : 0f;
+                    DrawPart(p.Path, At(root, p.At.x + apart, p.At.y, p.At.z + ahead, Turned(p.Turn)) * Matrix4x4.Scale(new Vector3(1f, 1f, p.Stretch)), palette);
                 }
             }
             if (casting)
@@ -721,7 +763,7 @@ namespace Hearth.Client
             if (free && gear.OffHand != null && !gear.TwoHanded && !stance.On)
                 DrawPart(gear.OffHand, leftHand, palette);
             if (gear.Back != null && (!stance.On || stance.Back) && (use == Use.None || use == Use.Chat || use == Use.Stretch || use == Use.Station || use == Use.Cheer))
-                DrawPart(gear.Back, torso, palette);
+                DrawPart(gear.Back, broad ? torso * Matrix4x4.Translate(new Vector3(0f, 0f, -6f) * V) : torso, palette); // por fora da roupa larga
             if (use == Use.Cart)
             {
                 // The wheelbarrow on the ground ahead, what is carried riding in its tray.
@@ -758,10 +800,13 @@ namespace Hearth.Client
             string hat = use == Use.Lie ? null : villager.Id == MayorIdNow(em) && !trader ? "mayor" : HatOf(job, trader);
             string helmet = use == Use.Lie ? null : gear.Head; // a helmet hides the hair (off in bed)
             int style = robe ? HairStyleOf(look, job, trader) : VillagerLooks.HairStyle(look);
+            if (broad && style == 1) style = 3;
             if (helmet == null)
                 DrawPart((hat != null ? HairsUnderHat : Hairs)[style], head, palette);
-            if (VillagerLooks.Beard(look)) DrawPart(style == 1 ? "villager/beard_long" : "villager/beard", head, palette); // long locks cover the sideburns
-            if (helmet != null) DrawPart(helmet, head, palette);
+            string mask = use == Use.Lie ? null : gear.Face;
+            if (mask != null) DrawPart(mask, head, palette);
+            else if (VillagerLooks.Beard(look)) DrawPart(style == 1 ? "villager/beard_long" : "villager/beard", head, palette); // long locks cover the sideburns
+            if (helmet != null) DrawPart(!atDoor ? helmet : helmet == DragonHelm ? "villager/hat_dragon_door" : helmet == SalamanderHood ? "villager/hood_salamander_door" : helmet, head, palette); // na porta, sem os chifres
             else if (hat != null) DrawPart(HatPath(hat), head, palette);
             else if (robe && job == Profession.Druid) DrawPart(atDoor ? "villager/crown_druid_door" : "villager/crown_druid", head, palette);
 

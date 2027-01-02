@@ -343,6 +343,14 @@ namespace Hearth.Village
         public static Item BladeOf(Profession p, in Equipment gear) =>
             p != Profession.Guard ? default : gear.StarBlade ? Item.StarBlade : gear.BlackSword ? Item.BlackSword : default;
 
+        /// <summary>Usa uma arma no lugar da simples do ofício (a espada de madeira, o arco), que já voltou ao estoque.</summary>
+        public static bool PlainGivenUp(EntityManager em, Entity v, Profession p)
+        {
+            if (!em.HasComponent<Equipment>(v)) return false;
+            Equipment gear = em.GetComponentData<Equipment>(v);
+            return p == Profession.Guard ? gear.StarBlade || gear.BlackSword : p == Profession.Archer && gear.Longbow;
+        }
+
         /// <summary>H4-6: o que a flecha de obsidiana soma ao ataque do Arqueiro.</summary>
         public static float ArrowBonus(Profession p, in Equipment gear) => p == Profession.Archer && gear.ObsidianArrow ? VolcanoRecipes.ArrowAttack : 0f;
 

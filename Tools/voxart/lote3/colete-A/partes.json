@@ -1,0 +1,56 @@
+{
+ "tronco": {
+  "giro": [
+   0,
+   5,
+   0
+  ],
+  "minimo": [
+   -6,
+   5,
+   -7
+  ],
+  "maximo": [
+   6,
+   13,
+   8
+  ],
+  "vox": "tronco.vox"
+ },
+ "ombro-1": {
+  "giro": [
+   -6,
+   13,
+   0
+  ],
+  "minimo": [
+   -7,
+   12,
+   -4
+  ],
+  "maximo": [
+   -5,
+   13,
+   4
+  ],
+  "vox": "ombro-1.vox"
+ },
+ "ombro1": {
+  "giro": [
+   6,
+   13,
+   0
+  ],
+  "minimo": [
+   5,
+   12,
+   -4
+  ],
+  "maximo": [
+   7,
+   13,
+   4
+  ],
+  "vox": "ombro1.vox"
+ }
+}

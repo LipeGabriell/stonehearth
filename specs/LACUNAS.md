@@ -6,15 +6,15 @@ Fontes: `specs/README.md` (o índice), `specs/PENDENCIAS-TELA-E-ARTE.md`, `MECAN
 
 ## Resumo
 
-**Contagem por categoria** (204 abertas em 01/01, contadas linha a linha; eram 251 no levantamento. As fechadas estão na seção "Fechadas", no fim):
+**Contagem por categoria** (202 abertas em 02/01, contadas linha a linha; eram 251 no levantamento. As fechadas estão na seção "Fechadas", no fim):
 
 | Categoria | Linhas |
 |---|---|
 | 1. Mecânica que falta | 36 |
 | 2. Divergências e leituras assumidas | 28 |
 | 3. Sem teste ou não verificado | 24 |
-| 4. Defeitos conhecidos | 8 |
-| 5. Telas | 32 |
+| 4. Defeitos conhecidos | 7 |
+| 5. Telas | 31 |
 | 6. Arte e animações | 37 |
 | 7. Som | 3 |
 | 8. Decisões abertas | 25 |
@@ -150,7 +150,6 @@ Nas 27 specs desta ponta, os critérios de aceite foram lidos um a um contra os 
 | X-007 | H3-1 | A mesa do prefeito usa o modelo da mesa comum (2 × 2) numa peça 2 × 1 e passa um bloco da ocupação. | P | lote de arte C | PENDENCIAS, Arte provisória, H3-1 |
 | X-008 | Interface | `ToggleSubmenu` (os botões antigos `AddSubButton` e `AddGroup`) é código morto e inalcançável. | P | lote de interface 1 | INTERFACE-controle, inventário |
 | X-009 | H2-6 | A lança tem 4,1 blocos: na estocada, a ponta vai a 4 blocos do corpo. | P | decisão do Felipe | ARTE-controle §5, decisões abertas |
-| X-010 | H4-6 | O Guarda com espada de ferro que pega a de aço negro devolve a de ferro ao estoque e volta a contar como tendo a de madeira. Ao deixar o ofício, devolve uma espada de madeira que já tinha devolvido: sobra uma. `VillagerJobs.TakeBlackSword` e `ReturnProfessionTool`. | P | lote de equipamentos (seis espaços) | relatório do lote Acesso, 26/12 |
 | X-020 | BASE-4 | No relevo Vales e rios, a encosta aberta num morro alto das Terras da vila sai como uma pirâmide regular. Falta dar contorno de terra caída. | P | código, sem decisão | geração nova, 27/12 |
 | X-021 | BASE-4 | No relevo Vales e rios, o mundo que falta alguma coisa é sorteado de novo por inteiro. No Grande isso já passou de um minuto e meio, e a tela não anda durante cada sorteio. | M | código, sem decisão | geração nova, 27/12 |
 | X-022 | BASE-2 | A busca de rota em dois níveis, a pé e sem escada, às vezes não acha o caminho serra acima que existe (toca do urso em 2 de 6 mundos medidos). A busca completa, dos orcs, acha. | M | código, sem decisão | geração nova, 27/12 |
@@ -166,7 +165,6 @@ Tudo aqui é provisório e espera mockup ou o lote de interface do guia (`specs/
 |---|---|---|---|---|---|
 | I-001 | Base | Falta portar às pranchas o conteúdo dos 49 itens "só tema" e dos 6 "pendentes" (balões, marcas de tarefa, setas do projeto, etiquetas do mundo e o código morto). | G | lote de interface 2 | INTERFACE-controle, totais |
 | I-002 | Base, Eventos | A pilha de alertas só recebe o cartão de perigo. Os avisos de `origin/feat/telas-defesa` (`GameUI.Avisos.cs`, "Avisos A") devem entrar por `Alertar` e `TirarAlerta`. | M | lote de interface 2 | INTERFACE-controle, Lacunas registradas |
-| I-005 | Ficha | Tela de equipamentos: os espaços em volta do aldeão, a lista compatível e a comparação com autoria e qualidade. Ainda não existe. | G | lote de interface 3 | ramo ofícios, `MECANICAS-APROVADAS-ASTRA.md` §2 |
 | I-006 | Moradores | Janela da quarta marca (escolher qual sai). O resto da linha foi feito no lote 4 da interface: filtros de doentes, sem cama, sem ofício, milícia e lugar, famílias, e o livro da vila no Diário. | M | lote de interface 2 | PENDENCIAS (H2-5, BASE-3, H3-4), "Escolhidas em 20/12" |
 | I-007 | Ficha | Ficha do aldeão, o que ainda é faixa provisória: Calor e Miasma como barras (`Ficha-Calor-A` aprovado), a vela e o "No escuro", o efeito de poção e "Dar poção", e as ordens da floresta, da bruxa, do Mago, do altar, do tesouro e do troll (juntas na aba Ordens desde o lote 5 da interface). | G | lote de interface 2 | PENDENCIAS (H4-3, H4-1, H4-2, H2-6, H4-6, H4-5, H4-4) |
 | I-009 | Defesa | Painel de milícia (marcados, armados, armas por suporte, convocar), ficha do suporte e o motivo de bloqueio no contorno da peça ("precisa de um Engenheiro"). A Milícia B foi escolhida. | M | lote de interface 2 | README H2-6; PENDENCIAS, H2-6 |
@@ -332,6 +330,8 @@ Linhas tiradas das seções acima quando fechadas, com o commit e o que passou a
 
 | # | Spec | Lacuna | Fechado em | O que mudou |
 |---|---|---|---|---|
+| X-010 | H4-6 | O Guarda com espada de ferro que pega a de aço negro devolve a de ferro e volta a contar como tendo a de madeira; ao deixar o ofício sobra uma espada de madeira. | `integracao/equipamentos` | A troca é uma por espaço (`Loadout.Put`): a arma simples também sai e volta ao estoque uma vez só. Testes: `VillagerTests.Equip_*`. |
+| I-005 | Ficha | Tela de equipamentos: os espaços em volta do aldeão, a lista compatível e a comparação com autoria e qualidade. | `integracao/equipamentos` | Aba Equipamentos da ficha: seis espaços, prévia de corpo inteiro, comparação com ganhos e perdas, Equipar, Tirar e Voltar ao automático; as seis roupas e peças aprovadas do lote 3 aparecem no aldeão. Testes: `VillagerTests.Equip_*`, `FichaTelas.Equipamentos`, `AnimationClipTests`. |
 | X-001 | H3-3 | No Reinado, "Nomear prefeito(a)" e "Trocar o prefeito(a)" na ficha não fazem nada enquanto o governante vive, e não dizem por quê. `Mayors.Appoint` volta em silêncio e o botão fica aceso. Falta apagar o botão e mostrar o motivo. Conferido. | `7c8776c4` | No Reinado, com o governante vivo, "Nomear prefeito(a)"/"Trocar o prefeito(a)" na ficha de outro fica apagado com o motivo no tooltip ("No Reinado o cargo é vitalício: passa ao herdeiro quando o governante morre"; `Mayors.AppointProblem`). Testes: `GovernmentTests.AKingdom_TheSheetCannotAppointAnotherNorResign_WhileTheRulerLives_AlsoAfterASave` e `GameDemoCapture.Lacunas_ReinadoNaFicha_EFpsForaDoHud`. |
 | X-002 | H3-3 | No Reinado, "Deixar o cargo" na ficha do rei chama `Mayors.Appoint(em, 0)`, que a trava do Reinado deixa passar. Com o cargo vazio, `LifeRuler` deixa de valer e qualquer um pode ser nomeado: o rei abdica e fura a regra do herdeiro. Achado neste levantamento e conferido no código. | `7c8776c4` | "Deixar o cargo" na ficha do rei fica apagado com o mesmo motivo; o clique também confere a regra. A spec não trata abdicação: virou F-023. Mesmos testes de X-001. |
 | X-003 | EXTRA-1, H3-5 | A aba Travando mostra "Pasto acaba em 0,0 dia". A linha entra com `pasture >= 0`, e `Bottlenecks.Days` escreve "0,0 dia" quando a grama já acabou (conferido). | `1f111ee9` | A linha diz "Pasto acabou" quando não há grama; abaixo de 0,1 dia, "menos de 0,1 dia"; a falta de comida com estoque vazio diz "sem estoque" (`Bottlenecks.PastureTitle`, `Bottlenecks.Days`). Teste: `HerdTests.ThePastureLine_SaysItIsGone_NotZeroDays`. |

@@ -375,7 +375,8 @@ namespace Hearth.Village
             if (Professions.Tool(who.Profession, out Item tool))
             {
                 bool better = Professions.BetterWeapon(who.Profession, int.MaxValue, out Item weapon) && who.IronSword;
-                if (better ? weapon == item : tool == item) n++;
+                // X-010: quem usa a lâmina ou o arco longo já devolveu a arma simples do ofício.
+                if (better ? weapon == item : tool == item && !Combat.PlainGivenUp(em, v, who.Profession)) n++;
             }
             if (em.HasComponent<ToolGrade>(v) && em.GetComponentData<ToolGrade>(v).Has(item)) n++;
             if (em.HasComponent<Equipment>(v))
@@ -437,6 +438,25 @@ namespace Hearth.Village
             Entity home = Settlements.HomeOf(em, villager);
             if (home == Entity.Null || Count(em, villager, item) >= Worn(em, villager, item)) return;
             Move(em, home, villager, item, 1, best: true);
+        }
+
+        /// <summary>O aldeão passou a usar esta peça do assentamento, e não outra igual. Falso se ela já não está lá.</summary>
+        public static bool EquipExact(EntityManager em, Entity villager, in Piece wanted)
+        {
+            Entity home = Settlements.HomeOf(em, villager);
+            if (!Has(em, home) || Count(em, villager, wanted.Item) >= Worn(em, villager, wanted.Item)) return false;
+            DynamicBuffer<Piece> list = em.GetBuffer<Piece>(home);
+            for (int i = 0; i < list.Length; i++)
+            {
+                if (!list[i].SameAs(wanted) || list[i].Count <= 0) continue;
+                Piece one = list[i], rest = one;
+                one.Count = 1;
+                rest.Count--;
+                if (rest.Count <= 0) list.RemoveAt(i); else list[i] = rest;
+                Add(em, villager, one);
+                return true;
+            }
+            return false;
         }
 
         /// <summary>O aldeão largou uma unidade (no estoque ou no chão do assentamento): a peça volta.</summary>

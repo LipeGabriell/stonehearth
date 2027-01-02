@@ -30,6 +30,7 @@ $Cases = switch ($Grupo) {
         # Acesso: nada com custo fica sem botão.
         'PlaceCatalogTests'
         'VillagerTests.Access_'
+        'VillagerTests.Equip_'
         'VillagerTests.ManualHouse'
         'VillagerTests.StartingGrain'
         'VillagerTests.Villagers_BuildAHouse'
@@ -306,6 +307,7 @@ $Cases = switch ($Grupo) {
         # Acesso: toda peça e todo bloco com custo num menu; aço negro, flecha, cinza e madeira ancestral com efeito.
         'PlaceCatalogTests'
         'VillagerTests.Access_'
+        'VillagerTests.Equip_'
         # 22/12: nenhuma construcao deixa a vila fora de alcance (muros, fossos, pilar, enterrado, pecas).
         'SiegeTests'
         # EXTRA-10: a fogueira em níveis, as alianças e o troféu da galhada branca.

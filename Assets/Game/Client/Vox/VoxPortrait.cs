@@ -131,10 +131,58 @@ namespace Hearth.Client
             return s_cache[key] = RasterParts(parts, VoxArt.BasePalette, bounds.center, half * 2.08f, yaw, pitch, 3);
         }
 
-        static Texture2D RasterParts(List<Part> parts, Texture2D paletteTexture, Vector3 centre, float span, float yaw, float pitch = 8f, int fine = 1)
+        /// <summary>O lado, em pontos, da prévia de corpo inteiro.</summary>
+        public const int PersonSize = 176;
+
+        /// <summary>Alguém de corpo inteiro com o que veste e a arma na mão (a prévia da aba Equipamentos), dos mesmos
+        /// modelos do mundo.</summary>
+        public static Texture2D Person(uint look, Profession job, bool trader, in VillagerModel.Gear gear)
+        {
+            string key = $"pessoa:{look}:{(int)job}:{trader}:{gear.Head}:{gear.Body}:{gear.Face}:{gear.MainHand}:{gear.OffHand}:{gear.Back}";
+            if (s_cache.TryGetValue(key, out Texture2D t) && t != null) return t;
+            if (!VoxArt.EnsureData()) return null;
+            var parts = new List<Part>();
+            void Add(string path, Matrix4x4 m)
+            {
+                Mesh mesh = path == null || !VoxArt.Has(path) ? null : VoxArt.Mesh(path);
+                if (mesh != null && mesh.isReadable) parts.Add(new Part { Mesh = mesh, Matrix = m });
+            }
+            const float V = VoxMesher.VoxelSize;
+            Matrix4x4 torso = Matrix4x4.Translate(new Vector3(0, 5.5f, 0) * V);
+            Matrix4x4 head = Matrix4x4.Translate(new Vector3(0, 14.5f, 0) * V) * Matrix4x4.Rotate(Quaternion.Euler(0, 0, -2f));
+            bool robe = !trader && (job == Profession.Druid || job == Profession.FireMage);
+            bool broad = VillagerModel.BroadBody(gear);
+            float reach = robe || broad ? 9f + VillagerModel.RobeHands : 9f;
+            string hat = VillagerModel.HatName(job, trader);
+            int style = VillagerModel.HairStyleOf(look, job, trader);
+            Add("villager/boot", Matrix4x4.Translate(new Vector3(3f, 1.5f, 0f) * V));
+            Add("villager/boot_left", Matrix4x4.Translate(new Vector3(-3f, 1.5f, 0f) * V));
+            if (broad && style == 1) style = 3;
+            Add(VillagerModel.BodyPath(gear, look) ?? VillagerModel.TorsoPath(job, trader, look), torso);
+            // A arma erguida ao lado, a mão livre um pouco à frente (o escudo nela, ou o arco).
+            Matrix4x4 right = Matrix4x4.TRS(new Vector3(reach + 1f, 8.5f, 3f) * V, Quaternion.Euler(-72f, 0f, 0f), Vector3.one);
+            Matrix4x4 left = Matrix4x4.Translate(new Vector3(-reach - 0.5f, 8.5f, gear.TwoHanded ? 4f : 2f) * V);
+            Add("villager/hand", right);
+            Add("villager/hand_left", left);
+            Add(gear.MainHand, gear.TwoHanded ? left : right);
+            if (!gear.TwoHanded) Add(gear.OffHand, left);
+            Add(gear.Back, torso);
+            Add("villager/head", head);
+            if (gear.Head == null) Add("villager/hair_" + VillagerModel.HairName(style) + (hat != null ? "_hat" : ""), head);
+            if (gear.Face != null) Add(gear.Face, head);
+            else if (VillagerLooks.Beard(look)) Add(style == 1 ? "villager/beard_long" : "villager/beard", head);
+            if (gear.Head != null) Add(gear.Head, head);
+            else if (hat != null) Add("villager/hat_" + hat, head);
+            else if (job == Profession.Druid && !trader) Add("villager/crown_druid", head);
+            if (parts.Count < 5) return null;
+            bool antlers = job == Profession.Druid && !trader;
+            return s_cache[key] = RasterParts(parts, VillagerModel.PaletteOf(look, job, trader), new Vector3(0, antlers ? 1.9f : 1.58f, 0), antlers ? 4.4f : 3.6f, 200f, size: PersonSize);
+        }
+
+        static Texture2D RasterParts(List<Part> parts, Texture2D paletteTexture, Vector3 centre, float span, float yaw, float pitch = 8f, int fine = 1, int size = Size)
         {
             // Desenhado fine vezes maior e reduzido: uma pá ou um eixo fino não some entre dois pontos.
-            int side = Size * fine;
+            int side = size * fine;
             Color32[] palette = paletteTexture.GetPixels32();
             int rows = VoxMesher.AoLevels;
             Quaternion view = Quaternion.Inverse(Quaternion.Euler(pitch, yaw, 0f));
@@ -174,9 +222,9 @@ namespace Hearth.Client
 
             if (fine > 1)
             {
-                var small = new Color32[Size * Size];
-                for (int y = 0; y < Size; y++)
-                for (int x = 0; x < Size; x++)
+                var small = new Color32[size * size];
+                for (int y = 0; y < size; y++)
+                for (int x = 0; x < size; x++)
                 {
                     int red = 0, green = 0, blue = 0, hits = 0;
                     for (int dy = 0; dy < fine; dy++)
@@ -186,7 +234,7 @@ namespace Hearth.Client
                         if (c.a == 0) continue;
                         red += c.r; green += c.g; blue += c.b; hits++;
                     }
-                    if (hits * 3 >= fine * fine) small[x + y * Size] = new Color32((byte)(red / hits), (byte)(green / hits), (byte)(blue / hits), 255);
+                    if (hits * 3 >= fine * fine) small[x + y * size] = new Color32((byte)(red / hits), (byte)(green / hits), (byte)(blue / hits), 255);
                 }
                 colour = small;
             }
@@ -194,21 +242,21 @@ namespace Hearth.Client
             // A soft dark outline around the figure, like the cards' other art.
             var outlined = (Color32[])colour.Clone();
             var ink = new Color32(58, 45, 34, 255);
-            for (int y = 0; y < Size; y++)
-            for (int x = 0; x < Size; x++)
+            for (int y = 0; y < size; y++)
+            for (int x = 0; x < size; x++)
             {
-                if (colour[x + y * Size].a != 0) continue;
+                if (colour[x + y * size].a != 0) continue;
                 bool edge = false;
                 for (int k = 0; k < 4 && !edge; k++)
                 {
                     int nx = x + (k == 0 ? 1 : k == 1 ? -1 : 0), ny = y + (k == 2 ? 1 : k == 3 ? -1 : 0);
-                    if (nx < 0 || ny < 0 || nx >= Size || ny >= Size) continue;
-                    edge = colour[nx + ny * Size].a != 0;
+                    if (nx < 0 || ny < 0 || nx >= size || ny >= size) continue;
+                    edge = colour[nx + ny * size].a != 0;
                 }
-                if (edge) outlined[x + y * Size] = ink;
+                if (edge) outlined[x + y * size] = ink;
             }
 
-            var texture = new Texture2D(Size, Size, TextureFormat.RGBA32, false)
+            var texture = new Texture2D(size, size, TextureFormat.RGBA32, false)
             {
                 name = "Voxel portrait",
                 filterMode = FilterMode.Point,

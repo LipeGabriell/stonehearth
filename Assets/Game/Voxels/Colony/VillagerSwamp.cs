@@ -66,6 +66,7 @@ namespace Hearth.Village
                     {
                         gear.Mask = false;
                         gear.MaskLeft = 0f;
+                        Loadout.Free(em, v, GearSlot.Accessory); // gasta: outra, só se ele precisar
                         worn = true;
                         ColonyLog.Post(em, $"A máscara de ervas de {em.GetComponentData<Villager>(v).Name} se gastou.", MessageKind.Villager, null, v);
                     }
@@ -147,7 +148,7 @@ namespace Hearth.Village
             Miasma m = em.GetComponentData<Miasma>(v);
             if (!m.Inside && m.Value <= 0f) return false;
             Equipment gear = em.HasComponent<Equipment>(v) ? em.GetComponentData<Equipment>(v) : default;
-            if (!gear.Mask && Available(v, Item.HerbMask, 1))
+            if (!gear.Mask && !Loadout.Picked(em, v, GearSlot.Accessory) && Available(v, Item.HerbMask, 1))
             {
                 Begin(v, new VillagerTask { Kind = TaskKind.Equip, Item = Item.HerbMask, Count = 1 }, "vestindo " + ItemCatalog.Name(Item.HerbMask).ToLowerInvariant());
                 return true;

@@ -32,6 +32,7 @@ namespace Hearth.Client
             strip.style.marginTop = 10;
             strip.style.marginBottom = 9;
             var keys = new List<string> { SheetNow, SheetLife };
+            if (!em.HasComponent<Child>(v)) keys.Add(SheetGear);
             if (spells) keys.Add(SheetSpells);
             if (orders) keys.Add(SheetDeeds);
             foreach (string key in keys)

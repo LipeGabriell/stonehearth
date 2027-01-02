@@ -50,6 +50,34 @@ namespace Hearth.Village
             }
         }
 
+        /// <summary>I-005: a escolha do jogador para um espaço (record.quality −1: uma comum).</summary>
+        [Serializable]
+        public class PickDto
+        {
+            public int slot; public bool bare, done; public LoadDto record;
+        }
+
+        public static List<PickDto> CapturePicks(EntityManager em, Entity v)
+        {
+            if (!em.HasBuffer<GearPick>(v)) return null;
+            var list = new List<PickDto>();
+            foreach (GearPick p in em.GetBuffer<GearPick>(v, true))
+                list.Add(new PickDto { slot = (int)p.Slot, bare = p.Bare, done = p.Done, record = new LoadDto(new ComradeGear { Item = p.Item, Count = 1, Record = p.Record }) });
+            return list.Count > 0 ? list : null;
+        }
+
+        public static void RestorePicks(EntityManager em, Entity v, List<PickDto> picks)
+        {
+            if (picks == null || picks.Count == 0) return;
+            DynamicBuffer<GearPick> all = em.AddBuffer<GearPick>(v);
+            foreach (PickDto p in picks)
+            {
+                if (p.record == null || p.slot < 0 || p.slot > (int)GearSlot.Axe) continue;
+                ComradeGear g = p.record.Gear();
+                all.Add(new GearPick { Slot = (GearSlot)p.slot, Bare = p.bare, Done = p.done, Item = g.Item, Record = g.Record });
+            }
+        }
+
         public List<PieceDto> pieces = new List<PieceDto>();
 
         public static PiecesSave Capture(EntityManager em)

@@ -575,10 +575,24 @@ namespace Hearth.Voxels.Tests
                 }
             fighters.Add(Person(Profession.Knight, 1, true, helmet: true));
             archers.Add(Person(Profession.Archer, 0, true, helmet: true));
+            // Lote 3: as roupas aprovadas na luta, e a lâmina estelar na mão de quem a tem.
+            foreach (var (worn, style, beard) in new[]
+            {
+                (new Equipment { Coat = true }, 1, true), (new Equipment { ScaleVest = true, Helmet = true, Mask = true, StarBlade = true }, 0, false),
+                (new Equipment { Suit = true }, 2, true), (new Equipment { Scales = true, StarBlade = true }, 3, false),
+            })
+            {
+                Entity guard = Person(Profession.Guard, style, beard), archer = Person(Profession.Archer, style == 1 ? 0 : style, beard); // o comprido roça na aljava (PENDENCIAS)
+                em.AddComponentData(guard, worn);
+                em.AddComponentData(archer, worn);
+                fighters.Add(guard);
+                archers.Add(archer);
+            }
             foreach (Profession job in new[] { Profession.Farmer, Profession.Cook, Profession.Carpenter, Profession.FireMage, Profession.Worker }) helpers.Add(Person(job, 1, true));
 
             var worst = new Dictionary<string, (int voxels, int frames, string where)>();
             var props = new HashSet<string>();
+            var dumped = new StringBuilder();
             int poses = 0;
             float clock = 1000f;
             foreach (string name in CombatPose.Names)
@@ -597,6 +611,7 @@ namespace Hearth.Voxels.Tests
                         VillagerModel.Draw(em, e, clock + CombatPose.Seconds(move) * math.min(k / 24f, 0.999f), false);
                         ClipProbe.Recording = false;
                         poses++;
+                        ClipProbe.Dump(dumped, $"{name} {k}", Outfit);
                         string when = $"{em.GetComponentData<Villager>(e).Profession}, t {k / 24f:0.00}";
                         foreach (ClipProbe.Instance inst in ClipProbe.Frame)
                         {
@@ -613,11 +628,23 @@ namespace Hearth.Voxels.Tests
             }
             BenchPoses.Clear();
             ClipProbe.Frame.Clear();
+            SavePoses("poses-combate.txt", dumped);
             Assert.AreEqual(8, props.Count, "o arco, a corda e os seis acessórios: " + string.Join(", ", props));
             var report = new StringBuilder();
             foreach (var pair in worst) report.AppendLine($"{pair.Key}: até {pair.Value.voxels}, em {pair.Value.frames} poses, p. ex. {pair.Value.where}");
             Debug.Log($"[Combate] {poses} poses\n{report}");
             Assert.AreEqual(0, worst.Count, "as poses de combate atravessam algo:\n" + report);
+        }
+
+        /// <summary>Os torsos do lote 3 (Tools/voxart/roupas.py).</summary>
+        static bool Outfit(string path) => path.StartsWith("villager/torso_furcoat") || path.StartsWith("villager/torso_scalevest")
+            || path.StartsWith("villager/torso_salamander") || path.StartsWith("villager/torso_dragon");
+
+        /// <summary>As poses de quem veste as roupas, para Tools/voxart/atravessa.py.</summary>
+        static void SavePoses(string name, StringBuilder poses)
+        {
+            string dir = System.Environment.GetEnvironmentVariable("HEARTH_CAPTURE_DIR");
+            if (!string.IsNullOrEmpty(dir)) System.IO.File.WriteAllText(System.IO.Path.Combine(dir, name), poses.ToString());
         }
 
         /// <summary>O que se toca de propósito nas poses de combate: o que a mão segura, a corda no arco, na flecha
@@ -801,7 +828,7 @@ namespace Hearth.Voxels.Tests
             // as it would in the game, on the building grid.
             int3 o = banner + new int3(0, 10, 26);
             for (int x = -6; x <= 42; x++)
-            for (int z = -6; z <= 26; z++)
+            for (int z = -6; z <= 37; z++)
             {
                 VoxelWorldBootstrap.RequestEdit(em, o + new int3(x, -1, z), BlockIds.Stone);
                 for (int y = 0; y <= 8; y++) VoxelWorldBootstrap.RequestEdit(em, o + new int3(x, y, z), BlockIds.Air);
@@ -821,9 +848,9 @@ namespace Hearth.Voxels.Tests
             {
                 yield return null;
                 reader = VoxelReader.Create(em);
-                if (reader.IsSolid(o + new int3(42, -1, 26)) && reader.Block(o + new int3(-6, 8, -6)) == BlockIds.Air) break;
+                if (reader.IsSolid(o + new int3(42, -1, 37)) && reader.Block(o + new int3(-6, 8, -6)) == BlockIds.Air) break;
             }
-            Assert.IsTrue(reader.IsSolid(o + new int3(42, -1, 26)) && reader.IsSolid(o + new int3(-6, -1, -6)), "the test floor is in place");
+            Assert.IsTrue(reader.IsSolid(o + new int3(42, -1, 37)) && reader.IsSolid(o + new int3(-6, -1, -6)), "the test floor is in place");
 
             var parts = new Dictionary<string, HashSet<Vector3Int>>(); // owner -> its footprint blocks
             Entity Put(PartKind kind, int3 at, byte orientation = 0, ushort closed = 0, byte style = 0)
@@ -918,6 +945,27 @@ namespace Hearth.Voxels.Tests
                     who.Face = Appearance.Make(i % 5, i % 10, robes[i].style, robes[i].beard, 0);
                     em.SetComponentData(r, who);
                     poses.Add((r, o + new float3(0.5f + i * 2.5f, 0, 17.5f), math.PI / 2f, robes[i].working, false, robes[i].carry, Entity.Null));
+                }
+            }
+            {
+                // Lote 3: as roupas aprovadas, com e sem barba, com rabo de cavalo, a máscara com e sem elmo e a lâmina
+                // estelar: trabalhando, paradas e carregando (bem longe do resto da cena).
+                var outfits = new (Equipment worn, int style, bool beard, bool working, int carry)[]
+                {
+                    (new Equipment { Coat = true }, 0, false, true, -1), (new Equipment { Coat = true }, 1, true, false, -1), (new Equipment { Coat = true }, 2, false, false, (int)Item.Log),
+                    (new Equipment { ScaleVest = true, Helmet = true, StarBlade = true }, 0, true, true, -1), (new Equipment { ScaleVest = true, Mask = true }, 3, false, false, (int)Item.Grain),
+                    (new Equipment { Suit = true }, 1, true, true, -1), (new Equipment { Suit = true }, 4, false, false, -1),
+                    (new Equipment { Scales = true, StarBlade = true }, 0, false, true, -1), (new Equipment { Scales = true, Mask = true }, 2, true, false, -1), (new Equipment { Scales = true }, 3, true, false, (int)Item.Log),
+                    (new Equipment { Helmet = true, Mask = true }, 0, true, false, -1), (new Equipment { Mask = true }, 1, true, true, -1),
+                };
+                for (int i = 0; i < outfits.Length; i++)
+                {
+                    Entity r = ColonySetup.SpawnVillager(em, $"Roupa{i}", o, Profession.Guard, (uint)(80 + i));
+                    Villager who = em.GetComponentData<Villager>(r);
+                    who.Face = Appearance.Make(i % 5, i % 10, outfits[i].style, outfits[i].beard, 0);
+                    em.SetComponentData(r, who);
+                    em.AddComponentData(r, outfits[i].worn);
+                    poses.Add((r, o + new float3(20.5f + i % 6 * 3.2f, 0, 30.5f + i / 6 * 4f), math.PI / 2f, outfits[i].working, false, outfits[i].carry, Entity.Null));
                 }
             }
             poses.Add((ColonySetup.SpawnVillager(em, "Carrega", o, Profession.Worker, 11u), o + new float3(20.5f, 0, 5.5f), 0f, false, false, (int)Item.Log, Entity.Null));
@@ -1029,6 +1077,31 @@ namespace Hearth.Voxels.Tests
                 poses.Add((passer, o + new float3(x, 0f, 25.5f), 0f, false, false, -1, Entity.Null));
                 doorway[$"villager#{passer.Index}"] = (door, job != Profession.Worker, 0);
             }
+            // As roupas do lote 3 nas portas (os ombros recolhidos) e na cadeira.
+            var clothes = new[] { new Equipment { Coat = true }, new Equipment { ScaleVest = true }, new Equipment { Suit = true }, new Equipment { Scales = true } };
+            for (int i = 0; i < clothes.Length; i++)
+            {
+                Entity Dressed(string name)
+                {
+                    Entity e = ColonySetup.SpawnVillager(em, name + i, o, Profession.Worker, 46u);
+                    Villager who = em.GetComponentData<Villager>(e);
+                    who.Face = Appearance.Make(1, 2, 0, false, 0);
+                    em.SetComponentData(e, who);
+                    em.AddComponentData(e, clothes[i]);
+                    return e;
+                }
+                foreach (var (door, x) in new[] { ("simples", 30.5f), ("reforçada", 38.5f) })
+                {
+                    Entity passer = Dressed("PortaRoupa");
+                    poses.Add((passer, o + new float3(x, 0f, 25.5f), 0f, false, false, -1, Entity.Null));
+                    doorway[$"villager#{passer.Index}"] = (door, true, 0);
+                }
+                MechanicalPart seat = em.GetComponentData<MechanicalPart>(chair);
+                PartCatalog.UseInWorld(seat.Kind, seat.Anchor, seat.Orientation, out float3 point, out float heading, out _);
+                Entity sitting = Dressed("SentadoRoupa");
+                poses.Add((sitting, point, heading, true, false, -1, Entity.Null));
+                tasks[sitting] = new VillagerTask { Kind = TaskKind.Eat, Entity = chair, Index = 1, Step = 2, Timer = 9999f };
+            }
             {
                 // E o Druida na assembleia (de pé, virado para o estandarte).
                 Entity gatherer = ColonySetup.SpawnVillager(em, "Assembleia", o, Profession.Druid, 47u);
@@ -1102,6 +1175,7 @@ namespace Hearth.Voxels.Tests
             // Six seconds of animation (more than a turn of the axles and several work strokes).
             const int frames = 90;
             var worst = new Dictionary<string, (int voxels, int frames, string where)>();
+            var dumped = new StringBuilder();
             ClipProbe.Frame.Clear();
             ClipProbe.Recording = true;
             for (int f = 0; f < frames; f++)
@@ -1111,6 +1185,7 @@ namespace Hearth.Voxels.Tests
 
                 Pose();
                 yield return null; // the frame is drawn after this point; read it on the next
+                ClipProbe.Dump(dumped, "vila " + f, Outfit);
                 // What the scene sets up is checked; the village below (its own villagers,
                 // the banner, ...) and two villagers standing in one another are not animation.
                 List<ClipProbe.Hit> hits = ClipProbe.Overlaps(ClipProbe.Frame, (a, b) =>
@@ -1122,7 +1197,7 @@ namespace Hearth.Voxels.Tests
                 {
                     if (inst.Owner == "other") continue;
                     Vector3 at0 = inst.Matrix.GetColumn(3);  // only this scene, not the village
-                    if (at0.x < o.x - 8 || at0.x > o.x + 44 || at0.z < o.z - 8 || at0.z > o.z + 28) continue;
+                    if (at0.x < o.x - 8 || at0.x > o.x + 44 || at0.z < o.z - 8 || at0.z > o.z + 39) continue;
                     if (parts.TryGetValue(inst.Owner, out HashSet<Vector3Int> own) && !OnTheWall(inst.Path))
                     {
                         int n = ClipProbe.Outside(inst, own.Contains, out Vector3Int at);
@@ -1152,6 +1227,7 @@ namespace Hearth.Voxels.Tests
                 ClipProbe.Frame.Clear();
             }
             ClipProbe.Recording = false;
+            SavePoses("poses-vila.txt", dumped);
             // Quem veste o manto não encosta na porta mais que o aldeão comum.
             foreach (var robed in doorway.Values)
             {

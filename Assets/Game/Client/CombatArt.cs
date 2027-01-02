@@ -100,7 +100,7 @@ namespace Hearth.Client
                 length = CombatPose.Seconds(t.Move) * (t.Move == CombatMove.Bow && t.Version == 2 && !bench ? 0.75f : 1f);
             }
             string weapon = gear.MainHand != null && !gear.TwoHanded ? gear.MainHand : "villager/tool_sword";
-            return CombatPose.Of(t.Move, t.Version, math.saturate((time - t.Since) / length), s_pieces, bench ? "villager/tool_sword" : weapon, bench ? "villager/tool_shield" : gear.OffHand);
+            return CombatPose.Of(t.Move, t.Version, math.saturate((time - t.Since) / length), s_pieces, bench && weapon != VillagerModel.StarBlade ? "villager/tool_sword" : weapon, bench ? "villager/tool_shield" : gear.OffHand);
         }
 
         /// <summary>Olha em volta uma vez por volta: o alvo, os outros inimigos, as flechas no ar e o espaço dos lados.</summary>

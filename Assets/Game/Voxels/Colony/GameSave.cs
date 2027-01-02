@@ -88,6 +88,8 @@ namespace Hearth.Village
             public bool starBlade;
             /// <summary>H4-6: a espada e as ferramentas de aço negro; a flecha de obsidiana.</summary>
             public bool blackSword, obsidianArrow, blackPickaxe, blackAxe, pickaxe, axe;
+            /// <summary>I-005: o que o jogador fixou em cada espaço de equipamento.</summary>
+            public System.Collections.Generic.List<PiecesSave.PickDto> gearPicks;
             /// <summary>H4-4: o Miasma (-1: nunca entrou), a última conta, se estava dentro; a máscara e o que resta; o colete de
             /// escamas; o veneno de aranha (até quando); o puxão do sapo; o trato com a bruxa pendente (-1: nenhum).</summary>
             public float miasma = -1f; public double miasmaSince; public bool miasmaInside, mask, scaleVest; public float maskLeft;
@@ -679,6 +681,7 @@ namespace Hearth.Village
                 if (em.HasComponent<Equipment>(e)) { vd.helmet = em.GetComponentData<Equipment>(e).Helmet; vd.vest = em.GetComponentData<Equipment>(e).Vest; vd.coat = em.GetComponentData<Equipment>(e).Coat; vd.suit = em.GetComponentData<Equipment>(e).Suit; vd.scales = em.GetComponentData<Equipment>(e).Scales; vd.longbow = em.GetComponentData<Equipment>(e).Longbow;
                     vd.mask = em.GetComponentData<Equipment>(e).Mask; vd.maskLeft = em.GetComponentData<Equipment>(e).MaskLeft; vd.scaleVest = em.GetComponentData<Equipment>(e).ScaleVest; vd.starBlade = em.GetComponentData<Equipment>(e).StarBlade;
                     vd.blackSword = em.GetComponentData<Equipment>(e).BlackSword; vd.obsidianArrow = em.GetComponentData<Equipment>(e).ObsidianArrow; }
+                vd.gearPicks = PiecesSave.CapturePicks(em, e); // I-005
                 // H4-4: o Miasma, o veneno, o puxão e o trato com a bruxa.
                 if (em.HasComponent<Miasma>(e)) { Miasma mi = em.GetComponentData<Miasma>(e); vd.miasma = mi.Value; vd.miasmaSince = mi.Since; vd.miasmaInside = mi.Inside; }
                 if (em.HasComponent<SpiderPoison>(e)) vd.poisonUntil = em.GetComponentData<SpiderPoison>(e).Until;
@@ -1271,6 +1274,7 @@ namespace Hearth.Village
                 if (v.childAge >= 0f) em.AddComponentData(e, new Child { AgeDays = v.childAge });
                 if (v.helmet || v.vest || v.coat || v.suit || v.scales || v.longbow || v.mask || v.scaleVest || v.starBlade || v.blackSword || v.obsidianArrow)
                     em.AddComponentData(e, new Equipment { Helmet = v.helmet, Vest = v.vest, Coat = v.coat, Suit = v.suit, Scales = v.scales, Longbow = v.longbow, Mask = v.mask, MaskLeft = v.maskLeft, ScaleVest = v.scaleVest, StarBlade = v.starBlade, BlackSword = v.blackSword, ObsidianArrow = v.obsidianArrow });
+                PiecesSave.RestorePicks(em, e, v.gearPicks); // I-005
                 if (v.miasma >= 0f) em.AddComponentData(e, new Miasma { Value = v.miasma, Since = v.miasmaSince, Inside = v.miasmaInside });
                 if (v.poisonUntil > 0) em.AddComponentData(e, new SpiderPoison { Until = v.poisonUntil });
                 if (v.tonguedUntil > 0) em.AddComponentData(e, new Tongued { Until = v.tonguedUntil });

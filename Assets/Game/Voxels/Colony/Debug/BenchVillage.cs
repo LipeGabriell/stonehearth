@@ -181,11 +181,28 @@ namespace Hearth.Village
                 // Uma pilha nova ao lado do estandarte, do tamanho que precisa.
                 int cells = (left + Stockpile.SlotCapacity - 1) / Stockpile.SlotCapacity;
                 int side = math.max(2, (int)math.ceil(math.sqrt(cells)));
-                int3 corner = c.Ground(c.Banner.xz + new int2(-side - 3, 3), c.Banner.y);
+                int3 corner = FreeCorner(c, side);
                 Entity pile = StockpileOps.Create(c.Em, corner, new int2(side, side));
                 left -= StockpileOps.Deposit(c.Em.GetBuffer<StockpileSlot>(pile), item, left);
             }
             return n - left;
+        }
+
+        /// <summary>Um canto ao lado do estandarte sem outra pilha: duas no mesmo lugar e quem busca olha sempre a errada.</summary>
+        static int3 FreeCorner(BenchCall c, int side)
+        {
+            for (int k = 0; ; k++)
+            {
+                int3 corner = c.Ground(c.Banner.xz + new int2(-side - 3, 3 + k * (side + 1)), c.Banner.y);
+                bool free = true;
+                foreach (Entity other in Piles(c.Em))
+                {
+                    Stockpile sp = c.Em.GetComponentData<Stockpile>(other);
+                    for (int x = 0; x < side && free; x++)
+                        for (int z = 0; z < side && free; z++) free = !sp.Contains(new int3(corner.x + x, sp.Min.y, corner.z + z));
+                }
+                if (free || k == 20) return corner;
+            }
         }
 
         static string Take(BenchCall c)

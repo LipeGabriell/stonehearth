@@ -17,7 +17,7 @@ namespace Hearth.Client
     /// e o ofício. "Agora" tem os atributos, as necessidades e o ânimo com o que ajuda e o que pesa, a
     /// aptidão, o ofício com as ferramentas, os trabalhos permitidos e a rotina. "Vida" está em
     /// GameUI.FichaVida.cs e "Magias", só do Druida e do Mago, em GameUI.Magias.cs. "Ordens" só aparece quando há o que mandar fora da vila. No pé, a
-    /// cama, do que gosta e o que se pode pedir. O equipamento de seis espaços ainda não existe no jogo.
+    /// cama, do que gosta e o que se pode pedir. "Equipamentos" está em GameUI.Equipamento.cs.
     /// </summary>
     public partial class GameUI
     {
@@ -27,7 +27,7 @@ namespace Hearth.Client
         Profession _jobPick;
 
         /// <summary>The sheet's open tab, kept while the game runs.</summary>
-        const string SheetNow = "Agora", SheetLife = "Vida";
+        const string SheetNow = "Agora", SheetLife = "Vida", SheetGear = "Equipamentos";
         static string s_sheetTab = SheetNow;
 
         /// <summary>Captures: the sheet's trade grid open.</summary>
@@ -41,7 +41,7 @@ namespace Hearth.Client
         /// <summary>Captures: one of the sheet's tabs.</summary>
         void ShowSheetTab(string tab)
         {
-            s_sheetTab = tab == SheetLife || tab == SheetDeeds || tab == SheetSpells ? tab : SheetNow;
+            s_sheetTab = tab == SheetLife || tab == SheetGear || tab == SheetDeeds || tab == SheetSpells ? tab : SheetNow;
             RenderWindow();
         }
 
@@ -58,7 +58,7 @@ namespace Hearth.Client
                 Add(Cozy.Txt("Escolha alguém.", 16f, Cozy.CremeSuave));
                 return;
             }
-            if (v != _sheetOf) { _sheetOf = v; _jobGrid = false; }
+            if (v != _sheetOf) { _sheetOf = v; _jobGrid = false; _gearTry = null; }
             if (!_jobGrid) _treeFramed = false;
             Villager villager = em.GetComponentData<Villager>(v);
             VillagerNeeds needs = em.GetComponentData<VillagerNeeds>(v);
@@ -71,9 +71,10 @@ namespace Hearth.Client
             foreach (VisualElement strip in new[] { SheetVolcano(em, v), SheetForest(em, v), SheetSwamp(em, v), SheetOffering(em, v) })
                 if (strip != null) orders.Add(strip);
             bool spells = HasSpells(em, v);
-            string tab = (s_sheetTab == SheetDeeds && orders.Count == 0) || (s_sheetTab == SheetSpells && !spells) ? SheetNow : s_sheetTab;
+            string tab = (s_sheetTab == SheetDeeds && orders.Count == 0) || (s_sheetTab == SheetSpells && !spells) || (s_sheetTab == SheetGear && em.HasComponent<Child>(v)) ? SheetNow : s_sheetTab;
             Add(SheetTabs(em, v, tab, orders.Count > 0, spells));
             if (tab == SheetLife) Add(SheetLifeTab(em, v, villager));
+            else if (tab == SheetGear) Add(SheetGearTab(em, v, villager)); // GameUI.Equipamento.cs
             else if (tab == SheetSpells) Add(SheetSpellsTab(em, v, villager));
             else if (tab == SheetDeeds)
                 foreach (VisualElement strip in orders)

@@ -234,6 +234,26 @@ namespace Hearth.Client
             return count;
         }
 
+        /// <summary>As peças do quadro de quem veste um destes torsos, com a matriz de cada uma: Tools/voxart/atravessa.py refaz
+        /// a conta sem o Unity, para ajustar uma roupa e ver na hora o que ainda encosta.</summary>
+        public static void Dump(System.Text.StringBuilder to, string when, System.Predicate<string> torso)
+        {
+            var wearers = new HashSet<string>();
+            foreach (Instance i in Frame) if (i.Posed == null && torso(i.Path)) wearers.Add(i.Owner);
+            foreach (string owner in wearers)
+            {
+                to.Append("# ").Append(owner).Append(' ').Append(when).Append('\n');
+                foreach (Instance i in Frame)
+                {
+                    if (i.Owner != owner || i.Posed != null) continue;
+                    to.Append(i.Path);
+                    for (int r = 0; r < 3; r++)
+                        for (int c = 0; c < 4; c++) to.Append(' ').Append(i.Matrix[r, c].ToString("0.#####", System.Globalization.CultureInfo.InvariantCulture));
+                    to.Append('\n');
+                }
+            }
+        }
+
         /// <summary>Every pair of the frame's models that clip, among the pairs <paramref name="consider"/> accepts.</summary>
         public static List<Hit> Overlaps(List<Instance> frame, System.Func<Instance, Instance, bool> consider)
         {

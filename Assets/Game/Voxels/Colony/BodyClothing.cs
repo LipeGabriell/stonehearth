@@ -38,7 +38,7 @@ namespace Hearth.Village
             _ => false,
         };
 
-        static void Set(ref Equipment g, Item item, bool on)
+        public static void Set(ref Equipment g, Item item, bool on)
         {
             switch (item)
             {
@@ -139,7 +139,7 @@ namespace Hearth.Village
         {
             want = default;
             EntityManager em = EntityManager;
-            if (em.HasComponent<Child>(v) || CoolingDown(v, TaskKind.Equip)) return false;
+            if (em.HasComponent<Child>(v) || CoolingDown(v, TaskKind.Equip) || Loadout.Picked(em, v, GearSlot.Body)) return false;
             bool trade = Professions.Fights(em.GetComponentData<Villager>(v).Profession);
             bool fights = trade || Militia.Fights(em, v); // a milícia convocada também se protege
             BodyDanger danger = DangerOf(v, fights);

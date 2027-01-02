@@ -166,7 +166,7 @@ namespace Hearth.Village
             }
             if (onDuty && !villager.Retired && carried.Count == 0 && _defense.Stance != Stance.Retreat)
             {
-                if (TryTakeProfession(v) || TryUpgradeTool(v, carried, mayMine, mayChop)) return;
+                if (TryTakeProfession(v) || TryChosenGear(v) || TryUpgradeTool(v, carried, mayMine, mayChop)) return;
                 bool arrived = em.GetComponentData<VillagerBody>(v).Feet.Equals(patrolPoint);
                 bool ok = arrived || (Nav.IsStandable(ref _w,patrolPoint) && StartWalk(v,patrolPoint));
                 bool watch = Patrols.Assigned(em,villager).Watch;
@@ -183,6 +183,7 @@ namespace Hearth.Village
             if (carried.Count == 0 && mayHaul && TryCartWork(v)) return; // H2-1: an outpost's cart standing here
             if (TryTakeLunch(v, needs)) return;
             if (TryTakeProfession(v)) return;
+            if (TryChosenGear(v)) return; // I-005: a peça que o jogador escolheu na ficha
             if (TryUpgradeTool(v, carried, mayMine, mayChop)) return;
             if (TryTakeLantern(v)) return;
             if (carried.Count == 0 && TryDress(v)) return; // a roupa de corpo que o perigo de agora pede (BodyClothing)
@@ -1642,17 +1643,19 @@ namespace Hearth.Village
         {
             EntityManager em = EntityManager;
             Equipment gear = em.HasComponent<Equipment>(v) ? em.GetComponentData<Equipment>(v) : default;
-            Item want = !gear.Helmet && Available(v, Item.Helmet, 1) ? Item.Helmet : default;
+            // I-005: o espaço que o jogador fixou não troca sozinho.
+            bool head = !Loadout.Picked(em, v, GearSlot.Head), arms = !Loadout.Picked(em, v, GearSlot.Weapon), off = !Loadout.Picked(em, v, GearSlot.OffHand);
+            Item want = head && !gear.Helmet && Available(v, Item.Helmet, 1) ? Item.Helmet : default;
             // A roupa de corpo: uma por vez, a que o perigo de agora pede (BodyClothing).
             if (want == default && TryDress(v)) return true;
             // H4-5: o arqueiro sem besta pega o arco longo.
             Villager archer = em.GetComponentData<Villager>(v);
-            if (want == default && archer.Profession == Profession.Archer && !archer.IronSword && !gear.Longbow && Available(v, Item.Longbow, 1)) want = Item.Longbow;
+            if (want == default && arms && archer.Profession == Profession.Archer && !archer.IronSword && !gear.Longbow && Available(v, Item.Longbow, 1)) want = Item.Longbow;
             // H4-7: o Guarda pega a lâmina estelar.
-            if (want == default && archer.Profession == Profession.Guard && !gear.StarBlade && Available(v, Item.StarBlade, 1)) want = Item.StarBlade;
+            if (want == default && arms && archer.Profession == Profession.Guard && !gear.StarBlade && Available(v, Item.StarBlade, 1)) want = Item.StarBlade;
             // H4-6: a espada de aço negro, ao Guarda sem a estelar; uma flecha de obsidiana por ataque, ao Arqueiro.
-            if (want == default && archer.Profession == Profession.Guard && !gear.StarBlade && !gear.BlackSword && Available(v, Item.BlackSword, 1)) want = Item.BlackSword;
-            if (want == default && archer.Profession == Profession.Archer && !gear.ObsidianArrow && Available(v, Item.ObsidianArrow, 1)) want = Item.ObsidianArrow;
+            if (want == default && arms && archer.Profession == Profession.Guard && !gear.StarBlade && !gear.BlackSword && Available(v, Item.BlackSword, 1)) want = Item.BlackSword;
+            if (want == default && off && archer.Profession == Profession.Archer && !gear.ObsidianArrow && Available(v, Item.ObsidianArrow, 1)) want = Item.ObsidianArrow;
             if (want == default) return false;
             bool arm = want is Item.Longbow or Item.StarBlade or Item.BlackSword or Item.ObsidianArrow;
             Begin(v, new VillagerTask { Kind = TaskKind.Equip, Item = want, Count = 1 }, (arm ? "buscando " : "vestindo ") + ItemCatalog.Name(want).ToLowerInvariant());
@@ -1663,39 +1666,100 @@ namespace Hearth.Village
         {
             EntityManager em = EntityManager;
             if (!Fetch(v, ref task, task.Item, 1)) return;
+            if (task.Index == ChosenGear) { WearChosen(v, task); return; }
             Equipment gear = em.HasComponent<Equipment>(v) ? em.GetComponentData<Equipment>(v) : default;
             // Já veste uma destas: a peça buscada fica na mão e volta ao estoque.
             if (Pieces.Worn(em, v, task.Item) > 0) { Finish(v); return; }
             Carrying c = Carried(v);
             if (c.Item == task.Item && c.Count > 0) SetCarried(v, c.Item, c.Count - 1);
-            if (task.Item == Item.Helmet) gear.Helmet = true;
-            else if (BodyClothing.Wear(em, v, task.Item, ref gear)) { } // uma roupa de corpo por vez: a que estava volta ao estoque
-            else if (task.Item == Item.HerbMask) { gear.Mask = true; gear.MaskLeft = Hearth.Voxels.SwampRules.MaskDays; } // H4-4
-            else if (task.Item == Item.Longbow) gear.Longbow = true; // H4-5
-            else if (task.Item == Item.StarBlade)
+            if (BodyClothing.Wear(em, v, task.Item, ref gear)) // uma roupa de corpo por vez: a que estava volta ao estoque
             {
-                gear.StarBlade = true; // H4-7
-                if (gear.BlackSword) StockpileOps.Drop(em, Item.BlackSword, 1, em.GetComponentData<VillagerBody>(v).Feet); // a de aço negro fica para outro
-                gear.BlackSword = false;
+                if (em.HasComponent<Equipment>(v)) em.SetComponentData(v, gear); else em.AddComponentData(v, gear);
+                WornChanged(v, task.Item); // Ofícios: a peça vestida vai com ele; a tirada volta
             }
-            else if (task.Item == Item.BlackSword) TakeBlackSword(v, ref gear); // H4-6
-            else if (task.Item == Item.ObsidianArrow) gear.ObsidianArrow = true; // H4-6: gasta no ataque em que lutar (Combat.SpendArrow)
-            else { SetCarried(v, c.Item, c.Count); Finish(v); return; } // nada que se vista: não some, volta ao estoque
-            if (em.HasComponent<Equipment>(v)) em.SetComponentData(v, gear); else em.AddComponentData(v, gear);
-            WornChanged(v, task.Item); // Ofícios: a peça vestida vai com ele; a tirada volta
+            else if (Loadout.SlotOf(task.Item, out _)) LayDown(v, Loadout.Wear(em, v, task.Item, default)); // uma por espaço: a de antes volta ao estoque
+            else SetCarried(v, c.Item, c.Count); // nada que se vista: não some, volta ao estoque
             Finish(v);
         }
 
-        /// <summary>H4-6: a espada de aço negro no lugar da de ferro, que volta ao estoque.</summary>
-        void TakeBlackSword(Entity v, ref Equipment gear)
+        /// <summary>O que saiu do corpo fica aos pés, para alguém guardar.</summary>
+        void LayDown(Entity v, List<Item> off)
+        {
+            int3 feet = EntityManager.GetComponentData<VillagerBody>(v).Feet;
+            foreach (Item item in off) StockpileOps.Drop(EntityManager, item, 1, feet, FlowCause.Moved);
+        }
+
+        // ------------------------------------------------------------------ o que o jogador escolheu (I-005)
+
+        /// <summary>VillagerTask.Index de quem busca a peça que o jogador escolheu na ficha.</summary>
+        const int ChosenGear = 1;
+
+        /// <summary>A peça que o jogador escolheu para um espaço: vai buscar. Se ela já não existe, o espaço volta ao automático, com um aviso.</summary>
+        bool TryChosenGear(Entity v)
         {
             EntityManager em = EntityManager;
-            gear.BlackSword = true;
-            Villager guard = em.GetComponentData<Villager>(v);
-            if (!guard.IronSword) return;
-            guard.IronSword = false;
-            em.SetComponentData(v, guard);
-            StockpileOps.Drop(em, Item.Sword, 1, em.GetComponentData<VillagerBody>(v).Feet);
+            if (!em.HasBuffer<GearPick>(v) || em.GetBuffer<GearPick>(v, true).Length == 0 || Carried(v).Count > 0 || CoolingDown(v, TaskKind.Equip)) return false;
+            using NativeArray<GearPick> picks = em.GetBuffer<GearPick>(v).ToNativeArray(Allocator.Temp);
+            foreach (GearPick pick in picks)
+            {
+                if (pick.Bare)
+                {
+                    if (!pick.Done) { LayDown(v, Loadout.TakeOff(em, v, pick.Slot)); MarkPicked(v, pick.Slot, true); }
+                    continue;
+                }
+                bool on = Loadout.Wears(Worn.Of(em, v), pick.Item, pick.Record);
+                if (on != pick.Done) MarkPicked(v, pick.Slot, on); // a flecha gasta se busca outra vez
+                if (on) continue;
+                if (!Loadout.Allowed(em, v, pick.Item, out string why) || !StillThere(v, pick, out why))
+                {
+                    Loadout.Free(em, v, pick.Slot);
+                    ColonyLog.Post(em, $"{em.GetComponentData<Villager>(v).Name} não vai usar {ItemCatalog.Name(pick.Item).ToLowerInvariant()}: {why}.", MessageKind.Villager, null, v);
+                    continue;
+                }
+                if (!Available(v, pick.Item, 1)) continue; // está na mão de alguém ou reservada: espera
+                Begin(v, new VillagerTask { Kind = TaskKind.Equip, Item = pick.Item, Count = 1, Index = ChosenGear }, "buscando " + ItemCatalog.Name(pick.Item).ToLowerInvariant());
+                return true;
+            }
+            return false;
+        }
+
+        /// <summary>A peça exata ainda está onde ele mora?</summary>
+        bool StillThere(Entity v, in GearPick pick, out string why)
+        {
+            EntityManager em = EntityManager;
+            Entity home = Settlements.HomeOf(em, v);
+            why = "não há mais no estoque";
+            if (home == Entity.Null) return false;
+            int units = Pieces.Physical(em, home, pick.Item);
+            if (units <= 0) return false;
+            if (pick.Record.Count == 0) return units > Pieces.Count(em, home, pick.Item);
+            foreach (Piece p in Pieces.Of(em, home)) if (p.Count > 0 && p.SameAs(pick.Record)) return true;
+            why = "outra pessoa ficou com a peça escolhida";
+            return false;
+        }
+
+        void MarkPicked(Entity v, GearSlot slot, bool done)
+        {
+            DynamicBuffer<GearPick> all = EntityManager.GetBuffer<GearPick>(v);
+            for (int i = 0; i < all.Length; i++)
+            {
+                if (all[i].Slot != slot) continue;
+                GearPick p = all[i];
+                p.Done = done;
+                all[i] = p;
+            }
+        }
+
+        void WearChosen(Entity v, VillagerTask task)
+        {
+            EntityManager em = EntityManager;
+            // Mudou de ideia enquanto ele ia buscar: a peça fica na mão e volta ao estoque.
+            if (!Loadout.SlotOf(task.Item, out GearSlot slot) || !Loadout.PickOf(em, v, slot, out GearPick pick) || pick.Bare || pick.Item != task.Item) { Finish(v); return; }
+            Carrying c = Carried(v);
+            if (c.Item == task.Item && c.Count > 0) SetCarried(v, c.Item, c.Count - 1);
+            LayDown(v, Loadout.Wear(em, v, pick.Item, pick.Record, plain: pick.Record.Count == 0));
+            MarkPicked(v, slot, true);
+            Finish(v);
         }
 
         /// <summary>Someone knocked down nearby: the healer goes at once; anyone else once the raid is over.</summary>
@@ -2787,7 +2851,7 @@ namespace Hearth.Village
         {
             EntityManager em = EntityManager;
             var soldier = em.GetComponentData<Villager>(v);
-            if (!soldier.IronSword && !Combat.HasBlade(em, v) && Professions.BetterWeapon(soldier.Profession, soldier.Experience, out Item better) &&
+            if (!soldier.IronSword && !Combat.HasBlade(em, v) && !Loadout.Picked(em, v, GearSlot.Weapon) && Professions.BetterWeapon(soldier.Profession, soldier.Experience, out Item better) &&
                 (carried.Count == 0 ? Available(v, better, 1) : carried.Item == better))
             {
                 Begin(v, new VillagerTask { Kind = TaskKind.TakeProfession, Item = better, Count = 1, Index = 3 },
@@ -2801,6 +2865,7 @@ namespace Hearth.Village
             bool Take(WorkKind work)
             {
                 // A melhor primeiro (aço negro, ferro, comum); ninguém troca a que tem por uma pior.
+                if (Loadout.Picked(em, v, work == WorkKind.Mine ? GearSlot.Pickaxe : GearSlot.Axe)) return false;
                 float has = tools.Speed(work == WorkKind.Mine);
                 Professions.IronTool(work, out Item iron);
                 return Better(Professions.BlackTool(work)) || Better(iron) || Better(Professions.CommonTool(work));
@@ -2823,24 +2888,30 @@ namespace Hearth.Village
         bool ReturnProfessionTool(Entity v, Profession profession)
         {
             if (!Professions.Tool(profession, out Item oldTool)) return false;
+            bool some = !Combat.PlainGivenUp(EntityManager, v, profession); // X-010: a arma simples já voltou quando ele pegou a melhor
             if (Professions.BetterWeapon(profession, int.MaxValue, out Item better))
             {
                 var who = EntityManager.GetComponentData<Villager>(v);
-                if (who.IronSword) oldTool = better;
+                if (who.IronSword) { oldTool = better; some = true; }
                 who.IronSword = false;
                 EntityManager.SetComponentData(v, who);
             }
-            // H4-6: a espada de aço negro e a flecha não gasta ficam para quem luta.
+            Loadout.Free(EntityManager, v, GearSlot.Weapon);
+            Loadout.Free(EntityManager, v, GearSlot.OffHand);
+            // H4-6: as armas especiais e a flecha não gasta ficam para quem luta.
             if (EntityManager.HasComponent<Equipment>(v))
             {
                 Equipment gear = EntityManager.GetComponentData<Equipment>(v);
                 int3 feet = EntityManager.GetComponentData<VillagerBody>(v).Feet;
                 if (gear.BlackSword) StockpileOps.Drop(EntityManager, Item.BlackSword, 1, feet);
+                if (gear.StarBlade) StockpileOps.Drop(EntityManager, Item.StarBlade, 1, feet);
+                if (gear.Longbow) StockpileOps.Drop(EntityManager, Item.Longbow, 1, feet);
                 if (gear.ObsidianArrow) StockpileOps.Drop(EntityManager, Item.ObsidianArrow, 1, feet);
-                gear.BlackSword = gear.ObsidianArrow = false;
+                gear.BlackSword = gear.StarBlade = gear.Longbow = gear.ObsidianArrow = false;
                 EntityManager.SetComponentData(v, gear);
             }
-            if (Carried(v).Count == 0) SetCarried(v, oldTool, 1);
+            if (!some) { }
+            else if (Carried(v).Count == 0) SetCarried(v, oldTool, 1);
             else StockpileOps.Drop(EntityManager, oldTool, 1, EntityManager.GetComponentData<VillagerBody>(v).Feet, FlowCause.Moved);
             WornChanged(v, default);
             return true;
@@ -2911,12 +2982,11 @@ namespace Hearth.Village
             {
                 var guard = em.GetComponentData<Villager>(v);
                 if (!guard.IronSword && Professions.BetterWeapon(guard.Profession, guard.Experience, out Item better) && better == task.Item
-                    && Professions.Tool(guard.Profession, out Item plain))
+                    && Professions.Tool(guard.Profession, out _))
                 {
-                    guard.IronSword = true;
-                    em.SetComponentData(v, guard);
-                    SetCarried(v, plain, 1);
-                    WornChanged(v, better);
+                    SetCarried(v, better, 0);
+                    List<Item> off = Loadout.Wear(em, v, better, default); // a simples (ou o arco longo) volta na mão
+                    if (off.Count > 0) { SetCarried(v, off[0], 1); off.RemoveAt(0); LayDown(v, off); }
                 }
                 Finish(v);
                 return;

@@ -162,8 +162,8 @@ Peças novas em `CozyPecas.cs`: `Faixa`, `Quadro` (cartão com a faixa da famíl
 - **Um fato, um lugar**: o ataque aparece no cartão que para o jogo; fechado o cartão, vai para o alerta sob o relógio. Nunca
   vira cartão à esquerda. O encontro (a pergunta de alguém) também não repete a notícia embaixo do próprio cartão.
 - **Diverge das pranchas**: a janela tem 638 px de altura livre entre o HUD e a barra (as pranchas usam até 770), por isso
-  Moradores tem páginas e a ficha com doença rola um pouco; Baloo 2 e Nunito no lugar de Georgia e Segoe UI; a ficha não
-  tem a aba Equipamentos (a mecânica não existe, I-005) nem "Levar à enfermaria" (não há essa ordem no jogo).
+  Moradores tem páginas e a ficha com doença rola um pouco; Baloo 2 e Nunito no lugar de Georgia e Segoe UI; a ficha
+  não tem "Levar à enfermaria" (não há essa ordem no jogo); a aba Equipamentos entrou em 02/01/2027.
 
 ## Lotes 6, 7 e 8 (26/12)
 

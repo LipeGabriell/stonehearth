@@ -30,7 +30,7 @@ namespace Hearth.Village
             void Add(bool has, Item item) { if (has) list.Add((item, 1)); }
             Villager me = em.GetComponentData<Villager>(v);
             if (me.IsTrader) return list;
-            if (Professions.Tool(me.Profession, out Item tool))
+            if (Professions.Tool(me.Profession, out Item tool) && (me.IronSword || !Combat.PlainGivenUp(em, v, me.Profession)))
                 list.Add((me.IronSword && Professions.BetterWeapon(me.Profession, int.MaxValue, out Item better) ? better : tool, 1));
             if (em.HasComponent<ToolGrade>(v))
             {
@@ -118,9 +118,11 @@ namespace Hearth.Village
         {
             if (!em.HasComponent<VillagerBody>(v)) return;
             int3 at = em.GetComponentData<VillagerBody>(v).Feet;
-            if (Professions.Tool(who.Profession, out Item tool))
+            if (Professions.Tool(who.Profession, out Item tool) && (who.IronSword || !Combat.PlainGivenUp(em, v, who.Profession)))
                 StockpileOps.Drop(em, who.IronSword && Professions.BetterWeapon(who.Profession, int.MaxValue, out Item better) ? better : tool, 1, at);
             who.IronSword = false;
+            Loadout.Free(em, v, GearSlot.Weapon);
+            Loadout.Free(em, v, GearSlot.OffHand);
             if (!em.HasComponent<Equipment>(v)) return;
             Equipment gear = em.GetComponentData<Equipment>(v);
             if (gear.BlackSword) StockpileOps.Drop(em, Item.BlackSword, 1, at);

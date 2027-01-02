@@ -103,6 +103,99 @@ namespace Hearth.Voxels.Tests
             ColonyLog.Post(_em, $"{name} ganhou o apelido de \"Lenhador de mão cheia\" (50 feitos).", MessageKind.Goal, null, _laura);
         }
 
+        /// <summary>I-005: a aba Equipamentos. Selecionar só mostra; Equipar faz a pessoa ir buscar; o espaço fica fixo até
+        /// voltar ao automático.</summary>
+        [UnityTest, Timeout(1800000)]
+        public IEnumerator Equipamentos()
+        {
+            yield return Village(14);
+            var wrong = new List<string>();
+            Trade(_laura, Profession.Guard, 640);
+            Put(_laura, new ToolGrade { IronPickaxe = true, Axe = true });
+            Put(_laura, new Equipment { Helmet = true });
+            Bench("dar item=Sword n=3");
+            Bench("dar item=BlackSword n=1");
+            Bench("dar item=FurCoat n=2");
+            Bench("dar item=Vest n=2");
+            Bench("dar item=ScaleArmor n=1");
+            Bench("dar item=SalamanderSuit n=1");
+            Bench("dar item=HerbMask n=1");
+            Entity village = Settlements.Village(_em);
+            var smith = new Hearth.Village.Villager { Id = 901, Profession = Profession.Smith, Experience = TradeLevels.MasterAt };
+            smith.Name = "Osvaldo";
+            Pieces.Add(_em, village, Pieces.Made(smith, Item.Sword, CraftQuality.Epic));
+            Pieces.Add(_em, village, Pieces.Made(smith, Item.Vest, CraftQuality.Rare));
+            yield return Frames(10);
+
+            foreach ((int w, int h) in new[] { (1600, 900), (1280, 720), (1920, 1080) })
+            {
+                Screen(w, h);
+                yield return Frames(6);
+                yield return Open(_laura, "Equipamentos");
+                yield return Press("equip-espaco-Arma");
+                yield return Shot($"ficha-equip-arma-{w}", wrong);
+                yield return Press("equip-peca-Sword-3");
+                Assert.IsNotNull(_root.Q("equip-selecionada"), "a peça selecionada ao lado da em uso");
+                yield return Shot($"ficha-equip-espada-epica-{w}", wrong);
+            }
+            Screen(1600, 900);
+            yield return Frames(6);
+            Assert.IsFalse(Loadout.Picked(_em, _laura, GearSlot.Weapon), "selecionar só mostra a prévia");
+            StringAssert.StartsWith("+", TextOf("equip-ganho-Ataque"));
+            yield return Press("equip-equipar");
+            Assert.IsTrue(Loadout.PickOf(_em, _laura, GearSlot.Weapon, out GearPick pick) && pick.Record.Quality == CraftQuality.Epic && !pick.Done);
+            StringAssert.Contains("Vai buscar", TextOf("equip-escolha"));
+            Call("SetSpeed", 4f);
+            Entity colony = Colony.Ensure(_em);
+            int pauses = 0;
+            string did = "", last = null;
+            for (int i = 0; i < 6000 && !Loadout.Wears(Worn.Of(_em, _laura), Item.Sword, pick.Record); i++)
+            {
+                // Um aviso de perigo (um bando, um incêndio) para o jogo até alguém mandar seguir.
+                if (_em.GetComponentData<ColonyClock>(colony).TimeScale <= 0f) { pauses++; Call("SetSpeed", 4f); }
+                VillagerTask doing = _em.GetComponentData<VillagerTask>(_laura);
+                string now = $"{doing.Kind} {doing.Step}";
+                if (now != last && did.Length < 600) did += $" | {i}: {now}";
+                last = now;
+                yield return null;
+            }
+            Call("SetSpeed", 0f);
+            Assert.IsTrue(Loadout.Wears(Worn.Of(_em, _laura), Item.Sword, pick.Record),
+                $"foi buscar a épica (parou {pauses} vezes; ainda escolhida: {Loadout.Picked(_em, _laura, GearSlot.Weapon)}; fez{did})");
+            Debug.Log($"[telas] buscou a épica; parou {pauses} vezes; fez{did}");
+            yield return Open(_laura, "Equipamentos");
+            yield return Shot("ficha-equip-escolhida-1600", wrong);
+            StringAssert.Contains("Escolhida por você", TextOf("equip-escolha"));
+            yield return Press("equip-automatico");
+            Assert.IsFalse(Loadout.Picked(_em, _laura, GearSlot.Weapon));
+
+            // As roupas, uma a uma, na prévia.
+            yield return Press("equip-espaco-Corpo");
+            foreach (Item item in new[] { Item.Vest, Item.FurCoat, Item.SalamanderSuit, Item.ScaleArmor })
+            {
+                VisualElement card = null;
+                _root.Query<VisualElement>().ForEach(e => { if (e.name != null && e.name.StartsWith($"equip-peca-{item}-")) card = e; });
+                Assert.IsNotNull(card, item + " na lista");
+                Click(card, item.ToString());
+                yield return Frames(5);
+                yield return Shot($"ficha-equip-corpo-{item}-1600", wrong);
+            }
+            yield return Press("equip-espaco-Ferramenta");
+            yield return Shot("ficha-equip-ferramenta-1600", wrong);
+            yield return Press("equip-espaco-Mão livre");
+            yield return Shot("ficha-equip-mao-livre-1600", wrong);
+            yield return Press("equip-espaco-Cabeça");
+            yield return Press("equip-tirar");
+            Assert.IsTrue(Loadout.PickOf(_em, _laura, GearSlot.Head, out pick) && pick.Bare);
+            // Quem não luta: a arma explica por que não há o que trocar.
+            Trade(_par, Profession.Farmer, 100);
+            yield return Open(_par, "Equipamentos");
+            yield return Press("equip-espaco-Arma");
+            yield return Shot("ficha-equip-fazendeiro-1600", wrong);
+            StringAssert.Contains("Guarda", TextOf("equip-sem-peca"));
+            Assert.IsEmpty(wrong, string.Join("\n", wrong));
+        }
+
         [UnityTest, Timeout(1800000)]
         public IEnumerator Telas()
         {
