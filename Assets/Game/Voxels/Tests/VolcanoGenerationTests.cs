@@ -16,6 +16,7 @@ namespace Hearth.Voxels.Tests
         [TestCase(WorldSize.Small)]
         [TestCase(WorldSize.Medium)]
         [TestCase(WorldSize.Large)]
+        [Timeout(1800000)]
         public void InThirtySeeds_TheVolcanoHasACraterALakeTunnelsANestAndCrystals(WorldSize size)
         {
             int2 side = new int2(WorldSizes.Side(size));

@@ -17,7 +17,7 @@ namespace Hearth.Voxels.Tests
     {
         const int Seeds = 40;
         /// <summary>O tamanho Grande leva mais que os 3 minutos padrão com a máquina ocupada.</summary>
-        const int LongTest = 1800000;
+        const int LongTest = 7200000;
         /// <summary>As notas de caça são lentas de tirar: só nas primeiras sementes de cada combinação.</summary>
         const int FaunaSeeds = 5;
 

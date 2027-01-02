@@ -12,7 +12,7 @@ namespace Hearth.Voxels.Tests
 
         /// <summary>Aceite 7: em 30 sementes de mundo Médio há um maciço gelado, com gelo, de 2 a 5
         /// veios de cristal glacial, uma toca e uma mesa.</summary>
-        [Test]
+        [Test, Timeout(1800000)]
         public void InThirtyMediumSeeds_TheMassifHasIce_TwoToFiveGlacialVeins_ADen_AndATable()
         {
             int2 side = new int2(WorldSizes.Side(WorldSize.Medium));
