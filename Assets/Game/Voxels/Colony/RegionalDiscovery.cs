@@ -153,10 +153,12 @@ namespace Hearth.Village
                 nearest = i;
                 distance = d;
             }
+            // The ground is worked out at the end, for the chosen opening alone: it is the slow part.
+            float2 opening = default;
             if (nearest >= 0)
             {
                 CaveTunnel entrance = map.Tunnels[nearest];
-                point = SurfaceAt(entrance.B, ctx);
+                opening = entrance.B;
                 chamber = entrance.A;
             }
             foreach (Cavern cave in map.Caverns)
@@ -165,11 +167,13 @@ namespace Hearth.Village
                 float d = math.distancesq(cave.Skylight, (float2)from);
                 if (d >= distance) continue;
                 distance = d;
-                point = SurfaceAt(cave.Skylight, ctx);
+                opening = cave.Skylight;
                 chamber = cave.Centre;
                 skylight = true;
             }
-            return nearest >= 0 || skylight;
+            if (nearest < 0 && !skylight) return false;
+            point = SurfaceAt(opening, ctx);
+            return true;
         }
 
         static int3 SurfaceAt(float2 at, in TerrainContext ctx)

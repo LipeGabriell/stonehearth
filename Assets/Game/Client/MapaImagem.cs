@@ -1,3 +1,4 @@
+using System;
 using Hearth.Village;
 using Unity.Collections;
 using Unity.Mathematics;
@@ -26,12 +27,23 @@ namespace Hearth.Client
         {
             if (pintura == null || !pintura.Draw(Textura.GetRawTextureData<Color32>(), _largura, _altura, origem, blocosPorPonto, Coberto, CobertoOutro, Fora)) return false;
             Textura.Apply(false);
+            _regioes = null; // a textura já não mostra a grade
             return true;
         }
 
-        /// <summary>A grade de regiões: a vista mais afastada do mapa grande.</summary>
+        /// <summary>A grade que a textura mostra agora (nula: mostra outra coisa).</summary>
+        byte[] _regioes;
+        int2 _quantas;
+        float3 _vista;
+
+        /// <summary>A grade de regiões: a vista mais afastada do mapa grande. Igual à que já está na textura, não é refeita.</summary>
         public void Regioes(NativeArray<byte> regioes, int2 quantas, float2 origem, float blocosPorPonto)
         {
+            var vista = new float3(origem, blocosPorPonto);
+            if (_regioes != null && _quantas.Equals(quantas) && _vista.Equals(vista) && regioes.AsReadOnlySpan().SequenceEqual(_regioes)) return;
+            _regioes = regioes.ToArray();
+            _quantas = quantas;
+            _vista = vista;
             MapPaintSystem.DrawRegions(Textura.GetRawTextureData<Color32>(), _largura, _altura, origem, blocosPorPonto, regioes, quantas,
                 Cozy.Fundo, Cozy.MadeiraClara, Cozy.Musgo, Cozy.Barra);
             Textura.Apply(false);
@@ -39,7 +51,7 @@ namespace Hearth.Client
 
         public void Soltar()
         {
-            if (Textura != null) Object.Destroy(Textura);
+            if (Textura != null) UnityEngine.Object.Destroy(Textura);
         }
     }
 }

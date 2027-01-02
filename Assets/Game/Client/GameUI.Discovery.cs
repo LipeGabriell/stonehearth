@@ -37,9 +37,8 @@ namespace Hearth.Client
             if (!em.HasBuffer<RegionalSite>(colony) || em.GetBuffer<RegionalSite>(colony, true).Length == 0)
             {
                 DiscoveryText(panel, "Leve um morador para dentro de uma caverna. Ordens de mineração e coleta ajudam a abrir o caminho.");
-                TerrainContext terrain = VoxelWorldBootstrap.TerrainContextOf(em);
-                int3 banner = em.GetComponentData<ColonyBanner>(colony).Cell;
-                if (RegionalDiscovery.TryLead(terrain, banner.xz, out int3 mouth, out float2 chamber, out bool skylight))
+                int2 banner = em.GetComponentData<ColonyBanner>(colony).Cell.xz;
+                if (CaveLead(em, config.GetSingleton<VoxelWorldConfig>(), banner, out int3 mouth, out float2 chamber, out bool skylight))
                 {
                     panel.Add(Cozy.Button(skylight ? "Ver abertura no teto" : "Ver entrada na encosta",
                         () => ViewDiscovery(mouth, false), Cozy.Sage, 11f));
@@ -144,6 +143,25 @@ namespace Hearth.Client
                 panel.Add(card);
             }
             if (!highlandMapped) AddHighlandLead(panel, em, colony);
+        }
+
+        (ulong Seed, int Version, int2 Size, byte Style, int2 Banner)? _caveLeadOf;
+        (int3 Mouth, float2 Chamber, bool Skylight) _caveLead;
+
+        /// <summary>The nearest cave opening, looked for once for each world and banner: it depends on nothing else,
+        /// and the window is drawn again every few moments. Not finding one is not kept (the map may not be there yet).</summary>
+        bool CaveLead(EntityManager em, in VoxelWorldConfig world, int2 banner, out int3 mouth, out float2 chamber, out bool skylight)
+        {
+            (ulong, int, int2, byte, int2) of = (world.Seed, world.GeneratorVersion, world.WorldSizeInColumns, world.TerrainStyle, banner);
+            if (_caveLeadOf.HasValue && _caveLeadOf.Value.Equals(of))
+            {
+                (mouth, chamber, skylight) = _caveLead;
+                return true;
+            }
+            if (!RegionalDiscovery.TryLead(VoxelWorldBootstrap.TerrainContextOf(em), banner, out mouth, out chamber, out skylight)) return false;
+            _caveLeadOf = of;
+            _caveLead = (mouth, chamber, skylight);
+            return true;
         }
 
         void AddHighlandLead(VisualElement panel, EntityManager em, Entity colony)

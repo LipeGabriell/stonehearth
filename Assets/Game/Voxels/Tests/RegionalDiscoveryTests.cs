@@ -38,6 +38,47 @@ namespace Hearth.Voxels.Tests
             Assert.AreEqual(eyes.y - 1, RegionalDiscovery.Capture(em, colony)[0].entranceY);
         }
 
+        /// <summary>The lead on the map is the nearest opening, and its point stands on the ground there.</summary>
+        [Test]
+        public void TheCaveLead_IsTheNearestOpening_AndStandsOnItsGround()
+        {
+            using var world = new World("Cave lead");
+            EntityManager em = world.EntityManager;
+            world.CreateSystem<SubchunkStreamingSystem>();
+            VoxelWorldBootstrap.CreateWorld(em, VoxelWorldBootstrap.ConfigForTest(777, 32));
+            TerrainContext terrain = VoxelWorldBootstrap.TerrainContextOf(em);
+            int found = 0;
+            for (int x = 64; x < 512; x += 128)
+            for (int z = 64; z < 512; z += 128)
+            {
+                if (!RegionalDiscovery.TryLead(terrain, new int2(x, z), out int3 point, out float2 chamber, out bool skylight)) continue;
+                found++;
+                TerrainColumn ground = TerrainGenerator.Column(point.x, point.z, terrain);
+                Assert.AreEqual(ground.Surface + 1, point.y, $"from {x}, {z}");
+                float2 opening = default;
+                float best = float.PositiveInfinity;
+                foreach (Cavern cave in terrain.Map.Caverns)
+                {
+                    float d = math.distancesq(cave.Skylight, new float2(x, z));
+                    if (cave.SkyRadius > 0f && d < best) { best = d; opening = cave.Skylight; }
+                }
+                if (skylight) Assert.AreEqual((int2)math.floor(opening), point.xz, $"from {x}, {z}");
+                else
+                {
+                    bool mouth = false;
+                    foreach (CaveTunnel tunnel in terrain.Map.Tunnels)
+                        if (((int2)math.floor(tunnel.B)).Equals(point.xz) && tunnel.A.Equals(chamber))
+                        {
+                            mouth = true;
+                            Assert.LessOrEqual(math.distancesq(tunnel.B, new float2(x, z)), best, $"from {x}, {z}");
+                            break;
+                        }
+                    Assert.IsTrue(mouth, $"from {x}, {z}: the point is a tunnel's mouth");
+                }
+            }
+            Assert.Greater(found, 0, "the natural seed has an opening");
+        }
+
         [Test]
         public void TheFirstHighlandVisit_RecordsAColdSlope_TheColdIsTheGeneralRuleNow()
         {

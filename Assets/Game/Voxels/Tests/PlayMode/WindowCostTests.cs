@@ -64,6 +64,9 @@ namespace Hearth.Voxels.Tests
                 ("cidade", "Diário"), ("cidade", "Vizinhos"), ("cidade", "Mapa"), ("postos", ""), ("fogueira", ""), ("ficha", ""),
             })
             {
+                // HEARTH_JANELAS="Mapa;Lista" mede só estas (a aba, ou a janela que não tem abas).
+                string only = System.Environment.GetEnvironmentVariable("HEARTH_JANELAS");
+                if (!string.IsNullOrEmpty(only) && System.Array.IndexOf(only.Split(';'), tab.Length > 0 ? tab : kind) < 0) continue;
                 if (kind == "ficha") GameUI.Instance.OpenSheet(one);
                 else GameUI.Instance.OpenWindow(kind, tab);
                 yield return Frames(20);
