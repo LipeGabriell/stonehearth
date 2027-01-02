@@ -79,7 +79,7 @@ namespace Hearth.Village
             var found = new System.Collections.Generic.List<TreeSite>();
             // (Each tree on its own, the quick way: its foot log in the world tells it stands; if
             // that log is a neighbour's, felling finds the right tree from it.)
-            foreach (TreeSite t in TreeScanJob.Scan(ctx, c0, c1, alone: true))
+            foreach (TreeSite t in TreeScan.Scan(ctx, c0, c1, alone: true))
                 if (!t.BearsFruit && reader.IsLoaded(t.Base) && reader.Block(t.Base) == BlockIds.Log) found.Add(t); // standing; fruit trees are spared
             found.Sort((a, b) => math.lengthsq(a.Base - banner).CompareTo(math.lengthsq(b.Base - banner)));
             int marked = 0, wood = 0;
@@ -106,7 +106,7 @@ namespace Hearth.Village
             var found = new System.Collections.Generic.List<TreeSite>();
             var cells = new System.Collections.Generic.List<int3>();
             // (The quick way, each tree on its own: one with fruit hanging in the world is real.)
-            foreach (TreeSite t in TreeScanJob.Scan(ctx, c0, c1, alone: true))
+            foreach (TreeSite t in TreeScan.Scan(ctx, c0, c1, alone: true))
             {
                 if (!t.BearsFruit || !reader.IsLoaded(t.Base) || reader.Block(t.Base) != BlockIds.Log) continue;
                 Flora.FruitCells(t, cells);

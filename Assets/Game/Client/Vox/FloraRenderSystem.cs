@@ -16,7 +16,9 @@ namespace Hearth.Client
     [UpdateInGroup(typeof(PresentationSystemGroup))]
     public partial class FloraRenderSystem : SystemBase
     {
-        const int Region = 32;
+        const int Region = Grove.Side;
+        /// <summary>Regions this near what the camera looks at are waited for; the others come in from the background.</summary>
+        const float AtOnce = 48f;
         const float Reach = 96f;
         const float TreeScale = 5f;     // trees: half a block per voxel (their models' detail)
         const float BushScale = 2f;     // bushes: a fifth of a block per voxel
@@ -30,7 +32,7 @@ namespace Hearth.Client
         }
 
         /// <summary>What grows in a region, the subchunks it stands in, and its cave mushrooms and bare trees.</summary>
-        sealed class Grove
+        sealed class Stand
         {
             public readonly List<Site> Sites = new List<Site>();
             public int3[] Subchunks;
@@ -39,7 +41,8 @@ namespace Hearth.Client
             public readonly List<(Vector3 Middle, float Height, float Trunk)> Bare = new List<(Vector3, float, float)>();
         }
 
-        readonly Dictionary<int2, Grove> _regions = new Dictionary<int2, Grove>();
+        readonly Dictionary<int2, Stand> _regions = new Dictionary<int2, Stand>();
+        RegionScans<Grove> _groves;
         SwaySet _plants;
         ComponentLookup<SubchunkVersion> _versions;
         float2 _seed = new float2(float.NaN, float.NaN);
@@ -54,7 +57,11 @@ namespace Hearth.Client
             RequireForUpdate<VoxelWorldState>();
             _versions = GetComponentLookup<SubchunkVersion>(true);
             _plants = new SwaySet(plants: true);
+            _groves = World.GetOrCreateSystemManaged<Hearth.Village.TreeEntitySystem>().Groves;
         }
+
+        /// <summary>Nothing is being looked for when the world goes: the map it reads goes with it.</summary>
+        protected override void OnStopRunning() => _groves.Dispose();
 
         protected override void OnDestroy() => _plants.Dispose();
 
@@ -134,29 +141,18 @@ namespace Hearth.Client
             return VoxArt.Mesh(mushroom ? second ? "flora/mushroom_1" : "flora/mushroom_0" : second ? "flora/bush_1" : "flora/bush_0");
         }
 
-        Grove GroveOf(int2 region, in TerrainContext ctx, int3 size)
+        /// <summary>What grows in a region; null while it is still being looked for.</summary>
+        Stand StandOf(int2 region, in TerrainContext ctx, int3 size, bool now)
         {
-            if (_regions.TryGetValue(region, out Grove grove)) return grove;
-            grove = new Grove();
-            int2 min = region * Region, max = min + Region - 1;
-            int2 c0 = (int2)math.floor((float2)min / Flora.Grid), c1 = (int2)math.floor((float2)max / Flora.Grid);
-            // A tree's trunk sits within a cell of its grid cell's corner; take the region's own.
-            foreach (TreeSite t in TreeScanJob.Scan(ctx, c0 - 1, c1 + 1))
-                if (t.Base.x >= min.x && t.Base.x <= max.x && t.Base.z >= min.y && t.Base.z <= max.y)
-                    grove.Sites.Add(new Site { Tree = t });
-            foreach (int3 b in BushScanJob.Scan(ctx, c0 - 1, c1 + 1))
-                if (b.x >= min.x && b.x <= max.x && b.z >= min.y && b.z <= max.y)
-                    grove.Sites.Add(new Site { IsBush = true, Bush = b });
-            // Cave mushrooms: only the few columns that may have them are looked at.
-            for (int z = min.y; z <= max.y; z++)
-            for (int x = min.x; x <= max.x; x++)
-            {
-                if (!TerrainGenerator.MushroomColumn(x, z, ctx.SeedOffset)) continue;
-                TerrainColumn column = TerrainGenerator.Column(x, z, ctx);
-                if (!TerrainGenerator.TryMushroom(x, z, column, ctx.SeedOffset, out int3 at)) continue;
-                grove.Sites.Add(new Site { IsBush = true, IsMushroom = true, Bush = at });
-                grove.Mushrooms.Add(at);
-            }
+            if (_regions.TryGetValue(region, out Stand grove)) return grove;
+            Grove found = null;
+            if (now) found = _groves.Now(ctx, region);
+            else if (!_groves.TryGet(ctx, region, out found)) return null;
+            grove = new Stand();
+            foreach (TreeSite t in found.Trees) grove.Sites.Add(new Site { Tree = t });
+            foreach (int3 b in found.Bushes) grove.Sites.Add(new Site { IsBush = true, Bush = b });
+            foreach (int3 m in found.Mushrooms) grove.Sites.Add(new Site { IsBush = true, IsMushroom = true, Bush = m });
+            grove.Mushrooms.AddRange(found.Mushrooms);
             var near = new HashSet<int3>();
             foreach (Site s in grove.Sites)
                 if (s.IsBush) near.Add(VoxelMath.WorldToSubchunk(s.Bush, size));
@@ -187,6 +183,13 @@ namespace Hearth.Client
             return h;
         }
 
+        /// <summary>Is some of a region this near a place?</summary>
+        internal static bool Near(int2 region, int side, Vector3 focus, float reach)
+        {
+            float2 at = new float2(focus.x, focus.z), low = region * side;
+            return math.distancesq(at, math.clamp(at, low, low + side)) <= reach * reach;
+        }
+
         /// <summary>The planted trees' patch: no region has this place.</summary>
         static readonly long Planted = DrawStamps.Key(new int2(int.MaxValue, 0)), Shown = DrawStamps.Key(new int2(int.MaxValue, 1));
         readonly HashSet<int3> _near = new HashSet<int3>();
@@ -214,11 +217,15 @@ namespace Hearth.Client
 
             int2 r0 = (int2)math.floor(new float2(focus.x - Reach, focus.z - Reach) / Region);
             int2 r1 = (int2)math.floor(new float2(focus.x + Reach, focus.z + Reach) / Region);
-            for (int rz = r0.y; rz <= r1.y; rz++)
-            for (int rx = r0.x; rx <= r1.x; rx++)
+            _groves.Advance(ctx);
+            // A ring more than is drawn is asked for, to be there by the time the camera is.
+            for (int rz = r0.y - 1; rz <= r1.y + 1; rz++)
+            for (int rx = r0.x - 1; rx <= r1.x + 1; rx++)
             {
                 var region = new int2(rx, rz);
-                Grove grove = GroveOf(region, ctx, size);
+                if (rz < r0.y || rz > r1.y || rx < r0.x || rx > r1.x) { _groves.TryGet(ctx, region, out _); continue; }
+                Stand grove = StandOf(region, ctx, size, Near(region, Region, focus, AtOnce));
+                if (grove == null) continue;
                 ulong stamp = DrawStamps.Blocks(world, grove.Subchunks, state.LoadedSubchunks, ref _versions);
                 foreach (int3 m in grove.Mushrooms) stamp = DrawStamps.Mix(stamp, Seen(state, m) ? 1 : 2);
                 if (_plants.Changed(DrawStamps.Key(region), stamp, out SwaySet.Patch patch))
@@ -307,7 +314,7 @@ namespace Hearth.Client
         {
             if (ViewSlice.HidesThingAt(at.y)) return;
             TreeSite found = default;
-            if (_regions.TryGetValue((int2)math.floor((float2)at.xz / Region), out Grove grove))
+            if (_regions.TryGetValue((int2)math.floor((float2)at.xz / Region), out Stand grove))
                 foreach (Site s in grove.Sites)
                     if (!s.IsBush && s.Tree.Base.Equals(at)) found = s.Tree;
             using (var colonyQuery = Lookup.Of<Hearth.Village.PlantedTree>(em))
@@ -323,7 +330,7 @@ namespace Hearth.Client
 
         void HighlightBush(int3 at, ref VoxelReader reader, in VoxelWorldState state)
         {
-            if (!_regions.TryGetValue((int2)math.floor((float2)at.xz / Region), out Grove grove)) return;
+            if (!_regions.TryGetValue((int2)math.floor((float2)at.xz / Region), out Stand grove)) return;
             foreach (Site s in grove.Sites)
             {
                 if (!s.IsBush || !s.Bush.Equals(at) || !Stands(s, ref reader, state)) continue;

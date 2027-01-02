@@ -68,13 +68,135 @@ namespace Hearth.Voxels.Tests
             Assert.Greater(checkedVoxels, 500);
         }
 
+        /// <summary>Each cell asked by itself, with its neighbours tried anew: the plain answer a scan must give.</summary>
+        [Unity.Burst.BurstCompile]
+        struct OneByOneJob : Unity.Jobs.IJobParallelFor
+        {
+            public int2 First;
+            public int Width;
+            [Unity.Collections.ReadOnly] public TerrainContext Context;
+            [Unity.Collections.WriteOnly] public Unity.Collections.NativeArray<TreeSite> Trees;
+            public void Execute(int i) => Trees[i] = Flora.TryTree(First + new int2(i % Width, i / Width), Context, out TreeSite tree) ? tree : default;
+        }
+
+        [Test]
+        public void AScan_FindsTheSameTrees_AsAskingCellByCell([Values(TerrainStyles.Natural, TerrainStyles.Highlands)] byte style)
+        {
+            const int Side = 512, Cells = 60;
+            using var map = WorldMap.Create(4321, new int2(Side), Unity.Collections.Allocator.TempJob, TerrainGenerator.CurrentVersion, style);
+            TerrainContext ctx = TerrainContext.For(4321, map);
+            var first = new int2(20, 20);
+            TerrainContext withSites = ctx.WithSites(first * Flora.Grid - Flora.LookAround, (first + Cells) * Flora.Grid + Flora.LookAround, Unity.Collections.Allocator.TempJob);
+            var plain = new Unity.Collections.NativeArray<TreeSite>(Cells * Cells, Unity.Collections.Allocator.TempJob);
+            var watch = System.Diagnostics.Stopwatch.StartNew();
+            Unity.Jobs.IJobParallelForExtensions.Schedule(new OneByOneJob { First = first, Width = Cells, Context = withSites, Trees = plain }, plain.Length, 4).Complete();
+            double before = watch.Elapsed.TotalMilliseconds;
+            watch.Restart();
+            System.Collections.Generic.List<TreeSite> scan = TreeScan.Scan(ctx, first, first + Cells - 1);
+            double after = watch.Elapsed.TotalMilliseconds;
+            withSites.Sites.Dispose();
+            int at = 0, wrong = 0;
+            foreach (TreeSite t in plain)
+            {
+                if (!t.Exists) continue;
+                if (at >= scan.Count || !scan[at].Base.Equals(t.Base) || scan[at].Kind != t.Kind || scan[at].Size != t.Size || scan[at].Variant != t.Variant || scan[at].Turn != t.Turn) wrong++;
+                at++;
+            }
+            plain.Dispose();
+            // Uma região de verdade, sozinha num fio, como o jogo pede.
+            watch.Restart();
+            TreeScan one = TreeScan.Begin(ctx, first, first + 7, background: true);
+            one.Take();
+            Debug.Log($"[Medida] árvores de {Cells} x {Cells} células, relevo {style}: uma a uma {before:0.0} ms, de uma vez {after:0.0} ms; uma região num fio só {watch.Elapsed.TotalMilliseconds:0.0} ms; {scan.Count} árvores");
+            Assert.AreEqual(at, scan.Count);
+            Assert.AreEqual(0, wrong);
+            Assert.Greater(scan.Count, 50);
+        }
+
+        [Unity.Burst.BurstCompile]
+        struct FillJob : Unity.Jobs.IJobParallelFor
+        {
+            [Unity.Collections.ReadOnly] public Unity.Collections.NativeArray<int3> Coords;
+            [Unity.Collections.ReadOnly] public TerrainContext Context;
+            [Unity.Collections.ReadOnly] public TreeTable Trees;
+            [Unity.Collections.ReadOnly] public ColumnTable Ground;
+            public VoxelWorldConfig Config;
+            public bool UseTable;
+            [Unity.Collections.NativeDisableParallelForRestriction] public Unity.Collections.NativeArray<VoxelCell> Cells;
+
+            public void Execute(int i)
+            {
+                int volume = Config.SubchunkVolume;
+                var water = new Unity.Collections.NativeArray<WaterCell>(volume, Unity.Collections.Allocator.Temp);
+                var cells = Cells.GetSubArray(i * volume, volume);
+                if (UseTable) TerrainGenerator.Fill(cells, water, Coords[i], Config, Context, Trees, Ground);
+                else TerrainGenerator.Fill(cells, water, Coords[i], Config, Context);
+            }
+        }
+
+        /// <summary>The ground filled from the batch's tables (trees and columns) is block for block the one each
+        /// subchunk fills working everything out by itself.</summary>
+        [Test]
+        public void GroundFromTheTables_IsTheSame_AsEachSubchunkWorkingItOut([Values(TerrainStyles.Natural, TerrainStyles.Highlands)] byte style)
+        {
+            const int Side = 512;
+            using var map = WorldMap.Create(4321, new int2(Side), Unity.Collections.Allocator.TempJob, TerrainGenerator.CurrentVersion, style);
+            var config = VoxelWorldBootstrap.DefaultConfig(4321);
+            int2 size = config.SubchunkSize.xz;
+            var coords = new Unity.Collections.NativeList<int3>(Unity.Collections.Allocator.TempJob);
+            // Duas ilhas de colunas e uma sozinha, como a câmera pede: o lote não é um retângulo.
+            for (int z = 0; z < 12; z++)
+            for (int x = 0; x < 12; x++)
+                if ((x < 5 && z < 6) || (x > 6 && z > 4) || (x == 6 && z == 0))
+                    for (int y = config.MinY / config.SubchunkSize.y; y < config.MaxY / config.SubchunkSize.y; y++)
+                        coords.Add(new int3(x + 8, y, z + 8));
+            TerrainContext ctx = TerrainContext.For(4321, map).WithSites(8 * size - Flora.LookAround, 20 * size + Flora.LookAround, Unity.Collections.Allocator.TempJob);
+            var plain = new Unity.Collections.NativeArray<VoxelCell>(coords.Length * config.SubchunkVolume, Unity.Collections.Allocator.TempJob);
+            var fast = new Unity.Collections.NativeArray<VoxelCell>(coords.Length * config.SubchunkVolume, Unity.Collections.Allocator.TempJob);
+            TreeTable table = TreeTable.For(coords.AsArray(), config.SubchunkSize, ctx, out Unity.Jobs.JobHandle ready);
+            ready.Complete();
+            ColumnTable ground = ColumnTable.For(coords.AsArray(), config.SubchunkSize, ctx, out ready);
+            ready.Complete();
+            var job = new FillJob { Coords = coords.AsArray(), Context = ctx, Trees = table, Ground = ground, Config = config, Cells = plain };
+            Unity.Jobs.IJobParallelForExtensions.Schedule(job, coords.Length, 1).Complete(); // (Burst compiles here, not in the measure.)
+            var watch = System.Diagnostics.Stopwatch.StartNew();
+            Unity.Jobs.IJobParallelForExtensions.Schedule(job, coords.Length, 1).Complete();
+            double before = watch.Elapsed.TotalMilliseconds;
+            table.Dispose();
+            ground.Dispose();
+            watch.Restart();
+            table = TreeTable.For(coords.AsArray(), config.SubchunkSize, ctx, out ready);
+            ground = ColumnTable.For(coords.AsArray(), config.SubchunkSize, ctx, out Unity.Jobs.JobHandle columnsReady);
+            job.Trees = table;
+            job.Ground = ground;
+            job.UseTable = true;
+            job.Cells = fast;
+            Unity.Jobs.IJobParallelForExtensions.Schedule(job, coords.Length, 1, Unity.Jobs.JobHandle.CombineDependencies(ready, columnsReady)).Complete();
+            double after = watch.Elapsed.TotalMilliseconds;
+            int wrong = 0, wood = 0;
+            for (int i = 0; i < plain.Length; i++)
+            {
+                if (plain[i].Block != fast[i].Block) wrong++;
+                if (plain[i].Block == BlockIds.Log) wood++;
+            }
+            Debug.Log($"[Medida] chão de {coords.Length} pedaços, relevo {style}: cada um por si {before:0.0} ms, com as tabelas {after:0.0} ms; {wood} blocos de tronco");
+            table.Dispose();
+            ground.Dispose();
+            ctx.Sites.Dispose();
+            coords.Dispose();
+            plain.Dispose();
+            fast.Dispose();
+            Assert.Greater(wood, 1000);
+            Assert.AreEqual(0, wrong);
+        }
+
         /// <summary>In a stretch of generated world, no two trees' trunks, roots or branches share
         /// a block (their leaves may), and no wood goes into the ground.</summary>
         [Test]
         public void World_TreesNeverCrossTrunksOrBranches_NorGrowIntoTheGround()
         {
             using var terrain = new TestTerrain(12345, 512);
-            var trees = TreeScanJob.Scan(terrain.Context, new int2(10, 10), new int2(90, 90));
+            var trees = TreeScan.Scan(terrain.Context, new int2(10, 10), new int2(90, 90));
             int big = 0, crossed = 0, buried = 0;
             var counts = new int[4];
             for (int a = 0; a < trees.Count; a++)

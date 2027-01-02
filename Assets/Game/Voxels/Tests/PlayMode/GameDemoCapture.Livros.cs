@@ -147,7 +147,10 @@ namespace Hearth.Voxels.Tests
             ContextualWorlds();
             trash = BooksRoot().Query<Button>().ToList().First(button => button.tooltip == "Excluir mundo");
             SubmitBook(trash);
-            yield return new WaitForSecondsRealtime(.5f);
+            // O botao libera 350 ms depois de a janela aparecer; num quadro lento, meio segundo fixo nao bastava.
+            confirm = BooksRoot().Query<Button>().ToList().First(button => button.text == "Excluir mundo");
+            for (float limit = Time.realtimeSinceStartup + 30f; !confirm.enabledInHierarchy && Time.realtimeSinceStartup < limit;) yield return null;
+            Assert.IsTrue(confirm.enabledInHierarchy, "O botao de excluir libera sozinho.");
             BookClick("Excluir mundo");
             Assert.IsEmpty(SaveSlots.Versions(root, "Pedra Mansa"));
             Assert.IsTrue(GameSave.Exists(other));

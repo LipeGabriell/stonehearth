@@ -16,15 +16,17 @@ namespace Hearth.Village
 
     /// <summary>
     /// Keeps a Tree entity for each standing tree near the village and near where the camera
-    /// looks: regions of the world are scanned once (TreeScanJob, in parallel under Burst) as
-    /// their ground loads, the trees the village grew are added as they grow, and a tree whose
+    /// looks: the trees of each region of the world are looked for once, in the background (Groves),
+    /// and get their entities as their ground loads, the trees the village grew are added as they grow, and a tree whose
     /// foot log is gone (felled) loses its entity.
     /// </summary>
     public partial class TreeEntitySystem : SystemBase
     {
-        /// <summary>Blocks on a side of a scanned region, and how many regions round each place
-        /// looked at are kept.</summary>
-        const int Region = 40, Reach = 3;
+        /// <summary>How many regions (Grove.Side) round each place looked at are kept.</summary>
+        const int Reach = 3;
+
+        /// <summary>What the world was generated with, region by region: the drawing of the trees reads it too.</summary>
+        public RegionScans<Grove> Groves { get; } = Grove.Scans();
 
         /// <summary>Where the camera looks (set by the client each frame).</summary>
         public static int3? Focus;
@@ -62,9 +64,10 @@ namespace Hearth.Village
             return nearest < float.MaxValue;
         }
 
-        int _bannerTurn, _focusTurn;
-
         protected override void OnCreate() => RequireForUpdate<VoxelWorldConfig>();
+
+        protected override void OnStopRunning() => Groves.Dispose();
+        protected override void OnDestroy() => Groves.Dispose();
 
         protected override void OnUpdate()
         {
@@ -97,8 +100,9 @@ namespace Hearth.Village
                 }
 
             using (var bq = Lookup.Of<ColonyBanner>(em))
-                if (!bq.IsEmpty) ScanAround(em, ctx, ref reader, bq.GetSingleton<ColonyBanner>().Cell, ref _bannerTurn);
-            if (Focus.HasValue) ScanAround(em, ctx, ref reader, Focus.Value, ref _focusTurn);
+                if (!bq.IsEmpty) LookAround(em, ctx, ref reader, bq.GetSingleton<ColonyBanner>().Cell);
+            if (Focus.HasValue) LookAround(em, ctx, ref reader, Focus.Value);
+            Groves.Advance(ctx);
 
             // The trees the village grew, once grown.
             using (var pq = Lookup.Of<PlantedTree>(em))
@@ -108,30 +112,22 @@ namespace Hearth.Village
                             Add(em, p.Tree);
         }
 
-        void ScanAround(EntityManager em, in TerrainContext ctx, ref VoxelReader reader, int3 at, ref int turn)
+        /// <summary>The regions round a place: the trees standing in each become entities, once all its ground is loaded.</summary>
+        void LookAround(EntityManager em, in TerrainContext ctx, ref VoxelReader reader, int3 at)
         {
-            int2 centre = (int2)math.floor((float2)at.xz / Region);
-            int scans = 0;
-            const int Side = Reach * 2 + 1;
-            // On from where the last turn stopped: regions whose ground is not loaded stay undone, and
-            // starting over each time would never get past them.
-            for (int n = 0; n < Side * Side; n++)
+            int2 centre = Grove.RegionOf(at.xz);
+            for (int z = -Reach; z <= Reach; z++)
+            for (int x = -Reach; x <= Reach; x++)
             {
-                int i = turn;
-                turn = (turn + 1) % (Side * Side);
-                int2 region = centre + new int2(i % Side - Reach, i / Side - Reach);
-                if (_done.Contains(region)) continue;
-                int2 min = region * Region, max = min + Region - 1;
-                int2 c0 = (int2)math.floor((float2)min / Flora.Grid), c1 = (int2)math.floor((float2)max / Flora.Grid);
+                int2 region = centre + new int2(x, z);
+                if (_done.Contains(region) || !Groves.TryGet(ctx, region, out Grove grove)) continue;
                 bool loaded = true;
-                foreach (TreeSite t in TreeScanJob.Scan(ctx, c0, c1))
+                foreach (TreeSite t in grove.Trees)
                 {
-                    if (t.Base.x < min.x || t.Base.x > max.x || t.Base.z < min.y || t.Base.z > max.y) continue;
                     if (!reader.IsLoaded(t.Base)) { loaded = false; continue; }
                     if (reader.Block(t.Base) == BlockIds.Log) Add(em, t);
                 }
                 if (loaded) _done.Add(region);
-                if (++scans >= 2) return; // a couple of regions a turn: the scan is quick, but not free
             }
         }
 

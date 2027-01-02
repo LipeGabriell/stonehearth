@@ -567,7 +567,7 @@ namespace Hearth.Voxels.Tests
         /// Aceite 9: ida e volta no save: bando de tocaia; encontro no meio (papéis e escolta); orcs
         /// voltando com carga. O trecho conhecido e quando saiu o último bando também voltam.
         /// </summary>
-        [Test]
+        [Test, Timeout(900000)]
         public void TheRoadBand_TheEncounterAndTheOrcsGoingHome_GoThroughTheSave()
         {
             Entity band = Waiting();

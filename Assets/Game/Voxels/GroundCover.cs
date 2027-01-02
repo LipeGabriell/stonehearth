@@ -145,23 +145,53 @@ namespace Hearth.Voxels
             Plants[i] = plant;
         }
 
-        /// <summary>Plants in the columns from min to max (inclusive).</summary>
-        public static System.Collections.Generic.List<GroundPlant> Scan(in TerrainContext ctx, int2 min, int2 max)
+        /// <summary>Plants in the columns from min to max (inclusive), being looked for (background: on one worker thread).</summary>
+        public static PlantScan Begin(in TerrainContext ctx, int2 min, int2 max, bool background = false)
         {
             int2 size = max - min + 1;
             int count = size.x * size.y;
-            var plants = new NativeArray<GroundPlant>(count, Allocator.TempJob);
-            var found = new NativeArray<bool>(count, Allocator.TempJob);
-            TerrainContext withSites = ctx.WithSites(min, max, Allocator.TempJob);
-            new GroundCoverScanJob { Width = size.x, Min = min, Context = withSites, Plants = plants, Found = found }
-                .Schedule(count, 64).Complete();
-            withSites.Sites.Dispose();
+            TerrainContext withSites = ctx.WithSites(min, max, Allocator.Persistent, out JobHandle sites);
+            var scan = new PlantScan(count, withSites.Sites);
+            var job = new GroundCoverScanJob { Width = size.x, Min = min, Context = withSites, Plants = scan.Plants, Found = scan.Found };
+            scan.Handle = background ? job.Schedule(count, count, sites) : job.Schedule(count, 64, sites);
+            return scan;
+        }
+    }
+
+    /// <summary>Ground plants being looked for: Take waits for them.</summary>
+    public struct PlantScan : System.IDisposable
+    {
+        public JobHandle Handle;
+        internal NativeArray<GroundPlant> Plants;
+        internal NativeArray<bool> Found;
+        FeatureSiteGrid _sites;
+
+        internal PlantScan(int count, FeatureSiteGrid sites)
+        {
+            Handle = default;
+            Plants = new NativeArray<GroundPlant>(count, Allocator.Persistent, NativeArrayOptions.UninitializedMemory);
+            Found = new NativeArray<bool>(count, Allocator.Persistent, NativeArrayOptions.UninitializedMemory);
+            _sites = sites;
+        }
+
+        public System.Collections.Generic.List<GroundPlant> Take()
+        {
+            Handle.Complete();
             var list = new System.Collections.Generic.List<GroundPlant>();
-            for (int i = 0; i < count; i++)
-                if (found[i]) list.Add(plants[i]);
-            plants.Dispose();
-            found.Dispose();
+            for (int i = 0; i < Plants.Length; i++)
+                if (Found[i]) list.Add(Plants[i]);
+            Dispose();
             return list;
+        }
+
+        public void Dispose()
+        {
+            Handle.Complete();
+            if (!Plants.IsCreated) return;
+            Plants.Dispose();
+            Found.Dispose();
+            _sites.Dispose();
+            Plants = default;
         }
     }
 }

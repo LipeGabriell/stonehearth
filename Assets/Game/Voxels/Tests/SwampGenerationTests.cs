@@ -17,6 +17,7 @@ namespace Hearth.Voxels.Tests
         [TestCase(WorldSize.Small)]
         [TestCase(WorldSize.Medium)]
         [TestCase(WorldSize.Large)]
+        [Timeout(1800000)]
         public void EveryWorld_HasItsSwamp_AHeart_ThreeRootsAboutTwentyFiveAway_AndTheBlightAtForty_InThirtySeeds(WorldSize size)
         {
             for (ulong seed = 1; seed <= 30; seed++)

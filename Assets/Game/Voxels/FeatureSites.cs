@@ -34,6 +34,14 @@ namespace Hearth.Voxels
         /// <paramref name="minVoxel"/> to <paramref name="maxVoxel"/> (inclusive, x and z).</summary>
         public static FeatureSiteGrid Create(int2 minVoxel, int2 maxVoxel, in TerrainContext ctx, Allocator allocator)
         {
+            FeatureSiteGrid grid = Begin(minVoxel, maxVoxel, ctx, allocator, out JobHandle filled);
+            filled.Complete();
+            return grid;
+        }
+
+        /// <summary>The same, still being filled (see filled) on the worker threads.</summary>
+        public static FeatureSiteGrid Begin(int2 minVoxel, int2 maxVoxel, in TerrainContext ctx, Allocator allocator, out JobHandle filled)
+        {
             int2 minCell = (int2)math.floor((float2)(minVoxel - TerrainGenerator.FeatureReach) / TerrainGenerator.FeatureCellSize) - 1;
             int2 maxCell = (int2)math.floor((float2)(maxVoxel + TerrainGenerator.FeatureReach) / TerrainGenerator.FeatureCellSize) + 1;
             int2 size = maxCell - minCell + 1;
@@ -46,15 +54,15 @@ namespace Hearth.Voxels
             // Jobs need every container allocated: an empty table, so lookups fall back to
             // computing (the job only asks about its own cell).
             TerrainContext withoutSites = ctx;
-            withoutSites.Sites = new FeatureSiteGrid { Sites = new NativeArray<FeatureSite>(0, Allocator.TempJob) };
-            new FeatureSiteJob
+            withoutSites.Sites = new FeatureSiteGrid { Sites = new NativeArray<FeatureSite>(0, allocator == Allocator.Persistent ? Allocator.Persistent : Allocator.TempJob) };
+            filled = new FeatureSiteJob
             {
                 MinCell = minCell,
                 Width = size.x,
                 Context = withoutSites,
                 Sites = grid.Sites,
-            }.Schedule(grid.Sites.Length, 1).Complete();
-            withoutSites.Sites.Dispose();
+            }.Schedule(grid.Sites.Length, 1);
+            withoutSites.Sites.Sites.Dispose(filled);
             return grid;
         }
 

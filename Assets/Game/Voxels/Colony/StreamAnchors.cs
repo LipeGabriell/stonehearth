@@ -191,6 +191,8 @@ namespace Hearth.Village
         /// <summary>Columns some anchor wants kept this frame.</summary>
         NativeHashSet<int2> _keep;
         NativeList<int2> _drop;
+        /// <summary>Columns to ask for this frame (their heights are worked out together).</summary>
+        NativeList<int2> _asked;
         NativeList<StreamAnchor> _last;
         bool _pending;
         EntityQuery _villagers, _banners, _camps, _raiders;
@@ -207,6 +209,7 @@ namespace Hearth.Village
             _dataOnly = new NativeHashSet<int2>(256, Allocator.Persistent);
             _keep = new NativeHashSet<int2>(1024, Allocator.Persistent);
             _drop = new NativeList<int2>(64, Allocator.Persistent);
+            _asked = new NativeList<int2>(8, Allocator.Persistent);
             _last = new NativeList<StreamAnchor>(64, Allocator.Persistent);
             // Not away, not captive, not on the road (BASE-2: a traveller loads nothing on the way).
             _villagers = GetEntityQuery(ComponentType.ReadOnly<VillagerBody>(), ComponentType.Exclude<Captive>(),
@@ -229,6 +232,7 @@ namespace Hearth.Village
             if (_dataOnly.IsCreated) _dataOnly.Dispose();
             if (_keep.IsCreated) _keep.Dispose();
             if (_drop.IsCreated) _drop.Dispose();
+            if (_asked.IsCreated) _asked.Dispose();
             if (_last.IsCreated) _last.Dispose();
         }
 
@@ -291,7 +295,7 @@ namespace Hearth.Village
             _pending = false;
             for (int i = 0; i < list.Length; i++)
                 if (list[i].Draws && InWorld(list[i].Column, size))
-                    LoadRings(em, config, world, list[i], StreamRules.CameraColumnsPerFrame);
+                    LoadRings(config, world, list[i], StreamRules.CameraColumnsPerFrame);
             for (int n = 0; n < StreamRules.OtherColumnsPerFrame; n++)
             {
                 int best = -1, bestRing = int.MaxValue;
@@ -307,8 +311,10 @@ namespace Hearth.Village
                     }
                 }
                 if (best < 0) break;
-                Request(em, config, bestColumn);
+                Request(bestColumn);
             }
+            VoxelWorldBootstrap.RequestLoadAroundSurface(em, config, _asked.AsArray(), StreamRules.LayersBelow);
+            _asked.Clear();
             for (int i = 0; i < list.Length && !_pending; i++)
                 if (!list[i].Draws && InWorld(list[i].Column, size) && NearestMissing(config, world, list[i], out _, out _))
                     _pending = true;
@@ -433,14 +439,14 @@ namespace Hearth.Village
             return false;
         }
 
-        void Request(EntityManager em, in VoxelWorldConfig config, int2 column)
+        void Request(int2 column)
         {
             _owned.Add(column);
-            VoxelWorldBootstrap.RequestLoadAroundSurface(em, config, column, column, StreamRules.LayersBelow);
+            _asked.Add(column);
         }
 
         /// <summary>The camera: rings outwards from its centre, up to a budget of new columns.</summary>
-        void LoadRings(EntityManager em, in VoxelWorldConfig config, in VoxelWorldState world, in StreamAnchor a, int budget)
+        void LoadRings(in VoxelWorldConfig config, in VoxelWorldState world, in StreamAnchor a, int budget)
         {
             int2 size = config.WorldSizeInColumns;
             for (int r = 0; r <= a.Radius; r++)
@@ -451,7 +457,7 @@ namespace Hearth.Village
                 int2 c = a.Column + new int2(dx, dz);
                 if (!InWorld(c, size) || !Missing(config, world, c)) continue;
                 if (budget == 0) { _pending = true; return; }
-                Request(em, config, c);
+                Request(c);
                 budget--;
             }
         }

@@ -70,7 +70,7 @@ namespace Hearth.Village
             int2 c0 = (int2)math.floor((float2)(around.xz - Reach) / Flora.Grid);
             int2 c1 = (int2)math.floor((float2)(around.xz + Reach) / Flora.Grid);
             int changed = 0;
-            foreach (TreeSite t in TreeScanJob.Scan(ctx, c0, c1))
+            foreach (TreeSite t in TreeScan.Scan(ctx, c0, c1))
             {
                 if (!t.BearsFruit || !reader.IsLoaded(t.Base) || reader.Block(t.Base) != BlockIds.Log) continue;
                 Flora.FruitCells(t, _cells);

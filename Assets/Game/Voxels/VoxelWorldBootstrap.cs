@@ -159,16 +159,74 @@ namespace Hearth.Voxels
                     lo = math.min(lo, lowestFloors[i]);
                     hi = math.max(hi, heights[i]);
                 }
-                int yFrom = VoxelMath.FloorDiv(new int3(lo - 1), size).y - layersBelow;
-                int yTo = VoxelMath.FloorDiv(new int3(hi + Flora.MaxHeight), size).y; // room for trees
-                for (int y = yFrom; y <= yTo; y++)
+                requested += RequestLayers(em, config, minColumn + new int2(cx, cz), lo, hi, layersBelow);
+            }
+            return requested;
+        }
+
+        /// <summary>The same for some columns of subchunks anywhere (all in the world), asked for in their order.</summary>
+        public static int RequestLoadAroundSurface(EntityManager em, in VoxelWorldConfig config, NativeArray<int2> columns, int layersBelow)
+        {
+            if (columns.Length == 0) return 0;
+            int3 size = config.SubchunkSize;
+            int2 min = new int2(int.MaxValue), max = new int2(int.MinValue);
+            foreach (int2 column in columns)
+            {
+                min = math.min(min, column * size.xz - 1);
+                max = math.max(max, column * size.xz + size.xz);
+            }
+            int rows = size.z + 2;
+            using var asked = new NativeArray<int2>(columns, Allocator.TempJob);
+            using var ranges = new NativeArray<int2>(columns.Length * rows, Allocator.TempJob, NativeArrayOptions.UninitializedMemory);
+            TerrainContext ctx = TerrainContextOf(em).WithSites(min, max, Allocator.TempJob, out JobHandle sites);
+            new SurfaceRangeJob { Size = size, Columns = asked, Context = ctx, Ranges = ranges }.Schedule(ranges.Length, 4, sites).Complete();
+            ctx.Sites.Dispose();
+            int requested = 0;
+            for (int c = 0; c < columns.Length; c++)
+            {
+                int2 range = new int2(int.MaxValue, int.MinValue);
+                for (int z = 0; z < rows; z++)
+                    range = new int2(math.min(range.x, ranges[c * rows + z].x), math.max(range.y, ranges[c * rows + z].y));
+                requested += RequestLayers(em, config, columns[c], range.x, range.y, layersBelow);
+            }
+            return requested;
+        }
+
+        /// <summary>One row of voxel columns (one wider than its subchunks on each side): its lowest floor and highest top.</summary>
+        [Unity.Burst.BurstCompile]
+        struct SurfaceRangeJob : IJobParallelFor
+        {
+            public int3 Size;
+            [ReadOnly] public NativeArray<int2> Columns;
+            [ReadOnly] public TerrainContext Context;
+            [WriteOnly] public NativeArray<int2> Ranges;
+
+            public void Execute(int i)
+            {
+                int2 from = Columns[i / (Size.z + 2)] * Size.xz - 1 + new int2(0, i % (Size.z + 2));
+                int2 range = new int2(int.MaxValue, int.MinValue);
+                for (int x = 0; x < Size.x + 2; x++)
                 {
-                    var coord = new int3(minColumn.x + cx, y, minColumn.y + cz);
-                    if (!VoxelMath.IsSubchunkInWorld(coord, config))
-                        continue;
-                    RequestLoad(em, coord);
-                    requested++;
+                    TerrainColumn column = TerrainGenerator.Column(from.x + x, from.y, Context);
+                    range = new int2(math.min(range.x, column.LowestFloor), math.max(range.y, column.TopHeight));
                 }
+                Ranges[i] = range;
+            }
+        }
+
+        /// <summary>A column's subchunks from under its lowest floor to above its trees.</summary>
+        static int RequestLayers(EntityManager em, in VoxelWorldConfig config, int2 column, int lowest, int highest, int layersBelow)
+        {
+            int yFrom = VoxelMath.FloorDiv(new int3(lowest - 1), config.SubchunkSize).y - layersBelow;
+            int yTo = VoxelMath.FloorDiv(new int3(highest + Flora.MaxHeight), config.SubchunkSize).y; // room for trees
+            int requested = 0;
+            for (int y = yFrom; y <= yTo; y++)
+            {
+                var coord = new int3(column.x, y, column.y);
+                if (!VoxelMath.IsSubchunkInWorld(coord, config))
+                    continue;
+                RequestLoad(em, coord);
+                requested++;
             }
             return requested;
         }
